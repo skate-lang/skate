@@ -100,6 +100,32 @@ markup "<my-element some.attr=\"1\"></my-element>"
 markup "<p\n  class=\"a\""
 hole 1 Attribute in <p> id whole "\n  id=\"" "\n  id" "\""
 markup "\n>text</p >"
+=== <a href="mailto:{}?subject={}">m</a><a href="TEL:{}">t</a>
+markup "<a href=\"mailto:"
+hole 1 UrlPath in <a> href
+markup "?subject="
+hole 3 UrlQuery in <a> href
+markup "\">m</a><a href=\"TEL:"
+hole 5 UrlPath in <a> href
+markup "\">t</a>"
+=== <a href="/go?to=javascript:{}">x</a>
+markup "<a href=\"/go?to=javascript:"
+hole 1 UrlQuery in <a> href
+markup "\">x</a>"
+=== <p title="Note: {}"></p>
+markup "<p title=\"Note: "
+hole 1 Attribute in <p> title
+markup "\"></p>"
+=== <a href="{}/a:{}">x</a><a href="{}?q=a:{}">y</a>
+markup "<a href=\""
+hole 1 UrlWhole in <a> href
+markup "/a:"
+hole 3 UrlPath in <a> href
+markup "\">x</a><a href=\""
+hole 5 UrlWhole in <a> href
+markup "?q=a:"
+hole 7 UrlQuery in <a> href
+markup "\">y</a>"
 === <meta name="description" content="{}">
 markup "<meta name=\"description\""
 hole 1 Attribute in <meta> content whole " content=\"" " content" "\""

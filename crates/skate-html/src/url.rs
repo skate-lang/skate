@@ -8,11 +8,21 @@
 //! Open redirects (`//evil.example`) are allowed: they aren't script.
 
 /// The schemes a URL hole may have; anything else is blocked.
-const ALLOWED: [&str; 4] = ["http", "https", "mailto", "tel"];
+pub(crate) const ALLOWED: [&str; 4] = ["http", "https", "mailto", "tel"];
+
+/// The schemes whose URL is code the browser runs, after decoding it:
+/// a hole after one is refused in any attribute.
+pub(crate) const SCRIPT_SCHEMES: [&str; 2] = ["javascript", "vbscript"];
 
 /// Whether the browser would read `value` as a URL with an allowed
 /// scheme, or with none (a relative URL).
 pub fn is_safe_url(value: &str) -> bool {
+    scheme(value).is_none_or(|scheme| ALLOWED.contains(&scheme.as_str()))
+}
+
+/// The scheme the browser would read at the start of `value`, lowercase,
+/// or `None` for a relative URL.
+pub(crate) fn scheme(value: &str) -> Option<String> {
     // The URL parser's own preprocessing: trim C0 controls and spaces,
     // then drop every tab and newline.
     let trimmed = value.trim_matches(|c: char| c <= ' ');
@@ -23,7 +33,7 @@ pub fn is_safe_url(value: &str) -> bool {
     let mut scheme = String::new();
     match chars.peek() {
         Some(c) if c.is_ascii_alphabetic() => {}
-        _ => return true,
+        _ => return None,
     }
     while let Some(&c) = chars.peek() {
         if !(c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.')) {
@@ -32,10 +42,7 @@ pub fn is_safe_url(value: &str) -> bool {
         scheme.push(c.to_ascii_lowercase());
         chars.next();
     }
-    if chars.next() != Some(':') {
-        return true;
-    }
-    ALLOWED.contains(&scheme.as_str())
+    (chars.next() == Some(':')).then_some(scheme)
 }
 
 #[cfg(test)]

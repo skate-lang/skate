@@ -153,6 +153,13 @@ fn accepted() {
         "<p>{}{}</p>{}",
         "<my-element some.attr=\"1\"></my-element>",
         "<p\n  class=\"a\"\n  id=\"{}\"\n>text</p >",
+        // A fixed allowed scheme, or none, before a hole; a scheme-like
+        // word in an attribute that isn't a URL; a first hole whose `:`
+        // comes after a `/` or `?`.
+        "<a href=\"mailto:{}?subject={}\">m</a><a href=\"TEL:{}\">t</a>",
+        "<a href=\"/go?to=javascript:{}\">x</a>",
+        "<p title=\"Note: {}\"></p>",
+        "<a href=\"{}/a:{}\">x</a><a href=\"{}?q=a:{}\">y</a>",
         // A `<meta content>` hole, with a `name` from the safe list
         // written before or after it, in any case.
         "<meta name=\"description\" content=\"{}\">",
@@ -247,6 +254,19 @@ fn rejected() {
         "<a href=\" {}\">x</a>",
         "<a href=\"{}{}\">x</a>",
         "<a href=\"{}-{}\">x</a>",
+        // A first hole and a `:` could make a scheme.
+        "<a href=\"{}:{}\">x</a>",
+        "<a href=\"{}x:{}/{}\">x</a>",
+        // E0649: a hole after a fixed scheme a hole can't be in, in any
+        // case, after the spaces and controls a browser strips.
+        "<a href=\"javascript:greet('{}')\">x</a>",
+        "<a href=\" \u{1}JavaScript:go({}, {})\">x</a>",
+        "<a href=\"java\tscript:{}\">x</a>",
+        "<iframe src=\"data:text/html,{}\"></iframe>",
+        "<a href=\"ftp://files.example/{}\">x</a>",
+        // `javascript:` in any attribute, a URL or not.
+        "<div data-run=\"javascript:{}\"></div>",
+        "<svg><set attributeName=\"href\" to=\"vbscript:{}\"/></svg>",
         // E0646
         "<svg><![CDATA[x]]></svg>",
         // E0647

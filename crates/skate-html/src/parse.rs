@@ -3,6 +3,7 @@
 //! arrives in.
 
 use crate::attrs::{AttrKind, Refusal, SAFE_META_NAMES, classify};
+use crate::url::{self, SCRIPT_SCHEMES};
 use crate::{
     Context, Fix, Hole, HtmlError, Item, Loc, Parsed, Segment, VOID_ELEMENTS, WholeAttribute,
 };
@@ -691,6 +692,7 @@ impl Parser {
                 }
                 None
             }
+            _ if self.scheme_refused(kind == AttrKind::Url, &parts, written) => None,
             AttrKind::Url => self.url_contexts(&parts, written),
             AttrKind::Plain => Some(parts.iter().map(|_| Context::Attribute).collect::<Vec<_>>()),
             AttrKind::MetaName => self.meta_name(&parts, written),
@@ -748,12 +750,63 @@ impl Parser {
         self.chunk.push(quote);
     }
 
+    /// Refuses the holes in a value that starts with a fixed scheme a
+    /// hole can't be in: `javascript:` in any attribute, and in a URL
+    /// attribute any scheme the check wouldn't let a whole value have.
+    /// Returns whether it refused them.
+    fn scheme_refused(&mut self, url: bool, parts: &[ValuePart], attribute: &str) -> bool {
+        let Some(ValuePart::Literal(start)) = parts.first() else {
+            return false;
+        };
+        let Some(scheme) = url::scheme(start) else {
+            return false;
+        };
+        let script = SCRIPT_SCHEMES.contains(&scheme.as_str());
+        if !script && !(url && !url::ALLOWED.contains(&scheme.as_str())) {
+            return false;
+        }
+        let holes: Vec<usize> = parts
+            .iter()
+            .filter_map(|part| match part {
+                ValuePart::Hole(segment) => Some(*segment),
+                ValuePart::Literal(_) => None,
+            })
+            .collect();
+        for &segment in &holes {
+            let e = self.error(
+                "E0649",
+                format!("a hole can't be in this `{scheme}:` URL"),
+                hole_loc(segment),
+                &format!("after the fixed scheme `{scheme}:`"),
+            );
+            if script {
+                self.note(e, &format!("A `{scheme}:` URL is code, and the browser decodes it, percent-encoding included, before running it; escaping can't make data safe there."));
+                self.help(e, "put the value in a `data-*` attribute, `data-id=\"{id}\"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.id`");
+            } else {
+                self.note(e, &format!("A hole may be in an `http:`, `https:`, `mailto:` or `tel:` URL, or a relative one. The browser reads this one by `{scheme}:`'s own rules, which percent-encoding doesn't keep data out of."));
+                self.help(
+                    e,
+                    &format!("serve the content from a URL of your own: `{attribute}=\"/files/{{name}}\"`"),
+                );
+            }
+        }
+        !holes.is_empty()
+    }
+
     /// Each part's context in a URL attribute's value; `None` after
     /// reporting a hole in a position that could change the scheme.
     fn url_contexts(&mut self, parts: &[ValuePart], attribute: &str) -> Option<Vec<Context>> {
         let mut contexts = Vec::new();
         let mut prefix = String::new();
         let mut ok = true;
+        // `{a}:{b}`: the first hole's text and the `:` after it could
+        // make a scheme of their own, which the check on the first hole
+        // alone never sees, with every later hole inside it.
+        let scheme_from_hole = matches!(
+            parts,
+            [ValuePart::Hole(_), ValuePart::Literal(text), ..]
+                if text.find([':', '/', '?', '#']).is_some_and(|at| text[at..].starts_with(':'))
+        );
         for (i, part) in parts.iter().enumerate() {
             let context = match part {
                 ValuePart::Literal(text) => {
@@ -761,6 +814,11 @@ impl Parser {
                     Context::Attribute
                 }
                 ValuePart::Hole(_) if i == 0 => Context::UrlWhole,
+                ValuePart::Hole(segment) if scheme_from_hole => {
+                    self.scheme_after_hole(*segment, attribute, &prefix);
+                    ok = false;
+                    Context::Attribute
+                }
                 ValuePart::Hole(segment) => {
                     let after_hole = matches!(parts[i - 1], ValuePart::Hole(_));
                     let earlier = contexts.last().copied();
@@ -800,6 +858,17 @@ impl Parser {
         } else {
             self.help(e, &format!("put the whole URL in one hole, `{attribute}=\"{{url}}\"`, or start with a fixed part: `{attribute}=\"/{{path}}\"`"));
         }
+    }
+
+    fn scheme_after_hole(&mut self, segment: usize, attribute: &str, prefix: &str) {
+        let e = self.error(
+            "E0643",
+            format!("a hole in a URL where it could change the scheme: `{attribute}=\"{{…}}{prefix}{{…}}\"`"),
+            hole_loc(segment),
+            "the first hole and the `:` after it could make a scheme",
+        );
+        self.note(e, "A URL hole has only its own text checked for a scheme. Here the first hole and the `:` after it could still make one (`javascript` and `:`), and this hole's text would be inside it.");
+        self.help(e, &format!("join the parts in one hole, which is then checked as a whole: `{attribute}=\"{{a + ':' + b}}\"`"));
     }
 
     /// Each part's context in a `<meta name>`; `None` after refusing a

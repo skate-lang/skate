@@ -357,6 +357,68 @@ error[E0643]: a hole in a URL where it could change the scheme: `href="-{…}"`
   at hole 3: joined to what comes before it
   note: A URL hole has its scheme checked only when it starts the value, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here its value would be joined to what's before it before the browser reads the scheme.
   help: put the whole URL in one hole, `href="{url}"`, or start with a fixed part: `href="/{path}"`
+=== <a href="{}:{}">x</a>
+markup "<a href=\":\">x</a>"
+error[E0643]: a hole in a URL where it could change the scheme: `href="{…}:{…}"`
+  at hole 3: the first hole and the `:` after it could make a scheme
+  note: A URL hole has only its own text checked for a scheme. Here the first hole and the `:` after it could still make one (`javascript` and `:`), and this hole's text would be inside it.
+  help: join the parts in one hole, which is then checked as a whole: `href="{a + ':' + b}"`
+=== <a href="{}x:{}/{}">x</a>
+markup "<a href=\"x:/\">x</a>"
+error[E0643]: a hole in a URL where it could change the scheme: `href="{…}x:{…}"`
+  at hole 3: the first hole and the `:` after it could make a scheme
+  note: A URL hole has only its own text checked for a scheme. Here the first hole and the `:` after it could still make one (`javascript` and `:`), and this hole's text would be inside it.
+  help: join the parts in one hole, which is then checked as a whole: `href="{a + ':' + b}"`
+error[E0643]: a hole in a URL where it could change the scheme: `href="{…}x:/{…}"`
+  at hole 5: the first hole and the `:` after it could make a scheme
+  note: A URL hole has only its own text checked for a scheme. Here the first hole and the `:` after it could still make one (`javascript` and `:`), and this hole's text would be inside it.
+  help: join the parts in one hole, which is then checked as a whole: `href="{a + ':' + b}"`
+=== <a href="javascript:greet('{}')">x</a>
+markup "<a href=\"javascript:greet('')\">x</a>"
+error[E0649]: a hole can't be in this `javascript:` URL
+  at hole 1: after the fixed scheme `javascript:`
+  note: A `javascript:` URL is code, and the browser decodes it, percent-encoding included, before running it; escaping can't make data safe there.
+  help: put the value in a `data-*` attribute, `data-id="{id}"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.id`
+=== <a href=" JavaScript:go({}, {})">x</a>
+markup "<a href=\" \u{1}JavaScript:go(, )\">x</a>"
+error[E0649]: a hole can't be in this `javascript:` URL
+  at hole 1: after the fixed scheme `javascript:`
+  note: A `javascript:` URL is code, and the browser decodes it, percent-encoding included, before running it; escaping can't make data safe there.
+  help: put the value in a `data-*` attribute, `data-id="{id}"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.id`
+error[E0649]: a hole can't be in this `javascript:` URL
+  at hole 3: after the fixed scheme `javascript:`
+  note: A `javascript:` URL is code, and the browser decodes it, percent-encoding included, before running it; escaping can't make data safe there.
+  help: put the value in a `data-*` attribute, `data-id="{id}"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.id`
+=== <a href="java	script:{}">x</a>
+markup "<a href=\"java\tscript:\">x</a>"
+error[E0649]: a hole can't be in this `javascript:` URL
+  at hole 1: after the fixed scheme `javascript:`
+  note: A `javascript:` URL is code, and the browser decodes it, percent-encoding included, before running it; escaping can't make data safe there.
+  help: put the value in a `data-*` attribute, `data-id="{id}"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.id`
+=== <iframe src="data:text/html,{}"></iframe>
+markup "<iframe src=\"data:text/html,\"></iframe>"
+error[E0649]: a hole can't be in this `data:` URL
+  at hole 1: after the fixed scheme `data:`
+  note: A hole may be in an `http:`, `https:`, `mailto:` or `tel:` URL, or a relative one. The browser reads this one by `data:`'s own rules, which percent-encoding doesn't keep data out of.
+  help: serve the content from a URL of your own: `src="/files/{name}"`
+=== <a href="ftp://files.example/{}">x</a>
+markup "<a href=\"ftp://files.example/\">x</a>"
+error[E0649]: a hole can't be in this `ftp:` URL
+  at hole 1: after the fixed scheme `ftp:`
+  note: A hole may be in an `http:`, `https:`, `mailto:` or `tel:` URL, or a relative one. The browser reads this one by `ftp:`'s own rules, which percent-encoding doesn't keep data out of.
+  help: serve the content from a URL of your own: `href="/files/{name}"`
+=== <div data-run="javascript:{}"></div>
+markup "<div data-run=\"javascript:\"></div>"
+error[E0649]: a hole can't be in this `javascript:` URL
+  at hole 1: after the fixed scheme `javascript:`
+  note: A `javascript:` URL is code, and the browser decodes it, percent-encoding included, before running it; escaping can't make data safe there.
+  help: put the value in a `data-*` attribute, `data-id="{id}"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.id`
+=== <svg><set attributeName="href" to="vbscript:{}"/></svg>
+markup "<svg><set attributeName=\"href\" to=\"vbscript:\"/></svg>"
+error[E0649]: a hole can't be in this `vbscript:` URL
+  at hole 1: after the fixed scheme `vbscript:`
+  note: A `vbscript:` URL is code, and the browser decodes it, percent-encoding included, before running it; escaping can't make data safe there.
+  help: put the value in a `data-*` attribute, `data-id="{id}"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.id`
 === <svg><![CDATA[x]]></svg>
 markup "<svg></svg>"
 error[E0646]: `<![CDATA[` isn't supported
