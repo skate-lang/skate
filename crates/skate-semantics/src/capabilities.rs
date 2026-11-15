@@ -47,6 +47,10 @@ pub fn classify(symbol: &str) -> &'static [&'static str] {
         | "@skate.process.Environment.decode"
         | "@skate.process.ProfileParameters.all"
         | "@skate.process.ProfileParameters.decode" => &["environment"],
+        // The profile's name isn't a secret, but it lets code behave
+        // differently in production than under `skate test`, which a
+        // review of a package's grant should see.
+        "@skate.process.profileName" => &["environment"],
         "@skate.log.log" => &["log"],
         _ if symbol.starts_with("@skate.crypto.") => &["crypto"],
         "@skate.bytes.bytes.random" => &["crypto"],
@@ -195,10 +199,6 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.number.integer.compare",
     "@skate.number.integer.parse",
     "@skate.number.integer.quotient",
-    // @skate.process
-    // The profile's name: not a secret, as the environment and the
-    // profile's parameters may be.
-    "@skate.process.profileName",
     // @skate.regex
     "@skate.regex.escapeText",
     "@skate.regex.literal",
@@ -471,6 +471,18 @@ mod tests {
         assert!(classify("@skate.compression.compress").is_empty());
         assert!(classify("@skate.compression.decompress").is_empty());
         assert_eq!(classify("@skate.crypto.hash"), ["crypto"]);
+    }
+
+    /// The profile's name tells production from `skate test`, so a
+    /// package reading it needs `environment`, as one reading a variable
+    /// does.
+    #[test]
+    fn the_profile_name_needs_environment() {
+        assert_eq!(classify("@skate.process.profileName"), ["environment"]);
+        assert_eq!(
+            classify("@skate.process.Environment.decode"),
+            ["environment"]
+        );
     }
 
     /// Making a client reaches the network; using one that was handed in

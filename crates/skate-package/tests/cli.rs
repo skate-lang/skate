@@ -149,6 +149,10 @@ const OPENS_DATABASE: &str = "import @skate.sql [Database];\nexport constant ope
 const MAKES_CLIENT: &str = "import @skate.http [HttpClient];\nexport constant make = (): integer => {\n    HttpClient.configure('https://api.example.com') ?? return 0;\n    return 1;\n};\n";
 /// Uses a client it's given: nothing.
 const USES_CLIENT: &str = "import @skate.http [HttpClient, Request];\nexport constant ping = (client: HttpClient): boolean => {\n    client.send(Request.create('GET', '/status')) ?? return false;\n    return true;\n};\n";
+/// Reads the profile's name: `environment`.
+const READS_PROFILE: &str = "import @skate.process [profileName];\nexport constant live = (): boolean => profileName() == 'production';\n";
+/// Makes a session store: `environment`, `network` and `files`.
+const MAKES_SESSIONS: &str = "import @skate.session [SessionStore];\ntype Visitor = { name: string };\nexport constant make = (): boolean => {\n    SessionStore.create(Visitor) ?? return false;\n    return true;\n};\n";
 /// Uses a database it's given: nothing.
 const USES_DATABASE: &str = "import @skate.sql [sql, Database];\nexport constant count = (db: Database): integer => {\n    db.execute(sql`SELECT 1`) ?? return 0;\n    return 1;\n};\n";
 
@@ -268,6 +272,70 @@ fn a_package_making_an_http_client_needs_network() {
         stderr(&output).contains("@acme.notify 1.0.0  pure"),
         "{}",
         stderr(&output)
+    );
+}
+
+/// The profile's name is no secret, but it lets a package behave one way
+/// in production and another under `skate test`, so reading it needs
+/// `environment`, as reading a variable does: refused without the grant,
+/// the call named, and accepted with it.
+#[test]
+fn a_package_reading_the_profile_name_needs_environment() {
+    let world = World::new();
+    let url = world.publish(
+        "@acme.flags",
+        "1.0.0",
+        OLD,
+        &[("index.sk8", READS_PROFILE)],
+        "capabilities = ['environment']\n",
+    );
+    let output = world.run(&["add", "@acme.flags", &url, "1.0.0"]);
+    assert!(!output.status.success(), "{}", stderr(&output));
+    let message = stderr(&output);
+    assert!(
+        message.contains("needs capabilities it isn't allowed: environment"),
+        "{message}"
+    );
+    assert!(message.contains("profileName"), "{message}");
+
+    let output = world.run(&[
+        "add",
+        "@acme.flags",
+        &url,
+        "1.0.0",
+        "--allow",
+        "environment",
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("@acme.flags 1.0.0  environment"),
+        "{}",
+        stderr(&output)
+    );
+
+    // Reached through the standard library too: a `SessionStore` reads
+    // the profile's name for `secure`, so a package that makes one needs
+    // `environment` beside what opening its database needs.
+    let url = world.publish(
+        "@acme.visits",
+        "1.0.0",
+        OLD,
+        &[("index.sk8", MAKES_SESSIONS)],
+        "capabilities = ['environment', 'network', 'files']\n",
+    );
+    let output = world.run(&[
+        "add",
+        "@acme.visits",
+        &url,
+        "1.0.0",
+        "--allow",
+        "network,files",
+    ]);
+    assert!(!output.status.success(), "{}", stderr(&output));
+    let message = stderr(&output);
+    assert!(
+        message.contains("needs capabilities it isn't allowed: environment"),
+        "{message}"
     );
 }
 
