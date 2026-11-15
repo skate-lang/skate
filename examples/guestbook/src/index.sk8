@@ -123,9 +123,8 @@ export constant respond = (context: Context, request: Request, response: Respons
     // request's reference. An API client that sent JSON gets the answer
     // as JSON too (RFC 9457 problem details, every issue listed); a
     // browser gets text.
-    constant format: 'json' | 'text' = (request.bodyFormat == 'json') ? 'json' : 'text';
     return pages.dispatch(context, request, response).catch((error) =>
-        ok(response.answer(error, format)));
+        ok(response.answer(error, (request.bodyFormat == 'json') ? 'json' : 'text')));
 };
 
 // Creates the table the first time. `sql` templates never put values
@@ -178,12 +177,11 @@ constant handleEntry = (
     response: Response,
 ): Result<Response, Error> => {
     try setUp(context.db);
-    constant id = request.params.id;
     constant entry = try context.db.oneOrNull(
         Entry,
-        sql`SELECT id, title, body FROM entries WHERE id = {id}`,
+        sql`SELECT id, title, body FROM entries WHERE id = {request.params.id}`,
     ) ??
-        fail NotFound({ reason: `no entry {id}` });
+        fail NotFound({ reason: `no entry {request.params.id}` });
     return ok(response.setHtml(renderEntryPage(entry)));
 };
 
@@ -214,28 +212,19 @@ constant handleSigning = (
         Entry,
         sql`INSERT INTO entries (title, body) VALUES ({entry.title.trim()}, {entry.body}) RETURNING id, title, body`,
     );
-    // A name is remembered for the visitor's next visit.
-    constant answered = try remember(context, request, response, entry.name);
+    // A name is kept in the signer's session for their next visit; with
+    // no name, the response is left as it is. `update` waits until no
+    // other request is changing the visitor's session, stores the name
+    // and sets the cookie on the response.
+    constant name = entry.name?.trim() ?? '';
+    constant answered = (name.length == 0)
+        ? response
+        : try context.sessions.update(request, response, (current) => Visitor({ name }));
     // 303 See Other after a form, so the browser follows with a `GET`
     // and reloading the page doesn't sign again. An API client gets
     // 201 Created and the entry.
     return ok(answered.redirect('/')) if (fromForm);
     return ok(answered.setStatus(Status.created).setJson(signed));
-};
-
-// Keeps a signer's name in their session; with no name, the response
-// is left as it is. `update` waits until no other request is changing
-// the visitor's session, stores the name and sets the cookie on the
-// response.
-constant remember = (
-    context: Context,
-    request: Request,
-    response: Response,
-    name: string | null,
-): Result<Response, Error> => {
-    constant given = name?.trim() ?? '';
-    return ok(response) if (given.length == 0);
-    return context.sessions.update(request, response, (current) => Visitor({ name: given }));
 };
 
 // The pages. `html` templates are parsed when the program is checked, so
