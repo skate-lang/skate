@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 use std::ops::Range;
+use std::sync::{Mutex, OnceLock};
 
 use skate_diagnostics::{Applicability, Diagnostic, Edit, FileId, Span};
 use skate_syntax::SyntaxKind::*;
@@ -37,12 +38,36 @@ pub(crate) fn parse_all(program: &Program) -> Vec<(FileId, Parse)> {
         .infos
         .iter()
         .map(|info| {
-            (
-                info.id,
-                skate_syntax::parse(&program.files.get(info.id).text),
-            )
+            let text = &program.files.get(info.id).text;
+            let parse = if info.is_std {
+                parse_std(text)
+            } else {
+                skate_syntax::parse(text)
+            };
+            (info.id, parse)
         })
         .collect()
+}
+
+/// A standard library file's parse, made once per process.
+///
+/// Every program includes the whole standard library, so a process that
+/// checks many programs (a test harness, the language server) parsed
+/// the same files again for each: a third of every check. A parse is a
+/// function of the text alone, and its tree is shared rather than
+/// copied, so it's kept by text and handed out again.
+fn parse_std(text: &str) -> Parse {
+    static PARSED: OnceLock<Mutex<HashMap<String, Parse>>> = OnceLock::new();
+    let parsed = PARSED.get_or_init(Default::default);
+    if let Some(parse) = parsed.lock().expect("the parse cache").get(text) {
+        return parse.clone();
+    }
+    let parse = skate_syntax::parse(text);
+    parsed
+        .lock()
+        .expect("the parse cache")
+        .insert(text.to_string(), parse.clone());
+    parse
 }
 
 /// What a file's code can refer to at the top level.
