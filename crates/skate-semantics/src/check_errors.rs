@@ -1292,6 +1292,48 @@ pub(crate) fn cannot_infer(
     .help("write the type out in an argument, such as `(value: string) => …` for a function; or, if it's only in the result, annotate where the result goes")
 }
 
+/// A lambda's parameter that leaves out the type a call needed from it.
+pub(crate) struct LambdaParam {
+    pub name: String,
+    /// The parameter's name in the lambda.
+    pub at: Range<usize>,
+    /// What to annotate it with, when there's one answer (`Request`).
+    pub annotation: Option<String>,
+}
+
+/// E0405, where an unannotated lambda parameter is the one place that
+/// could say: a handler's `request` in `add('GET', '/', (context,
+/// request, response) => …)`. Named by the parameter rather than the
+/// variable, which the reader of a route table never wrote.
+pub(crate) fn cannot_infer_lambda_param(
+    file: FileId,
+    function: &str,
+    param: LambdaParam,
+) -> Diagnostic {
+    let LambdaParam {
+        name,
+        at,
+        annotation,
+    } = param;
+    let diagnostic = Diagnostic::error(
+        "E0405",
+        format!("`{name}` needs a type in this call to `{function}`"),
+    )
+    .primary(span(file, at.clone()), format!("say what `{name}` is here"))
+    .note(format!("A lambda's parameters take their types from `{function}`, but `{function}` works part of its own out from this one's, so the lambda has to write it."));
+    match annotation {
+        Some(annotation) => diagnostic.suggest(
+            format!("annotate it: `{name}: {annotation}`"),
+            [Edit::insert(
+                span(file, at.end..at.end),
+                format!(": {annotation}"),
+            )],
+            Applicability::NeedsReview,
+        ),
+        None => diagnostic.help(format!("annotate `{name}` with the type it takes")),
+    }
+}
+
 /// E0406: named arguments in a call through a function value.
 pub(crate) fn named_on_value(file: FileId, at: Range<usize>) -> Diagnostic {
     Diagnostic::error("E0406", "a call through a function value takes arguments by position only")

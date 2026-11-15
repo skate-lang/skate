@@ -53,14 +53,14 @@ error[E0400]: parameters can't have a separate outside name yet
    ├ note: Parameter labels (one name for callers, another inside the function) may come later. For now a parameter has one name, used both by callers that name the argument and by the function's body.
    ╰ help: use one name for both, such as `start`
 
-error[E0405]: can't tell what `$Input` is in this call to `apply`
-   ╭▸ src/index.sk8:28:31
+error[E0405]: `value` needs a type in this call to `apply`
+   ╭▸ src/index.sk8:28:38
    │
 28 │ constant run = (): integer => apply((value) => 1);
-   │                               ━━━━━━━━━━━━━━━━━━━ nothing here shows what `$Input` is
+   │                                      ━━━━━ say what `value` is here
    │
-   ├ note: A type variable is worked out from the arguments; here none of them says what it is.
-   ╰ help: write the type out in an argument, such as `(value: string) => …` for a function; or, if it's only in the result, annotate where the result goes
+   ├ note: A lambda's parameters take their types from `apply`, but `apply` works part of its own out from this one's, so the lambda has to write it.
+   ╰ help: annotate `value` with the type it takes
 
 error[E0428]: an opaque type is declared, not written in place
    ╭▸ src/index.sk8:30:14

@@ -5074,6 +5074,14 @@ impl Checker<'_> {
                 return self.error_expr(node);
             }
             if used && unknown {
+                if let Some(lambda) =
+                    self.unannotated_lambda_param(&function.params, &slots, var, &bound)
+                {
+                    self.analysis
+                        .diagnostics
+                        .push(errors::cannot_infer_lambda_param(file, &name, lambda));
+                    return self.error_expr(node);
+                }
                 let var_name = self.sig.types.display(param_ty);
                 self.analysis.diagnostics.push(errors::cannot_infer(
                     file,
@@ -5482,6 +5490,83 @@ impl Checker<'_> {
             &function,
         ));
         self.poison();
+    }
+
+    /// The lambda parameter whose annotation would have said what `var`
+    /// is, when the lambda leaves it out: `request` in `add('GET', '/',
+    /// (context, request, response) => …)`, whose `Request<$Params>`
+    /// is the only place `$Params` appears. With the annotation to
+    /// suggest when the variable has a default there (`Request`, for
+    /// `Request<$Params = {}>`), so the fix is code that checks.
+    fn unannotated_lambda_param(
+        &mut self,
+        params: &[FnParam],
+        slots: &[Option<SyntaxNode>],
+        var: TypeParamId,
+        bound: &HashMap<TypeParamId, TypeId>,
+    ) -> Option<errors::LambdaParam> {
+        let var_ty = self.sig.types.intern(TypeKind::Param(var));
+        for (param, slot) in params.iter().zip(slots) {
+            let Some(lambda) = slot.as_ref().filter(|s| s.kind() == LAMBDA_EXPR) else {
+                continue;
+            };
+            let TypeKind::Function(wanted) = self.sig.types.kind(param.ty).clone() else {
+                continue;
+            };
+            let written: Vec<SyntaxNode> = lambda
+                .children()
+                .find(|c| c.kind() == PARAM_LIST)
+                .map(|list| list.children().filter(|c| c.kind() == PARAM).collect())
+                .unwrap_or_default();
+            for (wanted, written) in wanted.params.iter().zip(&written) {
+                if !self.mentions(wanted.ty, var_ty)
+                    || written.children().any(|c| c.kind() == TYPE_ANNOTATION)
+                {
+                    continue;
+                }
+                let Some(pattern) = written
+                    .children()
+                    .find(|c| c.kind().is_declaration_pattern())
+                else {
+                    continue;
+                };
+                let annotation = self.defaulted(wanted.ty, var, bound);
+                return Some(errors::LambdaParam {
+                    name: pattern.text().to_string().trim().to_string(),
+                    at: trimmed_range(&pattern),
+                    annotation,
+                });
+            }
+        }
+        None
+    }
+
+    /// `ty` written out with `var` as the default its type gives it
+    /// (`Request<$Params>` is `Request`), when that leaves nothing to
+    /// work out: what an annotation in place of `ty` would say.
+    fn defaulted(
+        &mut self,
+        ty: TypeId,
+        var: TypeParamId,
+        bound: &HashMap<TypeParamId, TypeId>,
+    ) -> Option<String> {
+        let TypeKind::Named(decl, args) = self.sig.types.kind(ty).clone() else {
+            return None;
+        };
+        let defaults = self.sig.types.decl(decl).defaults.clone();
+        let mut map: HashMap<TypeParamId, TypeId> = bound
+            .iter()
+            .filter(|&(_, &to)| !self.mentions_param(to, var))
+            .map(|(&from, &to)| (from, to))
+            .collect();
+        let at = args
+            .iter()
+            .position(|&arg| matches!(self.sig.types.kind(arg), TypeKind::Param(p) if *p == var))?;
+        map.insert(var, defaults.get(at).copied().flatten()?);
+        let written = self.sig.types.substitute(ty, &map);
+        let open = self.sig.types.involves_error(written)
+            || self.sig.types.param_inside(written).is_some();
+        (!open).then(|| self.sig.types.display(written))
     }
 
     fn mentions_param(&self, ty: TypeId, param: TypeParamId) -> bool {
