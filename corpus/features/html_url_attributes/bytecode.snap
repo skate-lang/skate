@@ -1,0 +1,91 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an HTML attribute is a URL only when the HTML standard says so, on the elements it says, and every other attribute, `data-*` ones included, is text escaped as written"
+---
+fn index.stimulus (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=descriptor
+    0  LoadConst r3, "<div"                 ; 11:51
+    1  Escape r4, r0, Attribute whole "data-action" ; 11:75
+    2  ConcatStr r2, r3, r4                 ; 11:51
+    3  LoadConst r5, "></div>"
+    4  ConcatStr r1, r2, r5
+    5  Return r1
+
+fn index.icon (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=name
+    0  LoadConst r3, "<span"                ; 13:41
+    1  Escape r4, r0, Attribute whole "data-icon" ; 13:64
+    2  ConcatStr r2, r3, r4                 ; 13:41
+    3  LoadConst r5, "></span>"
+    4  ConcatStr r1, r2, r5
+    5  Return r1
+
+fn index.hourly (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=rate
+    0  LoadConst r3, "<span"                ; 15:43
+    1  Escape r4, r0, Attribute whole "data-hourly" ; 15:68
+    2  ConcatStr r2, r3, r4                 ; 15:43
+    3  LoadConst r5, "></span>"
+    4  ConcatStr r1, r2, r5
+    5  Return r1
+
+fn index.form (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=target
+    0  LoadConst r3, "<form"                ; 19:43
+    1  Escape r4, r0, UrlWhole whole "action" ; 19:63
+    2  ConcatStr r2, r3, r4                 ; 19:43
+    3  LoadConst r5, "></form>"
+    4  ConcatStr r1, r2, r5
+    5  Return r1
+
+fn index.action (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=verb
+    0  LoadConst r3, "<my-button"           ; 21:43
+    1  Escape r4, r0, Attribute whole "action" ; 21:68
+    2  ConcatStr r2, r3, r4                 ; 21:43
+    3  LoadConst r5, "></my-button>"
+    4  ConcatStr r1, r2, r5
+    5  Return r1
+
+fn index.object (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=file
+    0  LoadConst r3, "<object"              ; 24:43
+    1  Escape r4, r0, UrlWhole whole "data" ; 24:63
+    2  ConcatStr r2, r3, r4                 ; 24:43
+    3  LoadConst r5, "></object>"
+    4  ConcatStr r1, r2, r5
+    5  Return r1
+
+fn index.cite (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=source
+    0  LoadConst r3, "<blockquote"          ; 26:43
+    1  Escape r4, r0, UrlWhole whole "cite" ; 26:67
+    2  ConcatStr r2, r3, r4                 ; 26:43
+    3  LoadConst r5, "></blockquote>"
+    4  ConcatStr r1, r2, r5
+    5  Return r1
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=15
+    0  LoadConst r8, "save & close"         ; 37:20
+    1  Call r8, index.action                ; 37:13
+    2  Move r1, r8
+    3  LoadConst r9, "/a b"                 ; 38:16
+    4  Call r9, index.cite                  ; 38:11
+    5  Move r2, r9
+    6  LoadConst r10, "mdi:home"            ; 39:16
+    7  Call r10, index.form                 ; 39:11
+    8  Move r3, r10
+    9  LoadConst r11, "lunch: 12 to 2"      ; 40:20
+   10  Call r11, index.hourly               ; 40:13
+   11  Move r4, r11
+   12  LoadConst r12, "mdi:home"            ; 41:16
+   13  Call r12, index.icon                 ; 41:11
+   14  Move r5, r12
+   15  LoadConst r13, "javascript:alert(1)" ; 42:20
+   16  Call r13, index.object               ; 42:13
+   17  Move r6, r13
+   18  LoadConst r14, "click->hello#greet"  ; 43:24
+   19  Call r14, index.stimulus             ; 43:15
+   20  Move r7, r14
+   21  MakeRecord r0, { action: Html, cite: Html, form: Html, hourly: Html, icon: Html, object: Html, stimulus: Html }, r1 ; 36:7
+   22  Return r0

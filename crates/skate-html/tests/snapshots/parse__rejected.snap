@@ -267,13 +267,19 @@ error[E0639]: a hole can't be inside a doctype
   help: write `<!doctype html>`
 === <img srcset="{} 2x">
 markup "<img srcset=\" 2x\">"
-error[E0640]: a hole can't be in a `srcset` attribute
+error[E0640]: a hole can't be in the `srcset` attribute
   at hole 1: inside a list of URLs
   note: `srcset` holds a list of URLs, and one hole could hold several; each URL needs its own scheme check. Not supported yet.
   help: use one URL in `src="{url}"`, or write the list from fixed URLs
+=== <link rel="preload" as="image" imagesrcset="{} 2x">
+markup "<link rel=\"preload\" as=\"image\" imagesrcset=\" 2x\">"
+error[E0640]: a hole can't be in the `imagesrcset` attribute
+  at hole 1: inside a list of URLs
+  note: `imagesrcset` holds a list of URLs, and one hole could hold several; each URL needs its own scheme check. Not supported yet.
+  help: use one URL in `href="{url}"`, or write the list from fixed URLs
 === <a ping="{}">x</a>
 markup "<a ping=\"\">x</a>"
-error[E0640]: a hole can't be in a `ping` attribute
+error[E0640]: a hole can't be in the `ping` attribute
   at hole 1: inside a list of URLs
   note: `ping` holds a list of URLs, and one hole could hold several; each URL needs its own scheme check. Not supported yet.
   help: use one URL in `src="{url}"`, or write the list from fixed URLs

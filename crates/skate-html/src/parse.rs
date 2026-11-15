@@ -1047,14 +1047,17 @@ impl Parser {
             Refusal::UrlList => {
                 let e = self.error(
                     "E0640",
-                    format!("a hole can't be in a `{attribute}` attribute"),
+                    format!("a hole can't be in the `{attribute}` attribute"),
                     at,
                     "inside a list of URLs",
                 );
                 self.note(e, &format!("`{attribute}` holds a list of URLs, and one hole could hold several; each URL needs its own scheme check. Not supported yet."));
+                let single = if element == "link" { "href" } else { "src" };
                 self.help(
                     e,
-                    "use one URL in `src=\"{url}\"`, or write the list from fixed URLs",
+                    &format!(
+                        "use one URL in `{single}=\"{{url}}\"`, or write the list from fixed URLs"
+                    ),
                 );
             }
             Refusal::Srcdoc => {

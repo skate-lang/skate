@@ -52,11 +52,36 @@ hole 7 UrlPath in <a> href
 markup "\">m</a><a href=\"#"
 hole 9 UrlQuery in <a> href
 markup "\">f</a>"
-=== <div data-avatar-url="{}" data-id="{}"></div>
+=== <form action="{}"><button formaction="{}">x</button></form><object data="{}"></object>
+markup "<form"
+hole 1 UrlWhole in <form> action whole " action=\"" " action" "\""
+markup "><button"
+hole 3 UrlWhole in <button> formaction whole " formaction=\"" " formaction" "\""
+markup ">x</button></form><object"
+hole 5 UrlWhole in <object> data whole " data=\"" " data" "\""
+markup "></object>"
+=== <video poster="{}"></video><q cite="{}">x</q><my-player src="{}"></my-player>
+markup "<video"
+hole 1 UrlWhole in <video> poster whole " poster=\"" " poster" "\""
+markup "></video><q"
+hole 3 UrlWhole in <q> cite whole " cite=\"" " cite" "\""
+markup ">x</q><my-player"
+hole 5 UrlWhole in <my-player> src whole " src=\"" " src" "\""
+markup "></my-player>"
+=== <div data-avatar-url="{}" data-id="{}" data-action="{}" data-icon="{}"></div>
 markup "<div"
-hole 1 UrlWhole in <div> data-avatar-url whole " data-avatar-url=\"" " data-avatar-url" "\""
+hole 1 Attribute in <div> data-avatar-url whole " data-avatar-url=\"" " data-avatar-url" "\""
 hole 3 Attribute in <div> data-id whole " data-id=\"" " data-id" "\""
+hole 5 Attribute in <div> data-action whole " data-action=\"" " data-action" "\""
+hole 7 Attribute in <div> data-icon whole " data-icon=\"" " data-icon" "\""
 markup "></div>"
+=== <my-button action="{}" data="{}"></my-button><a :href="{}">x</a>
+markup "<my-button"
+hole 1 Attribute in <my-button> action whole " action=\"" " action" "\""
+hole 3 Attribute in <my-button> data whole " data=\"" " data" "\""
+markup "></my-button><a"
+hole 5 Attribute in <a> :href whole " :href=\"" " :href" "\""
+markup ">x</a>"
 === <title>{} | Site</title><textarea name="bio">{}</textarea>
 markup "<title>"
 hole 1 EscapableText in <title>
@@ -124,9 +149,11 @@ markup "\">t</a>"
 markup "<a href=\"/go?to=javascript:"
 hole 1 UrlQuery in <a> href
 markup "\">x</a>"
-=== <p title="Note: {}"></p>
+=== <p title="Note: {}" data-icon="mdi:{}"></p>
 markup "<p title=\"Note: "
 hole 1 Attribute in <p> title
+markup "\" data-icon=\"mdi:"
+hole 3 Attribute in <p> data-icon
 markup "\"></p>"
 === <a href="{}/a:{}">x</a><a href="{}?q=a:{}">y</a>
 markup "<a href=\""

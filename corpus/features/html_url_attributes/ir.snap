@@ -1,0 +1,35 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an HTML attribute is a URL only when the HTML standard says so, on the elements it says, and every other attribute, `data-*` ones included, is text escaped as written"
+---
+fn index.stimulus(descriptor%0: string): Html {
+    return add(add("<div", escape(descriptor%0 @attribute whole " data-action")), "></div>")
+}
+
+fn index.icon(name%0: string): Html {
+    return add(add("<span", escape(name%0 @attribute whole " data-icon")), "></span>")
+}
+
+fn index.hourly(rate%0: string): Html {
+    return add(add("<span", escape(rate%0 @attribute whole " data-hourly")), "></span>")
+}
+
+fn index.form(target%0: string): Html {
+    return add(add("<form", escape(target%0 @url whole " action")), "></form>")
+}
+
+fn index.action(verb%0: string): Html {
+    return add(add("<my-button", escape(verb%0 @attribute whole " action")), "></my-button>")
+}
+
+fn index.object(file%0: string): Html {
+    return add(add("<object", escape(file%0 @url whole " data")), "></object>")
+}
+
+fn index.cite(source%0: string): Html {
+    return add(add("<blockquote", escape(source%0 @url whole " cite")), "></blockquote>")
+}
+
+fn index.main(): { action: Html, cite: Html, form: Html, hourly: Html, icon: Html, object: Html, stimulus: Html } {
+    return record { call index.action("save & close"), call index.cite("/a b"), call index.form("mdi:home"), call index.hourly("lunch: 12 to 2"), call index.icon("mdi:home"), call index.object("javascript:alert(1)"), call index.stimulus("click->hello#greet") }
+}

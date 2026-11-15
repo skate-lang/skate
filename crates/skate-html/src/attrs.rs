@@ -24,7 +24,7 @@ pub(crate) enum Refusal {
     Handler,
     /// `style`: CSS.
     Style,
-    /// `srcset`, `ping`: lists of URLs.
+    /// `srcset`, `imagesrcset`, `ping`: lists of URLs.
     UrlList,
     /// `srcdoc`: a whole document.
     Srcdoc,
@@ -48,27 +48,21 @@ const INTERPRETER_ATTRIBUTES: [&str; 7] = [
 /// hole may fill it.
 pub(crate) const SAFE_META_NAMES: [&str; 3] = ["description", "author", "keywords"];
 
-/// URL attributes by name (after `data-` and any namespace prefix).
-const URL_ATTRIBUTES: [&str; 19] = [
-    "href",
-    "src",
-    "action",
-    "formaction",
-    "poster",
-    "cite",
-    "data",
-    "codebase",
-    "classid",
-    "archive",
-    "background",
-    "longdesc",
-    "usemap",
-    "manifest",
-    "icon",
-    "profile",
-    "itemid",
-    "itemtype",
-    "xmlns",
+/// The attributes whose value is one URL the browser loads, follows or
+/// submits to, from the HTML standard's index of attributes, with SVG's
+/// `xlink:href`: by name, and the elements they're URLs on. `href` and
+/// `src` are URLs on any element, custom and SVG ones included. Every
+/// other attribute is text, `data-*` ones included: a script reads
+/// those, and only it knows what they mean.
+const URL_ATTRIBUTES: [(&str, Option<&[&str]>); 8] = [
+    ("href", None),
+    ("src", None),
+    ("xlink:href", None),
+    ("action", Some(&["form"])),
+    ("formaction", Some(&["button", "input"])),
+    ("cite", Some(&["blockquote", "del", "ins", "q"])),
+    ("data", Some(&["object"])),
+    ("poster", Some(&["video"])),
 ];
 
 /// How holes in `attribute`'s value on `element` are treated (both
@@ -77,7 +71,7 @@ pub(crate) fn classify(element: &str, attribute: &str) -> AttrKind {
     let refused = match attribute {
         _ if attribute.starts_with("on") => Some(Refusal::Handler),
         "style" => Some(Refusal::Style),
-        "srcset" | "ping" => Some(Refusal::UrlList),
+        "srcset" | "imagesrcset" | "ping" => Some(Refusal::UrlList),
         "srcdoc" => Some(Refusal::Srcdoc),
         "http-equiv" | "charset" | "accept-charset" => Some(Refusal::Decoding),
         "content" if element == "meta" => return AttrKind::MetaContent,
@@ -90,18 +84,10 @@ pub(crate) fn classify(element: &str, attribute: &str) -> AttrKind {
     if let Some(refusal) = refused {
         return AttrKind::Refused(refusal);
     }
-    let name = attribute.strip_prefix("data-").unwrap_or(attribute);
-    let name = name.rsplit(':').next().unwrap_or(name);
-    if URL_ATTRIBUTES.contains(&name) {
-        return AttrKind::Url;
-    }
-    if name == "srclang" {
-        return AttrKind::Plain;
-    }
-    if ["src", "uri", "url"].iter().any(|part| name.contains(part)) {
-        return AttrKind::Url;
-    }
-    AttrKind::Plain
+    let url = URL_ATTRIBUTES.iter().any(|(name, elements)| {
+        *name == attribute && elements.is_none_or(|elements| elements.contains(&element))
+    });
+    if url { AttrKind::Url } else { AttrKind::Plain }
 }
 
 #[cfg(test)]
@@ -112,9 +98,24 @@ mod tests {
     fn classes() {
         assert_eq!(classify("a", "href"), AttrKind::Url);
         assert_eq!(classify("use", "xlink:href"), AttrKind::Url);
-        assert_eq!(classify("div", "data-avatar-url"), AttrKind::Url);
-        assert_eq!(classify("img", "data-src"), AttrKind::Url);
+        assert_eq!(classify("my-player", "src"), AttrKind::Url);
+        assert_eq!(classify("form", "action"), AttrKind::Url);
+        assert_eq!(classify("object", "data"), AttrKind::Url);
+        // Text: data attributes, whatever their name says; a URL
+        // attribute's name on an element it isn't defined for; a name
+        // that only contains one.
+        assert_eq!(classify("div", "data-avatar-url"), AttrKind::Plain);
+        assert_eq!(classify("img", "data-src"), AttrKind::Plain);
+        assert_eq!(classify("div", "data-action"), AttrKind::Plain);
+        assert_eq!(classify("my-button", "action"), AttrKind::Plain);
+        assert_eq!(classify("div", "data"), AttrKind::Plain);
+        assert_eq!(classify("a", ":href"), AttrKind::Plain);
+        assert_eq!(classify("span", "data-hourly"), AttrKind::Plain);
         assert_eq!(classify("track", "srclang"), AttrKind::Plain);
+        assert_eq!(
+            classify("link", "imagesrcset"),
+            AttrKind::Refused(Refusal::UrlList)
+        );
         assert_eq!(classify("div", "class"), AttrKind::Plain);
         assert_eq!(classify("input", "type"), AttrKind::Plain);
         assert_eq!(classify("script", "nonce"), AttrKind::Plain);

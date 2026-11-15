@@ -140,7 +140,12 @@ fn accepted() {
         "<button disabled=\"{}\" class=\"btn {}\">Go</button>",
         "<a href=\"{}\">x</a><a href=\"{}?page=2\">y</a><a href=\"/search?q={}&amp;p={}\">z</a>",
         "<a href=\"https://{}/x/{}{}\">x</a><a href=\"mailto:{}\">m</a><a href=\"#{}\">f</a>",
-        "<div data-avatar-url=\"{}\" data-id=\"{}\"></div>",
+        // URL attributes by the HTML standard's names, on the elements
+        // that define them; `data-*` and every other name is text.
+        "<form action=\"{}\"><button formaction=\"{}\">x</button></form><object data=\"{}\"></object>",
+        "<video poster=\"{}\"></video><q cite=\"{}\">x</q><my-player src=\"{}\"></my-player>",
+        "<div data-avatar-url=\"{}\" data-id=\"{}\" data-action=\"{}\" data-icon=\"{}\"></div>",
+        "<my-button action=\"{}\" data=\"{}\"></my-button><a :href=\"{}\">x</a>",
         "<title>{} | Site</title><textarea name=\"bio\">{}</textarea>",
         "<textarea><b>not a tag</b> {}</textarea>",
         "<script>if (a < b && c) { x('</div>'); } <!-- </script>",
@@ -164,7 +169,7 @@ fn accepted() {
         // comes after a `/` or `?`.
         "<a href=\"mailto:{}?subject={}\">m</a><a href=\"TEL:{}\">t</a>",
         "<a href=\"/go?to=javascript:{}\">x</a>",
-        "<p title=\"Note: {}\"></p>",
+        "<p title=\"Note: {}\" data-icon=\"mdi:{}\"></p>",
         "<a href=\"{}/a:{}\">x</a><a href=\"{}?q=a:{}\">y</a>",
         // A `<meta content>` hole, with a `name` from the safe list
         // written before or after it, in any case.
@@ -247,6 +252,7 @@ fn rejected() {
         "<!doctype {}>",
         // E0640, E0641, E0642
         "<img srcset=\"{} 2x\">",
+        "<link rel=\"preload\" as=\"image\" imagesrcset=\"{} 2x\">",
         "<a ping=\"{}\">x</a>",
         "<iframe srcdoc=\"{}\"></iframe>",
         "<meta http-equiv=\"{}\">",

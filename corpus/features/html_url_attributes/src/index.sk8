@@ -1,0 +1,44 @@
+// feature: an HTML attribute is a URL only when the HTML standard says so, on the elements it says, and every other attribute, `data-*` ones included, is text escaped as written
+// describes: "Templates and embedded languages"
+// expect: { action: '<my-button action="save &amp; close"></my-button>', cite: '<blockquote cite="/a%20b"></blockquote>', form: '<form action="about:invalid#blocked"></form>', hourly: '<span data-hourly="lunch: 12 to 2"></span>', icon: '<span data-icon="mdi:home"></span>', object: '<object data="about:invalid#blocked"></object>', stimulus: '<div data-action="click-&gt;hello#greet"></div>' }
+
+import @skate.html [Html, html];
+
+// Data attributes are read by a script, which alone knows what they
+// mean: a Stimulus action keeps its `->`, an Iconify name its `mdi:`
+// prefix, and a name that only contains `url` isn't a URL. Each value
+// would be percent-encoded or blocked as a URL.
+constant stimulus = (descriptor: string): Html => html`<div data-action="{descriptor}"></div>`;
+
+constant icon = (name: string): Html => html`<span data-icon="{name}"></span>`;
+
+constant hourly = (rate: string): Html => html`<span data-hourly="{rate}"></span>`;
+
+// `action` is a URL on `<form>`, so a scheme it doesn't allow is
+// blocked; on another element it's text, and a space stays a space.
+constant form = (target: string): Html => html`<form action="{target}"></form>`;
+
+constant action = (verb: string): Html => html`<my-button action="{verb}"></my-button>`;
+
+// The standard's other URL attributes are still checked and encoded.
+constant object = (file: string): Html => html`<object data="{file}"></object>`;
+
+constant cite = (source: string): Html => html`<blockquote cite="{source}"></blockquote>`;
+
+export constant main = (): {
+    action: Html,
+    cite: Html,
+    form: Html,
+    hourly: Html,
+    icon: Html,
+    object: Html,
+    stimulus: Html,
+} => ({
+    action: action('save & close'),
+    cite: cite('/a b'),
+    form: form('mdi:home'),
+    hourly: hourly('lunch: 12 to 2'),
+    icon: icon('mdi:home'),
+    object: object('javascript:alert(1)'),
+    stimulus: stimulus('click->hello#greet'),
+});
