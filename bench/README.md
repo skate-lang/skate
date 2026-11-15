@@ -128,6 +128,16 @@ time (`200`, the whole file); `stylesheet-revalidated` sends its tag in
 Python would hand the file to nginx or a static-file middleware, which
 measures something else.
 
+### `routes`
+
+A `Routes` table of 20 routes, built at load: a listing and a detail
+route for each of seven sections of 100 items, whose handlers hold the
+section's items, and five pages whose handlers hold their text. The
+request is `GET /status`, whose handler holds nothing and answers `ok`,
+so it measures what a request pays for the routes it doesn't take.
+Only Skate has an app: the cost it looks for is how Skate's top-level
+constants reach a request.
+
 ### Response check
 
 `scenario.py` renders the expected page from the database. Before

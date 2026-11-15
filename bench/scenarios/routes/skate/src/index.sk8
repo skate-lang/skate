@@ -1,0 +1,102 @@
+// The routes scenario: a table of 20 routes, most of whose handlers
+// hold data built at load (a section's items, a page's text), and a
+// request for the one that holds nothing: `GET /status`, answered `ok`.
+
+import @skate.http [Request, Response, Routes];
+
+type Context = {};
+
+type Item = { id: integer, name: string, category: string, description: string, price: integer };
+
+type Handler = (context: Context, request: Request, response: Response) => Result<Response, Error>;
+type ItemHandler = (
+    context: Context,
+    request: Request<{ id: integer }>,
+    response: Response,
+) => Result<Response, Error>;
+
+// A section's `count` items, each with a description of a few hundred
+// characters.
+constant items = (section: string, count: integer): Item[] => {
+    mutable all: Item[] = [];
+    while (all.length < count) {
+        constant id = all.length;
+        all.push({
+            id,
+            name: `{section} item {id}`,
+            category: section,
+            description: `Item {id} of the {section} section, described at about the length a shop gives a product: what it is, what it is made of, how big it is, how it is used and looked after, and why someone would want one.`,
+            price: id * 125,
+        });
+    }
+    return all;
+};
+
+// About `size` characters of text for a page.
+constant text = (title: string, size: integer): string => {
+    mutable out = `{title}\n\n`;
+    while (out.length < size) {
+        out += 'A paragraph of the page, the sort of text an about or terms page holds. ';
+    }
+    return out;
+};
+
+// Every item of a section.
+constant listing = (
+    all: Item[],
+): Handler => (context: Context, request: Request, response: Response): Result<Response, Error> =>
+    ok(response.setJson(all));
+
+// One item of a section, by its `id`.
+constant detail = (
+    all: Item[],
+): ItemHandler => (
+    context: Context,
+    request: Request<{ id: integer }>,
+    response: Response,
+): Result<Response, Error> => ok(response.setJson(all[request.params.id]));
+
+// A page of text.
+constant page = (
+    body: string,
+): Handler => (context: Context, request: Request, response: Response): Result<Response, Error> =>
+    ok(response.setText(body));
+
+constant status = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => ok(response.setText('ok'));
+
+constant books = items('books', 100);
+constant music = items('music', 100);
+constant films = items('films', 100);
+constant games = items('games', 100);
+constant tools = items('tools', 100);
+constant toys = items('toys', 100);
+constant garden = items('garden', 100);
+
+constant pages = Routes.create(Context)
+    .add('GET', '/status', status)
+    .add('GET', '/', page(text('Home', 4000)))
+    .add('GET', '/about', page(text('About', 8000)))
+    .add('GET', '/terms', page(text('Terms', 16000)))
+    .add('GET', '/privacy', page(text('Privacy', 16000)))
+    .add('GET', '/books', listing(books))
+    .add('GET', '/books/:id', detail(books))
+    .add('GET', '/music', listing(music))
+    .add('GET', '/music/:id', detail(music))
+    .add('GET', '/films', listing(films))
+    .add('GET', '/films/:id', detail(films))
+    .add('GET', '/games', listing(games))
+    .add('GET', '/games/:id', detail(games))
+    .add('GET', '/tools', listing(tools))
+    .add('GET', '/tools/:id', detail(tools))
+    .add('GET', '/toys', listing(toys))
+    .add('GET', '/toys/:id', detail(toys))
+    .add('GET', '/garden', listing(garden))
+    .add('GET', '/garden/:id', detail(garden))
+    .add('GET', '/help', page(text('Help', 4000)));
+
+export constant main = (request: Request, response: Response): Response =>
+    pages.dispatch({}, request, response).catch((error) => ok(response.answer(error)));
