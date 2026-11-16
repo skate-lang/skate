@@ -478,9 +478,10 @@ mod tests {
     #[test]
     fn a_path_listed_for_another_profile_names_this_one() {
         let dir = tempfile::tempdir().expect("a folder");
-        let read = skate_config::read_text(
-            "[project]\nskate = '0.2'\n\n[files]\nwrite = ['guestbook.sqlite']\n\n[profiles.development.files]\nwrite = ['scratch/']\n",
-        );
+        let read = skate_config::read_text(&format!(
+            "[project]\nskate = '{}'\n\n[files]\nwrite = ['guestbook.sqlite']\n\n[profiles.development.files]\nwrite = ['scratch/']\n",
+            skate_config::toolchain()
+        ));
         assert!(read.diagnostics.is_empty(), "{:?}", read.diagnostics);
         let profile = |name: &str| read.config.profile(name).expect("a profile").clone();
         let production = profile("production");

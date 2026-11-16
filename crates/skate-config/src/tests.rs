@@ -258,7 +258,18 @@ fn moving_a_project_from_0_1_says_it_needs_a_files_section() {
 fn this_skate_is_the_workspace_version() {
     let full = env!("CARGO_PKG_VERSION");
     assert_eq!(toolchain().to_string(), skate_version_text(full));
-    assert_eq!(toolchain(), SkateVersion { major: 0, minor: 2 });
+    // Read apart here too, so the test doesn't name the version it runs
+    // at: a release moves it, and the suite has to pass on either side.
+    let number = |at: usize| full.split('.').nth(at).unwrap().parse().unwrap();
+    assert_eq!(
+        toolchain(),
+        SkateVersion {
+            major: number(0),
+            minor: number(1)
+        }
+    );
+    // The patch is dropped, not the major: 1.4.2 is 1.4.
+    assert_eq!(skate_version_text("1.4.2"), "1.4");
 }
 
 fn production(config: &Config) -> &Profile {

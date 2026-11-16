@@ -148,7 +148,11 @@ fn adds_an_import_when_one_file_offers_the_name() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     std::fs::create_dir_all(root.join("src/lib")).unwrap();
-    std::fs::write(root.join("skate.toml"), "[project]\nskate = '0.2'\n").unwrap();
+    std::fs::write(
+        root.join("skate.toml"),
+        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+    )
+    .unwrap();
     std::fs::write(
         root.join("src/lib/helpers.sk8"),
         "export constant helper = (): integer => 1;\n",
@@ -169,7 +173,11 @@ fn removes_unused_imports() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     std::fs::create_dir_all(root.join("src")).unwrap();
-    std::fs::write(root.join("skate.toml"), "[project]\nskate = '0.2'\n").unwrap();
+    std::fs::write(
+        root.join("skate.toml"),
+        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+    )
+    .unwrap();
     let index = root.join("src/index.sk8");
     std::fs::write(
         &index,

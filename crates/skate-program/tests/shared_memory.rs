@@ -31,7 +31,11 @@ export constant touch = (): integer => table.length + logo.contents.length;
 
 fn load() -> (tempfile::TempDir, Loaded) {
     let dir = tempfile::tempdir().unwrap();
-    std::fs::write(dir.path().join("skate.toml"), "[project]\nskate = '0.2'\n").unwrap();
+    std::fs::write(
+        dir.path().join("skate.toml"),
+        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+    )
+    .unwrap();
     std::fs::create_dir(dir.path().join("src")).unwrap();
     std::fs::write(dir.path().join("src/index.sk8"), PROGRAM).unwrap();
     std::fs::create_dir(dir.path().join("assets")).unwrap();
@@ -127,7 +131,10 @@ fn the_limit_tells_copies_per_worker_from_bytes_once() {
 fn the_check_uses_the_profile_s_limit_and_most_workers() {
     let (_dir, loaded) = load();
     let check = |settings: &str| {
-        let text = format!("[project]\nskate = '0.2'\n\n{settings}");
+        let text = format!(
+            "[project]\nskate = '{}'\n\n{settings}",
+            skate_config::toolchain()
+        );
         let read = skate_config::read_text(&text);
         assert!(read.diagnostics.is_empty(), "{:?}", read.diagnostics);
         let profile = read.config.profile("production").unwrap().clone();

@@ -98,15 +98,21 @@ mod tests {
     /// replaces the entry in place; removing leaves the rest.
     #[test]
     fn dependencies_are_edited_in_place() {
-        let text = "# My app.\n[project]\nskate = '0.2'\nsource = 'src'\n\n[dependencies]\n'@acme.tax' = { git = 'https://t', version = '1.0.0' }\n\n[packages]\nminimumReleaseAge = '7d'\n";
+        let text = format!(
+            "# My app.\n[project]\nskate = '{}'\nsource = 'src'\n\n[dependencies]\n'@acme.tax' = {{ git = 'https://t', version = '1.0.0' }}\n\n[packages]\nminimumReleaseAge = '7d'\n",
+            skate_config::toolchain()
+        );
         let added = set(
-            text,
+            &text,
             "@acme.billing",
             "'@acme.billing' = { git = 'https://b', version = '1.4.0' }",
         );
         assert_eq!(
             added,
-            "# My app.\n[project]\nskate = '0.2'\nsource = 'src'\n\n[dependencies]\n'@acme.tax' = { git = 'https://t', version = '1.0.0' }\n'@acme.billing' = { git = 'https://b', version = '1.4.0' }\n\n[packages]\nminimumReleaseAge = '7d'\n"
+            format!(
+                "# My app.\n[project]\nskate = '{}'\nsource = 'src'\n\n[dependencies]\n'@acme.tax' = {{ git = 'https://t', version = '1.0.0' }}\n'@acme.billing' = {{ git = 'https://b', version = '1.4.0' }}\n\n[packages]\nminimumReleaseAge = '7d'\n",
+                skate_config::toolchain()
+            )
         );
         let replaced = set(
             &added,
@@ -122,13 +128,19 @@ mod tests {
         assert!(!removed.contains("@acme.tax"));
         assert!(removed.contains("# My app."));
         let fresh = set(
-            "[project]\nskate = '0.2'\nsource = 'src'\n",
+            &format!(
+                "[project]\nskate = '{}'\nsource = 'src'\n",
+                skate_config::toolchain()
+            ),
             "@acme.tax",
             "'@acme.tax' = { git = 'https://t', version = '1.0.0' }",
         );
         assert_eq!(
             fresh,
-            "[project]\nskate = '0.2'\nsource = 'src'\n\n[dependencies]\n'@acme.tax' = { git = 'https://t', version = '1.0.0' }\n"
+            format!(
+                "[project]\nskate = '{}'\nsource = 'src'\n\n[dependencies]\n'@acme.tax' = {{ git = 'https://t', version = '1.0.0' }}\n",
+                skate_config::toolchain()
+            )
         );
     }
 }

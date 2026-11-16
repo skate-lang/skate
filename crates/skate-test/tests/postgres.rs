@@ -249,7 +249,11 @@ fn a_query_is_cancelled_when_the_run_runs_out_of_time() {
     std::fs::create_dir(dir.path().join("src")).expect("src/");
     std::fs::write(
         dir.path().join("skate.toml"),
-        format!("[project]\nskate = '0.2'\n{}", grants(&server.tcp)),
+        format!(
+            "[project]\nskate = '{}'\n{}",
+            skate_config::toolchain(),
+            grants(&server.tcp)
+        ),
     )
     .expect("skate.toml");
     // The second test asks the server whether the first one's sleep is
@@ -362,7 +366,10 @@ fn connecting(url: &str, grants: &str) -> String {
     std::fs::create_dir(dir.path().join("src")).expect("src/");
     std::fs::write(
         dir.path().join("skate.toml"),
-        format!("[project]\nskate = '0.2'\n{grants}"),
+        format!(
+            "[project]\nskate = '{}'\n{grants}",
+            skate_config::toolchain()
+        ),
     )
     .expect("skate.toml");
     let source = format!(

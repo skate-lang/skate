@@ -22,7 +22,7 @@ fn a_package_embeds_from_its_own_folder() {
     std::fs::create_dir_all(package.join("assets")).unwrap();
     std::fs::write(
         package.join("skate.toml"),
-        "[project]\nskate = '0.2'\n\n[package]\nname = '@acme.ui'\nversion = '2.0.0'\nexports = ['index']\n",
+        format!("[project]\nskate = '{}'\n\n[package]\nname = '@acme.ui'\nversion = '2.0.0'\nexports = ['index']\n", skate_config::toolchain()),
     )
     .unwrap();
     std::fs::write(package.join("assets/badge.svg"), "<svg>package</svg>\n").unwrap();
@@ -38,7 +38,7 @@ fn a_package_embeds_from_its_own_folder() {
     std::fs::write(project.join("assets/fixture.txt"), "only for tests\n").unwrap();
     std::fs::write(
         project.join("skate.toml"),
-        "[project]\nskate = '0.2'\n\n[dependencies]\n'@acme.ui' = { git = 'https://example.com/acme/ui.git', version = '2.0.0' }\n",
+        format!("[project]\nskate = '{}'\n\n[dependencies]\n'@acme.ui' = {{ git = 'https://example.com/acme/ui.git', version = '2.0.0' }}\n", skate_config::toolchain()),
     )
     .unwrap();
     std::fs::write(
@@ -65,7 +65,7 @@ fn a_package_embeds_from_its_own_folder() {
                 capabilities: vec![],
                 dependencies: vec![],
                 api: String::new(),
-                skate: "0.2".into(),
+                skate: skate_config::toolchain().to_string(),
             }],
         }
         .write(&project)
@@ -118,7 +118,7 @@ fn a_built_program_records_its_packages() {
     std::fs::create_dir_all(package.join("src")).unwrap();
     std::fs::write(
         package.join("skate.toml"),
-        "[project]\nskate = '0.2'\n\n[package]\nname = '@acme.billing'\nversion = '1.4.0'\nexports = ['index']\n",
+        format!("[project]\nskate = '{}'\n\n[package]\nname = '@acme.billing'\nversion = '1.4.0'\nexports = ['index']\n", skate_config::toolchain()),
     )
     .unwrap();
     std::fs::write(
@@ -129,7 +129,7 @@ fn a_built_program_records_its_packages() {
     std::fs::create_dir_all(project.join("src")).unwrap();
     std::fs::write(
         project.join("skate.toml"),
-        "[project]\nskate = '0.2'\n\n[dependencies]\n'@acme.billing' = { git = 'https://example.com/acme/billing.git', version = '1.4.0' }\n",
+        format!("[project]\nskate = '{}'\n\n[dependencies]\n'@acme.billing' = {{ git = 'https://example.com/acme/billing.git', version = '1.4.0' }}\n", skate_config::toolchain()),
     )
     .unwrap();
     std::fs::write(
@@ -150,7 +150,7 @@ fn a_built_program_records_its_packages() {
             capabilities: vec![],
             dependencies: vec![],
             api: String::new(),
-            skate: "0.2".into(),
+            skate: skate_config::toolchain().to_string(),
         }],
     }
     .write(&project)

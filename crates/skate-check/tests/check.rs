@@ -414,9 +414,17 @@ fn project(config: &str, index: &str) -> tempfile::TempDir {
         match config.find("[project]\n") {
             Some(at) => {
                 let after = at + "[project]\n".len();
-                format!("{}skate = '0.2'\n{}", &config[..after], &config[after..])
+                format!(
+                    "{}skate = '{}'\n{}",
+                    &config[..after],
+                    skate_config::toolchain(),
+                    &config[after..]
+                )
             }
-            None => format!("[project]\nskate = '0.2'\n\n{config}"),
+            None => format!(
+                "[project]\nskate = '{}'\n\n{config}",
+                skate_config::toolchain()
+            ),
         }
     };
     std::fs::write(dir.path().join("skate.toml"), config).unwrap();
@@ -558,7 +566,10 @@ export constant socket = Redis.configure('unix:///run/redis/redis.sock') ?? pani
 /// time isn't the checker's to read.
 #[test]
 fn a_databases_file_is_checked_against_every_profiles_list() {
-    let config = "[project]\nskate = '0.2'\nsource = 'src'\n\n[files]\nwrite = ['guestbook.sqlite', 'uploads/']\nread = ['reports.sqlite']\n\n[profiles.development.files]\nwrite = ['scratch.sqlite']\n";
+    let config = format!(
+        "[project]\nskate = '{}'\nsource = 'src'\n\n[files]\nwrite = ['guestbook.sqlite', 'uploads/']\nread = ['reports.sqlite']\n\n[profiles.development.files]\nwrite = ['scratch.sqlite']\n",
+        skate_config::toolchain()
+    );
     let source = "import @skate.sql [Database];
 
 export constant guestbook = Database.configure('sqlite:guestbook.sqlite') ?? panic('guestbook');
@@ -570,7 +581,7 @@ export constant near = Database.configure('sqlite:uploads2/cache.sqlite') ?? pan
 export constant chosen = (url: string): Database => Database.configure(url) ?? panic('chosen');
 ";
     let dir = tempfile::tempdir().unwrap();
-    std::fs::write(dir.path().join("skate.toml"), config).unwrap();
+    std::fs::write(dir.path().join("skate.toml"), &config).unwrap();
     std::fs::create_dir(dir.path().join("src")).unwrap();
     std::fs::write(dir.path().join("src/index.sk8"), source).unwrap();
     let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
@@ -729,16 +740,18 @@ fn the_settings_file_named_alone_checks_its_project() {
 /// checked, so its mistake (an unknown name) isn't reported either.
 #[test]
 fn a_project_for_a_later_skate_is_refused_before_its_code() {
+    let (later, running) = (later_skate(), skate_config::toolchain());
     let dir = project(
-        "[project]\nskate = '0.9'\n",
+        &format!("[project]\nskate = '{later}'\n"),
         "export constant main = (): integer => missing;\n",
     );
     let output = check(&[dir.path().as_os_str()]);
     let shown = stderr(&output);
     assert!(!output.status.success());
     assert!(
-        shown
-            .contains("error[E0717]: this project needs Skate 0.9 or later, and this is Skate 0.2"),
+        shown.contains(&format!(
+            "error[E0717]: this project needs Skate {later} or later, and this is Skate {running}"
+        )),
         "{shown}"
     );
     assert!(shown.contains("skate.toml:2:9"), "{shown}");
@@ -752,13 +765,14 @@ fn a_project_for_a_later_skate_is_refused_before_its_code() {
     args.push(std::ffi::OsStr::new("--write"));
     check(&args);
     let config = std::fs::read_to_string(dir.path().join("skate.toml")).unwrap();
-    assert_eq!(config, "[project]\nskate = '0.9'\n");
+    assert_eq!(config, format!("[project]\nskate = '{later}'\n"));
 }
 
 /// Before 1.0 a project written for another minor is refused too, and
 /// `--write` moves it to this Skate, after which its code is checked.
 #[test]
 fn write_moves_a_project_from_an_older_minor_and_checks_its_code() {
+    let running = skate_config::toolchain();
     let dir = project(
         "[project]\nskate = '0.1'\nsource = 'src'\n",
         "export constant main = (): integer => 1;\n",
@@ -767,8 +781,9 @@ fn write_moves_a_project_from_an_older_minor_and_checks_its_code() {
     let shown = stderr(&output);
     assert!(!output.status.success());
     assert!(
-        shown
-            .contains("error[E0717]: this project is written for Skate 0.1, and this is Skate 0.2"),
+        shown.contains(&format!(
+            "error[E0717]: this project is written for Skate 0.1, and this is Skate {running}"
+        )),
         "{shown}"
     );
     // What 0.2 changed, and the hand-made part of the move.
@@ -785,7 +800,7 @@ fn write_moves_a_project_from_an_older_minor_and_checks_its_code() {
     assert!(output.status.success(), "{shown}");
     assert_eq!(
         std::fs::read_to_string(dir.path().join("skate.toml")).unwrap(),
-        "[project]\nskate = '0.2'\nsource = 'src'\n"
+        format!("[project]\nskate = '{running}'\nsource = 'src'\n")
     );
     assert!(
         shown.contains("checked 1 file: no problems found"),
@@ -793,7 +808,7 @@ fn write_moves_a_project_from_an_older_minor_and_checks_its_code() {
     );
     // Said by name, not only counted among the fixes.
     assert!(
-        shown.contains("moved the project from Skate 0.1 to Skate 0.2 in skate.toml: read Skate 0.2's entry in CHANGELOG.md"),
+        shown.contains(&format!("moved the project from Skate 0.1 to Skate {running} in skate.toml: read Skate {running}'s entry in CHANGELOG.md")),
         "{shown}"
     );
     // The refusal is fixed and not shown again, so the line under it
@@ -830,8 +845,20 @@ fn write_names_this_skate_in_a_file_without_one() {
     assert!(output.status.success(), "{shown}");
     assert_eq!(
         std::fs::read_to_string(dir.path().join("skate.toml")).unwrap(),
-        "[project]\nskate = '0.2'\nsource = 'src'\n"
+        format!(
+            "[project]\nskate = '{}'\nsource = 'src'\n",
+            skate_config::toolchain()
+        )
     );
     // Naming a version for the first time moves the project nowhere.
     assert!(!shown.contains("moved the project"), "{shown}");
+}
+
+/// A Skate later than this one: a project naming it is refused.
+fn later_skate() -> skate_config::SkateVersion {
+    let running = skate_config::toolchain();
+    skate_config::SkateVersion {
+        minor: running.minor + 1,
+        ..running
+    }
 }

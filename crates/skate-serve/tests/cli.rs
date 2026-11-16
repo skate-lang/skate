@@ -25,9 +25,17 @@ fn with_version(config: &str) -> String {
     match config.find("[project]\n") {
         Some(at) => {
             let after = at + "[project]\n".len();
-            format!("{}skate = '0.2'\n{}", &config[..after], &config[after..])
+            format!(
+                "{}skate = '{}'\n{}",
+                &config[..after],
+                skate_config::toolchain(),
+                &config[after..]
+            )
         }
-        None => format!("[project]\nskate = '0.2'\n\n{config}"),
+        None => format!(
+            "[project]\nskate = '{}'\n\n{config}",
+            skate_config::toolchain()
+        ),
     }
 }
 
@@ -1499,13 +1507,17 @@ fn a_served_route_table_refuses_a_cross_origin_post() {
 /// (its type error isn't reported).
 #[test]
 fn refuses_to_start_a_project_for_a_later_skate() {
+    let (later, running) = (later_skate(), skate_config::toolchain());
     let stderr = refused(
-        "[project]\nskate = '0.9'\n\n[profiles.production.server]\naddress = '127.0.0.1:0'\n",
+        &format!(
+            "[project]\nskate = '{later}'\n\n[profiles.production.server]\naddress = '127.0.0.1:0'\n"
+        ),
         "export constant count: integer = 'three';\n",
     );
     assert!(
-        stderr
-            .contains("error[E0717]: this project needs Skate 0.9 or later, and this is Skate 0.2"),
+        stderr.contains(&format!(
+            "error[E0717]: this project needs Skate {later} or later, and this is Skate {running}"
+        )),
         "{stderr}"
     );
     assert!(!stderr.contains("E0304"), "{stderr}");
@@ -1676,4 +1688,13 @@ fn refuses_to_start_when_the_constants_take_more_than_shared() {
         )),
         "{stderr}"
     );
+}
+
+/// A Skate later than this one: a project naming it is refused.
+fn later_skate() -> skate_config::SkateVersion {
+    let running = skate_config::toolchain();
+    skate_config::SkateVersion {
+        minor: running.minor + 1,
+        ..running
+    }
 }

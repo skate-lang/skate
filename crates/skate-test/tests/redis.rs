@@ -243,7 +243,10 @@ impl Program {
         std::fs::create_dir(dir.path().join("src")).expect("src/");
         std::fs::write(
             dir.path().join("skate.toml"),
-            format!("[project]\nskate = '0.2'\n{config}"),
+            format!(
+                "[project]\nskate = '{}'\n{config}",
+                skate_config::toolchain()
+            ),
         )
         .expect("skate.toml");
         std::fs::write(dir.path().join("src/index.sk8"), source).expect("the source");

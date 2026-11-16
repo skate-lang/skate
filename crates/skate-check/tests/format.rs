@@ -89,7 +89,11 @@ fn files_with_syntax_errors_are_left_alone() {
 fn a_file_with_a_type_error_is_still_formatted() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(dir.path().join("src")).unwrap();
-    std::fs::write(dir.path().join("skate.toml"), "[project]\nskate = '0.2'\n").unwrap();
+    std::fs::write(
+        dir.path().join("skate.toml"),
+        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+    )
+    .unwrap();
     let file = dir.path().join("src/index.sk8");
     std::fs::write(&file, "constant   a: string = 1;\n").unwrap();
     let output = check(&["--write".as_ref(), file.as_os_str()]);

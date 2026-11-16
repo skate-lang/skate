@@ -118,7 +118,11 @@ fn diagnostics_formatting_definition_and_symbols() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     std::fs::create_dir_all(root.join("src/lib")).unwrap();
-    std::fs::write(root.join("skate.toml"), "[project]\nskate = '0.2'\n").unwrap();
+    std::fs::write(
+        root.join("skate.toml"),
+        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+    )
+    .unwrap();
     std::fs::write(
         root.join("src/lib/helpers.sk8"),
         "export constant helper = (): integer => 1;\n",
@@ -256,7 +260,11 @@ fn hover_shows_doc_comments() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     std::fs::create_dir_all(root.join("src/lib")).unwrap();
-    std::fs::write(root.join("skate.toml"), "[project]\nskate = '0.2'\n").unwrap();
+    std::fs::write(
+        root.join("skate.toml"),
+        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+    )
+    .unwrap();
     let money = "/// An amount of money.\nexport type Money = {\n    /// How many cents.\n    cents: integer,\n};\n";
     std::fs::write(root.join("src/lib/money.sk8"), money).unwrap();
     let index = root.join("src/index.sk8");

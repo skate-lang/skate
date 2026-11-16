@@ -185,7 +185,11 @@ fn a_failed_comparison_redacts_secrets() {
 #[test]
 fn a_project_with_errors_stops_before_running() {
     let dir = tempfile::tempdir().expect("a directory");
-    std::fs::write(dir.path().join("skate.toml"), "[project]\nskate = '0.2'\n").unwrap();
+    std::fs::write(
+        dir.path().join("skate.toml"),
+        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+    )
+    .unwrap();
     std::fs::create_dir(dir.path().join("src")).unwrap();
     std::fs::write(
         dir.path().join("src/index.test.sk8"),
@@ -201,7 +205,10 @@ fn a_mistake_in_the_settings_stops_before_running() {
     let dir = tempfile::tempdir().expect("a directory");
     std::fs::write(
         dir.path().join("skate.toml"),
-        "[project]\nskate = '0.2'\nsorce = 'src'\n",
+        format!(
+            "[project]\nskate = '{}'\nsorce = 'src'\n",
+            skate_config::toolchain()
+        ),
     )
     .unwrap();
     std::fs::create_dir(dir.path().join("src")).unwrap();
@@ -226,7 +233,7 @@ fn parameters_project(expected: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("a directory");
     std::fs::write(
         dir.path().join("skate.toml"),
-        "[project]\nskate = '0.2'\n\n[profiles.development.parameters]\npayments = 'sandbox'\n\n[profiles.production.parameters]\npayments = 'live'\n",
+        format!("[project]\nskate = '{}'\n\n[profiles.development.parameters]\npayments = 'sandbox'\n\n[profiles.production.parameters]\npayments = 'live'\n", skate_config::toolchain()),
     )
     .unwrap();
     std::fs::create_dir(dir.path().join("src")).unwrap();
@@ -284,8 +291,13 @@ fn an_unknown_profile_stops_before_running() {
 /// shown, and the code isn't read (its type error isn't reported).
 #[test]
 fn a_project_for_a_later_skate_runs_no_tests() {
+    let (later, running) = (later_skate(), skate_config::toolchain());
     let dir = tempfile::tempdir().expect("a directory");
-    std::fs::write(dir.path().join("skate.toml"), "[project]\nskate = '0.9'\n").unwrap();
+    std::fs::write(
+        dir.path().join("skate.toml"),
+        format!("[project]\nskate = '{later}'\n"),
+    )
+    .unwrap();
     std::fs::create_dir(dir.path().join("src")).unwrap();
     std::fs::write(
         dir.path().join("src/index.test.sk8"),
@@ -300,9 +312,19 @@ fn a_project_for_a_later_skate_runs_no_tests() {
     let stderr = String::from_utf8(output.stderr).expect("UTF-8");
     assert_eq!(output.status.code(), Some(1));
     assert!(
-        stderr
-            .contains("error[E0717]: this project needs Skate 0.9 or later, and this is Skate 0.2"),
+        stderr.contains(&format!(
+            "error[E0717]: this project needs Skate {later} or later, and this is Skate {running}"
+        )),
         "{stderr}"
     );
     assert!(!stderr.contains("E0304"), "{stderr}");
+}
+
+/// A Skate later than this one: a project naming it is refused.
+fn later_skate() -> skate_config::SkateVersion {
+    let running = skate_config::toolchain();
+    skate_config::SkateVersion {
+        minor: running.minor + 1,
+        ..running
+    }
 }

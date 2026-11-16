@@ -390,9 +390,11 @@ fn an_embedded_file_is_read_when_the_program_is_compiled() {
 fn a_compiled_program_carries_its_settings() {
     let dir = tempfile::tempdir().unwrap();
     let config = dir.path().join("skate.toml");
-    let written =
-        "[project]\nskate = '0.2'\n\n[profiles.production.parameters]\nmarker = 'as built'\n";
-    std::fs::write(&config, written).unwrap();
+    let written = format!(
+        "[project]\nskate = '{}'\n\n[profiles.production.parameters]\nmarker = 'as built'\n",
+        skate_config::toolchain()
+    );
+    std::fs::write(&config, &written).unwrap();
     std::fs::create_dir(dir.path().join("src")).unwrap();
     std::fs::write(
         dir.path().join("src/index.sk8"),
@@ -401,7 +403,11 @@ fn a_compiled_program_carries_its_settings() {
     .unwrap();
     let project = Project::from_config(&config).unwrap();
     let bytes = skate_program::compile(&project).unwrap().to_bytes();
-    std::fs::write(&config, "[project]\nskate = '0.2'\n").unwrap();
+    std::fs::write(
+        &config,
+        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+    )
+    .unwrap();
 
     let compiled = skate_program::Compiled::from_bytes(&bytes).unwrap();
     assert_eq!(compiled.config.expect("its settings").text, written);
