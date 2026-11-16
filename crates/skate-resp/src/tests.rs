@@ -672,6 +672,40 @@ fn a_reply_may_be_exactly_its_limit_and_no_longer() {
     }
 }
 
+/// Counted together, three replies of five bytes fit a limit of fifteen
+/// and not of fourteen, though each alone fits five; turned off, each
+/// counts on its own again.
+#[test]
+fn replies_counted_together_share_one_limit() {
+    let ok = || {
+        Ok(Progress::Frame {
+            frame: simple("OK"),
+            consumed: 5,
+        })
+    };
+    let mut fits = Decoder::new(15);
+    fits.together(true);
+    for _ in 0..3 {
+        assert_eq!(fits.decode(b"+OK\r\n", |_| Ok::<_, Infallible>(())), ok());
+    }
+    let mut over = Decoder::new(14);
+    over.together(true);
+    for _ in 0..2 {
+        assert_eq!(over.decode(b"+OK\r\n", |_| Ok::<_, Infallible>(())), ok());
+    }
+    assert_eq!(
+        over.decode(b"+OK\r\n", |_| Ok::<_, Infallible>(())),
+        Err(Failure::TooLarge(14))
+    );
+    let mut apart = Decoder::new(5);
+    apart.together(true);
+    assert_eq!(apart.decode(b"+OK\r\n", |_| Ok::<_, Infallible>(())), ok());
+    apart.together(false);
+    for _ in 0..3 {
+        assert_eq!(apart.decode(b"+OK\r\n", |_| Ok::<_, Infallible>(())), ok());
+    }
+}
+
 #[test]
 fn a_bulk_length_over_the_limit_is_refused_before_its_bytes() {
     // Nine bytes in all; the header alone shows they won't fit in eight.

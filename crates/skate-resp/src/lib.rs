@@ -144,8 +144,11 @@ pub enum Failure<E> {
 #[derive(Debug)]
 pub struct Decoder {
     max_reply_bytes: usize,
-    /// Bytes of the current reply read so far.
+    /// Bytes of the current reply read so far: of every reply since
+    /// [`Decoder::together`] was turned on, while it is.
     read: usize,
+    /// Whether replies count against the limit as one.
+    together: bool,
     /// Where the value being read began, in the current reply.
     start: usize,
     state: State,
@@ -330,11 +333,22 @@ impl Decoder {
         Decoder {
             max_reply_bytes,
             read: 0,
+            together: false,
             start: 0,
             state: State::Type,
             open: Vec::new(),
             line: Vec::new(),
             failed: false,
+        }
+    }
+
+    /// Counts the replies read from now on against the limit as one,
+    /// for a pipeline, whose replies are one answer; `false` counts each
+    /// reply on its own again, from the next.
+    pub fn together(&mut self, on: bool) {
+        self.together = on;
+        if !on {
+            self.read = 0;
         }
     }
 
@@ -387,7 +401,9 @@ impl Decoder {
                 }
             };
             if let Some(frame) = done {
-                self.read = 0;
+                if !self.together {
+                    self.read = 0;
+                }
                 return Ok(Progress::Frame {
                     frame,
                     consumed: at,
