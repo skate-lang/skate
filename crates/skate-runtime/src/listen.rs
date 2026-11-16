@@ -72,7 +72,105 @@ fn io_threads(workers: usize) -> usize {
 
 enum Listener {
     Tcp(TcpListener),
-    Unix(UnixListener, PathBuf),
+    Unix(UnixListener),
+}
+
+/// A socket bound and listening, before any of the server's threads
+/// start. A daemon binds in the process that was started, so a busy
+/// address is reported there, and serves in the one it forks, which can
+/// only be forked safely while it has a single thread.
+#[derive(Debug)]
+pub struct Listening {
+    socket: Socket,
+    bound: Bound,
+}
+
+#[derive(Debug)]
+enum Socket {
+    Tcp(std::net::TcpListener),
+    Unix(std::os::unix::net::UnixListener),
+}
+
+impl Listening {
+    /// Where it listens: with the port chosen, for an address with port 0.
+    pub fn bound(&self) -> &Bound {
+        &self.bound
+    }
+
+    /// Stops listening without serving, removing a Unix socket's file:
+    /// for a server that stops before it starts. A copy dropped in
+    /// another process (a daemon's parent) leaves the file alone.
+    pub fn close(self) {
+        if let Bound::Unix(path) = &self.bound {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
+/// Listens on `address` without starting a thread.
+pub fn bind(address: &Address) -> Result<Listening, ServeError> {
+    match address {
+        Address::Tcp(written) => {
+            let refused = |error: std::io::Error| {
+                ServeError::Listen(format!("couldn't listen on {written}: {error}"))
+            };
+            // A literal address is bound as written: looking a name up
+            // may start threads (macOS asks a system service), and a
+            // daemon forks after binding.
+            let addresses: Vec<SocketAddr> = match written.parse::<SocketAddr>() {
+                Ok(address) => vec![address],
+                Err(_) => std::net::ToSocketAddrs::to_socket_addrs(written.as_str())
+                    .map_err(refused)?
+                    .collect(),
+            };
+            let mut last = None;
+            for address in addresses {
+                match tcp(address) {
+                    Ok(listener) => {
+                        let bound = Bound::Tcp(listener.local_addr().map_err(refused)?);
+                        return Ok(Listening {
+                            socket: Socket::Tcp(listener),
+                            bound,
+                        });
+                    }
+                    Err(error) => last = Some(error),
+                }
+            }
+            Err(refused(last.unwrap_or_else(|| {
+                std::io::Error::new(std::io::ErrorKind::NotFound, "the name has no address")
+            })))
+        }
+        Address::Unix(path) => {
+            remove_stale_socket(path)?;
+            let listener = std::os::unix::net::UnixListener::bind(path).map_err(|error| {
+                ServeError::Listen(format!(
+                    "couldn't listen on unix:{}: {error}",
+                    path.display()
+                ))
+            })?;
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o660));
+            Ok(Listening {
+                socket: Socket::Unix(listener),
+                bound: Bound::Unix(path.clone()),
+            })
+        }
+    }
+}
+
+/// A TCP socket made as tokio's own `bind` makes one: the address can be
+/// bound again at once after a restart, and up to 1024 connections wait
+/// to be accepted.
+fn tcp(address: SocketAddr) -> std::io::Result<std::net::TcpListener> {
+    let socket = socket2::Socket::new(
+        socket2::Domain::for_address(address),
+        socket2::Type::STREAM,
+        None,
+    )?;
+    socket.set_reuse_address(true)?;
+    socket.bind(&address.into())?;
+    socket.listen(1024)?;
+    Ok(socket.into())
 }
 
 /// Serves until `shutdown` completes, then stops: no new connections,
@@ -80,6 +178,18 @@ enum Listener {
 /// socket file is removed. `ready` is told where the server listens once
 /// it does. Blocks the calling thread.
 pub fn serve(
+    settings: Settings,
+    current: Arc<Current>,
+    shutdown: impl Future<Output = ()> + Send + 'static,
+    ready: impl FnOnce(&Bound),
+) -> Result<(), ServeError> {
+    let listening = bind(&settings.server.address)?;
+    serve_on(listening, settings, current, shutdown, ready)
+}
+
+/// [`serve`] on a socket [`bind`] made: the server's threads start here.
+pub fn serve_on(
+    listening: Listening,
     settings: Settings,
     current: Arc<Current>,
     shutdown: impl Future<Output = ()> + Send + 'static,
@@ -94,13 +204,22 @@ pub fn serve(
     let pool = Pool::start(&settings.server, current, Arc::clone(&settings.log))
         .map_err(ServeError::Start)?;
     let settings = Arc::new(settings);
-    let listener = runtime.block_on(listen(&settings.server.address))?;
-    let bound = match &listener {
-        Listener::Tcp(tcp) => Bound::Tcp(
-            tcp.local_addr()
-                .map_err(|e| ServeError::Listen(e.to_string()))?,
-        ),
-        Listener::Unix(_, path) => Bound::Unix(path.clone()),
+    let Listening { socket, bound } = listening;
+    let listener = {
+        let _entered = runtime.enter();
+        let failed = |error: std::io::Error| {
+            ServeError::Listen(format!("couldn't listen on {bound}: {error}"))
+        };
+        match socket {
+            Socket::Tcp(tcp) => {
+                tcp.set_nonblocking(true).map_err(failed)?;
+                Listener::Tcp(TcpListener::from_std(tcp).map_err(failed)?)
+            }
+            Socket::Unix(unix) => {
+                unix.set_nonblocking(true).map_err(failed)?;
+                Listener::Unix(UnixListener::from_std(unix).map_err(failed)?)
+            }
+        }
     };
     ready(&bound);
 
@@ -119,27 +238,6 @@ pub fn serve(
     }
     runtime.shutdown_timeout(Duration::from_millis(100));
     Ok(())
-}
-
-async fn listen(address: &Address) -> Result<Listener, ServeError> {
-    match address {
-        Address::Tcp(address) => TcpListener::bind(address)
-            .await
-            .map(Listener::Tcp)
-            .map_err(|error| ServeError::Listen(format!("couldn't listen on {address}: {error}"))),
-        Address::Unix(path) => {
-            remove_stale_socket(path)?;
-            let listener = UnixListener::bind(path).map_err(|error| {
-                ServeError::Listen(format!(
-                    "couldn't listen on unix:{}: {error}",
-                    path.display()
-                ))
-            })?;
-            use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o660));
-            Ok(Listener::Unix(listener, path.clone()))
-        }
-    }
 }
 
 /// A socket file left by a server that stopped without removing it is
@@ -210,7 +308,7 @@ enum Stream {
 async fn accept_one(listener: &Listener) -> std::io::Result<Stream> {
     match listener {
         Listener::Tcp(tcp) => tcp.accept().await.map(|(stream, _)| Stream::Tcp(stream)),
-        Listener::Unix(unix, _) => unix.accept().await.map(|(stream, _)| Stream::Unix(stream)),
+        Listener::Unix(unix) => unix.accept().await.map(|(stream, _)| Stream::Unix(stream)),
     }
 }
 

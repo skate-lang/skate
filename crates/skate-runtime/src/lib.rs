@@ -20,7 +20,7 @@ use std::time::Duration;
 
 use arc_swap::ArcSwap;
 
-pub use listen::{Bound, ServeError, serve};
+pub use listen::{Bound, Listening, ServeError, bind, serve, serve_on};
 
 /// A request, read in full.
 #[derive(Debug, Clone)]
