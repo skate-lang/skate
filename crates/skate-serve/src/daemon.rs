@@ -219,86 +219,26 @@ pub enum Side {
     Child(Starting),
 }
 
-/// Forks, for a server in the background. Refused when more than one
-/// thread is running, since a forked copy of such a process may find a
-/// lock held by a thread that didn't come with it.
+/// Forks, for a server in the background: refused by `skate_fork`
+/// unless this process has one thread.
 pub fn fork() -> Result<Side, String> {
-    if let Some(count) = threads()
-        && count > 1
-    {
-        return Err(format!(
-            "{count} threads are already running, and only a process with one can be forked safely. This is a bug in Skate: until it's fixed, run the server in the foreground, under a supervisor such as systemd"
-        ));
-    }
     let (parent, child) = UnixStream::pair()
         .map_err(|error| format!("couldn't make a pipe to the server: {error}"))?;
     let _ = std::io::stdout().flush();
     let _ = std::io::stderr().flush();
-    match raw_fork().map_err(|error| format!("couldn't fork: {error}"))? {
-        Some(_) => {
+    match skate_fork::fork() {
+        Ok(skate_fork::Forked::Parent { .. }) => {
             drop(child);
             Ok(Side::Parent(Waiting(parent)))
         }
-        None => {
+        Ok(skate_fork::Forked::Child) => {
             drop(parent);
             Ok(Side::Child(Starting(child)))
         }
+        Err(error) => Err(format!(
+            "couldn't fork: {error}. Until that's fixed, run the server in the foreground, under a supervisor such as systemd"
+        )),
     }
-}
-
-/// `fork()`: the child's id in the parent, `None` in the child.
-#[allow(unsafe_code)]
-fn raw_fork() -> std::io::Result<Option<u32>> {
-    // SAFETY: `fork` checked that this process has one thread, so the
-    // child is a whole copy of it: no lock is held by a thread the child
-    // lacks, and the allocator and the standard library are in a state
-    // they can go on from. Nothing has started a thread by now: the
-    // runtime, the workers and any database pool start in the child.
-    let pid = unsafe { libc::fork() };
-    match pid {
-        -1 => Err(std::io::Error::last_os_error()),
-        0 => Ok(None),
-        child => Ok(u32::try_from(child).ok()),
-    }
-}
-
-/// How many threads this process has, where the system says.
-#[cfg(target_os = "linux")]
-fn threads() -> Option<usize> {
-    let status = std::fs::read_to_string("/proc/self/status").ok()?;
-    status
-        .lines()
-        .find_map(|line| line.strip_prefix("Threads:"))
-        .and_then(|count| count.trim().parse().ok())
-}
-
-/// How many threads this process has, where the system says.
-#[cfg(target_os = "macos")]
-#[allow(unsafe_code)]
-fn threads() -> Option<usize> {
-    let size = std::mem::size_of::<libc::proc_taskinfo>();
-    // SAFETY: `proc_taskinfo` is plain integers, so all zeroes is a
-    // value of it, and `proc_pidinfo` writes at most `size` bytes into it.
-    let (written, info) = unsafe {
-        let mut info: libc::proc_taskinfo = std::mem::zeroed();
-        let written = libc::proc_pidinfo(
-            libc::getpid(),
-            libc::PROC_PIDTASKINFO,
-            0,
-            (&raw mut info).cast(),
-            i32::try_from(size).ok()?,
-        );
-        (written, info)
-    };
-    (usize::try_from(written).ok() == Some(size))
-        .then(|| usize::try_from(info.pti_threadnum).ok())
-        .flatten()
-}
-
-/// How many threads this process has: unknown here.
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
-fn threads() -> Option<usize> {
-    None
 }
 
 /// The server's side, after the fork: it leaves the terminal and says
@@ -390,27 +330,5 @@ impl Waiting {
             },
             None => Outcome::Gone,
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    /// The count `fork` checks is the process's own: one more thread is
-    /// one more counted. (The test harness has threads of its own, so
-    /// the count is never one here.)
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
-    #[test]
-    fn threads_are_counted() {
-        let before = super::threads().expect("a count");
-        let (started, wait) = std::sync::mpsc::channel();
-        let (stop, stopped) = std::sync::mpsc::channel::<()>();
-        let thread = std::thread::spawn(move || {
-            started.send(()).unwrap();
-            let _ = stopped.recv();
-        });
-        wait.recv().unwrap();
-        assert_eq!(super::threads(), Some(before + 1));
-        stop.send(()).unwrap();
-        thread.join().unwrap();
     }
 }

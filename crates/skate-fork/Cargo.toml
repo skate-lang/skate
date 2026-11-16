@@ -1,0 +1,23 @@
+[package]
+name = "skate-fork"
+description = "Forking the process, safely: refused unless it has one thread."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+doctest = false
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# The workspace's lints, but `unsafe_code` denied rather than forbidden:
+# `fork` and counting threads on macOS have no safe form. This crate
+# allows `unsafe` on those two calls only, so every other crate keeps
+# the workspace's `forbid`.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
