@@ -178,8 +178,9 @@ bump() {
 
 # The suite as the pre-push hook runs it, before anything is committed.
 test_bump() {
-    say "running cargo test --workspace --all-targets (log: $log)"
-    if cargo test --workspace --all-targets >"$log" 2>&1; then
+    say "running the tests at $next.0 (log: $log)"
+    # Every failure, not only the first test binary's.
+    if cargo test --workspace --all-targets --no-fail-fast >"$log" 2>&1; then
         say "tests passed at $next.0"
     else
         grep -E '^(test .* FAILED|failures:|---- |error)' "$log" | head -40 >&2 || true
@@ -246,7 +247,7 @@ bump
 changed=$(git status --porcelain --untracked-files=no | wc -l | tr -d ' ')
 say "the move to $next.0 changes $changed tracked file(s):"
 git diff --stat | tail -n 1
-git diff --name-only | sed 's,/[^/]*$,/,' | sort | uniq -c | sort -rn | head -n 15
+git diff --name-only | sed -E 's,^([^/]+/[^/]+)/.*,\1/,' | sort | uniq -c | sort -rn
 tested=true
 test_bump || tested=false
 if $tested; then
@@ -254,7 +255,9 @@ if $tested; then
 fi
 say ""
 if [ "$refusals" -gt 0 ] || ! $tested; then
-    say "Dry run done: a real release would stop here ($refusals refusal(s) above$($tested || echo ', and the tests failed'))."
+    why="$refusals refusal(s) above"
+    $tested || why="$why, and the tests failed"
+    say "Dry run done: a real release would stop here ($why)."
     exit 1
 fi
 say "Dry run done: a real release would succeed, and print"
