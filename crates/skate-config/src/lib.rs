@@ -36,7 +36,8 @@ use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
 use schema::{
-    DEVELOPMENT, Kind, PRODUCTION, PROFILE_SECTIONS, PROFILE_SETTINGS, SECTIONS, Section, Setting,
+    DAEMON, DEVELOPMENT, Kind, PRODUCTION, PROFILE_SECTIONS, PROFILE_SETTINGS, SECTIONS, Section,
+    Setting,
 };
 
 pub use skate_log::Level;
@@ -97,6 +98,18 @@ pub struct Profile {
     /// `workingDirectory` as written, if it is: resolve it with
     /// [`Profile::working_directory`].
     pub working_directory: Option<String>,
+    /// `[daemon]`: where a server in the background keeps its process id
+    /// and its log.
+    pub daemon: DaemonSettings,
+}
+
+/// `[profiles.<name>.daemon]`, each file as written: resolve one with
+/// [`Profile::daemon_file`]. Either may be left out, and both are
+/// unless the profile runs in the background.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DaemonSettings {
+    pub pid_file: Option<String>,
+    pub log_file: Option<String>,
 }
 
 /// `[files] read` and `write`, the top-level lists with a profile's own
@@ -434,6 +447,14 @@ impl Profile {
         }
     }
 
+    /// A `[daemon]` file as written (`pidFile` or `logFile`), resolved
+    /// as the server opens it: from the profile's working directory,
+    /// unless it's absolute. `default` is as for
+    /// [`working_directory`](Profile::working_directory).
+    pub fn daemon_file(&self, written: &str, default: &Path) -> PathBuf {
+        self.working_directory(default).join(written)
+    }
+
     /// [`working_directory`](Profile::working_directory), if it's a
     /// folder that exists; otherwise why not, and what to do. A program
     /// started in a folder that isn't there would fail later, on the
@@ -674,6 +695,7 @@ pub fn parse_as(text: &str, file: FileId, running: SkateVersion) -> (Config, Vec
         Ok(table) => {
             reader.top_level(table.get_ref());
             reader.complete_profiles();
+            reader.distinct_daemon_files();
             reader.check_skate(text, running);
         }
         Err(error) => {
@@ -754,6 +776,9 @@ struct Reader {
     written: HashSet<String>,
     /// The profiles the file names, with where their names are.
     declared: Vec<(String, Range<usize>)>,
+    /// Where each setting's value is written, by path, for a check that
+    /// reads two settings together.
+    value_at: HashMap<String, Range<usize>>,
     /// Each profile's `parameters` table, by profile name.
     parameters: HashMap<String, Parameters>,
     package: Option<PackageSettings>,
@@ -772,6 +797,7 @@ impl Reader {
             values: HashMap::new(),
             written: HashSet::new(),
             declared: Vec::new(),
+            value_at: HashMap::new(),
             parameters: HashMap::new(),
             package: None,
             dependencies: Vec::new(),
@@ -934,6 +960,9 @@ impl Reader {
                         Kind::Destinations | Kind::Origins | Kind::Files
                     )
                 })
+                // Running in the background is a choice a profile makes
+                // by writing `[daemon]`, not a setting it has to decide.
+                .filter(|(path, _)| !path.starts_with(&format!("{DAEMON}.")))
                 .filter(|(path, _)| !self.written.contains(&format!("profiles.{name}.{path}")))
                 .collect();
             if !missing.is_empty() {
@@ -941,6 +970,43 @@ impl Reader {
             }
         }
         self.declared = declared;
+    }
+
+    /// E0703 for a profile whose `pidFile` and `logFile` are one file: the
+    /// log would be written over the process id, and the next start would
+    /// read a log line as one.
+    fn distinct_daemon_files(&mut self) {
+        let mut names: Vec<String> = vec![DEVELOPMENT.to_string(), PRODUCTION.to_string()];
+        for (name, _) in &self.declared {
+            if !names.contains(name) {
+                names.push(name.clone());
+            }
+        }
+        for name in names {
+            let text = |key: &str| match self.values.get(&format!("profiles.{name}.{DAEMON}.{key}"))
+            {
+                Some(Value::Text(text)) => Some(text.clone()),
+                _ => None,
+            };
+            if let (Some(pid), Some(log)) = (text("pidFile"), text("logFile"))
+                && pid == log
+                && let Some(at) = self
+                    .value_at
+                    .get(&format!("profiles.{name}.{DAEMON}.logFile"))
+                    .cloned()
+            {
+                self.invalid(
+                    at,
+                    "logFile",
+                    &format!("`logFile` and `pidFile` are the same file, `{log}`"),
+                    &format!(
+                        "give each a file of its own, such as `pidFile = '{}'` and `logFile = '{}'`",
+                        sibling(&pid, "app.pid"),
+                        sibling(&log, "app.log")
+                    ),
+                );
+            }
+        }
     }
 
     fn settings(&mut self, table: &DeTable<'_>, path: &str, settings: &'static [Setting]) {
@@ -977,6 +1043,7 @@ impl Reader {
             if path == "project.skate" {
                 self.skate_at = Some(value.span());
             }
+            self.value_at.insert(path.clone(), value.span());
             if let Some(value) = self.value(setting, value) {
                 self.values.insert(path, value);
             }
@@ -1172,9 +1239,49 @@ impl Reader {
                     None => Some(Value::Text(text.to_string())),
                 }
             }
+            (Kind::File(example), DeValue::String(text)) => {
+                let problem = if text.is_empty() {
+                    Some((
+                        "a file's name can't be empty".to_string(),
+                        format!("write a file, such as `{name} = '{example}'`, or remove the line"),
+                    ))
+                } else if text.starts_with('~') {
+                    Some((
+                        format!(
+                            "`{text}` starts with `~`, which isn't expanded to a home folder here"
+                        ),
+                        format!(
+                            "write the whole path, such as `{name} = '{example}'`, or one relative to the profile's `workingDirectory`"
+                        ),
+                    ))
+                } else if text.contains('\0') {
+                    Some((
+                        "a file's name can't contain a NUL character".to_string(),
+                        "write the file's name without it".to_string(),
+                    ))
+                } else if text.ends_with('/') {
+                    Some((
+                        format!("`{text}` is a folder, and `{name}` is a file"),
+                        format!(
+                            "name the file in it, such as `{name} = '{text}{}'`",
+                            example.rsplit('/').next().unwrap_or(example)
+                        ),
+                    ))
+                } else {
+                    None
+                };
+                match problem {
+                    Some((problem, help)) => {
+                        self.invalid(at, name, &problem, &help);
+                        None
+                    }
+                    None => Some(Value::Text(text.to_string())),
+                }
+            }
             (kind, other) => {
                 let wanted = match kind {
                     Kind::Directory => "a folder in quotes, such as `'/var/lib/app'`".to_string(),
+                    Kind::File(example) => format!("a file in quotes, such as `'{example}'`"),
                     Kind::SkateVersion => {
                         format!("a version in quotes, such as `'{}'`", toolchain())
                     }
@@ -1815,6 +1922,17 @@ impl Reader {
                 Some(Value::Text(text)) => Some(text.clone()),
                 _ => None,
             },
+            daemon: {
+                let file =
+                    |key: &str| match self.values.get(&format!("profiles.{name}.{DAEMON}.{key}")) {
+                        Some(Value::Text(text)) => Some(text.clone()),
+                        _ => None,
+                    };
+                DaemonSettings {
+                    pid_file: file("pidFile"),
+                    log_file: file("logFile"),
+                }
+            },
             log: LogSettings {
                 minimum_level: match get("log.minimum_level") {
                     Value::Level(level) => level,
@@ -1880,6 +1998,14 @@ impl Reader {
         reader
             .value(setting, &value)
             .unwrap_or_else(|| panic!("the default of {path} is invalid"))
+    }
+}
+
+/// `path` with its file's name replaced by `name`: the file beside it.
+fn sibling(path: &str, name: &str) -> String {
+    match path.rsplit_once('/') {
+        Some((folder, _)) => format!("{folder}/{name}"),
+        None => name.to_string(),
     }
 }
 

@@ -37,6 +37,10 @@ pub(crate) enum Kind {
     /// to the folder holding `skate.toml` (or the `.sk8r`). `~` isn't
     /// expanded, so it's refused.
     Directory,
+    /// A file on the machine the program runs on, which the server writes
+    /// itself: absolute, or relative to the profile's `workingDirectory`.
+    /// It holds an example for the annotated file.
+    File(&'static str),
     /// A table of its own settings.
     Table(&'static [Setting]),
 }
@@ -64,6 +68,10 @@ pub(crate) struct Section {
 /// The two profiles that exist without being declared, and have defaults.
 pub(crate) const DEVELOPMENT: &str = "development";
 pub(crate) const PRODUCTION: &str = "production";
+
+/// A profile's section for `skate serve -d`, which no profile has to
+/// write.
+pub(crate) const DAEMON: &str = "daemon";
 
 const QUEUE: &[Setting] = &[
     Setting {
@@ -279,6 +287,26 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
         ],
     },
     Section {
+        name: DAEMON,
+        doc: "Running in the background, with `skate serve -d`. Optional, in a profile\nyou declare too: without `pidFile` and `logFile`, `-d` is refused.\nRelative paths start at the profile's `workingDirectory`.",
+        settings: &[
+            Setting {
+                name: "pidFile",
+                kind: Kind::File("/run/app/app.pid"),
+                default: None,
+                development: None,
+                doc: "The file holding the server's process id while it runs, written\nwhenever this is set, in the foreground too. The server keeps it\nlocked, so a second one with the same file refuses to start, and\nremoves it when it stops. `skate serve stop` and `skate serve status`\nfind the server through it.",
+            },
+            Setting {
+                name: "logFile",
+                kind: Kind::File("/var/log/app/app.log"),
+                default: None,
+                development: None,
+                doc: "Where a server started with `-d` writes its log, and anything else on\nits standard output and error, adding to the end. Made readable by its\nowner and group only. SIGUSR1 makes the server open it again, after\nlog rotation has moved it away. In the foreground the log stays on\nstandard error.",
+            },
+        ],
+    },
+    Section {
         name: "network",
         doc: "Where this profile may also connect, such as a local mock in\ndevelopment. Added to the top-level `[network] destinations`.",
         settings: &[DESTINATIONS],
@@ -378,6 +406,9 @@ fn settings(out: &mut String, settings: &[Setting], development: bool) {
             // No default to show: an example instead.
             (Kind::Directory, None) => {
                 out.push_str(&format!("# {} = '/var/lib/app'\n", setting.name));
+            }
+            (Kind::File(example), None) => {
+                out.push_str(&format!("# {} = '{example}'\n", setting.name));
             }
             (_, None) => out.push_str(&format!("# {} = 4\n", setting.name)),
         }

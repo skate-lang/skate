@@ -139,6 +139,25 @@ skate = '0.3'
 # production, where a reverse proxy usually keeps the access log.
 # requests = false
 
+# Running in the background, with `skate serve -d`. Optional, in a profile
+# you declare too: without `pidFile` and `logFile`, `-d` is refused.
+# Relative paths start at the profile's `workingDirectory`.
+[profiles.production.daemon]
+
+# The file holding the server's process id while it runs, written
+# whenever this is set, in the foreground too. The server keeps it
+# locked, so a second one with the same file refuses to start, and
+# removes it when it stops. `skate serve stop` and `skate serve status`
+# find the server through it.
+# pidFile = '/run/app/app.pid'
+
+# Where a server started with `-d` writes its log, and anything else on
+# its standard output and error, adding to the end. Made readable by its
+# owner and group only. SIGUSR1 makes the server open it again, after
+# log rotation has moved it away. In the foreground the log stays on
+# standard error.
+# logFile = '/var/log/app/app.log'
+
 # Where this profile may also connect, such as a local mock in
 # development. Added to the top-level `[network] destinations`.
 [profiles.production.network]

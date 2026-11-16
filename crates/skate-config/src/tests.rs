@@ -889,6 +889,119 @@ fn a_working_directory_that_cant_be_one_is_refused() {
     assert!(problems.contains("workingDirectory"), "{problems}");
 }
 
+/// `[daemon]` (decisions: *Daemon mode and server control*): two files,
+/// each optional, in every profile, a declared one too, resolved from the
+/// working directory. The witnesses: production's files aren't
+/// development's, and a relative file lands under `workingDirectory`, not
+/// beside `skate.toml`.
+#[test]
+fn daemon_files_are_optional_and_resolved_from_the_working_directory() {
+    let base = Path::new("/srv/guestbook");
+    let (empty, problems) = check("");
+    assert_eq!(problems, "");
+    assert_eq!(production(&empty).daemon, DaemonSettings::default());
+    let (config, problems) = check(
+        "[profiles.production]\nworkingDirectory = '/var/lib/guestbook'\n\n[profiles.production.daemon]\npidFile = 'run/guestbook.pid'\nlogFile = '/var/log/guestbook.log'\n\n[profiles.development.daemon]\npidFile = 'dev.pid'\n",
+    );
+    assert_eq!(problems, "");
+    let daemon = &production(&config).daemon;
+    assert_eq!(daemon.pid_file.as_deref(), Some("run/guestbook.pid"));
+    assert_eq!(daemon.log_file.as_deref(), Some("/var/log/guestbook.log"));
+    assert_eq!(
+        production(&config).daemon_file("run/guestbook.pid", base),
+        PathBuf::from("/var/lib/guestbook/run/guestbook.pid")
+    );
+    assert_eq!(
+        production(&config).daemon_file("/var/log/guestbook.log", base),
+        PathBuf::from("/var/log/guestbook.log")
+    );
+    assert_eq!(
+        development(&config).daemon,
+        DaemonSettings {
+            pid_file: Some("dev.pid".into()),
+            log_file: None
+        }
+    );
+    assert_eq!(
+        development(&config).daemon_file("dev.pid", base),
+        PathBuf::from("/srv/guestbook/dev.pid")
+    );
+    // A declared profile isn't told it left `[daemon]` out, and may
+    // write it.
+    let (_, problems) = check(DECLARED_QA_SECTIONS);
+    assert_eq!(problems, "");
+    let (config, problems) = check(&format!(
+        "[profiles.qa.daemon]\npidFile = 'qa.pid'\n{DECLARED_QA_SECTIONS}"
+    ));
+    assert_eq!(problems, "");
+    assert_eq!(
+        config.profile("qa").unwrap().daemon.pid_file.as_deref(),
+        Some("qa.pid")
+    );
+}
+
+/// A `[daemon]` file that can't be one is refused (E0703, E0702 for the
+/// wrong type) with what to write instead.
+#[test]
+fn a_daemon_file_that_cant_be_one_is_refused() {
+    for (value, code, says, help) in [
+        (
+            "''",
+            "E0703",
+            "a file's name can't be empty",
+            "write a file, such as `pidFile = '/run/app/app.pid'`, or remove the line",
+        ),
+        (
+            "'~/app.pid'",
+            "E0703",
+            "`~/app.pid` starts with `~`",
+            "write the whole path, such as `pidFile = '/run/app/app.pid'`",
+        ),
+        (
+            "'/run/app/'",
+            "E0703",
+            "`/run/app/` is a folder, and `pidFile` is a file",
+            "name the file in it, such as `pidFile = '/run/app/app.pid'`",
+        ),
+        (
+            "5",
+            "E0702",
+            "`pidFile` is a file in quotes, such as `'/run/app/app.pid'`",
+            "",
+        ),
+    ] {
+        let (_, problems) = check(&format!(
+            "[profiles.production.daemon]\npidFile = {value}\n"
+        ));
+        assert!(
+            problems.contains(&format!("error[{code}]")),
+            "{value}: {problems}"
+        );
+        assert!(problems.contains(says), "{value}: {problems}");
+        assert!(problems.contains(help), "{value}: {problems}");
+    }
+    // One file for both would have the log written over the process id.
+    let (_, problems) = check(
+        "[profiles.production.daemon]\npidFile = '/run/app/app.out'\nlogFile = '/run/app/app.out'\n",
+    );
+    assert!(
+        problems.contains(
+            "error[E0703]: `logFile` and `pidFile` are the same file, `/run/app/app.out`"
+        ),
+        "{problems}"
+    );
+    assert!(
+        problems.contains(
+            "give each a file of its own, such as `pidFile = '/run/app/app.pid'` and `logFile = '/run/app/app.log'`"
+        ),
+        "{problems}"
+    );
+    // A misspelling is an unknown name with the right one offered.
+    let (_, problems) = check("[profiles.production.daemon]\npidfile = 'app.pid'\n");
+    assert!(problems.contains("error[E0701]"), "{problems}");
+    assert!(problems.contains("did you mean `pidFile`?"), "{problems}");
+}
+
 fn entries(list: &[FileEntry]) -> Vec<String> {
     list.iter().map(FileEntry::text).collect()
 }

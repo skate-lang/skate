@@ -67,6 +67,10 @@ pub struct ProfileReport {
     pub address: String,
     /// As written, or `None` for the folder holding the `.sk8r`.
     pub working_directory: Option<String>,
+    /// `[daemon] pidFile` as written, if it is.
+    pub pid_file: Option<String>,
+    /// `[daemon] logFile` as written: where the log goes with `-d`.
+    pub log_file: Option<String>,
     pub time_limit: String,
     pub memory_limit: String,
     pub shared_limit: String,
@@ -142,6 +146,8 @@ pub fn inspect(compiled: &Compiled, config: &Config) -> Inspection {
                 default: p.name == skate_config::DEFAULT_PROFILE,
                 address: p.server.address.to_string(),
                 working_directory: p.working_directory.clone(),
+                pid_file: p.daemon.pid_file.clone(),
+                log_file: p.daemon.log_file.clone(),
                 time_limit: show_duration(p.limits.time),
                 memory_limit: show_size(p.limits.memory),
                 shared_limit: show_size(p.limits.shared),
@@ -287,6 +293,12 @@ impl Inspection {
                     profile.body_limit
                 ),
             );
+            if let Some(pid_file) = &profile.pid_file {
+                row(&mut out, "pid file", pid_file);
+            }
+            if let Some(log_file) = &profile.log_file {
+                row(&mut out, "log file (-d)", log_file);
+            }
             let every = if profile.logs_every_request {
                 ", every request"
             } else {
