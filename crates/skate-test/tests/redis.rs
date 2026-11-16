@@ -104,7 +104,11 @@ fn start() -> Option<Server> {
             "local",
         ],
     );
-    wait_for(&dir.join("log"), "Redis");
+    assert!(
+        started(&dir, "Redis"),
+        "Redis didn't know a setting it was given:\n{}",
+        std::fs::read_to_string(dir.join("log")).unwrap_or_default()
+    );
     shout(&format!(
         "redis tests: a throwaway server on 127.0.0.1:{port}, in {}\n",
         dir.display()
@@ -117,13 +121,13 @@ fn start() -> Option<Server> {
 }
 
 /// `redis-server` from `bin` with `arguments`, keeping nothing on disk
-/// but its log in `dir`, run by a shell whose stdin is this process's
+/// but its log in `dir` (and what it prints before it opens the log), run by a shell whose stdin is this process's
 /// pipe: when this process ends, or the `Child` is dropped, `read`
 /// returns, and the server is stopped and `dir` removed.
 fn supervised(bin: &Path, dir: &Path, arguments: &[&str]) -> Child {
     let script = r#"
 bin="$1"; dir="$2"; shift 2
-"$bin/redis-server" "$@" --save "" --appendonly no --dir "$dir" --logfile "$dir/log" &
+"$bin/redis-server" "$@" --save "" --appendonly no --dir "$dir" --logfile "$dir/log" 2>"$dir/err" &
 redis=$!
 trap '' INT TERM HUP
 read _ || true
@@ -160,21 +164,6 @@ fn free_port() -> u16 {
         .and_then(|listener| listener.local_addr())
         .expect("a free port")
         .port()
-}
-
-/// Waits for the server logging to `log` to accept connections.
-fn wait_for(log: &Path, what: &str) {
-    let deadline = Instant::now() + Duration::from_secs(30);
-    while !std::fs::read_to_string(log)
-        .is_ok_and(|text| text.contains("Ready to accept connections"))
-    {
-        assert!(
-            Instant::now() < deadline,
-            "{what} didn't start:\n{}",
-            std::fs::read_to_string(log).unwrap_or_default()
-        );
-        std::thread::sleep(Duration::from_millis(20));
-    }
 }
 
 /// A copy of `from` in `to`, folders and all.
@@ -1055,38 +1044,47 @@ fn pem(label: &str, der: &[u8]) -> String {
     )
 }
 
-/// `rediss://` to a local server whose certificate a throwaway
-/// authority signed: verified against that authority when
-/// `rootCertificate` names it, and refused without it, since the
-/// system's roots don't know it. (The rest of TLS's cases, such as a
-/// certificate for another name, are `rediss://`'s own tests.)
-#[test]
-fn rediss_is_verified_against_the_root_certificate() {
-    let Some(server) = server() else { return };
-    if server.socket.is_none() {
-        shout("redis tests: no `redis-server` of the tests' own; the TLS test is skipped\n");
-        return;
-    }
-    let Some(bin) = bin_dir() else { return };
-    let certs = tempfile::tempdir().expect("a folder for the certificates");
+/// A throwaway certificate authority: what signs, and its certificate.
+fn authority(name: &str) -> rcgen::CertifiedIssuer<'static, rcgen::KeyPair> {
     let key = rcgen::KeyPair::generate().expect("a key");
     let mut params = rcgen::CertificateParams::new(Vec::<String>::new()).expect("parameters");
     params.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
     params
         .distinguished_name
-        .push(rcgen::DnType::CommonName, "Skate test authority");
-    let authority = rcgen::CertifiedIssuer::self_signed(params, key).expect("an authority");
+        .push(rcgen::DnType::CommonName, name);
+    rcgen::CertifiedIssuer::self_signed(params, key).expect("an authority")
+}
+
+/// A `redis-server` of its own speaking only TLS, with a certificate
+/// for `localhost` that `ca.pem`'s authority signed, and `other.pem`, an
+/// authority that signed nothing here; `None`, said loudly, when this
+/// `redis-server` was built without TLS.
+struct Tls {
+    port: String,
+    ca: String,
+    other: String,
+    _certs: tempfile::TempDir,
+    _dir: tempfile::TempDir,
+    _server: Stops,
+}
+
+fn tls_server() -> Option<Tls> {
+    let bin = bin_dir()?;
+    let certs = tempfile::tempdir().expect("a folder for the certificates");
+    let signer = authority("Skate test authority");
+    let other = authority("Another authority");
     let server_key = rcgen::KeyPair::generate().expect("a key");
     let certified = rcgen::CertificateParams::new(vec!["localhost".to_string()])
         .expect("parameters")
-        .signed_by(&server_key, &authority)
+        .signed_by(&server_key, &signer)
         .expect("a certificate");
     let write = |name: &str, text: String| {
         let path = certs.path().join(name);
         std::fs::write(&path, text).expect("a certificate file");
         path.display().to_string()
     };
-    let ca = write("ca.pem", pem("CERTIFICATE", authority.der()));
+    let ca = write("ca.pem", pem("CERTIFICATE", signer.der()));
+    let other = write("other.pem", pem("CERTIFICATE", other.der()));
     let cert = write("server.pem", pem("CERTIFICATE", certified.der()));
     let private = write(
         "server.key",
@@ -1094,7 +1092,7 @@ fn rediss_is_verified_against_the_root_certificate() {
     );
     let dir = tempfile::tempdir().expect("a folder for the server");
     let port = free_port().to_string();
-    let _server = Stops(supervised(
+    let server = Stops(supervised(
         &bin,
         dir.path(),
         &[
@@ -1114,22 +1112,116 @@ fn rediss_is_verified_against_the_root_certificate() {
             "no",
         ],
     ));
-    wait_for(&dir.path().join("log"), "Redis with TLS");
+    if !started(dir.path(), "Redis with TLS") {
+        let required = std::env::var("SKATE_TEST_REDIS").is_ok_and(|v| v == "required");
+        let banner = "\n\n==============================================================\n  \
+             REDIS TLS TESTS SKIPPED: this `redis-server` was built without TLS.\n  \
+             `rediss://` is NOT being tested against a server by this run.\n\
+             ==============================================================\n\n";
+        assert!(!required, "SKATE_TEST_REDIS=required:{banner}");
+        shout(banner);
+        return None;
+    }
+    Some(Tls {
+        port,
+        ca,
+        other,
+        _certs: certs,
+        _dir: dir,
+        _server: server,
+    })
+}
+
+/// Waits for the server in `dir` to accept connections, or to say it
+/// doesn't know a setting it was given, as a build without TLS says of
+/// `--tls-port`: `false` then.
+fn started(dir: &Path, what: &str) -> bool {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        let log = std::fs::read_to_string(dir.join("log")).unwrap_or_default();
+        let err = std::fs::read_to_string(dir.join("err")).unwrap_or_default();
+        if log.contains("Ready to accept connections") {
+            return true;
+        }
+        // Redis 8 logs the settings it didn't know; older servers print
+        // `Bad directive` and stop before opening the log.
+        if log.contains("Unresolved Configuration") || err.contains("Bad directive") {
+            return false;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "{what} didn't start:\n{log}{err}"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// `rediss://` to a local server whose certificate a throwaway
+/// authority signed: verified against that authority when
+/// `rootCertificate` names it, and each refusal saying why in plain
+/// words: an authority this machine doesn't trust, another authority
+/// named, a certificate for another name, and a port that doesn't speak
+/// TLS at all.
+#[test]
+fn rediss_is_verified_and_a_refusal_says_why() {
+    let Some(server) = server() else { return };
+    if server.socket.is_none() {
+        shout("redis tests: no `redis-server` of the tests' own; the TLS test is skipped\n");
+        return;
+    }
+    let Some(tls) = tls_server() else { return };
+    let (port, ca, other) = (&tls.port, &tls.ca, &tls.other);
+    let at = |url: &str, root: Option<&str>| {
+        let (option, files) = match root {
+            Some(root) => (
+                format!(", rootCertificate = '{root}'"),
+                format!("[files]\nread = ['{ca}', '{other}']\n"),
+            ),
+            None => (String::new(), String::new()),
+        };
+        let program = client_program(
+            url,
+            &option,
+            &format!("[network]\ndestinations = ['{url}']\n{files}"),
+        );
+        let said = program.text("get");
+        (program, said)
+    };
     let url = format!("rediss://localhost:{port}");
-    let destinations = format!("[network]\ndestinations = ['{url}']\n");
-    let trusted = client_program(
-        &url,
-        &format!(", rootCertificate = '{ca}'"),
-        &format!("{destinations}[files]\nread = ['{ca}']\n"),
-    );
+    let (trusted, _) = at(&url, Some(ca));
     assert_eq!(trusted.text("ping"), "PONG");
-    let unknown = client_program(&url, "", &destinations);
-    let refused = unknown.text("get");
-    assert!(
-        refused.starts_with(&format!(
-            "connect: couldn't connect to {url}: the TLS handshake failed: "
-        )),
-        "{refused}"
+    assert_eq!(
+        at(&url, None).1,
+        format!(
+            "connect: couldn't connect to {url}: the server's certificate isn't signed by an authority this machine trusts: if your own authority signed it, name that authority's certificate with `rootCertificate`"
+        )
     );
-    assert!(refused.contains("certificate"), "{refused}");
+    assert_eq!(
+        at(&url, Some(other)).1,
+        format!(
+            "connect: couldn't connect to {url}: the server's certificate isn't signed by the authority in `rootCertificate` (`{other}`): name the certificate of the authority that signed the server's"
+        )
+    );
+    // The certificate is for `localhost`; the address is another name.
+    let by_address = format!("rediss://127.0.0.1:{port}");
+    assert_eq!(
+        at(&by_address, Some(ca)).1,
+        format!(
+            "connect: couldn't connect to {by_address}: the server's certificate is for `localhost`, not `127.0.0.1`: connect to it by a name the certificate holds, or give the server a certificate for `127.0.0.1`"
+        )
+    );
+    // The tests' plain server, on `rediss://`: it reads the handshake's
+    // first bytes as the start of a command, and waits for the rest.
+    let plain = format!("rediss://{}", server.host);
+    let waiting = client_program(
+        &plain,
+        &format!(", rootCertificate = '{ca}', timeout = Duration.fromMilliseconds(300)"),
+        &format!("[network]\ndestinations = ['{plain}']\n[files]\nread = ['{ca}']\n"),
+    );
+    assert_eq!(
+        waiting.text("get"),
+        format!(
+            "connect: couldn't connect to {plain}: the server didn't answer the TLS handshake within the `timeout` of 300ms: check that the port is one where it speaks TLS"
+        )
+    );
 }

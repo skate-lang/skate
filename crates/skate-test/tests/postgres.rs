@@ -306,3 +306,251 @@ it('finds the sleep gone', () => {{
     // the second test: far from the sleep's 30 seconds.
     assert!(took < Duration::from_secs(5), "the tests took {took:?}");
 }
+
+/// A supervised server for one test, stopped when it's dropped.
+struct Stops(Child);
+
+impl Drop for Stops {
+    fn drop(&mut self) {
+        drop(self.0.stdin.take());
+        let _ = self.0.wait();
+    }
+}
+
+/// `der` as PEM, for Postgres and `sslrootcert` to read.
+fn pem(label: &str, der: &[u8]) -> String {
+    const DIGITS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut text = String::new();
+    for chunk in der.chunks(3) {
+        let bits = chunk.iter().enumerate().fold(0u32, |bits, (at, byte)| {
+            bits | u32::from(*byte) << (16 - 8 * at)
+        });
+        for at in 0..4 {
+            if at <= chunk.len() {
+                text.push(DIGITS[(bits >> (18 - 6 * at) & 63) as usize] as char);
+            } else {
+                text.push('=');
+            }
+        }
+    }
+    let lines: Vec<&str> = text
+        .as_bytes()
+        .chunks(64)
+        .map(|line| std::str::from_utf8(line).expect("base64"))
+        .collect();
+    format!(
+        "-----BEGIN {label}-----\n{}\n-----END {label}-----\n",
+        lines.join("\n")
+    )
+}
+
+/// A throwaway certificate authority.
+fn authority(name: &str) -> rcgen::CertifiedIssuer<'static, rcgen::KeyPair> {
+    let key = rcgen::KeyPair::generate().expect("a key");
+    let mut params = rcgen::CertificateParams::new(Vec::<String>::new()).expect("parameters");
+    params.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
+    params
+        .distinguished_name
+        .push(rcgen::DnType::CommonName, name);
+    rcgen::CertifiedIssuer::self_signed(params, key).expect("an authority")
+}
+
+/// What a program connecting to `url` is told: `1` for a query that
+/// ran, or the `ConnectError`'s message.
+fn connecting(url: &str, grants: &str) -> String {
+    let dir = tempfile::tempdir().expect("a temporary project");
+    std::fs::create_dir(dir.path().join("src")).expect("src/");
+    std::fs::write(
+        dir.path().join("skate.toml"),
+        format!("[project]\nskate = '0.2'\n{grants}"),
+    )
+    .expect("skate.toml");
+    let source = format!(
+        r#"import @skate.errors [ConnectError, DecodeError];
+import @skate.sql [sql, Database, DatabaseError, RowCountError];
+
+constant db = Database.configure('{url}') ?? panic('configure');
+
+constant asked = (): Result<string, DatabaseError | DecodeError | RowCountError> => {{
+    constant one = try db.one(integer, sql`SELECT 1::bigint`);
+    return ok(`{{one}}`);
+}};
+
+export constant main = (): string =>
+    asked().catch((error) =>
+        ok(
+            match (error) {{
+                e: ConnectError => `connect: {{e.message}}`,
+                e: Error => `other: {{e.message}}`,
+            }},
+        ));
+"#
+    );
+    std::fs::write(dir.path().join("src/index.sk8"), source).expect("the source");
+    let project =
+        skate_semantics::Project::from_config(&dir.path().join("skate.toml")).expect("the project");
+    skate_std::set_destinations(
+        skate_program::development_destinations(&project).expect("its destinations"),
+        true,
+    );
+    skate_std::set_files(
+        skate_program::development_files(&project).expect("its files"),
+        true,
+    );
+    let limits = skate_vm::Limits {
+        max_frames: 10_000,
+        max_native_depth: 64,
+        time: Some(Duration::from_secs(30)),
+        memory: None,
+    };
+    let loaded = skate_program::load_with(
+        &project,
+        skate_std::natives(),
+        limits,
+        &Default::default(),
+        skate_program::Tests::LeaveOut,
+    )
+    .unwrap_or_else(|error| panic!("the program loads: {error}"));
+    let main = loaded.entry_function("main").expect("main");
+    match loaded.run(limits).call(main, Vec::new()) {
+        Ok(value) => value.as_str().to_string(),
+        Err(trap) => panic!("the program stopped: {trap}"),
+    }
+}
+
+/// TLS to a Postgres of the test's own, whose certificate for
+/// `localhost` a throwaway authority signed: verified against that
+/// authority when `sslrootcert` names it, and each refusal saying why
+/// in plain words, as Redis's do (the wording is `tls.rs`'s, shared):
+/// an authority this machine doesn't trust, another authority named,
+/// and a certificate for another name.
+#[test]
+fn a_refused_certificate_says_why() {
+    if server().is_none() {
+        return;
+    }
+    let Some(bin) = bin_dir() else {
+        shout("postgres tests: no `initdb` of the tests' own; the TLS test is skipped\n");
+        return;
+    };
+    let dir = tempfile::tempdir().expect("a folder for the server");
+    let out = Command::new(bin.join("initdb"))
+        .args([
+            "-U",
+            "skate",
+            "-A",
+            "trust",
+            "--no-sync",
+            "-E",
+            "UTF8",
+            "--locale=C",
+            "-D",
+        ])
+        .arg(dir.path().join("data"))
+        .output()
+        .expect("initdb runs");
+    assert!(
+        out.status.success(),
+        "initdb: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let signer = authority("Skate test authority");
+    let other = authority("Another authority");
+    let key = rcgen::KeyPair::generate().expect("a key");
+    let certified = rcgen::CertificateParams::new(vec!["localhost".to_string()])
+        .expect("parameters")
+        .signed_by(&key, &signer)
+        .expect("a certificate");
+    let write = |name: &str, text: String| {
+        let path = dir.path().join(name);
+        std::fs::write(&path, text).expect("a certificate file");
+        path.display().to_string()
+    };
+    let ca = write("ca.pem", pem("CERTIFICATE", signer.der()));
+    let other = write("other.pem", pem("CERTIFICATE", other.der()));
+    let cert = write("server.pem", pem("CERTIFICATE", certified.der()));
+    let private = write("server.key", pem("PRIVATE KEY", &key.serialize_der()));
+    // Postgres won't read a key others may.
+    std::fs::set_permissions(
+        &private,
+        std::os::unix::fs::PermissionsExt::from_mode(0o600),
+    )
+    .expect("the key's permissions");
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .and_then(|listener| listener.local_addr())
+        .expect("a free port")
+        .port();
+    let script = r#"
+"$1/postgres" -D "$2/data" -c listen_addresses=127.0.0.1 -c port="$3" -c unix_socket_directories="$2" -c fsync=off -c ssl=on -c ssl_cert_file="$4" -c ssl_key_file="$5" >"$2/log" 2>&1 &
+pg=$!
+trap '' INT TERM HUP
+read _ || true
+kill -QUIT "$pg" 2>/dev/null
+wait "$pg" 2>/dev/null
+"#;
+    let _server = Stops(
+        Command::new("/bin/sh")
+            .arg("-c")
+            .arg(script)
+            .arg("sh")
+            .arg(&bin)
+            .arg(dir.path())
+            .arg(port.to_string())
+            .arg(&cert)
+            .arg(&private)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("the supervising shell starts"),
+    );
+    let log = dir.path().join("log");
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while !std::fs::read_to_string(&log)
+        .is_ok_and(|text| text.contains("ready to accept connections"))
+    {
+        assert!(
+            Instant::now() < deadline,
+            "Postgres with TLS didn't start:\n{}",
+            std::fs::read_to_string(&log).unwrap_or_default()
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let grants = |host: &str| {
+        format!(
+            "[network]\ndestinations = ['postgres://{host}:{port}']\n[files]\nread = ['{ca}', '{other}']\n"
+        )
+    };
+    let url = |host: &str, root: Option<&str>| {
+        let root = root.map_or_else(String::new, |root| format!("&sslrootcert={root}"));
+        format!("postgres://skate@{host}:{port}/postgres?sslmode=require{root}")
+    };
+    // The URL has no password, so it's shown as written.
+    let refused = |url: &str, host: &str, reason: &str| {
+        assert_eq!(
+            connecting(url, &grants(host)),
+            format!("connect: couldn't connect to {url}: {reason}")
+        );
+    };
+    assert_eq!(
+        connecting(&url("localhost", Some(&ca)), &grants("localhost")),
+        "1"
+    );
+    refused(
+        &url("localhost", None),
+        "localhost",
+        "the server's certificate isn't signed by an authority this machine trusts: if your own authority signed it, name that authority's certificate with `sslrootcert`",
+    );
+    refused(
+        &url("localhost", Some(&other)),
+        "localhost",
+        &format!(
+            "the server's certificate isn't signed by the authority in `sslrootcert` (`{other}`): name the certificate of the authority that signed the server's"
+        ),
+    );
+    refused(
+        &url("127.0.0.1", Some(&ca)),
+        "127.0.0.1",
+        "the server's certificate is for `localhost`, not `127.0.0.1`: connect to it by a name the certificate holds, or give the server a certificate for `127.0.0.1`",
+    );
+}
