@@ -15,7 +15,9 @@
 //! TOML can hold but the program can't read (E0706) and a URL with a
 //! password in it (E0707); and, for `skate serve` to report, a command
 //! that needs a `[daemon]` file the profile doesn't name (E0722, from
-//! [`Profile::daemon_refusal`]). [`example`] is the
+//! [`Profile::daemon_refusal`]); and a `rotateLog` that isn't one of the
+//! intervals a log is rotated at (E0723), or one written without the
+//! settings it needs, `keepLogs` and `logFile` (E0724). [`example`] is the
 //! annotated file listing every setting, as `skate explain config`
 //! prints it.
 
@@ -123,6 +125,72 @@ pub enum DaemonNeed {
 pub struct DaemonSettings {
     pub pid_file: Option<String>,
     pub log_file: Option<String>,
+    /// `rotateLog` with its `keepLogs`: `None` unless both are written
+    /// beside a `logFile` (anything less is refused, E0724).
+    pub rotation: Option<LogRotation>,
+}
+
+/// `rotateLog` and `keepLogs`: how often a server in the background
+/// starts a new `logFile`, and how many old ones it keeps, compressed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LogRotation {
+    pub every: LogInterval,
+    pub keep: usize,
+}
+
+/// How often the log is rotated, on boundaries counted in UTC: hours
+/// that divide a day, so every day has the same boundaries, or whole
+/// days, counted from 1 January 1970.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LogInterval {
+    /// One of [`LogInterval::HOURS`].
+    Hours(u32),
+    /// At least one.
+    Days(u32),
+}
+
+impl LogInterval {
+    /// The hour counts a log may be rotated at: those that divide a day.
+    pub const HOURS: [u32; 7] = [1, 2, 3, 4, 6, 8, 12];
+
+    /// `'6h'` or `'1d'`, as `rotateLog` writes it; `Err` says what's
+    /// wrong with anything else.
+    pub fn parse(text: &str) -> Result<LogInterval, String> {
+        let digits = text.bytes().take_while(u8::is_ascii_digit).count();
+        let (number, unit) = text.split_at(digits);
+        let number: Option<u32> = number.parse().ok().filter(|n| *n > 0);
+        match (number, unit) {
+            (Some(hours), "h") if LogInterval::HOURS.contains(&hours) => {
+                Ok(LogInterval::Hours(hours))
+            }
+            (Some(days), "d") => Ok(LogInterval::Days(days)),
+            _ => Err(format!(
+                "`'{text}'` isn't an interval a log can be rotated at"
+            )),
+        }
+    }
+
+    /// The interval's length in seconds.
+    pub fn seconds(self) -> i64 {
+        match self {
+            LogInterval::Hours(hours) => i64::from(hours) * 3600,
+            LogInterval::Days(days) => i64::from(days) * 86_400,
+        }
+    }
+
+    /// Whether the names of rotated files carry the hour.
+    pub fn hourly(self) -> bool {
+        matches!(self, LogInterval::Hours(_))
+    }
+}
+
+impl std::fmt::Display for LogInterval {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            LogInterval::Hours(hours) => write!(f, "{hours}h"),
+            LogInterval::Days(days) => write!(f, "{days}d"),
+        }
+    }
 }
 
 /// `[files] read` and `write`, the top-level lists with a profile's own
@@ -785,6 +853,7 @@ pub fn parse_as(text: &str, file: FileId, running: SkateVersion) -> (Config, Vec
             reader.top_level(table.get_ref());
             reader.complete_profiles();
             reader.distinct_daemon_files();
+            reader.rotation_needs();
             reader.check_skate(text, running);
         }
         Err(error) => {
@@ -849,6 +918,7 @@ enum Value {
     Destinations(Vec<Destination>),
     Files(Vec<FileEntry>),
     SkateVersion(SkateVersion),
+    Rotation(LogInterval),
 }
 
 struct Reader {
@@ -1094,6 +1164,40 @@ impl Reader {
                         sibling(&log, "app.log")
                     ),
                 );
+            }
+        }
+    }
+
+    /// E0724 for a profile's `rotateLog` without the settings it needs,
+    /// `keepLogs` and `logFile`, or a `keepLogs` with nothing to keep.
+    fn rotation_needs(&mut self) {
+        let mut names: Vec<String> = vec![DEVELOPMENT.to_string(), PRODUCTION.to_string()];
+        for (name, _) in &self.declared {
+            if !names.contains(name) {
+                names.push(name.clone());
+            }
+        }
+        for name in names {
+            let path = |key: &str| format!("profiles.{name}.{DAEMON}.{key}");
+            let heading = format!("[profiles.{name}.{DAEMON}]");
+            let rotate = self.value_at.get(&path("rotateLog")).cloned();
+            let keep = self.value_at.get(&path("keepLogs")).cloned();
+            let log_file = self.written.contains(&path("logFile"));
+            let every = match self.values.get(&path("rotateLog")) {
+                Some(Value::Rotation(every)) => Some(*every),
+                _ => None,
+            };
+            match (rotate, keep) {
+                (Some(rotate), keep) => {
+                    if keep.is_none() {
+                        self.keep_logs_missing(rotate.clone(), &name, &heading, every);
+                    }
+                    if !log_file {
+                        self.log_file_missing(rotate, &name, &heading);
+                    }
+                }
+                (None, Some(keep)) => self.nothing_to_keep(keep, &name, &heading),
+                (None, None) => {}
             }
         }
     }
@@ -1367,6 +1471,13 @@ impl Reader {
                     None => Some(Value::Text(text.to_string())),
                 }
             }
+            (Kind::Rotation, DeValue::String(text)) => match LogInterval::parse(text) {
+                Ok(every) => Some(Value::Rotation(every)),
+                Err(problem) => {
+                    self.not_an_interval(at, text, &problem);
+                    None
+                }
+            },
             (kind, other) => {
                 let wanted = match kind {
                     Kind::Directory => "a folder in quotes, such as `'/var/lib/app'`".to_string(),
@@ -1395,6 +1506,7 @@ impl Reader {
                     Kind::Origins => {
                         "a list of origins, such as `['https://admin.example.com']`".to_string()
                     }
+                    Kind::Rotation => "an interval in quotes, such as `'1d'`".to_string(),
                     Kind::Table(_) => unreachable!("tables are read by `settings`"),
                 };
                 self.wrong_type(at, name, &wanted, other);
@@ -1572,6 +1684,93 @@ impl Reader {
                 .primary(self.span(at), "a URL with a password")
                 .note("`skate.toml` is committed, so a secret in it is in every copy of the repository and in its history for good.")
                 .help("read the URL from an environment variable instead, with `Environment.decode`, and remove it from here"),
+        );
+    }
+
+    /// E0723: a `rotateLog` that isn't an hour count dividing a day or a
+    /// whole number of days.
+    fn not_an_interval(&mut self, at: Range<usize>, text: &str, problem: &str) {
+        let hours: Vec<String> = LogInterval::HOURS
+            .iter()
+            .map(|hours| format!("`'{hours}h'`"))
+            .collect();
+        // A whole number of days written in hours: say it in days.
+        let days = text
+            .strip_suffix('h')
+            .and_then(|hours| hours.parse::<u32>().ok())
+            .filter(|hours| *hours > 0 && hours % 24 == 0)
+            .map(|hours| hours / 24);
+        let mut diagnostic = Diagnostic::error("E0723", problem.to_string())
+            .primary(self.span(at.clone()), "the value of `rotateLog`")
+            .note("The log is rotated on boundaries counted in UTC from midnight, so an interval in hours has to divide a day evenly; a longer one is a whole number of days.");
+        diagnostic = match days {
+            Some(days) => diagnostic.suggest(
+                format!("write it in days: `rotateLog = '{days}d'`"),
+                [Edit::replace(self.span(at), format!("'{days}d'"))],
+                Applicability::Mechanical,
+            ),
+            None => diagnostic.help(format!(
+                "write one of {}, or a whole number of days such as `'1d'` or `'7d'`",
+                hours.join(", ")
+            )),
+        };
+        self.diagnostics.push(diagnostic);
+    }
+
+    /// E0724: `rotateLog` without `keepLogs`, with the line to add:
+    /// two weeks' worth at the profile's interval.
+    fn keep_logs_missing(
+        &mut self,
+        at: Range<usize>,
+        profile: &str,
+        heading: &str,
+        every: Option<LogInterval>,
+    ) {
+        let fortnight = 14 * 86_400;
+        let keep = every.map_or(14, |every| {
+            let seconds = every.seconds();
+            ((fortnight + seconds - 1) / seconds).max(1)
+        });
+        self.diagnostics.push(
+            Diagnostic::error(
+                "E0724",
+                format!("profile `{profile}` rotates its log, and doesn't say how many old logs to keep"),
+            )
+            .primary(self.span(at), "`rotateLog` needs `keepLogs`")
+            .note("Each rotation leaves a compressed file beside the log, and with no number to keep they would fill the disk; `keepLogs` deletes the older ones.")
+            .help(format!(
+                "add it under `{heading}`, beside `rotateLog`, to keep two weeks of logs:\n    keepLogs = {keep}"
+            )),
+        );
+    }
+
+    /// E0724: `rotateLog` with no `logFile` to rotate.
+    fn log_file_missing(&mut self, at: Range<usize>, profile: &str, heading: &str) {
+        self.diagnostics.push(
+            Diagnostic::error(
+                "E0724",
+                format!("profile `{profile}` rotates its log file, and names none"),
+            )
+            .primary(self.span(at), "`rotateLog` rotates `logFile`")
+            .note("A server started with `-d` writes its log to `logFile`; in the foreground the log goes to standard error, for a supervisor such as systemd to keep.")
+            .help(format!(
+                "name the file under `{heading}`, beside `rotateLog`:\n    logFile = '/var/log/app/app.log'"
+            )),
+        );
+    }
+
+    /// E0724: `keepLogs` without `rotateLog`.
+    fn nothing_to_keep(&mut self, at: Range<usize>, profile: &str, heading: &str) {
+        self.diagnostics.push(
+            Diagnostic::error(
+                "E0724",
+                format!("`keepLogs` says how many rotated logs to keep, and profile `{profile}` doesn't rotate its log"),
+            )
+            .primary(self.span(at), "nothing rotated to keep")
+            .note("`keepLogs` belongs to `rotateLog`, the server's own rotation. A log that logrotate rotates is kept by logrotate's own `rotate` count.")
+            .help(format!(
+                "to rotate the log every day at midnight UTC, add this under `{heading}`, beside `keepLogs`:\n    rotateLog = '1d'\nor remove `keepLogs`"
+            )),
         );
     }
 
@@ -2017,9 +2216,28 @@ impl Reader {
                         Some(Value::Text(text)) => Some(text.clone()),
                         _ => None,
                     };
+                let every = match self
+                    .values
+                    .get(&format!("profiles.{name}.{DAEMON}.rotateLog"))
+                {
+                    Some(Value::Rotation(every)) => Some(*every),
+                    _ => None,
+                };
+                let keep = match self
+                    .values
+                    .get(&format!("profiles.{name}.{DAEMON}.keepLogs"))
+                {
+                    Some(Value::Count(keep)) => Some(*keep),
+                    _ => None,
+                };
+                let log_file = file("logFile");
                 DaemonSettings {
                     pid_file: file("pidFile"),
-                    log_file: file("logFile"),
+                    rotation: match (every, keep, &log_file) {
+                        (Some(every), Some(keep), Some(_)) => Some(LogRotation { every, keep }),
+                        _ => None,
+                    },
+                    log_file,
                 }
             },
             log: LogSettings {

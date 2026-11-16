@@ -298,7 +298,7 @@ fn a_compiled_file_is_described_as_json() {
 #[test]
 fn a_compiled_file_reports_what_it_may_open_and_reach() {
     let dir = project(
-        "[files]\nread = ['templates/']\nwrite = ['guestbook.sqlite']\n\n[network]\ndestinations = ['https://api.stripe.com']\n\n[profiles.production.daemon]\npidFile = '/run/guestbook/guestbook.pid'\nlogFile = 'guestbook.log'\n\n[profiles.development.files]\nwrite = ['scratch/']\n\n[profiles.development.network]\ndestinations = ['http://localhost:4010']\n",
+        "[files]\nread = ['templates/']\nwrite = ['guestbook.sqlite']\n\n[network]\ndestinations = ['https://api.stripe.com']\n\n[profiles.production.daemon]\npidFile = '/run/guestbook/guestbook.pid'\nlogFile = 'guestbook.log'\nrotateLog = '6h'\nkeepLogs = 28\n\n[profiles.development.files]\nwrite = ['scratch/']\n\n[profiles.development.network]\ndestinations = ['http://localhost:4010']\n",
         "import @skate.http [Request, Response];\n\nexport constant main = (request: Request, response: Response): Response => response.setText('hi');\n",
     );
     let built = Command::new(env!("CARGO_BIN_EXE_skate-check"))
@@ -335,6 +335,7 @@ Profiles       production (the default)
                  limits              30s, 128MB memory, 256MB shared, 8MB body
                  pid file            /run/guestbook/guestbook.pid
                  log file (-d)       guestbook.log
+                 log rotation        every 6h (UTC), keeping 28
                  log                 info and up
                development
                  listens on          127.0.0.1:8080
@@ -371,6 +372,9 @@ Profiles       production (the default)
         "/run/guestbook/guestbook.pid"
     );
     assert_eq!(program["profiles"][0]["logFile"], "guestbook.log");
+    assert_eq!(program["profiles"][0]["rotateLog"], "6h");
+    assert_eq!(program["profiles"][0]["keepLogs"], 28);
+    assert_eq!(program["profiles"][1]["rotateLog"], serde_json::Value::Null);
     assert_eq!(program["profiles"][1]["pidFile"], serde_json::Value::Null);
     assert_eq!(program["profiles"][1]["timeLimit"], "30s");
     assert_eq!(program["profiles"][1]["sharedLimit"], "256MB");

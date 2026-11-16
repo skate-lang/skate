@@ -919,7 +919,8 @@ fn daemon_files_are_optional_and_resolved_from_the_working_directory() {
         development(&config).daemon,
         DaemonSettings {
             pid_file: Some("dev.pid".into()),
-            log_file: None
+            log_file: None,
+            rotation: None,
         }
     );
     assert_eq!(
@@ -1101,6 +1102,197 @@ fn destinations_in_http_are_moved_to_network() {
     let (_, problems) = check("[http]\ndestinations = []\n");
     assert!(
         problems.contains("`destinations` has moved from `[http]` to `[network]`"),
+        "{problems}"
+    );
+}
+
+/// The `[daemon]` table the rotation tests start from.
+const LOG_FILE: &str = "[profiles.production.daemon]\nlogFile = 'app.log'\n";
+
+/// `rotateLog` takes the hour counts that divide a day and whole days,
+/// each read with its `keepLogs` (decisions: *Daemon mode and server
+/// control*, log rotation; `docs/language.md` §12, *Rotating the log*).
+#[test]
+fn log_rotation_is_read_at_each_interval_it_allows() {
+    let (empty, _) = check(LOG_FILE);
+    assert_eq!(production(&empty).daemon.rotation, None);
+    for (written, every, seconds) in [
+        ("1h", LogInterval::Hours(1), 3_600),
+        ("2h", LogInterval::Hours(2), 7_200),
+        ("3h", LogInterval::Hours(3), 10_800),
+        ("4h", LogInterval::Hours(4), 14_400),
+        ("6h", LogInterval::Hours(6), 21_600),
+        ("8h", LogInterval::Hours(8), 28_800),
+        ("12h", LogInterval::Hours(12), 43_200),
+        ("1d", LogInterval::Days(1), 86_400),
+        ("7d", LogInterval::Days(7), 604_800),
+        ("30d", LogInterval::Days(30), 2_592_000),
+    ] {
+        let (config, problems) = check(&format!(
+            "{LOG_FILE}rotateLog = '{written}'\nkeepLogs = 3\n"
+        ));
+        assert_eq!(problems, "", "{written}");
+        assert_eq!(
+            production(&config).daemon.rotation,
+            Some(LogRotation { every, keep: 3 }),
+            "{written}"
+        );
+        assert_eq!(every.seconds(), seconds, "{written}");
+        assert_eq!(every.to_string(), written);
+    }
+    // A declared profile isn't told it left rotation out, and may set it.
+    let (config, problems) = check(&format!(
+        "[profiles.qa.daemon]\nlogFile = 'qa.log'\nrotateLog = '6h'\nkeepLogs = 28\n{DECLARED_QA_SECTIONS}"
+    ));
+    assert_eq!(problems, "");
+    assert_eq!(
+        config.profile("qa").unwrap().daemon.rotation,
+        Some(LogRotation {
+            every: LogInterval::Hours(6),
+            keep: 28
+        })
+    );
+}
+
+/// An interval that doesn't divide a day, or isn't one at all, is
+/// refused listing the ones that work (E0723); a whole number of days
+/// written in hours is moved to days by the fix.
+#[test]
+fn a_rotation_interval_that_doesnt_divide_a_day_is_refused_with_the_list() {
+    let (config, problems) = check(&format!("{LOG_FILE}rotateLog = '5h'\nkeepLogs = 14\n"));
+    assert_eq!(
+        problems,
+        "error[E0723]: `'5h'` isn't an interval a log can be rotated at
+  ╭▸ skate.toml:3:13
+  │
+3 │ rotateLog = '5h'
+  │             ━━━━ the value of `rotateLog`
+  │
+  ├ note: The log is rotated on boundaries counted in UTC from midnight, so an interval in hours has to divide a day evenly; a longer one is a whole number of days.
+  ╰ help: write one of `'1h'`, `'2h'`, `'3h'`, `'4h'`, `'6h'`, `'8h'`, `'12h'`, or a whole number of days such as `'1d'` or `'7d'`
+
+"
+    );
+    assert_eq!(production(&config).daemon.rotation, None);
+    for written in [
+        "'0d'", "'0h'", "'90m'", "'daily'", "'1 d'", "'5d '", "'-1d'",
+    ] {
+        let (_, problems) = check(&format!("{LOG_FILE}rotateLog = {written}\nkeepLogs = 14\n"));
+        assert!(
+            problems.starts_with(&format!(
+                "error[E0723]: `{written}` isn't an interval a log can be rotated at"
+            )),
+            "{written}: {problems}"
+        );
+    }
+    let (_, problems) = check(&format!("{LOG_FILE}rotateLog = 1\nkeepLogs = 14\n"));
+    assert!(
+        problems.starts_with("error[E0702]: `rotateLog` is an interval in quotes, such as `'1d'`"),
+        "{problems}"
+    );
+    let text = format!(
+        "[project]\nskate = '{}'\n\n{LOG_FILE}rotateLog = '48h'\nkeepLogs = 7\n",
+        toolchain()
+    );
+    let (codes, fixed) = read_as(&text, &toolchain().to_string());
+    assert_eq!(codes, ["E0723"]);
+    assert_eq!(fixed, text.replace("'48h'", "'2d'"));
+    let (config, problems) = check(&fixed);
+    assert_eq!(problems, "");
+    assert_eq!(
+        production(&config).daemon.rotation,
+        Some(LogRotation {
+            every: LogInterval::Days(2),
+            keep: 7
+        })
+    );
+}
+
+/// `rotateLog` needs `keepLogs` and a `logFile` to rotate, and
+/// `keepLogs` needs `rotateLog` (E0724), each refused with the line to
+/// add; the lines given make a file with nothing to report.
+#[test]
+fn rotate_log_and_keep_logs_come_together() {
+    let text = format!("{LOG_FILE}rotateLog = '1d'\n");
+    let (config, problems) = check(&text);
+    assert_eq!(
+        problems,
+        "error[E0724]: profile `production` rotates its log, and doesn't say how many old logs to keep
+  ╭▸ skate.toml:3:13
+  │
+3 │ rotateLog = '1d'
+  │             ━━━━ `rotateLog` needs `keepLogs`
+  │
+  ├ note: Each rotation leaves a compressed file beside the log, and with no number to keep they would fill the disk; `keepLogs` deletes the older ones.
+  ╰ help: add it under `[profiles.production.daemon]`, beside `rotateLog`, to keep two weeks of logs:
+              keepLogs = 14
+
+"
+    );
+    assert_eq!(production(&config).daemon.rotation, None);
+    let (_, problems) = check(&format!("{text}keepLogs = 14\n"));
+    assert_eq!(problems, "");
+    // Two weeks at the interval written.
+    for (every, keep) in [("1h", "336"), ("6h", "56"), ("7d", "2"), ("30d", "1")] {
+        let (_, problems) = check(&format!("{LOG_FILE}rotateLog = '{every}'\n"));
+        assert!(
+            problems.contains(&format!("\n              keepLogs = {keep}\n")),
+            "{every}: {problems}"
+        );
+    }
+
+    let text = format!("{LOG_FILE}keepLogs = 14\n");
+    let (_, problems) = check(&text);
+    assert_eq!(
+        problems,
+        "error[E0724]: `keepLogs` says how many rotated logs to keep, and profile `production` doesn't rotate its log
+  ╭▸ skate.toml:3:12
+  │
+3 │ keepLogs = 14
+  │            ━━ nothing rotated to keep
+  │
+  ├ note: `keepLogs` belongs to `rotateLog`, the server's own rotation. A log that logrotate rotates is kept by logrotate's own `rotate` count.
+  ╰ help: to rotate the log every day at midnight UTC, add this under `[profiles.production.daemon]`, beside `keepLogs`:
+              rotateLog = '1d'
+          or remove `keepLogs`
+
+"
+    );
+    let (_, problems) = check(&format!("{text}rotateLog = '1d'\n"));
+    assert_eq!(problems, "");
+
+    let text = "[profiles.development.daemon]\nrotateLog = '1d'\nkeepLogs = 14\n";
+    let (config, problems) = check(text);
+    assert_eq!(
+        problems,
+        "error[E0724]: profile `development` rotates its log file, and names none
+  ╭▸ skate.toml:2:13
+  │
+2 │ rotateLog = '1d'
+  │             ━━━━ `rotateLog` rotates `logFile`
+  │
+  ├ note: A server started with `-d` writes its log to `logFile`; in the foreground the log goes to standard error, for a supervisor such as systemd to keep.
+  ╰ help: name the file under `[profiles.development.daemon]`, beside `rotateLog`:
+              logFile = '/var/log/app/app.log'
+
+"
+    );
+    assert_eq!(development(&config).daemon.rotation, None);
+    let (config, problems) = check(&format!("{text}logFile = '/var/log/app/app.log'\n"));
+    assert_eq!(problems, "");
+    assert_eq!(
+        development(&config).daemon.rotation,
+        Some(LogRotation {
+            every: LogInterval::Days(1),
+            keep: 14
+        })
+    );
+    // Both missing are both said; `keepLogs` must be at least one.
+    let (_, problems) = check("[profiles.production.daemon]\nrotateLog = '1d'\n");
+    assert_eq!(problems.matches("error[E0724]").count(), 2, "{problems}");
+    let (_, problems) = check(&format!("{LOG_FILE}rotateLog = '1d'\nkeepLogs = 0\n"));
+    assert!(
+        problems.starts_with("error[E0703]: this must be a whole number of at least 1"),
         "{problems}"
     );
 }

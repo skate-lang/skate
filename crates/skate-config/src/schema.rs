@@ -41,6 +41,9 @@ pub(crate) enum Kind {
     /// itself: absolute, or relative to the profile's `workingDirectory`.
     /// It holds an example for the annotated file.
     File(&'static str),
+    /// How often the log is rotated: hours that divide a day (`'6h'`),
+    /// or whole days (`'1d'`).
+    Rotation,
     /// A table of its own settings.
     Table(&'static [Setting]),
 }
@@ -304,6 +307,20 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 development: None,
                 doc: "Where a server started with `-d` writes its log, and anything else on\nits standard output and error, adding to the end. Made readable by its\nowner and group only. SIGUSR1 makes the server open it again, after\nlog rotation has moved it away. In the foreground the log stays on\nstandard error.",
             },
+            Setting {
+                name: "rotateLog",
+                kind: Kind::Rotation,
+                default: None,
+                development: None,
+                doc: "How often a server started with `-d` starts a new `logFile`: '1h',\n'2h', '3h', '4h', '6h', '8h' or '12h', or a whole number of days ('1d',\n'7d'). Boundaries are in UTC, counted from midnight: '6h' rotates at\n00:00, 06:00, 12:00 and 18:00, '1d' at 00:00, and '7d' every seven\ndays counted from 1 January 1970. The old file is renamed for the\nperiod it holds, `app.log.2026-11-16` (hourly,\n`app.log.2026-11-16T09`), then compressed to `app.log.2026-11-16.gz`.\nNeeds `keepLogs`. Use this or logrotate, not both. Not set: the server\nnever rotates its log.",
+            },
+            Setting {
+                name: "keepLogs",
+                kind: Kind::Count,
+                default: None,
+                development: None,
+                doc: "How many compressed logs `rotateLog` keeps beside `logFile`: older\nones are deleted after each rotation. Required with `rotateLog`.",
+            },
         ],
     },
     Section {
@@ -410,6 +427,8 @@ fn settings(out: &mut String, settings: &[Setting], development: bool) {
             (Kind::File(example), None) => {
                 out.push_str(&format!("# {} = '{example}'\n", setting.name));
             }
+            (Kind::Rotation, None) => out.push_str(&format!("# {} = '1d'\n", setting.name)),
+            (Kind::Count, None) => out.push_str(&format!("# {} = 14\n", setting.name)),
             (_, None) => out.push_str(&format!("# {} = 4\n", setting.name)),
         }
     }
