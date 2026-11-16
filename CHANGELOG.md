@@ -18,6 +18,33 @@ do for you.
   SVG `<a>` could make the link a `javascript:` URL that escaping didn't
   stop. Write the animation's values in the template; a link to a URL
   from data takes it in its own `href`, where the scheme is checked.
+- **`stop`, `status` and `reload` are commands of `skate serve`.** A
+  project in a folder with one of those names is served as
+  `skate serve ./stop`; a bare `skate serve stop` there is refused as
+  ambiguous.
+
+### Other changes
+
+- `skate serve -d` runs the server in the background, and returns once
+  it's serving, or says why it couldn't start, as the foreground would,
+  and fails. It needs two files in the profile,
+  `[profiles.<name>.daemon] pidFile` and `logFile`, and gives the lines
+  to add when they're missing (E0722). The server writes its log, and
+  anything else it prints, to `logFile`; SIGUSR1 opens the file again
+  after log rotation has moved it.
+- A profile's `pidFile` is written whenever it's set, in the foreground
+  too, and locked while the server runs: a second server with the same
+  file refuses to start, naming the first, and a file left by a server
+  that stopped without removing it is replaced.
+- `skate serve stop` stops the server and waits for its running requests
+  to finish; `skate serve status` says whether it's running, for people
+  or with `--format json`, exiting with 0 if it is and 3 if not; both
+  find it through `pidFile`. `skate serve reload` is reserved, and
+  refuses until reloading is built; meanwhile a server in the background
+  answers SIGHUP with a warning in its log instead of stopping.
+- `skate serve` binds its address before it computes the top-level
+  constants, so an address in use is reported without running any code,
+  with what to change.
 
 ## 0.2 (2026-11-16)
 
