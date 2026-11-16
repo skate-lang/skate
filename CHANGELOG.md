@@ -63,5 +63,8 @@ do for you.
   `\{`, instead of three.
 - `@skate.redis` writes Redis commands as `redis` templates and names a
   server with `Redis.configure`, listed in `[network] destinations` as
-  `redis://` or `rediss://`, or a socket in `[files] write`. Sending a
-  command comes later.
+  `redis://` or `rediss://`, or a socket in `[files] write`.
+  `cache.call(Type, command)` sends one and reads the reply as `Type`,
+  failing with a `ConnectError`, a `CommandError` (Redis's error code,
+  and the command with `?` for each value) or a `DecodeError`.
+  Pipelines come later.
