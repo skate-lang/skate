@@ -23,9 +23,14 @@ do for you.
   `bytes` such as embedded files, kept once), checked when the program
   loads; `skate serve` refuses to start over it (E0720). The default
   profiles use `'256MB'`.
-- **A custom `SessionBackend` drops `extend`.** The interface is now
-  `load`, `save`, `remove` and `removeExpired`; a read saves the whole
-  session instead.
+- **A custom `SessionBackend` drops `extend` and gains `lock`.** The
+  interface is now `load`, `save`, `remove`, `removeExpired` and
+  `lock(self, key, wait): Result<Lock, Error>`; a read saves the whole
+  session instead. `lock` keeps two requests from changing one session
+  at once, among every process sharing the backend, failing with
+  `LockBusy` when another still holds it: for a backend only one
+  process uses, write
+  `` constant lock = (self: MyBackend, key: string, wait: Duration): Result<Lock, Error> => { constant held = try Lock.acquire(`session/{key}`, wait); return ok(held); }; ``
 - **A package that reads `profileName()` needs the `environment`
   capability**, and so does one that makes a `SessionStore`, which reads
   it. Apps are unaffected.
@@ -72,6 +77,17 @@ do for you.
   position; `atomic = true` keeps other clients' commands out from
   between them, but rolls nothing back (E0721 for a record without one
   field per command).
+- `cache.lock(key, wait, queue = 4)` takes a `Lock` among every process
+  that uses one Redis server (`SET key token NX PX lease`, given back
+  by a script that deletes only its own token, at `release` or when the
+  request ends). It holds while that one server stays up.
+- `RedisBackend({ redis })` keeps sessions in Redis, one key each that
+  Redis expires itself, under the server's lock; `SessionStore.create`'s
+  `backend` also takes a `Redis`. Keep sessions on a server set to
+  `maxmemory-policy noeviction`.
+- A session whose backend can't be reached is a 500, no longer
+  `SessionBusy` (429): only another request holding the session's lock
+  is a reason to try again.
 - A server certificate that Postgres or `rediss://` refuses is described in
   plain words, with what to do: signed by an authority this machine
   doesn't trust (name it with `sslrootcert` or `rootCertificate`), not by

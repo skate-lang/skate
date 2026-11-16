@@ -186,6 +186,26 @@ language as currently designed; this file lists what comes after it.
 - **Encrypted but unverified Postgres connections.** Refused for now:
   every `sslmode` but `disable` checks the certificate, and a private
   authority is named with `sslrootcert`.
+- **More of Redis.** Each waits for its trigger. `WATCH`, as
+  `watch(keys)` before an atomic `pipeline` (a change neither a script
+  nor `SET … IFEQ` covers); a helper that sends a script by its SHA-1
+  (a measured cost of sending one whole); a reply value read without a
+  declared type (a reply no declared type reads); `interceptRedis`, a
+  scripted server for tests (a CI that can't run one); `disconnect` and
+  `connected` (a slow handler holding a connection it no longer needs);
+  client certificates; Cluster and Sentinel; pub/sub and client-side
+  caching (each needs a connection that outlives a request); and a lint
+  for a command name Redis doesn't have.
+- **A session save fenced by its lock.** `RedisBackend` could save only
+  while the lock's key still holds this request's token, in one script,
+  so that after a failover a holder that lost the lock has its write
+  refused rather than applied. Trigger: sessions used for something a
+  lost update would really hurt.
+- **A lock in the database.** `db.lock(key, wait)` on Postgres (advisory
+  locks) would give `DatabaseBackend` a lock that holds across
+  machines, as `RedisBackend`'s does; until then its lock is the
+  process's own. Trigger: sessions in Postgres behind more than one
+  `skate serve`.
 - **External parameter labels.** A parameter with one name for callers and
   another for the body: `(piece: Piece, from as start: Square, to as end: Square) => …`,
   called as `move(piece, from = a2, to = a4)`. Since named arguments make
