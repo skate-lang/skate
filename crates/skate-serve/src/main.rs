@@ -1,17 +1,24 @@
-//! The `skate serve` program: runs a project as a web server.
+//! The `skate serve` program: runs a project as a web server, in the
+//! foreground or in the background, and stops a running one or says
+//! whether it's running.
 
+mod control;
+#[cfg(unix)]
+mod daemon;
 mod problem;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
 
-use clap::Parser;
+use clap::{Parser, Subcommand};
 use skate_cli::{CommonArgs, Output, exit};
+use skate_config::{DaemonNeed, Profile};
+use skate_diagnostics::{Diagnostic, Files};
 use skate_log::{Entry, Level, Log};
 use skate_program::{LoadError, Loaded};
-use skate_runtime::{Current, Handler, Reply, Request, Response, Settings};
+use skate_runtime::{Current, Handler, Listening, Reply, Request, Response, ServeError, Settings};
 use skate_semantics::Project;
 use skate_vm::Limits;
 
@@ -28,25 +35,56 @@ static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 /// `--profile` names another. It refuses to start when the project has
 /// errors, or when its top-level values would take more memory across
 /// the workers than the profile's `[limits] shared` allows.
-/// Stop it with Ctrl-C or SIGTERM: running requests finish first.
+///
+/// It runs in the foreground, logging to standard error, which is what a
+/// supervisor such as systemd wants. With `-d` it runs in the
+/// background: `skate serve -d` returns once the server is serving, or
+/// says why it couldn't start and fails. That needs `pidFile` and
+/// `logFile` under the profile's `[daemon]` in `skate.toml`; a profile
+/// that names a `pidFile` has it written in the foreground too.
+///
+/// Signals: SIGTERM or Ctrl-C stops the server, letting running requests
+/// finish for up to the profile's `shutdown_timeout`. SIGUSR1 opens
+/// `logFile` again, after log rotation has moved it away. Reloading on
+/// SIGHUP isn't built yet: SIGHUP stops a server in the foreground, and
+/// one in the background logs that it can't reload and keeps serving.
+///
+/// `stop`, `status` and `reload` find the server through the profile's
+/// `pidFile`, so give them the `--profile` and project the server was
+/// started with. `status` exits with 0 when the server is running, 3
+/// when it isn't (as LSB init scripts do), and 1 when it can't tell. A
+/// project folder named like one of them is written `./stop`.
 #[derive(Parser)]
 #[command(
     name = "skate serve",
     bin_name = "skate serve",
     version,
-    disable_help_flag = true
+    disable_help_flag = true,
+    disable_help_subcommand = true
 )]
 struct Args {
+    #[command(subcommand)]
+    control: Option<Control>,
+
     /// The project's `skate.toml` (or its directory), or a `.sk8r` that
     /// `skate build` wrote, to run without the source under the
-    /// `skate.toml` built into it
-    #[arg(default_value = "skate.toml")]
-    project: PathBuf,
+    /// `skate.toml` built into it [default: skate.toml]
+    project: Option<PathBuf>,
 
     /// The profile to run under: its settings in `skate.toml`, and for
     /// `development`, detailed error pages
-    #[arg(long, value_name = "NAME", default_value = skate_config::DEFAULT_PROFILE)]
+    #[arg(
+        long,
+        value_name = "NAME",
+        default_value = skate_config::DEFAULT_PROFILE,
+        global = true
+    )]
     profile: String,
+
+    /// Run in the background, returning once the server is serving. Needs
+    /// `pidFile` and `logFile` under the profile's `[daemon]`
+    #[arg(short = 'd', long)]
+    daemonize: bool,
 
     /// Replaced by `--profile development`; refused with that fix.
     #[arg(long, hide = true)]
@@ -54,6 +92,47 @@ struct Args {
 
     #[command(flatten)]
     common: CommonArgs,
+}
+
+/// The commands for a running server, found through its pid file.
+#[derive(Subcommand, Clone)]
+enum Control {
+    /// Stop the server: SIGTERM, then wait while its running requests
+    /// finish
+    Stop(Target),
+    /// Say whether the server is running: exits with 0 if it is, 3 if it
+    /// isn't, 1 if it can't tell
+    Status(Target),
+    /// Reload the server's code and settings (not built yet: restart it
+    /// instead)
+    Reload(Target),
+}
+
+impl Control {
+    fn name(&self) -> &'static str {
+        match self {
+            Control::Stop(_) => "stop",
+            Control::Status(_) => "status",
+            Control::Reload(_) => "reload",
+        }
+    }
+
+    fn target(&self) -> &Target {
+        match self {
+            Control::Stop(target) | Control::Status(target) | Control::Reload(target) => target,
+        }
+    }
+}
+
+#[derive(clap::Args, Clone)]
+struct Target {
+    /// The project the server was started from, as `skate serve` was
+    /// given it [default: skate.toml]
+    project: Option<PathBuf>,
+
+    /// Print help
+    #[arg(short = 'h', long, action = clap::ArgAction::HelpLong)]
+    help: Option<bool>,
 }
 
 /// Where the program and its settings come from.
@@ -75,12 +154,58 @@ struct Found {
     /// Why a `skate.toml` beside a `.sk8r` isn't read, when it says
     /// something else: written once the profile's log is open.
     ignored: Option<String>,
+    /// A short name for the project, for the files a fix suggests: the
+    /// folder holding `skate.toml`, or the `.sk8r`'s own name.
+    name: String,
+}
+
+/// The last part of `path`, made absolute first, or `app` for one with
+/// none: a name for the files a fix suggests.
+fn short_name(path: &Path, stem: bool) -> String {
+    let path = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+    let part = if stem {
+        path.file_stem()
+    } else {
+        path.file_name()
+    };
+    part.map(|name| name.to_string_lossy().into_owned())
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| "app".to_string())
+}
+
+impl Found {
+    fn name(&self) -> String {
+        self.name.clone()
+    }
+
+    /// The profile named `name`, or why there's none, listing the ones
+    /// there are.
+    fn profile(&self, name: &str) -> Result<Profile, String> {
+        let config = &self.read.config;
+        config.profile(name).cloned().ok_or_else(|| {
+            let names = config
+                .profile_names()
+                .iter()
+                .map(|name| format!("`{name}`"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            format!(
+                "{} has no profile `{name}`; its profiles are {names}. Declare one as `[profiles.{name}.server]` and the rest, or pick one of those",
+                self.shown
+            )
+        })
+    }
+
+    /// Where the profile keeps a `[daemon]` file written as `written`.
+    fn daemon_file(&self, profile: &Profile, written: &str) -> PathBuf {
+        profile.daemon_file(written, &self.directory)
+    }
 }
 
 /// The settings of the project or `.sk8r` named on the command line. A
 /// `.sk8r` uses only the `skate.toml` built into it; one beside it that
 /// says something else is ignored, with a warning saying so.
-fn find(project: &std::path::Path) -> Result<Found, String> {
+fn find(project: &Path) -> Result<Found, String> {
     if project.extension().is_some_and(|e| e == "sk8r") {
         let bytes = std::fs::read(project)
             .map_err(|error| format!("couldn't read {}: {error}", project.display()))?;
@@ -112,6 +237,7 @@ fn find(project: &std::path::Path) -> Result<Found, String> {
             directory: folder,
             source: Source::Built(Box::new(compiled)),
             ignored,
+            name: short_name(project, true),
         })
     } else {
         let path = if project.is_dir() {
@@ -127,11 +253,30 @@ fn find(project: &std::path::Path) -> Result<Found, String> {
         Ok(Found {
             read,
             shown: path.display().to_string(),
+            name: short_name(&directory, false),
             directory,
             source: Source::Project(path),
             ignored: None,
         })
     }
+}
+
+/// `skate serve` as a command to type, with this subcommand or flag
+/// (`stop`, `-d`), the profile and the project, each when it isn't the
+/// default: for a message that tells someone what to run.
+fn command(what: &str, profile: &str, project: &Path) -> String {
+    let mut text = String::from("skate serve");
+    if !what.is_empty() {
+        text.push(' ');
+        text.push_str(what);
+    }
+    if profile != skate_config::DEFAULT_PROFILE {
+        text.push_str(&format!(" --profile {profile}"));
+    }
+    if project != Path::new(skate_config::FILE_NAME) {
+        text.push_str(&format!(" {}", project.display()));
+    }
+    text
 }
 
 /// What computing the top-level values may take, once at startup.
@@ -145,135 +290,455 @@ const LOADING: Limits = Limits {
 fn main() -> ExitCode {
     let args = Args::parse();
     let output = Output::detect(&args.common);
-    // Until the profile is read, what can go wrong is an error: written
-    // at any minimum level a profile could have.
-    let log = Log::stderr(Level::Error);
     if args.dev {
-        log.line(
+        Log::stderr(Level::Error).line(
             Level::Error,
             "not starting: `--dev` is now `--profile development`: run `skate serve --profile development`",
         );
         return ExitCode::from(exit::FAILURE);
     }
-    let found = match find(&args.project) {
-        Ok(found) => found,
-        Err(message) => {
-            log.line(Level::Error, &format!("not starting: {message}"));
+    match &args.control {
+        Some(control) => {
+            let name = control.name();
+            if let Some(project) = &args.project {
+                eprintln!(
+                    "error: the project goes after the command: `skate serve {name} {}`",
+                    project.display()
+                );
+                return ExitCode::from(exit::USAGE);
+            }
+            if args.daemonize {
+                eprintln!(
+                    "error: `-d` starts a server in the background, and `skate serve {name}` doesn't take it: run `skate serve {name}`"
+                );
+                return ExitCode::from(exit::USAGE);
+            }
+            control::run(control, &args.profile, &output)
+        }
+        None => {
+            let project = args
+                .project
+                .clone()
+                .unwrap_or_else(|| PathBuf::from(skate_config::FILE_NAME));
+            serve(&args, &project, &output)
+        }
+    }
+}
+
+/// Where a server that can't start says why: the terminal it was started
+/// in, or for one in the background, its log file and, through the pipe,
+/// the terminal the process that started it is waiting in.
+struct Startup {
+    output: Output,
+    log: Arc<Log>,
+    #[cfg(unix)]
+    background: Option<daemon::Starting>,
+}
+
+/// Diagnostics to show, and the files they point into.
+type Report<'a> = Option<(&'a [Diagnostic], &'a Files)>;
+
+impl Startup {
+    /// Says why the server isn't starting: `report`'s diagnostics, then
+    /// `message` (and `detail`) as an error in the log.
+    fn refuse(&mut self, report: Report<'_>, message: &str, detail: &[String]) -> ExitCode {
+        let entry = Entry::new(Level::Error, message).detail(detail);
+        #[cfg(unix)]
+        if let Some(starting) = self.background.take() {
+            // The log file gets it without colour, and the terminal as
+            // the foreground would have shown it.
+            if let Some((diagnostics, files)) = report {
+                let plain = Output {
+                    color: false,
+                    ..self.output
+                };
+                let (stdout, stderr) = skate_cli::rendered(diagnostics, files, &plain);
+                print!("{stdout}");
+                eprint!("{stderr}");
+            }
+            self.log.write(&entry);
+            let (stdout, mut stderr) = report
+                .map(|(diagnostics, files)| skate_cli::rendered(diagnostics, files, &self.output))
+                .unwrap_or_default();
+            stderr.push_str(&skate_log::format(jiff::Timestamp::now(), &entry));
+            starting.refused(&stdout, &stderr);
             return ExitCode::from(exit::FAILURE);
         }
+        if let Some((diagnostics, files)) = report {
+            skate_cli::report(diagnostics, files, &self.output);
+        }
+        self.log.write(&entry);
+        ExitCode::from(exit::FAILURE)
+    }
+
+    /// [`refuse`](Startup::refuse) with a message alone.
+    fn say(&mut self, message: &str) -> ExitCode {
+        self.refuse(None, message, &[])
+    }
+
+    /// [`refuse`](Startup::refuse) for a program that couldn't be loaded.
+    fn load_failed(&mut self, error: LoadError) -> ExitCode {
+        match error {
+            LoadError::Diagnostics { diagnostics, files } => self.refuse(
+                Some((&diagnostics, &files)),
+                "not starting: the project has errors",
+                &[],
+            ),
+            LoadError::Trap(trap) => {
+                let (first, detail) = problem::lines(&trap);
+                self.refuse(
+                    None,
+                    &format!("not starting: computing the top-level values stopped: {first}"),
+                    &detail,
+                )
+            }
+            error => self.say(&format!(
+                "not starting: the project couldn't be loaded: {error}"
+            )),
+        }
+    }
+}
+
+/// `skate serve`, in the foreground or, with `-d`, the background.
+fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
+    // Until the profile is read, what can go wrong is an error: written
+    // at any minimum level a profile could have.
+    let mut startup = Startup {
+        output: *output,
+        log: Arc::new(Log::stderr(Level::Error)),
+        #[cfg(unix)]
+        background: None,
+    };
+    let found = match find(project) {
+        Ok(found) => found,
+        Err(message) => return startup.say(&format!("not starting: {message}")),
     };
     let read = &found.read;
     if !read.diagnostics.is_empty() {
-        skate_cli::report(&read.diagnostics, &read.files, &output);
-        log.line(
-            Level::Error,
+        return startup.refuse(
+            Some((&read.diagnostics, &read.files)),
             &format!("not starting: {} has errors", found.shown),
+            &[],
         );
-        return ExitCode::from(exit::FAILURE);
     }
-    let config = &read.config;
-    let Some(profile) = config.profile(&args.profile).cloned() else {
-        let names = config
-            .profile_names()
-            .iter()
-            .map(|name| format!("`{name}`"))
-            .collect::<Vec<_>>()
-            .join(", ");
-        log.line(
-            Level::Error,
-            &format!(
-                "not starting: {} has no profile `{}`; its profiles are {names}. Declare one as `[profiles.{}.server]` and the rest, or pick one of those",
-                found.shown,
-                args.profile,
-                args.profile
-            ),
-        );
-        return ExitCode::from(exit::FAILURE);
+    let profile = match found.profile(&args.profile) {
+        Ok(profile) => profile,
+        Err(message) => return startup.say(&format!("not starting: {message}")),
     };
     let log = Arc::new(Log::stderr(profile.log.minimum_level));
-    if let Some(ignored) = &found.ignored {
-        log.line(Level::Warning, ignored);
-    }
+    startup.log = Arc::clone(&log);
     let directory = match profile.usable_working_directory(&found.directory) {
         Ok(directory) => directory,
         Err(message) => {
-            log.line(Level::Error, &format!("not starting: {message}"));
-            return ExitCode::from(exit::FAILURE);
+            if let Some(ignored) = &found.ignored {
+                log.line(Level::Warning, ignored);
+            }
+            return startup.say(&format!("not starting: {message}"));
         }
     };
     // Which settings and which folder, before anything can go wrong in
-    // the code: a deployment can see what it's running under.
-    log.line(
-        Level::Info,
-        &format!(
-            "settings from {}, profile `{}`; working directory {}",
-            found.shown,
-            profile.name,
-            directory.display()
-        ),
-    );
+    // the code: a deployment can see what it's running under. A server
+    // in the background says it again in its own log.
+    let announce = || {
+        if let Some(ignored) = &found.ignored {
+            log.line(Level::Warning, ignored);
+        }
+        log.line(
+            Level::Info,
+            &format!(
+                "settings from {}, profile `{}`; working directory {}",
+                found.shown,
+                profile.name,
+                directory.display()
+            ),
+        );
+    };
+    if args.daemonize {
+        if !cfg!(unix) {
+            return startup.say(
+                "not starting: `-d` runs the server in the background, which works on Linux, macOS and other Unix systems only. Run it in the foreground, under a service manager",
+            );
+        }
+        if let Some(refusal) =
+            profile.daemon_refusal(DaemonNeed::Background, &found.name(), &found.directory)
+        {
+            return startup.refuse(
+                Some((&[refusal], &read.files)),
+                "not starting: the profile names no files for a server in the background",
+                &[],
+            );
+        }
+    }
+    announce();
     skate_std::set_destinations(profile.destinations.clone(), false);
     skate_std::set_trusted_origins(&profile.trusted_origins, false);
     skate_std::set_files(
-        skate_std::Files::of_profile(config, &profile, &directory),
+        skate_std::Files::of_profile(&read.config, &profile, &directory),
         false,
     );
     skate_std::set_profile(&profile.name, false);
-    let built = matches!(found.source, Source::Built(_));
-    let loaded = match found.source {
-        Source::Built(compiled) => skate_program::load_compiled(
-            *compiled,
-            None,
-            skate_std::natives(),
-            LOADING,
-            &profile.parameters,
-            directory,
-        ),
-        Source::Project(path) => match Project::from_config(&path) {
-            Ok(project) => skate_program::load_in(
-                &project,
-                skate_std::natives(),
-                LOADING,
-                &profile.parameters,
-                skate_program::Tests::LeaveOut,
-                directory,
-            ),
-            Err(message) => {
-                log.line(Level::Error, &message);
-                return ExitCode::from(exit::FAILURE);
+
+    // The pid file, held from here to the end, so a second server with
+    // the same file stops before compiling anything.
+    #[cfg(unix)]
+    let mut pid_lock = match &profile.daemon.pid_file {
+        Some(written) => {
+            let path = found.daemon_file(&profile, written);
+            match daemon::PidLock::lock(&path) {
+                Ok(lock) => {
+                    if let Some(pid) = lock.stale {
+                        log.line(
+                            Level::Info,
+                            &format!(
+                                "replacing the pid file {}, left by process {pid}, which isn't running",
+                                path.display()
+                            ),
+                        );
+                    }
+                    Some(lock)
+                }
+                Err(daemon::LockError::Held(pid)) => {
+                    let which = match pid {
+                        Some(pid) => format!("process {pid}"),
+                        None => "a server that's still starting".to_string(),
+                    };
+                    return startup.say(&format!(
+                        "not starting: {which} is already running with this profile's pid file, {}. Stop it with `{}`, or give this profile a `pidFile` of its own",
+                        path.display(),
+                        command("stop", &profile.name, project)
+                    ));
+                }
+                Err(daemon::LockError::Io(error)) => {
+                    return startup.say(&format!(
+                        "not starting: {}",
+                        file_problem("pid file", "pidFile", &path, &error, &profile.name)
+                    ));
+                }
             }
-        },
+        }
+        None => None,
     };
-    let loaded = match loaded {
-        Ok(loaded) => loaded,
-        Err(LoadError::Diagnostics { diagnostics, files }) => {
-            skate_cli::report(&diagnostics, &files, &output);
-            log.line(Level::Error, "not starting: the project has errors");
-            return ExitCode::from(exit::FAILURE);
+    #[cfg(unix)]
+    if !args.daemonize
+        && let Some(lock) = &mut pid_lock
+        && let Err(error) = lock.write_pid()
+    {
+        return startup.say(&format!(
+            "not starting: couldn't write the pid file: {error}"
+        ));
+    }
+    // A server in the background writes to its log file from the start,
+    // so a log file it can't open stops it here, in the terminal.
+    #[cfg(unix)]
+    let log_file = match (args.daemonize, &profile.daemon.log_file) {
+        (true, Some(written)) => {
+            let path = found.daemon_file(&profile, written);
+            match daemon::open_log(&path) {
+                Ok(file) => Some((file, path)),
+                Err(error) => {
+                    return startup.say(&format!(
+                        "not starting: {}",
+                        file_problem("log file", "logFile", &path, &error, &profile.name)
+                    ));
+                }
+            }
         }
-        Err(LoadError::Trap(trap)) => {
-            let (first, detail) = problem::lines(&trap);
-            let message = format!("not starting: computing the top-level values stopped: {first}");
-            log.write(&Entry::new(Level::Error, &message).detail(&detail));
-            return ExitCode::from(exit::FAILURE);
-        }
-        Err(error) => {
-            log.line(
-                Level::Error,
-                &format!("not starting: the project couldn't be loaded: {error}"),
-            );
-            return ExitCode::from(exit::FAILURE);
-        }
+        _ => None,
     };
 
-    let main = match &loaded.web_main {
+    let built = matches!(found.source, Source::Built(_));
+    let (compiled, program) = match found.source {
+        Source::Built(compiled) => (*compiled, None),
+        Source::Project(path) => match Project::from_config(&path) {
+            Ok(project) => match skate_program::compile_to_run(&project) {
+                Ok((compiled, program)) => (compiled, Some(program)),
+                Err(error) => return startup.load_failed(error),
+            },
+            Err(message) => return startup.say(&message),
+        },
+    };
+    let natives = skate_std::natives();
+    if let Err(error) = skate_program::validate(&compiled.code, &natives) {
+        return startup.load_failed(error);
+    }
+    let main = match &compiled.web_main {
         Ok(main) => *main,
         Err(problem) => {
+            return startup.say(&format!(
+                "not starting: there's no `main` to call: {problem}"
+            ));
+        }
+    };
+    let listening = match skate_runtime::bind(&profile.server.address) {
+        Ok(listening) => listening,
+        Err(ServeError::InUse(message)) => {
+            return startup.say(&format!(
+                "not starting: {message}. Another server is listening there: stop it, or give this profile another `address` under `[profiles.{}.server]` in {}",
+                profile.name,
+                skate_config::FILE_NAME
+            ));
+        }
+        Err(error) => return startup.say(&format!("not starting: {error}")),
+    };
+
+    // In the background: the process that was started waits here for
+    // the server to say how starting went, and exits with that.
+    #[cfg(unix)]
+    let background = match log_file {
+        Some((file, path)) => match daemon::fork() {
+            Err(problem) => {
+                listening.close();
+                return startup.say(&format!("not starting in the background: {problem}"));
+            }
+            Ok(daemon::Side::Parent(waiting)) => {
+                if let Some(lock) = pid_lock {
+                    lock.disown();
+                }
+                return waited(waiting.wait(), &log, &path);
+            }
+            Ok(daemon::Side::Child(starting)) => {
+                let detached = starting.detach(file, &directory);
+                startup.background = Some(starting);
+                if let Err(problem) = detached {
+                    listening.close();
+                    return startup.say(&format!("not starting: {problem}"));
+                }
+                if let Some(lock) = &mut pid_lock
+                    && let Err(error) = lock.write_pid()
+                {
+                    listening.close();
+                    return startup.say(&format!(
+                        "not starting: couldn't write the pid file: {error}"
+                    ));
+                }
+                announce();
+                Some(Background {
+                    log_file: path,
+                    restart: format!(
+                        "`{}`, then `{}`",
+                        command("stop", &profile.name, project),
+                        command("-d", &profile.name, project)
+                    ),
+                })
+            }
+        },
+        None => None,
+    };
+    #[cfg(not(unix))]
+    let background: Option<Background> = None;
+
+    let served = run(
+        &mut startup,
+        listening,
+        compiled,
+        program,
+        natives,
+        main,
+        profile,
+        directory,
+        if built { Some(project) } else { None },
+        &read.files,
+        background,
+    );
+    // The pid file goes before the last line, so a script waiting for
+    // the line finds it gone.
+    #[cfg(unix)]
+    drop(pid_lock);
+    if served == ExitCode::from(exit::SUCCESS) {
+        log.line(Level::Info, "stopped");
+    }
+    served
+}
+
+/// What the process that started a server in the background says once
+/// the server has said how starting went.
+#[cfg(unix)]
+fn waited(outcome: daemon::Outcome, log: &Log, log_file: &Path) -> ExitCode {
+    match outcome {
+        daemon::Outcome::Ready { pid, address } => {
+            log.line(
+                Level::Info,
+                &format!(
+                    "started in the background as process {pid}, listening on {address}; its log is {}",
+                    log_file.display()
+                ),
+            );
+            ExitCode::from(exit::SUCCESS)
+        }
+        daemon::Outcome::Refused { stdout, stderr } => {
+            print!("{stdout}");
+            eprint!("{stderr}");
+            ExitCode::from(exit::FAILURE)
+        }
+        daemon::Outcome::Gone => {
             log.line(
                 Level::Error,
-                &format!("not starting: there's no `main` to call: {problem}"),
+                &format!(
+                    "not starting: the server stopped before it was serving, without saying why; its log, {}, may",
+                    log_file.display()
+                ),
             );
-            return ExitCode::from(exit::FAILURE);
+            ExitCode::from(exit::FAILURE)
+        }
+    }
+}
+
+/// Why a `[daemon]` file couldn't be opened, and what to do about it.
+#[cfg(unix)]
+fn file_problem(
+    what: &str,
+    key: &str,
+    path: &Path,
+    error: &std::io::Error,
+    profile: &str,
+) -> String {
+    let folder = path
+        .parent()
+        .map_or_else(|| ".".to_string(), |folder| folder.display().to_string());
+    let fix = match error.kind() {
+        std::io::ErrorKind::NotFound => format!("create the folder {folder}"),
+        std::io::ErrorKind::PermissionDenied => {
+            format!("let the user the server runs as write to {folder}")
+        }
+        _ => "check the path".to_string(),
+    };
+    format!(
+        "couldn't open the {what} {}: {error}. To fix it, {fix}, or change `{key}` under `[profiles.{profile}.daemon]` in {}",
+        path.display(),
+        skate_config::FILE_NAME
+    )
+}
+
+/// Computes the top-level values, then serves on `listening` until a
+/// signal stops the server. In the background, this is the server
+/// process, and says it's serving through `startup` once it is.
+#[allow(clippy::too_many_arguments)]
+fn run(
+    startup: &mut Startup,
+    listening: Listening,
+    compiled: skate_program::Compiled,
+    program: Option<skate_semantics::Program>,
+    natives: skate_vm::NativeTable,
+    main: u32,
+    profile: Profile,
+    directory: PathBuf,
+    built: Option<&Path>,
+    files: &Files,
+    background: Option<Background>,
+) -> ExitCode {
+    let log = Arc::clone(&startup.log);
+    let loaded = match skate_program::load_compiled(
+        compiled,
+        program,
+        natives,
+        LOADING,
+        &profile.parameters,
+        directory,
+    ) {
+        Ok(loaded) => loaded,
+        Err(error) => {
+            listening.close();
+            return startup.load_failed(error);
         }
     };
     // What the workers will keep between requests, once, before any
@@ -282,18 +747,18 @@ fn main() -> ExitCode {
         Ok(shared) => log.line(Level::Info, &shared.summary(profile.limits.shared)),
         Err(refusal) => {
             let mut refusal = *refusal;
-            if built {
+            if let Some(file) = built {
                 refusal = refusal.help(format!(
                     "the `skate.toml` these settings come from is built into {}: change the project's and build it again with `skate build`",
-                    args.project.display()
+                    file.display()
                 ));
             }
-            skate_cli::report(&[refusal], &read.files, &output);
-            log.line(
-                Level::Error,
+            listening.close();
+            return startup.refuse(
+                Some((&[refusal], files)),
                 "not starting: the top-level constants would take more memory than `[limits] shared` allows",
+                &[],
             );
-            return ExitCode::from(exit::FAILURE);
         }
     }
     let handler = Program {
@@ -322,11 +787,15 @@ fn main() -> ExitCode {
         body: profile.limits.body,
         log: Arc::clone(&log),
     };
-    let stopping = stop(Arc::clone(&log));
-    let served = skate_runtime::serve(
+    // Taken by the first of `ready` and a failure to start serving.
+    #[cfg(unix)]
+    let starting = std::cell::Cell::new(startup.background.take());
+    let signals_log = Arc::clone(&log);
+    let served = skate_runtime::serve_on(
+        listening,
         settings,
         Current::new(Box::new(handler)),
-        stopping,
+        move || signals(signals_log, background),
         |bound| {
             log.line(
                 Level::Info,
@@ -341,36 +810,95 @@ fn main() -> ExitCode {
                 &format!("the development profile on {address}, which isn't only this machine: error pages show source code and values to anyone who can connect"),
             );
             }
+            #[cfg(unix)]
+            if let Some(starting) = starting.take() {
+                starting.ready(&bound.to_string());
+            }
         },
     );
     match served {
-        Ok(()) => {
-            log.line(Level::Info, "stopped");
-            ExitCode::from(exit::SUCCESS)
-        }
+        Ok(()) => ExitCode::from(exit::SUCCESS),
         Err(error) => {
-            log.line(Level::Error, &error.to_string());
-            ExitCode::from(exit::FAILURE)
+            #[cfg(unix)]
+            {
+                startup.background = starting.take();
+            }
+            startup.say(&format!("not starting: {error}"))
         }
     }
 }
 
-/// Completes on Ctrl-C or SIGTERM.
-async fn stop(log: Arc<Log>) {
-    use tokio::signal::unix::{SignalKind, signal};
-    let terminate = async {
-        match signal(SignalKind::terminate()) {
-            Ok(mut terminate) => {
-                terminate.recv().await;
-            }
-            Err(_) => std::future::pending::<()>().await,
+/// What a server in the background does differently with signals.
+struct Background {
+    /// Opened again on SIGUSR1.
+    log_file: PathBuf,
+    /// The commands that restart it, for the answer to SIGHUP.
+    restart: String,
+}
+
+/// Installs the server's signal handlers, and completes on SIGTERM or
+/// Ctrl-C. Called inside the runtime before the server says it's
+/// serving, so a signal sent as soon as it has finds the handler there.
+/// In the background, SIGUSR1 opens the log file again, and SIGHUP,
+/// which will reload, is answered with a warning.
+fn signals(
+    log: Arc<Log>,
+    background: Option<Background>,
+) -> impl std::future::Future<Output = ()> + Send + 'static {
+    use tokio::signal::unix::{Signal, SignalKind, signal};
+    let interrupt = signal(SignalKind::interrupt()).ok();
+    let terminate = signal(SignalKind::terminate()).ok();
+    let user = signal(SignalKind::user_defined1()).ok();
+    // A server in the foreground keeps SIGHUP's usual meaning: its
+    // terminal has gone, so it stops.
+    let hangup = background
+        .is_some()
+        .then(|| signal(SignalKind::hangup()).ok())
+        .flatten();
+    async fn next(signal: &mut Option<Signal>) -> Option<()> {
+        match signal {
+            Some(signal) => signal.recv().await,
+            None => std::future::pending().await,
         }
-    };
-    tokio::select! {
-        _ = tokio::signal::ctrl_c() => {}
-        () = terminate => {}
     }
-    log.line(Level::Info, "shutting down");
+    async move {
+        let (mut interrupt, mut terminate, mut user, mut hangup) =
+            (interrupt, terminate, user, hangup);
+        loop {
+            tokio::select! {
+                Some(()) = next(&mut interrupt) => break,
+                Some(()) = next(&mut terminate) => break,
+                Some(()) = next(&mut user) => match &background {
+                    Some(Background { log_file: path, .. }) => match daemon::reopen_log(path) {
+                        Ok(()) => log.line(
+                            Level::Info,
+                            &format!("opened the log file {} again (SIGUSR1)", path.display()),
+                        ),
+                        Err(error) => log.line(
+                            Level::Error,
+                            &format!(
+                                "couldn't open the log file {} again (SIGUSR1), so the log still goes to the file that was there: {error}",
+                                path.display()
+                            ),
+                        ),
+                    },
+                    None => log.line(
+                        Level::Warning,
+                        "ignoring SIGUSR1: it opens `logFile` again, and this server logs to standard error. Only a server started with `-d` writes to its `logFile`",
+                    ),
+                },
+                Some(()) = next(&mut hangup) => log.line(
+                    Level::Warning,
+                    &format!(
+                        "ignoring SIGHUP: reloading isn't built yet, so the server goes on with the code and settings it started with. To pick up a change, restart it: {}",
+                        background.as_ref().map_or("", |b| b.restart.as_str())
+                    ),
+                ),
+                else => std::future::pending::<()>().await,
+            }
+        }
+        log.line(Level::Info, "shutting down");
+    }
 }
 
 /// Runs requests on the loaded program: `main(request, output)` on a

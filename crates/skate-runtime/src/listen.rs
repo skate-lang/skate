@@ -49,6 +49,8 @@ impl std::fmt::Display for Bound {
 pub enum ServeError {
     /// The address couldn't be listened on.
     Listen(String),
+    /// Another program is listening on the address.
+    InUse(String),
     /// The runtime's threads couldn't start.
     Start(std::io::Error),
 }
@@ -56,7 +58,7 @@ pub enum ServeError {
 impl std::fmt::Display for ServeError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ServeError::Listen(message) => write!(f, "{message}"),
+            ServeError::Listen(message) | ServeError::InUse(message) => write!(f, "{message}"),
             ServeError::Start(error) => write!(f, "the server's threads couldn't start: {error}"),
         }
     }
@@ -112,7 +114,12 @@ pub fn bind(address: &Address) -> Result<Listening, ServeError> {
     match address {
         Address::Tcp(written) => {
             let refused = |error: std::io::Error| {
-                ServeError::Listen(format!("couldn't listen on {written}: {error}"))
+                let message = format!("couldn't listen on {written}: {error}");
+                if error.kind() == std::io::ErrorKind::AddrInUse {
+                    ServeError::InUse(message)
+                } else {
+                    ServeError::Listen(message)
+                }
             };
             // A literal address is bound as written: looking a name up
             // may start threads (macOS asks a system service), and a
@@ -141,6 +148,10 @@ pub fn bind(address: &Address) -> Result<Listening, ServeError> {
             })))
         }
         Address::Unix(path) => {
+            // Made absolute while the current directory is the one it was
+            // written for: a daemon changes directory before it removes
+            // the file on its way out.
+            let path = &std::path::absolute(path).unwrap_or_else(|_| path.clone());
             remove_stale_socket(path)?;
             let listener = std::os::unix::net::UnixListener::bind(path).map_err(|error| {
                 ServeError::Listen(format!(
@@ -173,28 +184,36 @@ fn tcp(address: SocketAddr) -> std::io::Result<std::net::TcpListener> {
     Ok(socket.into())
 }
 
-/// Serves until `shutdown` completes, then stops: no new connections,
-/// running and waiting requests finish (up to the shutdown timeout), the
-/// socket file is removed. `ready` is told where the server listens once
-/// it does. Blocks the calling thread.
-pub fn serve(
+/// Serves until the future `shutdown` makes completes, then stops: no
+/// new connections, running and waiting requests finish (up to the
+/// shutdown timeout), the socket file is removed. `shutdown` is called
+/// inside the runtime before `ready`, so a signal handler it installs is
+/// in place once the server says it's serving. `ready` is told where the
+/// server listens once it does. Blocks the calling thread.
+pub fn serve<F>(
     settings: Settings,
     current: Arc<Current>,
-    shutdown: impl Future<Output = ()> + Send + 'static,
+    shutdown: impl FnOnce() -> F,
     ready: impl FnOnce(&Bound),
-) -> Result<(), ServeError> {
+) -> Result<(), ServeError>
+where
+    F: Future<Output = ()> + Send + 'static,
+{
     let listening = bind(&settings.server.address)?;
     serve_on(listening, settings, current, shutdown, ready)
 }
 
 /// [`serve`] on a socket [`bind`] made: the server's threads start here.
-pub fn serve_on(
+pub fn serve_on<F>(
     listening: Listening,
     settings: Settings,
     current: Arc<Current>,
-    shutdown: impl Future<Output = ()> + Send + 'static,
+    shutdown: impl FnOnce() -> F,
     ready: impl FnOnce(&Bound),
-) -> Result<(), ServeError> {
+) -> Result<(), ServeError>
+where
+    F: Future<Output = ()> + Send + 'static,
+{
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(io_threads(settings.server.workers.maximum()))
         .thread_name("skate-io")
@@ -205,12 +224,12 @@ pub fn serve_on(
         .map_err(ServeError::Start)?;
     let settings = Arc::new(settings);
     let Listening { socket, bound } = listening;
-    let listener = {
+    let (listener, shutdown) = {
         let _entered = runtime.enter();
         let failed = |error: std::io::Error| {
             ServeError::Listen(format!("couldn't listen on {bound}: {error}"))
         };
-        match socket {
+        let listener = match socket {
             Socket::Tcp(tcp) => {
                 tcp.set_nonblocking(true).map_err(failed)?;
                 Listener::Tcp(TcpListener::from_std(tcp).map_err(failed)?)
@@ -219,7 +238,8 @@ pub fn serve_on(
                 unix.set_nonblocking(true).map_err(failed)?;
                 Listener::Unix(UnixListener::from_std(unix).map_err(failed)?)
             }
-        }
+        };
+        (listener, shutdown())
     };
     ready(&bound);
 
@@ -247,7 +267,7 @@ fn remove_stale_socket(path: &Path) -> Result<(), ServeError> {
         return Ok(());
     }
     if std::os::unix::net::UnixStream::connect(path).is_ok() {
-        return Err(ServeError::Listen(format!(
+        return Err(ServeError::InUse(format!(
             "unix:{} is in use by another server",
             path.display()
         )));

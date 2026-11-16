@@ -336,11 +336,13 @@ fn refuses_to_start_with_errors_in_the_code() {
     assert!(stderr.contains("error[E0304]"), "{stderr}");
 }
 
+/// With a `main` to call: one that's missing is found first, before
+/// any code runs.
 #[test]
 fn refuses_to_start_when_a_top_level_value_fails() {
     let stderr = refused(
         "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
-        "export constant port: integer = panic('no port configured');\n",
+        &format!("export constant port: integer = panic('no port configured');\n{INDEX}"),
     );
     assert!(stderr.contains("no port configured"), "{stderr}");
     assert!(

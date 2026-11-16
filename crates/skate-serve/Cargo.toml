@@ -8,10 +8,13 @@ publish.workspace = true
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }
+jiff = { version = "0.2.38", default-features = false, features = ["std"] }
 mimalloc = "0.1.52"
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 skate-cli = { path = "../skate-cli" }
 skate-config = { path = "../skate-config" }
+skate-diagnostics = { path = "../skate-diagnostics" }
 skate-html = { path = "../skate-html" }
 skate-log = { path = "../skate-log" }
 skate-program = { path = "../skate-program" }
@@ -21,9 +24,20 @@ skate-std = { path = "../skate-std" }
 skate-vm = { path = "../skate-vm" }
 tokio = { version = "1.54", features = ["macros", "signal"] }
 
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+rustix = { version = "1.1", features = ["fs", "process", "stdio"] }
+
 [dev-dependencies]
 serde_json = "1"
 tempfile = "3"
 
-[lints]
-workspace = true
+# The workspace's lints, but `unsafe_code` denied rather than forbidden:
+# starting a server in the background forks, which has no safe form, and
+# `src/daemon.rs` allows `unsafe` on that call and on counting threads
+# before it, and nowhere else.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

@@ -67,7 +67,7 @@ fn server(address: Address, workers: Workers, queue: QueueSettings, pause: Durat
         serve(
             settings,
             current,
-            async move {
+            move || async move {
                 let _ = stopped.await;
             },
             |bound| ready.send(bound.clone()).unwrap(),
