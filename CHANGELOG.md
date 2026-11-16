@@ -61,3 +61,7 @@ do for you.
   `http-equiv` stays fixed (E0642).
 - A bare `{` in CSS or JSON in a template is one error, saying to write
   `\{`, instead of three.
+- `@skate.redis` writes Redis commands as `redis` templates and names a
+  server with `Redis.configure`, listed in `[network] destinations` as
+  `redis://` or `rediss://`, or a socket in `[files] write`. Sending a
+  command comes later.
