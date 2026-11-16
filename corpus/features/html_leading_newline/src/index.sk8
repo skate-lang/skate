@@ -1,0 +1,25 @@
+// feature: a hole that starts a `<pre>` or `<textarea>` keeps a newline it starts with: the browser drops one there, so the template writes one of its own first
+// describes: "Templates and embedded languages"
+// expect: { afterText: ['<pre>a', 'b</pre>'], pre: ['<pre>', '', 'indented</pre>'], textarea: ['<textarea>', 'x</textarea>'] }
+
+import @skate.html [Html, html];
+
+constant code = (text: string): Html => html`<pre>{text}</pre>`;
+
+constant bio = (text: string): Html => html`<textarea>{text}</textarea>`;
+
+// After fixed text the browser drops nothing, so nothing is added.
+constant labelled = (text: string): Html => html`<pre>a{text}</pre>`;
+
+// Each page by line, the newlines being the point.
+constant lines = (page: Html): string[] => `{page}`.split('\n');
+
+export constant main = (): {
+    afterText: string[],
+    pre: string[],
+    textarea: string[],
+} => ({
+    afterText: lines(labelled('\nb')),
+    pre: lines(code('\nindented')),
+    textarea: lines(bio('x')),
+});

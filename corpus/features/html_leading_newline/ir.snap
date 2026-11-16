@@ -1,0 +1,28 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a hole that starts a `<pre>` or `<textarea>` keeps a newline it starts with: the browser drops one there, so the template writes one of its own first"
+---
+fn index.code(text%0: string): Html {
+    return add(add("<pre>\n", escape(text%0 @text)), "</pre>")
+}
+
+fn index.bio(text%0: string): Html {
+    return add(add("<textarea>\n", escape(text%0 @escapable_text)), "</textarea>")
+}
+
+fn index.labelled(text%0: string): Html {
+    return add(add("<pre>a", escape(text%0 @text)), "</pre>")
+}
+
+fn index.lines(page%0: Html): string[] {
+    return {
+        let arg0%1: string = to_text(page%0)
+        let arg1%2: string = "\n"
+        let arg2%3: integer | null = call @skate.string.split#default.limit(arg0%1, arg1%2)
+        call @skate.string.string.split(arg0%1, arg1%2, arg2%3)
+    }
+}
+
+fn index.main(): { afterText: string[], pre: string[], textarea: string[] } {
+    return record { call index.lines(call index.labelled("\nb")), call index.lines(call index.code("\nindented")), call index.lines(call index.bio("x")) }
+}

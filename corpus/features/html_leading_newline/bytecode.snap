@@ -1,0 +1,64 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a hole that starts a `<pre>` or `<textarea>` keeps a newline it starts with: the browser drops one there, so the template writes one of its own first"
+---
+fn index.code (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=text
+    0  LoadConst r3, "<pre>\n"              ; 7:41
+    1  Escape r4, r0, Text                  ; 7:52
+    2  ConcatStr r2, r3, r4                 ; 7:41
+    3  LoadConst r5, "</pre>"
+    4  ConcatStr r1, r2, r5
+    5  Return r1
+
+fn index.bio (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=text
+    0  LoadConst r3, "<textarea>\n"         ; 9:40
+    1  Escape r4, r0, EscapableText         ; 9:56
+    2  ConcatStr r2, r3, r4                 ; 9:40
+    3  LoadConst r5, "</textarea>"
+    4  ConcatStr r1, r2, r5
+    5  Return r1
+
+fn index.labelled (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=text
+    0  LoadConst r3, "<pre>a"               ; 12:45
+    1  Escape r4, r0, Text                  ; 12:57
+    2  ConcatStr r2, r3, r4                 ; 12:45
+    3  LoadConst r5, "</pre>"
+    4  ConcatStr r1, r2, r5
+    5  Return r1
+
+fn index.lines (src/index.sk8) params=1 captures=0 frame=10
+    ; r0=page r1=arg0 r2=arg1 r3=arg2
+    0  ToText r1, r0, s64                   ; 15:44
+    1  LoadConst r2, "\n"                   ; 15:59
+    2  Copy r5, r1                          ; 15:44
+    3  Copy r6, r2                          ; 15:59
+    4  Call r5, @skate.string.split#default.limit ; 15:44
+    5  Move r3, r5
+    6  Move r7, r1
+    7  Move r8, r2                          ; 15:59
+    8  Move r9, r3                          ; 15:44
+    9  Call r7, @skate.string.string.split
+   10  Move r4, r7
+   11  Return r4
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=10
+    0  LoadConst r5, "\nb"                  ; 22:31
+    1  Call r5, index.labelled              ; 22:22
+    2  Move r4, r5
+    3  Call r4, index.lines                 ; 22:16
+    4  Move r1, r4
+    5  LoadConst r7, "\nindented"           ; 23:21
+    6  Call r7, index.code                  ; 23:16
+    7  Move r6, r7
+    8  Call r6, index.lines                 ; 23:10
+    9  Move r2, r6
+   10  LoadConst r9, "x"                    ; 24:25
+   11  Call r9, index.bio                   ; 24:21
+   12  Move r8, r9
+   13  Call r8, index.lines                 ; 24:15
+   14  Move r3, r8
+   15  MakeRecord r0, { afterText: string[], pre: string[], textarea: string[] }, r1 ; 21:7
+   16  Return r0

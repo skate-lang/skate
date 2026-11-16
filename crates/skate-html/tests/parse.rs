@@ -116,6 +116,10 @@ fn accepted() {
         "<my-button action=\"{}\" data=\"{}\"></my-button><a :href=\"{}\">x</a>",
         "<title>{} | Site</title><textarea name=\"bio\">{}</textarea>",
         "<textarea><b>not a tag</b> {}</textarea>",
+        // A newline the browser drops goes before a hole that starts
+        // `<pre>`, `<listing>` or `<textarea>`, so the value keeps its
+        // own; not before fixed text, or a hole that comes later.
+        "<pre>{}</pre><listing>{}</listing><textarea>{}</textarea><pre>a{}</pre><svg><pre>{}</pre></svg>",
         "<script>if (a < b && c) { x('</div>'); } <!-- </script>",
         "<style>p > a { color: red; }</style>",
         "<!-- a comment --><!doctype html><!DOCTYPE html>",

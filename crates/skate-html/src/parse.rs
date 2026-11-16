@@ -463,6 +463,15 @@ impl Parser {
             foreign,
             uppercase,
         });
+        // A browser drops a newline straight after these start tags, so
+        // a hole there that starts with one would lose it: a newline of
+        // the template's own goes first, for the browser to drop.
+        if matches!(name.as_str(), "pre" | "listing" | "textarea")
+            && !foreign
+            && self.hole_at(0).is_some()
+        {
+            self.chunk.push('\n');
+        }
         match name.as_str() {
             "script" if !foreign => {
                 let json = self.type_value.take().and_then(|t| json_type(&t));

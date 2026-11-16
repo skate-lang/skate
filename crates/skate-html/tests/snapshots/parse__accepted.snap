@@ -85,13 +85,25 @@ markup ">x</a>"
 === <title>{} | Site</title><textarea name="bio">{}</textarea>
 markup "<title>"
 hole 1 EscapableText in <title>
-markup " | Site</title><textarea name=\"bio\">"
+markup " | Site</title><textarea name=\"bio\">\n"
 hole 3 EscapableText in <textarea>
 markup "</textarea>"
 === <textarea><b>not a tag</b> {}</textarea>
 markup "<textarea><b>not a tag</b> "
 hole 1 EscapableText in <textarea>
 markup "</textarea>"
+=== <pre>{}</pre><listing>{}</listing><textarea>{}</textarea><pre>a{}</pre><svg><pre>{}</pre></svg>
+markup "<pre>\n"
+hole 1 Text in <pre>
+markup "</pre><listing>\n"
+hole 3 Text in <listing>
+markup "</listing><textarea>\n"
+hole 5 EscapableText in <textarea>
+markup "</textarea><pre>a"
+hole 7 Text in <pre>
+markup "</pre><svg><pre>"
+hole 9 Text in <pre>
+markup "</pre></svg>"
 === <script>if (a < b && c) { x('</div>'); } <!-- </script>
 markup "<script>if (a < b && c) { x('</div>'); } <!-- </script>"
 === <style>p > a { color: red; }</style>

@@ -70,6 +70,9 @@ do for you.
   end the script: `<script type="application/ld+json">{recipe}</script>`.
   A hole in part of such a body is still refused (E0635), and its help
   now shows this form instead of a `data-*` attribute.
+- A hole that starts a `<pre>`, `<listing>` or `<textarea>` keeps a
+  newline its value starts with. The browser drops one there, so the
+  template now writes a newline of its own before the hole.
 - A bare `{` in CSS or JSON in a template is one error, saying to write
   `\{`, instead of three.
 - `@skate.redis` writes Redis commands as `redis` templates and names a

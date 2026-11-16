@@ -31,6 +31,8 @@ const PAYLOADS: &[&str] = &[
     "line\u{2028}separator",
     "paragraph\u{2029}separator",
     "<!-- <script>",
+    "\nleading newline",
+    "\r\nleading crlf",
     "100% & 50%",
     "café ☕ 𝄞",
     "a+b c",
@@ -145,12 +147,13 @@ fn text_holes_stay_text() {
 
 #[test]
 fn escapable_text_holes_stay_text() {
-    for element in ["textarea", "title"] {
+    // `<pre>` holds element text, but drops a newline at its start as
+    // `<textarea>` does, which a value starting with one must keep.
+    for element in ["textarea", "title", "pre"] {
         for value in values() {
             let html = render(&format!("<{element}>{{}}</{element}>"), &value);
             let (_document, names, found) = shape(&html);
             assert_eq!(names, ["html", element], "{html}");
-            // A textarea drops one newline at its start.
             let expected = read_back(&value);
             assert_eq!(text(&found[1]), expected, "{html}");
         }
