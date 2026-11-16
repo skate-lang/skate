@@ -978,13 +978,18 @@ impl Parser {
                     "inside a list of URLs",
                 );
                 self.note(e, &format!("`{attribute}` holds a list of URLs, and one hole could hold several; each URL needs its own scheme check. Not supported yet."));
-                let single = if element == "link" { "href" } else { "src" };
-                self.help(
-                    e,
-                    &format!(
-                        "use one URL in `{single}=\"{{url}}\"`, or write the list from fixed URLs"
-                    ),
-                );
+                if attribute.eq_ignore_ascii_case("ping") {
+                    // A link has no single-URL attribute to ping one.
+                    self.help(e, &format!("write the URLs in the template, `{attribute}=\"/track\"`, or drop `{attribute}`"));
+                } else {
+                    let single = if element == "link" { "href" } else { "src" };
+                    self.help(
+                        e,
+                        &format!(
+                            "use one URL in `{single}=\"{{url}}\"`, or write the list from fixed URLs"
+                        ),
+                    );
+                }
             }
             Refusal::Srcdoc => {
                 let e = self.error(

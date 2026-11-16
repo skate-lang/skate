@@ -245,6 +245,7 @@ fn rejected() {
         "<img srcset=\"{} 2x\">",
         "<link rel=\"preload\" as=\"image\" imagesrcset=\"{} 2x\">",
         "<a ping=\"{}\">x</a>",
+        "<area href=\"/a\" ping=\"/track {}\">",
         "<iframe srcdoc=\"{}\"></iframe>",
         "<meta http-equiv=\"{}\">",
         "<script type=\"{}\"></script>",

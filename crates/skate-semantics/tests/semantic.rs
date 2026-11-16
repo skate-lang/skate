@@ -428,6 +428,46 @@ fn the_class_offered_for_a_hole_in_css_compiles() {
     }
 }
 
+/// The fixed `ping` offered for a hole in one compiles in a link: the
+/// help once said to use `src`, which means nothing on a link. (The
+/// rendered help is in `corpus/semantic/err/html_templates`.)
+#[test]
+fn the_ping_offered_for_a_hole_in_ping_compiles() {
+    let analyse_text = |text: &str| {
+        let mut program = Program::new();
+        program.add_file("index", "src/index.sk8", text.to_string());
+        let analysis = analyze(&program);
+        let problems: Vec<_> = analysis
+            .diagnostics
+            .into_iter()
+            .filter(|d| d.level != Level::Notice)
+            .collect();
+        (program, problems)
+    };
+    let (_, problems) = analyse_text(
+        "import @skate.html [Html, html];\n\nexport constant link = (tracker: string): Html => html`<a href=\"/\" ping=\"{tracker}\">Home</a>`;\n",
+    );
+    let [diagnostic] = &problems[..] else {
+        panic!("one diagnostic: {problems:?}");
+    };
+    assert_eq!(diagnostic.code, "E0640");
+    let help = &diagnostic.help[0].message;
+    let offered = help
+        .split('`')
+        .nth(1)
+        .unwrap_or_else(|| panic!("code in {help:?}"));
+    assert!(offered.starts_with("ping="), "{help}");
+    let fixed = format!(
+        "import @skate.html [Html, html];\n\nexport constant link = (): Html => html`<a href=\"/\" {offered}>Home</a>`;\n"
+    );
+    let (program, problems) = analyse_text(&fixed);
+    assert!(
+        problems.is_empty(),
+        "{fixed}\n{}",
+        render_human(&problems, &program.files, false)
+    );
+}
+
 /// CSS written with a bare `{` is one error, the parser's, leading with
 /// `\{`: it was also a hole in `<style>` (E0636) and an unknown name
 /// `margin` (E0206), and those came first. The checker and the resolver

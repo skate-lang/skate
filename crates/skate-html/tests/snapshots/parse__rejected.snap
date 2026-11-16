@@ -343,7 +343,13 @@ markup "<a ping=\"\">x</a>"
 error[E0640]: a hole can't be in the `ping` attribute
   at hole 1: inside a list of URLs
   note: `ping` holds a list of URLs, and one hole could hold several; each URL needs its own scheme check. Not supported yet.
-  help: use one URL in `src="{url}"`, or write the list from fixed URLs
+  help: write the URLs in the template, `ping="/track"`, or drop `ping`
+=== <area href="/a" ping="/track {}">
+markup "<area href=\"/a\" ping=\"/track \">"
+error[E0640]: a hole can't be in the `ping` attribute
+  at hole 1: inside a list of URLs
+  note: `ping` holds a list of URLs, and one hole could hold several; each URL needs its own scheme check. Not supported yet.
+  help: write the URLs in the template, `ping="/track"`, or drop `ping`
 === <iframe srcdoc="{}"></iframe>
 markup "<iframe srcdoc=\"\"></iframe>"
 error[E0641]: a hole can't be in a `srcdoc` attribute

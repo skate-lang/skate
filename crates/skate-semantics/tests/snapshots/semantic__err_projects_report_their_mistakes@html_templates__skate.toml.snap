@@ -264,116 +264,125 @@ error[E0640]: a hole can't be in the `srcset` attribute
    ├ note: `srcset` holds a list of URLs, and one hole could hold several; each URL needs its own scheme check. Not supported yet.
    ╰ help: use one URL in `src="{url}"`, or write the list from fixed URLs
 
-error[E0641]: a hole can't be in a `srcdoc` attribute
+error[E0640]: a hole can't be in the `ping` attribute
    ╭▸ src/index.sk8:38:42
    │
-38 │ constant document = html`<iframe srcdoc="{x}"></iframe>`;
+38 │ constant pinged = html`<a href="/" ping="{x}">link</a>`;
+   │                                          ━━━ inside a list of URLs
+   │
+   ├ note: `ping` holds a list of URLs, and one hole could hold several; each URL needs its own scheme check. Not supported yet.
+   ╰ help: write the URLs in the template, `ping="/track"`, or drop `ping`
+
+error[E0641]: a hole can't be in a `srcdoc` attribute
+   ╭▸ src/index.sk8:39:42
+   │
+39 │ constant document = html`<iframe srcdoc="{x}"></iframe>`;
    │                                          ━━━ inside a document in an attribute
    │
    ├ note: `srcdoc` is a whole HTML document inside an attribute; markup inside an attribute isn't supported.
    ╰ help: give the iframe a `src` URL instead
 
 error[E0642]: a hole can't be in an `http-equiv` attribute
-   ╭▸ src/index.sk8:39:44
+   ╭▸ src/index.sk8:40:44
    │
-39 │ constant decoding = html`<meta http-equiv="{x}">`;
+40 │ constant decoding = html`<meta http-equiv="{x}">`;
    │                                            ━━━ this attribute is fixed text
    │
    ├ note: `http-equiv`, `charset` and `accept-charset` tell the browser how to read the page or a form, so they are fixed text.
    ╰ help: write the value in the template
 
 error[E0642]: a hole can't be in the `to` attribute of `<set>`
-   ╭▸ src/index.sk8:40:73
+   ╭▸ src/index.sk8:41:73
    │
-40 │ constant animated = html`<svg><a href="/"><set attributeName="href" to="{x}"/></a></svg>`;
+41 │ constant animated = html`<svg><a href="/"><set attributeName="href" to="{x}"/></a></svg>`;
    │                                                                         ━━━ a value the animation sets
    │
    ├ note: An SVG animation sets the attribute named by `attributeName` to its `to`, so a value here could make a link's `href` a `javascript:` URL, which escaping doesn't stop.
    ╰ help: write the animation's values in the template, choosing between whole templates if they vary
 
 error[E0643]: a hole in a URL where it could change the scheme: `href="java{…}"`
-   ╭▸ src/index.sk8:41:37
+   ╭▸ src/index.sk8:42:37
    │
-41 │ constant scheme = html`<a href="java{x}">link</a>`;
+42 │ constant scheme = html`<a href="java{x}">link</a>`;
    │                                     ━━━ joined to what comes before it
    │
    ├ note: A URL hole has its scheme checked only when it starts the value, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here its value would be joined to what's before it before the browser reads the scheme.
    ╰ help: put the whole URL in one hole, `href="{url}"`, or start with a fixed part: `href="/{path}"`
 
 error[E0643]: a hole in a URL where it could change the scheme: `href="{…}{…}"`
-   ╭▸ src/index.sk8:42:39
+   ╭▸ src/index.sk8:43:39
    │
-42 │ constant joinedUrl = html`<a href="{x}{x}">link</a>`;
+43 │ constant joinedUrl = html`<a href="{x}{x}">link</a>`;
    │                                       ━━━ joined to what comes before it
    │
    ├ note: A URL hole has its scheme checked only when it starts the value, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here its value would be joined to what's before it before the browser reads the scheme.
    ╰ help: join the parts in one hole, which is then checked as a whole: `href="{a + b}"`
 
 error[E0644]: `Html` can't go in an attribute
-   ╭▸ src/index.sk8:45:40
+   ╭▸ src/index.sk8:46:40
    │
-45 │ constant inAttribute = html`<p title="{markup}"></p>`;
+46 │ constant inAttribute = html`<p title="{markup}"></p>`;
    │                                        ━━━━━━ markup in `title`
    │
    ├ note: An attribute holds text; markup there would be shown with its tags escaped.
    ╰ help: pass a `string` with the text you need
 
 error[E0645]: `Html` can't go in `<textarea>`
-   ╭▸ src/index.sk8:46:39
+   ╭▸ src/index.sk8:47:39
    │
-46 │ constant inTextarea = html`<textarea>{markup}</textarea>`;
+47 │ constant inTextarea = html`<textarea>{markup}</textarea>`;
    │                                       ━━━━━━ markup in text-only content
    │
    ├ note: The content of `<textarea>` is text: tags there are shown as written.
    ╰ help: pass a `string` with the text you need
 
 error[E0600]: `string[]` can't be shown in a template
-   ╭▸ src/index.sk8:47:26
+   ╭▸ src/index.sk8:48:26
    │
-47 │ constant list = html`<p>{['a', 'b']}</p>`;
+48 │ constant list = html`<p>{['a', 'b']}</p>`;
    │                          ━━━━━━━━━━ this is `string[]`
    │
    ├ note: A template hole shows text, numbers, `boolean`s, `null` (as nothing), a finished query or page (as its own text), and record types with a `@toString` hook, which it calls.
    ╰ help: join the items into text first: `{['a', 'b'].join(', ')}`
 
 error[E0644]: `Html` can't fill `{$name}`
-   ╭▸ src/index.sk8:49:46
+   ╭▸ src/index.sk8:50:46
    │
-49 │ constant markupForText = titled.fill({ name: markup });
+50 │ constant markupForText = titled.fill({ name: markup });
    │                                              ━━━━━━ `{$name}` holds text
    │
    ├ note: `{$name}` is in an attribute, or in `<textarea>` or `<title>`, which hold text: markup there would be shown with its tags escaped.
    ╰ help: pass a `string` with the text you need
 
 error[E0627]: unexpected `<` in text
-   ╭▸ src/index.sk8:52:54
+   ╭▸ src/index.sk8:53:54
    │
-52 │ constant escaped = html`<p data-x="\{\`\\">\{</p > 1 < 2`;
+53 │ constant escaped = html`<p data-x="\{\`\\">\{</p > 1 < 2`;
    │                                                      ━ this starts a tag
    │
    ╰ note: In text, `<` must be written `&lt;` so it can't be read as a tag.
 help: write `&lt;` (`skate check --write` can apply this)
    ╭╴
-52 - constant escaped = html`<p data-x="\{\`\\">\{</p > 1 < 2`;
-52 + constant escaped = html`<p data-x="\{\`\\">\{</p > 1 &lt; 2`;
+53 - constant escaped = html`<p data-x="\{\`\\">\{</p > 1 < 2`;
+53 + constant escaped = html`<p data-x="\{\`\\">\{</p > 1 &lt; 2`;
    ╰╴
 
 error[E0620]: `<i>` is never closed
-   ╭▸ src/index.sk8:53:49
+   ╭▸ src/index.sk8:54:49
    │
-53 │ constant afterHoles = html`<p>{x}</p><p>{x}</p><i>`;
+54 │ constant afterHoles = html`<p>{x}</p><p>{x}</p><i>`;
    │                                                 ━ opened here
    │
    ╰ note: Every element except the void elements (`br`, `img`, `input`, …) needs its end tag in the same template; Skate never infers one.
 help: add `</i>` at the end
    ╭╴
-53 │ constant afterHoles = html`<p>{x}</p><p>{x}</p><i></i>`;
+54 │ constant afterHoles = html`<p>{x}</p><p>{x}</p><i></i>`;
    ╰╴                                                  ++++
 
 error[E0621]: `</ul>` closes `<ul>` while `<li>` is open
-   ╭▸ src/index.sk8:57:18
+   ╭▸ src/index.sk8:58:18
    │
-57 │         <li>{x}</ul>
+58 │         <li>{x}</ul>
    │          ┬─      ━━ expected `</li>`
    │          │
    │          `<li>` opened here
