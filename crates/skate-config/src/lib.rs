@@ -13,7 +13,9 @@
 //! be right (E0703), a runtime setting outside any profile (E0704) and a
 //! declared profile that leaves settings out (E0705), and a parameter
 //! TOML can hold but the program can't read (E0706) and a URL with a
-//! password in it (E0707). [`example`] is the
+//! password in it (E0707); and, for `skate serve` to report, a command
+//! that needs a `[daemon]` file the profile doesn't name (E0722, from
+//! [`Profile::daemon_refusal`]). [`example`] is the
 //! annotated file listing every setting, as `skate explain config`
 //! prints it.
 
@@ -101,6 +103,17 @@ pub struct Profile {
     /// `[daemon]`: where a server in the background keeps its process id
     /// and its log.
     pub daemon: DaemonSettings,
+}
+
+/// What a command needs from a profile's `[daemon]`, for
+/// [`Profile::daemon_refusal`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DaemonNeed {
+    /// `skate serve -d`: both files.
+    Background,
+    /// `skate serve stop` or `skate serve status`, by its name: the pid
+    /// file, to find the server by.
+    Control(&'static str),
 }
 
 /// `[profiles.<name>.daemon]`, each file as written: resolve one with
@@ -453,6 +466,82 @@ impl Profile {
     /// [`working_directory`](Profile::working_directory).
     pub fn daemon_file(&self, written: &str, default: &Path) -> PathBuf {
         self.working_directory(default).join(written)
+    }
+
+    /// E0722 when `need` asks for a `[daemon]` file the profile doesn't
+    /// name, with the lines to add; `None` when it names what's needed.
+    /// `name` names the files suggested: `guestbook` gives
+    /// `'guestbook.pid'`, in the working directory, where they work at
+    /// once. `default` is as for
+    /// [`working_directory`](Profile::working_directory).
+    pub fn daemon_refusal(
+        &self,
+        need: DaemonNeed,
+        name: &str,
+        default: &Path,
+    ) -> Option<Diagnostic> {
+        let profile = &self.name;
+        let heading = format!("[profiles.{profile}.{DAEMON}]");
+        let pid_line = format!("pidFile = '{name}.pid'");
+        let log_line = format!("logFile = '{name}.log'");
+        let directory = self.working_directory(default);
+        let relative = format!(
+            "these relative paths start at the working directory, {}",
+            directory.display()
+        );
+        match need {
+            DaemonNeed::Background => {
+                let (pid, log) = (&self.daemon.pid_file, &self.daemon.log_file);
+                let (missing, lines) = match (pid, log) {
+                    (Some(_), Some(_)) => return None,
+                    (None, None) => (
+                        "names neither".to_string(),
+                        format!(
+                            "add them to {FILE_NAME} ({relative}):\n    {heading}\n    {pid_line}\n    {log_line}"
+                        ),
+                    ),
+                    (Some(_), None) => (
+                        "names no `logFile`".to_string(),
+                        format!(
+                            "add it under `{heading}`, beside `pidFile` ({relative}):\n    {log_line}"
+                        ),
+                    ),
+                    (None, Some(_)) => (
+                        "names no `pidFile`".to_string(),
+                        format!(
+                            "add it under `{heading}`, beside `logFile` ({relative}):\n    {pid_line}"
+                        ),
+                    ),
+                };
+                Some(
+                    Diagnostic::error(
+                        "E0722",
+                        format!(
+                            "`skate serve -d` needs a pid file and a log file, and profile `{profile}` {missing}"
+                        ),
+                    )
+                    .note("A server in the background has no terminal: it writes its log to `logFile`, and its process id to `pidFile`, where `skate serve stop` and `skate serve status` find it.")
+                    .help(lines),
+                )
+            }
+            DaemonNeed::Control(command) => {
+                if self.daemon.pid_file.is_some() {
+                    return None;
+                }
+                Some(
+                    Diagnostic::error(
+                        "E0722",
+                        format!(
+                            "`skate serve {command}` finds the server through its pid file, and profile `{profile}` names none"
+                        ),
+                    )
+                    .note("A server started before the profile named a pid file can't be found this way: stop it with Ctrl-C, or with `kill` and its process id.")
+                    .help(format!(
+                        "name one in {FILE_NAME} ({relative}), then start the server again:\n    {heading}\n    {pid_line}"
+                    )),
+                )
+            }
+        }
     }
 
     /// [`working_directory`](Profile::working_directory), if it's a

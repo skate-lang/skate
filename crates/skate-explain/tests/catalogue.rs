@@ -240,6 +240,23 @@ fn config_codes(example: &str) -> Vec<String> {
         .collect()
 }
 
+/// The diagnostic codes `skate.toml` with this text produces, and then
+/// `skate serve -d` under `production`, which needs `[daemon]` files.
+fn daemon_codes(example: &str) -> Vec<String> {
+    let file = skate_diagnostics::Files::new().add("skate.toml", example);
+    let (config, diagnostics) = skate_config::parse(example, file);
+    let production = config.profile("production").expect("production");
+    diagnostics
+        .into_iter()
+        .chain(production.daemon_refusal(
+            skate_config::DaemonNeed::Background,
+            "app",
+            std::path::Path::new("/srv/app"),
+        ))
+        .map(|diagnostic| diagnostic.code)
+        .collect()
+}
+
 /// The diagnostic codes a project made of this `skate.toml` and these
 /// files produces when every profile's parameters are read against the
 /// program: the example's `// file: skate.toml` part is the settings.
@@ -344,11 +361,13 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
         // needn't declare every name they use.
         let semantic = !code.starts_with("E00") && !code.starts_with("E01");
         // `skate.toml`'s codes have TOML examples: E0700 to E0707, E0712,
-        // E0713, E0717 and E0718. The rest of E07xx is the project's own,
-        // such as the shape of its `main` and the parameters it reads, and
-        // those examples are Skate.
+        // E0713, E0717, E0718 and E0722. The rest of E07xx is the
+        // project's own, such as the shape of its `main` and the
+        // parameters it reads, and those examples are Skate.
         let config = matches!(&code[..4], "E070")
             || matches!(&code[..], "E0712" | "E0713" | "E0717" | "E0718");
+        // Refused by `skate serve -d` from the settings alone.
+        let daemon = *code == "E0722";
         // A profile's parameters read against the program: both files.
         let parameters = matches!(
             &code[..],
@@ -360,6 +379,8 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
         let codes_for = |example: &str, semantic: bool| {
             if loaded {
                 load_codes(example)
+            } else if daemon {
+                daemon_codes(example)
             } else if parameters {
                 parameter_codes(example)
             } else if config {
