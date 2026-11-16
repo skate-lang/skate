@@ -693,6 +693,33 @@ fn a_destination_allows_its_scheme_host_and_port() {
     assert_eq!(list[5].text(), "postgres://reports.internal:6432");
 }
 
+/// A Redis server is listed by its scheme, and the scheme is part of the
+/// entry: plain text and TLS are two destinations even on one host and
+/// port, so listing one never allows the other. Both default to 6379.
+#[test]
+fn a_redis_destination_names_plain_text_or_tls() {
+    assert_eq!(crate::default_port("redis"), 6379);
+    assert_eq!(crate::default_port("rediss"), 6379);
+    let (config, problems) = check(
+        "[network]\ndestinations = ['redis://cache.internal', 'rediss://cache.example.com:6380']\n",
+    );
+    assert_eq!(problems, "");
+    let list = &production(&config).destinations;
+    assert!(list[0].allows("redis", "cache.internal", 6379));
+    assert!(!list[0].allows("rediss", "cache.internal", 6379));
+    assert!(!list[0].allows("redis", "cache.internal", 6380));
+    assert_eq!(list[0].text(), "redis://cache.internal");
+    assert!(list[1].allows("rediss", "cache.example.com", 6380));
+    assert!(!list[1].allows("redis", "cache.example.com", 6380));
+    assert_eq!(list[1].text(), "rediss://cache.example.com:6380");
+    // A browser is never on a Redis server.
+    let (_, problems) = check("[http]\ntrustedOrigins = ['redis://cache.internal']\n");
+    assert!(
+        problems.contains("isn't a site a browser can be on"),
+        "{problems}"
+    );
+}
+
 /// Each malformed entry is reported, with the form to write.
 #[test]
 fn a_destination_with_a_path_or_a_bare_star_is_refused() {
@@ -700,7 +727,7 @@ fn a_destination_with_a_path_or_a_bare_star_is_refused() {
         ("https://api.stripe.com/v1", "no path, query or user name"),
         (
             "ftp://example.com",
-            "`ftp` isn't `https`, `http` or `postgres`",
+            "`ftp` isn't `https`, `http`, `postgres`, `redis` or `rediss`",
         ),
         ("http://*", "`*` is allowed only as `https://*`"),
         ("https://api.*.com", "a `*` may only start it"),

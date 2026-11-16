@@ -141,7 +141,7 @@ pub(crate) const DESTINATIONS: Setting = Setting {
     kind: Kind::Destinations,
     default: Some("[]"),
     development: None,
-    doc: "Where the program may connect, each a scheme, host and optional port:\n'https://api.stripe.com', 'http://localhost:4010',\n'postgres://db.internal'. A leading `*.` allows every subdomain\n('https://*.amazonaws.com'), and 'https://*' any public HTTPS host\n(never a private address). With none, the program connects nowhere.\nA profile's list adds to this one.",
+    doc: "Where the program may connect, each a scheme, host and optional port:\n'https://api.stripe.com', 'http://localhost:4010',\n'postgres://db.internal', 'redis://cache.internal'. A leading `*.`\nallows every subdomain ('https://*.amazonaws.com'), and 'https://*'\nany public HTTPS host (never a private address). With none, the\nprogram connects nowhere. A profile's list adds to this one.",
 };
 
 /// `[files] read`: files and folders the program may read while it runs.

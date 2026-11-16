@@ -81,8 +81,7 @@ pub fn check(analysis: &Analysis, config: &Config, file: FileId, text: &str) -> 
 }
 
 fn destination_text(scheme: &str, host: &str, port: u16) -> String {
-    let default = if scheme == "https" { 443 } else { 80 };
-    if port == default {
+    if port == skate_config::default_port(scheme) {
         format!("{scheme}://{host}")
     } else {
         format!("{scheme}://{host}:{port}")

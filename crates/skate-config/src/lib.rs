@@ -256,7 +256,7 @@ pub fn file_entry_problem(text: &str) -> Option<(String, String)> {
 /// HTTPS host.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Destination {
-    /// `http` or `https`.
+    /// `http`, `https`, `postgres`, `redis` or `rediss`.
     pub scheme: String,
     /// Lowercase; `*` for any host, `*.example.com` for its subdomains.
     pub host: String,
@@ -302,6 +302,9 @@ pub fn default_port(scheme: &str) -> u16 {
     match scheme {
         "https" => 443,
         "postgres" | "postgresql" => 5432,
+        // TLS (`rediss`) is served on the same port as plain text unless
+        // the server says otherwise.
+        "redis" | "rediss" => 6379,
         _ => 80,
     }
 }
@@ -310,7 +313,7 @@ pub fn default_port(scheme: &str) -> u16 {
 pub fn destination(text: &str) -> Result<(String, String, u16), String> {
     let Some((scheme, rest)) = text.split_once("://") else {
         return Err(format!(
-            "`{text}` has no scheme, such as `https://` or `postgres://`"
+            "`{text}` has no scheme, such as `https://`, `postgres://` or `redis://`"
         ));
     };
     let scheme = scheme.to_ascii_lowercase();
@@ -319,8 +322,12 @@ pub fn destination(text: &str) -> Result<(String, String, u16), String> {
         other => other,
     };
     let default = match scheme {
-        "https" | "http" | "postgres" => default_port(scheme),
-        other => return Err(format!("`{other}` isn't `https`, `http` or `postgres`")),
+        "https" | "http" | "postgres" | "redis" | "rediss" => default_port(scheme),
+        other => {
+            return Err(format!(
+                "`{other}` isn't `https`, `http`, `postgres`, `redis` or `rediss`"
+            ));
+        }
     };
     if rest.contains(['/', '?', '#', '@']) {
         return Err(format!(
@@ -1059,7 +1066,9 @@ impl Reader {
                         continue;
                     };
                     match destination(text) {
-                        Ok((scheme, _, _)) if origins && scheme == "postgres" => {
+                        Ok((scheme, _, _))
+                            if origins && !matches!(scheme.as_str(), "https" | "http") =>
+                        {
                             self.invalid(at, name, &format!("`{text}` isn't a site a browser can be on: a browser's origin is `https://` or `http://`"), "list the site as a browser sends it in `Origin`: `'https://admin.example.com'`");
                             ok = false;
                         }
