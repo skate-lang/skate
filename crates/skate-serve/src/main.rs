@@ -933,8 +933,9 @@ struct Background {
 }
 
 /// Installs the server's signal handlers, and completes on SIGTERM or
-/// Ctrl-C. Called inside the runtime before the server says it's
-/// serving, so a signal sent as soon as it has finds the handler there.
+/// Ctrl-C. Called inside the runtime before the socket listens, so a
+/// signal sent as soon as a connection is accepted, or the server says
+/// it's serving, finds the handler there rather than the default action.
 /// SIGHUP reloads, in the foreground too (a supervisor sends it to
 /// reload, as systemd's `ExecReload` does); in the background, SIGUSR1
 /// opens the log file again.

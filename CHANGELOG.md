@@ -83,7 +83,9 @@ do for you.
   find it through `pidFile`.
 - `skate serve` binds its address before it computes the top-level
   constants, so an address in use is reported without running any code,
-  with what to change.
+  with what to change. It accepts connections only once its signal
+  handlers are in place, so SIGTERM sent as soon as its port answers
+  stops it cleanly instead of killing it.
 - A handler that configures its own `Database`, `Redis` or `HttpClient`
   in every request, rather than at the top level, no longer makes the
   server grow: what the process kept for each request's handle is let

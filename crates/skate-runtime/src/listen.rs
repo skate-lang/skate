@@ -77,29 +77,30 @@ enum Listener {
     Unix(UnixListener),
 }
 
-/// A socket bound and listening, before any of the server's threads
-/// start. A daemon binds in the process that was started, so a busy
-/// address is reported there, and serves in the one it forks, which can
-/// only be forked safely while it has a single thread.
+/// A socket bound, before any of the server's threads start, so an
+/// address in use is found before any of the program runs. A daemon
+/// binds in the process that was started, so a busy address is reported
+/// there, and serves in the one it forks, which can only be forked
+/// safely while it has a single thread.
+///
+/// It listens only in [`serve_on`], once the server's signal handlers
+/// are in place: until then a connection is refused, so nothing that
+/// waits for the server to accept one can signal it while a signal's
+/// default action would still kill it.
 #[derive(Debug)]
 pub struct Listening {
-    socket: Socket,
+    socket: socket2::Socket,
     bound: Bound,
 }
 
-#[derive(Debug)]
-enum Socket {
-    Tcp(std::net::TcpListener),
-    Unix(std::os::unix::net::UnixListener),
-}
-
 impl Listening {
-    /// Where it listens: with the port chosen, for an address with port 0.
+    /// Where it listens, once it does: with the port chosen, for an
+    /// address with port 0.
     pub fn bound(&self) -> &Bound {
         &self.bound
     }
 
-    /// Stops listening without serving, removing a Unix socket's file:
+    /// Lets the address go without serving, removing a Unix socket's file:
     /// for a server that stops before it starts. A copy dropped in
     /// another process (a daemon's parent) leaves the file alone.
     pub fn close(self) {
@@ -109,7 +110,8 @@ impl Listening {
     }
 }
 
-/// Listens on `address` without starting a thread.
+/// Binds `address` without starting a thread, to listen on in
+/// [`serve_on`].
 pub fn bind(address: &Address) -> Result<Listening, ServeError> {
     match address {
         Address::Tcp(written) => {
@@ -133,11 +135,15 @@ pub fn bind(address: &Address) -> Result<Listening, ServeError> {
             let mut last = None;
             for address in addresses {
                 match tcp(address) {
-                    Ok(listener) => {
-                        let bound = Bound::Tcp(listener.local_addr().map_err(refused)?);
+                    Ok(socket) => {
+                        let bound = socket
+                            .local_addr()
+                            .map_err(refused)?
+                            .as_socket()
+                            .unwrap_or(address);
                         return Ok(Listening {
-                            socket: Socket::Tcp(listener),
-                            bound,
+                            socket,
+                            bound: Bound::Tcp(bound),
                         });
                     }
                     Err(error) => last = Some(error),
@@ -153,7 +159,7 @@ pub fn bind(address: &Address) -> Result<Listening, ServeError> {
             // the file on its way out.
             let path = &std::path::absolute(path).unwrap_or_else(|_| path.clone());
             remove_stale_socket(path)?;
-            let listener = std::os::unix::net::UnixListener::bind(path).map_err(|error| {
+            let socket = unix(path).map_err(|error| {
                 ServeError::Listen(format!(
                     "couldn't listen on unix:{}: {error}",
                     path.display()
@@ -162,17 +168,16 @@ pub fn bind(address: &Address) -> Result<Listening, ServeError> {
             use std::os::unix::fs::PermissionsExt;
             let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o660));
             Ok(Listening {
-                socket: Socket::Unix(listener),
+                socket,
                 bound: Bound::Unix(path.clone()),
             })
         }
     }
 }
 
-/// A TCP socket made as tokio's own `bind` makes one: the address can be
-/// bound again at once after a restart, and up to 1024 connections wait
-/// to be accepted.
-fn tcp(address: SocketAddr) -> std::io::Result<std::net::TcpListener> {
+/// A TCP socket made as tokio's own `bind` makes one, but not yet
+/// listening: the address can be bound again at once after a restart.
+fn tcp(address: SocketAddr) -> std::io::Result<socket2::Socket> {
     let socket = socket2::Socket::new(
         socket2::Domain::for_address(address),
         socket2::Type::STREAM,
@@ -180,16 +185,26 @@ fn tcp(address: SocketAddr) -> std::io::Result<std::net::TcpListener> {
     )?;
     socket.set_reuse_address(true)?;
     socket.bind(&address.into())?;
-    socket.listen(1024)?;
-    Ok(socket.into())
+    Ok(socket)
 }
+
+/// A Unix socket at `path`, not yet listening.
+fn unix(path: &Path) -> std::io::Result<socket2::Socket> {
+    let socket = socket2::Socket::new(socket2::Domain::UNIX, socket2::Type::STREAM, None)?;
+    socket.bind(&socket2::SockAddr::unix(path)?)?;
+    Ok(socket)
+}
+
+/// Connections waiting to be accepted, at most.
+const BACKLOG: i32 = 1024;
 
 /// Serves until the future `shutdown` makes completes, then stops: no
 /// new connections, running and waiting requests finish (up to the
 /// shutdown timeout), the socket file is removed. `shutdown` is called
-/// inside the runtime before `ready`, so a signal handler it installs is
-/// in place once the server says it's serving. `ready` is told where the
-/// server listens once it does. Blocks the calling thread.
+/// inside the runtime before the socket listens, so a signal handler it
+/// installs is in place before any connection is accepted. `ready` is
+/// told where the server listens once it does. Blocks the calling
+/// thread.
 pub fn serve<F>(
     settings: Settings,
     current: Arc<Current>,
@@ -227,19 +242,25 @@ where
     let (listener, shutdown) = {
         let _entered = runtime.enter();
         let failed = |error: std::io::Error| {
-            ServeError::Listen(format!("couldn't listen on {bound}: {error}"))
-        };
-        let listener = match socket {
-            Socket::Tcp(tcp) => {
-                tcp.set_nonblocking(true).map_err(failed)?;
-                Listener::Tcp(TcpListener::from_std(tcp).map_err(failed)?)
-            }
-            Socket::Unix(unix) => {
-                unix.set_nonblocking(true).map_err(failed)?;
-                Listener::Unix(UnixListener::from_std(unix).map_err(failed)?)
+            let message = format!("couldn't listen on {bound}: {error}");
+            if error.kind() == std::io::ErrorKind::AddrInUse {
+                ServeError::InUse(message)
+            } else {
+                ServeError::Listen(message)
             }
         };
-        (listener, shutdown())
+        // The signal handlers first: once the socket listens, anything
+        // that waits for a connection to be accepted may signal at once.
+        let shutdown = shutdown();
+        socket.listen(BACKLOG).map_err(failed)?;
+        socket.set_nonblocking(true).map_err(failed)?;
+        let listener = match &bound {
+            Bound::Tcp(_) => Listener::Tcp(TcpListener::from_std(socket.into()).map_err(failed)?),
+            Bound::Unix(_) => {
+                Listener::Unix(UnixListener::from_std(socket.into()).map_err(failed)?)
+            }
+        };
+        (listener, shutdown)
     };
     ready(&bound);
 

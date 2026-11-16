@@ -541,6 +541,112 @@ fn the_foreground_writes_and_removes_the_pid_file() {
     assert!(!pid_file.exists());
 }
 
+/// Answers as [`INDEX`] does, after a top level that takes a while to
+/// compute: long enough that a server accepting connections before its
+/// signal handlers were in place would be found doing so.
+const SLOW: &str = "import @skate.http [Request, Response];
+
+constant warm = (): integer => {
+    mutable i = 0;
+    while (i < 300_000) {
+        i += 1;
+    }
+    return i;
+};
+
+export constant warmed = warm();
+
+export constant main = (
+    request: Request,
+    response: Response,
+): Response => response.setJson(request.url.path);
+";
+
+/// Connects to the port until it accepts, with no pause between tries,
+/// so a signal sent next comes as soon after as it can.
+fn first_accepted(port: u16) {
+    let started = Instant::now();
+    while std::net::TcpStream::connect(("127.0.0.1", port)).is_err() {
+        assert!(
+            started.elapsed() < Duration::from_secs(30),
+            "the server never listened"
+        );
+    }
+}
+
+/// SIGTERM sent the instant a server first accepts a connection is
+/// handled as one sent later is: the server stops, removes its pid file
+/// and exits with 0. Its handlers are installed before it listens, so
+/// the signal's default action, which would kill it, never applies once
+/// anything can connect. Twenty times, since a race is lost only now and
+/// then.
+#[test]
+fn sigterm_as_the_port_first_accepts_stops_the_server_cleanly() {
+    for attempt in 0..20 {
+        let project = Project::new("[profiles.production.daemon]\npidFile = 'app.pid'\n", SLOW);
+        let _cleanup = Cleanup::of(&project);
+        let child = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
+            .arg(project.path())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        first_accepted(project.port);
+        rustix::process::kill_process(
+            rustix::process::Pid::from_raw(child.id() as i32).unwrap(),
+            rustix::process::Signal::TERM,
+        )
+        .unwrap();
+        let output = child.wait_with_output().unwrap();
+        let stderr = text(&output.stderr);
+        assert!(
+            output.status.success(),
+            "attempt {attempt}: {:?}\n{stderr}",
+            output.status
+        );
+        assert!(
+            stderr.ends_with("stopped\n"),
+            "attempt {attempt}:\n{stderr}"
+        );
+        assert!(!project.file("app.pid").exists(), "attempt {attempt}");
+    }
+}
+
+/// The same in the background: SIGTERM sent to the server the instant
+/// its port first accepts, by the id in its pid file, stops it cleanly,
+/// without waiting for `-d` to return.
+#[test]
+fn sigterm_as_the_port_first_accepts_stops_a_background_server_cleanly() {
+    for attempt in 0..10 {
+        let project = Project::new(DAEMON, SLOW);
+        let _cleanup = Cleanup::of(&project);
+        let starting = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
+            .arg("-d")
+            .arg(project.path())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        first_accepted(project.port);
+        let pid_file = project.file("app.pid");
+        let pid: u32 = std::fs::read_to_string(&pid_file)
+            .ok()
+            .and_then(|text| text.trim_end().parse().ok())
+            .unwrap_or_else(|| panic!("attempt {attempt}: the pid file, once it listens"));
+        rustix::process::kill_process(
+            rustix::process::Pid::from_raw(pid as i32).unwrap(),
+            rustix::process::Signal::TERM,
+        )
+        .unwrap();
+        eventually("the server to stop", || !alive(pid));
+        let log = project.log();
+        assert!(log.ends_with("stopped\n"), "attempt {attempt}:\n{log}");
+        assert!(!pid_file.exists(), "attempt {attempt}");
+        let waited = starting.wait_with_output().unwrap();
+        assert!(waited.status.success(), "attempt {attempt}");
+    }
+}
+
 /// `-d` with no `[daemon]` files, and `stop` and `status` with no pid
 /// file, are refused with the lines to add (E0722).
 #[test]

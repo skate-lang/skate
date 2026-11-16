@@ -270,6 +270,69 @@ fn listens_on_a_unix_socket_and_removes_it() {
     assert!(!path.exists());
 }
 
+/// Whether a connection to `bound` is accepted now.
+fn accepts(bound: &Bound) -> bool {
+    match bound {
+        Bound::Tcp(address) => std::net::TcpStream::connect(address).is_ok(),
+        Bound::Unix(path) => std::os::unix::net::UnixStream::connect(path).is_ok(),
+    }
+}
+
+/// A bound socket refuses connections until `serve_on` has made the
+/// shutdown future, which installs a server's signal handlers, and
+/// accepts them from then on: nothing that waits for a connection to be
+/// accepted can signal the server while a signal's default action would
+/// still kill it.
+#[test]
+fn the_socket_listens_only_once_the_shutdown_future_is_made() {
+    for address in [local(), Address::Unix(socket_path("ordered.sock"))] {
+        let listening = skate_runtime::bind(&address).unwrap();
+        let bound = listening.bound().clone();
+        assert!(!accepts(&bound), "{bound}: accepted before serving");
+        let settings = Settings {
+            server: ServerSettings {
+                address,
+                workers: Workers::Fixed(1),
+                queue: queue(4, Duration::from_secs(5)),
+                shutdown_timeout: Duration::from_secs(5),
+            },
+            time: Duration::from_secs(5),
+            body: 1024,
+            log: Arc::new(skate_log::Log::stderr(skate_log::Level::Info)),
+        };
+        let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+        let (made, accepted_then) = mpsc::channel();
+        let (ready, served) = mpsc::channel();
+        let current = Current::new(Box::new(Echo {
+            pause: Duration::ZERO,
+        }));
+        let at = bound.clone();
+        let thread = std::thread::spawn(move || {
+            skate_runtime::serve_on(
+                listening,
+                settings,
+                current,
+                move || {
+                    made.send(accepts(&at)).unwrap();
+                    async move {
+                        let _ = stopped.await;
+                    }
+                },
+                |bound| ready.send(bound.clone()).unwrap(),
+            )
+            .unwrap();
+        });
+        assert!(
+            !accepted_then.recv().unwrap(),
+            "{bound}: accepted before the handlers"
+        );
+        assert_eq!(served.recv().unwrap(), bound);
+        assert!(accepts(&bound), "{bound}: refused once serving");
+        let _ = stop.send(());
+        thread.join().unwrap();
+    }
+}
+
 #[test]
 fn shutdown_lets_running_requests_finish() {
     let running = server(
