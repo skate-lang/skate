@@ -78,7 +78,10 @@ impl FrozenGlobals {
         while let Some(value) = pending.pop() {
             match value {
                 FrozenValue::Resource(resource) => {
-                    if !found.iter().any(|seen| seen.id == resource.id) {
+                    if !found
+                        .iter()
+                        .any(|seen| seen.id == resource.id && seen.kind == resource.kind)
+                    {
                         found.push(resource.clone());
                     }
                 }
@@ -797,6 +800,30 @@ mod tests {
             FrozenGlobals::new(vec![FrozenValue::Int(1)])
                 .resources()
                 .is_empty()
+        );
+    }
+
+    /// Each kind of handle numbers its own (a `Regex`'s is its pattern's
+    /// hash), so a `Database` and a `Redis` can share an id: both are
+    /// found, each once.
+    #[test]
+    fn handles_of_two_kinds_with_one_id_are_both_found() {
+        let redis = FrozenValue::Resource(Resource {
+            id: 1,
+            kind: "Redis".to_string(),
+            settings: "redis://cache.internal".to_string(),
+            ty: None,
+        });
+        let globals = FrozenGlobals::new(vec![resource(1), redis.clone(), redis, resource(1)]);
+        let mut found: Vec<(String, u64)> = globals
+            .resources()
+            .into_iter()
+            .map(|r| (r.kind, r.id))
+            .collect();
+        found.sort();
+        assert_eq!(
+            found,
+            [("Database".to_string(), 1), ("Redis".to_string(), 1)]
         );
     }
 

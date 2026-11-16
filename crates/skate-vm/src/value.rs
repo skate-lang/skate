@@ -292,7 +292,8 @@ impl PartialEq for Query {
 /// every request.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Resource {
-    /// Unique in the process: what a request's connection is kept by.
+    /// Unique among its kind's handles in the process, which each kind
+    /// numbers its own way: what a request's connection is kept by.
     pub id: u64,
     /// The service's type, `Database`.
     pub kind: String,
