@@ -54,6 +54,15 @@ do for you.
   to add when they're missing (E0722). The server writes its log, and
   anything else it prints, to `logFile`; SIGUSR1 opens the file again
   after log rotation has moved it.
+- A server started with `-d` rotates its log itself with
+  `[profiles.<name>.daemon] rotateLog = '1d'` and `keepLogs = 14`: every
+  so many hours that divide a day, or whole days, on boundaries counted
+  in UTC. The old file is renamed for its period
+  (`app.log.2026-11-16`, hourly `app.log.2026-11-16T09`), compressed to
+  `….gz`, and those beyond `keepLogs` deleted. Another interval is
+  refused, listing the ones that work (E0723); `keepLogs` is required
+  with `rotateLog`, and neither works alone (E0724). A reload applies
+  them from the next boundary. Use this or logrotate, not both.
 - A profile's `pidFile` is written whenever it's set, in the foreground
   too, and locked while the server runs: a second server with the same
   file refuses to start, naming the first, and a file left by a server
