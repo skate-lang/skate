@@ -60,8 +60,6 @@ language as currently designed; this file lists what comes after it.
 - **Worked examples** of what isn't the language's job: a test database
   (tests build their own `Database.configure('sqlite::memory:')` and
   context).
-- **Project initialisation.** How a new project is created: directory
-  layout, a starter entry point, configuration.
 - **Reloading a running server.** In production, SIGHUP reloads the
   program and `skate.toml`: requests in flight finish on the old version,
   each request is pinned to one, and a failed reload keeps the old one

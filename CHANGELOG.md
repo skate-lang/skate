@@ -28,6 +28,16 @@ do for you.
 
 ### Other changes
 
+- **`skate init <directory>` starts a project**: a web app (an HTML
+  page, a JSON endpoint, a stylesheet and their tests), or with
+  `--kind library --name @scope.name` a library. What it writes passes
+  `skate check` and `skate test` as it is, and a web app serves at
+  once. It never replaces a file: a directory that's already a project,
+  sits inside one or holds a file it would write is refused before
+  anything is written (E0730 to E0734).
+- `skate serve` and `skate build` on a library say it's a library,
+  with nothing to serve, instead of asking for a `main`; `skate build`
+  no longer writes a `.sk8r` of one.
 - **A running server reloads** on SIGHUP or `skate serve reload`: it
   reads `skate.toml` again (a `.sk8r` from the disk), compiles the
   project and computes the top-level values while it goes on serving.

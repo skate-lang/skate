@@ -1,12 +1,19 @@
 # Skate
 
 Skate is a programming language for serving web pages and JSON APIs, with
-strict static typing. It is at an early stage: `skate serve` runs web apps
-on Skate's bytecode VM, from source or from a file `skate build` compiled,
-with SQLite, HTML and SQL templates and JSON, and `skate test` runs their
-tests. `skate check`, `lint`, `fmt`, `fix` and `explain`, a language
-server, and extensions for Zed and VS Code help write it.
-[`examples/guestbook`](examples/guestbook) is a small app to start from.
+strict static typing. It is at an early stage: `skate init` starts a web
+app or a library, `skate serve` runs web apps on Skate's bytecode VM,
+from source or from a file `skate build` compiled, with SQLite, HTML and
+SQL templates and JSON, and `skate test` runs their tests. `skate check`,
+`lint`, `fmt`, `fix` and `explain`, a language server, and extensions for
+Zed and VS Code help write it. [`examples/guestbook`](examples/guestbook)
+is a larger app to learn from.
+
+```sh
+skate init guestbook
+cd guestbook
+skate serve --profile development    # http://127.0.0.1:8080
+```
 
 [`docs/language.md`](docs/language.md) describes the language as it's
 currently designed, and [`docs/planned-features.md`](docs/planned-features.md)
@@ -35,7 +42,7 @@ each command is a small separate program over them.
 | `skate` | The `skate` command, which dispatches to the programs below |
 | `skate-lint` | The lints: the lint stage of `skate check` |
 | `skate-fix` | Applies mechanical fixes: the fix stage of `skate check --write` |
-| `skate-build`, `skate-check`, `skate-explain`, `skate-lsp`, `skate-test`, `skate-serve` | One program per command |
+| `skate-build`, `skate-check`, `skate-explain`, `skate-init`, `skate-lsp`, `skate-test`, `skate-serve` | One program per command |
 
 The standard library is in `packages/skate/`, one file per `@skate` package
 (`packages/skate/http.sk8` is `@skate.http`), embedded in the toolchain.
