@@ -1,0 +1,42 @@
+// Tests call `respond` with a request they build and a context of
+// their own, so no server or network is involved.
+
+import @skate.http [Request, Response];
+import @skate.log [log];
+import @skate.test [describe, it, assert, assertEqual, createResponse];
+import index [respond];
+
+constant get = (path: string): Response =>
+    respond({ log }, Request.create('GET', path), createResponse());
+
+// A body is `bytes`; these are text the handler wrote.
+constant readText = (sent: Response): string => string(sent.body) ?? panic('the body is text');
+
+describe('the home page', () => {
+    it('greets the world', () => {
+        constant page = get('/');
+        assertEqual(page.status, 200);
+        assert(readText(page).contains('<h1>Hello, world!</h1>'));
+    });
+    it('escapes the name it is given', () => {
+        assert(readText(get('/?name=<b>')).contains('<h1>Hello, &lt;b&gt;!</h1>'));
+    });
+    it('links the stylesheet, which is served', () => {
+        assert(readText(get('/')).contains('<link rel="stylesheet" href="/site.css">'));
+        constant stylesheet = get('/site.css');
+        assertEqual(stylesheet.status, 200);
+        assertEqual(stylesheet.headers.get('content-type'), 'text/css; charset=utf-8');
+    });
+});
+
+describe('the greeting', () => {
+    it('is JSON', () => {
+        constant greeting = get('/greetings/Ada');
+        assertEqual(greeting.headers.get('content-type'), 'application/json');
+        assertEqual(readText(greeting), '{"greeting":"Hello","name":"Ada"}');
+    });
+});
+
+it('answers 404 where there is no route', () => {
+    assertEqual(get('/missing').status, 404);
+});
