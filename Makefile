@@ -19,8 +19,8 @@
 #   make bench-checker [FILES=300]   times skate check on a generated project
 #   make bench-vm                    runs the VM benchmarks (crates/skate-program/benches)
 #   make fuzz [FUZZ=decompress] [FUZZ_TIME=600]
-#                                    fuzzes the compression natives and the
-#                                    RESP3 codec (fuzz/)
+#                                    fuzzes the compression natives, the
+#                                    RESP3 codec and HTML templates (fuzz/)
 
 PREFIX ?= /usr/local
 # Expand a leading ~ here: shells don't always expand it in PREFIX=~/...
@@ -119,9 +119,11 @@ bench-vm:
 
 # Runs each fuzz target in fuzz/ for FUZZ_TIME seconds, one after
 # another, keeping what it learns in fuzz/corpus/ and anything that
-# fails in fuzz/artifacts/ (both ignored by git). A failure stops the
-# run: minimise it with `cargo +nightly fuzz tmin`, fix it, and pin the
-# input as a fixture in the crate's own tests.
+# fails in fuzz/artifacts/ (both ignored by git). A target with seeds in
+# fuzz/seeds/<target> (committed, written by fuzz/seeds/<target>.py)
+# starts from them too. A failure stops the run: minimise it with
+# `cargo +nightly fuzz tmin`, fix it, and pin the input as a fixture in
+# the crate's own tests, or as a corpus case at the stage that missed it.
 #
 # Needs nightly Rust and cargo-fuzz, and clang as the C compiler:
 #   rustup toolchain install nightly && cargo install cargo-fuzz
@@ -134,7 +136,7 @@ bench-vm:
 # in its targets), so a block that size means a limit was escaped. The
 # image decoders have their own target, run from crates/skate-std (see
 # its fuzz/Cargo.toml).
-FUZZ ?= decompress round_trip resp_decode resp_split resp_round_trip
+FUZZ ?= decompress round_trip resp_decode resp_split resp_round_trip html_render
 FUZZ_TIME ?= 600
 FUZZ_CFLAGS := -fsanitize=fuzzer-no-link,address
 ifeq ($(shell uname),Darwin)
@@ -144,7 +146,10 @@ endif
 fuzz:
 	@for target in $(FUZZ); do \
 	    echo "fuzzing $$target for $(FUZZ_TIME)s"; \
-	    (cd fuzz && CFLAGS="$(FUZZ_CFLAGS)" cargo +nightly fuzz run $$target -- \
+	    seeds=""; \
+	    if [ -d fuzz/seeds/$$target ]; then seeds="corpus/$$target seeds/$$target"; \
+	        mkdir -p fuzz/corpus/$$target; fi; \
+	    (cd fuzz && CFLAGS="$(FUZZ_CFLAGS)" cargo +nightly fuzz run $$target $$seeds -- \
 	        -max_total_time=$(FUZZ_TIME) -timeout=30 \
 	        -rss_limit_mb=2048 -malloc_limit_mb=64 \
 	        -max_len=131072 -print_final_stats=1) || exit 1; \

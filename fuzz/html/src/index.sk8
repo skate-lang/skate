@@ -1,0 +1,36 @@
+// The page the `html_render` fuzz target fills: a hole in every
+// context a template accepts, filled with the fuzzer's text. The target
+// reads the page back with html5ever and checks that only this
+// template's own elements and attributes are there, and each hole's
+// text as it was given.
+
+import @skate.html [Html, html];
+
+type Payload = { text: string, items: string[] };
+
+export constant render = (a: string, b: string): Html => {
+    constant payload = Payload({ text: a, items: [a, b] });
+    return html`<title>{a} | Site</title>
+<meta name="description" content="{a}">
+<meta property="og:title" content="{b}">
+<script type="application/ld+json">
+  {payload}
+</script>
+<script type="application/json" id="settings">{a}</script>
+<p class="note {a}" title="{b}">{a}</p>
+<pre>{b}</pre>
+<textarea name="bio">{a}</textarea>
+<a id="whole" href="{a}">whole</a>
+<a id="parts" href="/users/{a}/posts?q={b}">parts</a>
+<a id="mail" href="mailto:{a}?subject={b}">mail</a>
+<img src="{b}" alt="{a}">
+<form action="{a}"><button formaction="{b}">go</button></form>
+<blockquote cite="{a}">{b}</blockquote>
+<video poster="{b}"></video>
+<object data="{a}"></object>
+<div data-user="{a}" data-url="{b}">{b}</div>
+<button data-name="{a}" x-on:click="greet($el.dataset.name)">Greet</button>
+<svg viewBox="0 0 10 10"><title>{a}</title><desc>{b}</desc><text x="1" y="2">{a}</text><a href="{b}"><text>{b}</text></a><use xlink:href="{a}"/></svg>
+<math><mi>{a}</mi><mtext>{b}</mtext></math>
+<!-- the end -->`;
+};
