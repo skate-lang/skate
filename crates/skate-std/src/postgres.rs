@@ -194,7 +194,7 @@ fn parse(url: &str) -> Result<Target, String> {
 }
 
 /// A `%XX`-escaped URL component, as written (a bad escape is left).
-fn decode_component(text: &str) -> String {
+pub(crate) fn decode_component(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out = Vec::new();
     let mut at = 0;

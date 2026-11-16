@@ -1,11 +1,12 @@
-//! Every `HttpClient.configure('…')` whose destination is written as a
-//! literal, read against `skate.toml`'s `[network] destinations`: a client
-//! the list doesn't allow is refused when the program loads, so it's
-//! found on the laptop rather than when production boots.
+//! Every `HttpClient.configure('…')` and `Redis.configure('…')` whose
+//! destination is written as a literal, read against `skate.toml`'s
+//! `[network] destinations`: one the list doesn't allow is refused when
+//! the program loads, so it's found on the laptop rather than when
+//! production boots.
 //!
 //! `skate check` runs it. A destination must be allowed under every
 //! profile, since any of them may run the program (E0716). One the
-//! client would refuse anyway (a path, a scheme that isn't HTTP) is the
+//! runtime would refuse anyway (a path, a scheme it doesn't take) is the
 //! runtime's to say, in its `ConfigurationError`.
 
 use crate::Analysis;

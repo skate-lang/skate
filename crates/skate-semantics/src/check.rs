@@ -4824,6 +4824,31 @@ impl Checker<'_> {
                     range: trimmed_range(literal),
                 });
         }
+        // A Redis server's host and port, without the user, password or
+        // database the URL may also hold; a socket is a file, and any
+        // other form the runtime's to refuse.
+        if name == "Redis.configure"
+            && self.program.info(callee_def.file).is_std
+            && !self.program.info(file).is_std
+            && let Some(literal) = args.first()
+            && literal.kind() == LITERAL
+            && !literal.text().to_string().contains('\\')
+            && let Some(text) = string_value(literal.text().to_string().trim())
+            && let Some((scheme, rest)) = text.split_once("://")
+            && matches!(scheme, "redis" | "rediss")
+        {
+            let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+            let host = authority
+                .rsplit_once('@')
+                .map_or(authority, |(_, host)| host);
+            self.analysis
+                .client_destinations
+                .push(crate::ClientDestination {
+                    text: format!("{scheme}://{host}"),
+                    file,
+                    range: trimmed_range(literal),
+                });
+        }
         if name == "send"
             && matches!(&callee_def.kind, DefKind::SelfFunction { type_name, .. } if type_name == "HttpClient")
             && self.program.info(callee_def.file).is_std

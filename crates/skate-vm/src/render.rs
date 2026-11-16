@@ -135,10 +135,11 @@ fn write(code: &Code, value: &Value, out: &mut String) {
         }
         Value::Iterator(_) => out.push_str("<iterator>"),
         Value::Handle(_) => out.push_str("<handle>"),
-        // A database's settings say what it connects to; any other
-        // resource is a key (`EncryptionKey`), whose settings are the
-        // key itself and are never shown.
-        Value::Resource(resource) if resource.kind == "Database" => {
+        // A database's or a Redis server's settings say what it
+        // connects to (a Redis server's never hold its password); any
+        // other resource is a key (`EncryptionKey`), whose settings are
+        // the key itself and are never shown.
+        Value::Resource(resource) if resource.kind == "Database" || resource.kind == "Redis" => {
             out.push_str(&format!(
                 "<{} {}>",
                 resource.kind,

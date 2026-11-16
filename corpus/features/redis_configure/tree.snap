@@ -1,0 +1,998 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Redis.configure` reads a server's URL with no I/O: `redis://`, `rediss://` and `unix://` with a user and a database, a password from the URL or the parameter (never in the handle's text, and not both), a host or socket `skate.toml` doesn't list, `rediss://` and `redis://` as two destinations, and each other form refused with the one to write"
+---
+SOURCE_FILE
+  COMMENT "// feature: `Redis.configure` reads a server's URL with no I/O: `redis://`, `rediss://` and `unix://` with a user and a database, a password from the URL or the parameter (never in the handle's text, and not both), a host or socket `skate.toml` doesn't list, `rediss://` and `redis://` as two destinations, and each other form refused with the one to write"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Redis\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { bothPasswords: 'the password is given twice, in the URL and as `password`: give it once, as `password`', certificateNotListed: '`rootCertificate`\\'s file `ca.pem` isn\\'t in `skate.toml`\\'s `[files] read`, so the program may not read it: add `\\'ca.pem\\'` there', certificateOnPlain: '`rootCertificate` is for a TLS connection, and `redis://` isn\\'t one: write `rediss://`, or leave `rootCertificate` out', database: <Redis redis://app@cache.internal/2>, notListed: '`redis://other.internal` isn\\'t in `skate.toml`\\'s `[network] destinations`, so the program may not connect to it: add `\\'redis://other.internal\\'` there', notNumber: '`/cache` isn\\'t a database number: a `redis://` URL\\'s path is the database, as `/2`, or nothing for database 0', passwordInUrl: <Redis redis://app@cache.internal/1>, passwordParameter: <Redis redis://app@cache.internal>, plainToTls: '`redis://cache.example.com:6380` isn\\'t in `skate.toml`\\'s `[network] destinations`, so the program may not connect to it: add `\\'redis://cache.example.com:6380\\'` there', queryKey: '`password` isn\\'t a setting a Redis URL takes: give the password as `Redis.configure`\\'s `password`', socket: <Redis unix:///run/redis/redis.sock?db=3>, socketNotListed: 'the socket `/tmp/redis.sock` isn\\'t in `skate.toml`\\'s `[files] write`, so the program may not connect to it: add `\\'/tmp/redis.sock\\'` there', socketScheme: 'a socket is written `unix://` and its path: write `unix://` for `redis+unix://`', timeout: '`timeout` must be more than zero, such as `Duration.fromSeconds(5)`', tls: <Redis rediss://cache.example.com:6380>, unknownScheme: '`memcached` isn\\'t a Redis scheme: write `redis://host`, `rediss://host` for TLS, or `unix:///path/to/redis.sock` for a socket', valkey: 'a Valkey server is reached with `redis://`, the protocol\\'s own scheme: write `redis://` for `valkey://`' }"
+  WHITESPACE "\n"
+  COMMENT "//"
+  WHITESPACE "\n"
+  COMMENT "// A literal URL `skate.toml` doesn't list under every profile is also"
+  WHITESPACE "\n"
+  COMMENT "// found by `skate check` (E0716): that case is in `skate-check`'s tests,"
+  WHITESPACE "\n"
+  COMMENT "// `a_redis_servers_destination_is_checked_against_every_profiles_list`."
+  WHITESPACE "\n"
+  COMMENT "// What a command built by a `redis` template holds is in"
+  WHITESPACE "\n"
+  COMMENT "// `corpus/features/redis_commands`."
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "errors"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "ConfigurationError"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "redis"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Redis"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "timestamp"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Duration"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Why configuring failed, for a case that should."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "refusal"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "configured"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Result"
+              GENERIC_ARG_LIST
+                LT "<"
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Redis"
+                COMMA ","
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "ConfigurationError"
+                GT ">"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        NAME_REF
+          IDENT "configured"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          TYPE_PAT
+            PATH_TYPE
+              NAME_REF
+                IDENT "Redis"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          LITERAL
+            STRING "'configured'"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "error"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "ConfigurationError"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "error"
+            DOT "."
+            NAME_REF
+              IDENT "message"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "bothPasswords"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "certificateNotListed"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "certificateOnPlain"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "database"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "Redis"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "notListed"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "notNumber"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "passwordInUrl"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "Redis"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "passwordParameter"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "Redis"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "plainToTls"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "queryKey"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "socket"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "Redis"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "socketNotListed"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "socketScheme"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "timeout"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "tls"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "Redis"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "unknownScheme"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "valkey"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "password"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "Secret"
+              DOT "."
+              NAME_REF
+                IDENT "of"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'hunter2'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// Not listed, so held in constants: `skate check` reads a literal URL"
+          WHITESPACE "\n    "
+          COMMENT "// against `skate.toml` (E0716), and these are for the run to refuse."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "plain"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            STRING "'redis://cache.example.com:6380'"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "other"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            STRING "'redis://other.internal'"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// A handle shows where it connects, the scheme's own port and"
+                WHITESPACE "\n        "
+                COMMENT "// database 0 left out, and never a password."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "database"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "Redis"
+                      DOT "."
+                      NAME_REF
+                        IDENT "configure"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'redis://app@cache.internal:6379/2'"
+                      R_PAREN ")"
+                  WHITESPACE " "
+                  QUESTION2 "??"
+                  WHITESPACE " "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "panic"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'database'"
+                      R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "passwordInUrl"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "Redis"
+                      DOT "."
+                      NAME_REF
+                        IDENT "configure"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'redis://app:hunter2@cache.internal/1'"
+                      R_PAREN ")"
+                  WHITESPACE " "
+                  QUESTION2 "??"
+                  WHITESPACE " "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "panic"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'url'"
+                      R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "passwordParameter"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "Redis"
+                      DOT "."
+                      NAME_REF
+                        IDENT "configure"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'redis://app@cache.internal'"
+                      COMMA ","
+                      WHITESPACE " "
+                      NAMED_ARG
+                        NAME_REF
+                          IDENT "password"
+                        WHITESPACE " "
+                        EQ "="
+                        WHITESPACE " "
+                        NAME_REF
+                          IDENT "password"
+                      R_PAREN ")"
+                  WHITESPACE " "
+                  QUESTION2 "??"
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "panic"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'parameter'"
+                      R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// The certificate isn't there: configuring reads no file, so only"
+                WHITESPACE "\n        "
+                COMMENT "// its grant is checked."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "tls"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "Redis"
+                      DOT "."
+                      NAME_REF
+                        IDENT "configure"
+                    ARG_LIST
+                      L_PAREN "("
+                      WHITESPACE "\n            "
+                      LITERAL
+                        STRING "'rediss://cache.example.com:6380'"
+                      COMMA ","
+                      WHITESPACE "\n            "
+                      NAMED_ARG
+                        NAME_REF
+                          IDENT "rootCertificate"
+                        WHITESPACE " "
+                        EQ "="
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'certs/missing.pem'"
+                      COMMA ","
+                      WHITESPACE "\n        "
+                      R_PAREN ")"
+                  WHITESPACE " "
+                  QUESTION2 "??"
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "panic"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'tls'"
+                      R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "socket"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "Redis"
+                      DOT "."
+                      NAME_REF
+                        IDENT "configure"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'unix:///run/redis/redis.sock?db=3'"
+                      R_PAREN ")"
+                  WHITESPACE " "
+                  QUESTION2 "??"
+                  WHITESPACE " "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "panic"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'socket'"
+                      R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "bothPasswords"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "refusal"
+                  ARG_LIST
+                    L_PAREN "("
+                    WHITESPACE "\n            "
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "Redis"
+                        DOT "."
+                        NAME_REF
+                          IDENT "configure"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'redis://app:hunter2@cache.internal'"
+                        COMMA ","
+                        WHITESPACE " "
+                        NAMED_ARG
+                          NAME_REF
+                            IDENT "password"
+                          WHITESPACE " "
+                          EQ "="
+                          WHITESPACE " "
+                          NAME_REF
+                            IDENT "password"
+                        R_PAREN ")"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// TLS is listed for this host and port, plain text isn't."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "plainToTls"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "refusal"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "Redis"
+                        DOT "."
+                        NAME_REF
+                          IDENT "configure"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "plain"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "notListed"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "refusal"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "Redis"
+                        DOT "."
+                        NAME_REF
+                          IDENT "configure"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "other"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "certificateOnPlain"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "refusal"
+                  ARG_LIST
+                    L_PAREN "("
+                    WHITESPACE "\n            "
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "Redis"
+                        DOT "."
+                        NAME_REF
+                          IDENT "configure"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'redis://cache.internal'"
+                        COMMA ","
+                        WHITESPACE " "
+                        NAMED_ARG
+                          NAME_REF
+                            IDENT "rootCertificate"
+                          WHITESPACE " "
+                          EQ "="
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "'certs/ca.pem'"
+                        R_PAREN ")"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "certificateNotListed"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "refusal"
+                  ARG_LIST
+                    L_PAREN "("
+                    WHITESPACE "\n            "
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "Redis"
+                        DOT "."
+                        NAME_REF
+                          IDENT "configure"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'rediss://cache.example.com:6380'"
+                        COMMA ","
+                        WHITESPACE " "
+                        NAMED_ARG
+                          NAME_REF
+                            IDENT "rootCertificate"
+                          WHITESPACE " "
+                          EQ "="
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "'ca.pem'"
+                        R_PAREN ")"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "socketNotListed"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "refusal"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "Redis"
+                        DOT "."
+                        NAME_REF
+                          IDENT "configure"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'unix:///tmp/redis.sock'"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "unknownScheme"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "refusal"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "Redis"
+                        DOT "."
+                        NAME_REF
+                          IDENT "configure"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'memcached://cache.internal'"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "valkey"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "refusal"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "Redis"
+                        DOT "."
+                        NAME_REF
+                          IDENT "configure"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'valkey://cache.internal'"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "socketScheme"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "refusal"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "Redis"
+                        DOT "."
+                        NAME_REF
+                          IDENT "configure"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'redis+unix:///run/redis/redis.sock'"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "queryKey"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "refusal"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "Redis"
+                        DOT "."
+                        NAME_REF
+                          IDENT "configure"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'redis://cache.internal?password=hunter2'"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "notNumber"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "refusal"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "Redis"
+                        DOT "."
+                        NAME_REF
+                          IDENT "configure"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'redis://cache.internal/cache'"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "timeout"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "refusal"
+                  ARG_LIST
+                    L_PAREN "("
+                    WHITESPACE "\n            "
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "Redis"
+                        DOT "."
+                        NAME_REF
+                          IDENT "configure"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'redis://cache.internal'"
+                        COMMA ","
+                        WHITESPACE " "
+                        NAMED_ARG
+                          NAME_REF
+                            IDENT "timeout"
+                          WHITESPACE " "
+                          EQ "="
+                          WHITESPACE " "
+                          CALL_EXPR
+                            FIELD_EXPR
+                              NAME_REF
+                                IDENT "Duration"
+                              DOT "."
+                              NAME_REF
+                                IDENT "fromSeconds"
+                            ARG_LIST
+                              L_PAREN "("
+                              LITERAL
+                                INT_NUMBER "0"
+                              R_PAREN ")"
+                        R_PAREN ")"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

@@ -43,6 +43,9 @@ pub fn classify(symbol: &str) -> &'static [&'static str] {
         // reach. Sending through one the app made needs nothing, as for
         // a `Database`.
         "@skate.http.HttpClient.configure" => &["network"],
+        // Naming a Redis server: a host it will reach, or a socket, which
+        // is a file, so both, as for a database.
+        "@skate.redis.Redis.configure" => &["network", "files"],
         "@skate.process.Environment.all"
         | "@skate.process.Environment.decode"
         | "@skate.process.ProfileParameters.all"
@@ -495,5 +498,18 @@ mod tests {
     fn making_an_http_client_needs_network() {
         assert_eq!(classify("@skate.http.HttpClient.configure"), ["network"]);
         assert!(classify("@skate.http.HttpClient.send").is_empty());
+    }
+
+    /// A Redis server may be a socket, a file, so naming one needs
+    /// `files` as well as `network`; building a command needs neither.
+    #[test]
+    fn configuring_redis_needs_network_and_files() {
+        assert_eq!(
+            classify("@skate.redis.Redis.configure"),
+            ["network", "files"]
+        );
+        assert!(classify("@skate.redis.argument").is_empty());
+        assert!(super::NEEDS_NONE.contains(&"@skate.redis.words"));
+        assert!(!super::NEEDS_NONE.contains(&"@skate.redis.Redis.configure"));
     }
 }

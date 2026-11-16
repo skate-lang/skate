@@ -1,0 +1,519 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Redis.configure` reads a server's URL with no I/O: `redis://`, `rediss://` and `unix://` with a user and a database, a password from the URL or the parameter (never in the handle's text, and not both), a host or socket `skate.toml` doesn't list, `rediss://` and `redis://` as two destinations, and each other form refused with the one to write"
+---
+fn index.refusal (src/index.sk8) params=1 captures=0 frame=11
+    ; r0=configured r1=matched r2=error
+    0  Move r1, r0                          ; 16:86
+    1  IsFailure r5, r1                     ; 16:79
+    2  LoadBool r4, false
+    3  JumpIfTrue r5, -> 6
+    4  UnwrapOk r6, r1
+    5  IsTag r4, r6, Redis
+    6  JumpIfFalse r4, -> 9
+    7  LoadConst r3, "configured"           ; 17:14
+    8  Jump -> 21                           ; 16:79
+    9  IsFailure r8, r1
+   10  LoadBool r7, false
+   11  JumpIfFalse r8, -> 14
+   12  UnwrapFailure r9, r1
+   13  IsTag r7, r9, ConfigurationError
+   14  JumpIfFalse r7, -> 20
+   15  UnwrapFailure r2, r1
+   16  Move r10, r2                         ; 18:34
+   17  Call r10, @skate.errors.ConfigurationError.message
+   18  Move r3, r10
+   19  Jump -> 21                           ; 16:79
+   20  Unreachable
+   21  Return r3
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=378
+    ; r0=password r1=plain r2=other r3=arg0 r4=arg1 r5=arg2 r6=arg3 r7=arg4 r8=result r9=arg0 r10=arg1 r11=arg2 r12=arg3 r13=arg4 r14=result r15=arg0 r16=arg1 r17=arg2 r18=arg3 r19=arg4 r20=result r21=arg0 r22=arg1 r23=arg2 r24=arg3 r25=arg4 r26=result r27=arg0 r28=arg1 r29=arg2 r30=arg3 r31=arg4 r32=result r33=arg0 r34=arg1 r35=arg2 r36=arg3 r37=arg4 r38=arg0 r39=arg1 r40=arg2 r41=arg3 r42=arg4 r43=arg0 r44=arg1 r45=arg2 r46=arg3 r47=arg4 r48=arg0 r49=arg1 r50=arg2 r51=arg3 r52=arg4 r53=arg0 r54=arg1 r55=arg2 r56=arg3 r57=arg4 r58=arg0 r59=arg1 r60=arg2 r61=arg3 r62=arg4 r63=arg0 r64=arg1 r65=arg2 r66=arg3 r67=arg4 r68=arg0 r69=arg1 r70=arg2 r71=arg3 r72=arg4 r73=arg0 r74=arg1 r75=arg2 r76=arg3 r77=arg4 r78=arg0 r79=arg1 r80=arg2 r81=arg3 r82=arg4 r83=arg0 r84=arg1 r85=arg2 r86=arg3 r87=arg4 r88=arg0 r89=arg1 r90=arg2 r91=arg3 r92=arg4
+    0  LoadConst r93, "hunter2"             ; 40:35
+    1  Call r93, @skate.secret.Secret.of    ; 40:25
+    2  Move r0, r93
+    3  LoadConst r1, "redis://cache.example.com:6380" ; 43:22
+    4  LoadConst r2, "redis://other.internal" ; 44:22
+    5  LoadConst r33, "redis://app:hunter2@cache.internal" ; 61:29
+    6  Copy r34, r0                         ; 61:78
+    7  Copy r112, r33                       ; 61:29
+    8  Copy r113, r34                       ; 61:78
+    9  Call r112, @skate.redis.Redis.configure#default.rootCertificate ; 61:13
+   10  Move r35, r112
+   11  Copy r114, r33                       ; 61:29
+   12  Copy r115, r34                       ; 61:78
+   13  Copy r116, r35                       ; 61:13
+   14  Call r114, @skate.redis.Redis.configure#default.timeout
+   15  Move r36, r114
+   16  Copy r117, r33                       ; 61:29
+   17  Copy r118, r34                       ; 61:78
+   18  Copy r119, r35                       ; 61:13
+   19  Copy r120, r36
+   20  Call r117, @skate.redis.Redis.configure#default.maxReplyBytes
+   21  Move r37, r117
+   22  Move r121, r33                       ; 61:29
+   23  Move r122, r34                       ; 61:78
+   24  Move r123, r35                       ; 61:13
+   25  Move r124, r36
+   26  Move r125, r37
+   27  Call r121, @skate.redis.Redis.configure
+   28  Move r111, r121
+   29  Call r111, index.refusal             ; 60:24
+   30  Move r94, r111
+   31  LoadConst r53, "rediss://cache.example.com:6380" ; 70:29
+   32  Copy r127, r53
+   33  Call r127, @skate.redis.Redis.configure#default.password ; 70:13
+   34  Move r54, r127
+   35  LoadConst r55, "ca.pem"              ; 70:82
+   36  Copy r128, r53                       ; 70:29
+   37  Copy r129, r54                       ; 70:13
+   38  Copy r130, r55                       ; 70:82
+   39  Call r128, @skate.redis.Redis.configure#default.timeout ; 70:13
+   40  Move r56, r128
+   41  Copy r131, r53                       ; 70:29
+   42  Copy r132, r54                       ; 70:13
+   43  Copy r133, r55                       ; 70:82
+   44  Copy r134, r56                       ; 70:13
+   45  Call r131, @skate.redis.Redis.configure#default.maxReplyBytes
+   46  Move r57, r131
+   47  Move r135, r53                       ; 70:29
+   48  Move r136, r54                       ; 70:13
+   49  Move r137, r55                       ; 70:82
+   50  Move r138, r56                       ; 70:13
+   51  Move r139, r57
+   52  Call r135, @skate.redis.Redis.configure
+   53  Move r126, r135
+   54  Call r126, index.refusal             ; 69:31
+   55  Move r95, r126
+   56  LoadConst r48, "redis://cache.internal" ; 67:29
+   57  Copy r141, r48
+   58  Call r141, @skate.redis.Redis.configure#default.password ; 67:13
+   59  Move r49, r141
+   60  LoadConst r50, "certs/ca.pem"        ; 67:73
+   61  Copy r142, r48                       ; 67:29
+   62  Copy r143, r49                       ; 67:13
+   63  Copy r144, r50                       ; 67:73
+   64  Call r142, @skate.redis.Redis.configure#default.timeout ; 67:13
+   65  Move r51, r142
+   66  Copy r145, r48                       ; 67:29
+   67  Copy r146, r49                       ; 67:13
+   68  Copy r147, r50                       ; 67:73
+   69  Copy r148, r51                       ; 67:13
+   70  Call r145, @skate.redis.Redis.configure#default.maxReplyBytes
+   71  Move r52, r145
+   72  Move r149, r48                       ; 67:29
+   73  Move r150, r49                       ; 67:13
+   74  Move r151, r50                       ; 67:73
+   75  Move r152, r51                       ; 67:13
+   76  Move r153, r52
+   77  Call r149, @skate.redis.Redis.configure
+   78  Move r140, r149
+   79  Call r140, index.refusal             ; 66:29
+   80  Move r96, r140
+   81  LoadConst r3, "redis://app@cache.internal:6379/2" ; 48:35
+   82  Copy r154, r3
+   83  Call r154, @skate.redis.Redis.configure#default.password ; 48:19
+   84  Move r4, r154
+   85  Copy r155, r3                        ; 48:35
+   86  Copy r156, r4                        ; 48:19
+   87  Call r155, @skate.redis.Redis.configure#default.rootCertificate
+   88  Move r5, r155
+   89  Copy r157, r3                        ; 48:35
+   90  Copy r158, r4                        ; 48:19
+   91  Copy r159, r5
+   92  Call r157, @skate.redis.Redis.configure#default.timeout
+   93  Move r6, r157
+   94  Copy r160, r3                        ; 48:35
+   95  Copy r161, r4                        ; 48:19
+   96  Copy r162, r5
+   97  Copy r163, r6
+   98  Call r160, @skate.redis.Redis.configure#default.maxReplyBytes
+   99  Move r7, r160
+  100  Move r164, r3                        ; 48:35
+  101  Move r165, r4                        ; 48:19
+  102  Move r166, r5
+  103  Move r167, r6
+  104  Move r168, r7
+  105  Call r164, @skate.redis.Redis.configure
+  106  Move r8, r164
+  107  IsFailure r169, r8
+  108  JumpIfFalse r169, -> 112
+  109  LoadConst r170, "database"           ; 48:81
+  110  PanicWithCause r170, r8              ; 48:75
+  111  Jump -> 113                          ; 48:19
+  112  UnwrapOk r97, r8
+  113  Move r43, r2                         ; 65:44
+  114  Copy r172, r43
+  115  Call r172, @skate.redis.Redis.configure#default.password ; 65:28
+  116  Move r44, r172
+  117  Copy r173, r43                       ; 65:44
+  118  Copy r174, r44                       ; 65:28
+  119  Call r173, @skate.redis.Redis.configure#default.rootCertificate
+  120  Move r45, r173
+  121  Copy r175, r43                       ; 65:44
+  122  Copy r176, r44                       ; 65:28
+  123  Copy r177, r45
+  124  Call r175, @skate.redis.Redis.configure#default.timeout
+  125  Move r46, r175
+  126  Copy r178, r43                       ; 65:44
+  127  Copy r179, r44                       ; 65:28
+  128  Copy r180, r45
+  129  Copy r181, r46
+  130  Call r178, @skate.redis.Redis.configure#default.maxReplyBytes
+  131  Move r47, r178
+  132  Move r182, r43                       ; 65:44
+  133  Move r183, r44                       ; 65:28
+  134  Move r184, r45
+  135  Move r185, r46
+  136  Move r186, r47
+  137  Call r182, @skate.redis.Redis.configure
+  138  Move r171, r182
+  139  Call r171, index.refusal             ; 65:20
+  140  Move r98, r171
+  141  LoadConst r83, "redis://cache.internal/cache" ; 77:44
+  142  Copy r188, r83
+  143  Call r188, @skate.redis.Redis.configure#default.password ; 77:28
+  144  Move r84, r188
+  145  Copy r189, r83                       ; 77:44
+  146  Copy r190, r84                       ; 77:28
+  147  Call r189, @skate.redis.Redis.configure#default.rootCertificate
+  148  Move r85, r189
+  149  Copy r191, r83                       ; 77:44
+  150  Copy r192, r84                       ; 77:28
+  151  Copy r193, r85
+  152  Call r191, @skate.redis.Redis.configure#default.timeout
+  153  Move r86, r191
+  154  Copy r194, r83                       ; 77:44
+  155  Copy r195, r84                       ; 77:28
+  156  Copy r196, r85
+  157  Copy r197, r86
+  158  Call r194, @skate.redis.Redis.configure#default.maxReplyBytes
+  159  Move r87, r194
+  160  Move r198, r83                       ; 77:44
+  161  Move r199, r84                       ; 77:28
+  162  Move r200, r85
+  163  Move r201, r86
+  164  Move r202, r87
+  165  Call r198, @skate.redis.Redis.configure
+  166  Move r187, r198
+  167  Call r187, index.refusal             ; 77:20
+  168  Move r99, r187
+  169  LoadConst r9, "redis://app:hunter2@cache.internal/1" ; 49:40
+  170  Copy r203, r9
+  171  Call r203, @skate.redis.Redis.configure#default.password ; 49:24
+  172  Move r10, r203
+  173  Copy r204, r9                        ; 49:40
+  174  Copy r205, r10                       ; 49:24
+  175  Call r204, @skate.redis.Redis.configure#default.rootCertificate
+  176  Move r11, r204
+  177  Copy r206, r9                        ; 49:40
+  178  Copy r207, r10                       ; 49:24
+  179  Copy r208, r11
+  180  Call r206, @skate.redis.Redis.configure#default.timeout
+  181  Move r12, r206
+  182  Copy r209, r9                        ; 49:40
+  183  Copy r210, r10                       ; 49:24
+  184  Copy r211, r11
+  185  Copy r212, r12
+  186  Call r209, @skate.redis.Redis.configure#default.maxReplyBytes
+  187  Move r13, r209
+  188  Move r213, r9                        ; 49:40
+  189  Move r214, r10                       ; 49:24
+  190  Move r215, r11
+  191  Move r216, r12
+  192  Move r217, r13
+  193  Call r213, @skate.redis.Redis.configure
+  194  Move r14, r213
+  195  IsFailure r218, r14
+  196  JumpIfFalse r218, -> 200
+  197  LoadConst r219, "url"                ; 49:89
+  198  PanicWithCause r219, r14             ; 49:83
+  199  Jump -> 201                          ; 49:24
+  200  UnwrapOk r100, r14
+  201  LoadConst r15, "redis://app@cache.internal" ; 50:44
+  202  Move r16, r0                         ; 50:85
+  203  Copy r220, r15                       ; 50:44
+  204  Copy r221, r16                       ; 50:85
+  205  Call r220, @skate.redis.Redis.configure#default.rootCertificate ; 50:28
+  206  Move r17, r220
+  207  Copy r222, r15                       ; 50:44
+  208  Copy r223, r16                       ; 50:85
+  209  Copy r224, r17                       ; 50:28
+  210  Call r222, @skate.redis.Redis.configure#default.timeout
+  211  Move r18, r222
+  212  Copy r225, r15                       ; 50:44
+  213  Copy r226, r16                       ; 50:85
+  214  Copy r227, r17                       ; 50:28
+  215  Copy r228, r18
+  216  Call r225, @skate.redis.Redis.configure#default.maxReplyBytes
+  217  Move r19, r225
+  218  Move r229, r15                       ; 50:44
+  219  Move r230, r16                       ; 50:85
+  220  Move r231, r17                       ; 50:28
+  221  Move r232, r18
+  222  Move r233, r19
+  223  Call r229, @skate.redis.Redis.configure
+  224  Move r20, r229
+  225  IsFailure r234, r20
+  226  JumpIfFalse r234, -> 230
+  227  LoadConst r235, "parameter"          ; 51:19
+  228  PanicWithCause r235, r20             ; 51:13
+  229  Jump -> 231                          ; 50:28
+  230  UnwrapOk r101, r20
+  231  Move r38, r1                         ; 64:45
+  232  Copy r237, r38
+  233  Call r237, @skate.redis.Redis.configure#default.password ; 64:29
+  234  Move r39, r237
+  235  Copy r238, r38                       ; 64:45
+  236  Copy r239, r39                       ; 64:29
+  237  Call r238, @skate.redis.Redis.configure#default.rootCertificate
+  238  Move r40, r238
+  239  Copy r240, r38                       ; 64:45
+  240  Copy r241, r39                       ; 64:29
+  241  Copy r242, r40
+  242  Call r240, @skate.redis.Redis.configure#default.timeout
+  243  Move r41, r240
+  244  Copy r243, r38                       ; 64:45
+  245  Copy r244, r39                       ; 64:29
+  246  Copy r245, r40
+  247  Copy r246, r41
+  248  Call r243, @skate.redis.Redis.configure#default.maxReplyBytes
+  249  Move r42, r243
+  250  Move r247, r38                       ; 64:45
+  251  Move r248, r39                       ; 64:29
+  252  Move r249, r40
+  253  Move r250, r41
+  254  Move r251, r42
+  255  Call r247, @skate.redis.Redis.configure
+  256  Move r236, r247
+  257  Call r236, index.refusal             ; 64:21
+  258  Move r102, r236
+  259  LoadConst r78, "redis://cache.internal?password=hunter2" ; 76:43
+  260  Copy r253, r78
+  261  Call r253, @skate.redis.Redis.configure#default.password ; 76:27
+  262  Move r79, r253
+  263  Copy r254, r78                       ; 76:43
+  264  Copy r255, r79                       ; 76:27
+  265  Call r254, @skate.redis.Redis.configure#default.rootCertificate
+  266  Move r80, r254
+  267  Copy r256, r78                       ; 76:43
+  268  Copy r257, r79                       ; 76:27
+  269  Copy r258, r80
+  270  Call r256, @skate.redis.Redis.configure#default.timeout
+  271  Move r81, r256
+  272  Copy r259, r78                       ; 76:43
+  273  Copy r260, r79                       ; 76:27
+  274  Copy r261, r80
+  275  Copy r262, r81
+  276  Call r259, @skate.redis.Redis.configure#default.maxReplyBytes
+  277  Move r82, r259
+  278  Move r263, r78                       ; 76:43
+  279  Move r264, r79                       ; 76:27
+  280  Move r265, r80
+  281  Move r266, r81
+  282  Move r267, r82
+  283  Call r263, @skate.redis.Redis.configure
+  284  Move r252, r263
+  285  Call r252, index.refusal             ; 76:19
+  286  Move r103, r252
+  287  LoadConst r27, "unix:///run/redis/redis.sock?db=3" ; 59:33
+  288  Copy r268, r27
+  289  Call r268, @skate.redis.Redis.configure#default.password ; 59:17
+  290  Move r28, r268
+  291  Copy r269, r27                       ; 59:33
+  292  Copy r270, r28                       ; 59:17
+  293  Call r269, @skate.redis.Redis.configure#default.rootCertificate
+  294  Move r29, r269
+  295  Copy r271, r27                       ; 59:33
+  296  Copy r272, r28                       ; 59:17
+  297  Copy r273, r29
+  298  Call r271, @skate.redis.Redis.configure#default.timeout
+  299  Move r30, r271
+  300  Copy r274, r27                       ; 59:33
+  301  Copy r275, r28                       ; 59:17
+  302  Copy r276, r29
+  303  Copy r277, r30
+  304  Call r274, @skate.redis.Redis.configure#default.maxReplyBytes
+  305  Move r31, r274
+  306  Move r278, r27                       ; 59:33
+  307  Move r279, r28                       ; 59:17
+  308  Move r280, r29
+  309  Move r281, r30
+  310  Move r282, r31
+  311  Call r278, @skate.redis.Redis.configure
+  312  Move r32, r278
+  313  IsFailure r283, r32
+  314  JumpIfFalse r283, -> 318
+  315  LoadConst r284, "socket"             ; 59:79
+  316  PanicWithCause r284, r32             ; 59:73
+  317  Jump -> 319                          ; 59:17
+  318  UnwrapOk r104, r32
+  319  LoadConst r58, "unix:///tmp/redis.sock" ; 72:50
+  320  Copy r286, r58
+  321  Call r286, @skate.redis.Redis.configure#default.password ; 72:34
+  322  Move r59, r286
+  323  Copy r287, r58                       ; 72:50
+  324  Copy r288, r59                       ; 72:34
+  325  Call r287, @skate.redis.Redis.configure#default.rootCertificate
+  326  Move r60, r287
+  327  Copy r289, r58                       ; 72:50
+  328  Copy r290, r59                       ; 72:34
+  329  Copy r291, r60
+  330  Call r289, @skate.redis.Redis.configure#default.timeout
+  331  Move r61, r289
+  332  Copy r292, r58                       ; 72:50
+  333  Copy r293, r59                       ; 72:34
+  334  Copy r294, r60
+  335  Copy r295, r61
+  336  Call r292, @skate.redis.Redis.configure#default.maxReplyBytes
+  337  Move r62, r292
+  338  Move r296, r58                       ; 72:50
+  339  Move r297, r59                       ; 72:34
+  340  Move r298, r60
+  341  Move r299, r61
+  342  Move r300, r62
+  343  Call r296, @skate.redis.Redis.configure
+  344  Move r285, r296
+  345  Call r285, index.refusal             ; 72:26
+  346  Move r105, r285
+  347  LoadConst r73, "redis+unix:///run/redis/redis.sock" ; 75:47
+  348  Copy r302, r73
+  349  Call r302, @skate.redis.Redis.configure#default.password ; 75:31
+  350  Move r74, r302
+  351  Copy r303, r73                       ; 75:47
+  352  Copy r304, r74                       ; 75:31
+  353  Call r303, @skate.redis.Redis.configure#default.rootCertificate
+  354  Move r75, r303
+  355  Copy r305, r73                       ; 75:47
+  356  Copy r306, r74                       ; 75:31
+  357  Copy r307, r75
+  358  Call r305, @skate.redis.Redis.configure#default.timeout
+  359  Move r76, r305
+  360  Copy r308, r73                       ; 75:47
+  361  Copy r309, r74                       ; 75:31
+  362  Copy r310, r75
+  363  Copy r311, r76
+  364  Call r308, @skate.redis.Redis.configure#default.maxReplyBytes
+  365  Move r77, r308
+  366  Move r312, r73                       ; 75:47
+  367  Move r313, r74                       ; 75:31
+  368  Move r314, r75
+  369  Move r315, r76
+  370  Move r316, r77
+  371  Call r312, @skate.redis.Redis.configure
+  372  Move r301, r312
+  373  Call r301, index.refusal             ; 75:23
+  374  Move r106, r301
+  375  LoadConst r88, "redis://cache.internal" ; 79:29
+  376  Copy r318, r88
+  377  Call r318, @skate.redis.Redis.configure#default.password ; 79:13
+  378  Move r89, r318
+  379  Copy r319, r88                       ; 79:29
+  380  Copy r320, r89                       ; 79:13
+  381  Call r319, @skate.redis.Redis.configure#default.rootCertificate
+  382  Move r90, r319
+  383  LoadInt r321, 0                      ; 79:86
+  384  Call r321, @skate.timestamp.Duration.fromSeconds ; 79:65
+  385  Move r91, r321
+  386  Copy r322, r88                       ; 79:29
+  387  Copy r323, r89                       ; 79:13
+  388  Copy r324, r90
+  389  Copy r325, r91                       ; 79:65
+  390  Call r322, @skate.redis.Redis.configure#default.maxReplyBytes ; 79:13
+  391  Move r92, r322
+  392  Move r326, r88                       ; 79:29
+  393  Move r327, r89                       ; 79:13
+  394  Move r328, r90
+  395  Move r329, r91                       ; 79:65
+  396  Move r330, r92                       ; 79:13
+  397  Call r326, @skate.redis.Redis.configure
+  398  Move r317, r326
+  399  Call r317, index.refusal             ; 78:18
+  400  Move r107, r317
+  401  LoadConst r21, "rediss://cache.example.com:6380" ; 55:13
+  402  Copy r331, r21
+  403  Call r331, @skate.redis.Redis.configure#default.password ; 54:14
+  404  Move r22, r331
+  405  LoadConst r23, "certs/missing.pem"   ; 56:31
+  406  Copy r332, r21                       ; 55:13
+  407  Copy r333, r22                       ; 54:14
+  408  Copy r334, r23                       ; 56:31
+  409  Call r332, @skate.redis.Redis.configure#default.timeout ; 54:14
+  410  Move r24, r332
+  411  Copy r335, r21                       ; 55:13
+  412  Copy r336, r22                       ; 54:14
+  413  Copy r337, r23                       ; 56:31
+  414  Copy r338, r24                       ; 54:14
+  415  Call r335, @skate.redis.Redis.configure#default.maxReplyBytes
+  416  Move r25, r335
+  417  Move r339, r21                       ; 55:13
+  418  Move r340, r22                       ; 54:14
+  419  Move r341, r23                       ; 56:31
+  420  Move r342, r24                       ; 54:14
+  421  Move r343, r25
+  422  Call r339, @skate.redis.Redis.configure
+  423  Move r26, r339
+  424  IsFailure r344, r26
+  425  JumpIfFalse r344, -> 429
+  426  LoadConst r345, "tls"                ; 58:19
+  427  PanicWithCause r345, r26             ; 58:13
+  428  Jump -> 430                          ; 54:14
+  429  UnwrapOk r108, r26
+  430  LoadConst r63, "memcached://cache.internal" ; 73:48
+  431  Copy r347, r63
+  432  Call r347, @skate.redis.Redis.configure#default.password ; 73:32
+  433  Move r64, r347
+  434  Copy r348, r63                       ; 73:48
+  435  Copy r349, r64                       ; 73:32
+  436  Call r348, @skate.redis.Redis.configure#default.rootCertificate
+  437  Move r65, r348
+  438  Copy r350, r63                       ; 73:48
+  439  Copy r351, r64                       ; 73:32
+  440  Copy r352, r65
+  441  Call r350, @skate.redis.Redis.configure#default.timeout
+  442  Move r66, r350
+  443  Copy r353, r63                       ; 73:48
+  444  Copy r354, r64                       ; 73:32
+  445  Copy r355, r65
+  446  Copy r356, r66
+  447  Call r353, @skate.redis.Redis.configure#default.maxReplyBytes
+  448  Move r67, r353
+  449  Move r357, r63                       ; 73:48
+  450  Move r358, r64                       ; 73:32
+  451  Move r359, r65
+  452  Move r360, r66
+  453  Move r361, r67
+  454  Call r357, @skate.redis.Redis.configure
+  455  Move r346, r357
+  456  Call r346, index.refusal             ; 73:24
+  457  Move r109, r346
+  458  LoadConst r68, "valkey://cache.internal" ; 74:41
+  459  Copy r363, r68
+  460  Call r363, @skate.redis.Redis.configure#default.password ; 74:25
+  461  Move r69, r363
+  462  Copy r364, r68                       ; 74:41
+  463  Copy r365, r69                       ; 74:25
+  464  Call r364, @skate.redis.Redis.configure#default.rootCertificate
+  465  Move r70, r364
+  466  Copy r366, r68                       ; 74:41
+  467  Copy r367, r69                       ; 74:25
+  468  Copy r368, r70
+  469  Call r366, @skate.redis.Redis.configure#default.timeout
+  470  Move r71, r366
+  471  Copy r369, r68                       ; 74:41
+  472  Copy r370, r69                       ; 74:25
+  473  Copy r371, r70
+  474  Copy r372, r71
+  475  Call r369, @skate.redis.Redis.configure#default.maxReplyBytes
+  476  Move r72, r369
+  477  Move r373, r68                       ; 74:41
+  478  Move r374, r69                       ; 74:25
+  479  Move r375, r70
+  480  Move r376, r71
+  481  Move r377, r72
+  482  Call r373, @skate.redis.Redis.configure
+  483  Move r362, r373
+  484  Call r362, index.refusal             ; 74:17
+  485  Move r110, r362
+  486  MakeRecord r93, { bothPasswords: string, certificateNotListed: string, certificateOnPlain: string, database: Redis, notListed: string, notNumber: string, passwordInUrl: Redis, passwordParameter: Redis, plainToTls: string, queryKey: string, socket: Redis, socketNotListed: string, socketScheme: string, timeout: string, tls: Redis, unknownScheme: string, valkey: string }, r94 ; 45:12
+  487  Return r93

@@ -128,9 +128,10 @@ pub struct Analysis {
     /// whose `T` is a type rather than a type variable: what `skate check`
     /// reads every profile's parameters against.
     pub profile_decodes: Vec<ProfileDecode>,
-    /// Each `HttpClient.configure` in the program's own code whose
-    /// destination is a literal: what `skate check` reads `[network]
-    /// destinations` against.
+    /// Each `HttpClient.configure` and `Redis.configure` in the
+    /// program's own code whose destination is a literal (for Redis, its
+    /// host and port): what `skate check` reads `[network] destinations`
+    /// against.
     pub client_destinations: Vec<ClientDestination>,
     /// Each `Database.configure` in the program's own code whose URL is
     /// a literal: what `skate check` reads `[files]` against.

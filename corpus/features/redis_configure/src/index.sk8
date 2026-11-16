@@ -1,0 +1,82 @@
+// feature: `Redis.configure` reads a server's URL with no I/O: `redis://`, `rediss://` and `unix://` with a user and a database, a password from the URL or the parameter (never in the handle's text, and not both), a host or socket `skate.toml` doesn't list, `rediss://` and `redis://` as two destinations, and each other form refused with the one to write
+// describes: "Redis"
+// expect: { bothPasswords: 'the password is given twice, in the URL and as `password`: give it once, as `password`', certificateNotListed: '`rootCertificate`\'s file `ca.pem` isn\'t in `skate.toml`\'s `[files] read`, so the program may not read it: add `\'ca.pem\'` there', certificateOnPlain: '`rootCertificate` is for a TLS connection, and `redis://` isn\'t one: write `rediss://`, or leave `rootCertificate` out', database: <Redis redis://app@cache.internal/2>, notListed: '`redis://other.internal` isn\'t in `skate.toml`\'s `[network] destinations`, so the program may not connect to it: add `\'redis://other.internal\'` there', notNumber: '`/cache` isn\'t a database number: a `redis://` URL\'s path is the database, as `/2`, or nothing for database 0', passwordInUrl: <Redis redis://app@cache.internal/1>, passwordParameter: <Redis redis://app@cache.internal>, plainToTls: '`redis://cache.example.com:6380` isn\'t in `skate.toml`\'s `[network] destinations`, so the program may not connect to it: add `\'redis://cache.example.com:6380\'` there', queryKey: '`password` isn\'t a setting a Redis URL takes: give the password as `Redis.configure`\'s `password`', socket: <Redis unix:///run/redis/redis.sock?db=3>, socketNotListed: 'the socket `/tmp/redis.sock` isn\'t in `skate.toml`\'s `[files] write`, so the program may not connect to it: add `\'/tmp/redis.sock\'` there', socketScheme: 'a socket is written `unix://` and its path: write `unix://` for `redis+unix://`', timeout: '`timeout` must be more than zero, such as `Duration.fromSeconds(5)`', tls: <Redis rediss://cache.example.com:6380>, unknownScheme: '`memcached` isn\'t a Redis scheme: write `redis://host`, `rediss://host` for TLS, or `unix:///path/to/redis.sock` for a socket', valkey: 'a Valkey server is reached with `redis://`, the protocol\'s own scheme: write `redis://` for `valkey://`' }
+//
+// A literal URL `skate.toml` doesn't list under every profile is also
+// found by `skate check` (E0716): that case is in `skate-check`'s tests,
+// `a_redis_servers_destination_is_checked_against_every_profiles_list`.
+// What a command built by a `redis` template holds is in
+// `corpus/features/redis_commands`.
+
+import @skate.errors [ConfigurationError];
+import @skate.redis [Redis];
+import @skate.timestamp [Duration];
+
+// Why configuring failed, for a case that should.
+constant refusal = (configured: Result<Redis, ConfigurationError>): string => match (configured) {
+    Redis => 'configured',
+    error: ConfigurationError => error.message,
+};
+
+export constant main = (): {
+    bothPasswords: string,
+    certificateNotListed: string,
+    certificateOnPlain: string,
+    database: Redis,
+    notListed: string,
+    notNumber: string,
+    passwordInUrl: Redis,
+    passwordParameter: Redis,
+    plainToTls: string,
+    queryKey: string,
+    socket: Redis,
+    socketNotListed: string,
+    socketScheme: string,
+    timeout: string,
+    tls: Redis,
+    unknownScheme: string,
+    valkey: string,
+} => {
+    constant password = Secret.of('hunter2');
+    // Not listed, so held in constants: `skate check` reads a literal URL
+    // against `skate.toml` (E0716), and these are for the run to refuse.
+    constant plain = 'redis://cache.example.com:6380';
+    constant other = 'redis://other.internal';
+    return {
+        // A handle shows where it connects, the scheme's own port and
+        // database 0 left out, and never a password.
+        database: Redis.configure('redis://app@cache.internal:6379/2') ?? panic('database'),
+        passwordInUrl: Redis.configure('redis://app:hunter2@cache.internal/1') ?? panic('url'),
+        passwordParameter: Redis.configure('redis://app@cache.internal', password = password) ??
+            panic('parameter'),
+        // The certificate isn't there: configuring reads no file, so only
+        // its grant is checked.
+        tls: Redis.configure(
+            'rediss://cache.example.com:6380',
+            rootCertificate = 'certs/missing.pem',
+        ) ??
+            panic('tls'),
+        socket: Redis.configure('unix:///run/redis/redis.sock?db=3') ?? panic('socket'),
+        bothPasswords: refusal(
+            Redis.configure('redis://app:hunter2@cache.internal', password = password),
+        ),
+        // TLS is listed for this host and port, plain text isn't.
+        plainToTls: refusal(Redis.configure(plain)),
+        notListed: refusal(Redis.configure(other)),
+        certificateOnPlain: refusal(
+            Redis.configure('redis://cache.internal', rootCertificate = 'certs/ca.pem'),
+        ),
+        certificateNotListed: refusal(
+            Redis.configure('rediss://cache.example.com:6380', rootCertificate = 'ca.pem'),
+        ),
+        socketNotListed: refusal(Redis.configure('unix:///tmp/redis.sock')),
+        unknownScheme: refusal(Redis.configure('memcached://cache.internal')),
+        valkey: refusal(Redis.configure('valkey://cache.internal')),
+        socketScheme: refusal(Redis.configure('redis+unix:///run/redis/redis.sock')),
+        queryKey: refusal(Redis.configure('redis://cache.internal?password=hunter2')),
+        notNumber: refusal(Redis.configure('redis://cache.internal/cache')),
+        timeout: refusal(
+            Redis.configure('redis://cache.internal', timeout = Duration.fromSeconds(0)),
+        ),
+    };
+};

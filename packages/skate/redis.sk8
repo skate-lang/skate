@@ -1,11 +1,14 @@
-// Redis: commands written as templates, redis`SET page:{path} {body} EX 300`.
-// `import @skate.redis [redis, RedisCommand];`
+// Redis: commands written as templates, redis`SET page:{path} {body} EX 300`,
+// for a server configured with `Redis.configure(url)`.
+// `import @skate.redis [redis, Redis, RedisCommand];`
 //
 // A command is Redis's own words, split on spaces, the first being the
 // command's name. A hole is one argument whatever it holds, so a value
 // with a space or a newline in it can't become two, and `bytes` go as
 // they are. Sending a command to a server isn't built yet.
 
+import @skate.errors [ConfigurationError];
+import @skate.timestamp [Duration];
 import @skate.typing [opaque];
 
 export constant redis = native;
@@ -20,6 +23,29 @@ type RedisParts = { shown: string, arguments: Secret<bytes>[] };
 export type RedisCommand = opaque(RedisParts);
 
 export constant @toString = (self: RedisCommand): string => self.shown;
+
+// A Redis server to send commands to. `Redis.configure(url)` says where
+// it is and does no I/O.
+export type Redis = native;
+
+// A server by URL: `'redis://cache.internal'`, `rediss://` for TLS,
+// `'unix:///run/redis/redis.sock'` for a socket on this machine. A user
+// name goes before the host (`redis://app@cache.internal`) and the
+// database number after it (`redis://cache.internal/2`, or `?db=2` for
+// a socket). The host must be in `skate.toml`'s `[network]
+// destinations`, a socket in its `[files] write`. The password is best
+// given as `password`, from the environment; one inside the URL is
+// accepted too, but not both. `rootCertificate` is a PEM file under
+// `[files] read`, for a server whose certificate a private authority
+// signed. `timeout` bounds connecting and each command, and
+// `maxReplyBytes` the size of one reply.
+export constant Redis.configure = (
+    url: string,
+    password: Secret<string> | null = null,
+    rootCertificate: string | null = null,
+    timeout: Duration = Duration.fromSeconds(5),
+    maxReplyBytes: integer = 8_388_608,
+): Result<Redis, ConfigurationError> => native;
 
 // What a `redis` template is built from, in order: words written in the
 // template (with any holes joined into them), each shown as `shown`

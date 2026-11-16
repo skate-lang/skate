@@ -497,6 +497,58 @@ export constant chosen = (hook: string): HttpClient => HttpClient.configure(hook
     assert!(text.contains("2 errors"), "{text}");
 }
 
+/// A Redis server's literal URL is read against every profile's
+/// `[network] destinations` by its scheme, host and port: the user,
+/// password and database in it don't matter, a `rediss://` entry doesn't
+/// allow `redis://` to the same host, and a socket is a file, not a
+/// destination. The fix, applied to `skate.toml`, leaves nothing to
+/// report.
+#[test]
+fn a_redis_servers_destination_is_checked_against_every_profiles_list() {
+    let config =
+        "[network]\ndestinations = ['redis://cache.internal', 'rediss://secure.example.com']\n";
+    let source = "import @skate.redis [Redis];
+
+export constant cache = Redis.configure('redis://app:hunter2@cache.internal/2') ?? panic('cache');
+export constant secure = Redis.configure('rediss://secure.example.com') ?? panic('secure');
+export constant plain = Redis.configure('redis://secure.example.com') ?? panic('plain');
+export constant socket = Redis.configure('unix:///run/redis/redis.sock') ?? panic('socket');
+";
+    let dir = project(config, source);
+    let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
+    let text = stderr(&output);
+    assert_eq!(output.status.code(), Some(1), "{text}");
+    assert!(
+        text.contains("error[E0716]: `redis://secure.example.com` isn't in `skate.toml`'s `[network] destinations` for any profile"),
+        "{text}"
+    );
+    assert!(!text.contains("hunter2"), "{text}");
+    assert!(text.contains("1 error"), "{text}");
+    // The fix, as `--format=json` gives it, applied by hand: `--write`
+    // leaves a new grant to a person.
+    let output = check(&[
+        "--no-lint".as_ref(),
+        "--format=json".as_ref(),
+        dir.path().as_os_str(),
+    ]);
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let edit = &json["diagnostics"][0]["help"][0]["edits"][0];
+    assert_eq!(edit["span"]["file"], "skate.toml");
+    let (start, end) = (
+        edit["span"]["start"].as_u64().unwrap() as usize,
+        edit["span"]["end"].as_u64().unwrap() as usize,
+    );
+    let mut fixed = std::fs::read_to_string(dir.path().join("skate.toml")).unwrap();
+    fixed.replace_range(start..end, edit["replacement"].as_str().unwrap());
+    assert!(
+        fixed.ends_with("[network]\ndestinations = ['redis://cache.internal', 'rediss://secure.example.com', 'redis://secure.example.com']\n"),
+        "{fixed}"
+    );
+    std::fs::write(dir.path().join("skate.toml"), &fixed).unwrap();
+    let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+}
+
 /// A database's literal file is read against every profile's `[files]`:
 /// one listed for all of them passes, one inside a listed folder
 /// passes, a near miss of that folder (`uploads2/`) doesn't, one only
