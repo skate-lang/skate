@@ -64,6 +64,24 @@
 //! `summary` is the line the human form prints, and `skateToml` the
 //! settings built into the file, as written. Other runs have no
 //! `program`; more fields may be added to it.
+//!
+//! `skate init` adds a `project` object beside the diagnostics when it
+//! started one, saying what it wrote:
+//!
+//! ```json
+//! "project": {
+//!   "directory": "guestbook",
+//!   "kind": "web",
+//!   "skate": "0.3",
+//!   "files": ["skate.toml", "src/index.sk8", "src/index.test.sk8"],
+//!   "left": ["README.md", ".gitignore"]
+//! }
+//! ```
+//!
+//! `directory` is as it was named; `kind` is `web` or `library`, and a
+//! library adds its `name`; `files` lists the files written and `left`
+//! those that were there already and weren't touched, each relative to
+//! `directory`. A refused run has no `project`.
 
 use serde::Serialize;
 
@@ -74,7 +92,7 @@ pub const SCHEMA_VERSION: u32 = 1;
 
 /// Renders diagnostics as one pretty-printed JSON document.
 pub fn render_json(diagnostics: &[Diagnostic], files: &Files) -> String {
-    render_document(diagnostics, files, None)
+    render_document(diagnostics, files, None, None)
 }
 
 /// What a built program is, for [`render_json_program`].
@@ -101,13 +119,42 @@ pub fn render_json_program(
     files: &Files,
     program: &BuiltProgram,
 ) -> String {
-    render_document(diagnostics, files, Some(program))
+    render_document(diagnostics, files, Some(program), None)
+}
+
+/// A project `skate init` started, for [`render_json_project`].
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StartedProject<'a> {
+    /// The directory, as it was named.
+    pub directory: &'a str,
+    /// `web` or `library`.
+    pub kind: &'a str,
+    /// A library's `@scope.name`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<&'a str>,
+    /// The Skate version its `skate.toml` names.
+    pub skate: &'a str,
+    /// The files written, relative to the directory.
+    pub files: Vec<&'a str>,
+    /// The files that were there already and were left as they are.
+    pub left: Vec<&'a str>,
+}
+
+/// [`render_json`] with a `project` object beside the diagnostics.
+pub fn render_json_project(
+    diagnostics: &[Diagnostic],
+    files: &Files,
+    project: &StartedProject,
+) -> String {
+    render_document(diagnostics, files, None, Some(project))
 }
 
 fn render_document(
     diagnostics: &[Diagnostic],
     files: &Files,
     program: Option<&BuiltProgram>,
+    project: Option<&StartedProject>,
 ) -> String {
     let document = Document {
         schema_version: SCHEMA_VERSION,
@@ -116,6 +163,7 @@ fn render_document(
             .map(|diagnostic| JsonDiagnostic::new(diagnostic, files))
             .collect(),
         program,
+        project,
     };
     serde_json::to_string_pretty(&document).expect("diagnostics always serialize")
 }
@@ -127,6 +175,8 @@ struct Document<'a> {
     diagnostics: Vec<JsonDiagnostic<'a>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     program: Option<&'a BuiltProgram<'a>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    project: Option<&'a StartedProject<'a>>,
 }
 
 #[derive(Serialize)]
