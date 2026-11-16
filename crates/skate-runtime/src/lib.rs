@@ -154,9 +154,11 @@ impl Current {
     }
 
     /// Requests started from now on run on `handler`, and every worker
-    /// settles on it between its requests.
-    pub fn replace(&self, handler: Box<dyn Handler>) {
-        self.handler.store(Arc::new(handler));
+    /// settles on it between its requests. Returns the handler it
+    /// replaced, which goes once the caller and every request still
+    /// running on it have let go of it.
+    pub fn replace(&self, handler: Box<dyn Handler>) -> Arc<Box<dyn Handler>> {
+        let old = self.handler.swap(Arc::new(handler));
         let mut bells = self.bells.lock().unwrap_or_else(|e| e.into_inner());
         // A worker that has stopped has dropped its end: forgotten here.
         bells.retain(|bell| {
@@ -165,6 +167,7 @@ impl Current {
                 Err(crossbeam_channel::TrySendError::Disconnected(()))
             )
         });
+        old
     }
 
     fn get(&self) -> Arc<Box<dyn Handler>> {
