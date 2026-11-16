@@ -120,6 +120,9 @@ pub(crate) enum Unreached {
     Refused(String),
     /// The deadline passed first.
     Late,
+    /// The deadline passed during the TLS handshake: most often a port
+    /// that doesn't speak TLS, waiting for the rest of a command.
+    LateTls,
     /// The run's memory limit, reading the handshake.
     Room(Trap),
 }
@@ -464,7 +467,7 @@ fn secure(
     let mut tls = rustls::ClientConnection::new(Arc::new(config), name)
         .map_err(|e| Unreached::Refused(e.to_string()))?;
     while tls.is_handshaking() {
-        let left = deadline.left().ok_or(Unreached::Late)?;
+        let left = deadline.left().ok_or(Unreached::LateTls)?;
         socket
             .set_read_timeout(Some(left))
             .and_then(|()| socket.set_write_timeout(Some(left)))
@@ -476,9 +479,13 @@ fn secure(
                 ));
             }
             Ok(_) => {}
-            Err(e) if late(&e) => return Err(Unreached::Late),
+            Err(e) if late(&e) => return Err(Unreached::LateTls),
             Err(e) => {
-                return Err(Unreached::Refused(format!("the TLS handshake failed: {e}")));
+                let root = settings.root_certificate.as_deref();
+                return Err(Unreached::Refused(
+                    crate::tls::refusal(&e, host, root, "rootCertificate")
+                        .unwrap_or_else(|| format!("the TLS handshake failed: {e}")),
+                ));
             }
         }
     }

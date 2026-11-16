@@ -557,7 +557,11 @@ fn unreached(
 ) -> Result<String, Trap> {
     match unreached {
         Unreached::Refused(reason) => Ok(reason),
-        Unreached::Late if deadline.run_ends_first => Err(run_timeout()),
+        Unreached::Late | Unreached::LateTls if deadline.run_ends_first => Err(run_timeout()),
+        Unreached::LateTls => Ok(format!(
+            "the server didn't answer the TLS handshake within the `timeout` of {}: check that the port is one where it speaks TLS",
+            shown_duration(settings.timeout)
+        )),
         Unreached::Late => Ok(format!(
             "the server didn't answer within the `timeout` of {}",
             shown_duration(settings.timeout)

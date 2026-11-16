@@ -404,7 +404,15 @@ fn open(url: &str, deadline: Option<Instant>) -> Result<Pg, String> {
                             tokio::spawn(connection);
                             Ok(client)
                         }
-                        Ok(Err(e)) => Err(chain(&e)),
+                        // A certificate refused is said in plain words, as
+                        // Redis's is; anything else is the driver's.
+                        Ok(Err(e)) => Err(crate::tls::refusal(
+                            &e,
+                            &tls_host(&one),
+                            root_certificate(url).as_deref(),
+                            "sslrootcert",
+                        )
+                        .unwrap_or_else(|| chain(&e))),
                         Err(_) => {
                             Err("connecting took longer than the request may run".to_string())
                         }
@@ -479,6 +487,15 @@ fn on_socket(config: &Config, folder: &std::path::Path, port: u16) -> Config {
         one.connect_timeout(*within);
     }
     one
+}
+
+/// The name a TLS connection made from `config` checks the server's
+/// certificate against: its host, not the address it resolved to.
+fn tls_host(config: &Config) -> String {
+    match config.get_hosts().first() {
+        Some(Host::Tcp(name)) => name.clone(),
+        _ => String::new(),
+    }
 }
 
 /// An error and its causes, one line.
