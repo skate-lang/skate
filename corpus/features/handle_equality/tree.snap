@@ -1,0 +1,697 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`==` on service handles: a handle equals itself wherever it's held, a second `configure` with the same settings is another handle, and handles of two kinds are never equal, in a union, as a `Map`'s keys or a `Set`'s items, or in a constant"
+---
+SOURCE_FILE
+  COMMENT "// feature: `==` on service handles: a handle equals itself wherever it's held, a second `configure` with the same settings is another handle, and handles of two kinds are never equal, in a union, as a `Map`'s keys or a `Set`'s items, or in a constant"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Web runtime model\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { kinds: 'false/false/false', named: 'database/cache/client', position: 2, same: 'true/false', services: 3 }"
+  WHITESPACE "\n"
+  COMMENT "//"
+  WHITESPACE "\n"
+  COMMENT "// Each kind of handle numbers its own, so a `Database`, a `Redis` and an"
+  WHITESPACE "\n"
+  COMMENT "// `HttpClient` configured first are all handle 1, and `==` has to tell"
+  WHITESPACE "\n"
+  COMMENT "// them apart by kind as well. The test run shares a process with every"
+  WHITESPACE "\n"
+  COMMENT "// other case, whose handles came first, so the ids here needn't meet:"
+  WHITESPACE "\n"
+  COMMENT "// `tests/handle_ids.rs` in `skate-conformance` runs this case in a"
+  WHITESPACE "\n"
+  COMMENT "// process of its own, where they do. The values themselves are"
+  WHITESPACE "\n"
+  COMMENT "// `skate-vm`'s `handles_of_two_kinds_with_one_id_are_different_values`"
+  WHITESPACE "\n"
+  COMMENT "// and, for a constant's set, `a_set_of_handles_of_two_kinds_with_one_id_thaws_whole`."
+  WHITESPACE "\n"
+  COMMENT "//"
+  WHITESPACE "\n"
+  COMMENT "// Comparing a `Database` with a `Redis` directly is E0311: unrelated"
+  WHITESPACE "\n"
+  COMMENT "// types are never equal. Held as one union, they can be compared."
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "http"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "HttpClient"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "redis"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Redis"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "sql"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Database"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Service"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    UNION_TYPE
+      PATH_TYPE
+        NAME_REF
+          IDENT "Database"
+      WHITESPACE " "
+      PIPE "|"
+      WHITESPACE " "
+      PATH_TYPE
+        NAME_REF
+          IDENT "Redis"
+      WHITESPACE " "
+      PIPE "|"
+      WHITESPACE " "
+      PATH_TYPE
+        NAME_REF
+          IDENT "HttpClient"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// The program's first handle of each kind."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "database"
+    TYPE_ANNOTATION
+      COLON ":"
+      WHITESPACE " "
+      PATH_TYPE
+        NAME_REF
+          IDENT "Service"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    BIN_EXPR
+      CALL_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "Database"
+          DOT "."
+          NAME_REF
+            IDENT "configure"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            STRING "'sqlite::memory:'"
+          R_PAREN ")"
+      WHITESPACE " "
+      QUESTION2 "??"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "panic"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            STRING "'database'"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "cache"
+    TYPE_ANNOTATION
+      COLON ":"
+      WHITESPACE " "
+      PATH_TYPE
+        NAME_REF
+          IDENT "Service"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    BIN_EXPR
+      CALL_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "Redis"
+          DOT "."
+          NAME_REF
+            IDENT "configure"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            STRING "'redis://cache.internal'"
+          R_PAREN ")"
+      WHITESPACE " "
+      QUESTION2 "??"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "panic"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            STRING "'cache'"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "client"
+    TYPE_ANNOTATION
+      COLON ":"
+      WHITESPACE " "
+      PATH_TYPE
+        NAME_REF
+          IDENT "Service"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    BIN_EXPR
+      CALL_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "HttpClient"
+          DOT "."
+          NAME_REF
+            IDENT "configure"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            STRING "'https://api.example.com'"
+          R_PAREN ")"
+      WHITESPACE " "
+      QUESTION2 "??"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "panic"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            STRING "'client'"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A constant, so each run thaws it, adding each handle to the set again."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "services"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      NAME_REF
+        IDENT "Set"
+      ARG_LIST
+        L_PAREN "("
+        ARRAY_EXPR
+          L_BRACK "["
+          NAME_REF
+            IDENT "database"
+          COMMA ","
+          WHITESPACE " "
+          NAME_REF
+            IDENT "cache"
+          COMMA ","
+          WHITESPACE " "
+          NAME_REF
+            IDENT "client"
+          R_BRACK "]"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "kinds"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "named"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "position"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              UNION_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "integer"
+                WHITESPACE " "
+                PIPE "|"
+                WHITESPACE " "
+                LITERAL_TYPE
+                  LITERAL
+                    NULL_KW "null"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "same"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "services"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "again"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Service"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Database"
+                DOT "."
+                NAME_REF
+                  IDENT "configure"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'sqlite::memory:'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'again'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "byService"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Map"
+              GENERIC_ARG_LIST
+                LT "<"
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Service"
+                COMMA ","
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                GT ">"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "Map"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "byService"
+              DOT "."
+              NAME_REF
+                IDENT "set"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "database"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'database'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "byService"
+              DOT "."
+              NAME_REF
+                IDENT "set"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "cache"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'cache'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "byService"
+              DOT "."
+              NAME_REF
+                IDENT "set"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "client"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'client'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "kinds"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      NAME_REF
+                        IDENT "database"
+                      WHITESPACE " "
+                      EQ2 "=="
+                      WHITESPACE " "
+                      NAME_REF
+                        IDENT "cache"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "/"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      NAME_REF
+                        IDENT "database"
+                      WHITESPACE " "
+                      EQ2 "=="
+                      WHITESPACE " "
+                      NAME_REF
+                        IDENT "client"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "/"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      NAME_REF
+                        IDENT "cache"
+                      WHITESPACE " "
+                      EQ2 "=="
+                      WHITESPACE " "
+                      NAME_REF
+                        IDENT "client"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// Each key finds its own entry, not the last one set."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "named"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      INDEX_EXPR
+                        NAME_REF
+                          IDENT "byService"
+                        L_BRACK "["
+                        NAME_REF
+                          IDENT "database"
+                        R_BRACK "]"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'none'"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "/"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      INDEX_EXPR
+                        NAME_REF
+                          IDENT "byService"
+                        L_BRACK "["
+                        NAME_REF
+                          IDENT "cache"
+                        R_BRACK "]"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'none'"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "/"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      INDEX_EXPR
+                        NAME_REF
+                          IDENT "byService"
+                        L_BRACK "["
+                        NAME_REF
+                          IDENT "client"
+                        R_BRACK "]"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'none'"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// The last of the three, not the first."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "position"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    ARRAY_EXPR
+                      L_BRACK "["
+                      NAME_REF
+                        IDENT "database"
+                      COMMA ","
+                      WHITESPACE " "
+                      NAME_REF
+                        IDENT "cache"
+                      COMMA ","
+                      WHITESPACE " "
+                      NAME_REF
+                        IDENT "client"
+                      R_BRACK "]"
+                    DOT "."
+                    NAME_REF
+                      IDENT "indexOf"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "client"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "same"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      NAME_REF
+                        IDENT "database"
+                      WHITESPACE " "
+                      EQ2 "=="
+                      WHITESPACE " "
+                      NAME_REF
+                        IDENT "database"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "/"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      NAME_REF
+                        IDENT "database"
+                      WHITESPACE " "
+                      EQ2 "=="
+                      WHITESPACE " "
+                      NAME_REF
+                        IDENT "again"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "services"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "services"
+                  DOT "."
+                  NAME_REF
+                    IDENT "length"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

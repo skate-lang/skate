@@ -1,0 +1,52 @@
+// feature: `==` on service handles: a handle equals itself wherever it's held, a second `configure` with the same settings is another handle, and handles of two kinds are never equal, in a union, as a `Map`'s keys or a `Set`'s items, or in a constant
+// describes: "Web runtime model"
+// expect: { kinds: 'false/false/false', named: 'database/cache/client', position: 2, same: 'true/false', services: 3 }
+//
+// Each kind of handle numbers its own, so a `Database`, a `Redis` and an
+// `HttpClient` configured first are all handle 1, and `==` has to tell
+// them apart by kind as well. The test run shares a process with every
+// other case, whose handles came first, so the ids here needn't meet:
+// `tests/handle_ids.rs` in `skate-conformance` runs this case in a
+// process of its own, where they do. The values themselves are
+// `skate-vm`'s `handles_of_two_kinds_with_one_id_are_different_values`
+// and, for a constant's set, `a_set_of_handles_of_two_kinds_with_one_id_thaws_whole`.
+//
+// Comparing a `Database` with a `Redis` directly is E0311: unrelated
+// types are never equal. Held as one union, they can be compared.
+
+import @skate.http [HttpClient];
+import @skate.redis [Redis];
+import @skate.sql [Database];
+
+type Service = Database | Redis | HttpClient;
+
+// The program's first handle of each kind.
+constant database: Service = Database.configure('sqlite::memory:') ?? panic('database');
+constant cache: Service = Redis.configure('redis://cache.internal') ?? panic('cache');
+constant client: Service = HttpClient.configure('https://api.example.com') ?? panic('client');
+
+// A constant, so each run thaws it, adding each handle to the set again.
+constant services = Set([database, cache, client]);
+
+export constant main = (): {
+    kinds: string,
+    named: string,
+    position: integer | null,
+    same: string,
+    services: integer,
+} => {
+    constant again: Service = Database.configure('sqlite::memory:') ?? panic('again');
+    mutable byService: Map<Service, string> = Map();
+    byService.set(database, 'database');
+    byService.set(cache, 'cache');
+    byService.set(client, 'client');
+    return {
+        kinds: `{database == cache}/{database == client}/{cache == client}`,
+        // Each key finds its own entry, not the last one set.
+        named: `{byService[database] ?? 'none'}/{byService[cache] ?? 'none'}/{byService[client] ?? 'none'}`,
+        // The last of the three, not the first.
+        position: [database, cache, client].indexOf(client),
+        same: `{database == database}/{database == again}`,
+        services: services.length,
+    };
+};

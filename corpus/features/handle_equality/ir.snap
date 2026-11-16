@@ -1,0 +1,78 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`==` on service handles: a handle equals itself wherever it's held, a second `configure` with the same settings is another handle, and handles of two kinds are never equal, in a union, as a `Map`'s keys or a `Set`'s items, or in a constant"
+---
+global g12 database: Service = index.database
+global g13 cache: Service = index.cache
+global g14 client: Service = index.client
+global g15 services: Set<Service> = index.services
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, InvalidImage => @skate.image.InvalidImage.message, LockBusy => @skate.lock.LockBusy.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r3 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r4 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r5 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r6 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r7 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+fn index.main(): { kinds: string, named: string, position: integer | null, same: string, services: integer } {
+    let again%1: Service = coerce({
+        let result%0: Result<Database, ConfigurationError> = call @skate.sql.Database.configure("sqlite::memory:")
+        if(is_failure(result%0), panic("again", cause: result%0), unwrap_ok(result%0))
+    } to Service)
+    let mutable byService%2: Map<Service, string> = map_from_record(record {  })
+    call_mutating @skate.map.Map.set(byService%2, g12, "database") into byService%2
+    call_mutating @skate.map.Map.set(byService%2, g13, "cache") into byService%2
+    call_mutating @skate.map.Map.set(byService%2, g14, "client") into byService%2
+    return record { add(add(add(add(to_text(equal(g12, g13)), "/"), to_text(equal(g12, g14))), "/"), to_text(equal(g13, g14))), add(add(add(add(or_else({
+        let entry%3: Result<string, MissingKey> = get(byService%2, g12)
+        if(is_failure(entry%3), coerce(null to string | null), coerce(unwrap_ok(entry%3) to string | null))
+    }, "none"), "/"), or_else({
+        let entry%4: Result<string, MissingKey> = get(byService%2, g13)
+        if(is_failure(entry%4), coerce(null to string | null), coerce(unwrap_ok(entry%4) to string | null))
+    }, "none")), "/"), or_else({
+        let entry%5: Result<string, MissingKey> = get(byService%2, g14)
+        if(is_failure(entry%5), coerce(null to string | null), coerce(unwrap_ok(entry%5) to string | null))
+    }, "none")), call @skate.array.$Item[].indexOf([g12, g13, g14]: Service[], g14), add(add(to_text(equal(g12, g12)), "/"), to_text(equal(g12, again%1))), call @skate.set.Set.length(g15) }
+}
+
+fn index.database(): Service {
+    return coerce({
+        let result%0: Result<Database, ConfigurationError> = call @skate.sql.Database.configure("sqlite::memory:")
+        if(is_failure(result%0), panic("database", cause: result%0), unwrap_ok(result%0))
+    } to Service)
+}
+
+fn index.cache(): Service {
+    return coerce({
+        let result%5: Result<Redis, ConfigurationError> = {
+            let arg0%0: string = "redis://cache.internal"
+            let arg1%1: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%0)
+            let arg2%2: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%0, arg1%1)
+            let arg3%3: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%0, arg1%1, arg2%2)
+            let arg4%4: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%0, arg1%1, arg2%2, arg3%3)
+            call @skate.redis.Redis.configure(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4)
+        }
+        if(is_failure(result%5), panic("cache", cause: result%5), unwrap_ok(result%5))
+    } to Service)
+}
+
+fn index.client(): Service {
+    return coerce({
+        let result%6: Result<HttpClient, ConfigurationError> = {
+            let arg0%0: string = "https://api.example.com"
+            let arg1%1: Headers = call @skate.http.HttpClient.configure#default.headers(arg0%0)
+            let arg2%2: Duration = call @skate.http.HttpClient.configure#default.timeout(arg0%0, arg1%1)
+            let arg3%3: integer = call @skate.http.HttpClient.configure#default.retries(arg0%0, arg1%1, arg2%2)
+            let arg4%4: integer = call @skate.http.HttpClient.configure#default.redirects(arg0%0, arg1%1, arg2%2, arg3%3)
+            let arg5%5: integer = call @skate.http.HttpClient.configure#default.maxResponseBytes(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4)
+            call @skate.http.HttpClient.configure(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4, arg5%5)
+        }
+        if(is_failure(result%6), panic("client", cause: result%6), unwrap_ok(result%6))
+    } to Service)
+}
+
+fn index.services(): Set<Service> {
+    return set_from([g12, g13, g14]: Service[])
+}
