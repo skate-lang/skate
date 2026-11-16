@@ -117,6 +117,15 @@ impl Control {
         }
     }
 
+    /// What the command does to the server, for a sentence.
+    fn verb(&self) -> &'static str {
+        match self {
+            Control::Stop(_) => "stop",
+            Control::Status(_) => "ask about",
+            Control::Reload(_) => "reload",
+        }
+    }
+
     fn target(&self) -> &Target {
         match self {
             Control::Stop(target) | Control::Status(target) | Control::Reload(target) => target,

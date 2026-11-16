@@ -31,7 +31,8 @@ pub(crate) fn run(control: &Control, profile: &str, output: &Output) -> ExitCode
             if here.exists() {
                 let what = if here.is_dir() { "folder" } else { "file" };
                 eprintln!(
-                    "error: `skate serve {name}` could mean two things here: `{name}` is a command of `skate serve`, and there's also a {what} named `{name}` in this directory. To serve that project, write `skate serve ./{name}`; to {name} the server of the project here, name it: `skate serve {name} {}`",
+                    "error: `skate serve {name}` could mean two things here: `{name}` is a command of `skate serve`, and there's also a {what} named `{name}` in this directory. To serve that project, write `skate serve ./{name}`; to {} the server of the project here, name it: `skate serve {name} {}`",
+                    control.verb(),
                     skate_config::FILE_NAME
                 );
                 return ExitCode::from(exit::USAGE);

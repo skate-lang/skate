@@ -68,7 +68,12 @@ impl PidLock {
                     // server that held it, between opening and locking:
                     // then this lock is on a file no one else will find.
                     if !same_file(&file, path) {
-                        continue;
+                        if started.elapsed() < PATIENCE {
+                            continue;
+                        }
+                        return Err(LockError::Io(std::io::Error::other(
+                            "it keeps being removed as soon as it's made",
+                        )));
                     }
                     let stale = read_pid(&mut file);
                     file.set_len(0).map_err(LockError::Io)?;
