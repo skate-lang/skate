@@ -7,7 +7,8 @@
 //!   comments, whatever the text: no new element, attribute or comment,
 //!   and no text in a `<script>` but the JSON written for it;
 //! - every URL attribute resolves to an allowed scheme (`http`, `https`,
-//!   `mailto`, `tel`) or is the blocked URL;
+//!   `mailto`, `tel`) or is the blocked URL, and so does every value an
+//!   SVG animation sets a URL attribute to;
 //! - each hole reads back as the text it was given (a whole URL is only
 //!   checked for its scheme: it is written as a URL, not as text);
 //! - each JSON script body parses back to the value written into it.
@@ -164,6 +165,47 @@ const URL_ATTRIBUTES: [&str; 7] = [
     "data",
 ];
 
+/// SVG's animation elements, as the browser names them: their
+/// `attributeName` names an attribute they set to their `to`, `from`,
+/// `by` and each of their `values`.
+const ANIMATIONS: [&str; 4] = ["set", "animate", "animateMotion", "animateTransform"];
+
+/// The URLs an element gives URL attributes: its own, and, for an SVG
+/// animation of one, the values it sets it to.
+fn urls(element: &Handle) -> Vec<(String, String)> {
+    let NodeData::Element { name, attrs, .. } = &element.data else {
+        return Vec::new();
+    };
+    let attrs = attrs.borrow();
+    let mut out: Vec<(String, String)> = attrs
+        .iter()
+        .filter(|a| URL_ATTRIBUTES.contains(&&*a.name.local))
+        .map(|a| (a.name.local.to_string(), a.value.to_string()))
+        .collect();
+    let animated = attrs
+        .iter()
+        .find(|a| &*a.name.local == "attributeName")
+        .map(|a| a.value.trim().to_string());
+    let sets_url = animated.is_some_and(|target| {
+        let target = target.strip_prefix("xlink:").unwrap_or(&target);
+        URL_ATTRIBUTES.contains(&target)
+    });
+    if name.ns == ns!(svg) && ANIMATIONS.contains(&&*name.local) && sets_url {
+        for a in attrs.iter() {
+            match &*a.name.local {
+                "to" | "from" | "by" => out.push((a.name.local.to_string(), a.value.to_string())),
+                "values" => out.extend(
+                    a.value
+                        .split(';')
+                        .map(|value| ("values".to_string(), value.trim().to_string())),
+                ),
+                _ => {}
+            }
+        }
+    }
+    out
+}
+
 fn check(page: &Page, a: &str, b: &str) {
     let html = page.fill(a, b);
     let document = tree(&html);
@@ -217,18 +259,16 @@ fn check(page: &Page, a: &str, b: &str) {
         "greet($el.dataset.name)",
         "{html}"
     );
+    // An SVG animation's timing; what it sets, and to what, is fixed.
+    assert_eq!(attr(one("set", 0), "begin"), a_text, "{html}");
+    assert_eq!(attr(one("set", 0), "to"), "/home", "{html}");
+    assert_eq!(attr(one("animate", 0), "dur"), b_text, "{html}");
 
-    // No URL attribute gets a scheme the check refuses.
+    // No URL attribute gets a scheme the check refuses, set directly or
+    // by an SVG animation.
     let base = url::Url::parse("https://site.example/dir/page").expect("a base URL");
     for element in &found {
-        let NodeData::Element { attrs, .. } = &element.data else {
-            continue;
-        };
-        for attribute in attrs.borrow().iter() {
-            if !URL_ATTRIBUTES.contains(&&*attribute.name.local) {
-                continue;
-            }
-            let value = attribute.value.to_string();
+        for (attribute, value) in urls(element) {
             if value == skate_html::BLOCKED_URL {
                 continue;
             }
@@ -237,9 +277,8 @@ fn check(page: &Page, a: &str, b: &str) {
             };
             assert!(
                 ["http", "https", "mailto", "tel"].contains(&url.scheme()),
-                "<{} {}=\"{value}\"> resolves to {url}:\n{html}",
+                "<{} {attribute}=\"{value}\"> resolves to {url}:\n{html}",
                 name(element),
-                attribute.name.local
             );
         }
     }

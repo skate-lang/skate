@@ -56,6 +56,10 @@ PAYLOADS = [
     "%3Cscript%3Ealert(1)%3C%2Fscript%3E",
     "café ☕ \U0001d11e ﻿​",
     "",
+    # Out of an animation's timing, into what it sets: a hole in `to`
+    # itself is refused, so the page never has one.
+    "click\" to=\"javascript:alert(1)",
+    "1s' attributeName='href' values='javascript:alert(1)",
 ]
 
 PAIRS = [
