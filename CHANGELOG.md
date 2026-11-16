@@ -92,6 +92,10 @@ do for you.
   go when the request ends. Connections are pooled by settings, so a
   `Redis` configured again with the same ones reuses the last request's
   connection instead of opening one per request and keeping it open.
+- Handles of two kinds are never equal. A `Database` and a `Redis` held
+  as one union (`Database | Redis`) could compare equal with `==`, and
+  be taken for one key in a `Map` or one item in a `Set`, when each was
+  the first of its kind a program configured.
 
 ## 0.2 (2026-11-16)
 

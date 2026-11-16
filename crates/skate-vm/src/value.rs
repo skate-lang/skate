@@ -593,7 +593,12 @@ fn hash_value<H: Hasher>(value: &Value, state: &mut H) {
                 sum.hash(state);
             }
         },
-        Value::Resource(resource) => resource.id.hash(state),
+        // Each kind numbers its own handles, so the id alone doesn't
+        // say which handle this is.
+        Value::Resource(resource) => {
+            resource.kind.hash(state);
+            resource.id.hash(state);
+        }
         Value::Template(template) => template.hash(state),
         Value::Sql(query) => {
             for piece in &query.pieces {
@@ -688,7 +693,9 @@ pub fn equal(a: &Value, b: &Value) -> bool {
         (Value::Closure(x), Value::Closure(y)) => Rc::ptr_eq(x, y),
         (Value::Iterator(x), Value::Iterator(y)) => Rc::ptr_eq(x, y),
         (Value::Handle(x), Value::Handle(y)) => Rc::ptr_eq(x, y),
-        (Value::Resource(x), Value::Resource(y)) => x.id == y.id,
+        // A `Database` and a `Redis` can share an id: each kind numbers
+        // its own, so the kind is the handle's runtime type tag.
+        (Value::Resource(x), Value::Resource(y)) => x.id == y.id && x.kind == y.kind,
         (Value::Type(x), Value::Type(y)) => x == y,
         (Value::Template(x), Value::Template(y)) => ***x == ***y,
         (Value::Sql(x), Value::Sql(y)) => ***x == ***y,
@@ -864,6 +871,34 @@ mod tests {
         let mut set = IndexSet::new();
         set.insert(a);
         assert!(set.contains(&b));
+    }
+
+    fn handle(kind: &str, id: u64) -> Value {
+        Value::Resource(Rc::new(Resource {
+            id,
+            kind: kind.to_string(),
+            settings: String::new(),
+            ty: None,
+        }))
+    }
+
+    /// Each kind of handle numbers its own, so a `Database` and a
+    /// `Redis` configured first are both id 1: they're two handles, as
+    /// values of a union and as keys, while one handle is still equal to
+    /// itself held twice.
+    #[test]
+    fn handles_of_two_kinds_with_one_id_are_different_values() {
+        let database = handle("Database", 1);
+        let redis = handle("Redis", 1);
+        assert!(!equal(&database, &redis));
+        assert!(equal(&database, &handle("Database", 1)));
+        assert!(!equal(&database, &handle("Database", 2)));
+        let mut set = IndexSet::new();
+        set.insert(Key(database.clone()));
+        set.insert(Key(redis));
+        set.insert(Key(handle("HttpClient", 1)));
+        set.insert(Key(database));
+        assert_eq!(set.len(), 3);
     }
 
     #[test]

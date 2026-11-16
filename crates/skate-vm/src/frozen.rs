@@ -827,6 +827,33 @@ mod tests {
         );
     }
 
+    /// A constant's set of a `Database` and a `Redis` that share an id
+    /// thaws holding both, each still its own kind: thawing adds each
+    /// item to the set again, which tells them apart as `==` does.
+    #[test]
+    fn a_set_of_handles_of_two_kinds_with_one_id_thaws_whole() {
+        let redis = FrozenValue::Resource(Resource {
+            id: 1,
+            kind: "Redis".to_string(),
+            settings: "redis://cache.internal".to_string(),
+            ty: None,
+        });
+        let frozen = FrozenValue::Set(vec![resource(1), redis]);
+        let Value::Set(set) = frozen.thaw() else {
+            panic!("a set");
+        };
+        let kinds: Vec<(&str, u64)> = set
+            .iter()
+            .map(|key| match &key.0 {
+                Value::Resource(resource) => (resource.kind.as_str(), resource.id),
+                other => panic!("a handle: {other:?}"),
+            })
+            .collect();
+        assert_eq!(kinds, [("Database", 1), ("Redis", 1)]);
+        let again = FrozenValue::freeze(&Value::Set(set.clone())).expect("frozen again");
+        assert!(matches!(&again, FrozenValue::Set(items) if items.len() == 2));
+    }
+
     #[test]
     fn a_long_list_is_measured_without_deep_recursion() {
         let mut list = FrozenValue::Null;
