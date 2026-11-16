@@ -10,7 +10,8 @@
 //!
 //! The pool follows Postgres's rules (`postgres.rs`): a run checks a
 //! connection out on its first command and keeps it to its end; at most
-//! [`POOLED`] wait per `Redis`; one idle past [`PING_AFTER`] is pinged
+//! [`POOLED`] wait per set of settings, so a `Redis` configured again with
+//! the same ones shares them; one idle past [`PING_AFTER`] is pinged
 //! before it's reused, and one idle past [`DROP_AFTER`] is dropped. A
 //! connection whose exchange broke (a timeout, a reply too large or
 //! unreadable, a dropped socket) is closed, never pooled, and nothing is
@@ -29,7 +30,7 @@ use skate_vm::Trap;
 
 use super::{Endpoint, Settings};
 
-/// Idle connections kept per `Redis`.
+/// Idle connections kept per set of `Redis` settings.
 const POOLED: usize = 16;
 /// An idle connection older than this is pinged before it's reused...
 const PING_AFTER: Duration = Duration::from_secs(60);
@@ -291,55 +292,71 @@ impl Connection {
     }
 }
 
-/// Every connection given back, by the `Redis` it's for.
-static POOL: Mutex<Vec<(u64, Connection)>> = Mutex::new(Vec::new());
+/// Every connection given back, by the settings it was opened with: a
+/// `Redis` configured again with the same settings (a handler that
+/// configures its own in every request) takes the last one's.
+static POOL: Mutex<Vec<(Arc<Settings>, Connection)>> = Mutex::new(Vec::new());
 
 thread_local! {
-    /// The current run's connections, by `Redis`.
-    static OPEN: RefCell<HashMap<u64, Connection>> = RefCell::new(HashMap::new());
+    /// The current run's connections, by `Redis`, with their settings.
+    static OPEN: RefCell<HashMap<u64, (Arc<Settings>, Connection)>> = RefCell::new(HashMap::new());
 }
 
 /// Ends the thread's run: its connections go back to the pool.
 pub(crate) fn release() {
-    let open: Vec<(u64, Connection)> = OPEN.with(|open| open.borrow_mut().drain().collect());
-    for (id, mut connection) in open {
+    let open: Vec<(Arc<Settings>, Connection)> =
+        OPEN.with(|open| open.borrow_mut().drain().map(|(_, held)| held).collect());
+    for (settings, mut connection) in open {
         connection.idle_since = Instant::now();
         let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
-        if pool.iter().filter(|(of, _)| *of == id).count() < POOLED {
-            pool.push((id, connection));
+        if pool.iter().filter(|(of, _)| **of == *settings).count() < POOLED {
+            pool.push((settings, connection));
         }
     }
 }
 
-/// Closes the idle pooled connections to the `Redis` handles `ids`.
-pub(crate) fn retire(ids: &[u64]) {
-    let closed: Vec<(u64, Connection)> = {
+/// Closes the idle pooled connections opened with these settings.
+pub(crate) fn retire(settings: &[Arc<Settings>]) {
+    let closed: Vec<(Arc<Settings>, Connection)> = {
         let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
         let (closed, kept) = std::mem::take(&mut *pool)
             .into_iter()
-            .partition(|(id, _)| ids.contains(id));
+            .partition(|(of, _)| settings.iter().any(|retired| **retired == **of));
         *pool = kept;
         closed
     };
     drop(closed);
 }
 
+/// How many idle connections are pooled for the server a handle shows
+/// as `shown`.
+pub(crate) fn idle(shown: &str) -> usize {
+    POOL.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .filter(|(of, _)| of.url.shown() == shown)
+        .count()
+}
+
 /// Runs `f` on the run's connection to the `Redis` `id`, checking one
 /// out first if need be. A connection whose exchange broke is closed.
 pub(crate) fn with<T>(
     id: u64,
-    settings: &Settings,
+    settings: &Arc<Settings>,
     deadline: Deadline,
     room: Room<'_>,
     f: impl FnOnce(&mut Connection, Deadline, Room<'_>) -> Result<T, Broke>,
 ) -> Result<T, Failed> {
     let held = OPEN.with(|open| open.borrow_mut().remove(&id));
     let mut connection = match held {
-        Some(connection) => connection,
-        None => checkout(id, settings, deadline, room).map_err(Failed::Unreached)?,
+        Some((_, connection)) => connection,
+        None => checkout(settings, deadline, room).map_err(Failed::Unreached)?,
     };
     let result = f(&mut connection, deadline, room).map_err(Failed::Broke)?;
-    OPEN.with(|open| open.borrow_mut().insert(id, connection));
+    OPEN.with(|open| {
+        open.borrow_mut()
+            .insert(id, (Arc::clone(settings), connection))
+    });
     Ok(result)
 }
 
@@ -361,9 +378,8 @@ fn freshness(idle: Duration) -> Freshness {
     }
 }
 
-/// A pooled connection to `id`, or a new one.
+/// A connection pooled for these settings, or a new one.
 fn checkout(
-    id: u64,
     settings: &Settings,
     deadline: Deadline,
     room: Room<'_>,
@@ -372,7 +388,7 @@ fn checkout(
         let found = {
             let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
             pool.iter()
-                .position(|(of, _)| *of == id)
+                .position(|(of, _)| **of == *settings)
                 .map(|at| pool.swap_remove(at).1)
         };
         let Some(mut connection) = found else { break };
@@ -732,24 +748,25 @@ mod tests {
     #[test]
     fn a_pooled_connection_is_pinged_after_a_minute_and_replaced_after_ten() {
         let (port, accepted, pings) = listening();
-        let settings = Settings {
+        // The listener's own port, so no other test shares these
+        // settings' place in the pool.
+        let settings = Arc::new(Settings {
             url: super::super::parse(&format!("redis://127.0.0.1:{port}")).expect("a URL"),
             root_certificate: None,
             timeout: Duration::from_secs(2),
             max_reply_bytes: 1024,
-        };
-        // An id no `Redis.configure` gives, so no other test shares its
-        // place in the pool.
-        let id = u64::MAX;
+        });
         let mut room = |_| Ok(());
         let deadline = || Deadline::new(Duration::from_secs(2), None);
         let mut idle_for = |idle: Duration| {
-            let mut connection = checkout(id, &settings, deadline(), &mut room)
+            let mut connection = checkout(&settings, deadline(), &mut room)
                 .unwrap_or_else(|_| panic!("a connection"));
             connection.idle_since = Instant::now()
                 .checked_sub(idle)
                 .expect("a time that long ago");
-            POOL.lock().unwrap().push((id, connection));
+            POOL.lock()
+                .unwrap()
+                .push((Arc::clone(&settings), connection));
         };
         let counts = || {
             (
@@ -766,7 +783,7 @@ mod tests {
         // A minute and a second idle: pinged, and kept.
         idle_for(DROP_AFTER + second);
         assert_eq!(counts(), (1, 1));
-        let _ = checkout(id, &settings, deadline(), &mut room).unwrap_or_else(|_| panic!("one"));
+        let _ = checkout(&settings, deadline(), &mut room).unwrap_or_else(|_| panic!("one"));
         assert_eq!(counts(), (2, 1));
     }
 

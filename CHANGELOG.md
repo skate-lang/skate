@@ -84,6 +84,12 @@ do for you.
 - `skate serve` binds its address before it computes the top-level
   constants, so an address in use is reported without running any code,
   with what to change.
+- A handler that configures its own `Database`, `Redis` or `HttpClient`
+  in every request, rather than at the top level, no longer makes the
+  server grow: what the process kept for each request's handle is let
+  go when the request ends. Connections are pooled by settings, so a
+  `Redis` configured again with the same ones reuses the last request's
+  connection instead of opening one per request and keeping it open.
 
 ## 0.2 (2026-11-16)
 

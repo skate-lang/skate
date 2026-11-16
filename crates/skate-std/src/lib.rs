@@ -44,6 +44,8 @@ pub fn is_wire_timestamp(text: &str) -> bool {
     timestamp::from_wire(text).is_some()
 }
 
+use std::cell::RefCell;
+
 use skate_vm::{Args, NativeFn, NativeTable, Trap, TrapKind, Value, Vm};
 
 /// The language's own natives and the standard library's.
@@ -81,13 +83,56 @@ pub fn natives() -> NativeTable {
 
 type Natives = &'static [(&'static str, NativeFn)];
 
+thread_local! {
+    /// The handles the thread's current run has configured that the
+    /// process keeps settings for by id (a SQLite file's path, a
+    /// `Redis`'s or an `HttpClient`'s settings), by kind and id. A run's
+    /// values end with it, so the settings go when it ends, unless
+    /// [`keep`] says the program holds the handle.
+    static CONFIGURED: RefCell<Vec<(&'static str, u64)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Records that the thread's current run configured the handle `id` of
+/// `kind`, whose settings the process now keeps.
+fn configured(kind: &'static str, id: u64) {
+    CONFIGURED.with(|configured| configured.borrow_mut().push((kind, id)));
+}
+
 /// Ends the thread's current run (a request, a test file, a program's
-/// load): its locks are given back, then its connections. A lock on a
-/// `Redis` is given back on the run's connection to it, so the locks go
-/// first; what couldn't be given back is logged on `vm`.
+/// load): its locks are given back, then its connections, and then the
+/// settings kept for the handles it configured are forgotten. A lock on
+/// a `Redis` is given back on the run's connection to it, so the locks
+/// go first; what couldn't be given back is logged on `vm`. Pooled
+/// connections are kept by the settings they were opened with, not by
+/// handle, so the next run's handle with the same settings reuses them.
 pub fn end_run(vm: &mut Vm<'_>) {
     lock::release_all(&mut |message| vm.log(skate_log::Level::Warning, message));
     sql::release();
+    let configured = CONFIGURED.with(|configured| configured.take());
+    let of = |kind: &str| -> Vec<u64> {
+        configured
+            .iter()
+            .filter(|(of, _)| *of == kind)
+            .map(|(_, id)| *id)
+            .collect()
+    };
+    sql::forget(&of("Database"));
+    redis::forget(&of("Redis"));
+    client::forget(&of("HttpClient"));
+}
+
+/// Keeps what the process holds for these handles past the end of the
+/// run that configured them: a program's top-level handles, which every
+/// request uses, made by the run that loads it. They're the program's
+/// until [`retire`] lets them go.
+pub fn keep(resources: &[skate_vm::Resource]) {
+    CONFIGURED.with(|configured| {
+        configured.borrow_mut().retain(|(kind, id)| {
+            !resources
+                .iter()
+                .any(|resource| resource.kind == *kind && resource.id == *id)
+        });
+    });
 }
 
 /// Lets go of what the process keeps for these resource handles, which
@@ -105,6 +150,37 @@ pub fn retire(resources: &[skate_vm::Resource]) {
     postgres::retire(resources);
     redis::retire(resources);
     client::retire(resources);
+}
+
+/// What the process keeps for the handles configured with one set of
+/// settings (see [`kept`]).
+#[doc(hidden)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Kept {
+    /// Handles whose settings it remembers by their ids.
+    pub handles: usize,
+    /// Idle connections waiting in its pools for them.
+    pub idle: usize,
+}
+
+/// What the process keeps for the handles configured with `settings`,
+/// the text a handle holds (`sqlite:/srv/app/data.db`,
+/// `postgres://db.internal/app`, `redis://cache.internal/2`,
+/// `https://api.example.com`). For tests, which show that configuring a
+/// handle in every request doesn't make it grow.
+#[doc(hidden)]
+pub fn kept(settings: &str) -> Kept {
+    [
+        sql::kept_for(settings),
+        postgres::kept_for(settings),
+        redis::kept_for(settings),
+        client::kept_for(settings),
+    ]
+    .into_iter()
+    .fold(Kept::default(), |all, one| Kept {
+        handles: all.handles + one.handles,
+        idle: all.idle + one.idle,
+    })
 }
 
 /// A panic from a native: misuse the types can't rule out.

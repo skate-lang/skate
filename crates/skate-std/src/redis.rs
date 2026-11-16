@@ -372,8 +372,9 @@ fn host_and_port(text: &str) -> Result<(String, u16), String> {
     Ok((host.to_ascii_lowercase(), port))
 }
 
-/// A server's settings, by its handle's id. Read when connecting.
-#[derive(Debug)]
+/// A server's settings, by its handle's id. Read when connecting, and
+/// what a connection is pooled by: equal settings share connections.
+#[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Settings {
     pub url: Url,
     /// Read when a `rediss://` connection is opened, through the gate.
@@ -389,15 +390,39 @@ fn servers() -> &'static Mutex<HashMap<u64, Arc<Settings>>> {
 
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
-/// Closes the idle pooled connections to these `Redis` handles and
-/// forgets their settings (see [`crate::retire`]).
+/// Forgets the settings of the `Redis` handles `ids`, and gives them
+/// back (see [`crate::end_run`]). Their pooled connections stay, for
+/// the next handle configured with the same settings.
+pub(crate) fn forget(ids: &[u64]) -> Vec<Arc<Settings>> {
+    let mut servers = servers().lock().unwrap_or_else(|e| e.into_inner());
+    ids.iter().filter_map(|id| servers.remove(id)).collect()
+}
+
+/// Forgets these `Redis` handles' settings and closes the idle
+/// connections pooled for them (see [`crate::retire`]).
 pub(crate) fn retire(resources: &[Resource]) {
-    let ids: Vec<u64> = resources.iter().map(|r| r.id).collect();
-    servers()
+    let ids: Vec<u64> = resources
+        .iter()
+        .filter(|r| r.kind == "Redis")
+        .map(|r| r.id)
+        .collect();
+    connection::retire(&forget(&ids));
+}
+
+/// The `Redis` handles configured for the server `settings` (as a
+/// handle shows its URL), and the idle connections pooled for it (see
+/// [`crate::kept`]).
+pub(crate) fn kept_for(settings: &str) -> crate::Kept {
+    let handles = servers()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .retain(|id, _| !ids.contains(id));
-    connection::retire(&ids);
+        .values()
+        .filter(|server| server.url.shown() == settings)
+        .count();
+    crate::Kept {
+        handles,
+        idle: connection::idle(settings),
+    }
 }
 
 /// `Redis.configure(url, password, rootCertificate, timeout,
@@ -422,6 +447,7 @@ fn configure(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .insert(id, Arc::new(settings));
+            crate::configured("Redis", id);
             Ok(Value::Resource(Rc::new(Resource {
                 id,
                 kind: "Redis".to_string(),

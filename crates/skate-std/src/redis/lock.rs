@@ -121,7 +121,7 @@ pub(super) fn lock(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 fn ask(
     vm: &mut Vm<'_>,
     id: u64,
-    settings: &Settings,
+    settings: &Arc<Settings>,
     key: &str,
     until: Instant,
     lease_end: Instant,
@@ -206,7 +206,7 @@ fn jittered(pause: Duration) -> Result<Duration, Trap> {
 /// One command sent on the run's connection, and its reply.
 fn exchange(
     id: u64,
-    settings: &Settings,
+    settings: &Arc<Settings>,
     deadline: Deadline,
     room: connection::Room<'_>,
     out: &[u8],

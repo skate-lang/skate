@@ -107,12 +107,36 @@ fn clients() -> &'static Mutex<HashMap<u64, Arc<Client>>> {
 
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
-/// Forgets these `HttpClient` handles' settings (see [`crate::retire`]).
-pub(crate) fn retire(resources: &[skate_vm::Resource]) {
+/// Forgets the settings of the `HttpClient` handles `ids` (see
+/// [`crate::end_run`]).
+pub(crate) fn forget(ids: &[u64]) {
     clients()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .retain(|id, _| !resources.iter().any(|r| r.id == *id));
+        .retain(|id, _| !ids.contains(id));
+}
+
+/// Forgets these `HttpClient` handles' settings (see [`crate::retire`]).
+pub(crate) fn retire(resources: &[skate_vm::Resource]) {
+    let ids: Vec<u64> = resources
+        .iter()
+        .filter(|r| r.kind == "HttpClient")
+        .map(|r| r.id)
+        .collect();
+    forget(&ids);
+}
+
+/// The `HttpClient` handles configured for the destination `settings`.
+/// Their connections are pooled by the agent, out of sight (see
+/// [`crate::kept`]).
+pub(crate) fn kept_for(settings: &str) -> crate::Kept {
+    let handles = clients()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .values()
+        .filter(|client| client.destination == settings)
+        .count();
+    crate::Kept { handles, idle: 0 }
 }
 
 thread_local! {
@@ -212,6 +236,7 @@ fn configure(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .insert(id, Arc::new(client));
+    crate::configured("HttpClient", id);
     Ok(Value::Resource(Rc::new(Resource {
         id,
         kind: "HttpClient".to_string(),

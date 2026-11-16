@@ -278,13 +278,28 @@ fn give_back(mut pg: Pg) {
 pub(crate) fn retire(resources: &[skate_vm::Resource]) {
     let closed: Vec<Pg> = {
         let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
-        let (closed, kept) = std::mem::take(&mut *pool)
-            .into_iter()
-            .partition(|pg| resources.iter().any(|r| r.settings == pg.url));
+        let (closed, kept) = std::mem::take(&mut *pool).into_iter().partition(|pg| {
+            resources
+                .iter()
+                .any(|r| r.kind == "Database" && r.settings == pg.url)
+        });
         *pool = kept;
         closed
     };
     drop(closed);
+}
+
+/// The idle connections pooled for the Postgres URL `settings`. No
+/// handle's settings are kept: the handle holds its URL (see
+/// [`crate::kept`]).
+pub(crate) fn kept_for(settings: &str) -> crate::Kept {
+    let idle = POOL
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .filter(|pg| pg.url == settings)
+        .count();
+    crate::Kept { handles: 0, idle }
 }
 
 pub(crate) fn disconnect(id: u64) {

@@ -311,6 +311,86 @@ it('finds the sleep gone', () => {{
     assert!(took < Duration::from_secs(5), "the tests took {took:?}");
 }
 
+/// A handler that configures its own `Database` in every request, with
+/// the URL a top-level handle has too: each request's handle is new, but
+/// the connection the last request gave back is the next one's, and the
+/// top level's, so the server sees one backend however many requests
+/// there were. A request's end closes nothing the top level's handle
+/// pools. `programs`' `handles.rs` has the other services.
+#[test]
+fn a_database_configured_in_every_run_reuses_one_connection() {
+    let Some(server) = server() else { return };
+    let dir = tempfile::tempdir().expect("a temporary project");
+    std::fs::create_dir(dir.path().join("src")).expect("src/");
+    std::fs::write(
+        dir.path().join("skate.toml"),
+        format!(
+            "[project]\nskate = '{}'\n{}",
+            skate_config::toolchain(),
+            grants(&server.tcp)
+        ),
+    )
+    .expect("skate.toml");
+    let source = format!(
+        r#"import @skate.sql [sql, Database];
+
+constant kept = Database.configure('{url}') ?? panic('kept');
+
+export constant backend = (): integer => {{
+    constant db = Database.configure('{url}') ?? panic('url');
+    return db.one(integer, sql`SELECT pg_backend_pid()::bigint`) ?? panic('pid');
+}};
+
+export constant keptBackend = (): integer =>
+    kept.one(integer, sql`SELECT pg_backend_pid()::bigint`) ?? panic('kept pid');
+"#,
+        url = server.tcp
+    );
+    std::fs::write(dir.path().join("src/index.sk8"), source).expect("the source");
+    let project =
+        skate_semantics::Project::from_config(&dir.path().join("skate.toml")).expect("the project");
+    skate_std::set_destinations(
+        skate_program::development_destinations(&project).expect("its destinations"),
+        true,
+    );
+    let limits = skate_vm::Limits {
+        max_frames: 10_000,
+        max_native_depth: 64,
+        time: Some(Duration::from_secs(30)),
+        memory: None,
+    };
+    let loaded = skate_program::load_with(
+        &project,
+        skate_std::natives(),
+        limits,
+        &Default::default(),
+        skate_program::Tests::LeaveOut,
+    )
+    .unwrap_or_else(|error| panic!("the project loads: {error}"));
+    let call = |name: &str| {
+        let function = loaded.entry_function(name).expect("the function");
+        let value = loaded.run(limits).call(function, Vec::new());
+        value
+            .unwrap_or_else(|trap| panic!("`{name}` stopped: {trap}"))
+            .as_int()
+    };
+    let first = call("backend");
+    let backends: std::collections::HashSet<i64> = (1..100).map(|_| call("backend")).collect();
+    assert_eq!(
+        backends,
+        [first].into(),
+        "every request used the first's connection"
+    );
+    assert_eq!(call("keptBackend"), first);
+    assert_eq!(
+        skate_std::kept(&server.tcp),
+        skate_std::Kept {
+            handles: 0,
+            idle: 1
+        }
+    );
+}
+
 /// A supervised server for one test, stopped when it's dropped.
 struct Stops(Child);
 

@@ -984,6 +984,62 @@ fn seventeen_runs_at_once_leave_sixteen_connections_idle() {
     assert_eq!(connections(server, 7), 16);
 }
 
+/// A handler that configures its own `Redis` in every request, rather
+/// than at the top level: each request's handle is new, but its
+/// settings are the last one's, so the connection the last request gave
+/// back is the next one's, and the server sees one connection however
+/// many requests there were. Nothing is kept for the handles once their
+/// runs have ended, while the top level's handle keeps its settings and
+/// its own connection. `programs`' `handles.rs` has the other services.
+#[test]
+fn a_redis_configured_in_every_run_reuses_one_connection_and_leaves_nothing() {
+    let Some(server) = server() else { return };
+    let host = &server.host;
+    let source = format!(
+        r#"import @skate.redis [redis, Redis];
+
+constant kept = Redis.configure('redis://{host}/15') ?? panic('kept');
+
+export constant id = (): integer => {{
+    constant cache = Redis.configure('redis://{host}/14') ?? panic('configure');
+    return cache.call(integer, redis`CLIENT ID`) ?? panic('id');
+}};
+
+export constant keptId = (): integer => kept.call(integer, redis`CLIENT ID`) ?? panic('kept id');
+"#
+    );
+    let program = Program::new(
+        &source,
+        &format!("[network]\ndestinations = ['redis://{host}']\n"),
+    );
+    let first = program.integer("id");
+    let ids: std::collections::HashSet<i64> = (1..100).map(|_| program.integer("id")).collect();
+    assert_eq!(
+        ids,
+        [first].into(),
+        "every request used the first's connection"
+    );
+    assert_eq!(connections(server, 14), 1);
+    assert_eq!(
+        skate_std::kept(&format!("redis://{host}/14")),
+        skate_std::Kept {
+            handles: 0,
+            idle: 1
+        }
+    );
+    let kept = program.integer("keptId");
+    assert_ne!(kept, first);
+    assert_eq!(program.integer("keptId"), kept);
+    assert_eq!(connections(server, 15), 1);
+    assert_eq!(
+        skate_std::kept(&format!("redis://{host}/15")),
+        skate_std::Kept {
+            handles: 1,
+            idle: 1
+        }
+    );
+}
+
 /// A socket on this machine connects, through `[files] write`, with its
 /// database from `?db=`; a link to it from a folder the grant covers is
 /// refused, since it leads out of the grant.

@@ -408,19 +408,24 @@ pub fn load_compiled(
     let mut loading = Vm::loading(&code, &natives, limits);
     loading.set_directory(directory.clone());
     loading.set_parameters(&parameters);
-    let computed = loading.compute_globals();
-    // The load is a run: the locks and connections its top level took
-    // go back now, as a request's do when it ends, rather than staying
-    // with the thread that loaded it.
-    skate_std::end_run(&mut loading);
-    let values = computed.map_err(LoadError::Trap)?;
-    let globals = FrozenGlobals::new(
+    let globals = loading.compute_globals().and_then(|values| {
         values
             .iter()
             .map(FrozenValue::freeze)
             .collect::<Result<_, _>>()
-            .map_err(LoadError::Trap)?,
-    );
+            .map(FrozenGlobals::new)
+    });
+    // The handles the constants hold are the program's, kept until a
+    // server retires them; any other the top level configured is gone
+    // with the load.
+    if let Ok(globals) = &globals {
+        skate_std::keep(&globals.resources());
+    }
+    // The load is a run: the locks and connections its top level took
+    // go back now, as a request's do when it ends, rather than staying
+    // with the thread that loaded it.
+    skate_std::end_run(&mut loading);
+    let globals = globals.map_err(LoadError::Trap)?;
     Ok(Loaded {
         program,
         files,

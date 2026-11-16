@@ -53,8 +53,9 @@ static NEXT: AtomicU64 = AtomicU64::new(1);
 static POOL: Mutex<Vec<(String, Connection)>> = Mutex::new(Vec::new());
 
 /// Each file database's path as the program wrote it, by resource: what
-/// the gate checks again against the disk when a connection is opened.
-static WRITTEN: Mutex<Vec<(u64, String)>> = Mutex::new(Vec::new());
+/// the gate checks again against the disk when a connection is opened,
+/// and the resource's settings, for [`kept`].
+static WRITTEN: Mutex<Vec<(u64, String, String)>> = Mutex::new(Vec::new());
 
 thread_local! {
     /// The current request's (or test's) connections, by resource.
@@ -112,21 +113,28 @@ fn give_back(
     }
 }
 
+/// Forgets the paths the `Database` handles `ids` were written with
+/// (see [`crate::end_run`]). Their files' pooled connections stay, for
+/// the next handle configured with the same path.
+pub(crate) fn forget(ids: &[u64]) {
+    WRITTEN
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|(id, _, _)| !ids.contains(id));
+}
+
 /// Closes the idle pooled connections to the SQLite files these handles
 /// name, for reading or for writing, and forgets the paths they were
 /// written with (see [`crate::retire`]).
 pub(crate) fn retire(resources: &[Resource]) {
-    let ids: Vec<u64> = resources.iter().map(|r| r.id).collect();
-    let paths: Vec<&str> = resources
+    let databases: Vec<&Resource> = resources.iter().filter(|r| r.kind == "Database").collect();
+    let ids: Vec<u64> = databases.iter().map(|r| r.id).collect();
+    let paths: Vec<&str> = databases
         .iter()
-        .filter(|r| r.kind == "Database")
         .filter_map(|r| r.settings.strip_prefix("sqlite:"))
         .filter(|path| *path != ":memory:")
         .collect();
-    WRITTEN
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .retain(|(id, _)| !ids.contains(id));
+    forget(&ids);
     let closed: Vec<(String, Connection)> = {
         let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
         let (closed, kept) = std::mem::take(&mut *pool)
@@ -140,6 +148,25 @@ pub(crate) fn retire(resources: &[Resource]) {
     };
     // Closed outside the lock: closing checkpoints a WAL file.
     drop(closed);
+}
+
+/// The file database handles configured with `settings`, and the idle
+/// connections pooled for its path (see [`crate::kept`]).
+pub(crate) fn kept_for(settings: &str) -> crate::Kept {
+    let handles = WRITTEN
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .filter(|(_, _, kept)| kept == settings)
+        .count();
+    let idle = settings.strip_prefix("sqlite:").map_or(0, |path| {
+        POOL.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .filter(|(key, _)| key.get(2..) == Some(path))
+            .count()
+    });
+    crate::Kept { handles, idle }
 }
 
 /// Where a database is: the path after `sqlite:`, or `:memory:`.
@@ -242,14 +269,17 @@ fn configure(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             return Ok(Value::failure(error, Vec::new()));
         }
     };
-    WRITTEN
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .push((id, written.to_string()));
+    let settings = format!("sqlite:{}", path.display());
+    WRITTEN.lock().unwrap_or_else(|e| e.into_inner()).push((
+        id,
+        written.to_string(),
+        settings.clone(),
+    ));
+    crate::configured("Database", id);
     Ok(Value::Resource(Rc::new(Resource {
         id,
         kind: "Database".to_string(),
-        settings: format!("sqlite:{}", path.display()),
+        settings,
         ty: None,
     })))
 }
@@ -310,8 +340,8 @@ fn checkout(resource: &Resource) -> Result<Open, String> {
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .iter()
-        .find(|(id, _)| *id == resource.id)
-        .map(|(_, written)| written.clone())
+        .find(|(id, _, _)| *id == resource.id)
+        .map(|(_, written, _)| written.clone())
         .ok_or("the database was configured without its path")?;
     // Checked against the grants on every checkout, which needs no disk:
     // the pool is keyed by the path as listed and what it may be opened
@@ -1264,14 +1294,16 @@ mod tests {
     /// one but without its check: the checkout must refuse on its own.
     fn database(written: &str) -> Resource {
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
-        WRITTEN
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .push((id, written.to_string()));
+        let settings = format!("sqlite:{written}");
+        WRITTEN.lock().unwrap_or_else(|e| e.into_inner()).push((
+            id,
+            written.to_string(),
+            settings.clone(),
+        ));
         Resource {
             id,
             kind: "Database".to_string(),
-            settings: format!("sqlite:{written}"),
+            settings,
             ty: None,
         }
     }
