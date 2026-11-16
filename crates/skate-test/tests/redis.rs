@@ -1,0 +1,904 @@
+//! `@skate.redis` against servers: `corpus/redis/client` on a real
+//! Redis, and what needs more than one program can see from inside a
+//! run: the pool across runs, a unix socket and its grant, TLS, the
+//! run's memory and time limits, and the replies no honest server sends,
+//! from a scripted listener.
+//!
+//! The real server is a throwaway, as `postgres.rs`'s is: `redis-server`
+//! on a free loopback port and a socket in a temporary directory, run by
+//! a shell that stops it and removes the directory when this process
+//! ends, however it ends. `SKATE_TEST_REDIS_BIN` names the directory
+//! holding `redis-server` (otherwise `PATH`); `SKATE_TEST_REDIS_URL`
+//! uses a server you already run instead (`redis://host:port`, TCP
+//! only, with `DEBUG` enabled for local connections and no password on
+//! the default user). With neither, the tests that need a server are
+//! skipped *loudly*, and `SKATE_TEST_REDIS=required` makes that a
+//! failure. The scripted listener's tests always run.
+//!
+//! The command template's own cases are in `corpus/features/
+//! redis_commands`, and the call's shape at every stage in
+//! `corpus/features/redis_call`.
+
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Barrier, Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+use skate_resp::{Decoder, Frame, Progress};
+use skate_vm::{Limits, Trap, TrapKind, Value};
+
+struct Server {
+    /// `127.0.0.1:6379`.
+    host: String,
+    /// The throwaway server's socket; `None` for one you run.
+    socket: Option<PathBuf>,
+    _supervisor: Option<Mutex<Child>>,
+}
+
+/// Straight to the terminal: the test harness captures `eprintln!`, and
+/// a skip nobody sees is how a client goes untested for months.
+fn shout(text: &str) {
+    let _ = std::io::stderr().write_all(text.as_bytes());
+}
+
+fn bin_dir() -> Option<PathBuf> {
+    let has = |dir: &Path| dir.join("redis-server").is_file();
+    if let Some(dir) = std::env::var_os("SKATE_TEST_REDIS_BIN").map(PathBuf::from) {
+        return has(&dir).then_some(dir);
+    }
+    std::env::split_paths(&std::env::var_os("PATH")?).find(|dir| has(dir))
+}
+
+fn server() -> Option<&'static Server> {
+    static SERVER: OnceLock<Option<Server>> = OnceLock::new();
+    SERVER.get_or_init(start).as_ref()
+}
+
+fn start() -> Option<Server> {
+    if let Ok(url) = std::env::var("SKATE_TEST_REDIS_URL") {
+        let rest = url.split_once("://").map_or(url.as_str(), |(_, rest)| rest);
+        let host = rest
+            .split(['/', '?'])
+            .next()
+            .unwrap_or_default()
+            .to_string();
+        return Some(Server {
+            host,
+            socket: None,
+            _supervisor: None,
+        });
+    }
+    let Some(bin) = bin_dir() else {
+        let required = std::env::var("SKATE_TEST_REDIS").is_ok_and(|v| v == "required");
+        let banner = "\n\n==============================================================\n  \
+             REDIS TESTS SKIPPED: no `redis-server` found.\n  \
+             Looked in $SKATE_TEST_REDIS_BIN and $PATH,\n  \
+             or set $SKATE_TEST_REDIS_URL to a server you run.\n  \
+             The Redis client is NOT being tested against a server by this run.\n\
+             ==============================================================\n\n";
+        assert!(!required, "SKATE_TEST_REDIS=required:{banner}");
+        shout(banner);
+        return None;
+    };
+    let dir = std::env::temp_dir().join(format!("skate-redis-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a temporary directory");
+    let port = free_port();
+    let socket = dir.join("redis.sock").display().to_string();
+    let supervisor = supervised(
+        &bin,
+        &dir,
+        &[
+            "--port",
+            &port.to_string(),
+            "--bind",
+            "127.0.0.1",
+            "--unixsocket",
+            &socket,
+            "--unixsocketperm",
+            "700",
+            "--enable-debug-command",
+            "local",
+        ],
+    );
+    wait_for(&dir.join("log"), "Redis");
+    shout(&format!(
+        "redis tests: a throwaway server on 127.0.0.1:{port}, in {}\n",
+        dir.display()
+    ));
+    Some(Server {
+        host: format!("127.0.0.1:{port}"),
+        socket: Some(dir.join("redis.sock")),
+        _supervisor: Some(Mutex::new(supervisor)),
+    })
+}
+
+/// `redis-server` from `bin` with `arguments`, keeping nothing on disk
+/// but its log in `dir`, run by a shell whose stdin is this process's
+/// pipe: when this process ends, or the `Child` is dropped, `read`
+/// returns, and the server is stopped and `dir` removed.
+fn supervised(bin: &Path, dir: &Path, arguments: &[&str]) -> Child {
+    let script = r#"
+bin="$1"; dir="$2"; shift 2
+"$bin/redis-server" "$@" --save "" --appendonly no --dir "$dir" --logfile "$dir/log" &
+redis=$!
+trap '' INT TERM HUP
+read _ || true
+kill "$redis" 2>/dev/null
+wait "$redis" 2>/dev/null
+rm -rf "$dir"
+"#;
+    Command::new("/bin/sh")
+        .arg("-c")
+        .arg(script)
+        .arg("sh")
+        .arg(bin)
+        .arg(dir)
+        .args(arguments)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("the supervising shell starts")
+}
+
+/// A supervised server for one test, stopped when it's dropped.
+struct Stops(Child);
+
+impl Drop for Stops {
+    fn drop(&mut self) {
+        drop(self.0.stdin.take());
+        let _ = self.0.wait();
+    }
+}
+
+fn free_port() -> u16 {
+    TcpListener::bind("127.0.0.1:0")
+        .and_then(|listener| listener.local_addr())
+        .expect("a free port")
+        .port()
+}
+
+/// Waits for the server logging to `log` to accept connections.
+fn wait_for(log: &Path, what: &str) {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while !std::fs::read_to_string(log)
+        .is_ok_and(|text| text.contains("Ready to accept connections"))
+    {
+        assert!(
+            Instant::now() < deadline,
+            "{what} didn't start:\n{}",
+            std::fs::read_to_string(log).unwrap_or_default()
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// A copy of `from` in `to`, folders and all.
+fn copy(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).expect("a folder");
+    for entry in std::fs::read_dir(from).expect("the project") {
+        let entry = entry.expect("an entry");
+        let target = to.join(entry.file_name());
+        if entry.file_type().expect("its type").is_dir() {
+            copy(&entry.path(), &target);
+        } else {
+            std::fs::copy(entry.path(), target).expect("a copy");
+        }
+    }
+}
+
+/// `skate test` on `corpus/redis/client`, with `REDIS_HOST` naming
+/// `host`, from a copy whose `skate.toml` lists it.
+fn client(host: &str) -> (String, i32) {
+    let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/redis/client");
+    let dir = tempfile::tempdir().expect("a copy of the project");
+    copy(&from, dir.path());
+    let config = dir.path().join("skate.toml");
+    let mut text = std::fs::read_to_string(&config).expect("skate.toml");
+    text.push_str(&format!("\n[network]\ndestinations = ['redis://{host}']\n"));
+    std::fs::write(&config, text).expect("skate.toml");
+    let output = Command::new(env!("CARGO_BIN_EXE_skate-test"))
+        .arg(&config)
+        .env_remove("CI")
+        .env("REDIS_HOST", host)
+        .output()
+        .expect("skate-test runs");
+    (
+        String::from_utf8(output.stdout).expect("UTF-8"),
+        output.status.code().unwrap_or(-1),
+    )
+}
+
+#[test]
+fn the_client_project_passes_on_a_real_server() {
+    let Some(server) = server() else { return };
+    // Without this, a project that ignored `REDIS_HOST` would pass by
+    // reaching some other server.
+    let (nowhere, code) = client("127.0.0.1:1");
+    assert_ne!(code, 0, "a server that isn't there:\n{nowhere}");
+    assert!(
+        nowhere.contains("nothing is listening at 127.0.0.1:1"),
+        "{nowhere}"
+    );
+    let (report, code) = client(&server.host);
+    assert_eq!(code, 0, "{report}");
+    assert!(report.contains(" 0 failed"), "{report}");
+}
+
+/// A run's limits for these programs: generous, but bounded.
+const LIMITS: Limits = Limits {
+    max_frames: 10_000,
+    max_native_depth: 64,
+    time: Some(Duration::from_secs(30)),
+    memory: None,
+};
+
+/// A project in a temporary folder: `src/index.sk8` holding `source`
+/// and `skate.toml` with `config` after its `[project]` table, loaded
+/// with what its `skate.toml` grants set for this thread.
+struct Program {
+    _dir: tempfile::TempDir,
+    project: skate_semantics::Project,
+    loaded: skate_program::Loaded,
+}
+
+impl Program {
+    fn new(source: &str, config: &str) -> Program {
+        let dir = tempfile::tempdir().expect("a temporary project");
+        std::fs::create_dir(dir.path().join("src")).expect("src/");
+        std::fs::write(
+            dir.path().join("skate.toml"),
+            format!("[project]\nskate = '0.2'\n{config}"),
+        )
+        .expect("skate.toml");
+        std::fs::write(dir.path().join("src/index.sk8"), source).expect("the source");
+        let project = skate_semantics::Project::from_config(&dir.path().join("skate.toml"))
+            .expect("the project");
+        grant(&project);
+        let loaded = skate_program::load_with(
+            &project,
+            skate_std::natives(),
+            LIMITS,
+            &Default::default(),
+            skate_program::Tests::LeaveOut,
+        )
+        .unwrap_or_else(|error| panic!("the program loads: {error}\n{source}"));
+        Program {
+            _dir: dir,
+            project,
+            loaded,
+        }
+    }
+
+    /// The function `name` called in a run of its own, under `limits`.
+    fn run(&self, name: &str, limits: Limits) -> Result<Value, Trap> {
+        let function = self.loaded.entry_function(name).expect("the function");
+        self.loaded.run(limits).call(function, Vec::new())
+    }
+
+    /// The text `name` gives, in a run of its own.
+    fn text(&self, name: &str) -> String {
+        match self.run(name, LIMITS) {
+            Ok(value) => value.as_str().to_string(),
+            Err(trap) => panic!("`{name}` stopped: {trap}"),
+        }
+    }
+
+    fn integer(&self, name: &str) -> i64 {
+        match self.run(name, LIMITS) {
+            Ok(value) => value.as_int(),
+            Err(trap) => panic!("`{name}` stopped: {trap}"),
+        }
+    }
+}
+
+/// What `project`'s `skate.toml` lets it reach, for this thread.
+fn grant(project: &skate_semantics::Project) {
+    skate_std::set_destinations(
+        skate_program::development_destinations(project).expect("its destinations"),
+        true,
+    );
+    skate_std::set_files(
+        skate_program::development_files(project).expect("its files"),
+        true,
+    );
+}
+
+/// A program with one server, `cache` at `url` (with `options` after
+/// it in `configure`), and functions that each run one command: `get`
+/// and `count` say what `GET k` gave as text and as an integer, or how
+/// it failed; `ping` and `id` must succeed; `block` waits on a list
+/// nothing pushes to.
+fn client_program(url: &str, options: &str, config: &str) -> Program {
+    let source = format!(
+        r#"import @skate.errors [ConnectError, DecodeError];
+import @skate.redis [redis, CommandError, Redis, RedisError];
+import @skate.timestamp [Duration];
+
+constant cache = Redis.configure('{url}'{options}) ?? panic('configure');
+
+constant said = (result: Result<string, RedisError | DecodeError>): string =>
+    result.catch((error) =>
+        ok(
+            match (error) {{
+                e: ConnectError => `connect: {{e.message}}`,
+                e: CommandError => `{{e.code ?? 'null'}}: {{e.message}}`,
+                e: DecodeError => `decode: {{e.message}}`,
+            }},
+        ));
+
+constant text = (): Result<string, RedisError | DecodeError> => {{
+    constant reply = try cache.call(string, redis`GET k`);
+    return ok(reply);
+}};
+
+constant number = (): Result<string, RedisError | DecodeError> => {{
+    constant reply = try cache.call(integer, redis`GET k`);
+    return ok(`{{reply}}`);
+}};
+
+constant popped = (): Result<string, RedisError | DecodeError> => {{
+    try cache.call(string[] | null, redis`BLPOP skate-test:never 0`);
+    return ok('popped');
+}};
+
+export constant get = (): string => said(text());
+export constant count = (): string => said(number());
+export constant block = (): string => said(popped());
+export constant ping = (): string => cache.call(string, redis`PING`) ?? panic('ping');
+export constant id = (): integer => cache.call(integer, redis`CLIENT ID`) ?? panic('id');
+export constant length = (): integer => (cache.call(bytes, redis`GET k`) ?? panic('get')).length;
+export constant info = (): string => cache.call(string, redis`CLIENT INFO`) ?? panic('info');
+"#
+    );
+    Program::new(&source, config)
+}
+
+/// What a scripted listener answers a command with.
+#[derive(Clone)]
+enum Answer {
+    Send(Vec<u8>),
+    /// One byte at a time, with this long between them.
+    Drip(Vec<u8>, Duration),
+    /// These bytes, and then the connection closed.
+    CutOff(Vec<u8>),
+    /// Nothing, ever.
+    Silence,
+}
+
+/// `HELLO 3`'s answer from Redis 8, cut to what the client reads.
+const HELLO: &[u8] =
+    b"%3\r\n$6\r\nserver\r\n$5\r\nredis\r\n$5\r\nproto\r\n:3\r\n$4\r\nmode\r\n$10\r\nstandalone\r\n";
+
+/// A loopback listener speaking just enough Redis: it answers `HELLO`
+/// with `hello`, `CLIENT` and `PING` as Redis does, and every other
+/// command with `answer`; `accepted` counts its connections.
+struct Scripted {
+    port: u16,
+    accepted: Arc<AtomicUsize>,
+}
+
+fn scripted(hello: &[u8], answer: Answer) -> Scripted {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("a loopback port");
+    let port = listener.local_addr().expect("its address").port();
+    let accepted = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&accepted);
+    let hello = hello.to_vec();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(stream) = stream else { return };
+            counted.fetch_add(1, Ordering::SeqCst);
+            let (hello, answer) = (hello.clone(), answer.clone());
+            std::thread::spawn(move || serve(stream, &hello, &answer));
+        }
+    });
+    Scripted { port, accepted }
+}
+
+fn serve(mut stream: TcpStream, hello: &[u8], answer: &Answer) {
+    let mut decoder = Decoder::new(1 << 20);
+    let mut pending: Vec<u8> = Vec::new();
+    let mut chunk = [0; 4096];
+    loop {
+        let command = loop {
+            if !pending.is_empty() {
+                let input = std::mem::take(&mut pending);
+                match decoder.decode::<()>(&input, |_| Ok(())) {
+                    Ok(Progress::Frame { frame, consumed }) => {
+                        pending = input[consumed..].to_vec();
+                        break frame;
+                    }
+                    Ok(Progress::NeedMore) => {}
+                    Err(_) => return,
+                }
+            }
+            match stream.read(&mut chunk) {
+                Ok(0) | Err(_) => return,
+                Ok(n) => pending.extend_from_slice(&chunk[..n]),
+            }
+        };
+        let Frame::Array(words) = command else { return };
+        let Some(Frame::Bulk(name)) = words.first() else {
+            return;
+        };
+        let reply = match name.to_ascii_uppercase().as_slice() {
+            b"HELLO" => Answer::Send(hello.to_vec()),
+            b"CLIENT" | b"SELECT" => Answer::Send(b"+OK\r\n".to_vec()),
+            b"PING" => Answer::Send(b"+PONG\r\n".to_vec()),
+            _ => answer.clone(),
+        };
+        match reply {
+            Answer::Send(bytes) => {
+                if stream.write_all(&bytes).is_err() {
+                    return;
+                }
+            }
+            Answer::Drip(bytes, every) => {
+                for byte in bytes {
+                    if stream.write_all(&[byte]).is_err() {
+                        return;
+                    }
+                    std::thread::sleep(every);
+                }
+            }
+            Answer::CutOff(bytes) => {
+                let _ = stream.write_all(&bytes);
+                return;
+            }
+            Answer::Silence => {}
+        }
+    }
+}
+
+/// A program on a scripted listener answering `GET` with `answer`.
+fn hostile(answer: Answer, options: &str) -> (Scripted, Program) {
+    let listener = scripted(HELLO, answer);
+    let host = format!("127.0.0.1:{}", listener.port);
+    let program = client_program(
+        &format!("redis://{host}"),
+        options,
+        &format!("[network]\ndestinations = ['redis://{host}']\n"),
+    );
+    (listener, program)
+}
+
+/// Each reply no honest server sends ends the call with the error it
+/// should, and the connection isn't used again: the next command gets
+/// a new one.
+#[test]
+fn a_reply_announcing_two_billion_bytes_is_refused_before_any_is_read() {
+    for announced in [&b"$2000000000\r\n"[..], b"*2147483647\r\n"] {
+        let (listener, program) = hostile(Answer::Send(announced.to_vec()), "");
+        let started = Instant::now();
+        assert_eq!(
+            program.text("get"),
+            "null: `GET k` failed: the reply is longer than `maxReplyBytes`, 8388608 bytes, so the command ran"
+        );
+        assert!(started.elapsed() < Duration::from_secs(1));
+        assert_eq!(program.text("ping"), "PONG");
+        assert_eq!(listener.accepted.load(Ordering::SeqCst), 2);
+    }
+}
+
+#[test]
+fn a_reply_nested_past_the_limit_is_refused() {
+    let mut nested = b"*1\r\n".repeat(65);
+    nested.extend_from_slice(b":1\r\n");
+    let (listener, program) = hostile(Answer::Send(nested), "");
+    // The 65th array starts 64 headers of four bytes in.
+    assert_eq!(
+        program.text("count"),
+        "null: `GET k` failed: the reply isn't RESP3 that Skate can read: the reply nests more than 64 arrays, maps or sets inside each other (byte 256), so the command may have run"
+    );
+    assert_eq!(program.text("ping"), "PONG");
+    assert_eq!(listener.accepted.load(Ordering::SeqCst), 2);
+}
+
+#[test]
+fn a_reply_cut_off_is_a_failed_call() {
+    let (listener, program) = hostile(Answer::CutOff(b"$10\r\nabc".to_vec()), "");
+    assert_eq!(
+        program.text("get"),
+        "null: `GET k` failed: the server closed the connection partway through its reply, so the command ran"
+    );
+    assert_eq!(program.text("ping"), "PONG");
+    assert_eq!(listener.accepted.load(Ordering::SeqCst), 2);
+}
+
+/// Each byte arrives well within the timeout, so a timeout that only
+/// bounded each read would wait for all twenty-seven: the call's
+/// deadline is for the whole reply.
+#[test]
+fn a_reply_dripping_past_the_timeout_ends_at_the_timeout() {
+    let dripped = Answer::Drip(
+        b"$20\r\n01234567890123456789\r\n".to_vec(),
+        Duration::from_millis(100),
+    );
+    let (listener, program) = hostile(dripped, ", timeout = Duration.fromMilliseconds(500)");
+    let started = Instant::now();
+    assert_eq!(
+        program.text("get"),
+        "null: `GET k` failed: there was no reply within the `timeout` of 500ms, so the command may have run"
+    );
+    let took = started.elapsed();
+    assert!(
+        took >= Duration::from_millis(500) && took < Duration::from_millis(1500),
+        "{took:?}"
+    );
+    assert_eq!(program.text("ping"), "PONG");
+    assert_eq!(listener.accepted.load(Ordering::SeqCst), 2);
+}
+
+#[test]
+fn a_push_before_a_reply_is_skipped() {
+    let mut pushed = b">2\r\n$10\r\ninvalidate\r\n*1\r\n$1\r\nk\r\n".to_vec();
+    pushed.extend_from_slice(b":42\r\n");
+    let (listener, program) = hostile(Answer::Send(pushed), "");
+    assert_eq!(program.text("count"), "42");
+    assert_eq!(program.text("ping"), "PONG");
+    // Nothing broke, so the second run had the first one's connection.
+    assert_eq!(listener.accepted.load(Ordering::SeqCst), 1);
+}
+
+/// A server that can't be used says which way, and is tried afresh by
+/// the next command.
+#[test]
+fn a_refused_handshake_says_why() {
+    let map = |mode: &str| {
+        format!(
+            "%2\r\n$5\r\nproto\r\n:3\r\n$4\r\nmode\r\n${}\r\n{mode}\r\n",
+            mode.len()
+        )
+        .into_bytes()
+    };
+    for (hello, says) in [
+        (
+            b"-ERR unknown command 'HELLO', with args beginning with: '3' 'SETNAME' 'skate' \r\n"
+                .to_vec(),
+            "the server doesn't know `HELLO`, so it's older than Redis 6: Skate speaks RESP3, which needs Redis 6 or later",
+        ),
+        (
+            b"-NOPROTO unsupported protocol version\r\n".to_vec(),
+            "the server doesn't offer RESP3 (it answered `HELLO 3` with `NOPROTO`): Skate speaks only RESP3, which needs Redis 6 or later",
+        ),
+        (
+            b"-NOAUTH HELLO must be called with the client already authenticated\r\n".to_vec(),
+            "the server needs a password (`NOAUTH`): give it as `Redis.configure`'s `password`",
+        ),
+        (
+            map("cluster"),
+            "this is a Redis Cluster node, which Skate can't use yet: a command for a key another node holds would fail. Point the URL at a server that isn't part of a cluster",
+        ),
+        (
+            map("sentinel"),
+            "this is a Redis Sentinel, which watches servers rather than holding data: point the URL at the primary server it names",
+        ),
+        (
+            b"+OK\r\n".to_vec(),
+            "the server's answer to `HELLO` isn't the map a Redis server sends: check that it's a Redis server listening there",
+        ),
+    ] {
+        let listener = scripted(&hello, Answer::Send(b"$1\r\nv\r\n".to_vec()));
+        let host = format!("127.0.0.1:{}", listener.port);
+        let program = client_program(
+            &format!("redis://{host}"),
+            "",
+            &format!("[network]\ndestinations = ['redis://{host}']\n"),
+        );
+        let expected = format!("connect: couldn't connect to redis://{host}: {says}");
+        assert_eq!(program.text("get"), expected);
+        assert_eq!(program.text("get"), expected);
+        assert_eq!(listener.accepted.load(Ordering::SeqCst), 2);
+    }
+    // And one that answers as Redis does is used, as a control.
+    let listener = scripted(&map("standalone"), Answer::Send(b"$1\r\nv\r\n".to_vec()));
+    let host = format!("127.0.0.1:{}", listener.port);
+    let program = client_program(
+        &format!("redis://{host}"),
+        "",
+        &format!("[network]\ndestinations = ['redis://{host}']\n"),
+    );
+    assert_eq!(program.text("get"), "v");
+}
+
+/// The run's deadline comes before the `timeout`, and wins: the run
+/// stops with its own timeout, promptly.
+#[test]
+fn the_runs_deadline_cuts_a_call_short() {
+    let (_listener, program) = hostile(Answer::Silence, "");
+    let limits = Limits {
+        time: Some(Duration::from_millis(300)),
+        ..LIMITS
+    };
+    let started = Instant::now();
+    let Err(trap) = program.run("get", limits) else {
+        panic!("a call with no reply finished");
+    };
+    assert_eq!(trap.kind, TrapKind::Timeout, "{}", trap.message);
+    assert_eq!(
+        trap.message,
+        "the request ran out of time during a Redis command"
+    );
+    assert!(started.elapsed() < Duration::from_secs(2));
+}
+
+/// A reply larger than the run may hold is refused as it arrives: the
+/// decoder asks the run before each allocation. The same reply under a
+/// larger limit is read whole.
+#[test]
+fn a_reply_past_the_memory_limit_is_refused() {
+    let mut big = b"$4000000\r\n".to_vec();
+    big.resize(big.len() + 4_000_000, b'a');
+    big.extend_from_slice(b"\r\n");
+    let (_listener, program) = hostile(Answer::Send(big), "");
+    let tight = Limits {
+        memory: Some(1_000_000),
+        ..LIMITS
+    };
+    let Err(trap) = program.run("length", tight) else {
+        panic!("a reply four times the limit was read");
+    };
+    assert_eq!(trap.kind, TrapKind::MemoryLimit, "{}", trap.message);
+    let roomy = Limits {
+        memory: Some(64_000_000),
+        ..LIMITS
+    };
+    match program.run("length", roomy) {
+        Ok(value) => assert_eq!(value.as_int(), 4_000_000),
+        Err(trap) => panic!("{trap}"),
+    }
+}
+
+/// The program `client_program` makes for the real server, at `path`
+/// after its address.
+fn on_server(server: &Server, path: &str, options: &str) -> Program {
+    let host = &server.host;
+    client_program(
+        &format!("redis://{host}{path}"),
+        options,
+        &format!("[network]\ndestinations = ['redis://{host}']\n"),
+    )
+}
+
+/// A connection goes back to the pool when its run ends and is the next
+/// run's; one that timed out is closed, and never handed out again.
+#[test]
+fn a_connection_is_reused_by_the_next_run_and_a_timed_out_one_is_not() {
+    let Some(server) = server() else { return };
+    let program = on_server(server, "/6", ", timeout = Duration.fromMilliseconds(300)");
+    let first = program.integer("id");
+    assert_eq!(program.integer("id"), first);
+    let function = program.loaded.entry_function("block").expect("block");
+    let id = program.loaded.entry_function("id").expect("id");
+    {
+        let mut run = program.loaded.run(LIMITS);
+        assert_eq!(run.call(id, Vec::new()).expect("id").as_int(), first);
+        let blocked = run.call(function, Vec::new()).expect("block");
+        assert_eq!(
+            blocked.as_str(),
+            "null: `BLPOP skate-test:never 0` failed: there was no reply within the `timeout` of 300ms, so the command may have run"
+        );
+        let after = run.call(id, Vec::new()).expect("id").as_int();
+        assert_ne!(after, first);
+    }
+    let next = program.integer("id");
+    assert_ne!(next, first);
+    assert_eq!(program.integer("id"), next);
+}
+
+/// The server's own list of connections for database `database` that
+/// Skate opened (each names itself `skate`), from a connection of the
+/// test's own.
+fn connections(server: &Server, database: u32) -> usize {
+    let mut stream = TcpStream::connect(&server.host).expect("the server");
+    stream
+        .write_all(b"*2\r\n$6\r\nCLIENT\r\n$4\r\nLIST\r\n")
+        .expect("CLIENT LIST");
+    let mut decoder = Decoder::new(16 << 20);
+    let mut chunk = [0; 16384];
+    loop {
+        let n = stream.read(&mut chunk).expect("its reply");
+        assert_ne!(n, 0, "the server closed the connection");
+        match decoder.decode::<()>(&chunk[..n], |_| Ok(())).expect("RESP") {
+            Progress::NeedMore => {}
+            Progress::Frame {
+                frame: Frame::Bulk(list),
+                ..
+            } => {
+                let list = String::from_utf8(list).expect("text");
+                let wanted = format!(" db={database} ");
+                return list
+                    .lines()
+                    .filter(|line| line.contains(" name=skate ") && line.contains(&wanted))
+                    .count();
+            }
+            Progress::Frame { frame, .. } => panic!("not a list: {frame:?}"),
+        }
+    }
+}
+
+/// Seventeen runs at once each hold a connection; when they end, sixteen
+/// wait in the pool and the seventeenth is closed.
+#[test]
+fn seventeen_runs_at_once_leave_sixteen_connections_idle() {
+    let Some(server) = server() else { return };
+    let program = on_server(server, "/7", "");
+    let together = Barrier::new(18);
+    let id = program.loaded.entry_function("id").expect("id");
+    let ids = std::thread::scope(|scope| {
+        let runs: Vec<_> = (0..17)
+            .map(|_| {
+                scope.spawn(|| {
+                    grant(&program.project);
+                    let mut run = program.loaded.run(LIMITS);
+                    let mine = run.call(id, Vec::new()).expect("id").as_int();
+                    // Every run holds its connection here at once...
+                    together.wait();
+                    // ...until the count below has been taken.
+                    together.wait();
+                    mine
+                })
+            })
+            .collect();
+        together.wait();
+        assert_eq!(connections(server, 7), 17);
+        together.wait();
+        runs.into_iter()
+            .map(|run| run.join().expect("a run"))
+            .collect::<std::collections::HashSet<_>>()
+    });
+    assert_eq!(ids.len(), 17, "each run had a connection of its own");
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while connections(server, 7) != 16 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(connections(server, 7), 16);
+}
+
+/// A socket on this machine connects, through `[files] write`, with its
+/// database from `?db=`; a link to it from a folder the grant covers is
+/// refused, since it leads out of the grant.
+#[test]
+fn a_unix_socket_connects_and_a_link_out_of_its_grant_is_refused() {
+    let Some(server) = server() else { return };
+    let Some(socket) = &server.socket else {
+        shout("redis tests: no socket for a server you run; the socket test is skipped\n");
+        return;
+    };
+    let socket = socket.display().to_string();
+    let program = client_program(
+        &format!("unix://{socket}?db=2"),
+        "",
+        &format!("[files]\nwrite = ['{socket}']\n"),
+    );
+    assert_eq!(program.text("ping"), "PONG");
+    assert!(program.text("info").contains(" db=2 "));
+    let granted = tempfile::tempdir().expect("a folder");
+    let link = granted.path().join("redis.sock");
+    std::os::unix::fs::symlink(&socket, &link).expect("a link");
+    let link = link.display().to_string();
+    let program = client_program(
+        &format!("unix://{link}"),
+        "",
+        &format!("[files]\nwrite = ['{}/']\n", granted.path().display()),
+    );
+    let refused = program.text("get");
+    assert!(
+        refused.starts_with(&format!("connect: couldn't connect to unix://{link}: ")),
+        "{refused}"
+    );
+    assert!(
+        refused.contains("but a symbolic link leads out of it"),
+        "{refused}"
+    );
+}
+
+/// `der` as PEM, for `redis-server` and `rootCertificate` to read.
+fn pem(label: &str, der: &[u8]) -> String {
+    const DIGITS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut text = String::new();
+    for chunk in der.chunks(3) {
+        let bits = chunk.iter().enumerate().fold(0u32, |bits, (at, byte)| {
+            bits | u32::from(*byte) << (16 - 8 * at)
+        });
+        for at in 0..4 {
+            if at <= chunk.len() {
+                text.push(DIGITS[(bits >> (18 - 6 * at) & 63) as usize] as char);
+            } else {
+                text.push('=');
+            }
+        }
+    }
+    let lines: Vec<&str> = text
+        .as_bytes()
+        .chunks(64)
+        .map(|line| std::str::from_utf8(line).expect("base64"))
+        .collect();
+    format!(
+        "-----BEGIN {label}-----\n{}\n-----END {label}-----\n",
+        lines.join("\n")
+    )
+}
+
+/// `rediss://` to a local server whose certificate a throwaway
+/// authority signed: verified against that authority when
+/// `rootCertificate` names it, and refused without it, since the
+/// system's roots don't know it. (The rest of TLS's cases, such as a
+/// certificate for another name, are `rediss://`'s own tests.)
+#[test]
+fn rediss_is_verified_against_the_root_certificate() {
+    let Some(server) = server() else { return };
+    if server.socket.is_none() {
+        shout("redis tests: no `redis-server` of the tests' own; the TLS test is skipped\n");
+        return;
+    }
+    let Some(bin) = bin_dir() else { return };
+    let certs = tempfile::tempdir().expect("a folder for the certificates");
+    let key = rcgen::KeyPair::generate().expect("a key");
+    let mut params = rcgen::CertificateParams::new(Vec::<String>::new()).expect("parameters");
+    params.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
+    params
+        .distinguished_name
+        .push(rcgen::DnType::CommonName, "Skate test authority");
+    let authority = rcgen::CertifiedIssuer::self_signed(params, key).expect("an authority");
+    let server_key = rcgen::KeyPair::generate().expect("a key");
+    let certified = rcgen::CertificateParams::new(vec!["localhost".to_string()])
+        .expect("parameters")
+        .signed_by(&server_key, &authority)
+        .expect("a certificate");
+    let write = |name: &str, text: String| {
+        let path = certs.path().join(name);
+        std::fs::write(&path, text).expect("a certificate file");
+        path.display().to_string()
+    };
+    let ca = write("ca.pem", pem("CERTIFICATE", authority.der()));
+    let cert = write("server.pem", pem("CERTIFICATE", certified.der()));
+    let private = write(
+        "server.key",
+        pem("PRIVATE KEY", &server_key.serialize_der()),
+    );
+    let dir = tempfile::tempdir().expect("a folder for the server");
+    let port = free_port().to_string();
+    let _server = Stops(supervised(
+        &bin,
+        dir.path(),
+        &[
+            "--port",
+            "0",
+            "--bind",
+            "127.0.0.1",
+            "--tls-port",
+            &port,
+            "--tls-cert-file",
+            &cert,
+            "--tls-key-file",
+            &private,
+            "--tls-ca-cert-file",
+            &ca,
+            "--tls-auth-clients",
+            "no",
+        ],
+    ));
+    wait_for(&dir.path().join("log"), "Redis with TLS");
+    let url = format!("rediss://localhost:{port}");
+    let destinations = format!("[network]\ndestinations = ['{url}']\n");
+    let trusted = client_program(
+        &url,
+        &format!(", rootCertificate = '{ca}'"),
+        &format!("{destinations}[files]\nread = ['{ca}']\n"),
+    );
+    assert_eq!(trusted.text("ping"), "PONG");
+    let unknown = client_program(&url, "", &destinations);
+    let refused = unknown.text("get");
+    assert!(
+        refused.starts_with(&format!(
+            "connect: couldn't connect to {url}: the TLS handshake failed: "
+        )),
+        "{refused}"
+    );
+    assert!(refused.contains("certificate"), "{refused}");
+}

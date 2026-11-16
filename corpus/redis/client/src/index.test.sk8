@@ -1,0 +1,445 @@
+import @skate.redis [redis, CommandError, Redis, RedisCommand, RedisError];
+import @skate.errors [ConnectError, DecodeError];
+import @skate.test [describe, it, assert, assertEqual, logged];
+import @skate.timestamp [Duration];
+import index [host, server];
+
+type Failure = RedisError | DecodeError;
+
+// What a failure says: its kind, Redis's code for a `CommandError`, and
+// its message.
+constant said = (result: Result<string, Failure>): string =>
+    result.catch((error) =>
+        ok(
+            match (error) {
+                e: ConnectError => `connect: {e.message}`,
+                e: CommandError => `{e.code ?? 'null'}: {e.message}`,
+                e: DecodeError => `decode: {e.message}`,
+            },
+        ));
+
+constant cache = server();
+
+// Runs a command whose reply doesn't matter here: one that answers
+// `OK`, and one that answers with a count.
+constant run = (command: RedisCommand): void => {
+    cache.call(Done, command) ?? panic(`{command}`);
+};
+
+constant change = (command: RedisCommand): void => {
+    cache.call(integer, command) ?? panic(`{command}`);
+};
+
+type Profile = { name: string, visits: integer, note: string | null };
+type Scored = { member: string, score: float };
+type Tags = Set<string>;
+type Numbers = Set<integer>;
+type Fields = Map<string, string>;
+type Flags = Map<integer, boolean>;
+type Done = 'OK';
+type Token = Secret<string>;
+type SecretNumber = Secret<integer>;
+
+// Each reads a reply as one type, for a test that wants its failure.
+constant asText = (command: RedisCommand): Result<string, Failure> => {
+    constant text = try cache.call(string, command);
+    return ok(text);
+};
+
+constant asInteger = (command: RedisCommand): Result<string, Failure> => {
+    constant n = try cache.call(integer, command);
+    return ok(`{n}`);
+};
+
+constant asByte = (command: RedisCommand): Result<string, Failure> => {
+    constant n = try cache.call(u8, command);
+    return ok(`{n}`);
+};
+
+constant asBoolean = (command: RedisCommand): Result<string, Failure> => {
+    constant b = try cache.call(boolean, command);
+    return ok(`{b}`);
+};
+
+constant asDecimal = (command: RedisCommand): Result<string, Failure> => {
+    constant d = try cache.call(decimal, command);
+    return ok(`{d}`);
+};
+
+constant asProfile = (command: RedisCommand): Result<string, Failure> => {
+    constant profile = try cache.call(Profile, command);
+    return ok(profile.name);
+};
+
+constant asScored = (command: RedisCommand): Result<string, Failure> => {
+    constant scored = try cache.call(Scored, command);
+    return ok(scored.member);
+};
+
+constant asDone = (command: RedisCommand): Result<string, Failure> => {
+    constant done = try cache.call(Done, command);
+    return ok(done);
+};
+
+constant asSecretNumber = (command: RedisCommand): Result<string, Failure> => {
+    try cache.call(SecretNumber, command);
+    return ok('read');
+};
+
+constant connected = (handle: Redis): Result<string, Failure> => {
+    try handle.connect();
+    return ok('connected');
+};
+
+constant whoAmI = (handle: Redis): Result<string, Failure> => {
+    constant name = try handle.call(string, redis`ACL WHOAMI`);
+    return ok(name);
+};
+
+constant id = (handle: Redis): integer => handle.call(integer, redis`CLIENT ID`) ?? panic('id');
+
+describe('binary safety', () => {
+    constant body = bytes.fromHex('00ff7f800a0d20') ?? panic('hex');
+    it('reads bytes back as they were sent', () => {
+        constant echoed = cache.call(bytes, redis`ECHO {body}`) ?? panic('echo');
+        assertEqual(echoed, body);
+        assertEqual(echoed.length, 7);
+    });
+    it('refuses bytes that aren\'t text as a string, naming the byte', () => {
+        assertEqual(
+            said(asText(redis`ECHO {body}`)),
+            'decode: the value should be `string`, but it\'s 7 bytes that aren\'t UTF-8 text (byte 1 is 0xff): declare `bytes` to read them as they are',
+        );
+    });
+    it('keeps a key with a space and a line break as one key', () => {
+        constant key = 'client:a key\nwith a line';
+        change(redis`DEL {key} client:a`);
+        run(redis`SET {key} v`);
+        assertEqual(cache.call(integer, redis`EXISTS {key}`) ?? panic('exists'), 1);
+        // Split at its space, it would have been `client:a`.
+        assertEqual(cache.call(integer, redis`EXISTS client:a`) ?? panic('exists'), 0);
+    });
+});
+
+describe('integers', () => {
+    it('reads an integer, and a bulk string holding one', () => {
+        change(redis`DEL client:counter`);
+        assertEqual(cache.call(integer, redis`INCRBY client:counter 42`) ?? panic('incr'), 42);
+        assertEqual(cache.call(integer, redis`GET client:counter`) ?? panic('get'), 42);
+    });
+    it('refuses text that isn\'t a whole number', () => {
+        run(redis`SET client:text 42a`);
+        assertEqual(
+            said(asInteger(redis`GET client:text`)),
+            'decode: the value should be `integer`, but it\'s the text "42a"',
+        );
+        run(redis`SET client:text 4.2`);
+        assertEqual(
+            said(asInteger(redis`GET client:text`)),
+            'decode: the value should be `integer`, but it\'s the text "4.2"',
+        );
+    });
+    it('refuses a number its type can\'t hold, rather than wrapping it', () => {
+        run(redis`SET client:byte 255`);
+        assertEqual(said(asByte(redis`GET client:byte`)), '255');
+        run(redis`SET client:byte 256`);
+        assertEqual(
+            said(asByte(redis`GET client:byte`)),
+            'decode: the value should be `u8`, but it\'s the text "256"',
+        );
+        assertEqual(
+            said(asInteger(redis`DEBUG PROTOCOL bignum`)),
+            'decode: the value should be `integer`, but it\'s the big number 1234567999999999999999999999999999999',
+        );
+    });
+});
+
+describe('booleans', () => {
+    it('reads 1 and 0, and a boolean', () => {
+        change(redis`DEL client:seen`);
+        change(redis`SADD client:seen ann`);
+        assertEqual(cache.call(boolean, redis`SISMEMBER client:seen ann`) ?? panic('in'), true);
+        assertEqual(cache.call(boolean, redis`SISMEMBER client:seen bo`) ?? panic('out'), false);
+        assertEqual(cache.call(boolean, redis`DEBUG PROTOCOL true`) ?? panic('true'), true);
+        assertEqual(cache.call(boolean, redis`DEBUG PROTOCOL false`) ?? panic('false'), false);
+    });
+    it('refuses any other integer', () => {
+        change(redis`DEL client:two`);
+        assertEqual(
+            said(asBoolean(redis`SADD client:two a b`)),
+            'decode: the value should be `boolean`, but it\'s the integer 2',
+        );
+    });
+});
+
+describe('floats and decimals', () => {
+    it('reads a double, and a bulk string holding a number', () => {
+        change(redis`DEL client:board client:float`);
+        change(redis`ZADD client:board 1.5 m`);
+        assertEqual(cache.call(float, redis`ZSCORE client:board m`) ?? panic('score'), 1.5);
+        assertEqual(cache.call(float, redis`INCRBYFLOAT client:float 1.25`) ?? panic('incr'), 1.25);
+        assertEqual(cache.call(float, redis`DEBUG PROTOCOL double`) ?? panic('double'), 3.141);
+    });
+    it('keeps a decimal\'s places', () => {
+        run(redis`SET client:price 1.50`);
+        assertEqual(said(asDecimal(redis`GET client:price`)), '1.50');
+        assertEqual(said(asDecimal(redis`ZSCORE client:board m`)), '1.5');
+        change(redis`ZADD client:board inf top`);
+        assertEqual(
+            said(asDecimal(redis`ZSCORE client:board top`)),
+            'decode: the value should be `decimal`, but it\'s the double inf',
+        );
+    });
+});
+
+describe('null', () => {
+    it('reads a missing key as null and an empty value as empty', () => {
+        constant empty = '';
+        run(redis`SET client:empty {empty}`);
+        change(redis`DEL client:missing`);
+        assertEqual(cache.call(string | null, redis`GET client:empty`) ?? panic('empty'), '');
+        assertEqual(cache.call(string | null, redis`GET client:missing`) ?? panic('missing'), null);
+        assertEqual(cache.call(string | null, redis`DEBUG PROTOCOL null`) ?? panic('null'), null);
+    });
+});
+
+describe('records', () => {
+    it('reads a map by name, extra entries ignored and a nullable field absent', () => {
+        change(redis`DEL client:ann`);
+        change(redis`HSET client:ann name Ann visits 3 colour green`);
+        assertEqual(
+            cache.call(Profile, redis`HGETALL client:ann`) ?? panic('profile'),
+            Profile({ name: 'Ann', visits: 3, note: null }),
+        );
+        change(redis`HSET client:ann note hi`);
+        assertEqual(
+            cache.call(Profile, redis`HGETALL client:ann`) ?? panic('profile'),
+            Profile({ name: 'Ann', visits: 3, note: 'hi' }),
+        );
+    });
+    it('names a field that\'s missing', () => {
+        change(redis`DEL client:bo client:nobody`);
+        change(redis`HSET client:bo name Bo`);
+        assertEqual(
+            said(asProfile(redis`HGETALL client:bo`)),
+            'decode: `/visits` should be `integer`, but it\'s missing',
+        );
+        // A hash that isn't there is an empty map, not `null`.
+        assertEqual(
+            said(asProfile(redis`HGETALL client:nobody`)),
+            'decode: `/name` should be `string`, but it\'s missing; `/visits` should be `integer`, but it\'s missing',
+        );
+    });
+    it('reads an array by position', () => {
+        change(redis`DEL client:pairs`);
+        change(redis`ZADD client:pairs 2.5 n 1.5 m`);
+        assertEqual(
+            cache.call(Scored[], redis`ZRANGE client:pairs 0 -1 WITHSCORES`) ?? panic('pairs'),
+            [Scored({ member: 'm', score: 1.5 }), Scored({ member: 'n', score: 2.5 })],
+        );
+    });
+    it('refuses an array of another length', () => {
+        change(redis`DEL client:three`);
+        change(redis`RPUSH client:three a b c`);
+        assertEqual(
+            said(asScored(redis`LRANGE client:three 0 -1`)),
+            'decode: the value should be `Scored`, but it\'s an array of 3 items: a record is read from an array by position, one item per field, and `Scored` has 2 fields',
+        );
+    });
+});
+
+describe('arrays, sets and maps', () => {
+    it('reads a set and an array as a set, whatever their order', () => {
+        change(redis`DEL client:tags client:list`);
+        change(redis`SADD client:tags c a b`);
+        change(redis`RPUSH client:list c a b`);
+        constant tags = cache.call(Tags, redis`SMEMBERS client:tags`) ?? panic('tags');
+        assertEqual(tags, Set(['a', 'b', 'c']));
+        assert(tags != Set(['a', 'b', 'd']));
+        assertEqual(
+            cache.call(Tags, redis`LRANGE client:list 0 -1`) ?? panic('list'),
+            Set(['b', 'c', 'a']),
+        );
+        // As an array, the order the list holds.
+        assertEqual(
+            cache.call(string[], redis`LRANGE client:list 0 -1`) ?? panic('list'),
+            ['c', 'a', 'b'],
+        );
+        assertEqual(cache.call(Numbers, redis`DEBUG PROTOCOL set`) ?? panic('set'), Set([2, 0, 1]));
+    });
+    it('reads a map, its keys as the type says', () => {
+        change(redis`DEL client:settings`);
+        change(redis`HSET client:settings theme dark lang en`);
+        constant fields = cache.call(Fields, redis`HGETALL client:settings`) ?? panic('fields');
+        assertEqual(fields, Map({ lang: 'en', theme: 'dark' }));
+        constant flags = cache.call(Flags, redis`DEBUG PROTOCOL map`) ?? panic('map');
+        assertEqual(flags.length, 3);
+        assertEqual([flags[0], flags[1], flags[2]], [false, true, false]);
+    });
+});
+
+describe('other replies', () => {
+    it('reads a verbatim string without its format', () => {
+        assertEqual(
+            cache.call(string, redis`DEBUG PROTOCOL verbatim`) ?? panic('verbatim'),
+            'This is a verbatim\nstring',
+        );
+    });
+    it('reads past an attribute to the reply', () => {
+        assertEqual(
+            cache.call(string, redis`DEBUG PROTOCOL attrib`) ?? panic('attrib'),
+            'Some real reply following the attribute',
+        );
+    });
+    it('skips a push the server sends before the next reply', () => {
+        // The push follows this command's reply, so it arrives ahead of
+        // the next one's.
+        assertEqual(
+            cache.call(string, redis`DEBUG PROTOCOL push`) ?? panic('push'),
+            'Some real reply following the push reply',
+        );
+        assertEqual(cache.call(string, redis`PING`) ?? panic('ping'), 'PONG');
+    });
+    it('reads a status as a literal type, and refuses other text', () => {
+        assertEqual(cache.call(Done, redis`SET client:done v`) ?? panic('set'), 'OK');
+        assertEqual(
+            said(asDone(redis`GET client:done`)),
+            'decode: the value should be `\'OK\'`, but it\'s the text "v"',
+        );
+    });
+    it('reads a secret, and never shows what didn\'t fit', () => {
+        run(redis`SET client:token sk_live_4f1c`);
+        constant token = cache.call(Token, redis`GET client:token`) ?? panic('token');
+        assertEqual(token.reveal(), 'sk_live_4f1c');
+        constant refused = said(asSecretNumber(redis`GET client:token`));
+        assertEqual(
+            refused,
+            'decode: the value should be `Secret<integer>`, but it\'s something else (not shown, since it\'s a secret)',
+        );
+    });
+});
+
+describe('errors', () => {
+    it('gives Redis\'s code, and the command without its values', () => {
+        constant value = 'a value to keep out of the message';
+        run(redis`SET client:string v`);
+        constant pushed = said(asInteger(redis`LPUSH client:string {value}`));
+        assertEqual(
+            pushed,
+            'WRONGTYPE: `LPUSH client:string ?` failed: WRONGTYPE Operation against a key holding the wrong kind of value',
+        );
+    });
+    it('gives `ERR` for an unknown command, without the arguments Redis repeats', () => {
+        constant key = 'client:hidden-key';
+        assertEqual(
+            said(asInteger(redis`NOSUCHCOMMAND {key}`)),
+            'ERR: `NOSUCHCOMMAND ?` failed: ERR unknown command \'NOSUCHCOMMAND\'',
+        );
+    });
+    it('fails the call for an error inside an array', () => {
+        constant script = 'return {1, redis.error_reply("WRONGTYPE nope"), 2}';
+        assertEqual(
+            said(asInteger(redis`EVAL {script} 0`)),
+            'WRONGTYPE: `EVAL ? 0` failed: WRONGTYPE nope',
+        );
+    });
+});
+
+describe('the handshake', () => {
+    it('connects, named for Skate', () => {
+        assertEqual(said(connected(cache)), 'connected');
+        assertEqual(cache.call(string, redis`CLIENT GETNAME`) ?? panic('name'), 'skate');
+        // `CLIENT SETINFO` told the server which library this is.
+        constant info = cache.call(string, redis`CLIENT INFO`) ?? panic('info');
+        assert(info.contains(' lib-name=skate lib-ver=0.'));
+    });
+    it('sends a user named without a password, which a `nopass` user accepts', () => {
+        run(redis`ACL SETUSER client-open reset on nopass ~* +@all`);
+        assertEqual(said(whoAmI(server(user = 'client-open'))), 'client-open');
+    });
+    it('refuses a database the server doesn\'t have', () => {
+        assertEqual(
+            said(connected(server(path = '/99'))),
+            `connect: couldn't connect to redis://{host()}/99: the server has no database 99 (it said \`ERR DB index is out of range\`): use a database number below its \`databases\` setting, 16 unless it's changed`,
+        );
+    });
+    it('authenticates as the URL\'s user, and refuses a wrong password', () => {
+        run(redis`ACL SETUSER client-user reset on >right ~* +@all`);
+        constant wrong = server(user = 'client-user', password = Secret.of('wrong'));
+        assertEqual(
+            said(connected(wrong)),
+            `connect: couldn't connect to redis://client-user@{host()}: the server refused the password for the user \`client-user\` (\`WRONGPASS\`): check \`password\`, and the user name before the host in the URL (\`default\` when there's none)`,
+        );
+        constant right = server(user = 'client-user', password = Secret.of('right'));
+        assertEqual(said(whoAmI(right)), 'client-user');
+        assertEqual(said(whoAmI(cache)), 'default');
+    });
+    it('selects the URL\'s database', () => {
+        constant third = server(path = '/3');
+        change(redis`DEL client:where`);
+        assertEqual(third.call(Done, redis`SET client:where three`) ?? panic('set'), 'OK');
+        assertEqual(third.call(integer, redis`EXISTS client:where`) ?? panic('3'), 1);
+        assertEqual(cache.call(integer, redis`EXISTS client:where`) ?? panic('0'), 0);
+        assertEqual(third.call(integer, redis`DEL client:where`) ?? panic('del'), 1);
+    });
+});
+
+describe('limits', () => {
+    // `$100`, CR LF, the hundred bytes, CR LF: 108 bytes.
+    constant hundred = ''.padStart(100, 'a');
+    it('reads a reply of exactly `maxReplyBytes`', () => {
+        run(redis`SET client:hundred {hundred}`);
+        constant exact = server(maxReplyBytes = 108);
+        assertEqual(exact.call(string, redis`GET client:hundred`) ?? panic('get'), hundred);
+    });
+    it('refuses a reply one byte longer, and connects again for the next', () => {
+        constant short = server(maxReplyBytes = 107);
+        constant first = id(short);
+        constant got = (handle: Redis): Result<string, Failure> => {
+            constant text = try handle.call(string, redis`GET client:hundred`);
+            return ok(text);
+        };
+        assertEqual(
+            said(got(short)),
+            'null: `GET client:hundred` failed: the reply is longer than `maxReplyBytes`, 107 bytes, so the command ran',
+        );
+        assert(id(short) != first);
+    });
+    it('ends a blocking command at `timeout`, and never reuses its connection', () => {
+        constant quick = server(timeout = Duration.fromMilliseconds(200));
+        constant first = id(quick);
+        assertEqual(id(quick), first);
+        constant blocked = (handle: Redis): Result<string, Failure> => {
+            try handle.call(string[] | null, redis`BLPOP client:never 0`);
+            return ok('popped');
+        };
+        assertEqual(
+            said(blocked(quick)),
+            'null: `BLPOP client:never 0` failed: there was no reply within the `timeout` of 200ms, so the command may have run',
+        );
+        constant second = id(quick);
+        assert(second != first);
+        assertEqual(id(quick), second);
+    });
+});
+
+describe('logging', () => {
+    it('logs the command\'s name, the server and the time, never a key or a value', () => {
+        constant key = 'client:logged-key';
+        constant value = 'logged-value';
+        run(redis`SET {key} {value}`);
+        said(asInteger(redis`LPUSH {key} {value}`));
+        constant entries = logged();
+        assertEqual(entries.length, 2);
+        assertEqual(entries[0]?.level, 'debug');
+        constant done = entries[0]?.message ?? '';
+        assert(done.startsWith(`SET redis://{host()} `));
+        assert(done.endsWith('ms'));
+        assertEqual(entries[1]?.level, 'warning');
+        constant refused = entries[1]?.message ?? '';
+        assert(refused.startsWith(`LPUSH redis://{host()} WRONGTYPE `));
+        for (constant entry in entries) {
+            assert(entry.message.contains('logged') == false);
+        }
+    });
+});

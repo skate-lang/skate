@@ -1,0 +1,36 @@
+// `@skate.redis` against a real server: every kind of reply read into
+// the type a call names, with the nearest wrong reply beside each,
+// errors, the handshake and the limits. Outside `corpus/test`, which
+// `skate test` runs with no server; `skate-test`'s `tests/redis.rs`
+// runs this one against a throwaway `redis-server`, with `REDIS_HOST`
+// its address and `skate.toml` given the line that lets it connect.
+// The command template itself is `corpus/features/redis_commands`, and
+// the call's shape at every stage `corpus/features/redis_call`.
+import @skate.process [Environment];
+import @skate.redis [Redis];
+import @skate.timestamp [Duration];
+
+type Settings = { REDIS_HOST: string };
+
+// The server's address, `127.0.0.1:6379`.
+export constant host = (): string =>
+    (Environment.decode(Settings, Environment.all()) ?? panic('REDIS_HOST')).REDIS_HOST;
+
+// The server, with `path` after its address (a database, `/3`) and the
+// user `user`, if one is given.
+export constant server = (
+    path: string = '',
+    user: string = '',
+    password: Secret<string> | null = null,
+    timeout: Duration = Duration.fromSeconds(5),
+    maxReplyBytes: integer = 8_388_608,
+): Redis => {
+    constant named = (user == '') ? '' : `{user}@`;
+    return Redis.configure(
+        `redis://{named}{host()}{path}`,
+        password = password,
+        timeout = timeout,
+        maxReplyBytes = maxReplyBytes,
+    ) ??
+        panic('configure');
+};
