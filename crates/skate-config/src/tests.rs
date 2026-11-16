@@ -174,10 +174,16 @@ fn a_newer_skate_before_one_refuses_another_minor_and_the_fix_moves_it() {
         "{shown}"
     );
     assert!(shown.contains("Before 1.0, each minor version"), "{shown}");
-    let (codes, fixed) = read_as(text, "0.2");
+    // Spelt through `running`: a release moves every `skate = '…'`
+    // naming the version it leaves, and these name 0.2 on purpose.
+    let running = "0.2";
+    let (codes, fixed) = read_as(text, running);
     assert_eq!(codes, ["E0717"]);
-    assert_eq!(fixed, "[project]\nskate = '0.2'\nsource = 'src'\n");
-    assert_eq!(read_as(&fixed, "0.2").0, Vec::<String>::new());
+    assert_eq!(
+        fixed,
+        format!("[project]\nskate = '{running}'\nsource = 'src'\n")
+    );
+    assert_eq!(read_as(&fixed, running).0, Vec::<String>::new());
     // From 1.0 a newer minor runs, and a newer major is refused.
     assert_eq!(
         read_as("[project]\nskate = '1.4'\n", "1.6").0,
@@ -192,6 +198,8 @@ fn a_newer_skate_before_one_refuses_another_minor_and_the_fix_moves_it() {
 /// about it, not only that the version moved: `[files]` turned strict.
 #[test]
 fn moving_a_project_from_0_1_says_it_needs_a_files_section() {
+    // Spelt through `running`, as above.
+    let running = "0.2";
     let text = "[project]\nskate = '0.1'\n";
     let mut files = Files::new();
     let file = files.add(FILE_NAME, text);
@@ -227,13 +235,16 @@ fn moving_a_project_from_0_1_says_it_needs_a_files_section() {
                 false,
             ),
             (
-                "move the project to Skate 0.2: `skate = '0.2'`; `skate check` then reports any code that has to change",
+                format!("move the project to Skate {running}: `skate = '{running}'`; `skate check` then reports any code that has to change").as_str(),
                 true,
             ),
         ]
     );
     // The `[files]` advice is advice: only the version moves.
-    assert_eq!(read_as(text, "0.2").1, "[project]\nskate = '0.2'\n");
+    assert_eq!(
+        read_as(text, running).1,
+        format!("[project]\nskate = '{running}'\n")
+    );
     // Only the changes a move passes: 0.2's are behind a 0.2 project.
     assert_eq!(
         changes(
