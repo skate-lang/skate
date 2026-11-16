@@ -1,0 +1,261 @@
+#!/bin/sh
+# Releases the version main carries, then starts the next one.
+#
+#   tools/release.sh             releases X.Y.0 from main, here
+#   tools/release.sh --dry-run   does the same in a temporary worktree
+#                                of HEAD and reports, leaving this one,
+#                                its branches and its tags untouched
+#
+# main always carries the next, unreleased version: the workspace's
+# `X.Y.0`, with a `## X.Y (unreleased)` entry at the top of
+# CHANGELOG.md. A release
+#
+#   1. dates that entry and commits it ("Release Skate X.Y.0"),
+#   2. tags that commit `vX.Y.0` (annotated),
+#   3. moves main to `X.(Y+1).0`: the workspace version and Cargo.lock,
+#      every `skate = 'X.Y'` and `Skate X.Y.0` in the tracked files (the
+#      examples, the corpus, the docs: what names the running version),
+#      and a new `## X.(Y+1) (unreleased)` entry; then runs the tests and
+#      commits ("Start Skate X.(Y+1)").
+#
+# It doesn't push: it prints the command that does.
+#
+# It refuses unless main is checked out, clean (untracked files aside)
+# and level with origin/main, the changelog's top entry is this
+# version's and says something, and the tag doesn't exist yet. A dry
+# run reports each refusal and carries on, so it can be tried from any
+# branch.
+#
+# Patch releases (X.Y.Z from a release branch) aren't built yet: this
+# refuses a workspace version whose patch isn't 0.
+set -eu
+
+# A hook, or a tool run from one, may have pointed git elsewhere.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+
+placeholder='Nothing yet.'
+
+dry_run=false
+case "${1-}" in
+    '') ;;
+    --dry-run) dry_run=true ;;
+    *)
+        echo "usage: tools/release.sh [--dry-run]" >&2
+        exit 2
+        ;;
+esac
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+say() { printf '%s\n' "$*"; }
+refusals=0
+refuse() {
+    if $dry_run; then
+        say "would refuse: $*"
+        refusals=$((refusals + 1))
+    else
+        printf 'release: %s\n' "$*" >&2
+        exit 1
+    fi
+}
+
+# The workspace version, `X.Y.Z`, from [workspace.package].
+workspace_version() {
+    awk '
+        /^\[/ { section = $0 }
+        section == "[workspace.package]" && /^version = "/ {
+            gsub(/^version = "|"$/, ""); print; exit
+        }
+    ' Cargo.toml
+}
+
+# The first `## ` heading of the changelog, and the lines under it up to
+# the next one.
+top_heading() { grep -m1 '^## ' CHANGELOG.md || true; }
+top_body() {
+    awk '/^## / { n++; next } n == 1' CHANGELOG.md
+}
+
+version=$(workspace_version)
+case "$version" in
+    *.*.*) ;;
+    *)
+        printf 'release: the workspace version `%s` is not MAJOR.MINOR.PATCH\n' "$version" >&2
+        exit 1
+        ;;
+esac
+major=${version%%.*}
+rest=${version#*.}
+minor=${rest%%.*}
+patch=${rest#*.}
+current="$major.$minor"
+next="$major.$((minor + 1))"
+tag="v$version"
+
+say "Releasing Skate $version (tag $tag), then starting Skate $next.0."
+
+# ---- the checks, against this checkout ----
+
+[ "$patch" = 0 ] ||
+    refuse "the workspace version is $version: this script releases X.Y.0 from main, and patch releases aren't supported yet"
+
+branch=$(git symbolic-ref --quiet --short HEAD || echo "a detached HEAD")
+[ "$branch" = main ] ||
+    refuse "on $branch: release from main"
+
+[ -z "$(git status --porcelain --untracked-files=no)" ] ||
+    refuse "the working tree has uncommitted changes: commit or set them aside first"
+
+if git fetch --quiet --tags origin; then
+    if git rev-parse --quiet --verify refs/remotes/origin/main >/dev/null; then
+        set -- $(git rev-list --left-right --count HEAD...origin/main)
+        [ "$1" = 0 ] ||
+            refuse "$1 commit(s) here aren't on origin/main: push them (the pre-push hook tests them) and run this again"
+        [ "$2" = 0 ] ||
+            refuse "origin/main has $2 commit(s) this doesn't: pull them first"
+    else
+        refuse "there's no origin/main to compare with"
+    fi
+else
+    refuse "couldn't fetch from origin to check this is up to date"
+fi
+
+heading=$(top_heading)
+[ "$heading" = "## $current (unreleased)" ] ||
+    refuse "CHANGELOG.md's top entry is \`${heading:-nothing}\`, not \`## $current (unreleased)\`"
+
+if ! top_body | grep -v '^[[:space:]]*$' | grep -qvxF "$placeholder"; then
+    refuse "CHANGELOG.md's entry for $current says nothing yet: write what $current changed first"
+fi
+
+! git rev-parse --quiet --verify "refs/tags/$tag" >/dev/null ||
+    refuse "the tag $tag already exists"
+
+# ---- the steps, run where `work` says ----
+
+# Dates the top entry and commits it.
+release_commit() {
+    today=$(date +%Y-%m-%d)
+    CURRENT="$current" TODAY="$today" perl -pi -e '
+        if (!$seen && /^## /) {
+            s/^## \Q$ENV{CURRENT}\E \(unreleased\)$/## $ENV{CURRENT} ($ENV{TODAY})/;
+            $seen = 1;
+        }
+    ' CHANGELOG.md
+    git add CHANGELOG.md
+    git commit --quiet $verify -m "Release Skate $version"
+    say "committed: Release Skate $version (CHANGELOG.md dated $today)"
+}
+
+# Moves the tree to the next minor version, leaving it uncommitted.
+bump() {
+    NEXT="$next.0" perl -pi -e '
+        $section = $1 if /^\[(.*)\]/;
+        s/^version = "[^"]*"$/version = "$ENV{NEXT}"/ if $section eq "workspace.package";
+    ' Cargo.toml
+    # Moves only the workspace's own packages in the lock, offline.
+    cargo update --quiet --offline --workspace
+
+    # `skate = 'X.Y'` names the running version in a skate.toml, and
+    # `Skate X.Y.0` in prose. CHANGELOG.md keeps its history, all but
+    # the example in its introduction.
+    # (A superset: perl makes the exact replacements.)
+    pattern="skate = ['\"]$major\\.$minor['\"]|Skate $major\\.$minor\\.0"
+    git grep -lzIE "$pattern" -- . ':!CHANGELOG.md' |
+        CURRENT="$current" NEXT="$next" xargs -0 perl -pi -e '
+            s/skate = ([\x27"])\Q$ENV{CURRENT}\E\1/skate = $1$ENV{NEXT}$1/g;
+            s/Skate \Q$ENV{CURRENT}\E\.0(?![0-9])/Skate $ENV{NEXT}.0/g;
+        '
+    CURRENT="$current" NEXT="$next" PLACEHOLDER="$placeholder" perl -pi -e '
+        if (!$seen && /^## /) {
+            print "## $ENV{NEXT} (unreleased)\n\n$ENV{PLACEHOLDER}\n\n";
+            $seen = 1;
+        }
+        s/skate = ([\x27"])\Q$ENV{CURRENT}\E\1/skate = $1$ENV{NEXT}$1/g if !$seen;
+    ' CHANGELOG.md
+}
+
+# The suite as the pre-push hook runs it, before anything is committed.
+test_bump() {
+    say "running cargo test --workspace --all-targets (log: $log)"
+    if cargo test --workspace --all-targets >"$log" 2>&1; then
+        say "tests passed at $next.0"
+    else
+        grep -E '^(test .* FAILED|failures:|---- |error)' "$log" | head -40 >&2 || true
+        say "tests failed at $next.0: see $log" >&2
+        return 1
+    fi
+}
+
+start_commit() {
+    git add --update
+    git commit --quiet $verify -m "Start Skate $next"
+    say "committed: Start Skate $next"
+}
+
+mkdir -p "$root/target"
+log="$root/target/release-test.log"
+
+if ! $dry_run; then
+    verify=
+    release_commit
+    git tag -a "$tag" -m "Skate $version"
+    say "tagged: $tag"
+    bump
+    if ! test_bump; then
+        cat >&2 <<EOF
+
+$tag is tagged, and the move to $next.0 is in the working tree,
+uncommitted. Fix what failed and commit it as "Start Skate $next", or
+undo the release with:
+    git tag -d $tag && git reset --hard HEAD~1
+EOF
+        exit 1
+    fi
+    start_commit
+    say ""
+    say "Done. Nothing is pushed yet; when you're ready:"
+    say "    git push origin main $tag"
+    exit 0
+fi
+
+# ---- the dry run: the same steps in a temporary worktree of HEAD ----
+
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/skate-release.XXXXXX")
+work="$scratch/skate"
+cleanup() {
+    git -C "$root" worktree remove --force "$work" 2>/dev/null || true
+    rm -rf "$scratch"
+}
+trap cleanup EXIT INT TERM
+
+say ""
+say "Dry run in a temporary worktree of HEAD ($(git rev-parse --short HEAD)); uncommitted changes aren't in it."
+git worktree add --quiet --detach "$work" HEAD
+cd "$work"
+# Its own build directory, cloned from the main checkout's where the
+# filesystem allows, so only the workspace's crates rebuild.
+[ -e target ] || .githooks/seed-target
+# The commits stay in the temporary worktree, detached, and the hooks'
+# fmt and clippy aren't what's being tried: the tests are.
+verify=--no-verify
+release_commit
+say "would tag: $tag (\"Skate $version\")"
+bump
+changed=$(git status --porcelain --untracked-files=no | wc -l | tr -d ' ')
+say "the move to $next.0 changes $changed tracked file(s):"
+git diff --stat | tail -n 1
+git diff --name-only | sed 's,/[^/]*$,/,' | sort | uniq -c | sort -rn | head -n 15
+tested=true
+test_bump || tested=false
+if $tested; then
+    start_commit
+fi
+say ""
+if [ "$refusals" -gt 0 ] || ! $tested; then
+    say "Dry run done: a real release would stop here ($refusals refusal(s) above$($tested || echo ', and the tests failed'))."
+    exit 1
+fi
+say "Dry run done: a real release would succeed, and print"
+say "    git push origin main $tag"

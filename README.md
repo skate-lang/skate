@@ -77,3 +77,32 @@ the tree-sitter grammar and the extensions' sources.
 There's no CI yet. Run `make hooks` once to enable the git hooks in
 `.githooks/`: `cargo fmt --check` and `cargo clippy` run before every
 commit, and `cargo test` before every push.
+
+## Releasing
+
+`main` always carries the next, unreleased version: the workspace's
+`version` in `Cargo.toml` is `X.Y.0`, and `CHANGELOG.md` opens with
+`## X.Y (unreleased)`, where each change that a project may need to act
+on is written down as it lands. `make release` then, from a clean `main`
+level with `origin/main`:
+
+1. dates that entry (`## X.Y (YYYY-MM-DD)`) and commits it as
+   "Release Skate X.Y.0";
+2. tags that commit `vX.Y.0`, annotated;
+3. moves `main` to `X.(Y+1).0`: the workspace version and `Cargo.lock`,
+   every `skate = 'X.Y'` (the examples, the corpus, the docs) and a new
+   `## X.(Y+1) (unreleased)` entry; runs the tests; and commits it as
+   "Start Skate X.(Y+1)".
+
+It refuses a changelog entry that says nothing, a tag that already
+exists, or a tree that isn't clean or up to date. It pushes nothing,
+and prints the command that does: `git push origin main vX.Y.0`.
+
+`make release DRY_RUN=1` does the same in a temporary worktree of the
+current commit, from any branch, and reports what it would refuse,
+which files the move changes and whether the tests pass, leaving the
+checkout, its branches and its tags as they were.
+
+The tests name the running version through `skate_config::toolchain()`,
+never as a literal, so a release needs no hand edits to them; a test
+about a particular version (the move from 0.1, say) names that one.

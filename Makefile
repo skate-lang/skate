@@ -8,6 +8,8 @@
 # `install` only copies what `make` built, so it never runs cargo as root.
 #   make uninstall [PREFIX=...]      removes exactly those programs
 #   make hooks                       runs fmt/clippy on commit, tests on push
+#   make release [DRY_RUN=1]         releases the version main carries
+#                                    (see tools/release.sh)
 #   make bless                       rewrites every snapshot, then read the diff
 #   make grammar                     checks the tree-sitter grammar and queries
 #   make retired                     refuses a cut name offered as a live one
@@ -27,7 +29,7 @@ BINDIR := $(patsubst ~%,$(HOME)%,$(PREFIX))/bin
 # Every crate with a src/main.rs is a program to install.
 PROGRAMS := $(patsubst crates/%/src/main.rs,%,$(wildcard crates/*/src/main.rs))
 
-.PHONY: build install uninstall test bless lint hooks grammar retired zed-dev bench bench-checker bench-vm fuzz
+.PHONY: build install uninstall test bless lint hooks release grammar retired zed-dev bench bench-checker bench-vm fuzz
 
 build:
 	cargo build --release
@@ -88,6 +90,13 @@ retired:
 hooks:
 	git config core.hooksPath .githooks
 	@echo "Git hooks enabled: fmt and clippy on commit, tests on push."
+
+# Dates the changelog's entry for the version main carries, tags it
+# `vX.Y.0`, and moves main to the next minor version, tested. It pushes
+# nothing: it prints the command. DRY_RUN=1 does it all in a temporary
+# worktree and reports, leaving this checkout untouched.
+release:
+	tools/release.sh $(if $(DRY_RUN),--dry-run)
 
 # The grammar is fetched from this checkout at its current commit, so
 # commit grammar changes before running this.
