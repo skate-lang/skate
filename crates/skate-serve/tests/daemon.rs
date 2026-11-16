@@ -57,9 +57,15 @@ impl Project {
     /// system's temporary directory, so nothing depends on where the
     /// tests run.
     fn serve(&self, args: &[&str]) -> Output {
+        self.serve_with(args, &[])
+    }
+
+    /// [`serve`](Project::serve) with environment variables set.
+    fn serve_with(&self, args: &[&str], env: &[(&str, &Path)]) -> Output {
         Command::new(env!("CARGO_BIN_EXE_skate-serve"))
             .args(args)
             .arg(self.path())
+            .envs(env.iter().copied())
             .current_dir(std::env::temp_dir())
             .output()
             .unwrap()
@@ -67,7 +73,12 @@ impl Project {
 
     /// `skate serve -d`, expecting it to start: the server's process id.
     fn start(&self) -> u32 {
-        let output = self.serve(&["-d"]);
+        self.start_with(&[])
+    }
+
+    /// [`start`](Project::start) with environment variables set.
+    fn start_with(&self, env: &[(&str, &Path)]) -> u32 {
+        let output = self.serve_with(&["-d"], env);
         let stderr = text(&output.stderr);
         assert_eq!(output.status.code(), Some(0), "{stderr}");
         let started = stderr
@@ -665,4 +676,172 @@ fn a_project_named_like_a_command_is_written_with_a_path() {
         "{}",
         text(&output.stderr)
     );
+}
+
+/// The rotated logs beside `app.log`, by name.
+fn rotated(project: &Project) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(project.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|name| name.starts_with("app.log."))
+        .collect();
+    names.sort();
+    names
+}
+
+fn gunzip(path: &Path) -> String {
+    let mut text = String::new();
+    flate2::read::GzDecoder::new(std::fs::File::open(path).unwrap())
+        .read_to_string(&mut text)
+        .unwrap();
+    text
+}
+
+/// `rotateLog` in a real server, on a clock the test sets through a
+/// file (the server's test-only `SKATE_SERVE_TEST_CLOCK`): a rotated log
+/// left by an earlier run is compressed as it starts; at each hour's
+/// boundary in UTC the entries before it end up compressed in a file
+/// named for the hour, and the entries after it in a new `logFile`; and
+/// only the newest `keepLogs` of its own files are kept. (decisions:
+/// *Daemon mode and server control*, log rotation; `docs/language.md`
+/// §12, *Rotating the log*.)
+#[test]
+fn the_server_rotates_its_log_at_each_boundary() {
+    let project = Project::new(
+        &format!(
+            "{DAEMON}rotateLog = '1h'\nkeepLogs = 2\n\n[profiles.production.log]\nrequests = true\n"
+        ),
+        INDEX,
+    );
+    let _cleanup = Cleanup::of(&project);
+    let clock = project.file("clock");
+    let set = |time: &str| std::fs::write(&clock, time).unwrap();
+    set("2026-11-16T09:30:00Z");
+    std::fs::write(project.file("app.log.2026-11-15"), "the fifteenth\n").unwrap();
+    std::fs::write(project.file("app.log.old.gz"), "not the server's\n").unwrap();
+    let pid = project.start_with(&[("SKATE_SERVE_TEST_CLOCK", &clock)]);
+    eventually("the leftover compressed", || {
+        project.file("app.log.2026-11-15.gz").exists()
+    });
+    assert_eq!(
+        gunzip(&project.file("app.log.2026-11-15.gz")),
+        "the fifteenth\n"
+    );
+    assert_eq!(project.get("/before"), (200, "\"/before\"".to_string()));
+    eventually("the request's entry", || {
+        project.log().contains("GET /before 200")
+    });
+
+    set("2026-11-16T10:00:00Z");
+    let nine = project.file("app.log.2026-11-16T09.gz");
+    eventually("the first rotation", || nine.exists());
+    assert_eq!(project.get("/after"), (200, "\"/after\"".to_string()));
+    eventually("the request's entry", || {
+        project.log().contains("GET /after 200")
+    });
+    let before = gunzip(&nine);
+    assert!(before.contains("GET /before 200"), "{before}");
+    // Readable as the log was, by its owner and group only.
+    use std::os::unix::fs::PermissionsExt;
+    let mode = std::fs::metadata(&nine).unwrap().permissions().mode();
+    assert_eq!(mode & 0o007, 0, "{mode:o}");
+    assert!(!before.contains("/after"), "{before}");
+    let after = project.log();
+    assert!(!after.contains("/before"), "{after}");
+    let messages: Vec<&str> = after.lines().map(|line| line.get(46..).unwrap()).collect();
+    assert_eq!(
+        messages[0],
+        format!(
+            "rotated the log file (rotateLog = '1h'): the entries before this one are in {}, compressed next to {}",
+            project.file("app.log.2026-11-16T09").display(),
+            nine.display()
+        )
+    );
+    assert!(messages[1].starts_with("GET /after 200 "), "{after}");
+    assert_eq!(
+        rotated(&project),
+        [
+            "app.log.2026-11-15.gz",
+            "app.log.2026-11-16T09.gz",
+            "app.log.old.gz"
+        ]
+    );
+
+    set("2026-11-16T11:00:00Z");
+    eventually("the second rotation, trimmed", || {
+        rotated(&project)
+            == [
+                "app.log.2026-11-16T09.gz",
+                "app.log.2026-11-16T10.gz",
+                "app.log.old.gz",
+            ]
+    });
+    assert!(
+        gunzip(&project.file("app.log.2026-11-16T10.gz")).contains("GET /after 200"),
+        "the entries of the hour after ten"
+    );
+    set("2026-11-16T12:00:00Z");
+    eventually("the third rotation, trimmed", || {
+        rotated(&project)
+            == [
+                "app.log.2026-11-16T10.gz",
+                "app.log.2026-11-16T11.gz",
+                "app.log.old.gz",
+            ]
+    });
+    assert_eq!(
+        std::fs::read_to_string(project.file("app.log.old.gz")).unwrap(),
+        "not the server's\n"
+    );
+
+    // A reload applies a new `keepLogs` from the next boundary.
+    let settings = std::fs::read_to_string(project.file("skate.toml")).unwrap();
+    std::fs::write(
+        project.file("skate.toml"),
+        settings.replace("keepLogs = 2", "keepLogs = 1"),
+    )
+    .unwrap();
+    signal("HUP", pid);
+    eventually("the reload", || {
+        project
+            .log()
+            .contains("finish on version 1; changed: daemon.keepLogs\n")
+    });
+    set("2026-11-16T13:00:00Z");
+    eventually("the fourth rotation, trimmed to one", || {
+        rotated(&project) == ["app.log.2026-11-16T12.gz", "app.log.old.gz"]
+    });
+    signal("TERM", pid);
+    eventually("the server to stop", || !alive(pid));
+}
+
+/// A profile that rotates its log, run in the foreground: the log stays
+/// on standard error, and the server says it isn't rotating it.
+#[test]
+fn the_foreground_says_it_doesnt_rotate_the_log() {
+    let project = Project::new(&format!("{DAEMON}rotateLog = '1d'\nkeepLogs = 14\n"), INDEX);
+    let _cleanup = Cleanup::of(&project);
+    let child = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
+        .arg(project.path())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    eventually("the server to listen", || {
+        std::net::TcpStream::connect(("127.0.0.1", project.port)).is_ok()
+    });
+    // Answered once it's serving, with its signal handlers in place: it
+    // listens before that.
+    assert_eq!(project.get("/"), (200, "\"/\"".to_string()));
+    signal("TERM", child.id());
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    let stderr = text(&output.stderr);
+    let messages: Vec<&str> = stderr.lines().map(|line| line.get(46..).unwrap()).collect();
+    assert_eq!(
+        messages[1],
+        "not rotating the log: `rotateLog` rotates `logFile`, which only a server started with `-d` writes. In the foreground the log goes to standard error, for the supervisor to keep",
+        "{stderr}"
+    );
+    assert!(!project.file("app.log").exists());
 }

@@ -7,6 +7,8 @@ mod control;
 mod daemon;
 mod problem;
 mod reload;
+#[cfg(unix)]
+mod rotate;
 
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
@@ -56,7 +58,8 @@ static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 /// old version serving, and the log says why.
 /// SIGTERM or Ctrl-C stops the server, letting running requests finish
 /// for up to the profile's `shutdown_timeout`. SIGUSR1 opens `logFile`
-/// again, after log rotation has moved it away.
+/// again, after log rotation has moved it away. With `rotateLog` under
+/// `[daemon]`, a server started with `-d` rotates `logFile` itself.
 ///
 /// `stop`, `status` and `reload` find the server through the profile's
 /// `pidFile`, so give them the `--profile` and project the server was
@@ -493,6 +496,9 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
         }
     }
     announce();
+    if !args.daemonize && profile.daemon.rotation.is_some() {
+        log.line(Level::Info, FOREGROUND_ROTATION);
+    }
     let grants = Grants::of(&read.config, &profile, &directory);
     grants.apply_to_process();
     // Worked out here, where relative paths start from where the server
@@ -554,6 +560,20 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
     let log_file = match (args.daemonize, &profile.daemon.log_file) {
         (true, Some(written)) => {
             let path = found.daemon_file(&profile, written);
+            // A log an earlier run left with entries from before this
+            // period is rotated first, so it holds only its own.
+            if let Some(rotation) = profile.daemon.rotation
+                && let Err(error) =
+                    rotate::rotate_stale(&path, rotation.every, rotate::clock().now())
+            {
+                log.line(
+                    Level::Warning,
+                    &format!(
+                        "couldn't rotate the log file {}, left by an earlier run, as the server starts: {error}. This run adds to it, and rotates it at the next boundary",
+                        path.display()
+                    ),
+                );
+            }
             match daemon::open_log(&path) {
                 Ok(file) => Some((file, path)),
                 Err(error) => {
@@ -811,12 +831,31 @@ fn run(
     );
     let code = started.code.clone();
     let current = Current::new(Box::new(handler));
+    // A server in the background rotates its log, if the profile says
+    // to, or once a reload does.
+    let rotator = background.as_ref().and_then(|background| {
+        rotate::Rotator::start(
+            background.log_file.clone(),
+            profile.daemon.rotation,
+            Arc::clone(&log),
+            rotate::clock(),
+            daemon::reopen_log,
+        )
+        .map_err(|error| {
+            log.line(
+                Level::Error,
+                &format!("couldn't start rotating the log: no thread to do it on: {error}. Restart the server to try again"),
+            );
+        })
+        .ok()
+    });
     let reloader = reload::Reloader::new(
         Arc::clone(&current),
         Arc::clone(&log),
         profile.clone(),
         directory,
         started,
+        rotator,
     );
     let workers = match profile.server.workers {
         skate_config::Workers::Fixed(count) => format!("{count} workers"),
@@ -872,6 +911,10 @@ fn run(
         }
     }
 }
+
+/// Said once by a server in the foreground whose profile rotates its log:
+/// the same profile may run either way, so it isn't refused.
+const FOREGROUND_ROTATION: &str = "not rotating the log: `rotateLog` rotates `logFile`, which only a server started with `-d` writes. In the foreground the log goes to standard error, for the supervisor to keep";
 
 /// What a server in the background does differently with signals.
 struct Background {

@@ -128,6 +128,15 @@ fn live_changes(old: &Profile, new: &Profile) -> Vec<&'static str> {
         old.log.minimum_level != new.log.minimum_level,
     );
     check("log.requests", old.log.requests != new.log.requests);
+    let rotation = |profile: &Profile| profile.daemon.rotation.map(|r| (r.every, r.keep));
+    check(
+        "daemon.rotateLog",
+        rotation(old).map(|r| r.0) != rotation(new).map(|r| r.0),
+    );
+    check(
+        "daemon.keepLogs",
+        rotation(old).map(|r| r.1) != rotation(new).map(|r| r.1),
+    );
     check("files", files(old) != files(new));
     check(
         "network.destinations",
@@ -241,6 +250,9 @@ pub(crate) struct Reloader {
     restart: Option<String>,
     serving: Mutex<Serving>,
     pending: Mutex<Pending>,
+    /// The log's rotation, in the background: told of each version's
+    /// `rotateLog` and `keepLogs`.
+    rotator: Option<crate::rotate::Rotator>,
 }
 
 /// The first version, as the server started it.
@@ -285,6 +297,7 @@ impl Reloader {
         profile: Profile,
         directory: PathBuf,
         started: Started,
+        rotator: Option<crate::rotate::Rotator>,
     ) -> Arc<Reloader> {
         Arc::new(Reloader {
             current,
@@ -301,6 +314,7 @@ impl Reloader {
             }),
             profile: profile.name,
             pending: Mutex::new(Pending::default()),
+            rotator,
         })
     }
 
@@ -524,6 +538,16 @@ impl Reloader {
         let replaced = Arc::clone(&program.replaced);
         self.log.line(Level::Info, &shared);
         self.log.set_minimum(profile.log.minimum_level);
+        let rotation = profile.daemon.rotation;
+        if rotation != serving.profile.daemon.rotation {
+            match &self.rotator {
+                Some(rotator) => rotator.set(rotation),
+                None if rotation.is_some() => {
+                    self.log.line(Level::Info, crate::FOREGROUND_ROTATION);
+                }
+                None => {}
+            }
+        }
         serving.replaced.store(true, Ordering::SeqCst);
         let old = self.current.replace(Box::new(program));
         self.log.line(
@@ -675,5 +699,43 @@ mod tests {
         assert_eq!(live_changes(&old, &new), Vec::<&str>::new());
         let other = production(&parameters.replace("[1, 2]", "[1, 3]"));
         assert_eq!(live_changes(&old, &other), ["parameters"]);
+
+        // The log's rotation applies with a reload too, from the next
+        // boundary; its `logFile` is the same file.
+        let daemon = "[profiles.production.daemon]\nlogFile = 'app.log'\n";
+        let rotating = |every: &str, keep: u32| {
+            production(&format!(
+                "{daemon}rotateLog = '{every}'\nkeepLogs = {keep}\n"
+            ))
+        };
+        let folder = Path::new(FOLDER);
+        for (old, new, names) in [
+            (
+                production(daemon),
+                rotating("1d", 14),
+                vec!["daemon.rotateLog", "daemon.keepLogs"],
+            ),
+            (
+                rotating("1d", 14),
+                rotating("1h", 14),
+                vec!["daemon.rotateLog"],
+            ),
+            (
+                rotating("1d", 14),
+                rotating("1d", 30),
+                vec!["daemon.keepLogs"],
+            ),
+            (
+                rotating("1d", 14),
+                production(daemon),
+                vec!["daemon.rotateLog", "daemon.keepLogs"],
+            ),
+        ] {
+            assert_eq!(
+                restart_only(&fixed(&old, folder), &fixed(&new, folder)),
+                Vec::<String>::new()
+            );
+            assert_eq!(live_changes(&old, &new), names);
+        }
     }
 }
