@@ -104,18 +104,33 @@ pub fn report(
     files: &skate_diagnostics::Files,
     output: &Output,
 ) {
+    let (stdout, stderr) = rendered(diagnostics, files, output);
+    print!("{stdout}");
+    eprint!("{stderr}");
+}
+
+/// What [`report`] writes, as text: standard output's, then standard
+/// error's. For a program that writes it somewhere else first: `skate
+/// serve -d` sends a refusal from the server it started back to the
+/// terminal it was started in.
+pub fn rendered(
+    diagnostics: &[skate_diagnostics::Diagnostic],
+    files: &skate_diagnostics::Files,
+    output: &Output,
+) -> (String, String) {
     match output.format {
-        Format::Json => println!("{}", skate_diagnostics::render_json(diagnostics, files)),
+        Format::Json => (
+            format!("{}\n", skate_diagnostics::render_json(diagnostics, files)),
+            String::new(),
+        ),
         Format::Human => {
-            eprint!(
-                "{}",
-                skate_diagnostics::render_human(diagnostics, files, output.color)
-            );
+            let mut text = skate_diagnostics::render_human(diagnostics, files, output.color);
             if !output.quiet
                 && let Some(hint) = explain_hint(diagnostics)
             {
-                eprintln!("{hint}");
+                text.push_str(&format!("{hint}\n"));
             }
+            (String::new(), text)
         }
     }
 }

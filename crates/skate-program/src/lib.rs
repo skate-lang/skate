@@ -290,6 +290,15 @@ pub fn compile(project: &Project) -> Result<Compiled, LoadError> {
     Ok(compiled)
 }
 
+/// Checks and compiles a project to run from its source, without its
+/// tests: what [`load_compiled`] then loads, with the source kept for the
+/// development error pages. `skate serve` compiles before it starts a
+/// server in the background, and computes the top-level constants in
+/// that server.
+pub fn compile_to_run(project: &Project) -> Result<(Compiled, Program), LoadError> {
+    compile_with(project, &skate_compile::Options::default(), Tests::LeaveOut)
+}
+
 /// Checks and compiles a project with these options, keeping its source.
 fn compile_with(
     project: &Project,
