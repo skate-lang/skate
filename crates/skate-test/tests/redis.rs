@@ -316,7 +316,7 @@ fn grant(project: &skate_semantics::Project) {
 fn client_program(url: &str, options: &str, config: &str) -> Program {
     let source = format!(
         r#"import @skate.errors [ConnectError, DecodeError];
-import @skate.redis [redis, CommandError, Redis, RedisError];
+import @skate.redis [redis, CommandError, Redis, RedisCommand, RedisError];
 import @skate.timestamp [Duration];
 
 constant cache = Redis.configure('{url}'{options}) ?? panic('configure');
@@ -353,6 +353,22 @@ export constant ping = (): string => cache.call(string, redis`PING`) ?? panic('p
 export constant id = (): integer => cache.call(integer, redis`CLIENT ID`) ?? panic('id');
 export constant length = (): integer => (cache.call(bytes, redis`GET k`) ?? panic('get')).length;
 export constant info = (): string => cache.call(string, redis`CLIENT INFO`) ?? panic('info');
+
+constant three = (): Result<string, RedisError | DecodeError> => {{
+    constant replies = try cache.pipeline(integer[], [redis`GET a`, redis`GET b`, redis`GET c`]);
+    return ok(replies.map((n) => `{{n}}`).join(','));
+}};
+
+export constant pipe = (): string => said(three());
+export constant lengths = (): integer => {{
+    constant replies = cache.pipeline(bytes[], [redis`GET a`, redis`GET b`]) ?? panic('get');
+    return (replies[0]?.length ?? 0) + (replies[1]?.length ?? 0);
+}};
+constant commands: RedisCommand[] = [];
+export constant empty = (): string => {{
+    cache.pipeline(integer[], commands) ?? panic('nothing');
+    return 'sent';
+}};
 "#
     );
     Program::new(&source, config)
@@ -376,33 +392,47 @@ const HELLO: &[u8] =
 
 /// A loopback listener speaking just enough Redis: it answers `HELLO`
 /// with `hello`, `CLIENT` and `PING` as Redis does, and every other
-/// command with `answer`; `accepted` counts its connections.
+/// command with `answer`; `accepted` counts its connections, and
+/// `heard` each command's name, with the read of its connection that
+/// brought it (1 for the first).
 struct Scripted {
     port: u16,
     accepted: Arc<AtomicUsize>,
+    heard: Arc<Mutex<Vec<(String, usize)>>>,
 }
 
 fn scripted(hello: &[u8], answer: Answer) -> Scripted {
     let listener = TcpListener::bind("127.0.0.1:0").expect("a loopback port");
     let port = listener.local_addr().expect("its address").port();
     let accepted = Arc::new(AtomicUsize::new(0));
-    let counted = Arc::clone(&accepted);
+    let heard = Arc::new(Mutex::new(Vec::new()));
+    let (counted, hearing) = (Arc::clone(&accepted), Arc::clone(&heard));
     let hello = hello.to_vec();
     std::thread::spawn(move || {
         for stream in listener.incoming() {
             let Ok(stream) = stream else { return };
             counted.fetch_add(1, Ordering::SeqCst);
-            let (hello, answer) = (hello.clone(), answer.clone());
-            std::thread::spawn(move || serve(stream, &hello, &answer));
+            let (hello, answer, hearing) = (hello.clone(), answer.clone(), Arc::clone(&hearing));
+            std::thread::spawn(move || serve(stream, &hello, &answer, &hearing));
         }
     });
-    Scripted { port, accepted }
+    Scripted {
+        port,
+        accepted,
+        heard,
+    }
 }
 
-fn serve(mut stream: TcpStream, hello: &[u8], answer: &Answer) {
+fn serve(
+    mut stream: TcpStream,
+    hello: &[u8],
+    answer: &Answer,
+    heard: &Mutex<Vec<(String, usize)>>,
+) {
     let mut decoder = Decoder::new(1 << 20);
     let mut pending: Vec<u8> = Vec::new();
     let mut chunk = [0; 4096];
+    let mut reads = 0;
     loop {
         let command = loop {
             if !pending.is_empty() {
@@ -418,13 +448,20 @@ fn serve(mut stream: TcpStream, hello: &[u8], answer: &Answer) {
             }
             match stream.read(&mut chunk) {
                 Ok(0) | Err(_) => return,
-                Ok(n) => pending.extend_from_slice(&chunk[..n]),
+                Ok(n) => {
+                    reads += 1;
+                    pending.extend_from_slice(&chunk[..n]);
+                }
             }
         };
         let Frame::Array(words) = command else { return };
         let Some(Frame::Bulk(name)) = words.first() else {
             return;
         };
+        heard
+            .lock()
+            .unwrap()
+            .push((String::from_utf8_lossy(name).into_owned(), reads));
         let reply = match name.to_ascii_uppercase().as_slice() {
             b"HELLO" => Answer::Send(hello.to_vec()),
             b"CLIENT" | b"SELECT" => Answer::Send(b"+OK\r\n".to_vec()),
@@ -653,6 +690,96 @@ fn a_reply_past_the_memory_limit_is_refused() {
     }
 }
 
+/// A pipeline is one round trip: its three commands arrive in the
+/// listener's same read, which they couldn't if the client waited for
+/// each reply before sending the next. The replies come back in order.
+#[test]
+fn a_pipeline_sends_its_commands_in_one_write() {
+    let (listener, program) = hostile(Answer::Send(b":7\r\n".to_vec()), "");
+    assert_eq!(program.text("pipe"), "7,7,7");
+    let heard = listener.heard.lock().unwrap().clone();
+    let gets: Vec<usize> = heard
+        .iter()
+        .filter(|(name, _)| name == "GET")
+        .map(|(_, read)| *read)
+        .collect();
+    assert_eq!(gets.len(), 3, "{heard:?}");
+    assert!(gets.iter().all(|read| *read == gets[0]), "{heard:?}");
+    // And after the handshake's own read: the pipeline is a write of
+    // its own.
+    let hello = heard
+        .iter()
+        .find(|(name, _)| name == "HELLO")
+        .expect("HELLO");
+    assert!(gets[0] > hello.1, "{heard:?}");
+}
+
+/// Nothing to send is a bug in the program, not a failure to handle:
+/// the run stops, before connecting.
+#[test]
+fn a_pipeline_of_no_commands_panics() {
+    let (listener, program) = hostile(Answer::Send(b":7\r\n".to_vec()), "");
+    let Err(trap) = program.run("empty", LIMITS) else {
+        panic!("a pipeline of nothing was sent");
+    };
+    assert_eq!(trap.kind, TrapKind::Panic, "{}", trap.message);
+    assert_eq!(
+        trap.message,
+        "`pipeline` was given no commands, so there's nothing to send: check that `commands` has at least one before calling it"
+    );
+    assert_eq!(listener.accepted.load(Ordering::SeqCst), 0);
+}
+
+/// A pipeline's `timeout` is for all its replies: the first arrives, the
+/// second is cut off partway, and the connection isn't used again.
+#[test]
+fn a_pipeline_timing_out_partway_drops_its_connection() {
+    let dripped = Answer::Drip(b":7\r\n".to_vec(), Duration::from_millis(100));
+    let (listener, program) = hostile(dripped, ", timeout = Duration.fromMilliseconds(600)");
+    let started = Instant::now();
+    assert_eq!(
+        program.text("pipe"),
+        "null: `GET a; GET b; GET c` failed: not every reply arrived within the `timeout` of 600ms, so the commands may have run"
+    );
+    let took = started.elapsed();
+    assert!(
+        took >= Duration::from_millis(600) && took < Duration::from_millis(1500),
+        "{took:?}"
+    );
+    assert_eq!(program.text("ping"), "PONG");
+    assert_eq!(listener.accepted.load(Ordering::SeqCst), 2);
+}
+
+/// A pipeline's replies count against the run's memory limit together:
+/// one reply of 1.5 MB fits in a run of 2.5 MB, and two don't.
+#[test]
+fn a_pipelines_replies_count_against_the_memory_limit_together() {
+    let mut big = b"$1500000\r\n".to_vec();
+    big.resize(big.len() + 1_500_000, b'a');
+    big.extend_from_slice(b"\r\n");
+    let (_listener, program) = hostile(Answer::Send(big), "");
+    let limit = Limits {
+        memory: Some(2_500_000),
+        ..LIMITS
+    };
+    match program.run("length", limit) {
+        Ok(value) => assert_eq!(value.as_int(), 1_500_000),
+        Err(trap) => panic!("one reply: {trap}"),
+    }
+    let Err(trap) = program.run("lengths", limit) else {
+        panic!("two replies over the limit were read");
+    };
+    assert_eq!(trap.kind, TrapKind::MemoryLimit, "{}", trap.message);
+    let roomy = Limits {
+        memory: Some(64_000_000),
+        ..LIMITS
+    };
+    match program.run("lengths", roomy) {
+        Ok(value) => assert_eq!(value.as_int(), 3_000_000),
+        Err(trap) => panic!("{trap}"),
+    }
+}
+
 /// The program `client_program` makes for the real server, at `path`
 /// after its address.
 fn on_server(server: &Server, path: &str, options: &str) -> Program {
@@ -688,6 +815,110 @@ fn a_connection_is_reused_by_the_next_run_and_a_timed_out_one_is_not() {
     let next = program.integer("id");
     assert_ne!(next, first);
     assert_eq!(program.integer("id"), next);
+}
+
+/// A program on the real server's database 8 whose `atomicGap` and
+/// `looseGap` run `INCR`, a `SET` of 64 KB, and `INCR` again as one
+/// pipeline, atomic or not, and give how far apart the two counts are;
+/// `bump` is one `INCR` of the same key, from another connection.
+fn isolation_program(server: &Server) -> Program {
+    let host = &server.host;
+    let source = format!(
+        r#"import @skate.redis [redis, Redis, RedisCommand];
+
+constant cache = Redis.configure('redis://{host}/8') ?? panic('configure');
+
+// Larger than Redis reads from a connection at once, so a pipeline
+// that isn't atomic arrives, and runs, in pieces.
+constant pad = ''.padStart(65_536, 'x');
+
+type Gap = {{ first: integer, padded: 'OK', second: integer }};
+
+constant gap = (atomic: boolean): integer => {{
+    constant read = cache.pipeline(
+        Gap,
+        [redis`INCR isolation`, redis`SET isolation:pad {{pad}}`, redis`INCR isolation`],
+        atomic = atomic,
+    ) ?? panic('pipeline');
+    return read.second - read.first;
+}};
+
+export constant atomicGap = (): integer => gap(true);
+export constant looseGap = (): integer => gap(false);
+export constant bump = (): integer => cache.call(integer, redis`INCR isolation`) ?? panic('incr');
+export constant total = (): integer => cache.call(integer, redis`GET isolation`) ?? panic('get');
+export constant reset = (): integer => cache.call(integer, redis`DEL isolation`) ?? panic('del');
+"#
+    );
+    Program::new(
+        &source,
+        &format!("[network]\ndestinations = ['redis://{host}']\n"),
+    )
+}
+
+/// Runs `pairs` of `name` on four threads and as many `bump`s on four
+/// more, all at once: the gaps each pair saw, and the count at the end.
+fn concurrently(program: &Program, name: &str, pairs: usize) -> (Vec<i64>, i64) {
+    program.integer("reset");
+    let gaps = std::thread::scope(|scope| {
+        let bumping: Vec<_> = (0..4)
+            .map(|_| {
+                scope.spawn(|| {
+                    grant(&program.project);
+                    for _ in 0..pairs {
+                        program.integer("bump");
+                    }
+                })
+            })
+            .collect();
+        let pairing: Vec<_> = (0..4)
+            .map(|_| {
+                scope.spawn(|| {
+                    grant(&program.project);
+                    (0..pairs)
+                        .map(|_| program.integer(name))
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        for run in bumping {
+            run.join().expect("bumps");
+        }
+        pairing
+            .into_iter()
+            .flat_map(|run| run.join().expect("pairs"))
+            .collect::<Vec<_>>()
+    });
+    (gaps, program.integer("total"))
+}
+
+/// An atomic pipeline's two `INCR`s are always one apart, however many
+/// other clients' `INCR`s run at the same time, and nothing is lost:
+/// the count ends at exactly two per pipeline and one per `bump`. The
+/// same pipeline, not atomic, is run first, until another client's
+/// `INCR` lands inside it: without that, the test couldn't tell
+/// isolation from a server too quiet to show its absence.
+#[test]
+fn no_other_command_runs_inside_an_atomic_pipeline() {
+    let Some(server) = server() else { return };
+    let program = isolation_program(server);
+    let pairs = 50;
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        let (gaps, total) = concurrently(&program, "looseGap", pairs);
+        assert_eq!(total, 4 * pairs as i64 * 3);
+        if gaps.iter().any(|gap| *gap > 1) {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "no `INCR` landed inside a pipeline that isn't atomic, so this test can't show that an atomic one keeps them out"
+        );
+    }
+    let (gaps, total) = concurrently(&program, "atomicGap", pairs);
+    assert_eq!(gaps.len(), 4 * pairs);
+    assert!(gaps.iter().all(|gap| *gap == 1), "{gaps:?}");
+    assert_eq!(total, 4 * pairs as i64 * 3);
 }
 
 /// The server's own list of connections for database `database` that

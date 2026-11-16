@@ -423,6 +423,159 @@ describe('limits', () => {
     });
 });
 
+// A pipeline's replies, each a different type in its own place, so a
+// reply read into the wrong field can't fit.
+type Trio = { set: Done, count: integer, value: string };
+type Pair = { first: integer, second: integer };
+
+// A pipeline's outcome: the replies shown, or how it failed.
+constant piped = (commands: RedisCommand[], atomic: boolean = false): Result<string, Failure> => {
+    constant counts = try cache.pipeline(integer[], commands, atomic = atomic);
+    return ok(counts.map((n) => `{n}`).join(','));
+};
+
+constant trio = (
+    handle: Redis,
+    commands: RedisCommand[],
+    atomic: boolean,
+): Result<string, Failure> => {
+    constant read = try handle.pipeline(Trio, commands, atomic = atomic);
+    return ok(`{read.set} {read.count} {read.value}`);
+};
+
+describe('pipelines', () => {
+    it('reads the replies in order, into a record by position', () => {
+        change(redis`DEL client:p`);
+        assertEqual(
+            cache.pipeline(Trio, [
+                redis`SET client:p 41`,
+                redis`INCR client:p`,
+                redis`GET client:p`,
+            ]) ??
+                panic('pipeline'),
+            Trio({ set: 'OK', count: 42, value: '42' }),
+        );
+        // In another order, the replies don't fit the fields.
+        assertEqual(
+            said(
+                trio(
+                    cache,
+                    [redis`INCR client:p`, redis`SET client:p 41`, redis`GET client:p`],
+                    false,
+                ),
+            ),
+            'decode: `/0` should be `\'OK\'`, but it\'s the integer 43; `/1` should be `integer`, but it\'s the text "OK"',
+        );
+    });
+    it('reads the replies in order, into an array', () => {
+        change(redis`DEL client:c`);
+        assertEqual(
+            said(
+                piped([
+                    redis`INCRBY client:c 1`,
+                    redis`INCRBY client:c 10`,
+                    redis`INCRBY client:c 100`,
+                ]),
+            ),
+            '1,11,111',
+        );
+        assertEqual(
+            said(piped([redis`INCRBY client:c 1`, redis`INCRBY client:c 10`], atomic = true)),
+            '112,122',
+        );
+    });
+    it('fails with the failing command\'s error, the others having run', () => {
+        run(redis`SET client:t 1`);
+        assertEqual(
+            said(piped([redis`INCR client:t`, redis`LPUSH client:t x`, redis`INCR client:t`])),
+            'WRONGTYPE: `LPUSH client:t x` failed: WRONGTYPE Operation against a key holding the wrong kind of value; it was the 2nd of 3 commands, and the others ran',
+        );
+        assertEqual(cache.call(integer, redis`GET client:t`) ?? panic('get'), 3);
+    });
+    it('runs an atomic pipeline isolated, not rolled back', () => {
+        run(redis`SET client:t 1`);
+        assertEqual(
+            said(
+                trio(
+                    cache,
+                    [redis`SET client:t 1`, redis`LPUSH client:t x`, redis`INCR client:t`],
+                    true,
+                ),
+            ),
+            'WRONGTYPE: `LPUSH client:t x` failed: WRONGTYPE Operation against a key holding the wrong kind of value; it was the 2nd of 3 commands, and the others still ran: `atomic` keeps other clients\' commands out from between them, but undoes nothing when one fails',
+        );
+        // The `INCR` after the failed `LPUSH` ran, and stayed done.
+        assertEqual(cache.call(integer, redis`GET client:t`) ?? panic('get'), 2);
+    });
+    it('fails for an error inside a reply in `EXEC`\'s', () => {
+        constant script = 'return {1, redis.error_reply("WRONGTYPE nope"), 2}';
+        change(redis`DEL client:e`);
+        assertEqual(
+            said(
+                piped(
+                    [redis`INCR client:e`, redis`EVAL {script} 0`, redis`INCR client:e`],
+                    atomic = true,
+                ),
+            ),
+            'WRONGTYPE: `EVAL ? 0` failed: WRONGTYPE nope; it was the 2nd of 3 commands, and the others still ran: `atomic` keeps other clients\' commands out from between them, but undoes nothing when one fails',
+        );
+        assertEqual(cache.call(integer, redis`GET client:e`) ?? panic('get'), 2);
+    });
+    it('runs none of an atomic pipeline when Redis refuses a command as it\'s queued', () => {
+        change(redis`DEL client:q`);
+        assertEqual(
+            said(
+                piped(
+                    [redis`INCR client:q`, redis`NOSUCHCOMMAND`, redis`INCR client:q`],
+                    atomic = true,
+                ),
+            ),
+            'ERR: `NOSUCHCOMMAND` failed: ERR unknown command \'NOSUCHCOMMAND\'; it was the 2nd of 3 commands, and Redis refused it before running any, so none of them ran',
+        );
+        assertEqual(cache.call(integer, redis`EXISTS client:q`) ?? panic('exists'), 0);
+        // Not atomic, the same three each run on their own.
+        assertEqual(
+            said(piped([redis`INCR client:q`, redis`NOSUCHCOMMAND`, redis`INCR client:q`])),
+            'ERR: `NOSUCHCOMMAND` failed: ERR unknown command \'NOSUCHCOMMAND\'; it was the 2nd of 3 commands, and the others ran',
+        );
+        assertEqual(cache.call(integer, redis`GET client:q`) ?? panic('get'), 2);
+    });
+    it('holds the replies together to `maxReplyBytes`', () => {
+        // Two replies of 108 bytes each.
+        run(redis`SET client:hundred {''.padStart(100, 'a')}`);
+        constant both = [redis`GET client:hundred`, redis`GET client:hundred`];
+        constant pair = (handle: Redis): Result<string, Failure> => {
+            constant replies = try handle.pipeline(string[], both);
+            return ok(`{replies.length}`);
+        };
+        assertEqual(said(pair(server(maxReplyBytes = 216))), '2');
+        constant short = server(maxReplyBytes = 215);
+        assertEqual(
+            said(pair(short)),
+            'null: `GET client:hundred; GET client:hundred` failed: the replies, counted together, are longer than `maxReplyBytes`, 215 bytes, so the commands may have run',
+        );
+        // Each alone fits.
+        assertEqual((short.call(string, redis`GET client:hundred`) ?? panic('get')).length, 100);
+    });
+    it('logs each command\'s name, never a key or a value', () => {
+        constant key = 'client:logged-pipeline';
+        constant value = 'logged-value';
+        change(redis`DEL {key}`);
+        cache.pipeline(Pair, [redis`INCR {key}`, redis`INCRBY {key} 2`], atomic = true) ??
+            panic('pair');
+        said(piped([redis`SET {key} {value}`, redis`LPUSH {key} {value}`]));
+        constant entries = logged();
+        assertEqual(entries.length, 3);
+        assert((entries[1]?.message ?? '').startsWith(`MULTI,INCR,INCRBY,EXEC redis://{host()} `));
+        assertEqual(entries[1]?.level, 'debug');
+        assert((entries[2]?.message ?? '').startsWith(`SET,LPUSH redis://{host()} WRONGTYPE `));
+        assertEqual(entries[2]?.level, 'warning');
+        for (constant entry in entries) {
+            assert(entry.message.contains('logged') == false);
+        }
+    });
+});
+
 describe('logging', () => {
     it('logs the command\'s name, the server and the time, never a key or a value', () => {
         constant key = 'client:logged-key';
