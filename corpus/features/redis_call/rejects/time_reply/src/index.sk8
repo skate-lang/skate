@@ -1,0 +1,17 @@
+// feature: a reply isn't read as a `Timestamp` or a `Duration`, alone or as a field: Redis sends only the number, and the command says its unit, so the program reads an `integer` and converts it
+// describes: "Redis"
+// expect: error E0416
+
+import @skate.redis [redis, Redis, RedisError];
+import @skate.errors [DecodeError];
+import @skate.timestamp [Duration, Timestamp];
+
+type Expiry = { key: string, at: Timestamp };
+
+constant left = (cache: Redis, key: string): Result<Duration, RedisError | DecodeError> =>
+    cache.call(Duration, redis`PTTL {key}`);
+
+constant expiry = (cache: Redis, key: string): Result<Expiry, RedisError | DecodeError> =>
+    cache.call(Expiry, redis`HGETALL expiry:{key}`);
+
+export constant main = (): string => 'unreachable';

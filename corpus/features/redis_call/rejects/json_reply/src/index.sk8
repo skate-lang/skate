@@ -1,0 +1,12 @@
+// feature: a reply isn't read as `Json`: a value stored as JSON is text, read as a `string` and passed to `Json.decode`, each step written out
+// describes: "Redis"
+// expect: error E0416
+
+import @skate.redis [redis, Redis, RedisError];
+import @skate.errors [DecodeError];
+import @skate.json [Json];
+
+constant visitor = (cache: Redis, id: string): Result<Json, RedisError | DecodeError> =>
+    cache.call(Json, redis`GET visitor:{id}`);
+
+export constant main = (): string => 'unreachable';

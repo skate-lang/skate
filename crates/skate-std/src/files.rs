@@ -262,6 +262,15 @@ pub(crate) fn socket(text: &str) -> Result<PathBuf, String> {
     Ok(resolved)
 }
 
+/// Connects to the Unix socket `text` names, by the path [`socket`]
+/// checked: the gate's refusal, or the connection's own outcome.
+pub(crate) fn connect_socket(
+    text: &str,
+) -> Result<std::io::Result<std::os::unix::net::UnixStream>, String> {
+    let resolved = socket(text)?;
+    Ok(std::os::unix::net::UnixStream::connect(resolved))
+}
+
 /// The refusal for a path no entry allows.
 fn not_listed(files: &Files, text: &str, wanted: Access) -> Refused {
     let key = wanted.key();

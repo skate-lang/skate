@@ -12,7 +12,7 @@
 //! The command is built when the expression runs, by `@skate.redis`'s
 //! natives: `words` for the words written in the template (holes joined
 //! into them already), `argument` for a hole's value, given its type so
-//! a number is written by its own width, and `command` to put the parts
+//! a number is written by its own width, and `joined` to put the parts
 //! together.
 
 use super::templates::{Source, hole_value, place, sources};
@@ -516,7 +516,7 @@ impl Checker<'_> {
             self.redis_command_decl(),
             self.redis_function("words"),
             self.redis_function("argument"),
-            self.redis_function("command"),
+            self.redis_function("joined"),
         ) else {
             return self.error_expr(node);
         };

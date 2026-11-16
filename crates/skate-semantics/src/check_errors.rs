@@ -2431,6 +2431,10 @@ pub(crate) fn unsatisfied(
             format!("Each item of `{actual}` is {what}")
         } else if let Some(why) = detail.strip_prefix(built_in.as_str()) {
             format!("`{actual}` is built into Skate{why}")
+        } else if let Some(why) = detail.strip_prefix(format!("a `{actual}`, which ").as_str()) {
+            // The type itself, not a field of it: "`Duration` can't be
+            // read", not "`Duration` is a `Duration`, which can't".
+            format!("`{actual}` {why}")
         } else if detail.starts_with('`') && detail.contains("` is ") {
             detail.to_string()
         } else {
@@ -2528,6 +2532,21 @@ fn not_data_fix(actual: &str, problem: &str) -> String {
         )
     } else if problem.starts_with("isn't plain data: `[…]` is ") {
         String::from("give the `Map` values that are plain data")
+    } else if problem.contains("a value stored as JSON is text") {
+        String::from(
+            "read the reply as a `string`, and pass that to `Json.decode` with the type the JSON holds",
+        )
+    } else if problem.contains("can't be read from a Redis reply") {
+        // The number is in the reply and its unit in the command, so the
+        // conversion is the program's to write, next to the command.
+        let (shown, from) = if problem.contains("a `Timestamp`") {
+            ("Timestamp", "fromSeconds")
+        } else {
+            ("Duration", "fromMilliseconds")
+        };
+        format!(
+            "read the number as an `integer`, and convert it with the unit the command gives, such as `{shown}.{from}(number)`"
+        )
     } else if problem.contains("can't be read from") {
         // The type *can* be read elsewhere, so neither the row-type advice
         // nor the two-step below fits: what is missing is a way to read

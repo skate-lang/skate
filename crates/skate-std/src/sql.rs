@@ -92,6 +92,7 @@ struct Open {
 /// released (pooled, or dropped for in-memory databases).
 pub fn release() {
     crate::postgres::release();
+    crate::redis::release();
     let open: Vec<Open> = OPEN.with(|open| open.borrow_mut().drain().map(|(_, o)| o).collect());
     open.into_iter().for_each(give_back);
 }

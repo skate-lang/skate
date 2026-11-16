@@ -6,27 +6,27 @@ global g12 expiry = index.expiry
 
 fn index.binary (src/index.sk8) params=0 captures=0 frame=22
     ; r0=result r1=body r2=big
-    0  LoadConst r3, "00ff7f800a0d20"       ; 14:35
-    1  Call r3, @skate.bytes.bytes.fromHex  ; 14:21
+    0  LoadConst r3, "00ff7f800a0d20"       ; 20:35
+    1  Call r3, @skate.bytes.bytes.fromHex  ; 20:21
     2  Move r0, r3
     3  IsFailure r4, r0
     4  JumpIfFalse r4, -> 8
-    5  LoadConst r5, "hex"                  ; 14:62
-    6  PanicWithCause r5, r0                ; 14:56
-    7  Jump -> 9                            ; 14:21
+    5  LoadConst r5, "hex"                  ; 20:62
+    6  PanicWithCause r5, r0                ; 20:56
+    7  Jump -> 9                            ; 20:21
     8  UnwrapOk r1, r0
-    9  LoadConst r2, -1                     ; 15:25
-   10  LoadConst r12, "SET"                 ; 16:12
+    9  LoadConst r2, -1                     ; 21:25
+   10  LoadConst r12, "SET"                 ; 22:12
    11  MakeArray r10, r12, 1
    12  LoadConst r11, "SET"
    13  Call r10, @skate.redis.words
    14  Move r5, r10
-   15  LoadConst r13, "a key\nhere"         ; 16:23
-   16  LoadConst r14, type string           ; 16:12
+   15  LoadConst r13, "a key\nhere"         ; 22:23
+   16  LoadConst r14, type string           ; 22:12
    17  Call r13, @skate.redis.argument
    18  Move r6, r13
-   19  Move r15, r1                         ; 16:39
-   20  LoadConst r16, type bytes            ; 16:12
+   19  Move r15, r1                         ; 22:39
+   20  LoadConst r16, type bytes            ; 22:12
    21  Call r15, @skate.redis.argument
    22  Move r7, r15
    23  LoadConst r20, "id:"
@@ -36,61 +36,61 @@ fn index.binary (src/index.sk8) params=0 captures=0 frame=22
    27  LoadConst r18, "id:?"
    28  Call r17, @skate.redis.words
    29  Move r8, r17
-   30  LoadGlobal r9, g12 expiry            ; 16:55
-   31  MakeArray r4, r5, 5                  ; 16:12
-   32  Call r4, @skate.redis.command
+   30  LoadGlobal r9, g12 expiry            ; 22:55
+   31  MakeArray r4, r5, 5                  ; 22:12
+   32  Call r4, @skate.redis.joined
    33  Move r3, r4
    34  Return r3
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=158
     ; r0=path r1=result r2=body r3=keys r4=none r5=id r6=visitor r7=minute r8=score r9=big r10=price r11=token
-    0  LoadConst r0, "/about us"            ; 32:21
-    1  LoadConst r12, "00ff7f800a0d20"      ; 33:35
-    2  Call r12, @skate.bytes.bytes.fromHex ; 33:21
+    0  LoadConst r0, "/about us"            ; 38:21
+    1  LoadConst r12, "00ff7f800a0d20"      ; 39:35
+    2  Call r12, @skate.bytes.bytes.fromHex ; 39:21
     3  Move r1, r12
     4  IsFailure r13, r1
     5  JumpIfFalse r13, -> 9
-    6  LoadConst r14, "hex"                 ; 33:62
-    7  PanicWithCause r14, r1               ; 33:56
-    8  Jump -> 10                           ; 33:21
+    6  LoadConst r14, "hex"                 ; 39:62
+    7  PanicWithCause r14, r1               ; 39:56
+    8  Jump -> 10                           ; 39:21
     9  UnwrapOk r2, r1
-   10  LoadConst r12, "a"                   ; 34:22
-   11  LoadConst r13, "b"                   ; 34:27
-   12  LoadConst r14, "c"                   ; 34:32
-   13  MakeArray r3, r12, 3                 ; 34:21
-   14  MakeArray r4, r12, 0                 ; 35:31
-   15  LoadInt r5, 42                       ; 36:19
-   16  LoadConst r6, "ann"                  ; 37:24
-   17  LoadInt r7, 7                        ; 38:23
-   18  LoadConst r8, 1.5                    ; 39:29
-   19  LoadConst r9, -1                     ; 40:25
-   20  LoadConst r10, 2.50d                 ; 41:31
-   21  LoadConst r12, "sk_live_4f1c"        ; 42:32
-   22  Call r12, @skate.secret.Secret.of    ; 42:22
+   10  LoadConst r12, "a"                   ; 40:22
+   11  LoadConst r13, "b"                   ; 40:27
+   12  LoadConst r14, "c"                   ; 40:32
+   13  MakeArray r3, r12, 3                 ; 40:21
+   14  MakeArray r4, r12, 0                 ; 41:31
+   15  LoadInt r5, 42                       ; 42:19
+   16  LoadConst r6, "ann"                  ; 43:24
+   17  LoadInt r7, 7                        ; 44:23
+   18  LoadConst r8, 1.5                    ; 45:29
+   19  LoadConst r9, -1                     ; 46:25
+   20  LoadConst r10, 2.50d                 ; 47:31
+   21  LoadConst r12, "sk_live_4f1c"        ; 48:32
+   22  Call r12, @skate.secret.Secret.of    ; 48:22
    23  Move r11, r12
-   24  LoadConst r30, "DEL"                 ; 49:18
+   24  LoadConst r30, "DEL"                 ; 55:18
    25  MakeArray r28, r30, 1
    26  LoadConst r29, "DEL"
    27  Call r28, @skate.redis.words
    28  Move r26, r28
-   29  Move r31, r3                         ; 49:29
-   30  LoadConst r32, type string[]         ; 49:18
+   29  Move r31, r3                         ; 55:29
+   30  LoadConst r32, type string[]         ; 55:18
    31  Call r31, @skate.redis.argument
    32  Move r27, r31
    33  MakeArray r25, r26, 2
-   34  Call r25, @skate.redis.command
+   34  Call r25, @skate.redis.joined
    35  Move r24, r25
-   36  Call r24, @skate.redis.@toString     ; 49:16
+   36  Call r24, @skate.redis.@toString     ; 55:16
    37  Move r13, r24
-   38  LoadConst r40, "SET"                 ; 44:18
+   38  LoadConst r40, "SET"                 ; 50:18
    39  LoadConst r42, "page:"
    40  ConcatStr r41, r42, r0
    41  MakeArray r38, r40, 2
    42  LoadConst r39, "SET page:?"
    43  Call r38, @skate.redis.words
    44  Move r35, r38
-   45  Move r43, r2                         ; 44:41
-   46  LoadConst r44, type bytes            ; 44:18
+   45  Move r43, r2                         ; 50:41
+   46  LoadConst r44, type bytes            ; 50:18
    47  Call r43, @skate.redis.argument
    48  Move r36, r43
    49  LoadConst r47, "EX"
@@ -100,34 +100,34 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=158
    53  Call r45, @skate.redis.words
    54  Move r37, r45
    55  MakeArray r34, r35, 3
-   56  Call r34, @skate.redis.command
+   56  Call r34, @skate.redis.joined
    57  Move r33, r34
-   58  Call r33, @skate.redis.@toString     ; 44:16
+   58  Call r33, @skate.redis.@toString     ; 50:16
    59  Move r14, r33
-   60  LoadConst r55, "DEL"                 ; 50:18
+   60  LoadConst r55, "DEL"                 ; 56:18
    61  MakeArray r53, r55, 1
    62  LoadConst r54, "DEL"
    63  Call r53, @skate.redis.words
    64  Move r51, r53
-   65  Move r56, r4                         ; 50:29
-   66  LoadConst r57, type string[]         ; 50:18
+   65  Move r56, r4                         ; 56:29
+   66  LoadConst r57, type string[]         ; 56:18
    67  Call r56, @skate.redis.argument
    68  Move r52, r56
    69  MakeArray r50, r51, 2
-   70  Call r50, @skate.redis.command
+   70  Call r50, @skate.redis.joined
    71  Move r49, r50
-   72  Call r49, @skate.redis.@toString     ; 50:16
+   72  Call r49, @skate.redis.@toString     ; 56:16
    73  Move r15, r49
-   74  LoadConst r61, "SET"                 ; 58:20
+   74  LoadConst r61, "SET"                 ; 64:20
    75  LoadConst r62, "braces"
    76  LoadConst r63, "{x}"
    77  MakeArray r59, r61, 3
    78  LoadConst r60, "SET braces {x}"
    79  Call r59, @skate.redis.words
    80  Move r58, r59
-   81  Call r58, @skate.redis.@toString     ; 58:18
+   81  Call r58, @skate.redis.@toString     ; 64:18
    82  Move r16, r58
-   83  LoadConst r67, "INCR"                ; 54:19
+   83  LoadConst r67, "INCR"                ; 60:19
    84  LoadConst r71, "rate:"
    85  ConcatStr r70, r71, r6
    86  LoadConst r72, ":"
@@ -138,9 +138,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=158
    91  LoadConst r66, "INCR rate:?:?"
    92  Call r65, @skate.redis.words
    93  Move r64, r65
-   94  Call r64, @skate.redis.@toString     ; 54:17
+   94  Call r64, @skate.redis.@toString     ; 60:17
    95  Move r17, r64
-   96  LoadConst r82, "HSET"                ; 46:18
+   96  LoadConst r82, "HSET"                ; 52:18
    97  LoadConst r85, "profile:"
    98  ToText r86, r5, s64
    99  ConcatStr r83, r85, r86
@@ -149,8 +149,8 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=158
   102  LoadConst r81, "HSET profile:? name"
   103  Call r80, @skate.redis.words
   104  Move r76, r80
-  105  LoadConst r87, "Ann Lee"             ; 47:19
-  106  LoadConst r88, type string           ; 46:18
+  105  LoadConst r87, "Ann Lee"             ; 53:19
+  106  LoadConst r88, type string           ; 52:18
   107  Call r87, @skate.redis.argument
   108  Move r77, r87
   109  LoadConst r91, "visits"
@@ -158,43 +158,43 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=158
   111  LoadConst r90, "visits"
   112  Call r89, @skate.redis.words
   113  Move r78, r89
-  114  LoadInt r92, 3                       ; 48:21
-  115  LoadConst r93, type integer          ; 46:18
+  114  LoadInt r92, 3                       ; 54:21
+  115  LoadConst r93, type integer          ; 52:18
   116  Call r92, @skate.redis.argument
   117  Move r79, r92
   118  MakeArray r75, r76, 4
-  119  Call r75, @skate.redis.command
+  119  Call r75, @skate.redis.joined
   120  Move r74, r75
-  121  Call r74, @skate.redis.@toString     ; 46:16
+  121  Call r74, @skate.redis.@toString     ; 52:16
   122  Move r18, r74
-  123  LoadConst r103, "ZADD"               ; 53:20
+  123  LoadConst r103, "ZADD"               ; 59:20
   124  LoadConst r104, "board"
   125  MakeArray r101, r103, 2
   126  LoadConst r102, "ZADD board"
   127  Call r101, @skate.redis.words
   128  Move r96, r101
-  129  Move r105, r8                        ; 53:38
-  130  LoadConst r106, type float           ; 53:20
+  129  Move r105, r8                        ; 59:38
+  130  LoadConst r106, type float           ; 59:20
   131  Call r105, @skate.redis.argument
   132  Move r97, r105
-  133  Move r107, r9                        ; 53:46
-  134  LoadConst r108, type u64             ; 53:20
+  133  Move r107, r9                        ; 59:46
+  134  LoadConst r108, type u64             ; 59:20
   135  Call r107, @skate.redis.argument
   136  Move r98, r107
-  137  Move r109, r10                       ; 53:52
-  138  LoadConst r110, type decimal         ; 53:20
+  137  Move r109, r10                       ; 59:52
+  138  LoadConst r110, type decimal         ; 59:20
   139  Call r109, @skate.redis.argument
   140  Move r99, r109
-  141  Move r111, r5                        ; 53:60
-  142  LoadConst r112, type integer         ; 53:20
+  141  Move r111, r5                        ; 59:60
+  142  LoadConst r112, type integer         ; 59:20
   143  Call r111, @skate.redis.argument
   144  Move r100, r111
   145  MakeArray r95, r96, 5
-  146  Call r95, @skate.redis.command
+  146  Call r95, @skate.redis.joined
   147  Move r94, r95
-  148  Call r94, @skate.redis.@toString     ; 53:18
+  148  Call r94, @skate.redis.@toString     ; 59:18
   149  Move r19, r94
-  150  LoadConst r116, "SET"                ; 51:19
+  150  LoadConst r116, "SET"                ; 57:19
   151  LoadConst r117, "greeting"
   152  LoadConst r118, "hello there"
   153  LoadConst r119, "it is"
@@ -202,30 +202,30 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=158
   155  LoadConst r115, "SET greeting \"hello there\" 'it is'"
   156  Call r114, @skate.redis.words
   157  Move r113, r114
-  158  Call r113, @skate.redis.@toString    ; 51:17
+  158  Call r113, @skate.redis.@toString    ; 57:17
   159  Move r20, r113
-  160  LoadConst r126, "SET"                ; 57:19
+  160  LoadConst r126, "SET"                ; 63:19
   161  LoadConst r127, "token"
   162  MakeArray r124, r126, 2
   163  LoadConst r125, "SET token"
   164  Call r124, @skate.redis.words
   165  Move r122, r124
-  166  Move r128, r11                       ; 57:36
-  167  LoadConst r129, type Secret<string>  ; 57:19
+  166  Move r128, r11                       ; 63:36
+  167  LoadConst r129, type Secret<string>  ; 63:19
   168  Call r128, @skate.redis.argument
   169  Move r123, r128
   170  MakeArray r121, r122, 2
-  171  Call r121, @skate.redis.command
+  171  Call r121, @skate.redis.joined
   172  Move r120, r121
-  173  Call r120, @skate.redis.@toString    ; 57:17
+  173  Call r120, @skate.redis.@toString    ; 63:17
   174  Move r21, r120
-  175  LoadConst r137, "SET"                ; 56:19
+  175  LoadConst r137, "SET"                ; 62:19
   176  MakeArray r135, r137, 1
   177  LoadConst r136, "SET"
   178  Call r135, @skate.redis.words
   179  Move r132, r135
-  180  Move r138, r0                        ; 56:30
-  181  LoadConst r139, type string          ; 56:19
+  180  Move r138, r0                        ; 62:30
+  181  LoadConst r139, type string          ; 62:19
   182  Call r138, @skate.redis.argument
   183  Move r133, r138
   184  LoadConst r142, "v"
@@ -234,36 +234,36 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=158
   187  Call r140, @skate.redis.words
   188  Move r134, r140
   189  MakeArray r131, r132, 3
-  190  Call r131, @skate.redis.command
+  190  Call r131, @skate.redis.joined
   191  Move r130, r131
-  192  Call r130, @skate.redis.@toString    ; 56:17
+  192  Call r130, @skate.redis.@toString    ; 62:17
   193  Move r22, r130
-  194  LoadConst r151, "SET"                ; 52:20
+  194  LoadConst r151, "SET"                ; 58:20
   195  LoadConst r152, "k"
   196  MakeArray r149, r151, 2
   197  LoadConst r150, "SET k"
   198  Call r149, @skate.redis.words
   199  Move r145, r149
-  200  Move r153, r6                        ; 52:33
-  201  LoadConst r154, type string          ; 52:20
+  200  Move r153, r6                        ; 58:33
+  201  LoadConst r154, type string          ; 58:20
   202  Call r153, @skate.redis.argument
   203  Move r146, r153
-  204  LoadGlobal r147, g12 expiry          ; 52:43
-  205  LoadConst r157, "NX"                 ; 52:20
+  204  LoadGlobal r147, g12 expiry          ; 58:43
+  205  LoadConst r157, "NX"                 ; 58:20
   206  MakeArray r155, r157, 1
   207  LoadConst r156, "NX"
   208  Call r155, @skate.redis.words
   209  Move r148, r155
   210  MakeArray r144, r145, 4
-  211  Call r144, @skate.redis.command
+  211  Call r144, @skate.redis.joined
   212  Move r143, r144
-  213  Call r143, @skate.redis.@toString    ; 52:18
+  213  Call r143, @skate.redis.@toString    ; 58:18
   214  Move r23, r143
-  215  MakeRecord r12, { array: string, bytes: string, empty: string, escaped: string, joined: string, lines: string, numbers: string, quoted: string, secret: string, spaced: string, spliced: string }, r13 ; 43:12
+  215  MakeRecord r12, { array: string, bytes: string, empty: string, escaped: string, joined: string, lines: string, numbers: string, quoted: string, secret: string, spaced: string, spliced: string }, r13 ; 49:12
   216  Return r12
 
 fn index.expiry (src/index.sk8) params=0 captures=0 frame=5
-    0  LoadConst r3, "EX"                   ; 8:19
+    0  LoadConst r3, "EX"                   ; 14:19
     1  LoadConst r4, "300"
     2  MakeArray r1, r3, 2
     3  LoadConst r2, "EX 300"

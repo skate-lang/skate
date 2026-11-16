@@ -1015,7 +1015,7 @@ fn count(n: usize, what: &str) -> String {
     }
 }
 
-fn quoted(text: &str) -> String {
+pub(crate) fn quoted(text: &str) -> String {
     let mut out = String::new();
     write_string(text, &mut out);
     out

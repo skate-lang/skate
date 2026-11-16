@@ -10,25 +10,41 @@
 //! without any I/O. The password, from the URL or the parameter, is kept
 //! here by the handle's id and never in the handle itself, so the
 //! handle's text can't show it.
+//!
+//! `call` sends a command on the run's connection (`connection.rs`:
+//! blocking sockets, the handshake, the pool) and reads the reply into
+//! the type the program named (`reply.rs`). Nothing logged or put in an
+//! error holds a key or a value: a log line names the command's first
+//! word, and an error the command's text form, `?` for each value.
+
+mod connection;
+mod reply;
 
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use skate_bytecode::{TypeDesc, Width};
-use skate_vm::{Args, Resource, Trap, Value, Vm};
+use skate_log::Level;
+use skate_resp::Frame;
+use skate_vm::{Args, Resource, Trap, TrapKind, Value, Vm};
 
 use crate::files::{self, Access};
 use crate::{Natives, wrong};
+use connection::{Broke, Deadline, Failed, Unreached};
+
+pub(crate) use connection::release;
 
 pub(crate) const NATIVES: Natives = &[
     ("@skate.redis.Redis.configure", configure),
+    ("@skate.redis.Redis.connect", connect),
+    ("@skate.redis.Redis.call", call),
+    ("@skate.redis.CommandError.message", command_error_message),
     ("@skate.redis.words", words),
     ("@skate.redis.argument", argument),
-    ("@skate.redis.command", command),
+    ("@skate.redis.joined", joined),
 ];
 
 /// The record a `RedisCommand` is.
@@ -111,7 +127,7 @@ fn width(ty: &TypeDesc) -> Width {
 }
 
 /// The parts of a template put together, in order.
-fn command(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+fn joined(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let Value::Array(all) = vm.arg(args, 0).clone() else {
         return Err(wrong("a command's parts that aren't an array"));
     };
@@ -352,11 +368,9 @@ fn host_and_port(text: &str) -> Result<(String, u16), String> {
 
 /// A server's settings, by its handle's id. Read when connecting.
 #[derive(Debug)]
-#[allow(dead_code, reason = "read when connecting, which isn't built yet")]
 pub(crate) struct Settings {
     pub url: Url,
-    /// The socket as the gate resolved it, for a socket.
-    pub socket: Option<PathBuf>,
+    /// Read when a `rediss://` connection is opened, through the gate.
     pub root_certificate: Option<String>,
     pub timeout: Duration,
     pub max_reply_bytes: u64,
@@ -463,7 +477,9 @@ fn settle(
             );
         }
     };
-    let socket = match &url.endpoint {
+    // A socket is checked against the grants here and against the disk
+    // when it's connected to, as Postgres's is.
+    match &url.endpoint {
         Endpoint::Tcp { tls, host, port } => {
             let scheme = if *tls { "rediss" } else { "redis" };
             if !crate::client::allowed(scheme, host, *port) {
@@ -476,10 +492,9 @@ fn settle(
                     "`{shown}` isn't in `skate.toml`'s `[network] destinations`, so the program may not connect to it: add `'{shown}'` there"
                 ));
             }
-            None
         }
         Endpoint::Socket(path) => match files::check(path, Access::Write) {
-            Ok((resolved, Access::Write)) => Some(resolved),
+            Ok((_, Access::Write)) => {}
             Ok((_, Access::Read)) => {
                 return Err(format!(
                     "the socket `{path}` is in `skate.toml`'s `[files] read`, but connecting to a socket writes to it: move `'{path}'` to `[files] write`"
@@ -491,14 +506,240 @@ fn settle(
                 ));
             }
         },
-    };
+    }
     Ok(Settings {
         url,
-        socket,
         root_certificate: root,
         timeout: Duration::from_micros(micros),
         max_reply_bytes,
     })
+}
+
+/// The handle a call is on, and its settings.
+fn handle(vm: &Vm<'_>, args: Args) -> Result<(Rc<Resource>, Arc<Settings>), Trap> {
+    let Value::Resource(resource) = vm.arg(args, 0) else {
+        return Err(wrong("a Redis server that isn't a `Redis`"));
+    };
+    let settings = servers()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&resource.id)
+        .cloned()
+        .ok_or_else(|| wrong("a `Redis` with no settings"))?;
+    Ok((Rc::clone(resource), settings))
+}
+
+/// The run ran out of time waiting for the server.
+fn run_timeout() -> Trap {
+    Trap::new(
+        TrapKind::Timeout,
+        "the request ran out of time during a Redis command",
+    )
+}
+
+/// A `Duration` as a message shows it: `5s`, `250ms`.
+fn shown_duration(duration: Duration) -> String {
+    let millis = duration.as_millis();
+    if millis % 1000 == 0 {
+        format!("{}s", millis / 1000)
+    } else {
+        format!("{millis}ms")
+    }
+}
+
+/// Why no connection could be had, as a `ConnectError`'s reason; the
+/// run's own timeout and memory limit are traps.
+fn unreached(
+    settings: &Settings,
+    unreached: Unreached,
+    deadline: Deadline,
+) -> Result<String, Trap> {
+    match unreached {
+        Unreached::Refused(reason) => Ok(reason),
+        Unreached::Late if deadline.run_ends_first => Err(run_timeout()),
+        Unreached::Late => Ok(format!(
+            "the server didn't answer within the `timeout` of {}",
+            shown_duration(settings.timeout)
+        )),
+        Unreached::Room(trap) => Err(trap),
+    }
+}
+
+fn connect_error(vm: &Vm<'_>, settings: &Settings, reason: String) -> Value {
+    let error = vm.std_record(
+        "ConnectError",
+        &[
+            ("target", Value::str(settings.url.shown())),
+            ("reason", Value::str(reason)),
+        ],
+    );
+    Value::failure(error, Vec::new())
+}
+
+/// `redis.connect()`: the run's connection, opened now if it isn't yet.
+fn connect(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let (resource, settings) = handle(vm, args)?;
+    let deadline = Deadline::new(settings.timeout, vm.deadline());
+    let vm_ref: &Vm<'_> = vm;
+    let mut room = |bytes| vm_ref.room_for(bytes);
+    match connection::with(
+        resource.id,
+        &settings,
+        deadline,
+        &mut room,
+        |_, _, _| Ok(()),
+    ) {
+        Ok(()) => Ok(Value::Null),
+        Err(Failed::Unreached(why)) => {
+            let reason = unreached(&settings, why, deadline)?;
+            Ok(connect_error(vm, &settings, reason))
+        }
+        Err(Failed::Broke(_)) => Err(wrong("connecting broke an exchange it didn't make")),
+    }
+}
+
+/// An error reply's code and reason: its first word when that's in
+/// capitals, as Redis's are (`WRONGTYPE`, `NOSCRIPT`), else `ERR`.
+fn server_error(text: &[u8]) -> (String, String) {
+    let text = String::from_utf8_lossy(text);
+    let text = without_arguments(&text);
+    let (first, rest) = text.split_once(' ').unwrap_or((text, ""));
+    let is_code = first.starts_with(|c: char| c.is_ascii_uppercase())
+        && first
+            .chars()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_' || c == '-');
+    if is_code && !rest.trim().is_empty() {
+        (first.to_string(), rest.trim().to_string())
+    } else {
+        ("ERR".to_string(), text.trim().to_string())
+    }
+}
+
+/// An error's text without the arguments Redis repeats after an unknown
+/// command (`…, with args beginning with: 'key' 'value'`): a key or a
+/// value must not reach an error or a log.
+fn without_arguments(text: &str) -> &str {
+    match text.find(", with args beginning with:") {
+        Some(at) => &text[..at],
+        None => text,
+    }
+}
+
+fn command_error(vm: &Vm<'_>, code: Option<String>, reason: String, shown: &str) -> Value {
+    let error = vm.std_record(
+        "CommandError",
+        &[
+            ("code", code.map_or(Value::Null, Value::str)),
+            ("reason", Value::str(reason)),
+            ("command", Value::str(shown)),
+        ],
+    );
+    Value::failure(error, Vec::new())
+}
+
+/// `redis.call(Reply, command)`: the command sent on the run's
+/// connection, and its reply read as a `Reply`.
+fn call(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let (resource, settings) = handle(vm, args)?;
+    let Value::Type(ty) = vm.arg(args, 1).clone() else {
+        return Err(wrong("a reply type that isn't a type"));
+    };
+    let command = vm.arg(args, 2).clone();
+    let shown = vm.field(&command, "shown").as_str().to_string();
+    let Value::Array(arguments) = vm.field(&command, "arguments") else {
+        return Err(wrong("a command without its arguments"));
+    };
+    let mut parts: Vec<&[u8]> = Vec::with_capacity(arguments.len());
+    for argument in arguments.iter() {
+        match argument {
+            Value::Secret(hidden) => match &hidden.0 {
+                Value::Bytes(data) => parts.push(data),
+                _ => return Err(wrong("a command's argument that isn't bytes")),
+            },
+            _ => return Err(wrong("a command's argument that isn't kept secret")),
+        }
+    }
+    let mut out = Vec::new();
+    skate_resp::encode(&parts, &mut out);
+    // The command's name and nothing after it: a later word may be a key.
+    let name = shown.split(' ').next().unwrap_or_default().to_string();
+    let destination = settings.url.shown();
+    let started = Instant::now();
+    let deadline = Deadline::new(settings.timeout, vm.deadline());
+    let exchanged = {
+        let vm_ref: &Vm<'_> = vm;
+        let mut room = |bytes| vm_ref.room_for(bytes);
+        connection::with(
+            resource.id,
+            &settings,
+            deadline,
+            &mut room,
+            |connection, deadline, room| connection.exchange(&out, 1, deadline, room),
+        )
+    };
+    let elapsed = started.elapsed().as_millis();
+    let reply = match exchanged {
+        Ok(mut replies) => replies.pop().unwrap_or(Frame::Null),
+        Err(Failed::Unreached(why)) => {
+            let reason = unreached(&settings, why, deadline)?;
+            vm.log(
+                Level::Warning,
+                &format!("{name} {destination} failed {elapsed}ms: couldn't connect: {reason}"),
+            );
+            return Ok(connect_error(vm, &settings, reason));
+        }
+        Err(Failed::Broke(broke)) => {
+            let reason = match &broke {
+                Broke::Late if deadline.run_ends_first => return Err(run_timeout()),
+                Broke::Room(trap) => return Err(trap.clone()),
+                Broke::Late => format!(
+                    "there was no reply within the `timeout` of {}",
+                    shown_duration(settings.timeout)
+                ),
+                other => connection::describe(other),
+            };
+            // A reply that arrived whole shows the command ran; anything
+            // short of one can't say.
+            let outcome = match broke {
+                Broke::TooLarge(_) | Broke::Closed { partway: true } => "the command ran",
+                _ => "the command may have run",
+            };
+            vm.log(
+                Level::Warning,
+                &format!("{name} {destination} failed {elapsed}ms: {reason}"),
+            );
+            return Ok(command_error(
+                vm,
+                None,
+                format!("{reason}, so {outcome}"),
+                &shown,
+            ));
+        }
+    };
+    if let Some(text) = reply::first_error(&reply) {
+        let (code, reason) = server_error(text);
+        vm.log(
+            Level::Warning,
+            &format!("{name} {destination} {code} {elapsed}ms"),
+        );
+        return Ok(command_error(vm, Some(code), reason, &shown));
+    }
+    vm.log(Level::Debug, &format!("{name} {destination} {elapsed}ms"));
+    match reply::read(vm, &ty, &reply) {
+        Ok(value) => crate::json::gated(vm, &ty, value),
+        Err(issues) => Ok(crate::json::issues_failure(vm, "DecodeError", issues)),
+    }
+}
+
+/// A `CommandError`'s message: the command, and what went wrong.
+fn command_error_message(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let error = vm.arg(args, 0);
+    let command = vm.field(error, "command").as_str().to_string();
+    let reason = vm.field(error, "reason").as_str().to_string();
+    Ok(Value::str(match vm.field(error, "code") {
+        Value::Null => format!("`{command}` failed: {reason}"),
+        code => format!("`{command}` failed: {} {reason}", code.as_str()),
+    }))
 }
 
 #[cfg(test)]
@@ -662,6 +903,28 @@ mod tests {
             "{tls}"
         );
         crate::client::set_destinations(Vec::new(), true);
+    }
+
+    /// An error reply's code is its first word when that's in capitals,
+    /// and `ERR` otherwise; the arguments Redis repeats after an unknown
+    /// command are dropped, since one may be a key or a value.
+    #[test]
+    fn an_error_replys_code_is_its_first_word_in_capitals() {
+        let said = |text: &str| {
+            let (code, reason) = server_error(text.as_bytes());
+            format!("{code}|{reason}")
+        };
+        assert_eq!(
+            said("WRONGTYPE Operation against a key holding the wrong kind of value"),
+            "WRONGTYPE|Operation against a key holding the wrong kind of value"
+        );
+        assert_eq!(
+            said("ERR unknown command 'FOO', with args beginning with: 'secretkey' 'v' "),
+            "ERR|unknown command 'FOO'"
+        );
+        assert_eq!(said("Wrongtype not a code"), "ERR|Wrongtype not a code");
+        assert_eq!(said("no code at all"), "ERR|no code at all");
+        assert_eq!(said("NOSCRIPT"), "ERR|NOSCRIPT");
     }
 
     /// A number in a hole is written as Skate writes it in text, by its

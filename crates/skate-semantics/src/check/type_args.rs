@@ -16,6 +16,9 @@ pub(crate) enum Boundary {
     Sql,
     /// Environment variables: text, as a form is, and single-valued.
     Environment,
+    /// A Redis reply: text, bytes, numbers, booleans, null, arrays,
+    /// sets and maps, read into the declared type.
+    Redis,
     /// No format of its own: a program's own `extends Data`.
     Any,
 }
@@ -333,6 +336,7 @@ impl Checker<'_> {
             // does; environment variables are flat text.
             "@skate.process" if def.name.starts_with("ProfileParameters.") => Boundary::Json,
             "@skate.process" => Boundary::Environment,
+            "@skate.redis" => Boundary::Redis,
             _ => Boundary::Any,
         }
     }
@@ -515,6 +519,8 @@ impl Checker<'_> {
             // none yet. Refusing says so with a fix; accepting would
             // build a `Timestamp` the codec never saw.
             Boundary::Environment => false,
+            // A reply holds only the number; its unit is the command's.
+            Boundary::Redis => false,
             Boundary::Any => false,
         }
     }
@@ -581,6 +587,16 @@ impl Checker<'_> {
                     }
                 }
             }
+            // A reply has no JSON in it: a value stored as JSON is text,
+            // read as a `string` and then decoded, each step written.
+            TypeKind::Named(decl, _)
+                if Some(decl) == self.sig.types.json_decl && boundary == Boundary::Redis =>
+            {
+                Some(at(
+                    "a `Json`, which can't be read from a Redis reply: a value stored as JSON is text"
+                        .to_string(),
+                ))
+            }
             TypeKind::Named(decl, _) if Some(decl) == self.sig.types.json_decl => None,
             // A secret is read like what it holds, and wrapped; it's
             // never written out, at any boundary.
@@ -623,6 +639,22 @@ impl Checker<'_> {
                 // doesn't exist.
                 if self.has_codec(decl, boundary) {
                     return None;
+                }
+                // Redis sends an instant or a span as a bare number,
+                // and the command, not the reply, says its unit.
+                if boundary == Boundary::Redis
+                    && (Some(decl) == self.sig.types.duration_decl
+                        || Some(decl) == self.sig.types.timestamp_decl)
+                {
+                    let shown = self.sig.types.decl(decl).name.clone();
+                    let (from, command) = if Some(decl) == self.sig.types.timestamp_decl {
+                        ("fromSeconds", "EXPIRETIME")
+                    } else {
+                        ("fromMilliseconds", "PTTL")
+                    };
+                    return Some(at(format!(
+                        "a `{shown}`, which can't be read from a Redis reply: a reply holds only the number, and the command says its unit, as `{shown}.{from}` reads `{command}`'s"
+                    )));
                 }
                 if Some(decl) == self.sig.types.duration_decl {
                     let shown = self.sig.types.decl(decl).name.clone();
@@ -696,6 +728,17 @@ impl Checker<'_> {
                 let string_keys =
                     matches!(self.sig.types.kind(key), TypeKind::Text(p) if *p == self.sig.types.empty_record);
                 match boundary {
+                    Boundary::Redis => self
+                        .not_data_inner(key, seen, &format!("{path}[…]"), constructing, boundary)
+                        .or_else(|| {
+                            self.not_data_inner(
+                                value,
+                                seen,
+                                &format!("{path}[…]"),
+                                constructing,
+                                boundary,
+                            )
+                        }),
                     Boundary::Json if string_keys => self.not_data_inner(
                         value,
                         seen,
@@ -725,8 +768,13 @@ impl Checker<'_> {
                 }
             }
             // A database has a binary column (a BLOB), so a row's
-            // `bytes` field reads one byte for byte.
-            TypeKind::Bytes if boundary == Boundary::Sql => None,
+            // `bytes` field reads one byte for byte, as a Redis reply's
+            // bulk string does.
+            TypeKind::Bytes if matches!(boundary, Boundary::Sql | Boundary::Redis) => None,
+            // A reply's sets and maps are its own: `SMEMBERS`, `HGETALL`.
+            TypeKind::Set(item) if boundary == Boundary::Redis => {
+                self.not_data_inner(item, seen, &format!("{path}[]"), constructing, boundary)
+            }
             // `bytes` is deliberately not plain data elsewhere: JSON has
             // no byte type, so allowing it would silently choose an
             // encoding.

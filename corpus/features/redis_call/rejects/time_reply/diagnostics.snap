@@ -1,0 +1,21 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a reply isn't read as a `Timestamp` or a `Duration`, alone or as a field: Redis sends only the number, and the command says its unit, so the program reads an `integer` and converts it"
+---
+error[E0416]: `call` only works with plain data, and `Duration` isn't plain data
+   ╭▸ src/index.sk8:12:5
+   │
+12 │     cache.call(Duration, redis`PTTL {key}`);
+   │     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ `Duration` is used here
+   │
+   ├ note: Plain data is what can be written out as text and read back: numbers, strings, booleans, `null`, and arrays, unions and records of those, and for JSON a `Map` with `string` keys. `Duration` can't be read from a Redis reply: a reply holds only the number, and the command says its unit, as `Duration.fromMilliseconds` reads `PTTL`'s.
+   ╰ help: read the number as an `integer`, and convert it with the unit the command gives, such as `Duration.fromMilliseconds(number)`
+
+error[E0416]: `call` only works with plain data, and `Expiry` isn't plain data
+   ╭▸ src/index.sk8:15:5
+   │
+15 │     cache.call(Expiry, redis`HGETALL expiry:{key}`);
+   │     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ `Expiry` is used here
+   │
+   ├ note: Plain data is what can be written out as text and read back: numbers, strings, booleans, `null`, and arrays, unions and records of those, and for JSON a `Map` with `string` keys. `Expiry.at` is a `Timestamp`, which can't be read from a Redis reply: a reply holds only the number, and the command says its unit, as `Timestamp.fromSeconds` reads `EXPIRETIME`'s.
+   ╰ help: read the number as an `integer`, and convert it with the unit the command gives, such as `Timestamp.fromSeconds(number)`

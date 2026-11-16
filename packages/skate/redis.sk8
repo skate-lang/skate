@@ -5,9 +5,10 @@
 // A command is Redis's own words, split on spaces, the first being the
 // command's name. A hole is one argument whatever it holds, so a value
 // with a space or a newline in it can't become two, and `bytes` go as
-// they are. Sending a command to a server isn't built yet.
+// they are. `cache.call(Type, command)` sends one and reads the reply as
+// `Type`.
 
-import @skate.errors [ConfigurationError];
+import @skate.errors [ConfigurationError, ConnectError, DecodeError];
 import @skate.timestamp [Duration];
 import @skate.typing [opaque];
 
@@ -25,8 +26,26 @@ export type RedisCommand = opaque(RedisParts);
 export constant @toString = (self: RedisCommand): string => self.shown;
 
 // A Redis server to send commands to. `Redis.configure(url)` says where
-// it is and does no I/O.
+// it is and does no I/O; the first command of a request connects, and
+// the connection is released when the request (or test) ends.
 export type Redis = native;
+
+// Redis answered a command with an error, or the exchange broke. `code`
+// is Redis's word for the kind of error (`'WRONGTYPE'`, `'NOSCRIPT'`,
+// `'ERR'` for a general one), for telling one failure from another;
+// `null` when the failure isn't the server's answer: no reply within
+// `timeout`, the connection dropped, or a reply too large or unreadable.
+// Then the command may or may not have run. `command` is the command as
+// written, with `?` for each value.
+export type CommandError extends Error = {
+    code: string | null,
+    reason: string,
+    command: string,
+    getter message: string = (self) => native,
+};
+
+// What running a command can fail with.
+export type RedisError = ConnectError | CommandError;
 
 // A server by URL: `'redis://cache.internal'`, `rediss://` for TLS,
 // `'unix:///run/redis/redis.sock'` for a socket on this machine. A user
@@ -47,6 +66,28 @@ export constant Redis.configure = (
     maxReplyBytes: integer = 8_388_608,
 ): Result<Redis, ConfigurationError> => native;
 
+// Connects now, rather than on the first command; calling it again does
+// nothing.
+export constant connect = (self: Redis): Result<void, ConnectError> => native;
+
+// Sends `command` and reads the reply as a `$Reply`: text as `string`
+// or `bytes`, a number as an integer type, `float` or `decimal` (from a
+// number, or text holding one), `boolean` from a boolean or the integers
+// 0 and 1, `T | null` for a reply that may be null, `T[]` or `Set<T>`
+// from an array or a set, `Map<K, V>` from a map, and a record from a
+// map by its fields' names or from an array of one item per field, in
+// order. A reply that doesn't fit is a `DecodeError` saying where. An
+// error reply, or one inside an array, is a `CommandError`.
+//
+// It waits no longer than `timeout`, nor past the request's own time.
+// A command that runs out of time, or whose reply can't be read, leaves
+// its connection closed rather than reused, and is never sent again.
+export constant call = (
+    self: Redis,
+    $Reply: type extends Data,
+    command: RedisCommand,
+): Result<$Reply, RedisError | DecodeError> => native;
+
 // What a `redis` template is built from, in order: words written in the
 // template (with any holes joined into them), each shown as `shown`
 // says; a hole's value, one argument per item of an array; and the
@@ -55,4 +96,4 @@ constant words = (texts: string[], shown: string): RedisCommand => native;
 
 constant argument = (value: $Value, $Value: type): RedisCommand => native;
 
-constant command = (parts: RedisCommand[]): RedisCommand => native;
+constant joined = (parts: RedisCommand[]): RedisCommand => native;

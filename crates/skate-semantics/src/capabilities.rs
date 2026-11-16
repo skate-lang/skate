@@ -202,9 +202,13 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.number.integer.compare",
     "@skate.number.integer.parse",
     "@skate.number.integer.quotient",
-    // @skate.redis: building a command from a template reaches nothing.
+    // @skate.redis: building a command from a template reaches nothing,
+    // and sending one uses a handle the app configured, as a query does.
     "@skate.redis.argument",
-    "@skate.redis.command",
+    "@skate.redis.joined",
+    "@skate.redis.CommandError.message",
+    "@skate.redis.Redis.call",
+    "@skate.redis.Redis.connect",
     "@skate.redis.words",
     // @skate.regex
     "@skate.regex.escapeText",
@@ -501,7 +505,8 @@ mod tests {
     }
 
     /// A Redis server may be a socket, a file, so naming one needs
-    /// `files` as well as `network`; building a command needs neither.
+    /// `files` as well as `network`; building a command needs neither,
+    /// nor does sending one to a server the app configured.
     #[test]
     fn configuring_redis_needs_network_and_files() {
         assert_eq!(
@@ -511,5 +516,9 @@ mod tests {
         assert!(classify("@skate.redis.argument").is_empty());
         assert!(super::NEEDS_NONE.contains(&"@skate.redis.words"));
         assert!(!super::NEEDS_NONE.contains(&"@skate.redis.Redis.configure"));
+        for sending in ["@skate.redis.Redis.connect", "@skate.redis.Redis.call"] {
+            assert!(classify(sending).is_empty(), "{sending}");
+            assert!(super::NEEDS_NONE.contains(&sending), "{sending}");
+        }
     }
 }

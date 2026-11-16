@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a reply isn't read as `Json`: a value stored as JSON is text, read as a `string` and passed to `Json.decode`, each step written out"
+---
+error[E0416]: `call` only works with plain data, and `Json` isn't plain data
+   ╭▸ src/index.sk8:10:5
+   │
+10 │     cache.call(Json, redis`GET visitor:{id}`);
+   │     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ `Json` is used here
+   │
+   ├ note: Plain data is what can be written out as text and read back: numbers, strings, booleans, `null`, and arrays, unions and records of those, and for JSON a `Map` with `string` keys. `Json` can't be read from a Redis reply: a value stored as JSON is text.
+   ╰ help: read the reply as a `string`, and pass that to `Json.decode` with the type the JSON holds

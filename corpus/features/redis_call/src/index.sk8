@@ -1,0 +1,87 @@
+// feature: `cache.call(Type, command)` sends a command and reads the reply as the type named (text, bytes, numbers, booleans, `null`, arrays, sets, maps and records), and `cache.connect()` connects first; a server that isn't there is a `ConnectError` from either, saying where and why, and a `CommandError` names the command with `?` for each value, and Redis's word for the error when it's the server's
+// describes: "Redis"
+// expect: { called: 'connect: couldn\'t connect to redis://127.0.0.1:1: nothing is listening at 127.0.0.1:1: check the port, and that the server is running', connected: 'connect: couldn\'t connect to redis://127.0.0.1:1: nothing is listening at 127.0.0.1:1: check the port, and that the server is running', refused: 'command WRONGTYPE: `LPUSH ? ?` failed: WRONGTYPE Operation against a key holding the wrong kind of value', unanswered: 'command null: `BLPOP jobs ? 0` failed: there was no reply within the `timeout` of 5s, so the command may have run' }
+//
+// Sending commands to a real server, and reading every kind of reply,
+// is in `corpus/redis/client`, which `skate-test`'s `tests/redis.rs`
+// runs against a throwaway `redis-server`; the replies no honest server
+// sends are scripted there too. This case is the call's shape at every
+// stage, and what it does when there's no server.
+
+import @skate.errors [ConnectError, DecodeError];
+import @skate.redis [redis, CommandError, Redis, RedisError];
+
+type Scored = { member: string, score: float };
+type Profile = { name: string, visits: integer, note: string | null };
+type Members = Set<string>;
+type Fields = Map<string, string>;
+// A literal type is named before it's passed, as a generic one is.
+type Done = 'OK';
+
+constant nowhere = Redis.configure('redis://127.0.0.1:1') ?? panic('nowhere');
+
+// What a failure says, by its kind.
+constant said = (result: Result<string, RedisError | DecodeError>): string =>
+    result.catch((error) =>
+        ok(
+            match (error) {
+                e: ConnectError => `connect: {e.message}`,
+                e: CommandError => `command {e.code ?? 'null'}: {e.message}`,
+                e: DecodeError => `decode: {e.message}`,
+            },
+        ));
+
+constant connected = (cache: Redis): Result<string, RedisError | DecodeError> => {
+    try cache.connect();
+    return ok('connected');
+};
+
+// Each of these reads its reply as its own type; with no server, the
+// first fails before anything is sent.
+constant read = (
+    cache: Redis,
+    page: string,
+    visitor: string,
+): Result<string, RedisError | DecodeError> => {
+    constant hits = try cache.call(integer, redis`INCR hits:{page}`);
+    constant body = try cache.call(bytes | null, redis`GET page:{page}`);
+    constant known = try cache.call(boolean, redis`SISMEMBER seen {visitor}`);
+    constant top = try cache.call(Scored[], redis`ZRANGE board 0 9 REV WITHSCORES`);
+    constant profile = try cache.call(Profile, redis`HGETALL profile:{visitor}`);
+    constant members = try cache.call(Members, redis`SMEMBERS seen`);
+    constant fields = try cache.call(Fields, redis`HGETALL settings`);
+    constant set = try cache.call(Done, redis`SET greeting hello`);
+    return ok(
+        `{hits} {body?.length ?? 0} {known} {top.length} {profile.name} {members.length} {fields.length} {set}`,
+    );
+};
+
+export constant main = (): {
+    called: string,
+    connected: string,
+    refused: string,
+    unanswered: string,
+} => ({
+    connected: said(connected(nowhere)),
+    called: said(read(nowhere, 'about', 'ann')),
+    // What each kind of `CommandError` says: the server's, with its
+    // code, and one that isn't, without.
+    refused: said(
+        failure(
+            CommandError({
+                code: 'WRONGTYPE',
+                reason: 'Operation against a key holding the wrong kind of value',
+                command: 'LPUSH ? ?',
+            }),
+        ),
+    ),
+    unanswered: said(
+        failure(
+            CommandError({
+                code: null,
+                reason: 'there was no reply within the `timeout` of 5s, so the command may have run',
+                command: 'BLPOP jobs ? 0',
+            }),
+        ),
+    ),
+});

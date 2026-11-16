@@ -1,6 +1,12 @@
 // feature: `` redis`…` `` commands: words split at spaces and line breaks, a hole one argument whatever it holds (a space or a line break in it included), a hole inside a word joined into it, an array one argument per item, quotes for literal text with spaces, a spliced command, and the text form with `?` for each value
 // describes: "Redis"
 // expect: { array: 'DEL ? ? ?', bytes: 'SET page:? ? EX 300', empty: 'DEL', escaped: 'SET braces {x}', joined: 'INCR rate:?:?', lines: 'HSET profile:? name ? visits ?', numbers: 'ZADD board ? ? ? ?', quoted: 'SET greeting "hello there" \'it is\'', secret: 'SET token ?', spaced: 'SET ? v', spliced: 'SET k ? EX 300 NX' }
+//
+// What a command's arguments are, byte for byte, is in
+// `skate-program`'s `tests/redis.rs`. Sending commands and reading
+// their replies is `corpus/features/redis_call` at every stage, and on
+// a real server `corpus/redis/client`, which `skate-test`'s
+// `tests/redis.rs` runs.
 
 import @skate.redis [redis, RedisCommand];
 
