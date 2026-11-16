@@ -188,6 +188,16 @@ fn from_source(
         }
         return Err(Stop::Reported);
     }
+    // A library is used from its source, so a `.sk8r` of one has no
+    // use: there's no `main` in it to serve.
+    if emit == Emit::Bytecode
+        && let Some(package) = &read.config.package
+    {
+        return Err(Stop::Failed(format!(
+            "this project is a library, `{0}`, so there's nothing to build: other projects use its source, after `skate package add {0} <git url>`. Check it with `skate check`, and run its tests with `skate test`",
+            package.name
+        )));
+    }
     let project = Project::from_config(&config).map_err(Stop::Failed)?;
     let default = beside_project(&project.root, emit)?;
     let failed = |error: LoadError| match error {

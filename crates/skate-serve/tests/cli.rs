@@ -469,6 +469,21 @@ fn refuses_to_start_without_a_main_to_call() {
     );
 }
 
+/// A library has no `main` by design, so the advice to add one would be
+/// wrong: it says what the project is and what to run instead.
+#[test]
+fn refuses_to_serve_a_library_saying_what_it_is() {
+    let stderr = refused(
+        "[package]\nname = '@acme.billing'\nversion = '0.1.0'\nexports = ['index']\n",
+        "export constant greeting = 'hello';\n",
+    );
+    assert!(
+        stderr.contains("not starting: this project is a library, `@acme.billing`, so there's no `main` to serve. Run its tests with `skate test`; a web app uses it after `skate package add @acme.billing <git url>`\n"),
+        "{stderr}"
+    );
+    assert!(!stderr.contains("add `export constant main"), "{stderr}");
+}
+
 /// `main` has one signature, so a `Result` is refused before the server
 /// starts rather than being answered with an automatic 500.
 #[test]

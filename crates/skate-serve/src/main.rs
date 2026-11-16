@@ -604,6 +604,14 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
     }
     let main = match &compiled.web_main {
         Ok(main) => *main,
+        // A library has no `main`, and adding one isn't the fix.
+        Err(_) if read.config.package.is_some() => {
+            let name = read.config.package.as_ref().map(|p| p.name.as_str());
+            return startup.say(&format!(
+                "not starting: this project is a library, `{0}`, so there's no `main` to serve. Run its tests with `skate test`; a web app uses it after `skate package add {0} <git url>`",
+                name.unwrap_or_default()
+            ));
+        }
         Err(problem) => {
             return startup.say(&format!(
                 "not starting: there's no `main` to call: {problem}"

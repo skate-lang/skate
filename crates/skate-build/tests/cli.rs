@@ -73,6 +73,28 @@ fn builds_the_current_project_beside_its_settings() {
     assert!(stdout(&output).is_empty());
 }
 
+/// A library is used from its source and has no `main`, so a `.sk8r` of
+/// one could never be served: it's refused, saying what the project is
+/// and what to run. Its listing can still be read.
+#[test]
+fn a_library_is_not_built_into_a_program() {
+    let (_dir, app) = project("semantic/ok/app");
+    let config = app.join("skate.toml");
+    let mut text = std::fs::read_to_string(&config).unwrap();
+    text.push_str("\n[package]\nname = '@acme.billing'\nversion = '0.1.0'\nexports = ['index']\n");
+    std::fs::write(&config, text).unwrap();
+    let output = build(&app, &[]);
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        stderr(&output),
+        "error: this project is a library, `@acme.billing`, so there's nothing to build: other projects use its source, after `skate package add @acme.billing <git url>`. Check it with `skate check`, and run its tests with `skate test`\n"
+    );
+    assert!(!app.join("app.sk8r").exists());
+    let output = build(&app, &["--emit", "listing"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(app.join("app.sk8listing").exists());
+}
+
 /// A built program runs under the `skate.toml` it carries, so a setting
 /// with an error stops the build, rather than the server that runs it.
 #[test]
