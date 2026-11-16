@@ -35,6 +35,7 @@ pub mod sql;
 mod string;
 pub mod testing;
 mod timestamp;
+mod tls;
 
 /// Whether `text` is an instant as a decoder reads one into a `Timestamp`
 /// (RFC 3339, or a database's own form): for checking a value before it

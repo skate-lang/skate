@@ -186,7 +186,10 @@ fn parse(url: &str) -> Result<Target, String> {
     }
     let tls = if verify {
         config.ssl_mode(SslMode::Require);
-        Some(Arc::new(tls_config(root.as_deref())?))
+        Some(Arc::new(crate::tls::config(
+            root.as_deref(),
+            "sslrootcert",
+        )?))
     } else {
         None
     };
@@ -220,37 +223,6 @@ fn is_loopback(host: &str) -> bool {
             .trim_matches(['[', ']'])
             .parse::<IpAddr>()
             .is_ok_and(|ip| ip.is_loopback())
-}
-
-/// Verified TLS: the system's roots, or only the authority in
-/// `sslrootcert`.
-fn tls_config(root: Option<&str>) -> Result<rustls::ClientConfig, String> {
-    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
-    let builder = rustls::ClientConfig::builder_with_provider(provider)
-        .with_safe_default_protocol_versions()
-        .map_err(|e| e.to_string())?;
-    let config = match root {
-        Some(path) => {
-            let pem = crate::files::read(path).map_err(|e| format!("`sslrootcert`'s file {e}"))?;
-            let mut roots = rustls::RootCertStore::empty();
-            for cert in rustls::pki_types::pem::PemObject::pem_slice_iter(&pem) {
-                let cert: rustls::pki_types::CertificateDer =
-                    cert.map_err(|e| format!("`sslrootcert` `{path}` isn't PEM: {e}"))?;
-                roots
-                    .add(cert)
-                    .map_err(|e| format!("`sslrootcert` `{path}`: {e}"))?;
-            }
-            builder.with_root_certificates(roots).with_no_client_auth()
-        }
-        None => {
-            use rustls_platform_verifier::BuilderVerifierExt;
-            builder
-                .with_platform_verifier()
-                .map_err(|e| e.to_string())?
-                .with_no_client_auth()
-        }
-    };
-    Ok(config)
 }
 
 /// One open connection, with the runtime its I/O runs on.
@@ -1241,7 +1213,9 @@ mod tests {
         std::os::unix::fs::symlink(certs.join("ca.pem"), certs.join("within.pem")).expect("a link");
         std::os::unix::fs::symlink(outside.path().join("ca.pem"), certs.join("out.pem"))
             .expect("a link");
-        let read = |name: &str| tls_config(Some(&certs.join(name).display().to_string()));
+        let read = |name: &str| {
+            crate::tls::config(Some(&certs.join(name).display().to_string()), "sslrootcert")
+        };
         assert!(read("ca.pem").is_ok());
         assert!(read("within.pem").is_ok());
         let Err(refused) = read("out.pem") else {
