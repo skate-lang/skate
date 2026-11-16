@@ -56,8 +56,8 @@
 //! ```json
 //! "program": {
 //!   "file": "app.sk8r",
-//!   "summary": "bytecode from Skate 0.2.0, serves `main`, 1 file, 3 functions",
-//!   "skateToml": "[project]\nskate = '0.2'\n"
+//!   "summary": "bytecode from Skate 0.3.0, serves `main`, 1 file, 3 functions",
+//!   "skateToml": "[project]\nskate = '0.3'\n"
 //! }
 //! ```
 //!
