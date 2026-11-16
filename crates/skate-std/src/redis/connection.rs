@@ -311,6 +311,19 @@ pub(crate) fn release() {
     }
 }
 
+/// Closes the idle pooled connections to the `Redis` handles `ids`.
+pub(crate) fn retire(ids: &[u64]) {
+    let closed: Vec<(u64, Connection)> = {
+        let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
+        let (closed, kept) = std::mem::take(&mut *pool)
+            .into_iter()
+            .partition(|(id, _)| ids.contains(id));
+        *pool = kept;
+        closed
+    };
+    drop(closed);
+}
+
 /// Runs `f` on the run's connection to the `Redis` `id`, checking one
 /// out first if need be. A connection whose exchange broke is closed.
 pub(crate) fn with<T>(

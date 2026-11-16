@@ -90,6 +90,23 @@ pub fn end_run(vm: &mut Vm<'_>) {
     sql::release();
 }
 
+/// Lets go of what the process keeps for these resource handles, which
+/// no run will use again: the top-level handles of a server's version a
+/// reload replaced, once its last request has ended. The idle pooled
+/// connections to their databases and Redis servers are closed (the new
+/// version opens its own as it needs them), and the settings kept by
+/// their ids are forgotten. Connections a run has out are its own until
+/// it ends, and go back to the pool as usual.
+pub fn retire(resources: &[skate_vm::Resource]) {
+    if resources.is_empty() {
+        return;
+    }
+    sql::retire(resources);
+    postgres::retire(resources);
+    redis::retire(resources);
+    client::retire(resources);
+}
+
 /// A panic from a native: misuse the types can't rule out.
 fn panic(message: impl Into<String>) -> Trap {
     Trap::new(TrapKind::Panic, message)

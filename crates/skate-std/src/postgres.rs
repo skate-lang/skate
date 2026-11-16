@@ -273,6 +273,20 @@ fn give_back(mut pg: Pg) {
     }
 }
 
+/// Closes the idle pooled connections to the Postgres servers these
+/// handles name (see [`crate::retire`]).
+pub(crate) fn retire(resources: &[skate_vm::Resource]) {
+    let closed: Vec<Pg> = {
+        let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
+        let (closed, kept) = std::mem::take(&mut *pool)
+            .into_iter()
+            .partition(|pg| resources.iter().any(|r| r.settings == pg.url));
+        *pool = kept;
+        closed
+    };
+    drop(closed);
+}
+
 pub(crate) fn disconnect(id: u64) {
     if let Some(pg) = OPEN.with(|open| open.borrow_mut().remove(&id)) {
         give_back(pg);

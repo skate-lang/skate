@@ -107,6 +107,14 @@ fn clients() -> &'static Mutex<HashMap<u64, Arc<Client>>> {
 
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
+/// Forgets these `HttpClient` handles' settings (see [`crate::retire`]).
+pub(crate) fn retire(resources: &[skate_vm::Resource]) {
+    clients()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|id, _| !resources.iter().any(|r| r.id == *id));
+}
+
 thread_local! {
     /// A test's handlers, by client id, and the requests sent through
     /// them, oldest first. Cleared when the session ends.

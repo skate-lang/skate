@@ -389,6 +389,17 @@ fn servers() -> &'static Mutex<HashMap<u64, Arc<Settings>>> {
 
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
+/// Closes the idle pooled connections to these `Redis` handles and
+/// forgets their settings (see [`crate::retire`]).
+pub(crate) fn retire(resources: &[Resource]) {
+    let ids: Vec<u64> = resources.iter().map(|r| r.id).collect();
+    servers()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|id, _| !ids.contains(id));
+    connection::retire(&ids);
+}
+
 /// `Redis.configure(url, password, rootCertificate, timeout,
 /// maxReplyBytes)`: the settings read and checked, no I/O.
 fn configure(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {

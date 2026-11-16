@@ -112,6 +112,36 @@ fn give_back(
     }
 }
 
+/// Closes the idle pooled connections to the SQLite files these handles
+/// name, for reading or for writing, and forgets the paths they were
+/// written with (see [`crate::retire`]).
+pub(crate) fn retire(resources: &[Resource]) {
+    let ids: Vec<u64> = resources.iter().map(|r| r.id).collect();
+    let paths: Vec<&str> = resources
+        .iter()
+        .filter(|r| r.kind == "Database")
+        .filter_map(|r| r.settings.strip_prefix("sqlite:"))
+        .filter(|path| *path != ":memory:")
+        .collect();
+    WRITTEN
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|(id, _)| !ids.contains(id));
+    let closed: Vec<(String, Connection)> = {
+        let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
+        let (closed, kept) = std::mem::take(&mut *pool)
+            .into_iter()
+            .partition(|(key, _)| {
+                // A pooled connection's key is the path after `r:` or `w:`.
+                paths.iter().any(|path| key.get(2..) == Some(*path))
+            });
+        *pool = kept;
+        closed
+    };
+    // Closed outside the lock: closing checkpoints a WAL file.
+    drop(closed);
+}
+
 /// Where a database is: the path after `sqlite:`, or `:memory:`.
 fn location(resource: &Resource) -> &str {
     resource.settings.strip_prefix("sqlite:").unwrap_or("")
@@ -1281,6 +1311,45 @@ mod tests {
             refusal(&kept).starts_with("`kept.sqlite` isn't in `skate.toml`'s `[files] write`"),
             "{}",
             refusal(&kept)
+        );
+    }
+
+    /// [`database`], with the settings `configure` gives it: the path
+    /// the grants resolve it to.
+    fn configured(written: &str) -> Resource {
+        let mut resource = database(written);
+        let (path, _) = files::check(written, Access::Write).expect("granted");
+        resource.settings = format!("sqlite:{}", path.display());
+        resource
+    }
+
+    /// A server's replaced version, retired, leaves no connection open
+    /// to its database: the WAL file SQLite removes as the last one to a
+    /// database closes is gone, while another database's pooled
+    /// connection, which the new version may be using, keeps its own.
+    /// The retired handle's path is forgotten.
+    #[test]
+    fn retiring_a_database_closes_its_pooled_connections() {
+        let dir = granted(&["old.sqlite", "kept.sqlite"]);
+        let old = configured("old.sqlite");
+        let kept = configured("kept.sqlite");
+        for database in [&old, &kept] {
+            let open = checkout(database).expect("the listed database opens");
+            open.connection
+                .execute_batch(
+                    "PRAGMA journal_mode = WAL; CREATE TABLE t (x); INSERT INTO t VALUES (1);",
+                )
+                .expect("written");
+            give_back(open);
+        }
+        let wal = |name: &str| dir.path().join(format!("{name}.sqlite-wal")).exists();
+        assert!(wal("old") && wal("kept"));
+        retire(std::slice::from_ref(&old));
+        assert!(!wal("old"));
+        assert!(wal("kept"));
+        assert_eq!(
+            refusal(&old),
+            "the database was configured without its path"
         );
     }
 
