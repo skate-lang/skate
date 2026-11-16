@@ -72,3 +72,8 @@ do for you.
   position; `atomic = true` keeps other clients' commands out from
   between them, but rolls nothing back (E0721 for a record without one
   field per command).
+- A server certificate that Postgres or `rediss://` refuses is described in
+  plain words, with what to do: signed by an authority this machine
+  doesn't trust (name it with `sslrootcert` or `rootCertificate`), not by
+  the one named, or for another name, instead of rustls's or macOS's own
+  text.
