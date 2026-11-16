@@ -9,7 +9,15 @@ do for you.
 
 ## 0.3 (unreleased)
 
-Nothing yet.
+### Needs doing by hand
+
+- **A hole in an SVG animation's target or values is refused** (E0642):
+  in `attributeName`, `to`, `from`, `by` or `values` on `<set>`,
+  `<animate>`, `<animateMotion>` or `<animateTransform>` inside `<svg>`,
+  whole or in part. `<set attributeName="href" to="{target}"/>` in an
+  SVG `<a>` could make the link a `javascript:` URL that escaping didn't
+  stop. Write the animation's values in the template; a link to a URL
+  from data takes it in its own `href`, where the scheme is checked.
 
 ## 0.2 (2026-11-16)
 

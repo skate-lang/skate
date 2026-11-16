@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an SVG animation's timing takes holes, escaped as any attribute, while what it sets and its values are fixed text (E0642); a `<set>` outside SVG is an unknown HTML element, whose `to` is text"
+---
+fn index.fade(duration%0: string, trigger%1: string): Html {
+    return add(add(add(add("<svg><rect width=\"10\" height=\"10\"><animate attributeName=\"opacity\" values=\"0;1\"", escape(duration%0 @attribute whole " dur")), " begin=\"0s; "), escape(trigger%1 @attribute)), ".click\"/></rect></svg>")
+}
+
+fn index.unknown(value%0: string): Html {
+    return add(add("<set", escape(value%0 @attribute whole " to")), "></set>")
+}
+
+fn index.main(): { fade: Html, unknown: Html } {
+    return record { call index.fade("2s", "tap\""), call index.unknown("javascript:alert(1)") }
+}

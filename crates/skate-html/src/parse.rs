@@ -2,7 +2,7 @@
 //! over a template's segments, classifying each hole by the state it
 //! arrives in.
 
-use crate::attrs::{AttrKind, Refusal, classify};
+use crate::attrs::{ANIMATION_ELEMENTS, AttrKind, Refusal, classify};
 use crate::url::{self, SCRIPT_SCHEMES};
 use crate::{
     Context, Fix, Hole, HtmlError, Item, Loc, Parsed, Segment, VOID_ELEMENTS, WholeAttribute,
@@ -91,6 +91,8 @@ struct Open {
     /// The name in the start tag.
     loc: Loc,
     foreign: bool,
+    /// In SVG: foreign, under `<svg>` rather than `<math>`.
+    svg: bool,
     /// The uppercase-name error at the start tag, which the end tag's
     /// name joins.
     uppercase: Option<usize>,
@@ -370,6 +372,7 @@ impl Parser {
                     || matches!(name.as_str(), "mglyph" | "malignmark"))
         });
         let foreign = parent_foreign || name == "svg" || name == "math";
+        let svg = name == "svg" || (parent_foreign && self.open.last().is_some_and(|o| o.svg));
         self.chunk.push('<');
         self.chunk.push_str(&written);
         self.meta_content.clear();
@@ -429,7 +432,7 @@ impl Parser {
                     );
                     self.note(e, "Attribute names can't contain `\"`, `'`, `=`, `<`, `>`, `/` or control characters, and a tag ends at `>`.");
                 }
-                Some(Unit::Char { .. }) => self.attribute(&name, space, &mut seen),
+                Some(Unit::Char { .. }) => self.attribute(&name, svg, space, &mut seen),
             }
         };
         self.check_meta_content(&seen);
@@ -461,6 +464,7 @@ impl Parser {
             name: name.clone(),
             loc: name_loc,
             foreign,
+            svg,
             uppercase,
         });
         // A browser drops a newline straight after these start tags, so
@@ -536,7 +540,13 @@ impl Parser {
     }
 
     /// One attribute, after the space before it.
-    fn attribute(&mut self, element: &str, space: String, seen: &mut Vec<(String, Loc)>) {
+    fn attribute(
+        &mut self,
+        element: &str,
+        svg: bool,
+        space: String,
+        seen: &mut Vec<(String, Loc)>,
+    ) {
         let name_start = self.pos;
         let written = self.take_while(is_attribute_name_char);
         let name_loc = self.loc(name_start, self.pos);
@@ -576,7 +586,7 @@ impl Parser {
                 c: quote @ ('"' | '\''),
                 ..
             }) => {
-                self.quoted_value(element, &written, &name, space, &between, quote);
+                self.quoted_value(element, svg, &written, &name, space, &between, quote);
             }
             Some(Unit::Hole(segment)) => {
                 let e = self.error(
@@ -661,9 +671,11 @@ impl Parser {
     }
 
     /// A quoted value, from its opening quote.
+    #[allow(clippy::too_many_arguments)]
     fn quoted_value(
         &mut self,
         element: &str,
+        svg: bool,
         written: &str,
         name: &str,
         space: String,
@@ -719,7 +731,7 @@ impl Parser {
                 _ => None,
             };
         }
-        let kind = classify(element, name);
+        let kind = classify(element, name, svg);
         let contexts = match kind {
             AttrKind::Refused(refusal) => {
                 for part in &parts {
@@ -1005,6 +1017,32 @@ impl Parser {
                 self.help(
                     e,
                     "write the value in the template, or choose between whole templates",
+                );
+            }
+            Refusal::Animation => {
+                let svg_name = ANIMATION_ELEMENTS
+                    .iter()
+                    .find(|(name, _)| *name == element)
+                    .map_or(element, |(_, svg_name)| *svg_name);
+                let target = attribute.eq_ignore_ascii_case("attributename");
+                let e = self.error(
+                    "E0642",
+                    format!("a hole can't be in the `{attribute}` attribute of `<{svg_name}>`"),
+                    at,
+                    if target {
+                        "this chooses what the animation sets"
+                    } else {
+                        "a value the animation sets"
+                    },
+                );
+                if target {
+                    self.note(e, &format!("`{attribute}` chooses which attribute an SVG animation sets, a link's `href` included, so it is fixed text."));
+                } else {
+                    self.note(e, &format!("An SVG animation sets the attribute named by `attributeName` to its `{attribute}`, so a value here could make a link's `href` a `javascript:` URL, which escaping doesn't stop."));
+                }
+                self.help(
+                    e,
+                    "write the animation's values in the template, choosing between whole templates if they vary",
                 );
             }
         }

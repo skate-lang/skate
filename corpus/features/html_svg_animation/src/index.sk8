@@ -1,0 +1,18 @@
+// feature: an SVG animation's timing takes holes, escaped as any attribute, while what it sets and its values are fixed text (E0642); a `<set>` outside SVG is an unknown HTML element, whose `to` is text
+// describes: "Templates and embedded languages"
+// expect: { fade: '<svg><rect width="10" height="10"><animate attributeName="opacity" values="0;1" dur="2s" begin="0s; tap&#34;.click"/></rect></svg>', unknown: '<set to="javascript:alert(1)"></set>' }
+
+import @skate.html [Html, html];
+
+// `dur` and `begin` say when, not what: a hole there is escaped and
+// stays in its attribute.
+constant fade = (duration: string, trigger: string): Html =>
+    html`<svg><rect width="10" height="10"><animate attributeName="opacity" values="0;1" dur="{duration}" begin="0s; {trigger}.click"/></rect></svg>`;
+
+// Outside SVG, `<set>` animates nothing, and its `to` is text.
+constant unknown = (value: string): Html => html`<set to="{value}"></set>`;
+
+export constant main = (): {
+    fade: Html,
+    unknown: Html,
+} => ({ fade: fade('2s', 'tap"'), unknown: unknown('javascript:alert(1)') });

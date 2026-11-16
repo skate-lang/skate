@@ -30,6 +30,10 @@ pub(crate) enum Refusal {
     /// An attribute that chooses an interpreter, content type, sandbox
     /// or directive on one of the elements that load or run things.
     Interpreter,
+    /// `attributeName` and the values (`to`, `from`, `by`, `values`) of
+    /// an SVG animation, which can set another attribute, `href`
+    /// included, to them.
+    Animation,
 }
 
 /// Elements whose interpreter-choosing attributes are refused.
@@ -38,6 +42,19 @@ const LOADING_ELEMENTS: [&str; 8] = [
 ];
 
 const INTERPRETER_ATTRIBUTES: [&str; 6] = ["type", "language", "rel", "as", "sandbox", "allow"];
+
+/// SVG's animation elements, lowercase as the parser reads them, with
+/// the names SVG gives them.
+pub(crate) const ANIMATION_ELEMENTS: [(&str, &str); 4] = [
+    ("set", "set"),
+    ("animate", "animate"),
+    ("animatemotion", "animateMotion"),
+    ("animatetransform", "animateTransform"),
+];
+
+/// The attributes of an SVG animation that choose what it sets, and to
+/// what.
+const ANIMATION_ATTRIBUTES: [&str; 5] = ["attributename", "to", "from", "by", "values"];
 
 /// The attributes whose value is one URL the browser loads, follows or
 /// submits to, from the HTML standard's index of attributes, with SVG's
@@ -57,8 +74,8 @@ const URL_ATTRIBUTES: [(&str, Option<&[&str]>); 8] = [
 ];
 
 /// How holes in `attribute`'s value on `element` are treated (both
-/// lowercase).
-pub(crate) fn classify(element: &str, attribute: &str) -> AttrKind {
+/// lowercase); `svg` says the element is in SVG.
+pub(crate) fn classify(element: &str, attribute: &str, svg: bool) -> AttrKind {
     let refused = match attribute {
         _ if attribute.starts_with("on") => Some(Refusal::Handler),
         "style" => Some(Refusal::Style),
@@ -68,6 +85,12 @@ pub(crate) fn classify(element: &str, attribute: &str) -> AttrKind {
         "content" if element == "meta" => return AttrKind::MetaContent,
         _ if LOADING_ELEMENTS.contains(&element) && INTERPRETER_ATTRIBUTES.contains(&attribute) => {
             Some(Refusal::Interpreter)
+        }
+        _ if svg
+            && ANIMATION_ELEMENTS.iter().any(|(name, _)| *name == element)
+            && ANIMATION_ATTRIBUTES.contains(&attribute) =>
+        {
+            Some(Refusal::Animation)
         }
         _ => None,
     };
@@ -86,47 +109,65 @@ mod tests {
 
     #[test]
     fn classes() {
-        assert_eq!(classify("a", "href"), AttrKind::Url);
-        assert_eq!(classify("use", "xlink:href"), AttrKind::Url);
-        assert_eq!(classify("my-player", "src"), AttrKind::Url);
-        assert_eq!(classify("form", "action"), AttrKind::Url);
-        assert_eq!(classify("object", "data"), AttrKind::Url);
+        assert_eq!(classify("a", "href", false), AttrKind::Url);
+        assert_eq!(classify("use", "xlink:href", true), AttrKind::Url);
+        assert_eq!(classify("my-player", "src", false), AttrKind::Url);
+        assert_eq!(classify("form", "action", false), AttrKind::Url);
+        assert_eq!(classify("object", "data", false), AttrKind::Url);
         // Text: data attributes, whatever their name says; a URL
         // attribute's name on an element it isn't defined for; a name
         // that only contains one.
-        assert_eq!(classify("div", "data-avatar-url"), AttrKind::Plain);
-        assert_eq!(classify("img", "data-src"), AttrKind::Plain);
-        assert_eq!(classify("div", "data-action"), AttrKind::Plain);
-        assert_eq!(classify("my-button", "action"), AttrKind::Plain);
-        assert_eq!(classify("div", "data"), AttrKind::Plain);
-        assert_eq!(classify("a", ":href"), AttrKind::Plain);
-        assert_eq!(classify("span", "data-hourly"), AttrKind::Plain);
-        assert_eq!(classify("track", "srclang"), AttrKind::Plain);
+        assert_eq!(classify("div", "data-avatar-url", false), AttrKind::Plain);
+        assert_eq!(classify("img", "data-src", false), AttrKind::Plain);
+        assert_eq!(classify("div", "data-action", false), AttrKind::Plain);
+        assert_eq!(classify("my-button", "action", false), AttrKind::Plain);
+        assert_eq!(classify("div", "data", false), AttrKind::Plain);
+        assert_eq!(classify("a", ":href", false), AttrKind::Plain);
+        assert_eq!(classify("span", "data-hourly", false), AttrKind::Plain);
+        assert_eq!(classify("track", "srclang", false), AttrKind::Plain);
         assert_eq!(
-            classify("link", "imagesrcset"),
+            classify("link", "imagesrcset", false),
             AttrKind::Refused(Refusal::UrlList)
         );
-        assert_eq!(classify("div", "class"), AttrKind::Plain);
-        assert_eq!(classify("input", "type"), AttrKind::Plain);
-        assert_eq!(classify("script", "nonce"), AttrKind::Plain);
+        assert_eq!(classify("div", "class", false), AttrKind::Plain);
+        assert_eq!(classify("input", "type", false), AttrKind::Plain);
+        assert_eq!(classify("script", "nonce", false), AttrKind::Plain);
         assert_eq!(
-            classify("script", "type"),
+            classify("script", "type", false),
             AttrKind::Refused(Refusal::Interpreter)
         );
-        assert_eq!(classify("meta", "name"), AttrKind::Plain);
-        assert_eq!(classify("meta", "property"), AttrKind::Plain);
-        assert_eq!(classify("meta", "content"), AttrKind::MetaContent);
+        assert_eq!(classify("meta", "name", false), AttrKind::Plain);
+        assert_eq!(classify("meta", "property", false), AttrKind::Plain);
+        assert_eq!(classify("meta", "content", false), AttrKind::MetaContent);
         assert_eq!(
-            classify("link", "rel"),
+            classify("link", "rel", false),
             AttrKind::Refused(Refusal::Interpreter)
         );
         assert_eq!(
-            classify("button", "onclick"),
+            classify("button", "onclick", false),
             AttrKind::Refused(Refusal::Handler)
         );
         assert_eq!(
-            classify("img", "srcset"),
+            classify("img", "srcset", false),
             AttrKind::Refused(Refusal::UrlList)
         );
+        // An SVG animation's target and values, and only in SVG: outside
+        // it `<set>` is an unknown HTML element, and `dur` is timing.
+        for (element, attribute) in [
+            ("set", "to"),
+            ("set", "attributename"),
+            ("animate", "values"),
+            ("animatemotion", "from"),
+            ("animatetransform", "by"),
+        ] {
+            assert_eq!(
+                classify(element, attribute, true),
+                AttrKind::Refused(Refusal::Animation)
+            );
+        }
+        assert_eq!(classify("set", "to", false), AttrKind::Plain);
+        assert_eq!(classify("animate", "dur", true), AttrKind::Plain);
+        assert_eq!(classify("animate", "begin", true), AttrKind::Plain);
+        assert_eq!(classify("text", "to", true), AttrKind::Plain);
     }
 }

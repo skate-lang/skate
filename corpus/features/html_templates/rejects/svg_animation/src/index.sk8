@@ -1,0 +1,13 @@
+// feature: a hole in what an SVG animation sets, or in the value it sets it to, is refused, whole or in part, since `<set attributeName="href">` can make a link's `href` a `javascript:` URL that the escaping of `to` doesn't stop
+// describes: "Templates and embedded languages"
+// expect: error E0642
+
+import @skate.html [Html, html];
+
+constant link = (target: string): Html =>
+    html`<svg><a href="/"><set attributeName="href" to="{target}" begin="click"/><text y="10">Go</text></a></svg>`;
+
+constant fade = (start: string): Html =>
+    html`<svg><rect width="10" height="10"><animate attributeName="opacity" values="{start};1" dur="1s"/></rect></svg>`;
+
+export constant main = (): Html[] => [link('javascript:alert(1)'), fade('0')];

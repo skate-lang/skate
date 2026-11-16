@@ -380,6 +380,62 @@ error[E0642]: a hole can't be in `content` when the `<meta>` tag has `http-equiv
   also "HTTP-EQUIV": this makes the browser act on `content`
   note: With `http-equiv`, `content` tells the browser what to do with the page (`refresh` can send the visitor elsewhere), so it is fixed text.
   help: write the value in the template, `<meta http-equiv="refresh" content="300">`, choosing between whole templates if it varies
+=== <svg><a><set attributeName="href" to="{}"/></a></svg>
+markup "<svg><a><set attributeName=\"href\" to=\"\"/></a></svg>"
+error[E0642]: a hole can't be in the `to` attribute of `<set>`
+  at hole 1: a value the animation sets
+  note: An SVG animation sets the attribute named by `attributeName` to its `to`, so a value here could make a link's `href` a `javascript:` URL, which escaping doesn't stop.
+  help: write the animation's values in the template, choosing between whole templates if they vary
+=== <svg><a><set attributeName="{}" to="/home"/></a></svg>
+markup "<svg><a><set attributeName=\"\" to=\"/home\"/></a></svg>"
+error[E0642]: a hole can't be in the `attributeName` attribute of `<set>`
+  at hole 1: this chooses what the animation sets
+  note: `attributeName` chooses which attribute an SVG animation sets, a link's `href` included, so it is fixed text.
+  help: write the animation's values in the template, choosing between whole templates if they vary
+=== <svg><g><a><animate attributeName="href" values="/a;{}" from="{}" to="{}" by="{}"/></a></g></svg>
+markup "<svg><g><a><animate attributeName=\"href\" values=\"/a;\" from=\"\" to=\"\" by=\"\"/></a></g></svg>"
+error[E0642]: a hole can't be in the `values` attribute of `<animate>`
+  at hole 1: a value the animation sets
+  note: An SVG animation sets the attribute named by `attributeName` to its `values`, so a value here could make a link's `href` a `javascript:` URL, which escaping doesn't stop.
+  help: write the animation's values in the template, choosing between whole templates if they vary
+error[E0642]: a hole can't be in the `from` attribute of `<animate>`
+  at hole 3: a value the animation sets
+  note: An SVG animation sets the attribute named by `attributeName` to its `from`, so a value here could make a link's `href` a `javascript:` URL, which escaping doesn't stop.
+  help: write the animation's values in the template, choosing between whole templates if they vary
+error[E0642]: a hole can't be in the `to` attribute of `<animate>`
+  at hole 5: a value the animation sets
+  note: An SVG animation sets the attribute named by `attributeName` to its `to`, so a value here could make a link's `href` a `javascript:` URL, which escaping doesn't stop.
+  help: write the animation's values in the template, choosing between whole templates if they vary
+error[E0642]: a hole can't be in the `by` attribute of `<animate>`
+  at hole 7: a value the animation sets
+  note: An SVG animation sets the attribute named by `attributeName` to its `by`, so a value here could make a link's `href` a `javascript:` URL, which escaping doesn't stop.
+  help: write the animation's values in the template, choosing between whole templates if they vary
+=== <svg><animateMotion from="0,0" to="{},0"/><animatemotion values="{}"/></svg>
+markup "<svg><animateMotion from=\"0,0\" to=\",0\"/><animatemotion values=\"\"/></svg>"
+error[E0642]: a hole can't be in the `to` attribute of `<animateMotion>`
+  at hole 1: a value the animation sets
+  note: An SVG animation sets the attribute named by `attributeName` to its `to`, so a value here could make a link's `href` a `javascript:` URL, which escaping doesn't stop.
+  help: write the animation's values in the template, choosing between whole templates if they vary
+error[E0642]: a hole can't be in the `values` attribute of `<animateMotion>`
+  at hole 3: a value the animation sets
+  note: An SVG animation sets the attribute named by `attributeName` to its `values`, so a value here could make a link's `href` a `javascript:` URL, which escaping doesn't stop.
+  help: write the animation's values in the template, choosing between whole templates if they vary
+=== <svg><animateTransform attributename="transform" by="{}"/><animatetransform TO="{}"/></svg>
+markup "<svg><animateTransform attributename=\"transform\" by=\"\"/><animatetransform TO=\"\"/></svg>"
+error[E0642]: a hole can't be in the `by` attribute of `<animateTransform>`
+  at hole 1: a value the animation sets
+  note: An SVG animation sets the attribute named by `attributeName` to its `by`, so a value here could make a link's `href` a `javascript:` URL, which escaping doesn't stop.
+  help: write the animation's values in the template, choosing between whole templates if they vary
+error[E0642]: a hole can't be in the `TO` attribute of `<animateTransform>`
+  at hole 3: a value the animation sets
+  note: An SVG animation sets the attribute named by `attributeName` to its `TO`, so a value here could make a link's `href` a `javascript:` URL, which escaping doesn't stop.
+  help: write the animation's values in the template, choosing between whole templates if they vary
+=== <math><mi><svg><set attributeName="href" to="{}"/></svg></mi></math>
+markup "<math><mi><svg><set attributeName=\"href\" to=\"\"/></svg></mi></math>"
+error[E0642]: a hole can't be in the `to` attribute of `<set>`
+  at hole 1: a value the animation sets
+  note: An SVG animation sets the attribute named by `attributeName` to its `to`, so a value here could make a link's `href` a `javascript:` URL, which escaping doesn't stop.
+  help: write the animation's values in the template, choosing between whole templates if they vary
 === <a href="java{}">x</a>
 markup "<a href=\"java\">x</a>"
 error[E0643]: a hole in a URL where it could change the scheme: `href="java{…}"`
@@ -460,8 +516,8 @@ error[E0649]: a hole can't be in this `javascript:` URL
   at hole 1: after the fixed scheme `javascript:`
   note: A `javascript:` URL is code, and the browser decodes it, percent-encoding included, before running it; escaping can't make data safe there.
   help: put the value in a `data-*` attribute, `data-id="{id}"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.id`
-=== <svg><set attributeName="href" to="vbscript:{}"/></svg>
-markup "<svg><set attributeName=\"href\" to=\"vbscript:\"/></svg>"
+=== <p title="VBScript:{}"></p>
+markup "<p title=\"VBScript:\"></p>"
 error[E0649]: a hole can't be in this `vbscript:` URL
   at hole 1: after the fixed scheme `vbscript:`
   note: A `vbscript:` URL is code, and the browser decodes it, percent-encoding included, before running it; escaping can't make data safe there.

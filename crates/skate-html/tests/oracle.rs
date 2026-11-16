@@ -217,6 +217,85 @@ fn scripts_in_svg_are_read_as_the_browser_reads_them() {
     assert_eq!(text(&found[3]), "a<b>&#34;");
 }
 
+/// The element's namespace and name, and the attribute names as the
+/// browser adjusts them.
+fn qualified(node: &Handle) -> (String, String, Vec<String>) {
+    match &node.data {
+        NodeData::Element { name, attrs, .. } => (
+            name.ns.to_string(),
+            name.local.to_string(),
+            attrs
+                .borrow()
+                .iter()
+                .map(|a| a.name.local.to_string())
+                .collect(),
+        ),
+        _ => panic!("not an element"),
+    }
+}
+
+fn hole_codes(template: &str) -> Vec<&'static str> {
+    let segments: Vec<Segment<'_>> = template
+        .split("{}")
+        .enumerate()
+        .flat_map(|(i, text)| {
+            (i > 0)
+                .then_some(Segment::Hole)
+                .into_iter()
+                .chain([Segment::Text(text)])
+        })
+        .collect();
+    parse(&segments).errors.iter().map(|e| e.code).collect()
+}
+
+/// Why holes in an SVG animation's `to`, `from`, `by`, `values` and
+/// `attributeName` are refused: the browser reads these elements in
+/// SVG, whatever case the template writes them in, as SVG's animations,
+/// whose `attributeName` can name a link's `href`. A `<set>` in HTML,
+/// or under `<foreignObject>`, is an unknown HTML element whose `to` is
+/// text, and the parser takes it so.
+#[test]
+fn svg_animations_are_read_as_the_browser_reads_them() {
+    let svg = "http://www.w3.org/2000/svg";
+    for (written, read) in [
+        ("set", "set"),
+        ("animate", "animate"),
+        ("animateMotion", "animateMotion"),
+        ("animatemotion", "animateMotion"),
+        ("animateTransform", "animateTransform"),
+        ("animatetransform", "animateTransform"),
+    ] {
+        let fixed =
+            format!("<svg><a href=\"/\"><{written} attributename=\"href\" to=\"/x\"/></a></svg>");
+        let (_document, _names, found) = shape(&fixed);
+        let (ns, name, attrs) = qualified(&found[3]);
+        assert_eq!((ns.as_str(), name.as_str()), (svg, read), "{fixed}");
+        assert_eq!(attrs, ["attributeName", "to"], "{fixed}");
+        for attribute in ["to", "from", "by", "values", "attributeName"] {
+            let template = format!(
+                "<svg><a href=\"/\"><{written} {attribute}=\"{{}}\" begin=\"{{}}\"/></a></svg>"
+            );
+            assert_eq!(hole_codes(&template), ["E0642"], "{template}");
+        }
+    }
+
+    for template in [
+        "<set to=\"{}\"></set>",
+        "<svg><foreignObject><set to=\"{}\"></set></foreignObject></svg>",
+    ] {
+        let html = render(template, "javascript:alert(1)");
+        let (_document, _names, found) = shape(&html);
+        let set = found.iter().find(|e| name(e) == "set").expect("<set>");
+        let (ns, _name, _attrs) = qualified(set);
+        assert_eq!(ns, "http://www.w3.org/1999/xhtml", "{html}");
+        assert_eq!(
+            attribute(set, "to").as_deref(),
+            Some("javascript:alert(1)"),
+            "{html}"
+        );
+    }
+}
+
 #[test]
 fn attribute_holes_stay_in_their_attribute() {
     for (template, before, after) in [

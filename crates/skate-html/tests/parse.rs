@@ -127,6 +127,11 @@ fn accepted() {
         "<div style=\"{color: red}\"></div>",
         "<svg viewBox=\"0 0 1 1\"><linearGradient id=\"g\"/><use xlink:href=\"{}\"/><path d=\"M0\" /></svg>",
         "<math><mi>x</mi><mspace /></math>",
+        // An SVG animation's timing is text; so are the values of a
+        // `<set>` that isn't SVG's: in HTML, under `<foreignObject>`, or
+        // in MathML.
+        "<svg><animate attributeName=\"opacity\" values=\"0;1\" dur=\"{}\" begin=\"{}s\"/></svg>",
+        "<set to=\"{}\"></set><svg><foreignObject><set to=\"{}\"></set></foreignObject></svg><math><set to=\"{}\"/></math>",
         // SVG's `<title>` and `<desc>` hold text; under `<foreignObject>`
         // (and MathML's `<mtext>`) it's HTML again, where `<script>` is
         // raw text.
@@ -247,6 +252,15 @@ fn rejected() {
         // in any case, whatever its `name`.
         "<meta http-equiv=\"refresh\" content=\"{}\">",
         "<meta content=\"0; url={}\" name=\"description\" HTTP-EQUIV=\"refresh\">",
+        // SVG's animations choose an attribute and set it, `href`
+        // included: every value of every one, whole or in part, at any
+        // depth in SVG, the names in any case.
+        "<svg><a><set attributeName=\"href\" to=\"{}\"/></a></svg>",
+        "<svg><a><set attributeName=\"{}\" to=\"/home\"/></a></svg>",
+        "<svg><g><a><animate attributeName=\"href\" values=\"/a;{}\" from=\"{}\" to=\"{}\" by=\"{}\"/></a></g></svg>",
+        "<svg><animateMotion from=\"0,0\" to=\"{},0\"/><animatemotion values=\"{}\"/></svg>",
+        "<svg><animateTransform attributename=\"transform\" by=\"{}\"/><animatetransform TO=\"{}\"/></svg>",
+        "<math><mi><svg><set attributeName=\"href\" to=\"{}\"/></svg></mi></math>",
         // E0643
         "<a href=\"java{}\">x</a>",
         "<a href=\" {}\">x</a>",
@@ -264,7 +278,7 @@ fn rejected() {
         "<a href=\"ftp://files.example/{}\">x</a>",
         // `javascript:` in any attribute, a URL or not.
         "<div data-run=\"javascript:{}\"></div>",
-        "<svg><set attributeName=\"href\" to=\"vbscript:{}\"/></svg>",
+        "<p title=\"VBScript:{}\"></p>",
         // E0646
         "<svg><![CDATA[x]]></svg>",
         // E0647
