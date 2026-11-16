@@ -22,8 +22,30 @@ do for you.
   project in a folder with one of those names is served as
   `skate serve ./stop`; a bare `skate serve stop` there is refused as
   ambiguous.
+- **SIGHUP reloads a server in the foreground instead of stopping it.**
+  Stop one with SIGTERM (or Ctrl-C). Under systemd, `ExecReload=/bin/kill
+  -HUP $MAINPID` makes `systemctl reload` reload it.
 
 ### Other changes
+
+- **A running server reloads** on SIGHUP or `skate serve reload`: it
+  reads `skate.toml` again (a `.sk8r` from the disk), compiles the
+  project and computes the top-level values while it goes on serving.
+  Running requests finish on the old version and new ones run on the
+  new; the old version's constants and pooled database and Redis
+  connections are let go after its last request. A reload that fails
+  (an error in the code or the settings, a top-level value that fails,
+  constants over `[limits] shared`) keeps the old version serving and
+  logs why. A `skate.toml` that changes a setting read only as the
+  server starts (`server.address`, `server.workers`, `server.queue`,
+  `server.shutdown_timeout`, `limits.time`, `limits.body`,
+  `workingDirectory`, the `[daemon]` files) is refused, naming each; restart to change
+  those. `skate serve reload` compiles the project and compares those
+  settings first, and sends SIGHUP only when it finds nothing wrong; it
+  exits with 3 when no server is running. A server with a `pidFile`
+  records the settings it started with beside it, in
+  `<pidFile>.settings`. The startup line names the code it runs
+  (`version 1, code 0b44e1d97a2c`).
 
 - `skate serve -d` runs the server in the background, and returns once
   it's serving, or says why it couldn't start, as the foreground would,
@@ -39,9 +61,7 @@ do for you.
 - `skate serve stop` stops the server and waits for its running requests
   to finish; `skate serve status` says whether it's running, for people
   or with `--format json`, exiting with 0 if it is and 3 if not; both
-  find it through `pidFile`. `skate serve reload` is reserved, and
-  refuses until reloading is built; meanwhile a server in the background
-  answers SIGHUP with a warning in its log instead of stopping.
+  find it through `pidFile`.
 - `skate serve` binds its address before it computes the top-level
   constants, so an address in use is reported without running any code,
   with what to change.
