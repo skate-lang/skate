@@ -17,7 +17,8 @@
 #   make bench-checker [FILES=300]   times skate check on a generated project
 #   make bench-vm                    runs the VM benchmarks (crates/skate-program/benches)
 #   make fuzz [FUZZ=decompress] [FUZZ_TIME=600]
-#                                    fuzzes the compression natives (fuzz/)
+#                                    fuzzes the compression natives and the
+#                                    RESP3 codec (fuzz/)
 
 PREFIX ?= /usr/local
 # Expand a leading ~ here: shells don't always expand it in PREFIX=~/...
@@ -120,10 +121,11 @@ bench-vm:
 # AddressSanitizer, or the fuzzer would be blind inside it. Apple's clang
 # is older than nightly's LLVM, hence the version check turned off.
 # `malloc_limit_mb` is the bomb catcher: nothing here allocates near
-# 64 MiB (zstd's window is at most 8 MiB), so a block that size means a
-# limit was escaped. The image decoders have their own target, run from
-# crates/skate-std (see its fuzz/Cargo.toml).
-FUZZ ?= decompress round_trip
+# 64 MiB (zstd's window is at most 8 MiB, a RESP3 reply at most 64 KiB
+# in its targets), so a block that size means a limit was escaped. The
+# image decoders have their own target, run from crates/skate-std (see
+# its fuzz/Cargo.toml).
+FUZZ ?= decompress round_trip resp_decode resp_split resp_round_trip
 FUZZ_TIME ?= 600
 FUZZ_CFLAGS := -fsanitize=fuzzer-no-link,address
 ifeq ($(shell uname),Darwin)
