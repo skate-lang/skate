@@ -29,6 +29,8 @@ const PAYLOADS: &[&str] = &[
     "/evil?x#y",
     "`backtick` and 'single' and \"double\"",
     "line\u{2028}separator",
+    "paragraph\u{2029}separator",
+    "<!-- <script>",
     "100% & 50%",
     "café ☕ 𝄞",
     "a+b c",
@@ -162,6 +164,34 @@ fn text_next_to_scripts_and_comments_stays_text() {
         let (_document, names, found) = shape(&html);
         assert_eq!(names, ["html", "script", "p"], "{html}");
         assert_eq!(text(&found[2]), read_back(&value), "{html}");
+    }
+}
+
+/// A JSON script's body holds JSON written from the value (here by
+/// `serde_json`, which, unlike Skate's encoder, leaves `<` alone, so the
+/// table alone has to keep it in): the browser sees one `<script>`
+/// whose text is that JSON, which reads back as the value.
+#[test]
+fn json_script_bodies_read_back_as_the_value() {
+    for value in values() {
+        for json in [
+            serde_json::json!(value),
+            serde_json::json!({ "name": value, "tags": [value, 1] }),
+        ] {
+            let html = render(
+                "<script type=\"application/ld+json\">\n  {}\n</script><p>after</p>",
+                &json.to_string(),
+            );
+            let (_document, names, found) = shape(&html);
+            assert_eq!(names, ["html", "script", "p"], "{html}");
+            let body = text(&found[1]);
+            let read: serde_json::Value = serde_json::from_str(&body).expect("JSON");
+            assert_eq!(read, json, "{html}");
+            assert!(
+                !body.contains(['<', '>', '&', '\u{2028}', '\u{2029}']),
+                "{html}"
+            );
+        }
     }
 }
 

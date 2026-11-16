@@ -1,0 +1,10 @@
+// feature: a hole in part of a JSON `<script>`'s body is refused, since it would need escaping for whatever JSON is around it; the help shows the whole-body form
+// describes: "Templates and embedded languages"
+// expect: error E0635
+
+import @skate.html [Html, html];
+
+constant ids = (first: integer): Html =>
+    html`<script type="application/json">[{first}, 2]</script>`;
+
+export constant main = (): Html => ids(1);

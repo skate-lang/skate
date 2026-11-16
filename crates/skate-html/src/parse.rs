@@ -68,6 +68,7 @@ pub fn parse(segments: &[Segment<'_>]) -> Parsed {
         end,
         cut_short: false,
         meta_content: Vec::new(),
+        type_value: None,
     };
     parser.run();
     parser.flush();
@@ -116,6 +117,9 @@ struct Parser {
     /// The start tag being read: the holes in a `<meta content>`, which
     /// wait for the whole tag to say whether it has `http-equiv`.
     meta_content: Vec<usize>,
+    /// The start tag being read: its `type` attribute, when that is
+    /// fixed text, which says whether a `<script>` holds JSON.
+    type_value: Option<String>,
 }
 
 impl Parser {
@@ -369,6 +373,7 @@ impl Parser {
         self.chunk.push('<');
         self.chunk.push_str(&written);
         self.meta_content.clear();
+        self.type_value = None;
 
         let mut seen: Vec<(String, Loc)> = Vec::new();
         let self_closing = loop {
@@ -459,8 +464,12 @@ impl Parser {
             uppercase,
         });
         match name.as_str() {
-            "script" | "style" if !foreign => self.raw_text(&name, false),
-            "textarea" | "title" if !foreign => self.raw_text(&name, true),
+            "script" if !foreign => {
+                let json = self.type_value.take().and_then(|t| json_type(&t));
+                self.raw_text(&name, false, json.as_ref())
+            }
+            "style" if !foreign => self.raw_text(&name, false, None),
+            "textarea" | "title" if !foreign => self.raw_text(&name, true, None),
             _ => {}
         }
     }
@@ -589,6 +598,9 @@ impl Parser {
                 self.chunk.push_str(&written);
                 self.chunk.push_str(&between);
                 self.chunk.push_str(&value);
+                if name == "type" && self.hole_at(0).is_none() {
+                    self.type_value = Some(value.clone());
+                }
                 if let Some(segment) = self.hole_at(0) {
                     let e = self.error(
                         "E0632",
@@ -691,6 +703,13 @@ impl Parser {
             }
         }
 
+        if name == "type" {
+            self.type_value = match parts.as_slice() {
+                [] => Some(String::new()),
+                [ValuePart::Literal(text)] => Some(text.clone()),
+                _ => None,
+            };
+        }
         let kind = classify(element, name);
         let contexts = match kind {
             AttrKind::Refused(refusal) => {
@@ -983,16 +1002,24 @@ impl Parser {
     }
 
     /// The body of `<script>`/`<style>` (raw text) or `<textarea>`/
-    /// `<title>` (text with holes), up to its end tag.
-    fn raw_text(&mut self, name: &str, escapable: bool) {
+    /// `<title>` (text with holes), up to its end tag. `json` is set for
+    /// a `<script>` whose `type` names JSON.
+    fn raw_text(&mut self, name: &str, escapable: bool, json: Option<&JsonType>) {
+        let whole = json
+            .filter(|json| json.exact)
+            .and_then(|_| self.json_body(name));
         loop {
             match self.unit(0) {
                 // `unclosed` reports the missing end tag.
                 None => return,
                 Some(Unit::Char { c: '<', .. })
-                    if self.char(1) == Some('/') && self.closes_raw_text(name) =>
+                    if self.char(1) == Some('/') && self.closes_raw_text(0, name) =>
                 {
                     return;
+                }
+                Some(Unit::Hole(segment)) if whole == Some(segment) => {
+                    self.pos += 1;
+                    self.hole(segment, Context::JsonScript, name.to_string(), None, None);
                 }
                 Some(Unit::Char { c, .. }) => {
                     self.chunk.push(c);
@@ -1011,10 +1038,70 @@ impl Parser {
                         continue;
                     }
                     let open = self.open.last().map(|o| o.loc.clone());
-                    self.code_hole(name, segment, open);
+                    match json {
+                        Some(json) => self.json_hole(json, segment, open),
+                        None => self.code_hole(name, segment, open),
+                    }
                 }
             }
         }
+    }
+
+    /// The hole that is a JSON `<script>`'s whole body, from just after
+    /// its start tag: JSON's own whitespace may stand around it, and
+    /// nothing else may.
+    fn json_body(&self, name: &str) -> Option<usize> {
+        let mut ahead = 0;
+        let mut hole = None;
+        loop {
+            match self.unit(ahead)? {
+                Unit::Char {
+                    c: ' ' | '\t' | '\n' | '\r',
+                    ..
+                } => {}
+                Unit::Char { c: '<', .. }
+                    if self.char(ahead + 1) == Some('/') && self.closes_raw_text(ahead, name) =>
+                {
+                    return hole;
+                }
+                Unit::Hole(segment) if hole.is_none() => hole = Some(segment),
+                _ => return None,
+            }
+            ahead += 1;
+        }
+    }
+
+    /// Refuses a hole in a JSON `<script>` that isn't its whole body, or
+    /// whose `type` has more than the JSON type in it.
+    fn json_hole(&mut self, json: &JsonType, segment: usize, open: Option<Loc>) {
+        let (written, named) = (&json.written, json.named);
+        let e = if json.exact {
+            let e = self.error(
+                "E0635",
+                "a hole can only be the whole body of a JSON `<script>`".into(),
+                hole_loc(segment),
+                "part of the JSON",
+            );
+            self.note(e, "A hole that is the whole body is written as JSON from its value. In part of the body it would need escaping for whatever JSON is around it, which the template can't tell.");
+            e
+        } else {
+            let e = self.error(
+                "E0635",
+                format!("a hole can be the body of a JSON `<script>` only when its `type` is exactly `{named}`"),
+                hole_loc(segment),
+                "inside the script",
+            );
+            self.note(e, &format!("`type=\"{written}\"` has more than the type in it, and a hole is taken as JSON only under the type alone."));
+            e
+        };
+        if let Some(open) = open {
+            self.secondary(
+                e,
+                open,
+                &format!("`<script type=\"{written}\">` opened here"),
+            );
+        }
+        self.help(e, &format!("build the whole value in Skate, as a record or an array, and make the hole the body: `<script type=\"{named}\">{{data}}</script>`"));
     }
 
     /// Refuses a hole inside `<script>` or `<style>`, opened at `open`.
@@ -1050,15 +1137,16 @@ impl Parser {
         self.help(e, help);
     }
 
-    /// At `</`: whether `name` follows, then a space, `/` or `>`.
-    fn closes_raw_text(&self, name: &str) -> bool {
-        let matches = name
-            .chars()
-            .enumerate()
-            .all(|(i, n)| self.char(2 + i).is_some_and(|c| c.eq_ignore_ascii_case(&n)));
+    /// At `</`, `ahead` units on: whether `name` follows, then a space,
+    /// `/` or `>`.
+    fn closes_raw_text(&self, ahead: usize, name: &str) -> bool {
+        let matches = name.chars().enumerate().all(|(i, n)| {
+            self.char(ahead + 2 + i)
+                .is_some_and(|c| c.eq_ignore_ascii_case(&n))
+        });
         matches
             && self
-                .char(2 + name.len())
+                .char(ahead + 2 + name.len())
                 .is_some_and(|c| c.is_whitespace() || c == '/' || c == '>')
     }
 
@@ -1346,6 +1434,35 @@ impl Parser {
             }
         }
     }
+}
+
+/// A `<script>` whose `type` names JSON.
+struct JsonType {
+    /// The `type` as written.
+    written: String,
+    /// The JSON type it names, lowercase.
+    named: &'static str,
+    /// Whether it is that type and nothing more, which a hole as the
+    /// whole body needs.
+    exact: bool,
+}
+
+/// What a `<script>`'s `type` says about JSON. A hole may be the body
+/// only when it is `application/json` or `application/ld+json`, in any
+/// case (HTML matches a MIME type that way), with nothing around it;
+/// with spaces or parameters too it still names JSON, which the
+/// message for a hole there says.
+fn json_type(written: &str) -> Option<JsonType> {
+    let essence = written.split(';').next().unwrap_or_default();
+    let essence = essence.trim_matches(|c: char| c.is_ascii_whitespace());
+    let named = ["application/json", "application/ld+json"]
+        .into_iter()
+        .find(|t| essence.eq_ignore_ascii_case(t))?;
+    Some(JsonType {
+        written: written.to_string(),
+        named,
+        exact: written.eq_ignore_ascii_case(named),
+    })
 }
 
 fn hole_loc(segment: usize) -> Loc {

@@ -53,6 +53,11 @@ pub enum Context {
     UrlPath,
     /// After a `?` or `#` in a URL: percent-encoded as a component.
     UrlQuery,
+    /// The whole body of a `<script>` whose `type` is
+    /// `application/json` or `application/ld+json`: JSON text, written
+    /// from the value before it gets here, with what could end the
+    /// script or confuse a browser written as `\uXXXX`.
+    JsonScript,
 }
 
 /// A hole and how to fill it.

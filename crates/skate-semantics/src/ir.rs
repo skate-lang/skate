@@ -720,6 +720,7 @@ impl Printer<'_> {
             skate_html::Context::UrlWhole => "url",
             skate_html::Context::UrlPath => "url_path",
             skate_html::Context::UrlQuery => "url_query",
+            skate_html::Context::JsonScript => "json_script",
         };
         let _ = write!(self.out, " @{context}");
         if let Some(whole) = &slot.whole {

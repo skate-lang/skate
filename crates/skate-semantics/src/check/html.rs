@@ -7,6 +7,7 @@
 //! (`Escape`). The parser's errors are mapped back into the file.
 
 use super::templates::{Language, Placeholders, Source, hole_value, place, sources};
+use super::type_args::Boundary;
 use super::*;
 use crate::ir::{TemplatePart, Test};
 use skate_diagnostics::{Applicability, Diagnostic, Edit};
@@ -85,6 +86,17 @@ impl Checker<'_> {
                     },
                     None => failed = true,
                 },
+                Source::Placeholder(child, name) if hole.context == Context::JsonScript => {
+                    let file = self.file();
+                    self.analysis
+                        .diagnostics
+                        .push(errors::placeholder_in_json_script(
+                            file,
+                            trimmed_range(child),
+                            name,
+                        ));
+                    failed = true;
+                }
                 Source::Placeholder(child, name) => {
                     let ty = if hole.context == Context::Text {
                         self.markup_or_text()
@@ -119,6 +131,9 @@ impl Checker<'_> {
         if self.sig.types.involves_error(value.ty) {
             return None;
         }
+        if hole.context == Context::JsonScript {
+            return self.json_script_hole(node, value, hole);
+        }
         let in_text = hole.context == Context::Text;
         match self.as_markup(value) {
             Ok((markup, open)) if in_text => {
@@ -145,6 +160,57 @@ impl Checker<'_> {
                 }))
             }
         }
+    }
+
+    /// A hole that is a JSON `<script>`'s whole body: plain data, written
+    /// by `Json.encode` and then escaped for the script.
+    fn json_script_hole(
+        &mut self,
+        node: &SyntaxNode,
+        value: Expr,
+        hole: &skate_html::Hole,
+    ) -> Option<TemplatePart> {
+        let ty = self.sig.types.widen(value.ty);
+        if let Some(problem) = self.not_data(ty, false, Boundary::Json) {
+            let file = self.file();
+            let shown = self.sig.types.display(ty);
+            self.analysis
+                .diagnostics
+                .push(errors::not_data_in_json_script(
+                    file,
+                    trimmed_range(node),
+                    &shown,
+                    &format!("isn't plain data: {problem}"),
+                ));
+            return None;
+        }
+        let (def, _) = self.analysis.defs_named("Json.encode").find(|(_, d)| {
+            self.program.info(d.file).module == "@skate.json"
+                && matches!(d.kind, DefKind::Associated { .. })
+        })?;
+        let callee = *self.functions.get(&def)?;
+        let span = value.span;
+        let string = self.sig.types.string;
+        let encoded = Expr {
+            kind: ExprKind::Call {
+                callee,
+                args: vec![
+                    value,
+                    Expr {
+                        kind: ExprKind::TypeArg(ty),
+                        ty,
+                        span,
+                    },
+                ],
+            },
+            ty: string,
+            span,
+        };
+        Some(TemplatePart::Value(Expr {
+            kind: ExprKind::Escape(Box::new(encoded), Box::new(hole.slot())),
+            ty: string,
+            span,
+        }))
     }
 
     /// A value given to an HTML placeholder by `render`/`fill`, and

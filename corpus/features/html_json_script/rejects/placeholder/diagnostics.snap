@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a placeholder can't be a JSON `<script>`'s body, since it would be filled with text rather than written as JSON from plain data"
+---
+error[E0635]: `{$schema}` can't be the body of a JSON `<script>`
+  ╭▸ src/index.sk8:7:59
+  │
+7 │ constant layout = html`<script type="application/ld+json">{$schema}</script>`;
+  │                                                           ━━━━━━━━━ a placeholder, filled later
+  │
+  ├ note: The body is JSON written from a value of plain data, which a hole is given as the template is built; a placeholder is filled later, with text.
+  ╰ help: write a hole, `{schema}`, and give the function that builds this template a `schema` parameter

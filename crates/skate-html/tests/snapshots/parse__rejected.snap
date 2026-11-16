@@ -234,6 +234,67 @@ error[E0635]: a hole can't be inside `<script>`
   also "script": `<script>` opened here
   note: Escaping can't make data safe inside JavaScript, so holes aren't allowed in `<script>` yet.
   help: put the value in a `data-*` attribute on an element and read it from the script: `<div data-user-id="{user.id}"></div>` and `element.dataset.userId`
+=== <script type="application/json">{"id": {}}</script>
+markup "<script type=\"application/json\">{\"id\": }</script>"
+error[E0635]: a hole can only be the whole body of a JSON `<script>`
+  at hole 1: part of the JSON
+  also "script": `<script type="application/json">` opened here
+  note: A hole that is the whole body is written as JSON from its value. In part of the body it would need escaping for whatever JSON is around it, which the template can't tell.
+  help: build the whole value in Skate, as a record or an array, and make the hole the body: `<script type="application/json">{data}</script>`
+=== <script type="application/ld+json">{}{}</script>
+markup "<script type=\"application/ld+json\"></script>"
+error[E0635]: a hole can only be the whole body of a JSON `<script>`
+  at hole 1: part of the JSON
+  also "script": `<script type="application/ld+json">` opened here
+  note: A hole that is the whole body is written as JSON from its value. In part of the body it would need escaping for whatever JSON is around it, which the template can't tell.
+  help: build the whole value in Skate, as a record or an array, and make the hole the body: `<script type="application/ld+json">{data}</script>`
+error[E0635]: a hole can only be the whole body of a JSON `<script>`
+  at hole 3: part of the JSON
+  also "script": `<script type="application/ld+json">` opened here
+  note: A hole that is the whole body is written as JSON from its value. In part of the body it would need escaping for whatever JSON is around it, which the template can't tell.
+  help: build the whole value in Skate, as a record or an array, and make the hole the body: `<script type="application/ld+json">{data}</script>`
+=== <script type="application/json">{} </ script></script>
+markup "<script type=\"application/json\"> </ script></script>"
+error[E0635]: a hole can only be the whole body of a JSON `<script>`
+  at hole 1: part of the JSON
+  also "script": `<script type="application/json">` opened here
+  note: A hole that is the whole body is written as JSON from its value. In part of the body it would need escaping for whatever JSON is around it, which the template can't tell.
+  help: build the whole value in Skate, as a record or an array, and make the hole the body: `<script type="application/json">{data}</script>`
+=== <script type=" application/json">{}</script>
+markup "<script type=\" application/json\"></script>"
+error[E0635]: a hole can be the body of a JSON `<script>` only when its `type` is exactly `application/json`
+  at hole 1: inside the script
+  also "script": `<script type=" application/json">` opened here
+  note: `type=" application/json"` has more than the type in it, and a hole is taken as JSON only under the type alone.
+  help: build the whole value in Skate, as a record or an array, and make the hole the body: `<script type="application/json">{data}</script>`
+=== <script type="application/json; charset=utf-8">{}</script>
+markup "<script type=\"application/json; charset=utf-8\"></script>"
+error[E0635]: a hole can be the body of a JSON `<script>` only when its `type` is exactly `application/json`
+  at hole 1: inside the script
+  also "script": `<script type="application/json; charset=utf-8">` opened here
+  note: `type="application/json; charset=utf-8"` has more than the type in it, and a hole is taken as JSON only under the type alone.
+  help: build the whole value in Skate, as a record or an array, and make the hole the body: `<script type="application/json">{data}</script>`
+=== <script type="text/json">{}</script>
+markup "<script type=\"text/json\"></script>"
+error[E0635]: a hole can't be inside `<script>`
+  at hole 1: inside JavaScript
+  also "script": `<script>` opened here
+  note: Escaping can't make data safe inside JavaScript, so holes aren't allowed in `<script>` yet.
+  help: put the value in a `data-*` attribute on an element and read it from the script: `<div data-user-id="{user.id}"></div>` and `element.dataset.userId`
+=== <script type="module">{}</script>
+markup "<script type=\"module\"></script>"
+error[E0635]: a hole can't be inside `<script>`
+  at hole 1: inside JavaScript
+  also "script": `<script>` opened here
+  note: Escaping can't make data safe inside JavaScript, so holes aren't allowed in `<script>` yet.
+  help: put the value in a `data-*` attribute on an element and read it from the script: `<div data-user-id="{user.id}"></div>` and `element.dataset.userId`
+=== <svg><script type="application/json">{}</script></svg>
+markup "<svg><script type=\"application/json\"></script></svg>"
+error[E0635]: a hole can't be inside `<script>`
+  at hole 1: inside JavaScript
+  also "script": `<script>` opened here
+  note: Escaping can't make data safe inside JavaScript, so holes aren't allowed in `<script>` yet.
+  help: put the value in a `data-*` attribute on an element and read it from the script: `<div data-user-id="{user.id}"></div>` and `element.dataset.userId`
 === <svg><foreignObject><div /></foreignObject></svg>
 markup "<svg><foreignObject><div /></foreignObject></svg>"
 error[E0624]: `<div />` can't close itself

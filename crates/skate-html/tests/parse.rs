@@ -145,6 +145,13 @@ fn accepted() {
         "<meta property=\"og:title\" content=\"{} | Site\">",
         "<meta name=\"robots\" content=\"{}\"><meta content=\"{}\">",
         "<meta name=\"{}\" content=\"{}\"><meta name=\"x-{}\" content=\"x\">",
+        // A hole that is a JSON script's whole body, JSON's whitespace
+        // around it, the type in any case and quoted or not.
+        "<script type=\"application/json\">{}</script>",
+        "<script type=\"Application/LD+JSON\">\n  {}\r\n\t</script>",
+        "<script id=\"data\" type=application/json>{}</script >",
+        // Fixed JSON, with or without the type, needs no hole.
+        "<script type=\"application/json\">{\"a\": 1}</script>",
     ];
     let mut out = String::new();
     for case in cases {
@@ -206,6 +213,17 @@ fn rejected() {
         "<svg><script><tspan>{}</tspan></script></svg>",
         "<math><mtext><svg><style>{}</style></svg></mtext></math>",
         "<svg><foreignObject><script>go({})</script></foreignObject></svg>",
+        // A JSON script takes a hole only as its whole body: not in part
+        // of it, not two, not with a type that has more around it, not
+        // another type, and not in SVG.
+        "<script type=\"application/json\">{\"id\": {}}</script>",
+        "<script type=\"application/ld+json\">{}{}</script>",
+        "<script type=\"application/json\">{} </ script></script>",
+        "<script type=\" application/json\">{}</script>",
+        "<script type=\"application/json; charset=utf-8\">{}</script>",
+        "<script type=\"text/json\">{}</script>",
+        "<script type=\"module\">{}</script>",
+        "<svg><script type=\"application/json\">{}</script></svg>",
         // E0624 under `<foreignObject>`, which is HTML again.
         "<svg><foreignObject><div /></foreignObject></svg>",
         // E0637, E0638

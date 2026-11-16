@@ -64,6 +64,12 @@ do for you.
   any other attribute, so `og:title`, `twitter:title`, `csrf-token` and
   `theme-color` can be filled from data; only `content` beside
   `http-equiv` stays fixed (E0642).
+- A hole that is the whole body of a `<script type="application/json">`
+  or `<script type="application/ld+json">` takes plain data and writes
+  it as JSON, with `<`, `>`, `&`, U+2028 and U+2029 escaped so it can't
+  end the script: `<script type="application/ld+json">{recipe}</script>`.
+  A hole in part of such a body is still refused (E0635), and its help
+  now shows this form instead of a `data-*` attribute.
 - A bare `{` in CSS or JSON in a template is one error, saying to write
   `\{`, instead of three.
 - `@skate.redis` writes Redis commands as `redis` templates and names a

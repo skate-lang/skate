@@ -1,0 +1,12 @@
+// feature: a JSON `<script>`'s body takes only plain data, checked as `Json.encode` checks it
+// describes: "Templates and embedded languages"
+// expect: error E0416
+
+import @skate.html [Html, html];
+
+type Profile = { name: string, avatar: bytes };
+
+constant data = (profile: Profile): Html =>
+    html`<script type="application/json">{profile}</script>`;
+
+export constant main = (): Html => data(Profile({ name: 'Ada', avatar: bytes('') }));

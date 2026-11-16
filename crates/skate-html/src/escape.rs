@@ -31,8 +31,26 @@ pub fn escape(context: Context, value: &str, out: &mut String) -> Option<()> {
             percent_encode(value, &mut part, |_| false);
             escape_text(&part, out);
         }
+        Context::JsonScript => escape_json(value, out),
     }
     Some(())
+}
+
+/// JSON text for a `<script>`'s body: `<`, `>` and `&` (so nothing in it
+/// can end the script, open a comment or read as markup), and U+2028
+/// and U+2029 (line ends to older JavaScript) become `\uXXXX`. Go's
+/// `html/template`, Rails' `json_escape` and Django's `json_script`
+/// write the same. Each can only be inside a JSON string, where the
+/// escape means the same character, so the JSON reads back unchanged.
+fn escape_json(json: &str, out: &mut String) {
+    let mut rest = json;
+    while let Some(at) = rest.find(['<', '>', '&', '\u{2028}', '\u{2029}']) {
+        out.push_str(&rest[..at]);
+        let c = rest[at..].chars().next().unwrap_or_default();
+        out.push_str(&format!("\\u{:04x}", c as u32));
+        rest = &rest[at + c.len_utf8()..];
+    }
+    out.push_str(rest);
 }
 
 /// Element text and quoted attribute values: `& < > " '` become entities
@@ -113,6 +131,21 @@ mod tests {
         assert_eq!(run(Context::Text, "a\u{2028}é€"), "a\u{2028}é€");
         // Not idempotent, deliberately: escaped twice is shown escaped.
         assert_eq!(run(Context::Text, "&amp;"), "&amp;amp;");
+    }
+
+    #[test]
+    fn json_script_table() {
+        // Each character the table writes as `\uXXXX`, between text it
+        // leaves alone: quotes and backslashes are the encoder's, and
+        // already escaped in JSON it wrote.
+        assert_eq!(
+            run(
+                Context::JsonScript,
+                "{\"a\":\"</script><!--&\u{2028}\u{2029}é\\\"'\"}"
+            ),
+            "{\"a\":\"\\u003c/script\\u003e\\u003c!--\\u0026\\u2028\\u2029é\\\"'\"}"
+        );
+        assert_eq!(run(Context::JsonScript, "[1,null]"), "[1,null]");
     }
 
     #[test]

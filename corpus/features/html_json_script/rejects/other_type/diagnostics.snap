@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a hole that is the whole body of a `<script>` whose type isn't JSON is refused as JavaScript, a module included"
+---
+error[E0635]: a hole can't be inside `<script>`
+  ╭▸ src/index.sk8:9:74
+  │
+9 │ constant boot = (settings: Settings): Html => html`<script type="module">{settings}</script>`;
+  │                                                     ┬─────               ━━━━━━━━━━ inside JavaScript
+  │                                                     │
+  │                                                     `<script>` opened here
+  │
+  ├ note: Escaping can't make data safe inside JavaScript, so holes aren't allowed in `<script>` yet.
+  ╰ help: put the value in a `data-*` attribute on an element and read it from the script: `<div data-user-id="{user.id}"></div>` and `element.dataset.userId`

@@ -1,0 +1,46 @@
+// feature: a hole that is the whole body of a `<script>` typed `application/json` or `application/ld+json` takes plain data and writes it as JSON, with `<`, `>`, `&`, U+2028 and U+2029 written `\uXXXX`, so no value can end the script and the JSON reads back as the value
+// describes: "Templates and embedded languages"
+// expect: { ids: '<script type="application/json" id="ids">[1,2]</script>', lines: ['<script type="Application/LD+JSON">', '  {"name":"\\u003c/script\\u003e\\u003cscript\\u003ealert(1)\\u003c/script\\u003e","notes":"\\u003c!-- \\u0026 \\"quoted\\" \'single\' \\\\ line\\u2028para\\u2029end","servings":4,"tags":["a\\u0026b","\\u003e"]}', '</script>'], noIds: '<script type="application/json" id="ids">null</script>', readBack: true }
+
+import @skate.html [Html, html];
+import @skate.json [Json];
+
+type Recipe = { name: string, notes: string, servings: integer, tags: string[] };
+
+// JSON-LD as it's usually written: the hole on a line of its own, under
+// a type in any case. JSON's whitespace around the hole is kept.
+constant schema = (recipe: Recipe): Html => html`<script type="Application/LD+JSON">
+  {recipe}
+</script>`;
+
+// Any plain data: `null` is JSON's `null`.
+constant settings = (ids: integer[] | null): Html =>
+    html`<script type="application/json" id="ids">{ids}</script>`;
+
+// The script's body. Nothing between the start tag and `</script>` is a
+// `<` or `>`, since the JSON writes every one as `\u003c` or `\u003e`.
+constant body = (page: Html): string => {
+    constant afterTag = `{page}`.split('>')[1] ?? '';
+    return afterTag.split('<')[0] ?? '';
+};
+
+export constant main = (): { ids: Html, lines: string[], noIds: Html, readBack: boolean } => {
+    // Every character the script escapes, each where it would do harm:
+    // a `</script>` that would end it and a `<!--` that would change how
+    // it ends, `&`, both line separators, and the quotes and backslash
+    // the JSON encoder escapes itself.
+    constant recipe = Recipe({
+        name: '</script><script>alert(1)</script>',
+        notes: '<!-- & "quoted" \'single\' \\ line\u{2028}para\u{2029}end',
+        servings: 4,
+        tags: ['a&b', '>'],
+    });
+    constant page = schema(recipe);
+    constant decoded = Json.decode(Recipe, body(page)) ?? panic('the body is not a Recipe');
+    return {
+        ids: settings([1, 2]),
+        lines: `{page}`.split('\n'),
+        noIds: settings(null),
+        readBack: decoded == recipe,
+    };
+};

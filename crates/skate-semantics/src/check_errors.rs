@@ -2414,41 +2414,13 @@ pub(crate) fn unsatisfied(
     function: &str,
 ) -> Diagnostic {
     if constraint == "Data" {
-        let detail = problem
-            .strip_prefix("isn't plain data: ")
-            .unwrap_or(problem);
-        let items = detail
-            .strip_prefix('`')
-            .and_then(|rest| rest.split_once("` is "))
-            .filter(|(path, _)| path.chars().all(|c| c == '[' || c == ']'));
-        let built_in = format!("a `{actual}`, which is built into Skate");
-        let values = detail
-            .strip_prefix("`[…]` is ")
-            .filter(|_| !actual.ends_with("[]"));
-        let detail = if let Some(what) = values {
-            format!("Each value of `{actual}` is {what}")
-        } else if let Some((_, what)) = items {
-            format!("Each item of `{actual}` is {what}")
-        } else if let Some(why) = detail.strip_prefix(built_in.as_str()) {
-            format!("`{actual}` is built into Skate{why}")
-        } else if let Some(why) = detail.strip_prefix(format!("a `{actual}`, which ").as_str()) {
-            // The type itself, not a field of it: "`Duration` can't be
-            // read", not "`Duration` is a `Duration`, which can't".
-            format!("`{actual}` {why}")
-        } else if detail.starts_with('`') && detail.contains("` is ") {
-            detail.to_string()
-        } else {
-            format!("`{actual}` is {detail}")
-        };
-        return Diagnostic::error(
-            "E0416",
+        return not_data(
+            file,
+            at,
+            actual,
+            problem,
             format!("`{function}` only works with plain data, and `{actual}` isn't plain data"),
-        )
-        .primary(span(file, at), format!("`{actual}` is used here"))
-        .note(format!(
-            "Plain data is what can be written out as text and read back: numbers, strings, booleans, `null`, and arrays, unions and records of those, and for JSON a `Map` with `string` keys. {detail}."
-        ))
-        .help(not_data_fix(actual, problem));
+        );
     }
     // A native builds a value of the type from the bound's fields alone.
     if let Some(extra) = problem.strip_prefix("has fields of its own (") {
@@ -2494,6 +2466,78 @@ pub(crate) fn unsatisfied(
             "pass a `{constraint}`, or a value of a type declared to extend it: `type Yours extends {constraint} = {{ … }};`"
         )
     })
+}
+
+/// E0416 for a value that isn't plain data, under `headline`. `problem`
+/// is what the check found: "isn't plain data: " and why.
+fn not_data(
+    file: FileId,
+    at: Range<usize>,
+    actual: &str,
+    problem: &str,
+    headline: String,
+) -> Diagnostic {
+    let detail = problem
+        .strip_prefix("isn't plain data: ")
+        .unwrap_or(problem);
+    let items = detail
+        .strip_prefix('`')
+        .and_then(|rest| rest.split_once("` is "))
+        .filter(|(path, _)| path.chars().all(|c| c == '[' || c == ']'));
+    let built_in = format!("a `{actual}`, which is built into Skate");
+    let values = detail
+        .strip_prefix("`[…]` is ")
+        .filter(|_| !actual.ends_with("[]"));
+    let detail = if let Some(what) = values {
+        format!("Each value of `{actual}` is {what}")
+    } else if let Some((_, what)) = items {
+        format!("Each item of `{actual}` is {what}")
+    } else if let Some(why) = detail.strip_prefix(built_in.as_str()) {
+        format!("`{actual}` is built into Skate{why}")
+    } else if let Some(why) = detail.strip_prefix(format!("a `{actual}`, which ").as_str()) {
+        // The type itself, not a field of it: "`Duration` can't be
+        // read", not "`Duration` is a `Duration`, which can't".
+        format!("`{actual}` {why}")
+    } else if detail.starts_with('`') && detail.contains("` is ") {
+        detail.to_string()
+    } else {
+        format!("`{actual}` is {detail}")
+    };
+    Diagnostic::error("E0416", headline)
+        .primary(span(file, at), format!("`{actual}` is used here"))
+        .note(format!(
+            "Plain data is what can be written out as text and read back: numbers, strings, booleans, `null`, and arrays, unions and records of those, and for JSON a `Map` with `string` keys. {detail}."
+        ))
+        .help(not_data_fix(actual, problem))
+}
+
+/// E0416: a JSON `<script>`'s body given a value that isn't plain data.
+pub(crate) fn not_data_in_json_script(
+    file: FileId,
+    at: Range<usize>,
+    actual: &str,
+    problem: &str,
+) -> Diagnostic {
+    not_data(
+        file,
+        at,
+        actual,
+        problem,
+        format!("a JSON `<script>` is written from plain data, and `{actual}` isn't plain data"),
+    )
+}
+
+/// E0635: a placeholder as a JSON `<script>`'s body.
+pub(crate) fn placeholder_in_json_script(file: FileId, at: Range<usize>, name: &str) -> Diagnostic {
+    Diagnostic::error(
+        "E0635",
+        format!("`{{${name}}}` can't be the body of a JSON `<script>`"),
+    )
+    .primary(span(file, at), "a placeholder, filled later")
+    .note("The body is JSON written from a value of plain data, which a hole is given as the template is built; a placeholder is filled later, with text.")
+    .help(format!(
+        "write a hole, `{{{name}}}`, and give the function that builds this template a `{name}` parameter"
+    ))
 }
 
 /// How to get past E0416 on `Data`, for each thing that keeps a type from
