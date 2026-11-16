@@ -171,3 +171,30 @@ fn each_program_reads_its_own_constants() {
     let value = open.call(read, Vec::new()).unwrap();
     assert_eq!(open.render(&value), ROWS);
 }
+
+/// Once a server's reload has replaced a program, a worker thread lets
+/// go of its copies of the old program's constants as soon as it's told
+/// of the new one (`enter`), not only when it next runs a request: a
+/// worker that stays idle would otherwise hold them for good. (decisions:
+/// *Serving: startup & reload*, the old version's resources released;
+/// `docs/language.md` §12, "Reloading".)
+#[test]
+fn entering_the_new_program_drops_the_old_one_s_copies() {
+    let (_a, old) = load(PROGRAM);
+    let (_b, new) = load(OTHER);
+    assert_eq!(heap::kept(), 0);
+    assert_eq!(
+        request(&old, "counted", Limits::default()),
+        Ok("'200000 199999'".to_string())
+    );
+    // The old program's large constant, thawed and kept by this thread.
+    assert!(heap::kept() > ITEMS * 8, "{}", heap::kept());
+    new.globals.enter();
+    assert_eq!(heap::kept(), 0);
+    // And the new program's are made when a request reads them.
+    assert_eq!(
+        request(&new, "read", Limits::default()),
+        Ok("'7:xy'".to_string())
+    );
+    assert!(heap::kept() > 0);
+}

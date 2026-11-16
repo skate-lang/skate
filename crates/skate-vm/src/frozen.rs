@@ -46,8 +46,10 @@ impl FrozenGlobals {
 
     /// Makes this program's constants the ones this thread keeps,
     /// dropping another program's: called as a session starts, before
-    /// its run counts memory.
-    pub(crate) fn enter(&self) {
+    /// its run counts memory, and by a server's idle worker once a
+    /// reload has replaced the program, so the old one's copies don't
+    /// wait for the thread's next request to go.
+    pub fn enter(&self) {
         let old = THAWED.with(|thawed| {
             let mut thawed = thawed.borrow_mut();
             if thawed.program == self.program {
@@ -66,6 +68,47 @@ impl FrozenGlobals {
 }
 
 impl FrozenGlobals {
+    /// Every resource handle the constants hold, at any depth (a
+    /// `Database` in a record in a closure's captures), each once: what
+    /// a server lets go of when a reload has replaced the program and
+    /// its last request has ended.
+    pub fn resources(&self) -> Vec<Resource> {
+        let mut found: Vec<Resource> = Vec::new();
+        let mut pending: Vec<&FrozenValue> = self.values.iter().collect();
+        while let Some(value) = pending.pop() {
+            match value {
+                FrozenValue::Resource(resource) => {
+                    if !found.iter().any(|seen| seen.id == resource.id) {
+                        found.push(resource.clone());
+                    }
+                }
+                FrozenValue::Array(items)
+                | FrozenValue::Record { fields: items, .. }
+                | FrozenValue::Set(items)
+                | FrozenValue::Closure {
+                    captures: items, ..
+                } => pending.extend(items),
+                FrozenValue::Map(entries) => {
+                    pending.extend(entries.iter().flat_map(|(k, v)| [k, v]));
+                }
+                FrozenValue::Failure { error: inner, .. }
+                | FrozenValue::Ok(inner)
+                | FrozenValue::Secret(inner) => pending.push(inner),
+                FrozenValue::Sql(pieces) => pending.extend(pieces.iter().filter_map(|p| match p {
+                    FrozenSqlPiece::Bind(value, _) => Some(value),
+                    _ => None,
+                })),
+                FrozenValue::Json(json) => match &**json {
+                    Json::Array(items) => pending.extend(items),
+                    Json::Object(members) => pending.extend(members.values()),
+                    _ => {}
+                },
+                _ => {}
+            }
+        }
+        found
+    }
+
     /// What the constants take once a worker thread has thawed them all,
     /// worked out from the frozen values without thawing any.
     pub fn sizes(&self) -> SharedSizes {
@@ -717,6 +760,44 @@ mod tests {
         assert_eq!(sizes.bytes, [5000, 0, 300]);
         assert!(sizes.constants.iter().all(|&size| size < 300), "{sizes:?}");
         assert_eq!(sizes.constants[1], counted(&globals[1]));
+    }
+
+    fn resource(id: u64) -> FrozenValue {
+        FrozenValue::Resource(Resource {
+            id,
+            kind: "Database".to_string(),
+            settings: format!("sqlite:{id}.db"),
+            ty: None,
+        })
+    }
+
+    /// A reload lets go of the handles the old program's constants hold,
+    /// wherever they are in them, and of each once; a constant with none
+    /// adds nothing.
+    #[test]
+    fn the_resources_the_constants_hold_are_found_at_any_depth() {
+        let globals = FrozenGlobals::new(vec![
+            resource(1),
+            FrozenValue::Int(7),
+            FrozenValue::Record {
+                tag: 0,
+                fields: vec![FrozenValue::Closure {
+                    function: 0,
+                    captures: vec![resource(2)],
+                }],
+            },
+            FrozenValue::Map(vec![(FrozenValue::Str("db".into()), resource(1))]),
+            FrozenValue::Ok(Box::new(FrozenValue::Secret(Box::new(resource(3))))),
+            FrozenValue::Json(Box::new(Json::Array(vec![resource(4)]))),
+        ]);
+        let mut ids: Vec<u64> = globals.resources().iter().map(|r| r.id).collect();
+        ids.sort_unstable();
+        assert_eq!(ids, [1, 2, 3, 4]);
+        assert!(
+            FrozenGlobals::new(vec![FrozenValue::Int(1)])
+                .resources()
+                .is_empty()
+        );
     }
 
     #[test]
