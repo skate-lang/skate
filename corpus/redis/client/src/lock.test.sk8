@@ -1,10 +1,14 @@
-// `cache.lock(key, wait)` against a real server, in database 9, which
-// nothing else here uses. A holder in another process is played by a
-// key set by hand; what a run leaves behind when it ends is in
-// `skate-test`'s `tests/redis.rs`, which runs this project.
+// `cache.lock(key, wait)` and `RedisBackend` against a real server, in
+// database 9, which nothing else here uses. A holder in another process
+// is played by a key set by hand; two real processes sharing a session,
+// and what a run leaves behind when it ends, are in `skate-test`'s
+// `tests/redis.rs`, which runs this project. The shapes at every stage
+// are `corpus/features/redis_sessions`.
+import @skate.http [Headers, Request, Response];
 import @skate.lock [Lock, LockBusy];
 import @skate.redis [redis, RedisCommand, RedisError];
-import @skate.test [describe, it, assert, assertEqual];
+import @skate.session [SessionBusy, SessionStore];
+import @skate.test [describe, it, assert, assertEqual, createResponse];
 import @skate.timestamp [Duration, Timestamp];
 import index [server];
 
@@ -23,6 +27,12 @@ constant text = (command: RedisCommand): string | null =>
     cache.call(string | null, command) ?? panic(`{command}`);
 
 constant since = (start: Timestamp): Duration => Timestamp.now() - start;
+
+// Lets `span` pass.
+constant pause = (span: Duration): void => {
+    constant until = Timestamp.now() + span;
+    while (Timestamp.now() < until) {}
+};
 
 // The lock, or why there's none.
 constant taken = (result: Result<Lock, LockBusy | RedisError>): Lock => result ?? panic('the lock');
@@ -112,5 +122,95 @@ describe('lock', () => {
         assertEqual(one.held && two.held, true);
         one.release();
         two.release();
+    });
+});
+
+type Visitor = { name: string };
+
+// A request carrying the cookie a response set.
+constant carrying = (response: Response): Request => {
+    constant line = response.headers.get('set-cookie') ?? '';
+    return Request.create('GET', '/', headers = Headers({ cookie: (line.split(';'))[0] ?? '' }));
+};
+
+constant nameOf = (visitor: Visitor | null): string => visitor?.name ?? 'none';
+
+// The one session's key in Redis.
+constant sessionKey = (): string => {
+    constant keys = cache.call(string[], redis`KEYS skate:session:*`) ?? panic('keys');
+    assertEqual(keys.length, 1);
+    return keys[0] ?? panic('a key');
+};
+
+describe('sessions in Redis', () => {
+    it('keeps a session in one key, which Redis itself removes when it expires', () => {
+        run(redis`FLUSHDB`);
+        constant sessions = SessionStore.create(
+            Visitor,
+            cache,
+            lifetime = Duration.fromSeconds(1),
+            idle = null,
+            secure = true,
+        ) ??
+            panic('create');
+        constant made = sessions.update(
+            Request.create('GET', '/'),
+            createResponse(),
+            (current) => Visitor({ name: 'Ada' }),
+        ) ??
+            panic('update');
+        constant key = sessionKey();
+        // The SHA-512 of the identifier, in hex, after the prefix.
+        assertEqual(key.length, 'skate:session:'.length + 128);
+        constant left = count(redis`PTTL {key}`);
+        assert(left > 0);
+        assert(left <= 1_000);
+        assertEqual(nameOf(sessions.read(carrying(made)) ?? panic('read')), 'Ada');
+        // The lock was given back: nothing else is stored.
+        assertEqual(count(redis`DBSIZE`), 1);
+        pause(Duration.fromMilliseconds(1_100));
+        // Gone from Redis, not only read as expired.
+        assertEqual(count(redis`EXISTS {key}`), 0);
+        assertEqual(nameOf(sessions.read(carrying(made)) ?? panic('read')), 'none');
+    });
+
+    it('answers 429 while another holds the session\'s lock, and changes it once it\'s free', () => {
+        run(redis`FLUSHDB`);
+        constant sessions = SessionStore.create(
+            Visitor,
+            cache,
+            secure = true,
+            lockWait = Duration.fromMilliseconds(100),
+        ) ??
+            panic('create');
+        constant made = sessions.update(
+            Request.create('GET', '/'),
+            createResponse(),
+            (current) => Visitor({ name: 'Ada' }),
+        ) ??
+            panic('update');
+        constant lockKey = sessionKey().replace('skate:session:', 'skate:session-lock:');
+        run(redis`SET {lockKey} someone-else PX 10000`);
+        constant start = Timestamp.now();
+        constant refused = sessions.update(
+            carrying(made),
+            createResponse(),
+            (current) => Visitor({ name: 'Grace' }),
+        );
+        assert(since(start) >= Duration.fromMilliseconds(100));
+        if (refused is busy: SessionBusy) {
+            assertEqual(createResponse().answer(busy).status, 429);
+        } else {
+            panic('the update should have been refused');
+        }
+        assertEqual(nameOf(sessions.read(carrying(made)) ?? panic('read')), 'Ada');
+        count(redis`DEL {lockKey}`);
+        sessions.update(
+            carrying(made),
+            createResponse(),
+            (current) => Visitor({ name: 'Grace' }),
+        ) ??
+            panic('update');
+        assertEqual(nameOf(sessions.read(carrying(made)) ?? panic('read')), 'Grace');
     });
 });

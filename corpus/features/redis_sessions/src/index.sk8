@@ -1,0 +1,102 @@
+// feature: `cache.lock(key, wait)` takes a `Lock` on a Redis server, and `RedisBackend({ redis })` keeps sessions there, also chosen by passing a `Redis` as `SessionStore.create`'s `backend`; with no server, the lock is a `ConnectError` and is given back in this process, `removeExpired` does nothing and needs no server, and a session that can't be read or locked is a 500, not `SessionBusy`'s 429
+// describes: "Redis" "Cookies, locks and sessions"
+// expect: { expired: 'nothing to do', locked: 'connect: couldn\'t connect to redis://127.0.0.1:1: nothing is listening at 127.0.0.1:1: check the port, and that the server is running', lockedAgain: 'connect', read: '500 ConnectError', saved: '500 ConnectError', updated: '500 ConnectError' }
+//
+// The lock and the backend against a real server (waiting, the lease,
+// giving back, expiry, two processes sharing one session) are in
+// `corpus/redis/client` and `skate-test`'s `tests/redis.rs`, which runs
+// it against a throwaway `redis-server`. This case is their shape at
+// every stage, and what they do when there's no server.
+
+import @skate.errors [ConnectError];
+import @skate.http [Headers, Request, Response];
+import @skate.lock [Lock, LockBusy];
+import @skate.redis [CommandError, Redis, RedisError];
+import @skate.session [RedisBackend, SessionBusy, SessionStore];
+import @skate.test [createResponse];
+import @skate.timestamp [Duration, Timestamp];
+
+type Visitor = { name: string };
+
+constant nowhere = Redis.configure('redis://127.0.0.1:1') ?? panic('nowhere');
+
+// What taking a lock came to, by its kind.
+constant took = (result: Result<Lock, LockBusy | RedisError>): string => {
+    if (result is LockBusy) {
+        return 'busy';
+    }
+    if (result is failed: ConnectError) {
+        return `connect: {failed.message}`;
+    }
+    if (result is failed: CommandError) {
+        return `command: {failed.message}`;
+    }
+    return 'taken';
+};
+
+// What a request whose session couldn't be read or changed is answered
+// with: the status, and the kind of error.
+constant answered = (result: Result<Response | Visitor | null, Error>): string => {
+    if (result is busy: SessionBusy) {
+        return `{createResponse().answer(busy).status} SessionBusy`;
+    }
+    if (result is failed: ConnectError) {
+        return `{createResponse().answer(failed).status} ConnectError`;
+    }
+    if (result is failed: Error) {
+        return `{createResponse().answer(failed).status} {failed.message}`;
+    }
+    return 'done';
+};
+
+export constant main = (): {
+    expired: string,
+    locked: string,
+    lockedAgain: string,
+    read: string,
+    saved: string,
+    updated: string,
+} => {
+    // Refused at once; and given back here, since the second try fails
+    // the same way rather than finding it still held.
+    constant locked = took(nowhere.lock('jobs/nightly', Duration.fromSeconds(0)));
+    constant again = took(nowhere.lock('jobs/nightly', Duration.fromSeconds(0)));
+
+    // Redis removes each session at its own expiry, so this has nothing
+    // to do, and doesn't connect.
+    constant backend = RedisBackend({ redis: nowhere });
+    constant expired = (backend.removeExpired(Timestamp.now()) is Error)
+        ? 'failed'
+        : 'nothing to do';
+
+    // A `Redis` is a backend by itself.
+    constant sessions = SessionStore.create(Visitor, nowhere, secure = true) ?? panic('create');
+    constant returning = Request.create(
+        'GET',
+        '/',
+        headers = Headers({ cookie: '__Host-session=returning' }),
+    );
+    constant changed = sessions.update(
+        returning,
+        createResponse(),
+        (current) => Visitor({ name: 'Ada' }),
+    );
+    constant read = sessions.read(returning);
+
+    // A first visit locks nothing in Redis; its save is what fails.
+    constant stored = SessionStore.create(Visitor, backend, secure = true) ?? panic('create');
+    constant first = stored.update(
+        Request.create('GET', '/'),
+        createResponse(),
+        (current) => Visitor({ name: 'Ada' }),
+    );
+
+    return {
+        locked,
+        lockedAgain: (again.startsWith('connect: ')) ? 'connect' : again,
+        expired,
+        updated: answered(changed),
+        read: answered(read),
+        saved: answered(first),
+    };
+};

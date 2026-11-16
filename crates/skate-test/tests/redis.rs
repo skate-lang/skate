@@ -2,7 +2,9 @@
 //! Redis, and what needs more than one program can see from inside a
 //! run: the pool across runs, a unix socket and its grant, TLS, the
 //! run's memory and time limits, the replies no honest server sends,
-//! from a scripted listener, and a lock given back when its run ends.
+//! from a scripted listener, a lock given back when its run ends, two
+//! processes sharing one session, and the session cases of
+//! `corpus/features` run again on Redis.
 //!
 //! The real server is a throwaway, as `postgres.rs`'s is: `redis-server`
 //! on a free loopback port and a socket in a temporary directory, run by
@@ -1314,4 +1316,272 @@ export constant crash = (): string => {{
     // Given back in this process too: taken again, at once.
     assert_eq!(program.text("keep"), "kept");
     assert!(!exists(server, 5, "lock:kept"));
+}
+
+/// The program two processes share one session through, on database
+/// `database`: `bumpShared` reads the count, pauses, and saves it one
+/// higher, under the backend's own lock (the server's), and `bumpLocal`
+/// the same with `RedisBackend`'s lock swapped for this process's own.
+/// `start` begins the session and gives its identifier; `total` reads
+/// the count.
+fn counter_program(server: &Server, database: u32) -> Program {
+    let host = &server.host;
+    let source = format!(
+        r#"import @skate.http [Headers, Request, Response];
+import @skate.lock [Lock];
+import @skate.redis [Redis];
+import @skate.session [RedisBackend, SessionBackend, SessionStore];
+import @skate.test [createResponse];
+import @skate.timestamp [Duration, Timestamp];
+
+constant cache = Redis.configure('redis://{host}/{database}') ?? panic('configure');
+
+type Count = {{ n: integer }};
+
+// `RedisBackend` with this process's lock in place of the server's.
+type ProcessOnly extends SessionBackend = {{ inner: RedisBackend }};
+
+constant load = (self: ProcessOnly, key: string): Result<string | null, Error> =>
+    self.inner.load(key);
+
+constant save = (
+    self: ProcessOnly,
+    key: string,
+    text: string,
+    expires: Timestamp,
+): Result<void, Error> => self.inner.save(key, text, expires);
+
+constant remove = (self: ProcessOnly, key: string): Result<void, Error> => self.inner.remove(key);
+
+constant removeExpired = (self: ProcessOnly, at: Timestamp): Result<void, Error> =>
+    self.inner.removeExpired(at);
+
+constant lock = (self: ProcessOnly, key: string, wait: Duration): Result<Lock, Error> => {{
+    constant held = try Lock.acquire(`session/{{key}}`, wait);
+    return ok(held);
+}};
+
+constant shared = SessionStore.create(Count, cache, secure = true) ?? panic('create');
+constant local = SessionStore.create(
+    Count,
+    ProcessOnly({{ inner: RedisBackend({{ redis: cache }}) }}),
+    secure = true,
+) ??
+    panic('create');
+
+constant pause = (span: Duration): void => {{
+    constant until = Timestamp.now() + span;
+    while (Timestamp.now() < until) {{}}
+}};
+
+constant carrying = (id: string): Request =>
+    Request.create('GET', '/', headers = Headers({{ cookie: `__Host-session={{id}}` }}));
+
+export constant start = (): string => {{
+    constant made = shared.update(Request.create('GET', '/'), createResponse(), (current) =>
+        Count({{ n: 0 }})) ?? panic('start');
+    constant line = made.headers.get('set-cookie') ?? panic('a cookie');
+    return ((line.split(';'))[0] ?? '').replace('__Host-session=', '');
+}};
+
+constant bump = (sessions: SessionStore<Count>, id: string): string => {{
+    constant changed = sessions.update(carrying(id), createResponse(), (current) => {{
+        constant n = current?.n ?? panic('no session');
+        // Long enough between reading and saving for the other
+        // process's save to land in between, if nothing keeps it out.
+        pause(Duration.fromMilliseconds(5));
+        return Count({{ n: n + 1 }});
+    }});
+    if (changed is failed: Error) {{
+        return failed.message;
+    }}
+    return 'bumped';
+}};
+
+export constant bumpShared = (id: string): string => bump(shared, id);
+export constant bumpLocal = (id: string): string => bump(local, id);
+export constant total = (id: string): integer =>
+    (shared.read(carrying(id)) ?? panic('read'))?.n ?? panic('no session');
+"#
+    );
+    Program::new(
+        &source,
+        &format!("[network]\ndestinations = ['redis://{host}']\n"),
+    )
+}
+
+impl Program {
+    /// The function `name` called with the text `argument`, in a run of
+    /// its own.
+    fn with(&self, name: &str, argument: &str) -> Value {
+        let function = self.loaded.entry_function(name).expect("the function");
+        self.loaded
+            .run(LIMITS)
+            .call(function, vec![Value::str(argument)])
+            .unwrap_or_else(|trap| panic!("`{name}` stopped: {trap}"))
+    }
+}
+
+/// Set in a child process of the test below: what it's to run.
+const WORKER: &str = "SKATE_TEST_REDIS_SESSION_WORKER";
+/// How many changes each process makes.
+const UPDATES: usize = 50;
+
+/// One of the two processes: loads the program, says it's ready, waits
+/// for the word to go, then runs `function` on the session `UPDATES`
+/// times, a run each, as a request each would be, and says how many
+/// failed and why.
+fn worker(job: &str) {
+    let mut parts = job.split(' ');
+    let (Some(host), Some(function), Some(id)) = (parts.next(), parts.next(), parts.next()) else {
+        panic!("a job of a host, a function and a session: {job}");
+    };
+    let server = Server {
+        host: host.to_string(),
+        socket: None,
+        _supervisor: None,
+    };
+    let program = counter_program(&server, 10);
+    println!("worker: ready");
+    let mut go = String::new();
+    std::io::stdin().read_line(&mut go).expect("the word to go");
+    let failures: Vec<String> = (0..UPDATES)
+        .map(|_| program.with(function, id).as_str().to_string())
+        .filter(|said| said != "bumped")
+        .collect();
+    println!("worker: done, {} failed {failures:?}", failures.len());
+}
+
+/// Two OS processes each read, increment and save one new session
+/// `UPDATES` times, at once: the count the session ends with.
+fn two_processes(server: &Server, program: &Program, function: &str) -> i64 {
+    use std::io::BufRead;
+    let id = program.text("start");
+    let mut children: Vec<_> = (0..2)
+        .map(|_| {
+            let mut child = Command::new(std::env::current_exe().expect("this test"))
+                .args([
+                    "two_processes_sharing_a_session_never_lose_an_update",
+                    "--exact",
+                    "--nocapture",
+                    "--test-threads=1",
+                ])
+                .env(WORKER, format!("{} {function} {id}", server.host))
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null())
+                .spawn()
+                .expect("a worker");
+            let output = child.stdout.take().expect("its output");
+            let mut lines = std::io::BufReader::new(output).lines();
+            // After the test harness's own words, on the same line.
+            lines
+                .by_ref()
+                .map(|line| line.expect("a line"))
+                .find(|line| line.ends_with("worker: ready"))
+                .expect("the worker is ready");
+            (child, lines)
+        })
+        .collect();
+    for (child, _) in &mut children {
+        let input = child.stdin.as_mut().expect("its input");
+        input.write_all(b"go\n").expect("go");
+    }
+    for (mut child, mut lines) in children {
+        let done = lines
+            .by_ref()
+            .map(|line| line.expect("a line"))
+            .find_map(|line| line.find("worker: done").map(|at| line[at..].to_string()))
+            .expect("the worker finishes");
+        assert_eq!(done, "worker: done, 0 failed []");
+        assert!(child.wait().expect("it ends").success());
+    }
+    match program.with("total", &id) {
+        Value::Int(n) => n,
+        other => panic!("not a count: {other:?}"),
+    }
+}
+
+/// Two processes, each changing one session fifty times, lose none of
+/// the hundred changes: the server's lock keeps one out while the other
+/// reads and saves. The same backend with only this process's lock, as
+/// `RedisBackend` would be without one of its own, loses some, since
+/// each process's lock keeps out only its own requests: without that
+/// second half, the test couldn't tell the lock from its absence.
+#[test]
+fn two_processes_sharing_a_session_never_lose_an_update() {
+    if let Ok(job) = std::env::var(WORKER) {
+        return worker(&job);
+    }
+    let Some(server) = server() else { return };
+    let program = counter_program(server, 10);
+    let shared = two_processes(server, &program, "bumpShared");
+    let local = two_processes(server, &program, "bumpLocal");
+    shout(&format!(
+        "redis tests: two processes, {UPDATES} changes each to one session: {shared} kept with the server's lock, {local} with each process's own\n"
+    ));
+    assert_eq!(shared, 2 * UPDATES as i64);
+    assert!(
+        local < 2 * UPDATES as i64,
+        "each process's own lock lost no change ({local}), so this test can't show that the server's lock is what keeps them"
+    );
+}
+
+/// The corpus's session cases, run with `RedisBackend` in place of a
+/// database (each on a database of its own, emptied first), give the
+/// results the cases declare, and keep their sessions in Redis.
+#[test]
+fn the_session_cases_give_their_results_on_redis() {
+    let Some(server) = server() else { return };
+    let host = &server.host;
+    let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/features");
+    for (case, database) in [
+        ("sessions", 11),
+        ("session_release", 12),
+        ("session_update", 13),
+    ] {
+        let mut source =
+            std::fs::read_to_string(corpus.join(case).join("src/index.sk8")).expect("the case");
+        let expect = source
+            .lines()
+            .find_map(|line| line.strip_prefix("// expect: "))
+            .expect("an `expect:` line")
+            .to_string();
+        let mut swap = |from: &str, to: &str| {
+            assert!(source.contains(from), "{case}: no `{from}` to swap");
+            source = source.replace(from, to);
+        };
+        swap(
+            "Database.configure('sqlite::memory:')",
+            &format!("Redis.configure('redis://{host}/{database}')"),
+        );
+        swap(
+            "import @skate.sql [Database];",
+            "import @skate.redis [Redis];",
+        );
+        if case == "sessions" {
+            swap("[DatabaseBackend, ", "[RedisBackend, ");
+            swap("DatabaseBackend({ db })", "RedisBackend({ redis: db })");
+        }
+        assert!(!source.contains("Database"), "{case}: a database is left");
+        command(server, database, &["FLUSHDB"]);
+        let program = Program::new(
+            &source,
+            &format!("[network]\ndestinations = ['redis://{host}']\n"),
+        );
+        skate_std::set_profile("development", true);
+        let main = program.loaded.entry_function("main").expect("a `main`");
+        let mut run = program.loaded.run(LIMITS);
+        // Kept, as the corpus keeps them: `sessions` logs a warning.
+        run.vm_mut()
+            .set_logging(skate_vm::Logging::Capture(Vec::new()));
+        let value = run
+            .call(main, Vec::new())
+            .unwrap_or_else(|trap| panic!("{case} stopped: {trap}"));
+        assert_eq!(run.render(&value), expect, "{case}");
+        match command(server, database, &["DBSIZE"]) {
+            Frame::Integer(n) => assert!(n > 0, "{case}: nothing was kept in Redis"),
+            other => panic!("`DBSIZE` answered {other:?}"),
+        }
+    }
 }

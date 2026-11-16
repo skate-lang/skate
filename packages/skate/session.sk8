@@ -4,8 +4,9 @@
 //
 // This file is plain Skate, with no `native` in it: everything it does
 // uses functions any program can call (`request.cookies`, `setCookie`,
-// `Lock`, `bytes.random`, `hash`, `Json`, `Database`), so a scheme of
-// your own, such as signed tokens, is built from the same parts.
+// `Lock`, `bytes.random`, `hash`, `Json`, `Database`, `Redis`), so a
+// scheme of your own, such as signed tokens, is built from the same
+// parts.
 //
 // A session is opted into in code, and a project that never creates a
 // `SessionStore` has none:
@@ -26,9 +27,10 @@ import @skate.crypto [hash];
 import @skate.errors [DecodeError];
 import @skate.http [HttpError, Request, Response, Status];
 import @skate.json [Json];
-import @skate.lock [Lock];
+import @skate.lock [Lock, LockBusy];
 import @skate.log [log];
 import @skate.process [profileName];
+import @skate.redis [redis, Redis];
 import @skate.sql [sql, Database, DatabaseError, QueryError];
 import @skate.timestamp [Duration, Timestamp];
 import @skate.typing [opaque];
@@ -36,19 +38,27 @@ import @skate.typing [opaque];
 // Where sessions are kept, for a backend of your own. `key` is the hash
 // of a session's identifier, never the identifier itself, so a copy of
 // the backend opens no session. `text` is the session as JSON; `expires`
-// when it stops being one.
+// when it stops being one. `lock` keeps two requests from changing one
+// session at once, among every process that shares the backend: a
+// `Lock`, waiting up to `wait`, and `LockBusy` when another request
+// still held it then (any other failure is the backend's, and a 500).
+// One process's lock, `Lock.acquire`, will do for a backend only one
+// process uses.
 export type SessionBackend = {
     load: (self: Self, key: string) => Result<string | null, Error>,
     save: (self: Self, key: string, text: string, expires: Timestamp) => Result<void, Error>,
     remove: (self: Self, key: string) => Result<void, Error>,
     removeExpired: (self: Self, at: Timestamp) => Result<void, Error>,
+    lock: (self: Self, key: string, wait: Duration) => Result<Lock, Error>,
 };
 
 // A backend in a database table, `skate_sessions`: `DatabaseBackend({ db })`.
 // Give it a `Database` of its own (a second `Database.configure`), so a
 // handler that rolls back its own transaction can't undo a session's
 // save. Making one does no I/O: the table is created by the first query
-// that finds it missing, so loading a program touches no file.
+// that finds it missing, so loading a program touches no file. Its lock
+// is this process's: two processes or machines on one database (Postgres)
+// can each change a session at once, and the later save wins.
 export type DatabaseBackend extends SessionBackend = { db: Database };
 
 export constant load = (self: DatabaseBackend, key: string): Result<string | null, Error> => {
@@ -81,6 +91,15 @@ export constant remove = (self: DatabaseBackend, key: string): Result<void, Erro
 export constant removeExpired = (self: DatabaseBackend, at: Timestamp): Result<void, Error> => {
     try self.withTable(() =>
         self.db.execute(sql`DELETE FROM skate_sessions WHERE expires <= {at.toMicroseconds()}`));
+};
+
+export constant lock = (
+    self: DatabaseBackend,
+    key: string,
+    wait: Duration,
+): Result<Lock, Error> => {
+    constant held = try Lock.acquire(`session/{key}`, wait);
+    return ok(held);
 };
 
 // Runs `query`, and if the table isn't there yet, creates it and runs
@@ -120,6 +139,48 @@ constant withTable = (
 constant isMissingTable = (error: QueryError): boolean =>
     error.code == '42P01' || error.reason == 'no such table: skate_sessions';
 
+// A backend on a Redis server: `RedisBackend({ redis })`. Each session is
+// one key, `skate:session:{key}`, which Redis itself removes when the
+// session expires, and its lock is the server's, so every process using
+// the server waits for the others. Keep sessions on a server configured
+// to keep what it's given (`maxmemory-policy noeviction`), not on one
+// used as a cache, which drops keys when its memory is full. Two apps on
+// one server share the key names: give each its own database number in
+// the URL.
+export type RedisBackend extends SessionBackend = { redis: Redis };
+
+export constant load = (self: RedisBackend, key: string): Result<string | null, Error> => {
+    constant text = try self.redis.call(string | null, redis`GET skate:session:{key}`);
+    return ok(text);
+};
+
+export constant save = (
+    self: RedisBackend,
+    key: string,
+    text: string,
+    expires: Timestamp,
+): Result<void, Error> => {
+    try self.redis.call(
+        Done,
+        redis`SET skate:session:{key} {text} PXAT {expires.toMilliseconds()}`,
+    );
+};
+
+export constant remove = (self: RedisBackend, key: string): Result<void, Error> => {
+    try self.redis.call(integer, redis`DEL skate:session:{key}`);
+};
+
+// Nothing to do: Redis removes each session at its own expiry.
+export constant removeExpired = (self: RedisBackend, at: Timestamp): Result<void, Error> => {};
+
+export constant lock = (self: RedisBackend, key: string, wait: Duration): Result<Lock, Error> => {
+    constant held = try self.redis.lock(`skate:session-lock:{key}`, wait);
+    return ok(held);
+};
+
+// What `SET` answers.
+type Done = 'OK';
+
 // The settings, fixed for the program: made once by `SessionStore.create`.
 export type SessionStore<$Data> = {
     private backend: SessionBackend,
@@ -134,7 +195,7 @@ export type SessionStore<$Data> = {
 // default the SQLite file `sessions.sqlite` in the working directory (it
 // must be in `skate.toml`'s `[files] write`), or a `Database` (another
 // file: `try Database.configure('sqlite:visitors.sqlite')`), or a
-// backend of your own. Making the store does no I/O: the file is opened,
+// `Redis`, or a backend of your own. Making the store does no I/O: the file is opened,
 // and its table made, by the first request that reads or saves a
 // session, so a file that can't be opened fails that request; what can
 // fail here is a setting, such as a file `skate.toml` doesn't list. A
@@ -147,7 +208,7 @@ export type SessionStore<$Data> = {
 // another one to finish.
 export constant SessionStore.create = (
     $Data: type extends Data,
-    backend: Database | SessionBackend | null = null,
+    backend: Database | Redis | SessionBackend | null = null,
     lifetime: Duration = Duration.fromDays(14),
     idle: Duration | null = Duration.fromDays(1),
     cookie: string = 'session',
@@ -156,6 +217,7 @@ export constant SessionStore.create = (
 ): Result<SessionStore<$Data>, Error> => {
     constant chosen: SessionBackend = match (backend) {
         db: Database => DatabaseBackend({ db }),
+        server: Redis => RedisBackend({ redis: server }),
         own: SessionBackend => own,
         null => DatabaseBackend({ db: try Database.configure('sqlite:sessions.sqlite') }),
     };
@@ -274,8 +336,7 @@ export constant read = (
 ): Result<$Data | null, Error> => {
     constant id = request.cookies[self.cookieName()];
     return self.find($Data, id) if (waitForWriter == false || id == null);
-    constant held = try Lock.acquire(`session/{keyOf(id)}`, self.lockWait).catch((error) =>
-        failure(SessionBusy({})));
+    constant held = try self.locked(keyOf(id));
     defer held.release();
     return self.find($Data, id);
 };
@@ -303,14 +364,20 @@ constant lockAs = (
         ).catch((error) => failure(SessionBusy({})));
         return ok(Session({ data: null, id: null, lock: fresh, sessions: self }));
     }
-    constant held = try Lock.acquire(`session/{keyOf(id)}`, self.lockWait).catch((error) =>
-        failure(SessionBusy({})));
+    constant held = try self.locked(keyOf(id));
     // Read once the lock is held, so this sees the last writer's save.
     constant data = try self.find($Data, id);
     return ok(
         Session({ data, id: (data == null) ? null : SessionId(id), lock: held, sessions: self }),
     );
 };
+
+// The backend's lock on the session under `key`. Only another request
+// holding it is `SessionBusy` (429): a backend that couldn't be reached
+// is its own failure, a 500, since trying again won't help.
+constant locked = (self: SessionStore<$Data>, key: string): Result<Lock, Error> =>
+    self.backend.lock(key, self.lockWait).catch((error) =>
+        failure((error is LockBusy) ? SessionBusy({}) : error));
 
 // Changes the session in one call: waits until no other request is
 // changing it, reads it, stores what `change` makes of its data (`null`

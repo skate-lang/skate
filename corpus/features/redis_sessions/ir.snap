@@ -1,0 +1,184 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`cache.lock(key, wait)` takes a `Lock` on a Redis server, and `RedisBackend({ redis })` keeps sessions there, also chosen by passing a `Redis` as `SessionStore.create`'s `backend`; with no server, the lock is a `ConnectError` and is given back in this process, `removeExpired` does nothing and needs no server, and a session that can't be read or locked is a 500, not `SessionBusy`'s 429"
+---
+global g12 nowhere: Redis = index.nowhere
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, InvalidImage => @skate.image.InvalidImage.message, LockBusy => @skate.lock.LockBusy.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r3 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r4 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r5 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r6 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r7 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+fn index.took(result%0: Result<Lock, ConnectError | CommandError | LockBusy>): string {
+    if {
+        let tested%1: Result<Lock, ConnectError | CommandError | LockBusy> = result%0
+        test(tested%1 is LockBusy)
+    } {
+        return "busy"
+    }
+    if {
+        let tested%2: Result<Lock, ConnectError | CommandError | LockBusy> = result%0
+        and(test(tested%2 is ConnectError), {
+            let failed%3: ConnectError = downcast(tested%2 to ConnectError)
+            true
+        })
+    } {
+        return add("connect: ", call @skate.errors.ConnectError.message(failed%3))
+    }
+    if {
+        let tested%4: Result<Lock, ConnectError | CommandError | LockBusy> = result%0
+        and(test(tested%4 is CommandError), {
+            let failed%5: CommandError = downcast(tested%4 to CommandError)
+            true
+        })
+    } {
+        return add("command: ", call @skate.redis.CommandError.message(failed%5))
+    }
+    return "taken"
+}
+
+fn index.answered(result%0: Result<Response | Visitor | null, Error>): string {
+    if {
+        let tested%1: Result<Response | Visitor | null, Error> = result%0
+        and(test(tested%1 is SessionBusy), {
+            let busy%2: SessionBusy = downcast(tested%1 to SessionBusy)
+            true
+        })
+    } {
+        return add(to_text({
+            let arg0%3: Response = call @skate.test.createResponse()
+            let arg1%4: Error = coerce(busy%2 to Error)
+            let arg2%5: 'json' | 'text' = call @skate.http.answer#default.format(arg0%3, arg1%4)
+            call @skate.http.Response.answer(arg0%3, arg1%4, arg2%5)
+        }.status#2), " SessionBusy")
+    }
+    if {
+        let tested%6: Result<Response | Visitor | null, Error> = result%0
+        and(test(tested%6 is ConnectError), {
+            let failed%7: ConnectError = downcast(tested%6 to ConnectError)
+            true
+        })
+    } {
+        return add(to_text({
+            let arg0%8: Response = call @skate.test.createResponse()
+            let arg1%9: Error = coerce(failed%7 to Error)
+            let arg2%10: 'json' | 'text' = call @skate.http.answer#default.format(arg0%8, arg1%9)
+            call @skate.http.Response.answer(arg0%8, arg1%9, arg2%10)
+        }.status#2), " ConnectError")
+    }
+    if {
+        let tested%11: Result<Response | Visitor | null, Error> = result%0
+        and(test(tested%11 is Error), {
+            let failed%12: Error = downcast(tested%11 to Error)
+            true
+        })
+    } {
+        return add(add(to_text({
+            let arg0%13: Response = call @skate.test.createResponse()
+            let arg1%14: Error = failed%12
+            let arg2%15: 'json' | 'text' = call @skate.http.answer#default.format(arg0%13, arg1%14)
+            call @skate.http.Response.answer(arg0%13, arg1%14, arg2%15)
+        }.status#2), " "), call_required r2(failed%12))
+    }
+    return "done"
+}
+
+fn index.main(): { expired: string, locked: string, lockedAgain: string, read: string, saved: string, updated: string } {
+    let locked%4: string = call index.took({
+        let arg0%0: Redis = g12
+        let arg1%1: string = "jobs/nightly"
+        let arg2%2: Duration = call @skate.timestamp.Duration.fromSeconds(0: integer)
+        let arg3%3: integer = call @skate.redis.lock#default.queue(arg0%0, arg1%1, arg2%2)
+        call @skate.redis.Redis.lock(arg0%0, arg1%1, arg2%2, arg3%3)
+    })
+    let again%9: string = call index.took({
+        let arg0%5: Redis = g12
+        let arg1%6: string = "jobs/nightly"
+        let arg2%7: Duration = call @skate.timestamp.Duration.fromSeconds(0: integer)
+        let arg3%8: integer = call @skate.redis.lock#default.queue(arg0%5, arg1%6, arg2%7)
+        call @skate.redis.Redis.lock(arg0%5, arg1%6, arg2%7, arg3%8)
+    })
+    let backend%10: RedisBackend = RedisBackend { g12 }
+    let expired%12: string = if({
+        let tested%11: Result<void, Error> = call @skate.session.RedisBackend.removeExpired(backend%10, call @skate.timestamp.Timestamp.now())
+        test(tested%11 is Error)
+    }, "failed", "nothing to do")
+    let sessions%21: SessionStore<Visitor> = {
+        let result%20: Result<SessionStore<Visitor>, Error> = {
+            let arg0%13: Visitor = type Visitor
+            let arg1%14: SessionBackend | Database | Redis | null = coerce(g12 to SessionBackend | Database | Redis | null)
+            let arg2%15: Duration = call @skate.session.SessionStore.create#default.lifetime(arg0%13, arg1%14)
+            let arg3%16: Duration | null = call @skate.session.SessionStore.create#default.idle(arg0%13, arg1%14, arg2%15)
+            let arg4%17: string = call @skate.session.SessionStore.create#default.cookie(arg0%13, arg1%14, arg2%15, arg3%16)
+            let arg5%18: boolean | null = coerce(true to boolean | null)
+            let arg6%19: Duration = call @skate.session.SessionStore.create#default.lockWait(arg0%13, arg1%14, arg2%15, arg3%16, arg4%17, arg5%18)
+            call @skate.session.SessionStore.create(arg0%13, arg1%14, arg2%15, arg3%16, arg4%17, arg5%18, arg6%19)
+        }
+        if(is_failure(result%20), panic("create", cause: result%20), unwrap_ok(result%20))
+    }
+    let returning%28: Request = {
+        let arg0%22: Method = coerce("GET" to Method)
+        let arg1%23: string = "/"
+        let arg2%24: Query = call @skate.http.Request.create#default.query(arg0%22, arg1%23)
+        let arg3%25: Headers = call @skate.http.Headers.from(map_from_record(record { "__Host-session=returning" }))
+        let arg4%26: bytes = call @skate.http.Request.create#default.body(arg0%22, arg1%23, arg2%24, arg3%25)
+        let arg5%27: {} = call @skate.http.Request.create#default.params(arg0%22, arg1%23, arg2%24, arg3%25, arg4%26)
+        call @skate.http.Request.create(arg0%22, arg1%23, arg2%24, arg3%25, arg4%26, arg5%27, type {})
+    }
+    let changed%29: Result<Response, Error> = call @skate.session.SessionStore.update(sessions%21, returning%28, call @skate.test.createResponse(), closure index.main#1 [], type Visitor)
+    let read%33: Result<Visitor | null, Error> = {
+        let arg0%30: SessionStore<Visitor> = sessions%21
+        let arg1%31: Request = returning%28
+        let arg2%32: boolean = call @skate.session.read#default.waitForWriter(arg0%30, arg1%31)
+        call @skate.session.SessionStore.read(arg0%30, arg1%31, arg2%32, type Visitor)
+    }
+    let stored%42: SessionStore<Visitor> = {
+        let result%41: Result<SessionStore<Visitor>, Error> = {
+            let arg0%34: Visitor = type Visitor
+            let arg1%35: SessionBackend | Database | Redis | null = coerce(backend%10 to SessionBackend | Database | Redis | null)
+            let arg2%36: Duration = call @skate.session.SessionStore.create#default.lifetime(arg0%34, arg1%35)
+            let arg3%37: Duration | null = call @skate.session.SessionStore.create#default.idle(arg0%34, arg1%35, arg2%36)
+            let arg4%38: string = call @skate.session.SessionStore.create#default.cookie(arg0%34, arg1%35, arg2%36, arg3%37)
+            let arg5%39: boolean | null = coerce(true to boolean | null)
+            let arg6%40: Duration = call @skate.session.SessionStore.create#default.lockWait(arg0%34, arg1%35, arg2%36, arg3%37, arg4%38, arg5%39)
+            call @skate.session.SessionStore.create(arg0%34, arg1%35, arg2%36, arg3%37, arg4%38, arg5%39, arg6%40)
+        }
+        if(is_failure(result%41), panic("create", cause: result%41), unwrap_ok(result%41))
+    }
+    let first%49: Result<Response, Error> = call @skate.session.SessionStore.update(stored%42, {
+        let arg0%43: Method = coerce("GET" to Method)
+        let arg1%44: string = "/"
+        let arg2%45: Query = call @skate.http.Request.create#default.query(arg0%43, arg1%44)
+        let arg3%46: Headers = call @skate.http.Request.create#default.headers(arg0%43, arg1%44, arg2%45)
+        let arg4%47: bytes = call @skate.http.Request.create#default.body(arg0%43, arg1%44, arg2%45, arg3%46)
+        let arg5%48: {} = call @skate.http.Request.create#default.params(arg0%43, arg1%44, arg2%45, arg3%46, arg4%47)
+        call @skate.http.Request.create(arg0%43, arg1%44, arg2%45, arg3%46, arg4%47, arg5%48, type {})
+    }, call @skate.test.createResponse(), closure index.main#2 [], type Visitor)
+    return record { expired%12, locked%4, if(call @skate.string.string.startsWith(again%9, "connect: "), "connect", again%9), call index.answered(coerce(read%33 to Result<Response | Visitor | null, Error>)), call index.answered(coerce(first%49 to Result<Response | Visitor | null, Error>)), call index.answered(coerce(changed%29 to Result<Response | Visitor | null, Error>)) }
+}
+
+fn index.nowhere(): Redis {
+    return {
+        let result%5: Result<Redis, ConfigurationError> = {
+            let arg0%0: string = "redis://127.0.0.1:1"
+            let arg1%1: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%0)
+            let arg2%2: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%0, arg1%1)
+            let arg3%3: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%0, arg1%1, arg2%2)
+            let arg4%4: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%0, arg1%1, arg2%2, arg3%3)
+            call @skate.redis.Redis.configure(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4)
+        }
+        if(is_failure(result%5), panic("nowhere", cause: result%5), unwrap_ok(result%5))
+    }
+}
+
+fn index.main#1(current%0: Visitor | null): Visitor {
+    return Visitor { "Ada" }
+}
+
+fn index.main#2(current%0: Visitor | null): Visitor {
+    return Visitor { "Ada" }
+}

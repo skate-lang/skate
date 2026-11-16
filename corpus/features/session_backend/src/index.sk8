@@ -1,16 +1,19 @@
-// feature: a `SessionBackend` of your own provides `load`, `save`, `remove` and `removeExpired`, and `SessionStore.create` keeps sessions in it: what it's handed is the hash of the identifier, never the identifier
+// feature: a `SessionBackend` of your own provides `load`, `save`, `remove`, `removeExpired` and `lock`, and `SessionStore.create` keeps sessions in it: what it's handed is the hash of the identifier, never the identifier; the store takes the session's lock from the backend, and only its `LockBusy` is `SessionBusy` (429), any other failure being the backend's own (a 500)
 // describes: "Cookies, locks and sessions"
-// expect: { keyLength: 128, read: 'Ada', removed: 0, stored: 1 }
+// expect: { broken: '500 the lock server is down', busy: '429 SessionBusy', keyLength: 128, locked: 'the session\'s key, 2 times', read: 'Ada', removed: 0, stored: 1 }
 
 import @skate.http [Headers, Request, Response];
-import @skate.session [SessionBackend, SessionStore];
+import @skate.lock [Lock, LockBusy];
+import @skate.session [SessionBackend, SessionBusy, SessionStore];
 import @skate.sql [sql, Database];
 import @skate.test [createResponse];
-import @skate.timestamp [Timestamp];
+import @skate.timestamp [Duration, Timestamp];
 
 type Visitor = { name: string };
 
-// Sessions in a table of the app's own, `visits`.
+// Sessions in a table of the app's own, `visits`. Each lock it gives is
+// counted in `locks`, by key, so the case can see that the store asked
+// for one, and for which session.
 type VisitsBackend extends SessionBackend = { db: Database };
 
 constant load = (self: VisitsBackend, key: string): Result<string | null, Error> => {
@@ -42,6 +45,58 @@ constant removeExpired = (self: VisitsBackend, at: Timestamp): Result<void, Erro
     try self.db.execute(sql`DELETE FROM visits WHERE expires <= {at.toMicroseconds()}`);
 };
 
+// One process's lock, which will do for a backend only one process uses.
+constant lock = (self: VisitsBackend, key: string, wait: Duration): Result<Lock, Error> => {
+    try self.db.execute(
+        sql`INSERT INTO locks (key, count) VALUES ({key}, 1)
+            ON CONFLICT (key) DO UPDATE SET count = count + 1`,
+    );
+    constant held = try Lock.acquire(`session/{key}`, wait);
+    return ok(held);
+};
+
+// A backend whose lock always fails: as another request's would, held
+// past the wait, when `busy`, and as a server that's down would when
+// not.
+type FailingBackend extends SessionBackend = { inner: VisitsBackend, busy: boolean };
+
+type Down extends Error = {
+    getter message: string = (self) => 'the lock server is down',
+};
+
+constant load = (self: FailingBackend, key: string): Result<string | null, Error> =>
+    self.inner.load(key);
+
+constant save = (
+    self: FailingBackend,
+    key: string,
+    text: string,
+    expires: Timestamp,
+): Result<void, Error> => self.inner.save(key, text, expires);
+
+constant remove = (self: FailingBackend, key: string): Result<void, Error> =>
+    self.inner.remove(key);
+
+constant removeExpired = (self: FailingBackend, at: Timestamp): Result<void, Error> =>
+    self.inner.removeExpired(at);
+
+constant lock = (self: FailingBackend, key: string, wait: Duration): Result<Lock, Error> => {
+    fail LockBusy({ waited: wait }) if (self.busy);
+    fail Down({});
+};
+
+// What a request whose session couldn't be changed is answered with:
+// the status, and which error it was.
+constant answered = (result: Result<Response, Error>): string => {
+    if (result is busy: SessionBusy) {
+        return `{createResponse().answer(busy).status} SessionBusy`;
+    }
+    if (result is failed: Error) {
+        return `{createResponse().answer(failed).status} {failed.message}`;
+    }
+    return 'changed';
+};
+
 // A request carrying the cookie a response set.
 constant carrying = (response: Response): Request => {
     constant line = response.headers.get('set-cookie') ?? '';
@@ -52,7 +107,10 @@ constant count = (db: Database): integer =>
     db.one(integer, sql`SELECT COUNT(*) FROM visits`) ?? panic('count');
 
 export constant main = (): {
+    broken: string,
+    busy: string,
     keyLength: integer,
+    locked: string,
     read: string,
     removed: integer,
     stored: integer,
@@ -62,8 +120,10 @@ export constant main = (): {
         sql`CREATE TABLE visits (key TEXT PRIMARY KEY, data TEXT NOT NULL, expires BIGINT NOT NULL)`,
     ) ??
         panic('table');
-    constant sessions = SessionStore.create(Visitor, VisitsBackend({ db }), secure = true) ??
-        panic('create');
+    db.execute(sql`CREATE TABLE locks (key TEXT PRIMARY KEY, count INTEGER NOT NULL)`) ??
+        panic('table');
+    constant backend = VisitsBackend({ db });
+    constant sessions = SessionStore.create(Visitor, backend, secure = true) ?? panic('create');
 
     constant first = sessions.lock(Request.create('GET', '/')) ?? panic('lock');
     constant saved = first.save(createResponse(), Visitor({ name: 'Ada' })) ?? panic('save');
@@ -73,8 +133,49 @@ export constant main = (): {
     // The SHA-512 of the identifier, in hex.
     constant key = db.one(string, sql`SELECT key FROM visits`) ?? panic('key');
 
+    // Held by another request past the wait: 429, to try again.
+    constant held = SessionStore.create(
+        Visitor,
+        FailingBackend({ inner: backend, busy: true }),
+        secure = true,
+    ) ??
+        panic('create');
+    constant busy = answered(
+        held.update(again, createResponse(), (current) => Visitor({ name: 'Eve' })),
+    );
+
+    // A lock that fails for another reason isn't a reason to try again.
+    constant down = SessionStore.create(
+        Visitor,
+        FailingBackend({ inner: backend, busy: false }),
+        secure = true,
+    ) ??
+        panic('create');
+    constant broken = answered(
+        down.update(again, createResponse(), (current) => Visitor({ name: 'Eve' })),
+    );
+
+    // A session the request names is locked by its backend, under its
+    // key: here by `read(waitForWriter = true)` and `lock`. The new
+    // session's own lock, before it had a key, isn't the backend's.
+    sessions.read(again, waitForWriter = true) ??
+        panic('read');
     constant ending = sessions.lock(again) ?? panic('lock');
     ending.remove(createResponse()) ?? panic('remove');
+    constant locks = db.one(
+        type { key: string, count: integer },
+        sql`SELECT key, count FROM locks`,
+    ) ??
+        panic('locks');
+    constant whose = (locks.key == key) ? 'the session\'s key' : 'another key';
 
-    return { read: read?.name ?? 'none', stored, keyLength: key.length, removed: count(db) };
+    return {
+        read: read?.name ?? 'none',
+        stored,
+        keyLength: key.length,
+        removed: count(db),
+        busy,
+        broken,
+        locked: `{whose}, {locks.count} times`,
+    };
 };
