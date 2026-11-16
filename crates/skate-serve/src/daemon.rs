@@ -289,9 +289,12 @@ pub fn fork() -> Result<Side, String> {
     let _ = std::io::stdout().flush();
     let _ = std::io::stderr().flush();
     match skate_fork::fork() {
-        Ok(skate_fork::Forked::Parent { .. }) => {
+        Ok(skate_fork::Forked::Parent { child: server }) => {
             drop(child);
-            Ok(Side::Parent(Waiting(parent)))
+            Ok(Side::Parent(Waiting {
+                pipe: parent,
+                server,
+            }))
         }
         Ok(skate_fork::Forked::Child) => {
             drop(parent);
@@ -348,8 +351,12 @@ impl Starting {
     }
 }
 
-/// The waiting process's side.
-pub struct Waiting(UnixStream);
+/// The waiting process's side: the pipe the server says how starting
+/// went on, and the server's process id.
+pub struct Waiting {
+    pipe: UnixStream,
+    server: u32,
+}
 
 /// How starting the server went.
 pub enum Outcome {
@@ -366,10 +373,26 @@ pub enum Outcome {
 }
 
 impl Waiting {
-    /// Waits until the server is serving, or has failed to.
-    pub fn wait(mut self) -> Outcome {
+    /// Waits until the server is serving, or has failed to and ended: a
+    /// server that couldn't start says so before it has removed its pid
+    /// file and exited, and the command that started it returns only
+    /// once nothing is left of it.
+    pub fn wait(self) -> Outcome {
+        let server = self.server;
+        let outcome = self.outcome();
+        if !matches!(outcome, Outcome::Ready { .. })
+            && let Some(pid) = i32::try_from(server)
+                .ok()
+                .and_then(rustix::process::Pid::from_raw)
+        {
+            let _ = rustix::process::waitpid(Some(pid), rustix::process::WaitOptions::empty());
+        }
+        outcome
+    }
+
+    fn outcome(mut self) -> Outcome {
         let mut text = String::new();
-        if self.0.read_to_string(&mut text).is_err() {
+        if self.pipe.read_to_string(&mut text).is_err() {
             return Outcome::Gone;
         }
         let Ok(message) = serde_json::from_str::<serde_json::Value>(&text) else {
