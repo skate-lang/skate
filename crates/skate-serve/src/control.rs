@@ -40,14 +40,6 @@ pub(crate) fn run(control: &Control, profile: &str, output: &Output) -> ExitCode
             PathBuf::from(skate_config::FILE_NAME)
         }
     };
-    if let Control::Reload(_) = control {
-        eprintln!(
-            "error: `skate serve reload` isn't built yet: this version of Skate can't reload a running server. To pick up a change, restart it: `{}`, then `{}`",
-            command("stop", profile, &project),
-            command("-d", profile, &project)
-        );
-        return ExitCode::from(exit::FAILURE);
-    }
     let found = match find(&project) {
         Ok(found) => found,
         Err(message) => return failed(&message),
@@ -73,7 +65,8 @@ pub(crate) fn run(control: &Control, profile: &str, output: &Output) -> ExitCode
     #[cfg(unix)]
     return match control {
         Control::Status(_) => status(&path, &profile, output),
-        _ => stop(&path, &profile, &project, output),
+        Control::Stop(_) => stop(&path, &profile, &project, output),
+        Control::Reload(_) => reload(found, &path, &profile, &project, output),
     };
     #[cfg(not(unix))]
     return failed(&format!(
@@ -84,6 +77,124 @@ pub(crate) fn run(control: &Control, profile: &str, output: &Output) -> ExitCode
 fn failed(message: &str) -> ExitCode {
     eprintln!("error: {message}");
     ExitCode::from(exit::FAILURE)
+}
+
+/// Checks the project as the server will on SIGHUP, and sends SIGHUP
+/// only when nothing found would stop the reload: an error in the code,
+/// or a setting in `skate.toml` the server reads only as it starts that
+/// differs from the one it started with (in its pid file's record).
+/// What can't be checked without running the project, the top-level
+/// values and `[limits] shared`, the server's log reports.
+#[cfg(unix)]
+fn reload(
+    found: crate::Found,
+    path: &Path,
+    profile: &skate_config::Profile,
+    project: &Path,
+    output: &Output,
+) -> ExitCode {
+    use crate::daemon::{Probe, hang_up, probe, read_record, record_path};
+    use crate::reload::{CodeError, compile, fixed, restart_only};
+    let start = command("-d", &profile.name, project);
+    let not_running = |why: String| {
+        eprintln!(
+            "error: not running: {why}, so there's no server to reload. Start one with `{start}`"
+        );
+        ExitCode::from(NOT_RUNNING)
+    };
+    let pid = match probe(path) {
+        Err(error) => {
+            return failed(&format!(
+                "couldn't read the pid file {}: {error}",
+                path.display()
+            ));
+        }
+        Ok(Probe::Missing) => {
+            return not_running(format!("there's no pid file {}", path.display()));
+        }
+        Ok(Probe::Stale(pid)) => {
+            let which = pid.map_or_else(|| "a server".to_string(), |pid| format!("process {pid}"));
+            return not_running(format!(
+                "the pid file {} was left by {which}, which has stopped",
+                path.display()
+            ));
+        }
+        Ok(Probe::Running { pid: None, .. }) => {
+            return failed(&format!(
+                "the server holding {} is still starting and hasn't written its process id: run `{}` again in a moment",
+                path.display(),
+                command("reload", &profile.name, project)
+            ));
+        }
+        Ok(Probe::Running { pid: Some(pid), .. }) => pid,
+    };
+    let mut problems = Vec::new();
+    let now = fixed(profile, &found.directory);
+    let shown = found.shown.clone();
+    let directory = found.directory.clone();
+    match compile(found.source, &skate_std::natives()) {
+        Ok(_) => {}
+        Err(CodeError::Diagnostics(diagnostics, files)) => {
+            skate_cli::report(&diagnostics, &files, output);
+            problems.push("the project has errors".to_string());
+        }
+        Err(CodeError::Said(message)) => problems.push(message),
+    }
+    let record = read_record(path).filter(|record| record.pid == pid);
+    if let Some(record) = &record {
+        let changed = restart_only(&record.settings, &now);
+        if !changed.is_empty() {
+            let (what, it) = if changed.len() == 1 {
+                ("a setting", "it")
+            } else {
+                ("settings", "them")
+            };
+            problems.push(format!(
+                "{shown} changes {what} the server reads only as it starts, under `[profiles.{}]`:\n    {}\n  Restart the server to use {it} (`{}`, then start it as before), or change {it} back to reload the rest",
+                profile.name,
+                changed.join("\n    "),
+                command("stop", &profile.name, project),
+            ));
+        }
+    }
+    if !problems.is_empty() {
+        for problem in &problems {
+            eprintln!("error: {problem}");
+        }
+        eprintln!(
+            "not reloading: nothing was sent to process {pid}, which goes on serving as it was"
+        );
+        return ExitCode::from(exit::FAILURE);
+    }
+    match hang_up(pid) {
+        Ok(true) => {}
+        Ok(false) => return not_running(format!("process {pid} has stopped")),
+        Err(error) => {
+            return failed(&format!(
+                "couldn't send SIGHUP to process {pid}: {error}. Run `{}` as the user the server runs as",
+                command("reload", &profile.name, project)
+            ));
+        }
+    }
+    if !output.quiet {
+        let log = match &profile.daemon.log_file {
+            Some(written) => format!(
+                "; a server started with `-d` logs to {}",
+                profile.daemon_file(written, &directory).display()
+            ),
+            None => String::new(),
+        };
+        eprintln!(
+            "sent SIGHUP to process {pid}: it reloads while it goes on serving, and its log says when the new version serves, or why the old one goes on{log}"
+        );
+        if record.is_none() {
+            eprintln!(
+                "note: the settings process {pid} started with weren't in {}, so it checks itself for a change that needs a restart, and its log says if there's one",
+                record_path(path).display()
+            );
+        }
+    }
+    ExitCode::from(exit::SUCCESS)
 }
 
 /// Says whether the server is running: on standard output, as lines for

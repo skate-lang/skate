@@ -271,7 +271,10 @@ fn serves_concurrent_requests_on_tcp() {
     }
     let server = Arc::into_inner(server).unwrap();
     let log = server.stop();
-    assert!(log.contains("(4 workers, production)"), "{log}");
+    assert!(
+        log.contains("(4 workers, production; version 1, code "),
+        "{log}"
+    );
     assert!(
         log.contains("shutting down") && log.contains("stopped"),
         "{log}"
@@ -813,9 +816,8 @@ fn a_declared_profile_runs_with_its_own_settings_and_no_detailed_pages() {
     let log = server.stop();
     let all = lines(&log);
     assert!(
-        all.iter()
-            .any(|l| l.message.starts_with("listening on ")
-                && l.message.ends_with("(2 workers, qa)")),
+        all.iter().any(|l| l.message.starts_with("listening on ")
+            && l.message.contains("(2 workers, qa; version 1, code ")),
         "{log}"
     );
     assert!(
@@ -858,7 +860,7 @@ fn development_mode_on_a_public_address_warns() {
     assert!(
         all.iter().any(|l| l.level == "info"
             && l.message.starts_with("listening on ")
-            && l.message.ends_with(", development)")),
+            && l.message.contains(", development; version 1, code ")),
         "{log}"
     );
 }

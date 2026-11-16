@@ -95,11 +95,36 @@ impl PidLock {
         }
     }
 
-    /// Writes this process's id into the file.
-    pub fn write_pid(&mut self) -> std::io::Result<()> {
+    /// Writes this process's id into the file, and beside it the
+    /// settings it can't change while it runs (see [`Record`]), first,
+    /// so a reader that finds the id finds them.
+    pub fn write_pid(&mut self, fixed: &[(String, String)]) -> std::io::Result<()> {
+        let pid = std::process::id();
+        let record = Record {
+            about: format!(
+                "The settings process {pid} read as it started, which a reload can't change: written by `skate serve` for `skate serve reload`, and removed when the server stops."
+            ),
+            pid,
+            settings: fixed.to_vec(),
+        };
+        // Not a reason to stop: without it, `skate serve reload` says it
+        // couldn't check, and the server checks for itself.
+        let _ = std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o644)
+            .open(record_path(&self.path))
+            .and_then(|mut file| {
+                file.write_all(
+                    serde_json::to_string_pretty(&record)
+                        .expect("a record encodes")
+                        .as_bytes(),
+                )
+            });
         self.file.set_len(0)?;
         self.file.rewind()?;
-        writeln!(self.file, "{}", std::process::id())?;
+        writeln!(self.file, "{pid}")?;
         self.file.flush()
     }
 
@@ -111,13 +136,46 @@ impl PidLock {
 }
 
 impl Drop for PidLock {
-    /// Removes the file, if it's still this one, before the lock goes
-    /// with it.
+    /// Removes the file and its record, if it's still this one, before
+    /// the lock goes with it.
     fn drop(&mut self) {
         if self.owned && same_file(&self.file, &self.path) {
+            let _ = std::fs::remove_file(record_path(&self.path));
             let _ = std::fs::remove_file(&self.path);
         }
     }
+}
+
+/// What a server records beside its pid file, as `<pidFile>.settings`:
+/// the settings it read as it started that a reload can't change
+/// (`reload::fixed`), for `skate serve reload` to compare a changed
+/// `skate.toml` with before it sends anything. The pid file itself
+/// holds only the id, which scripts read with `cat`.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct Record {
+    about: String,
+    pub pid: u32,
+    /// Each setting's name and value, as `reload::fixed` gives them.
+    pub settings: Vec<(String, String)>,
+}
+
+/// Where the [`Record`] of the server holding `pid_file` is.
+pub fn record_path(pid_file: &Path) -> PathBuf {
+    let mut path = pid_file.as_os_str().to_owned();
+    path.push(".settings");
+    PathBuf::from(path)
+}
+
+/// The record beside `pid_file`, if there's one that can be read.
+pub fn read_record(pid_file: &Path) -> Option<Record> {
+    let text = std::fs::read_to_string(record_path(pid_file)).ok()?;
+    serde_json::from_str(&text).ok()
+}
+
+/// Sends SIGHUP to `pid`, to reload: `Ok(false)` when there's no such
+/// process.
+pub fn hang_up(pid: u32) -> std::io::Result<bool> {
+    send(pid, rustix::process::Signal::HUP)
 }
 
 /// Whether `path` names the file `file` has open.
@@ -175,13 +233,17 @@ pub fn probe(path: &Path) -> std::io::Result<Probe> {
 
 /// Sends SIGTERM to `pid`: `Ok(false)` when there's no such process.
 pub fn terminate(pid: u32) -> std::io::Result<bool> {
+    send(pid, rustix::process::Signal::TERM)
+}
+
+fn send(pid: u32, signal: rustix::process::Signal) -> std::io::Result<bool> {
     let Some(pid) = i32::try_from(pid)
         .ok()
         .and_then(rustix::process::Pid::from_raw)
     else {
         return Ok(false);
     };
-    match rustix::process::kill_process(pid, rustix::process::Signal::TERM) {
+    match rustix::process::kill_process(pid, signal) {
         Ok(()) => Ok(true),
         Err(rustix::io::Errno::SRCH) => Ok(false),
         Err(error) => Err(error.into()),

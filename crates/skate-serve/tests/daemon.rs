@@ -617,29 +617,6 @@ fn the_daemon_files_are_asked_for_with_the_lines_to_add() {
     }
 }
 
-/// `reload` is reserved, and refuses until it's built, saying how to
-/// restart instead; the profile and project it was given are in the fix.
-#[test]
-fn reload_refuses_until_it_is_built() {
-    let project = Project::new(DAEMON, INDEX);
-    let path = project.path().display();
-    // The profile before the command or after it.
-    for args in [["reload", "--profile", "qa"], ["--profile", "qa", "reload"]] {
-        let output = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
-            .args(args)
-            .arg(project.path())
-            .output()
-            .unwrap();
-        assert_eq!(output.status.code(), Some(1));
-        assert_eq!(
-            text(&output.stderr),
-            format!(
-                "error: `skate serve reload` isn't built yet: this version of Skate can't reload a running server. To pick up a change, restart it: `skate serve stop --profile qa {path}`, then `skate serve -d --profile qa {path}`\n"
-            )
-        );
-    }
-}
-
 /// The commands' names are reserved: in a folder holding a project named
 /// like one, the bare command is refused as ambiguous, and `./stop`
 /// serves the project.
@@ -688,26 +665,4 @@ fn a_project_named_like_a_command_is_written_with_a_path() {
         "{}",
         text(&output.stderr)
     );
-}
-
-/// Reloading isn't built: until it is, SIGHUP to a server in the
-/// background is answered in its log, with the commands that restart it,
-/// and the server goes on serving rather than dying of the signal.
-#[test]
-fn sighup_is_answered_with_a_warning_until_reload_is_built() {
-    let project = Project::new(DAEMON, INDEX);
-    let _cleanup = Cleanup::of(&project);
-    let pid = project.start();
-    signal("HUP", pid);
-    eventually("the warning", || project.log().contains("ignoring SIGHUP"));
-    let path = project.path().display();
-    assert!(
-        project.log().contains(&format!(
-            "ignoring SIGHUP: reloading isn't built yet, so the server goes on with the code and settings it started with. To pick up a change, restart it: `skate serve stop {path}`, then `skate serve -d {path}`\n"
-        )),
-        "{}",
-        project.log()
-    );
-    assert!(alive(pid));
-    assert_eq!(project.get("/after"), (200, "\"/after\"".to_string()));
 }

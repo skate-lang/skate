@@ -1,0 +1,679 @@
+//! Reloading a running server (decisions: *Serving: startup & reload*,
+//! and the reload part of *Daemon mode and server control*).
+//!
+//! On SIGHUP the server reads `skate.toml` again (or the `.sk8r`, with
+//! the one built into it), compiles the project and computes the
+//! top-level values on a thread of its own, off the request path. If
+//! that works, new requests run on the new version while the ones
+//! already running finish on the old one, which lets go of its
+//! constants and connections once its last request has ended. If it
+//! doesn't (an error in the code or the settings, a top-level value
+//! that fails, constants over `[limits] shared`), the old version keeps
+//! serving and the log says why. A `skate.toml` that changes a setting
+//! the server reads only as it starts ([`fixed`]) is refused the same
+//! way, naming each one.
+//!
+//! A SIGHUP that comes while a reload is loading starts one more once
+//! it has finished, never two at once: the files may have changed again
+//! since the first began, and the server should end up on them as they
+//! are now. Any number of such signals make one reload.
+
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+
+use skate_config::{Parameter, ParameterKind, Parameters, Profile, Workers};
+use skate_diagnostics::{Diagnostic, Files};
+use skate_log::{Entry, Level, Log};
+use skate_program::{Compiled, LoadError};
+use skate_runtime::Current;
+use skate_semantics::Project;
+
+use crate::{Grants, LOADING, Program, Source, find, problem};
+
+/// The settings a running server can't change, each as `skate.toml`
+/// names it under the profile and with its value shown, from what the
+/// server has read: the address it listens on, the workers and the
+/// queue it made, the limits its I/O threads apply before a request
+/// reaches a worker, the folder it changed to and the files it holds.
+/// A reload that changes any is refused; `skate serve reload` reads the
+/// list the server recorded as it started, to say so before sending.
+/// `directory` is where relative paths start when the profile doesn't
+/// say, as for [`Profile::working_directory`].
+pub(crate) fn fixed(profile: &Profile, directory: &Path) -> Vec<(String, String)> {
+    let workers = match profile.server.workers {
+        Workers::Fixed(count) => count.to_string(),
+        Workers::Range { minimum, maximum } => {
+            format!("{{ minimum = {minimum}, maximum = {maximum} }}")
+        }
+    };
+    let queue = profile.server.queue;
+    let file = |written: &Option<String>| match written {
+        Some(written) => profile
+            .daemon_file(written, directory)
+            .display()
+            .to_string(),
+        None => "none".to_string(),
+    };
+    let duration = |duration| format!("'{}'", skate_config::show_duration(duration));
+    vec![
+        ("server.address".into(), profile.server.address.to_string()),
+        ("server.workers".into(), workers),
+        (
+            "server.queue".into(),
+            format!(
+                "{{ capacity = {}, wait = {} }}",
+                queue.capacity,
+                duration(queue.wait)
+            ),
+        ),
+        (
+            "server.shutdown_timeout".into(),
+            duration(profile.server.shutdown_timeout),
+        ),
+        ("limits.time".into(), duration(profile.limits.time)),
+        (
+            "limits.body".into(),
+            format!("'{}'", skate_config::show_size(profile.limits.body)),
+        ),
+        (
+            "workingDirectory".into(),
+            profile.working_directory(directory).display().to_string(),
+        ),
+        ("daemon.pidFile".into(), file(&profile.daemon.pid_file)),
+        ("daemon.logFile".into(), file(&profile.daemon.log_file)),
+    ]
+}
+
+/// The settings fixed at start that `now` gives other values than
+/// `started`, as lines for a message: `server.address: 127.0.0.1:8080 →
+/// 127.0.0.1:9090`. A setting `started` doesn't name (a server from an
+/// older Skate) is left out.
+pub(crate) fn restart_only(started: &[(String, String)], now: &[(String, String)]) -> Vec<String> {
+    now.iter()
+        .filter_map(|(name, value)| {
+            let (_, was) = started.iter().find(|(old, _)| old == name)?;
+            (was != value).then(|| format!("{name}: {was} → {value}"))
+        })
+        .collect()
+}
+
+/// The settings a reload applies that differ between `old` and `new`,
+/// by name: `parameters`, `limits.memory`. Where a setting is written
+/// in the file doesn't count, only what it says.
+fn live_changes(old: &Profile, new: &Profile) -> Vec<&'static str> {
+    let files = |profile: &Profile| {
+        let texts = |entries: &[skate_config::FileEntry]| -> Vec<String> {
+            entries.iter().map(skate_config::FileEntry::text).collect()
+        };
+        (texts(&profile.files.read), texts(&profile.files.write))
+    };
+    let texts = |list: &[skate_config::Destination]| -> Vec<String> {
+        list.iter().map(skate_config::Destination::text).collect()
+    };
+    let mut changed = Vec::new();
+    let mut check = |name, differs: bool| {
+        if differs {
+            changed.push(name);
+        }
+    };
+    check(
+        "parameters",
+        !same_parameters(&old.parameters, &new.parameters),
+    );
+    check("limits.memory", old.limits.memory != new.limits.memory);
+    check("limits.shared", old.limits.shared != new.limits.shared);
+    check(
+        "log.minimum_level",
+        old.log.minimum_level != new.log.minimum_level,
+    );
+    check("log.requests", old.log.requests != new.log.requests);
+    check("files", files(old) != files(new));
+    check(
+        "network.destinations",
+        texts(&old.destinations) != texts(&new.destinations),
+    );
+    check(
+        "http.trustedOrigins",
+        texts(&old.trusted_origins) != texts(&new.trusted_origins),
+    );
+    changed
+}
+
+fn same_parameters(a: &Parameters, b: &Parameters) -> bool {
+    a.entries.len() == b.entries.len()
+        && a.entries
+            .iter()
+            .zip(&b.entries)
+            .all(|(a, b)| a.key == b.key && same_parameter(&a.value, &b.value))
+}
+
+fn same_parameter(a: &Parameter, b: &Parameter) -> bool {
+    match (&a.kind, &b.kind) {
+        (ParameterKind::Array(a), ParameterKind::Array(b)) => {
+            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| same_parameter(a, b))
+        }
+        (ParameterKind::Table(a), ParameterKind::Table(b)) => same_parameters(a, b),
+        (a, b) => a == b,
+    }
+}
+
+/// Diagnostics as log lines, without colour.
+pub(crate) fn lines(diagnostics: &[Diagnostic], files: &Files) -> Vec<String> {
+    skate_diagnostics::render_human(diagnostics, files, false)
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+/// Why the code in `source` can't be served, as `skate serve` says it.
+pub(crate) enum CodeError {
+    /// The project has errors.
+    Diagnostics(Vec<Diagnostic>, Files),
+    /// Anything else, in a sentence.
+    Said(String),
+}
+
+/// Compiles the project as the server does (or takes the `.sk8r`'s
+/// program), and checks this Skate can run it and that it has a `main`
+/// to call: everything short of computing the top-level values.
+pub(crate) fn compile(
+    source: Source,
+    natives: &skate_vm::NativeTable,
+) -> Result<(Compiled, Option<skate_semantics::Program>, u32), CodeError> {
+    let failed = |error: LoadError| match error {
+        LoadError::Diagnostics { diagnostics, files } => CodeError::Diagnostics(diagnostics, files),
+        error => CodeError::Said(format!("the project couldn't be loaded: {error}")),
+    };
+    let (compiled, program) = match source {
+        Source::Built(compiled) => (*compiled, None),
+        Source::Project(path) => {
+            let project = Project::from_config(&path).map_err(CodeError::Said)?;
+            let (compiled, program) = skate_program::compile_to_run(&project).map_err(failed)?;
+            (compiled, Some(program))
+        }
+    };
+    skate_program::validate(&compiled.code, natives).map_err(failed)?;
+    let main = match &compiled.web_main {
+        Ok(main) => *main,
+        Err(problem) => {
+            return Err(CodeError::Said(format!(
+                "there's no `main` to call: {problem}"
+            )));
+        }
+    };
+    Ok((compiled, program, main))
+}
+
+/// The version serving now, as a reload compares the next one with it.
+struct Serving {
+    number: u64,
+    code: String,
+    profile: Profile,
+    /// Set as a reload replaces it, so it lets go of its resources once
+    /// its last request ends (and not when the server stops).
+    replaced: Arc<AtomicBool>,
+}
+
+/// Whether a reload is loading, and whether another was asked for
+/// meanwhile.
+#[derive(Default)]
+struct Pending {
+    loading: bool,
+    again: bool,
+}
+
+/// What a server needs to reload itself.
+pub(crate) struct Reloader {
+    current: Arc<Current>,
+    log: Arc<Log>,
+    /// The project or `.sk8r` as the server was started with it, made
+    /// absolute before a server in the background changed directory.
+    project: PathBuf,
+    profile: String,
+    /// What [`fixed`] gave as the server started.
+    fixed: Vec<(String, String)>,
+    /// The working directory, fixed at start.
+    directory: PathBuf,
+    /// How to restart the server, for a reload that needs it: the
+    /// commands for one in the background.
+    restart: Option<String>,
+    serving: Mutex<Serving>,
+    pending: Mutex<Pending>,
+}
+
+/// The first version, as the server started it.
+pub(crate) struct Started {
+    pub project: PathBuf,
+    pub fixed: Vec<(String, String)>,
+    pub restart: Option<String>,
+    pub code: String,
+    pub replaced: Arc<AtomicBool>,
+}
+
+/// Why a reload left the old version serving: what to say, and the
+/// lines that go with it.
+struct Failure {
+    refused: bool,
+    message: String,
+    detail: Vec<String>,
+}
+
+impl Failure {
+    fn failed(message: impl Into<String>) -> Failure {
+        Failure {
+            refused: false,
+            message: message.into(),
+            detail: Vec::new(),
+        }
+    }
+}
+
+/// A version loaded and ready to serve.
+struct Loaded {
+    program: Program,
+    code: String,
+    profile: Profile,
+    shared: String,
+}
+
+impl Reloader {
+    pub(crate) fn new(
+        current: Arc<Current>,
+        log: Arc<Log>,
+        profile: Profile,
+        directory: PathBuf,
+        started: Started,
+    ) -> Arc<Reloader> {
+        Arc::new(Reloader {
+            current,
+            log,
+            project: started.project,
+            fixed: started.fixed,
+            directory,
+            restart: started.restart,
+            serving: Mutex::new(Serving {
+                number: 1,
+                code: started.code,
+                profile: profile.clone(),
+                replaced: started.replaced,
+            }),
+            profile: profile.name,
+            pending: Mutex::new(Pending::default()),
+        })
+    }
+
+    /// SIGHUP: reloads on a thread of its own, or, while one is loading,
+    /// once it has finished.
+    pub(crate) fn request(self: &Arc<Self>) {
+        let mut pending = self.pending.lock().unwrap_or_else(|e| e.into_inner());
+        if pending.loading {
+            let message = if pending.again {
+                "SIGHUP while reloading: a reload is already waiting to start when this one finishes"
+            } else {
+                "SIGHUP while reloading: another reload starts when this one finishes, so the server ends up on the files as they are then"
+            };
+            pending.again = true;
+            drop(pending);
+            self.log.line(Level::Info, message);
+            return;
+        }
+        pending.loading = true;
+        drop(pending);
+        let reloader = Arc::clone(self);
+        let spawned = std::thread::Builder::new()
+            .name("skate-reload".into())
+            // As a worker's: computing the top-level values nests as a
+            // request does.
+            .stack_size(16 * 1024 * 1024)
+            .spawn(move || {
+                loop {
+                    // A bug that stops one reload leaves the server able
+                    // to take the next.
+                    let reload = std::panic::AssertUnwindSafe(|| reloader.reload());
+                    if std::panic::catch_unwind(reload).is_err() {
+                        reloader.log.line(
+                            Level::Error,
+                            "reload failed: a bug in Skate stopped it, so the version serving goes on",
+                        );
+                    }
+                    let mut pending = reloader.pending.lock().unwrap_or_else(|e| e.into_inner());
+                    if !std::mem::take(&mut pending.again) {
+                        pending.loading = false;
+                        break;
+                    }
+                }
+            });
+        if let Err(error) = spawned {
+            self.pending
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .loading = false;
+            self.log.line(
+                Level::Error,
+                &format!("couldn't reload: no thread to load the new version on: {error}"),
+            );
+        }
+    }
+
+    /// Whether the server runs a `.sk8r`, which carries its settings.
+    fn built(&self) -> bool {
+        self.project.extension().is_some_and(|e| e == "sk8r")
+    }
+
+    /// One reload, from reading the settings to serving the new version
+    /// or saying why the old one goes on.
+    fn reload(&self) {
+        let number = self
+            .serving
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .number;
+        let what = if self.built() {
+            format!("reading {}", self.project.display())
+        } else {
+            let settings = if self.project.is_dir() {
+                self.project.join(skate_config::FILE_NAME)
+            } else {
+                self.project.clone()
+            };
+            format!("reading {} and compiling the project", settings.display())
+        };
+        self.log
+            .line(Level::Info, &format!("reloading (SIGHUP): {what}"));
+        match self.load(number + 1) {
+            Ok(next) => self.serve(next),
+            Err(failure) => {
+                let how = if failure.refused { "refused" } else { "failed" };
+                let message = format!(
+                    "reload {how}, so version {number} keeps serving: {}",
+                    failure.message
+                );
+                self.log
+                    .write(&Entry::new(Level::Error, &message).detail(&failure.detail));
+            }
+        }
+    }
+
+    /// Reads, compiles and loads version `number`, without serving it.
+    fn load(&self, number: u64) -> Result<Loaded, Failure> {
+        let found = find(&self.project).map_err(Failure::failed)?;
+        let read = &found.read;
+        if !read.diagnostics.is_empty() {
+            return Err(Failure {
+                refused: false,
+                message: format!("{} has errors", found.shown),
+                detail: lines(&read.diagnostics, &read.files),
+            });
+        }
+        let profile = found.profile(&self.profile).map_err(Failure::failed)?;
+        if let Some(ignored) = &found.ignored {
+            self.log.line(Level::Warning, ignored);
+        }
+        let changed = restart_only(&self.fixed, &fixed(&profile, &found.directory));
+        if !changed.is_empty() {
+            let (what, it) = if changed.len() == 1 {
+                ("a setting", "it")
+            } else {
+                ("settings", "them")
+            };
+            let how = match &self.restart {
+                Some(commands) => format!(" ({commands})"),
+                None => String::new(),
+            };
+            return Err(Failure {
+                refused: true,
+                message: format!(
+                    "{} changes {what} the server reads only as it starts, under `[profiles.{}]`. Restart the server to use {it}{how}, or change {it} back to reload the rest",
+                    found.shown, profile.name,
+                ),
+                detail: changed,
+            });
+        }
+        // What the natives may reach, for this thread's top level: the
+        // workers take them up with the version's first request on each.
+        let grants = Grants::of(&read.config, &profile, &self.directory);
+        grants.apply_here();
+        let natives = skate_std::natives();
+        let (compiled, program, main) =
+            compile(found.source, &natives).map_err(|error| match error {
+                CodeError::Diagnostics(diagnostics, files) => Failure {
+                    refused: false,
+                    message: "the project has errors".into(),
+                    detail: lines(&diagnostics, &files),
+                },
+                CodeError::Said(message) => Failure::failed(message),
+            })?;
+        let code = compiled.version();
+        let loaded = skate_program::load_compiled(
+            compiled,
+            program,
+            natives,
+            LOADING,
+            &profile.parameters,
+            self.directory.clone(),
+        )
+        .map_err(|error| match error {
+            LoadError::Trap(trap) => {
+                let (first, detail) = problem::lines(&trap);
+                Failure {
+                    refused: false,
+                    message: format!("computing the top-level values stopped: {first}"),
+                    detail,
+                }
+            }
+            error => Failure::failed(format!("the project couldn't be loaded: {error}")),
+        })?;
+        let shared = match loaded.check_shared(&profile) {
+            Ok(shared) => shared.summary(profile.limits.shared),
+            Err(refusal) => {
+                // Its handles go with it: nothing will use them.
+                skate_std::retire(&loaded.globals.resources());
+                let mut refusal = *refusal;
+                if self.built() {
+                    refusal = refusal.help(format!(
+                        "the `skate.toml` these settings come from is built into {}: change the project's and build it again with `skate build`",
+                        self.project.display()
+                    ));
+                }
+                return Err(Failure {
+                    refused: false,
+                    message: "the top-level constants would take more memory than `[limits] shared` allows".into(),
+                    detail: lines(&[refusal], &read.files),
+                });
+            }
+        };
+        let program = Program::new(
+            loaded,
+            main,
+            &profile,
+            Arc::clone(&self.log),
+            number,
+            grants,
+            Arc::new(AtomicBool::new(false)),
+        );
+        Ok(Loaded {
+            program,
+            code,
+            profile,
+            shared,
+        })
+    }
+
+    /// Serves `next` from now on, saying what changed.
+    fn serve(&self, next: Loaded) {
+        let Loaded {
+            program,
+            code,
+            profile,
+            shared,
+        } = next;
+        let mut serving = self.serving.lock().unwrap_or_else(|e| e.into_inner());
+        let mut changed: Vec<&str> = Vec::new();
+        if code != serving.code {
+            changed.push("the code");
+        }
+        changed.extend(live_changes(&serving.profile, &profile));
+        let what = if changed.is_empty() {
+            "nothing changed but the top-level values, computed again".to_string()
+        } else {
+            format!("changed: {}", changed.join(", "))
+        };
+        let number = program.version;
+        let replaced = Arc::clone(&program.replaced);
+        self.log.line(Level::Info, &shared);
+        self.log.set_minimum(profile.log.minimum_level);
+        serving.replaced.store(true, Ordering::SeqCst);
+        let old = self.current.replace(Box::new(program));
+        self.log.line(
+            Level::Info,
+            &format!(
+                "reloaded: version {number} (code {code}) serves new requests, and requests already running finish on version {}; {what}",
+                serving.number
+            ),
+        );
+        *serving = Serving {
+            number,
+            code,
+            profile,
+            replaced,
+        };
+        drop(serving);
+        // Dropped after the line, so a version with no request running
+        // says it has gone after the one that replaced it.
+        drop(old);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The `production` profile of a `skate.toml` holding `extra`.
+    fn production(extra: &str) -> Profile {
+        let text = format!(
+            "[project]\nskate = '{}'\n\n{extra}",
+            skate_config::toolchain()
+        );
+        let read = skate_config::read_text(&text);
+        assert!(read.diagnostics.is_empty(), "{:?}", read.diagnostics);
+        read.config.profile("production").unwrap().clone()
+    }
+
+    const FOLDER: &str = "/srv/app";
+
+    /// What a reload says of `extra` against the built-in profile: the
+    /// lines for settings that need a restart, and the names of the ones
+    /// it applies.
+    fn changes(extra: &str) -> (Vec<String>, Vec<&'static str>) {
+        let (old, new) = (production(""), production(extra));
+        let folder = Path::new(FOLDER);
+        (
+            restart_only(&fixed(&old, folder), &fixed(&new, folder)),
+            live_changes(&old, &new),
+        )
+    }
+
+    /// Each setting read only as the server starts is named, with its
+    /// old and new values, when it alone changes, and none of them is
+    /// taken for one a reload applies. (decisions: *Daemon mode and
+    /// server control*, the reload amendment; `docs/language.md` §12,
+    /// *Reloading*.)
+    #[test]
+    fn each_setting_fixed_at_start_is_named_when_it_changes() {
+        let Workers::Fixed(cores) = production("").server.workers else {
+            panic!("the built-in workers are the cores");
+        };
+        for (extra, line) in [
+            (
+                "[profiles.production.server]\naddress = '127.0.0.1:9090'\n",
+                "server.address: 127.0.0.1:8080 → 127.0.0.1:9090".to_string(),
+            ),
+            (
+                "[profiles.production.server]\nworkers = { minimum = 2, maximum = 6 }\n",
+                format!("server.workers: {cores} → {{ minimum = 2, maximum = 6 }}"),
+            ),
+            (
+                "[profiles.production.server]\nqueue = { capacity = 16, wait = '5s' }\n",
+                "server.queue: { capacity = 256, wait = '10s' } → { capacity = 16, wait = '5s' }"
+                    .to_string(),
+            ),
+            (
+                "[profiles.production.server]\nshutdown_timeout = '5s'\n",
+                "server.shutdown_timeout: '30s' → '5s'".to_string(),
+            ),
+            (
+                "[profiles.production.limits]\ntime = '5s'\n",
+                "limits.time: '30s' → '5s'".to_string(),
+            ),
+            (
+                "[profiles.production.limits]\nbody = '1MB'\n",
+                "limits.body: '8MB' → '1MB'".to_string(),
+            ),
+            (
+                "[profiles.production]\nworkingDirectory = 'data'\n",
+                format!("workingDirectory: {FOLDER} → {FOLDER}/data"),
+            ),
+            (
+                "[profiles.production.daemon]\npidFile = 'app.pid'\n",
+                format!("daemon.pidFile: none → {FOLDER}/app.pid"),
+            ),
+            (
+                "[profiles.production.daemon]\nlogFile = 'app.log'\n",
+                format!("daemon.logFile: none → {FOLDER}/app.log"),
+            ),
+        ] {
+            assert_eq!(changes(extra), (vec![line], vec![]), "{extra}");
+        }
+    }
+
+    /// Each setting a reload applies is named when it alone changes, and
+    /// needs no restart; one written differently but meaning the same,
+    /// or moved in the file, isn't a change.
+    #[test]
+    fn each_setting_a_reload_applies_is_named_when_it_changes() {
+        for (extra, name) in [
+            (
+                "[profiles.production.parameters]\ngreeting = 'hello'\n",
+                "parameters",
+            ),
+            (
+                "[profiles.production.limits]\nmemory = '64MB'\n",
+                "limits.memory",
+            ),
+            (
+                "[profiles.production.limits]\nshared = '64MB'\n",
+                "limits.shared",
+            ),
+            (
+                "[profiles.production.log]\nminimum_level = 'debug'\n",
+                "log.minimum_level",
+            ),
+            (
+                "[profiles.production.log]\nrequests = true\n",
+                "log.requests",
+            ),
+            ("[files]\nread = ['notes.txt']\n", "files"),
+            (
+                "[network]\ndestinations = ['https://api.example.com']\n",
+                "network.destinations",
+            ),
+            (
+                "[http]\ntrustedOrigins = ['https://example.com']\n",
+                "http.trustedOrigins",
+            ),
+        ] {
+            assert_eq!(changes(extra), (vec![], vec![name]), "{extra}");
+        }
+        let parameters =
+            "[profiles.production.parameters]\ngreeting = 'hello'\nlimits = { pages = [1, 2] }\n";
+        let (old, new) = (
+            production(parameters),
+            production(&format!("# Moved down a line.\n\n{parameters}")),
+        );
+        assert_eq!(live_changes(&old, &new), Vec::<&str>::new());
+        let other = production(&parameters.replace("[1, 2]", "[1, 3]"));
+        assert_eq!(live_changes(&old, &other), ["parameters"]);
+    }
+}

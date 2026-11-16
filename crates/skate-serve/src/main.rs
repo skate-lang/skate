@@ -6,10 +6,13 @@ mod control;
 #[cfg(unix)]
 mod daemon;
 mod problem;
+mod reload;
 
+use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use clap::{Parser, Subcommand};
@@ -43,17 +46,26 @@ static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 /// `logFile` under the profile's `[daemon]` in `skate.toml`; a profile
 /// that names a `pidFile` has it written in the foreground too.
 ///
-/// Signals: SIGTERM or Ctrl-C stops the server, letting running requests
-/// finish for up to the profile's `shutdown_timeout`. SIGUSR1 opens
-/// `logFile` again, after log rotation has moved it away. Reloading on
-/// SIGHUP isn't built yet: SIGHUP stops a server in the foreground, and
-/// one in the background logs that it can't reload and keeps serving.
+/// Signals: SIGHUP reloads the server: it reads `skate.toml` again,
+/// compiles the project and computes the top-level values, then serves
+/// new requests on the new version while running ones finish on the
+/// old. A reload that fails, or that changes a setting the server reads
+/// only as it starts (`server.address`, `server.workers`,
+/// `server.queue`, `server.shutdown_timeout`, `limits.time`,
+/// `limits.body`, `workingDirectory`, the `[daemon]` files), leaves the
+/// old version serving, and the log says why.
+/// SIGTERM or Ctrl-C stops the server, letting running requests finish
+/// for up to the profile's `shutdown_timeout`. SIGUSR1 opens `logFile`
+/// again, after log rotation has moved it away.
 ///
 /// `stop`, `status` and `reload` find the server through the profile's
 /// `pidFile`, so give them the `--profile` and project the server was
-/// started with. `status` exits with 0 when the server is running, 3
-/// when it isn't (as LSB init scripts do), and 1 when it can't tell. A
-/// project folder named like one of them is written `./stop`.
+/// started with. `reload` checks the project first, as the server
+/// would, and sends SIGHUP only when it finds nothing wrong. `status`
+/// exits with 0 when the server is running, 3 when it isn't (as LSB
+/// init scripts do), and 1 when it can't tell; `reload` exits with 3
+/// too when there's no server to reload. A project folder named like
+/// one of them is written `./stop`.
 #[derive(Parser)]
 #[command(
     name = "skate serve",
@@ -103,8 +115,9 @@ enum Control {
     /// Say whether the server is running: exits with 0 if it is, 3 if it
     /// isn't, 1 if it can't tell
     Status(Target),
-    /// Reload the server's code and settings (not built yet: restart it
-    /// instead)
+    /// Reload the server's code and settings: checks the project as the
+    /// server would, then sends the server SIGHUP; exits with 3 if it
+    /// isn't running
     Reload(Target),
 }
 
@@ -288,7 +301,8 @@ fn command(what: &str, profile: &str, project: &Path) -> String {
     text
 }
 
-/// What computing the top-level values may take, once at startup.
+/// What computing the top-level values may take, at startup and on each
+/// reload.
 const LOADING: Limits = Limits {
     max_frames: 10_000,
     max_native_depth: 64,
@@ -479,13 +493,11 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
         }
     }
     announce();
-    skate_std::set_destinations(profile.destinations.clone(), false);
-    skate_std::set_trusted_origins(&profile.trusted_origins, false);
-    skate_std::set_files(
-        skate_std::Files::of_profile(&read.config, &profile, &directory),
-        false,
-    );
-    skate_std::set_profile(&profile.name, false);
+    let grants = Grants::of(&read.config, &profile, &directory);
+    grants.apply_to_process();
+    // Worked out here, where relative paths start from where the server
+    // was started, as a reload's own reading of `skate.toml` does.
+    let fixed = reload::fixed(&profile, &found.directory);
 
     // The pid file, held from here to the end, so a second server with
     // the same file stops before compiling anything.
@@ -530,7 +542,7 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
     #[cfg(unix)]
     if !args.daemonize
         && let Some(lock) = &mut pid_lock
-        && let Err(error) = lock.write_pid()
+        && let Err(error) = lock.write_pid(&fixed)
     {
         return startup.say(&format!(
             "not starting: couldn't write the pid file: {error}"
@@ -613,7 +625,7 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
                     return startup.say(&format!("not starting: {problem}"));
                 }
                 if let Some(lock) = &mut pid_lock
-                    && let Err(error) = lock.write_pid()
+                    && let Err(error) = lock.write_pid(&fixed)
                 {
                     listening.close();
                     return startup.say(&format!(
@@ -636,18 +648,31 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
     #[cfg(not(unix))]
     let background: Option<Background> = None;
 
+    let started = reload::Started {
+        // Absolute, made before a server in the background changed
+        // directory: a reload reads it again from wherever it runs.
+        project: std::path::absolute(project).unwrap_or_else(|_| project.to_path_buf()),
+        fixed,
+        restart: background.as_ref().map(|b| b.restart.clone()),
+        code: compiled.version(),
+        replaced: Arc::new(AtomicBool::new(false)),
+    };
     let served = run(
         &mut startup,
         listening,
-        compiled,
-        program,
-        natives,
-        main,
+        Code {
+            compiled,
+            program,
+            natives,
+            main,
+        },
         profile,
         directory,
         if built { Some(project) } else { None },
         &read.files,
         background,
+        grants,
+        started,
     );
     // The pid file goes before the last line, so a script waiting for
     // the line finds it gone.
@@ -725,24 +750,29 @@ fn file_problem(
 fn run(
     startup: &mut Startup,
     listening: Listening,
-    compiled: skate_program::Compiled,
-    program: Option<skate_semantics::Program>,
-    natives: skate_vm::NativeTable,
-    main: u32,
+    code: Code,
     profile: Profile,
     directory: PathBuf,
     built: Option<&Path>,
     files: &Files,
     background: Option<Background>,
+    grants: Grants,
+    started: reload::Started,
 ) -> ExitCode {
     let log = Arc::clone(&startup.log);
+    let Code {
+        compiled,
+        program,
+        natives,
+        main,
+    } = code;
     let loaded = match skate_program::load_compiled(
         compiled,
         program,
         natives,
         LOADING,
         &profile.parameters,
-        directory,
+        directory.clone(),
     ) {
         Ok(loaded) => loaded,
         Err(error) => {
@@ -770,18 +800,24 @@ fn run(
             );
         }
     }
-    let handler = Program {
+    let handler = Program::new(
+        loaded,
         main,
-        loaded: Arc::new(loaded),
-        limits: Limits {
-            time: Some(profile.limits.time),
-            memory: usize::try_from(profile.limits.memory).ok(),
-            ..Limits::default()
-        },
-        dev: profile.is_development(),
-        requests: profile.log.requests,
-        log: Arc::clone(&log),
-    };
+        &profile,
+        Arc::clone(&log),
+        1,
+        grants,
+        Arc::clone(&started.replaced),
+    );
+    let code = started.code.clone();
+    let current = Current::new(Box::new(handler));
+    let reloader = reload::Reloader::new(
+        Arc::clone(&current),
+        Arc::clone(&log),
+        profile.clone(),
+        directory,
+        started,
+    );
     let workers = match profile.server.workers {
         skate_config::Workers::Fixed(count) => format!("{count} workers"),
         skate_config::Workers::Range { minimum, maximum } => {
@@ -798,17 +834,17 @@ fn run(
     };
     // Taken by the first of `ready` and a failure to start serving.
     #[cfg(unix)]
-    let starting = std::cell::Cell::new(startup.background.take());
+    let starting = Cell::new(startup.background.take());
     let signals_log = Arc::clone(&log);
     let served = skate_runtime::serve_on(
         listening,
         settings,
-        Current::new(Box::new(handler)),
-        move || signals(signals_log, background),
+        current,
+        move || signals(signals_log, background, reloader),
         |bound| {
             log.line(
                 Level::Info,
-                &format!("listening on {bound} ({workers}, {mode})"),
+                &format!("listening on {bound} ({workers}, {mode}; version 1, code {code})"),
             );
             if let skate_runtime::Bound::Tcp(address) = bound
                 && development
@@ -841,29 +877,26 @@ fn run(
 struct Background {
     /// Opened again on SIGUSR1.
     log_file: PathBuf,
-    /// The commands that restart it, for the answer to SIGHUP.
+    /// The commands that restart it, for a reload that needs a restart.
     restart: String,
 }
 
 /// Installs the server's signal handlers, and completes on SIGTERM or
 /// Ctrl-C. Called inside the runtime before the server says it's
 /// serving, so a signal sent as soon as it has finds the handler there.
-/// In the background, SIGUSR1 opens the log file again, and SIGHUP,
-/// which will reload, is answered with a warning.
+/// SIGHUP reloads, in the foreground too (a supervisor sends it to
+/// reload, as systemd's `ExecReload` does); in the background, SIGUSR1
+/// opens the log file again.
 fn signals(
     log: Arc<Log>,
     background: Option<Background>,
+    reloader: Arc<reload::Reloader>,
 ) -> impl std::future::Future<Output = ()> + Send + 'static {
     use tokio::signal::unix::{Signal, SignalKind, signal};
     let interrupt = signal(SignalKind::interrupt()).ok();
     let terminate = signal(SignalKind::terminate()).ok();
     let user = signal(SignalKind::user_defined1()).ok();
-    // A server in the foreground keeps SIGHUP's usual meaning: its
-    // terminal has gone, so it stops.
-    let hangup = background
-        .is_some()
-        .then(|| signal(SignalKind::hangup()).ok())
-        .flatten();
+    let hangup = signal(SignalKind::hangup()).ok();
     async fn next(signal: &mut Option<Signal>) -> Option<()> {
         match signal {
             Some(signal) => signal.recv().await,
@@ -896,13 +929,7 @@ fn signals(
                         "ignoring SIGUSR1: it opens `logFile` again, and this server logs to standard error. Only a server started with `-d` writes to its `logFile`",
                     ),
                 },
-                Some(()) = next(&mut hangup) => log.line(
-                    Level::Warning,
-                    &format!(
-                        "ignoring SIGHUP: reloading isn't built yet, so the server goes on with the code and settings it started with. To pick up a change, restart it: {}",
-                        background.as_ref().map_or("", |b| b.restart.as_str())
-                    ),
-                ),
+                Some(()) = next(&mut hangup) => reloader.request(),
                 else => std::future::pending::<()>().await,
             }
         }
@@ -924,9 +951,48 @@ struct Program {
     /// 500 or above.
     requests: bool,
     log: Arc<Log>,
+    /// Which load this is: 1 at startup, and one more for each reload
+    /// that serves.
+    version: u64,
+    /// What the natives may reach under this version's settings.
+    grants: Grants,
+    /// Set once a reload has replaced this version: dropping it, after
+    /// its last request, then lets go of what it kept.
+    replaced: Arc<AtomicBool>,
+}
+
+thread_local! {
+    /// The version whose [`Grants`] this worker thread has taken up.
+    static GRANTED: Cell<u64> = const { Cell::new(0) };
 }
 
 impl Program {
+    fn new(
+        loaded: Loaded,
+        main: u32,
+        profile: &Profile,
+        log: Arc<Log>,
+        version: u64,
+        grants: Grants,
+        replaced: Arc<AtomicBool>,
+    ) -> Program {
+        Program {
+            main,
+            loaded: Arc::new(loaded),
+            limits: Limits {
+                time: Some(profile.limits.time),
+                memory: usize::try_from(profile.limits.memory).ok(),
+                ..Limits::default()
+            },
+            dev: profile.is_development(),
+            requests: profile.log.requests,
+            log,
+            version,
+            grants,
+            replaced,
+        }
+    }
+
     /// The request's entry, written once it's answered: `GET /entries
     /// 200 3ms`. A status of 500 or above is always written, at `error`,
     /// because it carries the reference a proxy's log can't have; below
@@ -957,6 +1023,13 @@ impl Handler for Program {
             reply.send(Response::text(501, "Not Implemented\n"));
             self.answered(&request, 501);
             return;
+        }
+        // The thread's first request of this version: the files it may
+        // open and where it may connect are this version's from here,
+        // so a request running on the old version keeps the old ones.
+        if GRANTED.get() != self.version {
+            self.grants.apply_here();
+            GRANTED.set(self.version);
         }
         let mut run = self.loaded.run(self.limits);
         run.vm_mut().set_logging(skate_vm::Logging::To {
@@ -1034,4 +1107,79 @@ impl Handler for Program {
                 .detail(&detail),
         );
     }
+
+    /// An idle worker after a reload: its copies of the old version's
+    /// constants go now, and this version's are made by the first
+    /// request here that reads them.
+    fn settle(&self) {
+        self.loaded.globals.enter();
+    }
+}
+
+/// The old version of a reload, once its last request has ended: the
+/// connections its top-level handles kept open are closed, and its
+/// constants go with it. (One the server stops with isn't replaced, and
+/// goes with the process.)
+impl Drop for Program {
+    fn drop(&mut self) {
+        if !self.replaced.load(Ordering::SeqCst) {
+            return;
+        }
+        skate_std::retire(&self.loaded.globals.resources());
+        self.log.line(
+            Level::Info,
+            &format!(
+                "version {} has finished its last request: its top-level values and connections are released",
+                self.version
+            ),
+        );
+    }
+}
+
+/// What the natives may reach under a profile: where they may connect,
+/// the origins `checkOrigin` trusts, the files they may open, and the
+/// profile's name. Each version of a reloaded server has its own, which
+/// a worker takes up for its thread with its first request of that
+/// version.
+struct Grants {
+    destinations: Vec<skate_config::Destination>,
+    trusted_origins: Vec<skate_config::Destination>,
+    files: skate_std::Files,
+    profile: String,
+}
+
+impl Grants {
+    fn of(config: &skate_config::Config, profile: &Profile, directory: &Path) -> Grants {
+        Grants {
+            destinations: profile.destinations.clone(),
+            trusted_origins: profile.trusted_origins.clone(),
+            files: skate_std::Files::of_profile(config, profile, directory),
+            profile: profile.name.clone(),
+        }
+    }
+
+    /// For every thread that hasn't its own: the startup's top level.
+    fn apply_to_process(&self) {
+        self.apply(false);
+    }
+
+    /// For this thread only, overriding the process's.
+    fn apply_here(&self) {
+        self.apply(true);
+    }
+
+    fn apply(&self, thread: bool) {
+        skate_std::set_destinations(self.destinations.clone(), thread);
+        skate_std::set_trusted_origins(&self.trusted_origins, thread);
+        skate_std::set_files(self.files.clone(), thread);
+        skate_std::set_profile(&self.profile, thread);
+    }
+}
+
+/// The code a server starts with, compiled and checked.
+struct Code {
+    compiled: skate_program::Compiled,
+    program: Option<skate_semantics::Program>,
+    natives: skate_vm::NativeTable,
+    main: u32,
 }
