@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use crossbeam_channel::{Receiver, RecvTimeoutError, Sender};
+use crossbeam_channel::{Receiver, Sender};
 use tokio::sync::oneshot;
 
 use skate_log::{Entry, Level, Log};
@@ -126,22 +126,33 @@ impl Pool {
     fn spawn(self: &Arc<Self>) -> std::io::Result<()> {
         let pool = Arc::clone(self);
         let number = self.next.fetch_add(1, Ordering::SeqCst);
+        // Made before the thread starts, so a handler replaced while
+        // it starts still rings it.
+        let replaced = self.current.bell();
         let handle = std::thread::Builder::new()
             .name(format!("skate-worker-{number}"))
             .stack_size(STACK)
-            .spawn(move || pool.work())?;
+            .spawn(move || pool.work(&replaced))?;
         let mut threads = self.threads.lock().expect("pool lock");
         threads.retain(|thread| !thread.is_finished());
         threads.push(handle);
         Ok(())
     }
 
-    fn work(self: &Arc<Self>) {
+    fn work(self: &Arc<Self>, replaced: &Receiver<()>) {
         loop {
-            let job = match self.receiver.recv_timeout(IDLE) {
-                Ok(job) => job,
-                Err(RecvTimeoutError::Disconnected) => break,
-                Err(RecvTimeoutError::Timeout) => {
+            let job = crossbeam_channel::select! {
+                recv(self.receiver) -> job => match job {
+                    Ok(job) => job,
+                    Err(_) => break,
+                },
+                // A reload: the old handler's copies go now, rather than
+                // at this thread's next request.
+                recv(replaced) -> _ => {
+                    self.current.get().settle();
+                    continue;
+                }
+                default(IDLE) => {
                     let stop = change(&self.alive, |alive| {
                         (alive > self.minimum).then(|| alive - 1)
                     });

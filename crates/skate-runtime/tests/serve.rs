@@ -1,10 +1,12 @@
 //! The server in-process, with a handler that answers after a pause:
 //! concurrency, the queue's 503s, limits, Unix sockets and shutdown.
 
+use std::collections::HashSet;
 use std::io::{Read, Write};
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -300,6 +302,106 @@ fn a_replaced_handler_takes_new_requests() {
     assert_eq!(send(&running.bound, "GET", "/", "").1, "GET / ");
     running.current.replace(Box::new(Fixed("replaced")));
     assert_eq!(send(&running.bound, "GET", "/", "").1, "replaced");
+    running.stop();
+}
+
+/// Waits up to five seconds for `done`.
+fn eventually(what: &str, done: impl Fn() -> bool) {
+    let started = Instant::now();
+    while !done() {
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "timed out waiting: {what}"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// A reload's pinning (decisions: *Serving: startup & reload*): a
+/// request that started on the old handler finishes on it while a new
+/// one is answered by the new handler, and the old handler is dropped
+/// only once that request has ended, not when it's replaced.
+#[test]
+fn a_request_finishes_on_the_handler_it_started_on_which_goes_after_it() {
+    struct Version {
+        answer: &'static str,
+        pause: Duration,
+        dropped: Arc<AtomicBool>,
+    }
+    impl Handler for Version {
+        fn handle(&self, _: Request, mut reply: Reply) {
+            std::thread::sleep(self.pause);
+            reply.send(Response::text(200, self.answer));
+        }
+    }
+    impl Drop for Version {
+        fn drop(&mut self) {
+            self.dropped.store(true, Ordering::SeqCst);
+        }
+    }
+    let running = server(
+        local(),
+        Workers::Fixed(2),
+        queue(4, Duration::from_secs(5)),
+        Duration::ZERO,
+    );
+    let old_dropped = Arc::new(AtomicBool::new(false));
+    running.current.replace(Box::new(Version {
+        answer: "old",
+        pause: Duration::from_millis(800),
+        dropped: Arc::clone(&old_dropped),
+    }));
+    let bound = running.bound.clone();
+    let slow = std::thread::spawn(move || send(&bound, "GET", "/slow", ""));
+    // The slow request has reached its worker, on the old handler.
+    std::thread::sleep(Duration::from_millis(300));
+    running.current.replace(Box::new(Version {
+        answer: "new",
+        pause: Duration::ZERO,
+        dropped: Arc::new(AtomicBool::new(false)),
+    }));
+    assert_eq!(send(&running.bound, "GET", "/", ""), (200, "new".into()));
+    assert!(!old_dropped.load(Ordering::SeqCst));
+    assert_eq!(slow.join().unwrap(), (200, "old".into()));
+    eventually("the old handler dropped", || {
+        old_dropped.load(Ordering::SeqCst)
+    });
+    running.stop();
+}
+
+/// Once a handler replaces another, every worker settles on it while
+/// idle, with no request to wake it: what a worker keeps for the old
+/// handler (its copies of the old program's constants) goes then, not
+/// at its next request, which may never come. Each worker settles once.
+#[test]
+fn every_idle_worker_settles_on_a_handler_that_replaced_another() {
+    struct Settles(Arc<Mutex<Vec<std::thread::ThreadId>>>);
+    impl Handler for Settles {
+        fn handle(&self, _: Request, mut reply: Reply) {
+            reply.send(Response::text(200, "settled"));
+        }
+        fn settle(&self) {
+            self.0.lock().unwrap().push(std::thread::current().id());
+        }
+    }
+    let running = server(
+        local(),
+        Workers::Fixed(3),
+        queue(4, Duration::from_secs(5)),
+        Duration::ZERO,
+    );
+    let settled = Arc::new(Mutex::new(Vec::new()));
+    running
+        .current
+        .replace(Box::new(Settles(Arc::clone(&settled))));
+    eventually("three workers settled", || {
+        settled.lock().unwrap().len() == 3
+    });
+    // Each once: a second look finds no more, on three threads.
+    std::thread::sleep(Duration::from_millis(100));
+    let settled = settled.lock().unwrap().clone();
+    let threads: HashSet<_> = settled.iter().collect();
+    assert_eq!((settled.len(), threads.len()), (3, 3));
     running.stop();
 }
 

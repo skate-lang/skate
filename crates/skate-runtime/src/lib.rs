@@ -15,7 +15,7 @@
 mod listen;
 mod pool;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use arc_swap::ArcSwap;
@@ -88,6 +88,12 @@ impl Response {
 /// keep running after it replies.
 pub trait Handler: Send + Sync + 'static {
     fn handle(&self, request: Request, reply: Reply);
+
+    /// Called on each worker thread once this handler has replaced
+    /// another, between that thread's requests: the thread lets go of
+    /// what it keeps for the old handler, which an idle worker would
+    /// otherwise hold until its next request.
+    fn settle(&self) {}
 }
 
 /// Where a request's response goes: to the client at once. A request
@@ -130,20 +136,49 @@ pub const GRACE: Duration = Duration::from_secs(5);
 
 /// The handler requests run on, replaceable while serving: a worker
 /// takes the current one when it starts a request, so a request runs on
-/// one program from start to end.
-pub struct Current(ArcSwap<Box<dyn Handler>>);
+/// one program from start to end, and the old handler is dropped once
+/// the last request running on it has ended.
+pub struct Current {
+    handler: ArcSwap<Box<dyn Handler>>,
+    /// Each worker's bell, rung when the handler is replaced so that an
+    /// idle worker [`settle`](Handler::settle)s at once.
+    bells: Mutex<Vec<crossbeam_channel::Sender<()>>>,
+}
 
 impl Current {
     pub fn new(handler: Box<dyn Handler>) -> Arc<Current> {
-        Arc::new(Current(ArcSwap::from_pointee(handler)))
+        Arc::new(Current {
+            handler: ArcSwap::from_pointee(handler),
+            bells: Mutex::new(Vec::new()),
+        })
     }
 
-    /// Requests started from now on run on `handler`.
+    /// Requests started from now on run on `handler`, and every worker
+    /// settles on it between its requests.
     pub fn replace(&self, handler: Box<dyn Handler>) {
-        self.0.store(Arc::new(handler));
+        self.handler.store(Arc::new(handler));
+        let mut bells = self.bells.lock().unwrap_or_else(|e| e.into_inner());
+        // A worker that has stopped has dropped its end: forgotten here.
+        bells.retain(|bell| {
+            !matches!(
+                bell.try_send(()),
+                Err(crossbeam_channel::TrySendError::Disconnected(()))
+            )
+        });
     }
 
     fn get(&self) -> Arc<Box<dyn Handler>> {
-        self.0.load_full()
+        self.handler.load_full()
+    }
+
+    /// A worker's bell: it rings once for any number of replacements
+    /// since the worker last heard it.
+    fn bell(&self) -> crossbeam_channel::Receiver<()> {
+        let (ring, bell) = crossbeam_channel::bounded(1);
+        self.bells
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(ring);
+        bell
     }
 }
