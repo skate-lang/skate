@@ -67,4 +67,8 @@ do for you.
   `cache.call(Type, command)` sends one and reads the reply as `Type`,
   failing with a `ConnectError`, a `CommandError` (Redis's error code,
   and the command with `?` for each value) or a `DecodeError`.
-  Pipelines come later.
+  `cache.pipeline(Type, commands, atomic = false)` sends several in one
+  write and reads their replies, in order, into an array or a record by
+  position; `atomic = true` keeps other clients' commands out from
+  between them, but rolls nothing back (E0721 for a record without one
+  field per command).
