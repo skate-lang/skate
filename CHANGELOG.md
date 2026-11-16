@@ -7,7 +7,7 @@ only on the minor version its `skate.toml` names (`skate = '0.2'`).
 then reports the code that has to change; this file says what it can't
 do for you.
 
-## 0.2 (unreleased)
+## 0.2 (2026-11-16)
 
 ### Needs doing by hand
 
