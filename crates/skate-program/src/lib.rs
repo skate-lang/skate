@@ -408,7 +408,12 @@ pub fn load_compiled(
     let mut loading = Vm::loading(&code, &natives, limits);
     loading.set_directory(directory.clone());
     loading.set_parameters(&parameters);
-    let values = loading.compute_globals().map_err(LoadError::Trap)?;
+    let computed = loading.compute_globals();
+    // The load is a run: the locks and connections its top level took
+    // go back now, as a request's do when it ends, rather than staying
+    // with the thread that loaded it.
+    skate_std::end_run(&mut loading);
+    let values = computed.map_err(LoadError::Trap)?;
     let globals = FrozenGlobals::new(
         values
             .iter()

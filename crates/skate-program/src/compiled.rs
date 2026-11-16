@@ -148,6 +148,22 @@ impl Compiled {
         )
     }
 
+    /// A short name for the code, the first 12 hex digits of a SHA-256
+    /// of the bytecode and what's needed to call it, without the
+    /// `skate.toml` a `.sk8r` carries: the server's log names the code it
+    /// runs by it, so a reload says whether the code changed. Moving a
+    /// line changes it, since the bytecode records where each
+    /// instruction came from.
+    pub fn version(&self) -> String {
+        let code =
+            postcard::to_allocvec(&(&self.code, &self.files, &self.entrypoint, &self.web_main))
+                .expect("a compiled program encodes");
+        skate_semantics::embed::sha256(&code)[..6]
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect()
+    }
+
     /// The program as the bytes of a `.sk8r` file.
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut out = Vec::new();
