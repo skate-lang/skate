@@ -1,0 +1,254 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`cache.pipeline(Type, commands)` sends several commands in one write and reads their replies, in order, as an array or a record by position, and `atomic = true` runs them with no other client's command between; a record without a field per command is refused before anything is sent, and a server that isn't there is a `ConnectError`"
+---
+global g12 nowhere = index.nowhere
+
+fn index.said (src/index.sk8) params=1 captures=0 frame=7
+    ; r0=result r1=result
+    0  Move r1, r0                          ; 21:5
+    1  IsFailure r3, r1
+    2  JumpIfFalse r3, -> 9
+    3  MakeClosure r5, index.said#1         ; 21:18
+    4  Move r4, r5
+    5  UnwrapFailure r6, r1                 ; 21:5
+    6  CallClosure r4, r6, 1
+    7  Move r2, r6
+    8  Jump -> 10
+    9  UnwrapOk r2, r1
+   10  Return r2
+
+fn index.counted (src/index.sk8) params=2 captures=0 frame=23
+    ; r0=cache r1=visitor r2=result r3=window
+    0  Move r4, r0                          ; 32:27
+    1  LoadConst r5, type Window            ; 33:9
+    2  LoadConst r12, "INCR"                ; 34:10
+    3  LoadConst r14, "rate:"
+    4  ConcatStr r13, r14, r1
+    5  MakeArray r10, r12, 2
+    6  LoadConst r11, "INCR rate:?"
+    7  Call r10, @skate.redis.words
+    8  Move r8, r10
+    9  LoadConst r17, "PTTL"                ; 34:38
+   10  LoadConst r19, "rate:"
+   11  ConcatStr r18, r19, r1
+   12  MakeArray r15, r17, 2
+   13  LoadConst r16, "PTTL rate:?"
+   14  Call r15, @skate.redis.words
+   15  Move r9, r15
+   16  MakeArray r6, r8, 2                  ; 34:9
+   17  LoadBool r7, true                    ; 35:18
+   18  Call r4, @skate.redis.Redis.pipeline ; 32:27
+   19  Move r2, r4
+   20  IsFailure r20, r2                    ; 32:23
+   21  JumpIfFalse r20, -> 26
+   22  Move r22, r2
+   23  AppendTrace r22, site 32:23
+   24  Return r22
+   25  Return r21
+   26  UnwrapOk r3, r2
+   27  GetField r8, r3, .count, #0          ; 37:17
+   28  ToText r7, r8, s64
+   29  LoadConst r9, " "                    ; 37:15
+   30  ConcatStr r6, r7, r9
+   31  GetField r11, r3, .remaining, #1     ; 37:32
+   32  ToText r10, r11, s64
+   33  ConcatStr r5, r6, r10                ; 37:15
+   34  MakeOk r4, r5                        ; 37:12
+   35  Return r4
+
+fn index.lengths (src/index.sk8) params=2 captures=0 frame=21
+    ; r0=cache r1=keys r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=result r7=all
+    0  Move r2, r0                          ; 42:24
+    1  LoadConst r3, type integer[]         ; 42:39
+    2  Move r8, r1                          ; 42:50
+    3  MakeClosure r10, index.lengths#1     ; 42:59
+    4  Move r9, r10
+    5  Call r8, @skate.array.$Item[].map    ; 42:50
+    6  Move r4, r8
+    7  Copy r11, r2                         ; 42:24
+    8  Copy r12, r3                         ; 42:39
+    9  Copy r13, r4                         ; 42:50
+   10  Call r11, @skate.redis.pipeline#default.atomic ; 42:24
+   11  Move r5, r11
+   12  Move r14, r2
+   13  Move r15, r3                         ; 42:39
+   14  Move r16, r4                         ; 42:50
+   15  Move r17, r5                         ; 42:24
+   16  Call r14, @skate.redis.Redis.pipeline
+   17  Move r6, r14
+   18  IsFailure r18, r6                    ; 42:20
+   19  JumpIfFalse r18, -> 24
+   20  Move r20, r6
+   21  AppendTrace r20, site 42:20
+   22  Return r20
+   23  Return r19
+   24  UnwrapOk r7, r6
+   25  Move r11, r7                         ; 43:17
+   26  Call r11, @skate.array.$Item[].length
+   27  Move r10, r11
+   28  ToText r9, r10, s64                  ; 43:15
+   29  MakeOk r8, r9                        ; 43:12
+   30  Return r8
+
+fn index.uncounted (src/index.sk8) params=2 captures=0 frame=18
+    ; r0=cache r1=commands r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=result r7=read
+    0  Move r2, r0                          ; 51:25
+    1  LoadConst r3, type Window            ; 51:40
+    2  Move r4, r1                          ; 51:48
+    3  Copy r8, r2                          ; 51:25
+    4  Copy r9, r3                          ; 51:40
+    5  Copy r10, r4                         ; 51:48
+    6  Call r8, @skate.redis.pipeline#default.atomic ; 51:25
+    7  Move r5, r8
+    8  Move r11, r2
+    9  Move r12, r3                         ; 51:40
+   10  Move r13, r4                         ; 51:48
+   11  Move r14, r5                         ; 51:25
+   12  Call r11, @skate.redis.Redis.pipeline
+   13  Move r6, r11
+   14  IsFailure r15, r6                    ; 51:21
+   15  JumpIfFalse r15, -> 20
+   16  Move r17, r6
+   17  AppendTrace r17, site 51:21
+   18  Return r17
+   19  Return r16
+   20  UnwrapOk r7, r6
+   21  GetField r10, r7, .count, #0         ; 52:17
+   22  ToText r9, r10, s64                  ; 52:15
+   23  MakeOk r8, r9                        ; 52:12
+   24  Return r8
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=30
+    0  LoadGlobal r5, g12 nowhere           ; 60:26
+    1  LoadConst r6, "ann"                  ; 60:35
+    2  Call r5, index.counted               ; 60:18
+    3  Move r4, r5
+    4  Call r4, index.said                  ; 60:13
+    5  Move r1, r4
+    6  LoadGlobal r8, g12 nowhere           ; 61:25
+    7  LoadConst r10, "queue:a"             ; 61:35
+    8  LoadConst r11, "queue:b"             ; 61:46
+    9  MakeArray r9, r10, 2                 ; 61:34
+   10  Call r8, index.lengths               ; 61:17
+   11  Move r7, r8
+   12  Call r7, index.said                  ; 61:12
+   13  Move r2, r7
+   14  LoadGlobal r13, g12 nowhere          ; 62:27
+   15  LoadConst r20, "INCR"                ; 62:37
+   16  LoadConst r21, "a"
+   17  MakeArray r18, r20, 2
+   18  LoadConst r19, "INCR a"
+   19  Call r18, @skate.redis.words
+   20  Move r15, r18
+   21  LoadConst r24, "PTTL"                ; 62:52
+   22  LoadConst r25, "a"
+   23  MakeArray r22, r24, 2
+   24  LoadConst r23, "PTTL a"
+   25  Call r22, @skate.redis.words
+   26  Move r16, r22
+   27  LoadConst r28, "GET"                 ; 62:67
+   28  LoadConst r29, "a"
+   29  MakeArray r26, r28, 2
+   30  LoadConst r27, "GET a"
+   31  Call r26, @skate.redis.words
+   32  Move r17, r26
+   33  MakeArray r14, r15, 3                ; 62:36
+   34  Call r13, index.uncounted            ; 62:17
+   35  Move r12, r13
+   36  Call r12, index.said                 ; 62:12
+   37  Move r3, r12
+   38  MakeRecord r0, { atomic: string, plain: string, short: string }, r1 ; 59:7
+   39  Return r0
+
+fn index.nowhere (src/index.sk8) params=0 captures=0 frame=24
+    ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=arg4 r5=result
+    0  LoadConst r0, "redis://127.0.0.1:1"  ; 18:36
+    1  Copy r7, r0
+    2  Call r7, @skate.redis.Redis.configure#default.password ; 18:20
+    3  Move r1, r7
+    4  Copy r8, r0                          ; 18:36
+    5  Copy r9, r1                          ; 18:20
+    6  Call r8, @skate.redis.Redis.configure#default.rootCertificate
+    7  Move r2, r8
+    8  Copy r10, r0                         ; 18:36
+    9  Copy r11, r1                         ; 18:20
+   10  Copy r12, r2
+   11  Call r10, @skate.redis.Redis.configure#default.timeout
+   12  Move r3, r10
+   13  Copy r13, r0                         ; 18:36
+   14  Copy r14, r1                         ; 18:20
+   15  Copy r15, r2
+   16  Copy r16, r3
+   17  Call r13, @skate.redis.Redis.configure#default.maxReplyBytes
+   18  Move r4, r13
+   19  Move r17, r0                         ; 18:36
+   20  Move r18, r1                         ; 18:20
+   21  Move r19, r2
+   22  Move r20, r3
+   23  Move r21, r4
+   24  Call r17, @skate.redis.Redis.configure
+   25  Move r5, r17
+   26  IsFailure r22, r5
+   27  JumpIfFalse r22, -> 31
+   28  LoadConst r23, "nowhere"             ; 18:68
+   29  PanicWithCause r23, r5               ; 18:62
+   30  Jump -> 32                           ; 18:20
+   31  UnwrapOk r6, r5
+   32  Return r6
+
+fn index.said#1 (src/index.sk8) params=1 captures=0 frame=23
+    ; r0=error r1=matched r2=e r3=e r4=e
+    0  Move r1, r0                          ; 23:20
+    1  IsTag r6, r1, ConnectError           ; 23:13
+    2  JumpIfFalse r6, -> 10
+    3  Move r2, r1
+    4  LoadConst r7, "connect: "            ; 24:36
+    5  Move r9, r2                          ; 24:47
+    6  Call r9, @skate.errors.ConnectError.message
+    7  Move r8, r9
+    8  ConcatStr r5, r7, r8                 ; 24:36
+    9  Jump -> 36                           ; 23:13
+   10  IsTag r10, r1, CommandError
+   11  JumpIfFalse r10, -> 26
+   12  Move r3, r1
+   13  LoadConst r13, "command "            ; 25:36
+   14  GetField r14, r3, .code, #0          ; 25:46
+   15  IsNull r15, r14
+   16  JumpIfFalse r15, -> 18
+   17  LoadConst r14, "null"                ; 25:56
+   18  ConcatStr r12, r13, r14              ; 25:36
+   19  LoadConst r16, ": "
+   20  ConcatStr r11, r12, r16
+   21  Move r18, r3                         ; 25:66
+   22  Call r18, @skate.redis.CommandError.message
+   23  Move r17, r18
+   24  ConcatStr r5, r11, r17               ; 25:36
+   25  Jump -> 36                           ; 23:13
+   26  IsTag r19, r1, DecodeError
+   27  JumpIfFalse r19, -> 35
+   28  Move r4, r1
+   29  LoadConst r20, "decode: "            ; 26:35
+   30  Move r22, r4                         ; 26:45
+   31  Call r22, @skate.errors.DecodeError.message
+   32  Move r21, r22
+   33  ConcatStr r5, r20, r21               ; 26:35
+   34  Jump -> 36                           ; 23:13
+   35  Unreachable
+   36  Return r5
+
+fn index.lengths#1 (src/index.sk8) params=1 captures=0 frame=10
+    ; r0=key
+    0  LoadConst r7, "LLEN"                 ; 42:68
+    1  MakeArray r5, r7, 1
+    2  LoadConst r6, "LLEN"
+    3  Call r5, @skate.redis.words
+    4  Move r3, r5
+    5  Move r8, r0                          ; 42:80
+    6  LoadConst r9, type string            ; 42:68
+    7  Call r8, @skate.redis.argument
+    8  Move r4, r8
+    9  MakeArray r2, r3, 2
+   10  Call r2, @skate.redis.joined
+   11  Move r1, r2
+   12  Return r1

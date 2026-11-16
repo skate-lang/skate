@@ -209,6 +209,7 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.redis.CommandError.message",
     "@skate.redis.Redis.call",
     "@skate.redis.Redis.connect",
+    "@skate.redis.Redis.pipeline",
     "@skate.redis.words",
     // @skate.regex
     "@skate.regex.escapeText",
@@ -516,7 +517,11 @@ mod tests {
         assert!(classify("@skate.redis.argument").is_empty());
         assert!(super::NEEDS_NONE.contains(&"@skate.redis.words"));
         assert!(!super::NEEDS_NONE.contains(&"@skate.redis.Redis.configure"));
-        for sending in ["@skate.redis.Redis.connect", "@skate.redis.Redis.call"] {
+        for sending in [
+            "@skate.redis.Redis.connect",
+            "@skate.redis.Redis.call",
+            "@skate.redis.Redis.pipeline",
+        ] {
             assert!(classify(sending).is_empty(), "{sending}");
             assert!(super::NEEDS_NONE.contains(&sending), "{sending}");
         }

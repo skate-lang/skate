@@ -5202,6 +5202,19 @@ impl Checker<'_> {
                 .and_then(|var| bound.get(var).copied());
             self.check_route_call(node, &name, &slots, params);
         }
+        if name == "pipeline"
+            && matches!(&callee_def.kind, DefKind::SelfFunction { type_name, .. } if type_name == "Redis")
+            && self.program.info(callee_def.file).module == "@skate.redis"
+        {
+            let replies = vars
+                .iter()
+                .find(|&&var| {
+                    let ty = self.sig.types.intern(TypeKind::Param(var));
+                    self.sig.types.display(ty) == "$Replies"
+                })
+                .and_then(|var| bound.get(var).copied());
+            self.check_pipeline_call(&slots, replies);
+        }
         let ret = self.sig.types.substitute(function.ret, &bound);
         // Defaults for the parameters left out: a call to the default's
         // function with the earlier arguments.

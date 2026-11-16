@@ -1,0 +1,304 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a pipeline's replies fill a record by position, so a record with a field too few or too many for the commands written is refused at check time"
+---
+SOURCE_FILE
+  COMMENT "// feature: a pipeline's replies fill a record by position, so a record with a field too few or too many for the commands written is refused at check time"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Redis\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0721"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "redis"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "redis"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Redis"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "RedisError"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "errors"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "DecodeError"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Window"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "count"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+      COMMA ","
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "remaining"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Three commands, two fields: the `GET`'s reply has nowhere to go."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "more"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "cache"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Redis"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "Window"
+            COMMA ","
+            WHITESPACE " "
+            UNION_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "RedisError"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "DecodeError"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      CALL_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "cache"
+          DOT "."
+          NAME_REF
+            IDENT "pipeline"
+        ARG_LIST
+          L_PAREN "("
+          NAME_REF
+            IDENT "Window"
+          COMMA ","
+          WHITESPACE " "
+          ARRAY_EXPR
+            L_BRACK "["
+            TEMPLATE_LITERAL
+              NAME_REF
+                IDENT "redis"
+              TEMPLATE_START "`"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT "INCR hits"
+              TEMPLATE_END "`"
+            COMMA ","
+            WHITESPACE " "
+            TEMPLATE_LITERAL
+              NAME_REF
+                IDENT "redis"
+              TEMPLATE_START "`"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT "PTTL hits"
+              TEMPLATE_END "`"
+            COMMA ","
+            WHITESPACE " "
+            TEMPLATE_LITERAL
+              NAME_REF
+                IDENT "redis"
+              TEMPLATE_START "`"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT "GET hits"
+              TEMPLATE_END "`"
+            R_BRACK "]"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// One command, two fields: `remaining` would be filled by nothing."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "fewer"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "cache"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Redis"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "Window"
+            COMMA ","
+            WHITESPACE " "
+            UNION_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "RedisError"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "DecodeError"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      CALL_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "cache"
+          DOT "."
+          NAME_REF
+            IDENT "pipeline"
+        ARG_LIST
+          L_PAREN "("
+          NAME_REF
+            IDENT "Window"
+          COMMA ","
+          WHITESPACE " "
+          ARRAY_EXPR
+            L_BRACK "["
+            TEMPLATE_LITERAL
+              NAME_REF
+                IDENT "redis"
+              TEMPLATE_START "`"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT "INCR hits"
+              TEMPLATE_END "`"
+            R_BRACK "]"
+          COMMA ","
+          WHITESPACE " "
+          NAMED_ARG
+            NAME_REF
+              IDENT "atomic"
+            WHITESPACE " "
+            EQ "="
+            WHITESPACE " "
+            LITERAL
+              TRUE_KW "true"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      LITERAL
+        STRING "'unreachable'"
+    SEMICOLON ";"
+  WHITESPACE "\n"

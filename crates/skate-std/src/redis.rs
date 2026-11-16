@@ -41,6 +41,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.redis.Redis.configure", configure),
     ("@skate.redis.Redis.connect", connect),
     ("@skate.redis.Redis.call", call),
+    ("@skate.redis.Redis.pipeline", pipeline),
     ("@skate.redis.CommandError.message", command_error_message),
     ("@skate.redis.words", words),
     ("@skate.redis.argument", argument),
@@ -637,16 +638,10 @@ fn command_error(vm: &Vm<'_>, code: Option<String>, reason: String, shown: &str)
     Value::failure(error, Vec::new())
 }
 
-/// `redis.call(Reply, command)`: the command sent on the run's
-/// connection, and its reply read as a `Reply`.
-fn call(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    let (resource, settings) = handle(vm, args)?;
-    let Value::Type(ty) = vm.arg(args, 1).clone() else {
-        return Err(wrong("a reply type that isn't a type"));
-    };
-    let command = vm.arg(args, 2).clone();
-    let shown = vm.field(&command, "shown").as_str().to_string();
-    let Value::Array(arguments) = vm.field(&command, "arguments") else {
+/// `command`'s text form, with its arguments encoded onto `out`.
+fn encoded(vm: &Vm<'_>, command: &Value, out: &mut Vec<u8>) -> Result<String, Trap> {
+    let shown = vm.field(command, "shown").as_str().to_string();
+    let Value::Array(arguments) = vm.field(command, "arguments") else {
         return Err(wrong("a command without its arguments"));
     };
     let mut parts: Vec<&[u8]> = Vec::with_capacity(arguments.len());
@@ -659,10 +654,97 @@ fn call(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             _ => return Err(wrong("a command's argument that isn't kept secret")),
         }
     }
+    skate_resp::encode(&parts, out);
+    Ok(shown)
+}
+
+/// A command's name and nothing after it, for a log line: a later word
+/// may be a key.
+fn name(shown: &str) -> &str {
+    shown.split(' ').next().unwrap_or_default()
+}
+
+/// What a failed exchange gives the program: a `ConnectError` when no
+/// connection could be had, else a `CommandError` for `shown` with no
+/// code, saying whether the commands ran. The run's own timeout and
+/// memory limit are traps. `logged` is what the log line names.
+fn exchange_failed(
+    vm: &mut Vm<'_>,
+    settings: &Settings,
+    failed: Failed,
+    deadline: Deadline,
+    (logged, elapsed): (&str, u128),
+    shown: &str,
+    several: bool,
+) -> Result<Value, Trap> {
+    let destination = settings.url.shown();
+    let broke = match failed {
+        Failed::Unreached(why) => {
+            let reason = unreached(settings, why, deadline)?;
+            vm.log(
+                Level::Warning,
+                &format!("{logged} {destination} failed {elapsed}ms: couldn't connect: {reason}"),
+            );
+            return Ok(connect_error(vm, settings, reason));
+        }
+        Failed::Broke(broke) => broke,
+    };
+    let reason = match &broke {
+        Broke::Late if deadline.run_ends_first => return Err(run_timeout()),
+        Broke::Room(trap) => return Err(trap.clone()),
+        Broke::Late if several => format!(
+            "not every reply arrived within the `timeout` of {}",
+            shown_duration(settings.timeout)
+        ),
+        Broke::Late => format!(
+            "there was no reply within the `timeout` of {}",
+            shown_duration(settings.timeout)
+        ),
+        Broke::TooLarge(limit) if several => {
+            format!("the replies, counted together, are longer than `maxReplyBytes`, {limit} bytes")
+        }
+        other => connection::describe(other),
+    };
+    // A reply that arrived whole shows the command ran; anything short
+    // of one can't say, and of a pipeline's replies, those not read
+    // can't say for theirs.
+    let outcome = match (broke, several) {
+        (_, true) => "the commands may have run",
+        (Broke::TooLarge(_) | Broke::Closed { partway: true }, false) => "the command ran",
+        _ => "the command may have run",
+    };
+    vm.log(
+        Level::Warning,
+        &format!("{logged} {destination} failed {elapsed}ms: {reason}"),
+    );
+    Ok(command_error(
+        vm,
+        None,
+        format!("{reason}, so {outcome}"),
+        shown,
+    ))
+}
+
+/// `reply` read as a `ty`, or the `DecodeError` saying where it doesn't
+/// fit.
+fn read_reply(vm: &mut Vm<'_>, ty: &TypeDesc, reply: &Frame) -> Result<Value, Trap> {
+    match reply::read(vm, ty, reply) {
+        Ok(value) => crate::json::gated(vm, ty, value),
+        Err(issues) => Ok(crate::json::issues_failure(vm, "DecodeError", issues)),
+    }
+}
+
+/// `redis.call(Reply, command)`: the command sent on the run's
+/// connection, and its reply read as a `Reply`.
+fn call(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let (resource, settings) = handle(vm, args)?;
+    let Value::Type(ty) = vm.arg(args, 1).clone() else {
+        return Err(wrong("a reply type that isn't a type"));
+    };
+    let command = vm.arg(args, 2).clone();
     let mut out = Vec::new();
-    skate_resp::encode(&parts, &mut out);
-    // The command's name and nothing after it: a later word may be a key.
-    let name = shown.split(' ').next().unwrap_or_default().to_string();
+    let shown = encoded(vm, &command, &mut out)?;
+    let name = name(&shown);
     let destination = settings.url.shown();
     let started = Instant::now();
     let deadline = Deadline::new(settings.timeout, vm.deadline());
@@ -680,40 +762,9 @@ fn call(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let elapsed = started.elapsed().as_millis();
     let reply = match exchanged {
         Ok(mut replies) => replies.pop().unwrap_or(Frame::Null),
-        Err(Failed::Unreached(why)) => {
-            let reason = unreached(&settings, why, deadline)?;
-            vm.log(
-                Level::Warning,
-                &format!("{name} {destination} failed {elapsed}ms: couldn't connect: {reason}"),
-            );
-            return Ok(connect_error(vm, &settings, reason));
-        }
-        Err(Failed::Broke(broke)) => {
-            let reason = match &broke {
-                Broke::Late if deadline.run_ends_first => return Err(run_timeout()),
-                Broke::Room(trap) => return Err(trap.clone()),
-                Broke::Late => format!(
-                    "there was no reply within the `timeout` of {}",
-                    shown_duration(settings.timeout)
-                ),
-                other => connection::describe(other),
-            };
-            // A reply that arrived whole shows the command ran; anything
-            // short of one can't say.
-            let outcome = match broke {
-                Broke::TooLarge(_) | Broke::Closed { partway: true } => "the command ran",
-                _ => "the command may have run",
-            };
-            vm.log(
-                Level::Warning,
-                &format!("{name} {destination} failed {elapsed}ms: {reason}"),
-            );
-            return Ok(command_error(
-                vm,
-                None,
-                format!("{reason}, so {outcome}"),
-                &shown,
-            ));
+        Err(failed) => {
+            let logged = (name, elapsed);
+            return exchange_failed(vm, &settings, failed, deadline, logged, &shown, false);
         }
     };
     if let Some(text) = reply::first_error(&reply) {
@@ -725,10 +776,161 @@ fn call(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         return Ok(command_error(vm, Some(code), reason, &shown));
     }
     vm.log(Level::Debug, &format!("{name} {destination} {elapsed}ms"));
-    match reply::read(vm, &ty, &reply) {
-        Ok(value) => crate::json::gated(vm, &ty, value),
-        Err(issues) => Ok(crate::json::issues_failure(vm, "DecodeError", issues)),
+    read_reply(vm, &ty, &reply)
+}
+
+/// What became of a pipeline's other commands when one failed.
+#[derive(Clone, Copy)]
+enum Others {
+    Ran,
+    /// They ran, in a transaction, which Redis doesn't undo.
+    RanAtomic,
+    /// The server refused the command as it was queued, before running
+    /// any (an unknown command, the wrong number of arguments), and
+    /// discarded the transaction.
+    Discarded,
+}
+
+/// "1st", "2nd", "3rd", "11th": a command's place in a pipeline.
+fn ordinal(n: usize) -> String {
+    let suffix = match (n % 10, n % 100) {
+        (_, 11..=13) => "th",
+        (1, _) => "st",
+        (2, _) => "nd",
+        (3, _) => "rd",
+        _ => "th",
+    };
+    format!("{n}{suffix}")
+}
+
+/// What a pipeline's error says after the server's reason: which
+/// command it was, and what became of the others.
+fn which(at: usize, of: usize, others: Others) -> String {
+    let place = format!("it was the {} of {of} commands", ordinal(at + 1));
+    match others {
+        Others::Ran => format!("{place}, and the others ran"),
+        Others::RanAtomic => format!(
+            "{place}, and the others still ran: `atomic` keeps other clients' commands out from between them, but undoes nothing when one fails"
+        ),
+        Others::Discarded => {
+            format!("{place}, and Redis refused it before running any, so none of them ran")
+        }
     }
+}
+
+/// `redis.pipeline(Replies, commands, atomic)`: every command sent in
+/// one write (between `MULTI` and `EXEC` when `atomic`), and their
+/// replies read, in order, as one `Replies`.
+fn pipeline(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let (resource, settings) = handle(vm, args)?;
+    let Value::Type(ty) = vm.arg(args, 1).clone() else {
+        return Err(wrong("a reply type that isn't a type"));
+    };
+    let Value::Array(commands) = vm.arg(args, 2).clone() else {
+        return Err(wrong("a pipeline's commands that aren't an array"));
+    };
+    let atomic = matches!(vm.arg(args, 3), Value::Bool(true));
+    if commands.is_empty() {
+        return Err(crate::panic(
+            "`pipeline` was given no commands, so there's nothing to send: check that `commands` has at least one before calling it",
+        ));
+    }
+    // A record without a field for each reply can't hold them: refused
+    // before anything is sent, so nothing runs whose reply the program
+    // couldn't read.
+    if let Some(issues) = reply::fields_for(vm, &ty, commands.len()) {
+        return Ok(crate::json::issues_failure(vm, "DecodeError", issues));
+    }
+    let mut out = Vec::new();
+    if atomic {
+        skate_resp::encode::<&[u8]>(&[b"MULTI"], &mut out);
+    }
+    let mut shown = Vec::with_capacity(commands.len());
+    for command in commands.iter() {
+        shown.push(encoded(vm, command, &mut out)?);
+    }
+    if atomic {
+        skate_resp::encode::<&[u8]>(&[b"EXEC"], &mut out);
+    }
+    let names: Vec<&str> = shown.iter().map(|shown| name(shown)).collect();
+    let logged = if atomic {
+        format!("MULTI,{},EXEC", names.join(","))
+    } else {
+        names.join(",")
+    };
+    let destination = settings.url.shown();
+    let count = commands.len() + if atomic { 2 } else { 0 };
+    let started = Instant::now();
+    let deadline = Deadline::new(settings.timeout, vm.deadline());
+    let exchanged = {
+        let vm_ref: &Vm<'_> = vm;
+        let mut room = |bytes| vm_ref.room_for(bytes);
+        connection::with(
+            resource.id,
+            &settings,
+            deadline,
+            &mut room,
+            |connection, deadline, room| connection.exchange(&out, count, deadline, room),
+        )
+    };
+    let elapsed = started.elapsed().as_millis();
+    let replies = match exchanged {
+        Ok(replies) => replies,
+        Err(failed) => {
+            let all = shown.join("; ");
+            let logged = (logged.as_str(), elapsed);
+            return exchange_failed(vm, &settings, failed, deadline, logged, &all, true);
+        }
+    };
+    let refused = |vm: &mut Vm<'_>, text: &[u8], shown: &str, why: String| {
+        let (code, reason) = server_error(text);
+        vm.log(
+            Level::Warning,
+            &format!("{logged} {destination} {code} {elapsed}ms"),
+        );
+        command_error(vm, Some(code), format!("{reason}; {why}"), shown)
+    };
+    let of = shown.len();
+    let (replies, others) = if atomic {
+        let mut replies = replies.into_iter();
+        let multi = replies.next().unwrap_or(Frame::Null);
+        let exec = replies.next_back().unwrap_or(Frame::Null);
+        if let Frame::Error(text) = &multi {
+            let why = "Redis refused to start the transaction, so none of the commands ran";
+            return Ok(refused(vm, text, "MULTI", why.to_string()));
+        }
+        // A command refused as it was queued fails the transaction
+        // before any of it runs, and `EXEC` then says only `EXECABORT`.
+        for (at, queued) in replies.enumerate() {
+            if let Frame::Error(text) = &queued {
+                let why = which(at, of, Others::Discarded);
+                return Ok(refused(vm, text, &shown[at], why));
+            }
+        }
+        match exec {
+            Frame::Array(results) if results.len() == of => (results, Others::RanAtomic),
+            Frame::Error(text) => {
+                let why = "so none of the commands ran".to_string();
+                return Ok(refused(vm, &text, "EXEC", why));
+            }
+            other => {
+                let reason = format!(
+                    "the server's answer to `EXEC` should be the {of} commands' replies, but it's {}, so the commands may have run",
+                    reply::found(&other)
+                );
+                return Ok(command_error(vm, None, reason, &shown.join("; ")));
+            }
+        }
+    } else {
+        (replies, Others::Ran)
+    };
+    for (at, reply) in replies.iter().enumerate() {
+        if let Some(text) = reply::first_error(reply) {
+            return Ok(refused(vm, text, &shown[at], which(at, of, others)));
+        }
+    }
+    vm.log(Level::Debug, &format!("{logged} {destination} {elapsed}ms"));
+    read_reply(vm, &ty, &Frame::Array(replies))
 }
 
 /// A `CommandError`'s message: the command, and what went wrong.

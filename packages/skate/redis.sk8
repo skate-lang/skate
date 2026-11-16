@@ -6,7 +6,7 @@
 // command's name. A hole is one argument whatever it holds, so a value
 // with a space or a newline in it can't become two, and `bytes` go as
 // they are. `cache.call(Type, command)` sends one and reads the reply as
-// `Type`.
+// `Type`; `cache.pipeline(Type, commands)` sends several at once.
 
 import @skate.errors [ConfigurationError, ConnectError, DecodeError];
 import @skate.timestamp [Duration];
@@ -87,6 +87,27 @@ export constant call = (
     $Reply: type extends Data,
     command: RedisCommand,
 ): Result<$Reply, RedisError | DecodeError> => native;
+
+// Sends every command in one write, and reads their replies, in order,
+// as a `$Replies`: an array (`integer[]`) when each is read as one type,
+// or a record with one field per command, the first command's reply in
+// the first field. Each reply is read as `call` reads one, and together
+// they're held to `maxReplyBytes`. Other clients' commands may run in
+// between.
+//
+// `atomic = true` runs the commands isolated, not rolled back: no other
+// client's command runs between them (Redis's `MULTI` and `EXEC`), but
+// if one fails, the others still run, and what they did stays done.
+//
+// Any error reply fails the whole call, with that command's
+// `CommandError`, which says which command it was and whether the others
+// ran. An empty `commands` panics: there's nothing to send.
+export constant pipeline = (
+    self: Redis,
+    $Replies: type extends Data,
+    commands: RedisCommand[],
+    atomic: boolean = false,
+): Result<$Replies, RedisError | DecodeError> => native;
 
 // What a `redis` template is built from, in order: words written in the
 // template (with any holes joined into them), each shown as `shown`

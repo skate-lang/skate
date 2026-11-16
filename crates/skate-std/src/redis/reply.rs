@@ -425,8 +425,34 @@ fn count(n: usize, what: &str) -> String {
     }
 }
 
+/// Why a pipeline of `commands` can't be read as `ty`, when `ty` is a
+/// record without one field per command: its replies fill a record by
+/// position. The checker refuses this when it can count the commands;
+/// this is for an array it can't.
+pub(crate) fn fields_for(vm: &Vm<'_>, ty: &TypeDesc, commands: usize) -> Option<Issues> {
+    let TypeDesc::Record { tag, .. } = ty else {
+        return None;
+    };
+    let code = vm.code();
+    let fields = code.layouts[usize::from(tag.0)].fields.len();
+    if fields == commands {
+        return None;
+    }
+    let shown = skate_bytecode::type_text(code, ty);
+    let mut issues = Issues::new(Some(1));
+    issues.push(
+        "",
+        format!(
+            "should be `{shown}`, but it would be the replies to {}: a pipeline's replies fill a record by position, one field per command, and `{shown}` has {}, so nothing was sent",
+            count(commands, "command"),
+            count(fields, "field"),
+        ),
+    );
+    Some(issues)
+}
+
 /// A reply as a `DecodeError` shows it.
-fn found(frame: &Frame) -> String {
+pub(crate) fn found(frame: &Frame) -> String {
     let start = |text: &str| {
         let start: String = text.chars().take(40).collect();
         let more = if start.len() < text.len() { "…" } else { "" };

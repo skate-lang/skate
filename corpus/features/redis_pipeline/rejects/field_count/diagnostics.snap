@@ -1,0 +1,25 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a pipeline's replies fill a record by position, so a record with a field too few or too many for the commands written is refused at check time"
+---
+error[E0721]: `Window` has 2 fields, but `pipeline` is given 3 commands
+   ╭▸ src/index.sk8:12:28
+   │
+12 │     cache.pipeline(Window, [redis`INCR hits`, redis`PTTL hits`, redis`GET hits`]);
+   │                    ┬─────  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3 commands
+   │                    │
+   │                    2 fields
+   │
+   ├ note: A pipeline's replies fill a record by position: the first command's reply is its first field, the second command's its second, and so on.
+   ╰ help: add a field to `Window` for each command's reply, in the order the commands are written, or send fewer commands
+
+error[E0721]: `Window` has 2 fields, but `pipeline` is given 1 command
+   ╭▸ src/index.sk8:16:28
+   │
+16 │     cache.pipeline(Window, [redis`INCR hits`], atomic = true);
+   │                    ┬─────  ━━━━━━━━━━━━━━━━━━ 1 command
+   │                    │
+   │                    2 fields
+   │
+   ├ note: A pipeline's replies fill a record by position: the first command's reply is its first field, the second command's its second, and so on.
+   ╰ help: remove the fields of `Window` that no command's reply fills, or add the commands that fill them

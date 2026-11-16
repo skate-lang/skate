@@ -205,7 +205,9 @@ pub(crate) struct Connection {
 impl Connection {
     /// Sends `commands` (encoded, one or more; none to read replies to
     /// ones already sent) and reads `count` replies, skipping any push
-    /// the server sends unasked before one.
+    /// the server sends unasked before one. The replies count against
+    /// the limit as one, as a pipeline's must: the limit is on what a
+    /// call may bring back.
     pub(crate) fn exchange(
         &mut self,
         commands: &[u8],
@@ -217,6 +219,7 @@ impl Connection {
             self.send(commands, deadline)?;
         }
         let mut replies = Vec::with_capacity(count);
+        self.decoder.together(true);
         while replies.len() < count {
             match self.reply(deadline, room)? {
                 // No subscriptions are made, so a push is data nobody
@@ -226,6 +229,7 @@ impl Connection {
                 frame => replies.push(frame),
             }
         }
+        self.decoder.together(false);
         Ok(replies)
     }
 

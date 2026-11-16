@@ -780,6 +780,80 @@ impl Checker<'_> {
             )),
         }
     }
+
+    /// E0721: `cache.pipeline(Window, [a, b, c])` when `Window` is a
+    /// record without one field per command. Its replies fill a record
+    /// by position, so a field too few or too many can't be read; an
+    /// array the checker can't count is the runtime's to refuse, before
+    /// it sends anything.
+    pub(super) fn check_pipeline_call(
+        &mut self,
+        slots: &[Option<SyntaxNode>],
+        replies: Option<TypeId>,
+    ) {
+        let (Some(Some(type_arg)), Some(Some(commands)), Some(replies)) =
+            (slots.get(1), slots.get(2), replies)
+        else {
+            return;
+        };
+        let record = match self.sig.types.kind(replies).clone() {
+            TypeKind::Record(_) => true,
+            TypeKind::Named(decl, _) => {
+                let decl = self.sig.types.decl(decl);
+                !decl.native && decl.opaque.is_none()
+            }
+            _ => false,
+        };
+        if !record || commands.kind() != ARRAY_EXPR {
+            return;
+        }
+        let elements: Vec<SyntaxNode> = commands.children().filter(|c| is_expr(c.kind())).collect();
+        if elements.iter().any(|e| e.kind() == SPREAD_EXPR) {
+            return;
+        }
+        let Some(fields) = self.sig.types.fields(replies) else {
+            return;
+        };
+        let (have, given) = (fields.len(), elements.len());
+        if have == given || given == 0 {
+            return;
+        }
+        let file = self.file();
+        let shown = self.sig.types.display(replies);
+        let count = |n: usize, what: &str| {
+            if n == 1 {
+                format!("1 {what}")
+            } else {
+                format!("{n} {what}s")
+            }
+        };
+        let help = if given > have {
+            format!(
+                "add a field to `{shown}` for each command's reply, in the order the commands are written, or send fewer commands"
+            )
+        } else {
+            format!(
+                "remove the fields of `{shown}` that no command's reply fills, or add the commands that fill them"
+            )
+        };
+        self.analysis.diagnostics.push(
+            Diagnostic::error(
+                "E0721",
+                format!(
+                    "`{shown}` has {}, but `pipeline` is given {}",
+                    count(have, "field"),
+                    count(given, "command")
+                ),
+            )
+            .primary(
+                span(file, trimmed_range(commands)),
+                count(given, "command"),
+            )
+            .secondary(span(file, trimmed_range(type_arg)), count(have, "field"))
+            .note("A pipeline's replies fill a record by position: the first command's reply is its first field, the second command's its second, and so on.")
+            .help(help),
+        );
+    }
 }
 
 /// E0695: a hole inside quotes, with the fix that takes them away.

@@ -1,0 +1,103 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`cache.pipeline(Type, commands)` sends several commands in one write and reads their replies, in order, as an array or a record by position, and `atomic = true` runs them with no other client's command between; a record without a field per command is refused before anything is sent, and a server that isn't there is a `ConnectError`"
+---
+global g12 nowhere: Redis = index.nowhere
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, InvalidImage => @skate.image.InvalidImage.message, LockBusy => @skate.lock.LockBusy.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r3 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load
+dispatch r4 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired
+dispatch r5 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove
+dispatch r6 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save
+
+fn index.said(result%0: Result<string, DecodeError | ConnectError | CommandError>): string {
+    return {
+        let result%1: Result<string, DecodeError | ConnectError | CommandError> = result%0
+        if(is_failure(result%1), call_value closure index.said#1 [](unwrap_failure(result%1)), unwrap_ok(result%1))
+    }
+}
+
+fn index.counted(cache%0: Redis, visitor%1: string): Result<string, DecodeError | ConnectError | CommandError> {
+    let window%3: Window = {
+        let result%2: Result<Window, DecodeError | ConnectError | CommandError> = call @skate.redis.Redis.pipeline(cache%0, type Window, [call @skate.redis.words(["INCR", add("rate:", visitor%1)]: string[], "INCR rate:?"), call @skate.redis.words(["PTTL", add("rate:", visitor%1)]: string[], "PTTL rate:?")]: RedisCommand[], true)
+        if is_failure(result%2) {
+            return propagate(result%2) @2184
+        }
+        unwrap_ok(result%2)
+    }
+    return ok(add(add(to_text(window%3.count#0), " "), to_text(window%3.remaining#1)))
+}
+
+fn index.lengths(cache%0: Redis, keys%1: string[]): Result<string, DecodeError | ConnectError | CommandError> {
+    let all%7: integer[] = {
+        let result%6: Result<integer[], DecodeError | ConnectError | CommandError> = {
+            let arg0%2: Redis = cache%0
+            let arg1%3: integer[] = type integer[]
+            let arg2%4: RedisCommand[] = call @skate.array.$Item[].map(keys%1, coerce(closure index.lengths#1 [] to (item: string) => RedisCommand))
+            let arg3%5: boolean = call @skate.redis.pipeline#default.atomic(arg0%2, arg1%3, arg2%4)
+            call @skate.redis.Redis.pipeline(arg0%2, arg1%3, arg2%4, arg3%5)
+        }
+        if is_failure(result%6) {
+            return propagate(result%6) @2542
+        }
+        unwrap_ok(result%6)
+    }
+    return ok(to_text(call @skate.array.$Item[].length(all%7)))
+}
+
+fn index.uncounted(cache%0: Redis, commands%1: RedisCommand[]): Result<string, DecodeError | ConnectError | CommandError> {
+    let read%7: Window = {
+        let result%6: Result<Window, DecodeError | ConnectError | CommandError> = {
+            let arg0%2: Redis = cache%0
+            let arg1%3: Window = type Window
+            let arg2%4: RedisCommand[] = commands%1
+            let arg3%5: boolean = call @skate.redis.pipeline#default.atomic(arg0%2, arg1%3, arg2%4)
+            call @skate.redis.Redis.pipeline(arg0%2, arg1%3, arg2%4, arg3%5)
+        }
+        if is_failure(result%6) {
+            return propagate(result%6) @2857
+        }
+        unwrap_ok(result%6)
+    }
+    return ok(to_text(read%7.count#0))
+}
+
+fn index.main(): { atomic: string, plain: string, short: string } {
+    return record { call index.said(call index.counted(g12, "ann")), call index.said(call index.lengths(g12, ["queue:a", "queue:b"]: string[])), call index.said(call index.uncounted(g12, [call @skate.redis.words(["INCR", "a"]: string[], "INCR a"), call @skate.redis.words(["PTTL", "a"]: string[], "PTTL a"), call @skate.redis.words(["GET", "a"]: string[], "GET a")]: RedisCommand[])) }
+}
+
+fn index.nowhere(): Redis {
+    return {
+        let result%5: Result<Redis, ConfigurationError> = {
+            let arg0%0: string = "redis://127.0.0.1:1"
+            let arg1%1: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%0)
+            let arg2%2: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%0, arg1%1)
+            let arg3%3: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%0, arg1%1, arg2%2)
+            let arg4%4: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%0, arg1%1, arg2%2, arg3%3)
+            call @skate.redis.Redis.configure(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4)
+        }
+        if(is_failure(result%5), panic("nowhere", cause: result%5), unwrap_ok(result%5))
+    }
+}
+
+fn index.said#1(error%0: DecodeError | ConnectError | CommandError): string {
+    return {
+        let matched%1: DecodeError | ConnectError | CommandError = error%0
+        if(test(matched%1 is ConnectError), {
+            let e%2: ConnectError = downcast(matched%1 to ConnectError)
+            add("connect: ", call @skate.errors.ConnectError.message(e%2))
+        }, if(test(matched%1 is CommandError), {
+            let e%3: CommandError = downcast(matched%1 to CommandError)
+            add(add(add("command ", or_else(e%3.code#0, "null")), ": "), call @skate.redis.CommandError.message(e%3))
+        }, if(test(matched%1 is DecodeError), {
+            let e%4: DecodeError = downcast(matched%1 to DecodeError)
+            add("decode: ", call @skate.errors.DecodeError.message(e%4))
+        }, unreachable)))
+    }
+}
+
+fn index.lengths#1(key%0: string): RedisCommand {
+    return call @skate.redis.joined([call @skate.redis.words(["LLEN"]: string[], "LLEN"), call @skate.redis.argument(key%0, type string)]: RedisCommand[])
+}
