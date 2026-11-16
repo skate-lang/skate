@@ -411,6 +411,7 @@ impl Decoder {
     fn protocol<T, E>(&self, reason: String) -> Result<T, E> {
         Err(Failure::Protocol(format!("{reason} (byte {})", self.start)))
     }
+
     fn type_byte<E>(&mut self, input: &[u8], at: &mut usize) -> Result<(), E> {
         let byte = input[*at];
         self.start = self.read;
@@ -715,7 +716,7 @@ impl Decoder {
             // Only as far as the limit, so a reply that's too long is
             // found at the same byte however it arrives.
             let room_left = self.max_reply_bytes - self.read;
-            let window = &input[*at..input.len().min(*at + room_left)];
+            let window = &input[*at..*at + room_left.min(input.len() - *at)];
             match window.iter().position(|&b| b == b'\r' || b == b'\n') {
                 Some(end) if window[end] == b'\n' => {
                     return self.protocol(format!(

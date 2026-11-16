@@ -688,6 +688,20 @@ fn a_bulk_length_over_the_limit_is_refused_before_its_bytes() {
 }
 
 #[test]
+fn reads_every_kind_with_no_limit_at_all() {
+    for bytes in samples() {
+        let read = Decoder::new(usize::MAX).decode(bytes, |_| Ok::<_, Infallible>(()));
+        assert_eq!(
+            read,
+            Ok(Progress::Frame {
+                frame: frame(bytes),
+                consumed: bytes.len()
+            })
+        );
+    }
+}
+
+#[test]
 fn a_line_with_no_end_stops_at_the_limit() {
     let mut decoder = Decoder::new(64);
     let mut line = vec![b'+'];
