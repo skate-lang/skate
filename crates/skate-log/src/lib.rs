@@ -31,7 +31,7 @@ use std::fmt::Write as _;
 use std::hash::{BuildHasher, Hasher};
 use std::io::Write;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 
 /// How much an entry matters. A profile's `log.minimum_level` says which
 /// reach the log.
@@ -196,7 +196,9 @@ pub fn escape(text: &str, out: &mut String) {
 
 /// Where entries go, and from which level.
 pub struct Log {
-    minimum: Level,
+    /// A [`Level`] as its position, so a reload can change it while
+    /// workers write.
+    minimum: AtomicU8,
     out: Mutex<Box<dyn Write + Send>>,
 }
 
@@ -209,7 +211,7 @@ impl Log {
     /// The log on any writer: a test's buffer.
     pub fn to(out: Box<dyn Write + Send>, minimum: Level) -> Log {
         Log {
-            minimum,
+            minimum: AtomicU8::new(minimum as u8),
             out: Mutex::new(out),
         }
     }
@@ -217,7 +219,13 @@ impl Log {
     /// Whether an entry at `level` would be written, so a caller can skip
     /// building one that wouldn't.
     pub fn enabled(&self, level: Level) -> bool {
-        level >= self.minimum
+        level as u8 >= self.minimum.load(Ordering::Relaxed)
+    }
+
+    /// Writes entries from `minimum` up from now on: a server's reload
+    /// applies a changed `log.minimum_level` with it.
+    pub fn set_minimum(&self, minimum: Level) {
+        self.minimum.store(minimum as u8, Ordering::Relaxed);
     }
 
     /// Writes the entry now, unless it's below the minimum level.
@@ -404,6 +412,37 @@ mod tests {
         assert_eq!(messages, ["kept info", "kept warning", "kept error"]);
         assert!(!log.enabled(Level::Debug));
         assert!(log.enabled(Level::Info));
+    }
+
+    /// A reload changes the level of a log the workers already write to:
+    /// up drops what was written, down lets through what wasn't.
+    #[test]
+    fn the_minimum_level_can_change_while_the_log_is_in_use() {
+        #[derive(Clone, Default)]
+        struct Shared(std::sync::Arc<Mutex<Vec<u8>>>);
+        impl Write for Shared {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().unwrap().extend_from_slice(bytes);
+                Ok(bytes.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let shared = Shared::default();
+        let log = Log::to(Box::new(shared.clone()), Level::Info);
+        log.line(Level::Info, "info at info");
+        log.set_minimum(Level::Warning);
+        log.line(Level::Info, "info at warning");
+        log.line(Level::Warning, "warning at warning");
+        log.set_minimum(Level::Debug);
+        log.line(Level::Debug, "debug at debug");
+        let written = String::from_utf8(shared.0.lock().unwrap().clone()).unwrap();
+        let messages: Vec<&str> = written.lines().map(|line| &line[46..]).collect();
+        assert_eq!(
+            messages,
+            ["info at info", "warning at warning", "debug at debug"]
+        );
     }
 
     #[test]
