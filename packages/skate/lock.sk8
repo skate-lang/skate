@@ -5,10 +5,10 @@
 // Start a key with what it's for, since keys share one namespace:
 // `` `session/{key}` ``, `` `idempotency/{requestKey}` ``, `'reindex'`.
 //
-// It works within one `skate serve` process, which is every deployment
-// it supports today. Several processes or machines share nothing here:
-// exclusion between them has to come from what they share, such as the
-// database.
+// It works within one `skate serve` process. Several processes or
+// machines share nothing here: for a lock among them, take it on the
+// Redis server they share, `cache.lock(key, wait)` in `@skate.redis`,
+// which gives the same `Lock`.
 
 import @skate.timestamp [Duration];
 

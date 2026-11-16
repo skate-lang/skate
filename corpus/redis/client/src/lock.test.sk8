@@ -1,0 +1,116 @@
+// `cache.lock(key, wait)` against a real server, in database 9, which
+// nothing else here uses. A holder in another process is played by a
+// key set by hand; what a run leaves behind when it ends is in
+// `skate-test`'s `tests/redis.rs`, which runs this project.
+import @skate.lock [Lock, LockBusy];
+import @skate.redis [redis, RedisCommand, RedisError];
+import @skate.test [describe, it, assert, assertEqual];
+import @skate.timestamp [Duration, Timestamp];
+import index [server];
+
+constant cache = server('/9');
+
+type Done = 'OK';
+
+constant run = (command: RedisCommand): void => {
+    cache.call(Done, command) ?? panic(`{command}`);
+};
+
+constant count = (command: RedisCommand): integer =>
+    cache.call(integer, command) ?? panic(`{command}`);
+
+constant text = (command: RedisCommand): string | null =>
+    cache.call(string | null, command) ?? panic(`{command}`);
+
+constant since = (start: Timestamp): Duration => Timestamp.now() - start;
+
+// The lock, or why there's none.
+constant taken = (result: Result<Lock, LockBusy | RedisError>): Lock => result ?? panic('the lock');
+
+describe('lock', () => {
+    it('takes a free key, holds it under a token of 20 bytes, and gives it back', () => {
+        count(redis`DEL lock:free`);
+        constant lock = taken(cache.lock('lock:free', Duration.fromSeconds(0)));
+        assertEqual(lock.held, true);
+        assertEqual(count(redis`STRLEN lock:free`), 20);
+        lock.release();
+        assertEqual(lock.held, false);
+        assertEqual(count(redis`EXISTS lock:free`), 0);
+        // Given back here too: taken again at once.
+        taken(cache.lock('lock:free', Duration.fromSeconds(0))).release();
+    });
+
+    it('fails at once with `LockBusy` when another holds it and `wait` is zero', () => {
+        run(redis`SET lock:held someone-else PX 10000`);
+        constant start = Timestamp.now();
+        constant refused = cache.lock('lock:held', Duration.fromSeconds(0));
+        assert(refused is LockBusy);
+        assert(since(start) < Duration.fromMilliseconds(100));
+        // The holder's key is left as it was.
+        assertEqual(text(redis`GET lock:held`), 'someone-else');
+    });
+
+    it('waits up to `wait` for another holder, then fails with `LockBusy`', () => {
+        run(redis`SET lock:held someone-else PX 10000`);
+        constant start = Timestamp.now();
+        constant refused = cache.lock('lock:held', Duration.fromMilliseconds(300));
+        assert(refused is LockBusy);
+        constant waited = since(start);
+        assert(waited >= Duration.fromMilliseconds(300));
+        assert(waited < Duration.fromMilliseconds(1000));
+    });
+
+    it('waits while another holds it, and takes it once it\'s free', () => {
+        run(redis`SET lock:turn someone-else PX 300`);
+        constant start = Timestamp.now();
+        constant lock = taken(cache.lock('lock:turn', Duration.fromSeconds(2)));
+        assert(since(start) >= Duration.fromMilliseconds(200));
+        assertEqual(lock.held, true);
+        assertEqual(count(redis`STRLEN lock:turn`), 20);
+        lock.release();
+    });
+
+    it('gives back only its own token: a key another holder took is left', () => {
+        count(redis`DEL lock:lapsed`);
+        constant lock = taken(cache.lock('lock:lapsed', Duration.fromSeconds(0)));
+        // As if this lease had run out and another holder had taken it.
+        run(redis`SET lock:lapsed someone-else`);
+        lock.release();
+        assertEqual(text(redis`GET lock:lapsed`), 'someone-else');
+        count(redis`DEL lock:lapsed`);
+    });
+
+    it('holds the key for the run\'s remaining time and five seconds more', () => {
+        count(redis`DEL lock:lease`);
+        constant lock = taken(cache.lock('lock:lease', Duration.fromSeconds(0)));
+        // A test may run for 30 seconds, and has only just begun.
+        constant left = count(redis`PTTL lock:lease`);
+        assert(left > 30_000);
+        assert(left <= 35_000);
+        lock.release();
+    });
+
+    it('is given back by the script, sent whole when the server doesn\'t have it', () => {
+        constant script = 'if redis.call(\'GET\', KEYS[1]) == ARGV[1] then return redis.call(\'DEL\', KEYS[1]) end return 0';
+        run(redis`SCRIPT FLUSH`);
+        constant first = taken(cache.lock('lock:script', Duration.fromSeconds(0)));
+        first.release();
+        assertEqual(count(redis`EXISTS lock:script`), 0);
+        // Now the server has it, by the name the lock sends.
+        assertEqual(
+            cache.call(string, redis`SCRIPT LOAD {script}`) ?? panic('load'),
+            '6fbe84d1140fd2047394924af9d845b83c070bec',
+        );
+        constant second = taken(cache.lock('lock:script', Duration.fromSeconds(0)));
+        second.release();
+        assertEqual(count(redis`EXISTS lock:script`), 0);
+    });
+
+    it('is a lock of its own for each key', () => {
+        constant one = taken(cache.lock('lock:one', Duration.fromSeconds(0)));
+        constant two = taken(cache.lock('lock:two', Duration.fromSeconds(0)));
+        assertEqual(one.held && two.held, true);
+        one.release();
+        two.release();
+    });
+});

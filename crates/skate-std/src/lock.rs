@@ -17,7 +17,10 @@
 //!   database connections: a handler that fails or panics leaves no lock
 //!   behind.
 //!
-//! One process only. Several processes or machines share nothing here.
+//! One process only. Several processes or machines share nothing here,
+//! except through a lock on a `Redis` (`redis/lock.rs`), which takes a
+//! key in this table first and then the same key in Redis, and is given
+//! back by the same `release` and [`release_all`].
 
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
@@ -26,6 +29,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Condvar, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
+use skate_log::Level;
 use skate_vm::{Args, Resource, Trap, Value, Vm};
 
 use crate::{Natives, panic, wrong};
@@ -38,7 +42,7 @@ pub(crate) const NATIVES: Natives = &[
 
 /// How long past its deadline a run keeps its locks: the worker pool's
 /// own grace before it abandons a stuck run.
-const GRACE: Duration = Duration::from_secs(5);
+pub(crate) const GRACE: Duration = Duration::from_secs(5);
 
 #[derive(Default)]
 struct Key {
@@ -72,22 +76,69 @@ static TABLE: LazyLock<Table> = LazyLock::new(|| Table {
 
 static NEXT_TOKEN: AtomicU64 = AtomicU64::new(1);
 
+/// What giving a lock back must also do outside this process: a lock on
+/// a `Redis` deletes its key there. It's handed the deadline to finish
+/// by (the run's, or `None` once the run has ended), and says why it
+/// couldn't, for the log.
+pub(crate) type Remote = Box<dyn FnOnce(Option<Instant>) -> Result<(), String>>;
+
+/// A lock the thread's current run holds.
+struct Held {
+    key: String,
+    token: u64,
+    remote: Option<Remote>,
+}
+
 thread_local! {
-    /// What this thread's current run holds: (key, token).
-    static HELD: RefCell<Vec<(String, u64)>> = const { RefCell::new(Vec::new()) };
+    /// What this thread's current run holds.
+    static HELD: RefCell<Vec<Held>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Gives back every lock the thread's current run holds. Called when a
-/// run (a request, a test, a program's load) ends.
-pub fn release_all() {
-    let held: Vec<(String, u64)> = HELD.with(|held| held.borrow_mut().drain(..).collect());
+/// run (a request, a test, a program's load) ends, before its
+/// connections go back, since a lock on a `Redis` is given back on one;
+/// `log` is told what couldn't be.
+pub fn release_all(log: &mut dyn FnMut(&str)) {
+    let held: Vec<Held> = HELD.with(|held| held.borrow_mut().drain(..).collect());
     if held.is_empty() {
         return;
     }
+    // Each key elsewhere first, so that the run here next in line for
+    // it finds it free there too.
+    let mut local = Vec::with_capacity(held.len());
+    for Held { key, token, remote } in held {
+        if let Some(remote) = remote
+            && let Err(reason) = remote(None)
+        {
+            log(&reason);
+        }
+        local.push((key, token));
+    }
     let mut keys = TABLE.keys.lock().unwrap_or_else(|e| e.into_inner());
-    for (key, token) in held {
+    for (key, token) in local {
         give_back(&mut keys, &key, token);
     }
+    drop(keys);
+    TABLE.changed.notify_all();
+}
+
+/// Records that the current run holds `key` by `token`, to be given back
+/// by `release` or when the run ends; `remote` is what that must also do.
+pub(crate) fn hold(key: &str, token: u64, remote: Option<Remote>) {
+    HELD.with(|held| {
+        held.borrow_mut().push(Held {
+            key: key.to_string(),
+            token,
+            remote,
+        });
+    });
+}
+
+/// Gives `key` back now, for a lock taken here and then refused
+/// elsewhere, so never held by the run.
+pub(crate) fn put_back(key: &str, token: u64) {
+    let mut keys = TABLE.keys.lock().unwrap_or_else(|e| e.into_inner());
+    give_back(&mut keys, key, token);
     drop(keys);
     TABLE.changed.notify_all();
 }
@@ -107,7 +158,7 @@ fn give_back(keys: &mut HashMap<String, Key>, key: &str, token: u64) {
 /// Takes `key`, waiting until `until` behind at most `queue` others;
 /// the token it's held by, or `None` when refused. The holder's lease
 /// ends at `lease` (`None`: until released).
-fn take(key: &str, until: Instant, queue: usize, lease: Option<Instant>) -> Option<u64> {
+pub(crate) fn take(key: &str, until: Instant, queue: usize, lease: Option<Instant>) -> Option<u64> {
     let token = NEXT_TOKEN.fetch_add(1, Ordering::Relaxed);
     let table = &*TABLE;
     let mut keys = table.keys.lock().unwrap_or_else(|e| e.into_inner());
@@ -165,48 +216,74 @@ fn take(key: &str, until: Instant, queue: usize, lease: Option<Instant>) -> Opti
 }
 
 /// A duration argument: an `opaque(s64)` of microseconds.
-fn span(vm: &Vm<'_>, args: Args, i: usize) -> Duration {
+pub(crate) fn span(vm: &Vm<'_>, args: Args, i: usize) -> Duration {
     Duration::from_micros(u64::try_from(vm.arg(args, i).as_int()).unwrap_or(0))
+}
+
+/// The `queue` argument at `i`, which can't be negative.
+pub(crate) fn queue(vm: &Vm<'_>, args: Args, i: usize) -> Result<usize, Trap> {
+    let queue = vm.arg(args, i).as_int();
+    if queue < 0 {
+        return Err(panic(format!(
+            "a lock's queue can't be negative, and it's {queue}"
+        )));
+    }
+    Ok(usize::try_from(queue).unwrap_or(usize::MAX))
+}
+
+/// Taking `key` (the program's `shown`) when this run already holds it
+/// would wait for itself: a panic.
+pub(crate) fn refuse_held_twice(key: &str, shown: &str) -> Result<(), Trap> {
+    let already = HELD.with(|held| held.borrow().iter().any(|h| h.key == key));
+    if already {
+        return Err(panic(format!(
+            "this run already holds the lock on `{shown}`, so taking it again would wait for itself"
+        )));
+    }
+    Ok(())
+}
+
+/// When a wait that began at `started` for `wait` must end: then, or at
+/// the run's deadline, whichever is first.
+pub(crate) fn wait_until(vm: &Vm<'_>, started: Instant, wait: Duration) -> Instant {
+    let until = started + wait;
+    match vm.deadline() {
+        Some(deadline) if deadline < until => deadline,
+        _ => until,
+    }
+}
+
+/// The `LockBusy` failure for a wait that began at `started`.
+pub(crate) fn busy(vm: &Vm<'_>, started: Instant) -> Value {
+    let waited = i64::try_from(started.elapsed().as_micros()).unwrap_or(i64::MAX);
+    let error = vm.std_record("LockBusy", &[("waited", Value::Int(waited))]);
+    Value::failure(error, Vec::new())
+}
+
+/// The `Lock` a run holds on `key` by `token`.
+pub(crate) fn lock_value(key: String, token: u64) -> Value {
+    Value::ok(Value::Resource(Rc::new(Resource {
+        id: token,
+        kind: "Lock".to_string(),
+        settings: key,
+        ty: None,
+    })))
 }
 
 /// `Lock.acquire(key, wait, queue)`.
 fn acquire(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let key = vm.arg(args, 0).as_str().to_string();
     let wait = span(vm, args, 1);
-    let queue = vm.arg(args, 2).as_int();
-    if queue < 0 {
-        return Err(panic(format!(
-            "a lock's queue can't be negative, and it's {queue}"
-        )));
-    }
-    let already = HELD.with(|held| held.borrow().iter().any(|(k, _)| *k == key));
-    if already {
-        return Err(panic(format!(
-            "this run already holds the lock on `{key}`, so taking it again would wait for itself"
-        )));
-    }
+    let queue = queue(vm, args, 2)?;
+    refuse_held_twice(&key, &key)?;
     let started = Instant::now();
-    let mut until = started + wait;
-    let deadline = vm.deadline();
-    if let Some(deadline) = deadline
-        && deadline < until
-    {
-        until = deadline;
-    }
-    let lease = deadline.map(|d| d + GRACE);
-    let queue = usize::try_from(queue).unwrap_or(usize::MAX);
+    let until = wait_until(vm, started, wait);
+    let lease = vm.deadline().map(|d| d + GRACE);
     let Some(token) = take(&key, until, queue, lease) else {
-        let waited = i64::try_from(started.elapsed().as_micros()).unwrap_or(i64::MAX);
-        let error = vm.std_record("LockBusy", &[("waited", Value::Int(waited))]);
-        return Ok(Value::failure(error, Vec::new()));
+        return Ok(busy(vm, started));
     };
-    HELD.with(|held| held.borrow_mut().push((key.clone(), token)));
-    Ok(Value::ok(Value::Resource(Rc::new(Resource {
-        id: token,
-        kind: "Lock".to_string(),
-        settings: key,
-        ty: None,
-    }))))
+    hold(&key, token, None);
+    Ok(lock_value(key, token))
 }
 
 /// The key and token a `Lock` value holds.
@@ -219,14 +296,22 @@ fn lock_of(vm: &Vm<'_>, args: Args) -> Result<(String, u64), Trap> {
     }
 }
 
-/// `lock.release()`: does nothing if it was already given back.
+/// `lock.release()`: does nothing if it was already given back. A lock
+/// on a `Redis` is given back there first; if that fails, Redis frees it
+/// when its lease ends, and the log says so.
 fn release(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let (key, token) = lock_of(vm, args)?;
-    HELD.with(|held| held.borrow_mut().retain(|(_, t)| *t != token));
-    let mut keys = TABLE.keys.lock().unwrap_or_else(|e| e.into_inner());
-    give_back(&mut keys, &key, token);
-    drop(keys);
-    TABLE.changed.notify_all();
+    let remote = HELD.with(|held| {
+        let mut held = held.borrow_mut();
+        let at = held.iter().position(|h| h.token == token)?;
+        held.remove(at).remote
+    });
+    if let Some(remote) = remote
+        && let Err(reason) = remote(vm.deadline())
+    {
+        vm.log(Level::Warning, &reason);
+    }
+    put_back(&key, token);
     Ok(Value::Null)
 }
 
@@ -328,8 +413,8 @@ mod tests {
     #[test]
     fn locks_are_released_at_the_end_of_the_run() {
         let token = take("t/end", Duration::ZERO, 4, None).expect("free");
-        HELD.with(|held| held.borrow_mut().push(("t/end".to_string(), token)));
-        release_all();
+        hold("t/end", token, None);
+        release_all(&mut |_| {});
         let again = take("t/end", Duration::ZERO, 4, None).expect("released at the end");
         put("t/end", again);
     }

@@ -51,6 +51,16 @@ pub(crate) fn random(length: usize) -> Result<Vec<u8>, Trap> {
     Ok(out)
 }
 
+/// SHA-1 of `data` in lowercase hex: the name Redis gives a script, for
+/// `EVALSHA`. Not a hash anything's security rests on.
+pub(crate) fn sha1_hex(data: &[u8]) -> String {
+    digest::digest(&digest::SHA1_FOR_LEGACY_USE_ONLY, data)
+        .as_ref()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
 /// An argument as `bytes`; a key or password taken as a `Secret` is
 /// read through it.
 fn bytes_arg(vm: &Vm<'_>, args: Args, i: usize) -> Result<Vec<u8>, Trap> {

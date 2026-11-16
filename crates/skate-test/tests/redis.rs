@@ -1,8 +1,8 @@
 //! `@skate.redis` against servers: `corpus/redis/client` on a real
 //! Redis, and what needs more than one program can see from inside a
 //! run: the pool across runs, a unix socket and its grant, TLS, the
-//! run's memory and time limits, and the replies no honest server sends,
-//! from a scripted listener.
+//! run's memory and time limits, the replies no honest server sends,
+//! from a scripted listener, and a lock given back when its run ends.
 //!
 //! The real server is a throwaway, as `postgres.rs`'s is: `redis-server`
 //! on a free loopback port and a socket in a temporary directory, run by
@@ -1224,4 +1224,94 @@ fn rediss_is_verified_and_a_refusal_says_why() {
             "connect: couldn't connect to {plain}: the server didn't answer the TLS handshake within the `timeout` of 300ms: check that the port is one where it speaks TLS"
         )
     );
+}
+
+/// `words` sent to database `database` on a connection of the test's
+/// own, and the reply.
+fn command(server: &Server, database: u32, words: &[&str]) -> Frame {
+    let mut stream = TcpStream::connect(&server.host).expect("the server");
+    let mut out = Vec::new();
+    skate_resp::encode(&["SELECT", &database.to_string()], &mut out);
+    skate_resp::encode(words, &mut out);
+    stream.write_all(&out).expect("the command");
+    let mut decoder = Decoder::new(16 << 20);
+    let mut pending: Vec<u8> = Vec::new();
+    let mut replies = Vec::new();
+    let mut chunk = [0; 16384];
+    while replies.len() < 2 {
+        if !pending.is_empty() {
+            let input = std::mem::take(&mut pending);
+            match decoder.decode::<()>(&input, |_| Ok(())).expect("RESP") {
+                Progress::Frame { frame, consumed } => {
+                    pending = input[consumed..].to_vec();
+                    replies.push(frame);
+                    continue;
+                }
+                Progress::NeedMore => {}
+            }
+        }
+        let n = stream.read(&mut chunk).expect("a reply");
+        assert_ne!(n, 0, "the server closed the connection");
+        pending.extend_from_slice(&chunk[..n]);
+    }
+    replies.pop().expect("the command's reply")
+}
+
+/// Whether `key` is in database `database`.
+fn exists(server: &Server, database: u32, key: &str) -> bool {
+    match command(server, database, &["EXISTS", key]) {
+        Frame::Integer(n) => n == 1,
+        other => panic!("`EXISTS` answered {other:?}"),
+    }
+}
+
+/// A run that ends without giving its lock back, however it ends (its
+/// function returned, or panicked), leaves no key behind: the key is
+/// there while the run lasts, and gone once it has ended, and the next
+/// run takes the lock at once.
+#[test]
+fn a_lock_is_given_back_when_its_run_ends_however_it_ends() {
+    let Some(server) = server() else { return };
+    let host = &server.host;
+    let source = format!(
+        r#"import @skate.redis [Redis];
+import @skate.timestamp [Duration];
+
+constant cache = Redis.configure('redis://{host}/5') ?? panic('configure');
+
+export constant keep = (): string => {{
+    cache.lock('lock:kept', Duration.fromSeconds(0)) ?? panic('the lock was busy');
+    return 'kept';
+}};
+
+export constant crash = (): string => {{
+    cache.lock('lock:crashed', Duration.fromSeconds(0)) ?? panic('the lock was busy');
+    panic('the handler failed');
+}};
+"#
+    );
+    let program = Program::new(
+        &source,
+        &format!("[network]\ndestinations = ['redis://{host}']\n"),
+    );
+    for (name, key) in [("keep", "lock:kept"), ("crash", "lock:crashed")] {
+        command(server, 5, &["DEL", key]);
+        let function = program.loaded.entry_function(name).expect("the function");
+        {
+            let mut run = program.loaded.run(LIMITS);
+            let result = run.call(function, Vec::new());
+            if name == "keep" {
+                assert_eq!(result.expect("kept").as_str(), "kept");
+            } else {
+                let trap = result.expect_err("it panics");
+                assert_eq!(trap.kind, TrapKind::Panic, "{trap}");
+                assert_eq!(trap.message, "the handler failed");
+            }
+            assert!(exists(server, 5, key), "{name}: held while the run lasts");
+        }
+        assert!(!exists(server, 5, key), "{name}: given back at its end");
+    }
+    // Given back in this process too: taken again, at once.
+    assert_eq!(program.text("keep"), "kept");
+    assert!(!exists(server, 5, "lock:kept"));
 }

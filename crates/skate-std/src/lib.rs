@@ -81,6 +81,15 @@ pub fn natives() -> NativeTable {
 
 type Natives = &'static [(&'static str, NativeFn)];
 
+/// Ends the thread's current run (a request, a test file, a program's
+/// load): its locks are given back, then its connections. A lock on a
+/// `Redis` is given back on the run's connection to it, so the locks go
+/// first; what couldn't be given back is logged on `vm`.
+pub fn end_run(vm: &mut Vm<'_>) {
+    lock::release_all(&mut |message| vm.log(skate_log::Level::Warning, message));
+    sql::release();
+}
+
 /// A panic from a native: misuse the types can't rule out.
 fn panic(message: impl Into<String>) -> Trap {
     Trap::new(TrapKind::Panic, message)

@@ -11,6 +11,9 @@
 //! here by the handle's id and never in the handle itself, so the
 //! handle's text can't show it.
 //!
+//! `lock` takes a lock among every process using the server
+//! (`lock.rs`), given back with the in-process ones.
+//!
 //! `call` sends a command on the run's connection (`connection.rs`:
 //! blocking sockets, the handshake, the pool) and reads the reply into
 //! the type the program named (`reply.rs`). Nothing logged or put in an
@@ -18,6 +21,7 @@
 //! word, and an error the command's text form, `?` for each value.
 
 mod connection;
+mod lock;
 mod reply;
 
 use std::collections::HashMap;
@@ -42,6 +46,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.redis.Redis.connect", connect),
     ("@skate.redis.Redis.call", call),
     ("@skate.redis.Redis.pipeline", pipeline),
+    ("@skate.redis.Redis.lock", lock::lock),
     ("@skate.redis.CommandError.message", command_error_message),
     ("@skate.redis.words", words),
     ("@skate.redis.argument", argument),

@@ -531,12 +531,11 @@ pub struct Run<'l> {
     broken: Option<Trap>,
 }
 
-/// The request's (or test file's) database connections are released
+/// The request's (or test file's) locks and connections are released
 /// when its run ends.
 impl Drop for Run<'_> {
     fn drop(&mut self) {
-        skate_std::sql::release();
-        skate_std::lock::release_all();
+        skate_std::end_run(&mut self.vm);
     }
 }
 
