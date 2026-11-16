@@ -1,0 +1,116 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a hole in a `redis` command holding a type Redis has no form for is refused with the conversion to write: a `boolean`, `null`, a `Duration` or `Timestamp` (in the unit the word before it asks for), a record (field by field) and anything else"
+---
+error[E0698]: a command has no form for a `boolean`: `on` is `boolean`
+   ╭▸ src/index.sk8:10:73
+   │
+10 │ export constant flag = (on: boolean): RedisCommand => redis`SET enabled {on}`;
+   │                                                                         ━━━━ this is `boolean`
+   │
+   ╰ note: A command's arguments are text, numbers and bytes. Redis says yes or no with `1` and `0`, or with a word such as `NX`, and which one a command wants is on its page in Redis's documentation.
+help: send `1` or `0`
+   ╭╴
+10 - export constant flag = (on: boolean): RedisCommand => redis`SET enabled {on}`;
+10 + export constant flag = (on: boolean): RedisCommand => redis`SET enabled {(on) ? 1 : 0}`;
+   ╰╴
+
+error[E0698]: a command has no form for `null`: `name` is `string | null`
+   ╭▸ src/index.sk8:12:81
+   │
+12 │ export constant missing = (name: string | null): RedisCommand => redis`SET name {name}`;
+   │                                                                                 ━━━━━━ this is `string | null`
+   │
+   ╰ note: Every argument is sent, and Redis has no form for a missing one: a command that might not need this argument is written without it when there's nothing to send.
+help: send `''` when it's `null`, or write the command without it then
+   ╭╴
+12 │ export constant missing = (name: string | null): RedisCommand => redis`SET name {name ?? ''}`;
+   ╰╴                                                                                      +++++
+
+error[E0698]: a command has no form for `null`: `count` is `integer | null`
+   ╭▸ src/index.sk8:14:89
+   │
+14 │ export constant missingCount = (count: integer | null): RedisCommand => redis`SET count {count}`;
+   │                                                                                         ━━━━━━━ this is `integer | null`
+   │
+   ╰ note: Every argument is sent, and Redis has no form for a missing one: a command that might not need this argument is written without it when there's nothing to send.
+help: send `0` when it's `null`, or write the command without it then
+   ╭╴
+14 │ export constant missingCount = (count: integer | null): RedisCommand => redis`SET count {count ?? 0}`;
+   ╰╴                                                                                               ++++
+
+error[E0698]: a command has no form for a `Duration`: `ttl` is `Duration`
+   ╭▸ src/index.sk8:16:80
+   │
+16 │ export constant seconds = (ttl: Duration): RedisCommand => redis`SET page x EX {ttl}`;
+   │                                                                                ━━━━━ this is `Duration`
+   │
+   ╰ note: Redis reads a time as a number, and the word before it says the unit: `EX` takes seconds, `PX` milliseconds.
+help: send it in seconds, as `EX` asks (`skate check --write` can apply this)
+   ╭╴
+16 │ export constant seconds = (ttl: Duration): RedisCommand => redis`SET page x EX {ttl.toSeconds()}`;
+   ╰╴                                                                                   ++++++++++++
+
+error[E0698]: a command has no form for a `Duration`: `ttl` is `Duration`
+   ╭▸ src/index.sk8:18:85
+   │
+18 │ export constant milliseconds = (ttl: Duration): RedisCommand => redis`SET page x PX {ttl}`;
+   │                                                                                     ━━━━━ this is `Duration`
+   │
+   ╰ note: Redis reads a time as a number, and the word before it says the unit: `EX` takes seconds, `PX` milliseconds.
+help: send it in milliseconds, as `PX` asks (`skate check --write` can apply this)
+   ╭╴
+18 │ export constant milliseconds = (ttl: Duration): RedisCommand => redis`SET page x PX {ttl.toMilliseconds()}`;
+   ╰╴                                                                                        +++++++++++++++++
+
+error[E0698]: a command has no form for a `Duration`: `ttl` is `Duration`
+   ╭▸ src/index.sk8:20:75
+   │
+20 │ export constant unit = (ttl: Duration): RedisCommand => redis`EXPIRE page {ttl}`;
+   │                                                                           ━━━━━ this is `Duration`
+   │
+   ├ note: Redis reads a time as a number, and the word before it says the unit: `EX` takes seconds, `PX` milliseconds.
+   ╰ help: write it in the unit the command asks for: `{ttl.toSeconds()}` after `EX`, `{ttl.toMilliseconds()}` after `PX`
+
+error[E0698]: a command has no form for a `Timestamp`: `when` is `Timestamp`
+   ╭▸ src/index.sk8:22:79
+   │
+22 │ export constant at = (when: Timestamp): RedisCommand => redis`SET page x PXAT {when}`;
+   │                                                                               ━━━━━━ this is `Timestamp`
+   │
+   ╰ note: Redis reads an instant as a number since 1970, and the word before it says the unit: `EXAT` takes seconds, `PXAT` milliseconds.
+help: send it in milliseconds, as `PXAT` asks (`skate check --write` can apply this)
+   ╭╴
+22 │ export constant at = (when: Timestamp): RedisCommand => redis`SET page x PXAT {when.toMilliseconds()}`;
+   ╰╴                                                                                   +++++++++++++++++
+
+error[E0698]: a command has no form for a record: `profile` is `Profile`
+   ╭▸ src/index.sk8:24:81
+   │
+24 │ export constant record = (profile: Profile): RedisCommand => redis`HSET profile {profile}`;
+   │                                                                                 ━━━━━━━━━ this is `Profile`
+   │
+   ╰ note: A command's arguments are text, numbers and bytes, so a record is sent field by field, each after its name, as `HSET` takes them.
+help: send each field after its name
+   ╭╴
+24 - export constant record = (profile: Profile): RedisCommand => redis`HSET profile {profile}`;
+24 + export constant record = (profile: Profile): RedisCommand => redis`HSET profile name {profile.name} visits {profile.visits}`;
+   ╰╴
+
+error[E0698]: a command has no form for a `Map`: `counts` is `Map<string, integer>`
+   ╭▸ src/index.sk8:26:89
+   │
+26 │ export constant map = (counts: Map<string, integer>): RedisCommand => redis`HSET counts {counts}`;
+   │                                                                                         ━━━━━━━━ this is `Map<string, integer>`
+   │
+   ├ note: A command's arguments are text, numbers and bytes, so a map is sent entry by entry, each key before its value, as `HSET` takes them.
+   ╰ help: send each entry you mean as a key and its value, as `` redis`HSET counts {key} {value}` `` sends one, with `counts`'s key and value in those holes
+
+error[E0698]: a command has no form for `string[][]`
+   ╭▸ src/index.sk8:28:74
+   │
+28 │ export constant nested = (groups: string[][]): RedisCommand => redis`DEL {groups}`;
+   │                                                                          ━━━━━━━━ this is `string[][]`
+   │
+   ├ note: A hole in a command holds text, a number, `bytes`, a `Secret` of one of those, an array of them (one argument for each item), or a `RedisCommand` to splice in.
+   ╰ help: turn `groups` into one of those first, or send its parts in holes of their own

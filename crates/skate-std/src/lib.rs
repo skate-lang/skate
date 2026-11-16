@@ -26,6 +26,7 @@ mod number;
 mod postgres;
 mod process;
 pub use process::set_profile;
+mod redis;
 mod regex;
 mod route;
 pub use route::set_trusted_origins;
@@ -63,6 +64,7 @@ pub fn natives() -> NativeTable {
         .chain(log::NATIVES)
         .chain(number::NATIVES)
         .chain(process::NATIVES)
+        .chain(redis::NATIVES)
         .chain(regex::NATIVES)
         .chain(route::NATIVES)
         .chain(sql::NATIVES)

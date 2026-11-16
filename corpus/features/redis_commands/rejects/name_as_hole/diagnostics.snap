@@ -1,0 +1,39 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `redis` command's name, and `CLIENT`'s subcommand, must be written out, not given by a hole, and an empty command is refused"
+---
+error[E0697]: the command's name must be written out
+  ╭▸ src/index.sk8:7:77
+  │
+7 │ export constant chosen = (name: string, key: string): RedisCommand => redis`{name} {key}`;
+  │                                                                             ━━━━━━ a hole, not a name
+  │
+  ├ note: The name says what the command does, so it's checked here: a command that would change the connection for other requests is refused before it runs.
+  ╰ help: write the name, as in `` redis`GET {key}` ``; to choose between commands, write a template for each and choose between those
+
+error[E0697]: the command's name must be written out
+  ╭▸ src/index.sk8:9:64
+  │
+9 │ export constant joined = (name: string): RedisCommand => redis`H{name} profile`;
+  │                                                                ━━━━━━━ a hole, not a name
+  │
+  ├ note: The name says what the command does, so it's checked here: a command that would change the connection for other requests is refused before it runs.
+  ╰ help: write the name, as in `` redis`GET {key}` ``; to choose between commands, write a template for each and choose between those
+
+error[E0697]: `CLIENT`'s subcommand must be written out
+   ╭▸ src/index.sk8:11:70
+   │
+11 │ export constant client = (sub: string): RedisCommand => redis`CLIENT {sub} OFF`;
+   │                                                                      ━━━━━ a hole, not a name
+   │
+   ├ note: The name says what the command does, so it's checked here: a command that would change the connection for other requests is refused before it runs.
+   ╰ help: write the name, as in `` redis`GET {key}` ``; to choose between commands, write a template for each and choose between those
+
+error[E0697]: a command needs its name
+   ╭▸ src/index.sk8:13:45
+   │
+13 │ export constant empty = (): RedisCommand => redis`  `;
+   │                                             ━━━━━━━━━ an empty command
+   │
+   ├ note: A command starts with the name of what Redis is to do, as every page of Redis's documentation writes it.
+   ╰ help: write the command, such as `` redis`PING` ``

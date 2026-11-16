@@ -1,0 +1,28 @@
+// feature: a `redis` command that would change the connection (subscribing, a transaction, `WATCH`, `SELECT`, `AUTH`, `HELLO`, `RESET`, `QUIT`, `MONITOR`, `CLIENT REPLY`, `CLIENT TRACKING`, `CLIENT CACHING`) is refused, in any letter case, each saying what to write instead
+// describes: "Redis"
+// expect: error E0696
+
+import @skate.redis [redis, RedisCommand];
+
+export constant commands = (
+    channel: string,
+    key: string,
+): RedisCommand[] => [
+    redis`SUBSCRIBE {channel}`,
+    redis`psubscribe news.*`,
+    redis`MULTI`,
+    redis`EXEC`,
+    redis`DISCARD`,
+    redis`WATCH {key}`,
+    redis`SELECT 2`,
+    redis`AUTH app hunter2`,
+    redis`HELLO 3`,
+    redis`RESET`,
+    redis`QUIT`,
+    redis`MONITOR`,
+    redis`CLIENT REPLY OFF`,
+    redis`client tracking on`,
+    redis`CLIENT CACHING yes`,
+    // Other `CLIENT` subcommands leave the connection as it was.
+    redis`CLIENT ID`,
+];

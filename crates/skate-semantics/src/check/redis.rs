@@ -1,0 +1,893 @@
+//! Redis commands: `` redis`SET page:{path} {body} EX 300` ``.
+//!
+//! A command is split into words here, at whitespace: Redis's own
+//! words, the first the command's name. A hole on its own is one
+//! argument whatever it holds (an array one per item, a `RedisCommand`
+//! spliced in); a hole inside a word joins its text, so it takes text or
+//! a whole number. Quotes make one argument of literal text with spaces,
+//! and hold no hole. The name must be written out, so a command that
+//! would change the connection is refused here, with what to write
+//! instead.
+//!
+//! The command is built when the expression runs, by `@skate.redis`'s
+//! natives: `words` for the words written in the template (holes joined
+//! into them already), `argument` for a hole's value, given its type so
+//! a number is written by its own width, and `command` to put the parts
+//! together.
+
+use super::templates::{Source, hole_value, place, sources};
+use super::*;
+use crate::types::Lit;
+use skate_diagnostics::{Applicability, Diagnostic, Edit};
+
+/// One piece of a word: text as written, or a hole.
+enum Bit {
+    Text(String),
+    Hole(SyntaxNode),
+}
+
+/// A word of a command, and where it is in the source.
+struct Word {
+    bits: Vec<Bit>,
+    /// The quote it's written in, for a quoted word.
+    quote: Option<char>,
+    /// Whether its closing quote has been read.
+    closed: bool,
+    /// A hole read inside its quotes.
+    hole_inside: bool,
+    /// Where something follows its closing quote, with no space.
+    after_quote: Option<Range<usize>>,
+    /// Where a quote is inside it, not starting it.
+    quote_inside: Option<Range<usize>>,
+    start: usize,
+    end: usize,
+}
+
+impl Word {
+    fn new(start: usize, quote: Option<char>) -> Word {
+        Word {
+            bits: Vec::new(),
+            quote,
+            closed: false,
+            hole_inside: false,
+            after_quote: None,
+            quote_inside: None,
+            start,
+            end: start,
+        }
+    }
+
+    fn push_text(&mut self, c: char) {
+        match self.bits.last_mut() {
+            Some(Bit::Text(text)) => text.push(c),
+            _ => self.bits.push(Bit::Text(c.to_string())),
+        }
+    }
+
+    /// The word's text, when no hole is in it.
+    fn literal(&self) -> Option<String> {
+        match self.bits.as_slice() {
+            [] => Some(String::new()),
+            [Bit::Text(text)] => Some(text.clone()),
+            _ => None,
+        }
+    }
+
+    /// The hole that is the whole word, if it is one.
+    fn lone_hole(&self) -> Option<&SyntaxNode> {
+        match (self.quote, self.bits.as_slice()) {
+            (None, [Bit::Hole(hole)]) => Some(hole),
+            _ => None,
+        }
+    }
+}
+
+/// What a hole's type is to a command.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Held {
+    Text,
+    Whole,
+    /// `float` or `decimal`.
+    Fraction,
+    Bytes,
+    Secret,
+    /// An array of values a command can send.
+    Array,
+    Command,
+    Refused(Refusal),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Refusal {
+    Boolean,
+    Null,
+    Duration,
+    Timestamp,
+    Record,
+    Map,
+    Other,
+}
+
+/// Commands `call` can't send, because each changes what the connection
+/// is, and the connection goes back to a pool other requests share: the
+/// name, and what to say about it.
+fn connection_command(name: &str) -> Option<(&'static str, &'static str)> {
+    Some(match name {
+        "SUBSCRIBE" | "PSUBSCRIBE" | "SSUBSCRIBE" | "UNSUBSCRIBE" | "PUNSUBSCRIBE"
+        | "SUNSUBSCRIBE" => (
+            "it turns the connection into one that only receives messages",
+            "subscribing isn't built yet; publishing is a command like any other: `PUBLISH {channel} {message}`",
+        ),
+        "MONITOR" => (
+            "it turns the connection into one that only receives the server's log of commands",
+            "watch the server's commands from `redis-cli MONITOR` instead",
+        ),
+        "SYNC" | "PSYNC" => (
+            "it turns the connection into a replica's, receiving the server's data",
+            "replication is set up on the servers, not sent from a program",
+        ),
+        "MULTI" | "EXEC" | "DISCARD" => (
+            "a transaction spans several commands, and a connection that's left inside one would run the next request's commands in it",
+            "send each command on its own for now, or run them as one script with `EVAL`; a transaction sent in one piece, `pipeline(…, atomic = true)`, isn't built yet",
+        ),
+        "WATCH" => (
+            "it marks keys on the connection until a transaction ends, and the connection goes on to other requests",
+            "watching keys isn't built yet; a script run with `EVAL` reads and writes as one step",
+        ),
+        "SELECT" => (
+            "it changes the database for every later command on the connection, other requests' included",
+            "put the database number in the URL: `Redis.configure('redis://cache.internal/2')`",
+        ),
+        "AUTH" | "HELLO" => (
+            "the password and the protocol are set when the connection opens, from what `Redis.configure` was given",
+            "give the password to `Redis.configure`: `Redis.configure(url, password = settings.redisPassword)`",
+        ),
+        "RESET" | "QUIT" => (
+            "the connection belongs to the request, and goes back when the request ends",
+            "leave it out: nothing needs to end the connection",
+        ),
+        _ => return None,
+    })
+}
+
+/// `CLIENT`'s subcommands that `call` can't send.
+fn client_subcommand(name: &str) -> Option<(&'static str, &'static str)> {
+    Some(match name {
+        "REPLY" => (
+            "the server would stop replying, or skip replies, and every later reply would be read as the answer to another command",
+            "leave it out: every command's reply is read",
+        ),
+        "TRACKING" | "CACHING" => (
+            "it turns on client-side caching, which sends messages the connection doesn't expect",
+            "client-side caching isn't built yet; leave it out",
+        ),
+        _ => return None,
+    })
+}
+
+impl Checker<'_> {
+    /// Whether a template's label is `@skate.redis`'s `redis`.
+    pub(super) fn is_redis_label(&self, label: &SyntaxNode) -> bool {
+        let file = self.file();
+        match self.analysis.resolution(file, name_range(label).start) {
+            Some(Resolution::Def(def)) => {
+                let def = self.analysis.def(*def);
+                def.name == "redis" && self.program.info(def.file).module == "@skate.redis"
+            }
+            _ => false,
+        }
+    }
+
+    /// The declaration of `@skate.redis`'s `RedisCommand`.
+    fn redis_command_decl(&self) -> Option<crate::types::TypeDeclId> {
+        self.sig
+            .types
+            .decls()
+            .find(|(_, d)| {
+                d.name == "RedisCommand" && self.program.info(d.file).module == "@skate.redis"
+            })
+            .map(|(id, _)| id)
+    }
+
+    /// One of `@skate.redis`'s own functions, by name.
+    fn redis_function(&self, name: &str) -> Option<crate::ir::FunctionId> {
+        let (def, _) = self.analysis.defs_named(name).find(|(_, d)| {
+            self.program.info(d.file).module == "@skate.redis"
+                && matches!(d.kind, DefKind::Function | DefKind::SelfFunction { .. })
+        })?;
+        self.functions.get(&def).copied()
+    }
+
+    /// What a value of type `ty` is to a command.
+    fn held(&mut self, ty: TypeId) -> Held {
+        let string = self.sig.types.string;
+        if self.sig.types.fits(ty, string) {
+            return Held::Text;
+        }
+        let members = self.sig.types.members(ty);
+        let null = self.sig.types.null;
+        if members.len() > 1 {
+            if members.contains(&null) {
+                return Held::Refused(Refusal::Null);
+            }
+            let whole = members.iter().all(|&m| {
+                matches!(
+                    self.sig.types.kind(m),
+                    TypeKind::Int(_) | TypeKind::Literal(Lit::Int { .. })
+                )
+            });
+            if whole {
+                return Held::Whole;
+            }
+            let boolean = members.iter().all(|&m| {
+                matches!(
+                    self.sig.types.kind(m),
+                    TypeKind::Bool | TypeKind::Literal(Lit::Bool(_))
+                )
+            });
+            return Held::Refused(if boolean {
+                Refusal::Boolean
+            } else {
+                Refusal::Other
+            });
+        }
+        let types = &self.sig.types;
+        match types.kind(ty).clone() {
+            TypeKind::Int(_) | TypeKind::Literal(Lit::Int { .. }) => Held::Whole,
+            TypeKind::Float(_) | TypeKind::Decimal => Held::Fraction,
+            TypeKind::Bytes => Held::Bytes,
+            TypeKind::Bool | TypeKind::Literal(Lit::Bool(_)) => Held::Refused(Refusal::Boolean),
+            TypeKind::Null => Held::Refused(Refusal::Null),
+            TypeKind::Record(_) => Held::Refused(Refusal::Record),
+            TypeKind::Map(..) => Held::Refused(Refusal::Map),
+            TypeKind::Named(decl, args) => {
+                if Some(decl) == types.secret_decl {
+                    let inner = args.first().copied().unwrap_or(types.error);
+                    return match self.held(inner) {
+                        Held::Text | Held::Whole | Held::Fraction | Held::Bytes => Held::Secret,
+                        _ => Held::Refused(Refusal::Other),
+                    };
+                }
+                if Some(decl) == types.duration_decl {
+                    return Held::Refused(Refusal::Duration);
+                }
+                if Some(decl) == types.timestamp_decl {
+                    return Held::Refused(Refusal::Timestamp);
+                }
+                if Some(decl) == self.redis_command_decl() {
+                    return Held::Command;
+                }
+                if self.sig.types.fields(ty).is_some() {
+                    return Held::Refused(Refusal::Record);
+                }
+                Held::Refused(Refusal::Other)
+            }
+            TypeKind::Array(item) => match self.held(item) {
+                Held::Text | Held::Whole | Held::Fraction | Held::Bytes | Held::Secret => {
+                    Held::Array
+                }
+                _ => Held::Refused(Refusal::Other),
+            },
+            _ => Held::Refused(Refusal::Other),
+        }
+    }
+
+    pub(super) fn redis_template(&mut self, node: &SyntaxNode) -> Expr {
+        let file = self.file();
+        let sources = sources(node);
+        let base = usize::from(node.text_range().start());
+        let written = node.text().to_string();
+        let source_of =
+            |range: Range<usize>| written[range.start - base..range.end - base].to_string();
+        let mut words: Vec<Word> = Vec::new();
+        let mut current: Option<Word> = None;
+        let mut failed = false;
+        let mut problems: Vec<Diagnostic> = Vec::new();
+        let finish = |word: Word, words: &mut Vec<Word>, problems: &mut Vec<Diagnostic>| -> bool {
+            if word.quote.is_some() && !word.closed {
+                let quote = word.quote.unwrap_or('"');
+                problems.push(
+                    Diagnostic::error("E0695", format!("this `{quote}` is never closed"))
+                        .primary(span(file, word.start..word.start + 1), "opens an argument")
+                        .note("Quotes make one argument of the text between them, so each one that opens a word closes it.")
+                        .suggest(
+                            "close it where the argument ends: here, at the end of the command",
+                            [Edit::insert(span(file, word.end..word.end), quote.to_string())],
+                            Applicability::NeedsReview,
+                        ),
+                );
+                return false;
+            }
+            if word.hole_inside {
+                problems.push(hole_in_quotes(file, &word, &source_of));
+                return false;
+            }
+            if let Some(at) = word.after_quote.clone() {
+                problems.push(after_quote(file, at));
+                return false;
+            }
+            if let Some(at) = word.quote_inside.clone() {
+                problems.push(quote_in_word(file, &word, at, &source_of));
+                return false;
+            }
+            words.push(word);
+            true
+        };
+        for (index, source) in sources.iter().enumerate() {
+            match source {
+                Source::Text { text, .. } => {
+                    for (offset, c) in text.char_indices() {
+                        let at = place(&sources, index, &(offset..offset + c.len_utf8()));
+                        let quoting = current
+                            .as_ref()
+                            .is_some_and(|word| word.quote.is_some() && !word.closed);
+                        if quoting {
+                            let word = current.as_mut().expect("a quoted word");
+                            word.end = at.end;
+                            if Some(c) == word.quote {
+                                word.closed = true;
+                            } else {
+                                word.push_text(c);
+                            }
+                            continue;
+                        }
+                        if c.is_whitespace() {
+                            if let Some(word) = current.take() {
+                                failed |= !finish(word, &mut words, &mut problems);
+                            }
+                            continue;
+                        }
+                        let quote = c == '"' || c == '\'';
+                        let Some(word) = current.as_mut() else {
+                            let mut word = Word::new(at.start, quote.then_some(c));
+                            if !quote {
+                                word.push_text(c);
+                            }
+                            word.end = at.end;
+                            current = Some(word);
+                            continue;
+                        };
+                        if word.closed {
+                            word.after_quote.get_or_insert(at.clone());
+                        } else if quote {
+                            word.quote_inside.get_or_insert(at.clone());
+                        }
+                        word.push_text(c);
+                        word.end = at.end;
+                    }
+                }
+                Source::Hole(child) => {
+                    let at = trimmed_range(child);
+                    let Some(word) = current.as_mut() else {
+                        let mut word = Word::new(at.start, None);
+                        word.bits.push(Bit::Hole(child.clone()));
+                        word.end = at.end;
+                        current = Some(word);
+                        continue;
+                    };
+                    if word.quote.is_some() && !word.closed {
+                        word.hole_inside = true;
+                    } else if word.closed {
+                        word.after_quote.get_or_insert(at.clone());
+                        word.end = at.end;
+                    } else {
+                        word.end = at.end;
+                    }
+                    word.bits.push(Bit::Hole(child.clone()));
+                }
+                Source::Placeholder(child, name) => {
+                    problems.push(
+                        Diagnostic::error(
+                            "E0699",
+                            format!("a command has no placeholders: `{{${name}}}` can't be filled in"),
+                        )
+                        .primary(span(file, trimmed_range(child)), "a placeholder")
+                        .note("A `redis` template is finished when it's written: its holes are filled as it runs, and nothing is filled in later.")
+                        .suggest(
+                            format!("put the value in a hole, `{{{name}}}`"),
+                            [Edit::replace(span(file, trimmed_range(child)), format!("{{{name}}}"))],
+                            Applicability::NeedsReview,
+                        ),
+                    );
+                    failed = true;
+                }
+            }
+        }
+        if let Some(word) = current.take() {
+            failed |= !finish(word, &mut words, &mut problems);
+        }
+        // Every hole is checked, whatever else is wrong, for what's wrong
+        // inside it.
+        let mut values: Vec<(SyntaxNode, Expr)> = Vec::new();
+        for word in &words {
+            for bit in &word.bits {
+                if let Bit::Hole(hole) = bit {
+                    match hole_value(hole) {
+                        Some(value_node) => {
+                            let value = self.infer(&value_node);
+                            values.push((hole.clone(), value));
+                        }
+                        None => failed = true,
+                    }
+                }
+            }
+        }
+        self.analysis.diagnostics.extend(problems);
+        if failed {
+            return self.error_expr(node);
+        }
+        let value_of = |hole: &SyntaxNode| -> Expr {
+            values
+                .iter()
+                .find(|(h, _)| h == hole)
+                .map(|(_, v)| v.clone())
+                .expect("every hole was checked")
+        };
+        // The name, written out.
+        let Some(first) = words.first() else {
+            self.analysis.diagnostics.push(
+                Diagnostic::error("E0697", "a command needs its name")
+                    .primary(span(file, trimmed_range(node)), "an empty command")
+                    .note("A command starts with the name of what Redis is to do, as every page of Redis's documentation writes it.")
+                    .help("write the command, such as `` redis`PING` ``"),
+            );
+            return self.error_expr(node);
+        };
+        let Some(name) = first.literal() else {
+            self.analysis.diagnostics.push(name_not_written(
+                file,
+                first.start..first.end,
+                "the command's name",
+            ));
+            return self.error_expr(node);
+        };
+        let upper = name.to_ascii_uppercase();
+        if let Some((why, what)) = connection_command(&upper) {
+            self.analysis.diagnostics.push(connection_changed(
+                file,
+                first.start..first.end,
+                &name,
+                why,
+                what,
+            ));
+            return self.error_expr(node);
+        }
+        if upper == "CLIENT"
+            && let Some(second) = words.get(1)
+        {
+            let Some(sub) = second.literal() else {
+                self.analysis.diagnostics.push(name_not_written(
+                    file,
+                    second.start..second.end,
+                    "`CLIENT`'s subcommand",
+                ));
+                return self.error_expr(node);
+            };
+            if let Some((why, what)) = client_subcommand(&sub.to_ascii_uppercase()) {
+                self.analysis.diagnostics.push(connection_changed(
+                    file,
+                    first.start..second.end,
+                    &format!("{name} {sub}"),
+                    why,
+                    what,
+                ));
+                return self.error_expr(node);
+            }
+        }
+        // Each hole's type, for its place.
+        let mut ok = true;
+        for (index, word) in words.iter().enumerate() {
+            let before = index
+                .checked_sub(1)
+                .and_then(|i| words[i].literal())
+                .map(|w| w.to_ascii_uppercase());
+            if let Some(hole) = word.lone_hole() {
+                let value = value_of(hole);
+                if self.sig.types.involves_error(value.ty) {
+                    ok = false;
+                    continue;
+                }
+                if let Held::Refused(refusal) = self.held(value.ty) {
+                    let diagnostic = self.refused_hole(hole, &value, refusal, before.as_deref());
+                    self.analysis.diagnostics.push(diagnostic);
+                    ok = false;
+                }
+                continue;
+            }
+            for bit in &word.bits {
+                let Bit::Hole(hole) = bit else { continue };
+                let value = value_of(hole);
+                if self.sig.types.involves_error(value.ty) {
+                    ok = false;
+                    continue;
+                }
+                let held = self.held(value.ty);
+                if !matches!(held, Held::Text | Held::Whole) {
+                    let diagnostic = self.refused_in_word(hole, &value, held);
+                    self.analysis.diagnostics.push(diagnostic);
+                    ok = false;
+                }
+            }
+        }
+        if !ok {
+            return self.error_expr(node);
+        }
+        let (Some(decl), Some(words_fn), Some(argument), Some(command)) = (
+            self.redis_command_decl(),
+            self.redis_function("words"),
+            self.redis_function("argument"),
+            self.redis_function("command"),
+        ) else {
+            return self.error_expr(node);
+        };
+        let ty = self.sig.types.intern(TypeKind::Named(decl, Vec::new()));
+        let string = self.sig.types.string;
+        let span = self.span(file, trimmed_range(node));
+        let mut parts: Vec<Expr> = Vec::new();
+        // Words written in the template, gathered until a hole stands on
+        // its own: their values and how they show.
+        let mut run: Vec<Expr> = Vec::new();
+        let mut shown: Vec<String> = Vec::new();
+        let flush = |run: &mut Vec<Expr>,
+                     shown: &mut Vec<String>,
+                     parts: &mut Vec<Expr>,
+                     this: &mut Self| {
+            if run.is_empty() {
+                return;
+            }
+            let texts = std::mem::take(run);
+            let array = this.sig.types.intern(TypeKind::Array(string));
+            parts.push(Expr {
+                kind: ExprKind::Call {
+                    callee: words_fn,
+                    args: vec![
+                        Expr {
+                            kind: ExprKind::MakeArray(texts),
+                            ty: array,
+                            span,
+                        },
+                        this.string_const(std::mem::take(shown).join(" "), span),
+                    ],
+                },
+                ty,
+                span,
+            });
+        };
+        for word in &words {
+            if let Some(hole) = word.lone_hole() {
+                flush(&mut run, &mut shown, &mut parts, self);
+                let value = value_of(hole);
+                if self.held(value.ty) == Held::Command {
+                    parts.push(value);
+                    continue;
+                }
+                let value_ty = value.ty;
+                parts.push(Expr {
+                    kind: ExprKind::Call {
+                        callee: argument,
+                        args: vec![
+                            value,
+                            Expr {
+                                kind: ExprKind::TypeArg(value_ty),
+                                ty: value_ty,
+                                span,
+                            },
+                        ],
+                    },
+                    ty,
+                    span,
+                });
+                continue;
+            }
+            let mut text: Option<Expr> = None;
+            let mut show = String::new();
+            if let Some(quote) = word.quote {
+                show.push(quote);
+            }
+            for bit in &word.bits {
+                let piece = match bit {
+                    Bit::Text(t) => {
+                        show.push_str(t);
+                        self.string_const(t.clone(), span)
+                    }
+                    Bit::Hole(hole) => {
+                        show.push('?');
+                        let value = value_of(hole);
+                        if self.held(value.ty) == Held::Whole {
+                            Expr {
+                                kind: ExprKind::PrimOp(PrimOp::ToText, vec![value]),
+                                ty: string,
+                                span,
+                            }
+                        } else {
+                            value
+                        }
+                    }
+                };
+                text = Some(match text {
+                    None => piece,
+                    Some(left) => Expr {
+                        kind: ExprKind::PrimOp(PrimOp::Add, vec![left, piece]),
+                        ty: string,
+                        span,
+                    },
+                });
+            }
+            if let Some(quote) = word.quote {
+                show.push(quote);
+            }
+            run.push(text.unwrap_or_else(|| self.string_const(String::new(), span)));
+            shown.push(show);
+        }
+        flush(&mut run, &mut shown, &mut parts, self);
+        let built = if parts.len() == 1 {
+            parts.pop().expect("one part").kind
+        } else {
+            let array = self.sig.types.intern(TypeKind::Array(ty));
+            ExprKind::Call {
+                callee: command,
+                args: vec![Expr {
+                    kind: ExprKind::MakeArray(parts),
+                    ty: array,
+                    span,
+                }],
+            }
+        };
+        self.make(node, built, ty)
+    }
+
+    /// E0698: a hole on its own holding a type Redis has no form for.
+    fn refused_hole(
+        &mut self,
+        hole: &SyntaxNode,
+        value: &Expr,
+        refusal: Refusal,
+        before: Option<&str>,
+    ) -> Diagnostic {
+        let file = self.file();
+        let at = trimmed_range(hole);
+        let written =
+            hole_value(hole).map_or_else(String::new, |v| v.text().to_string().trim().to_string());
+        let shown = self.sig.types.display(value.ty);
+        let headline =
+            |what: &str| format!("a command has no form for {what}: `{written}` is `{shown}`");
+        let label = format!("this is `{shown}`");
+        match refusal {
+            Refusal::Boolean => Diagnostic::error("E0698", headline("a `boolean`"))
+                .primary(span(file, at.clone()), label)
+                .note("A command's arguments are text, numbers and bytes. Redis says yes or no with `1` and `0`, or with a word such as `NX`, and which one a command wants is on its page in Redis's documentation.")
+                .suggest(
+                    "send `1` or `0`",
+                    [Edit::replace(span(file, at), format!("{{({written}) ? 1 : 0}}"))],
+                    Applicability::NeedsReview,
+                ),
+            Refusal::Null => {
+                let null = self.sig.types.null;
+                let rest: Vec<TypeId> = self
+                    .sig
+                    .types
+                    .members(value.ty)
+                    .into_iter()
+                    .filter(|&m| m != null)
+                    .collect();
+                let rest = self.sig.types.union(rest);
+                let diagnostic = Diagnostic::error("E0698", headline("`null`"))
+                    .primary(span(file, at.clone()), label)
+                    .note("Every argument is sent, and Redis has no form for a missing one: a command that might not need this argument is written without it when there's nothing to send.");
+                let instead = match self.held(rest) {
+                    Held::Text => Some("''"),
+                    Held::Whole => Some("0"),
+                    _ => None,
+                };
+                match instead {
+                    Some(instead) => diagnostic.suggest(
+                        format!("send `{instead}` when it's `null`, or write the command without it then"),
+                        [Edit::replace(span(file, at), format!("{{{written} ?? {instead}}}"))],
+                        Applicability::NeedsReview,
+                    ),
+                    None => diagnostic.help("write the command without this argument when it's `null`, and with it otherwise"),
+                }
+            }
+            Refusal::Duration | Refusal::Timestamp => {
+                let duration = refusal == Refusal::Duration;
+                let (unit, method) = match (duration, before) {
+                    (true, Some("EX")) | (false, Some("EXAT")) => (Some("seconds"), "toSeconds"),
+                    (true, Some("PX")) | (false, Some("PXAT")) => (Some("milliseconds"), "toMilliseconds"),
+                    _ => (None, "toSeconds"),
+                };
+                let what = if duration { "a `Duration`" } else { "a `Timestamp`" };
+                let diagnostic = Diagnostic::error("E0698", headline(what))
+                    .primary(span(file, at.clone()), label)
+                    .note(if duration {
+                        "Redis reads a time as a number, and the word before it says the unit: `EX` takes seconds, `PX` milliseconds."
+                    } else {
+                        "Redis reads an instant as a number since 1970, and the word before it says the unit: `EXAT` takes seconds, `PXAT` milliseconds."
+                    });
+                match unit {
+                    Some(unit) => diagnostic.suggest(
+                        format!("send it in {unit}, as `{}` asks", before.unwrap_or_default()),
+                        [Edit::replace(span(file, at), format!("{{{written}.{method}()}}"))],
+                        Applicability::Mechanical,
+                    ),
+                    None => diagnostic.help(if duration {
+                        format!("write it in the unit the command asks for: `{{{written}.toSeconds()}}` after `EX`, `{{{written}.toMilliseconds()}}` after `PX`")
+                    } else {
+                        format!("write it in the unit the command asks for: `{{{written}.toSeconds()}}` after `EXAT`, `{{{written}.toMilliseconds()}}` after `PXAT`")
+                    }),
+                }
+            }
+            Refusal::Record => {
+                let diagnostic = Diagnostic::error("E0698", headline("a record"))
+                    .primary(span(file, at.clone()), label)
+                    .note("A command's arguments are text, numbers and bytes, so a record is sent field by field, each after its name, as `HSET` takes them.");
+                let fields = self.sig.types.fields(value.ty).unwrap_or_default();
+                let simple = !fields.is_empty()
+                    && written.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.')
+                    && fields.iter().all(|f| matches!(self.held(f.ty), Held::Text | Held::Whole | Held::Fraction | Held::Bytes));
+                if simple {
+                    let each: Vec<String> = fields
+                        .iter()
+                        .map(|f| format!("{} {{{written}.{}}}", f.name, f.name))
+                        .collect();
+                    diagnostic.suggest(
+                        "send each field after its name",
+                        [Edit::replace(span(file, at), each.join(" "))],
+                        Applicability::NeedsReview,
+                    )
+                } else {
+                    diagnostic.help(format!("send each field after its name: `name {{{written}.name}}`"))
+                }
+            }
+            Refusal::Map => Diagnostic::error("E0698", headline("a `Map`"))
+                .primary(span(file, at), label)
+                .note("A command's arguments are text, numbers and bytes, so a map is sent entry by entry, each key before its value, as `HSET` takes them.")
+                .help(format!("send each entry you mean as a key and its value, as `` redis`HSET counts {{key}} {{value}}` `` sends one, with `{written}`'s key and value in those holes")),
+            Refusal::Other => Diagnostic::error("E0698", format!("a command has no form for `{shown}`"))
+                .primary(span(file, at), label)
+                .note("A hole in a command holds text, a number, `bytes`, a `Secret` of one of those, an array of them (one argument for each item), or a `RedisCommand` to splice in.")
+                .help(format!("turn `{written}` into one of those first, or send its parts in holes of their own")),
+        }
+    }
+
+    /// E0698: a hole joined into a word holding something other than
+    /// text or a whole number.
+    fn refused_in_word(&mut self, hole: &SyntaxNode, value: &Expr, held: Held) -> Diagnostic {
+        let file = self.file();
+        let at = trimmed_range(hole);
+        let written =
+            hole_value(hole).map_or_else(String::new, |v| v.text().to_string().trim().to_string());
+        let shown = self.sig.types.display(value.ty);
+        let diagnostic = Diagnostic::error(
+            "E0698",
+            format!("a hole inside a word joins text or a whole number, not `{shown}`"),
+        )
+        .primary(span(file, at.clone()), format!("this is `{shown}`, inside a word"))
+        .note("A hole inside a word, as in `page:{id}`, becomes part of that word's text. On its own, with a space before and after it, a hole is a whole argument.");
+        match held {
+            Held::Fraction => diagnostic.suggest(
+                "write it as text, in a text template",
+                [Edit::replace(span(file, at), format!("{{`{{{written}}}`}}"))],
+                Applicability::NeedsReview,
+            ),
+            Held::Secret => diagnostic.help(format!(
+                "send it as an argument of its own, `{{{written}}}`, with a space before it: a `Secret` is never joined into text"
+            )),
+            Held::Bytes | Held::Array | Held::Command => diagnostic.help(format!(
+                "send it as an argument of its own, `{{{written}}}`, with a space before it"
+            )),
+            _ => diagnostic.help(format!(
+                "join text or a whole number made from `{written}`, or send it as an argument of its own"
+            )),
+        }
+    }
+}
+
+/// E0695: a hole inside quotes, with the fix that takes them away.
+fn hole_in_quotes(
+    file: FileId,
+    word: &Word,
+    source_of: &dyn Fn(Range<usize>) -> String,
+) -> Diagnostic {
+    let quote = word.quote.unwrap_or('"');
+    let inner = source_of(word.start + 1..word.end - 1);
+    let whole = source_of(word.start..word.end);
+    let diagnostic = Diagnostic::error(
+        "E0695",
+        format!("`{whole}` puts a hole inside quotes"),
+    )
+    .primary(span(file, word.start..word.end), "a hole in quotes")
+    .note(format!("A hole is already one argument, whatever it holds, so it needs no quotes; `{quote}…{quote}` is for literal text with spaces."));
+    let lone = matches!(word.bits.as_slice(), [Bit::Hole(_)]);
+    if lone {
+        diagnostic.suggest(
+            format!("remove the quotes: `{inner}`"),
+            [Edit::replace(span(file, word.start..word.end), inner)],
+            Applicability::Mechanical,
+        )
+    } else if !inner.contains('`') {
+        diagnostic.suggest(
+            "make the text one argument with a text template",
+            [Edit::replace(
+                span(file, word.start..word.end),
+                format!("{{`{inner}`}}"),
+            )],
+            Applicability::Mechanical,
+        )
+    } else {
+        diagnostic.help("make the text one argument with a text template in a hole: ``{`…`}``")
+    }
+}
+
+/// E0695: text straight after a closing quote.
+fn after_quote(file: FileId, at: Range<usize>) -> Diagnostic {
+    Diagnostic::error("E0695", "a quoted argument ends at its closing quote")
+        .primary(span(file, at.clone()), "straight after the quote")
+        .note("Quotes make one whole argument, so the closing quote ends it, and the next argument starts after a space.")
+        .suggest(
+            "put a space before it for another argument, or move it inside the quotes",
+            [Edit::insert(span(file, at.start..at.start), " ")],
+            Applicability::NeedsReview,
+        )
+}
+
+/// E0695: a quote inside a word, with the fix that makes the whole word
+/// one argument.
+fn quote_in_word(
+    file: FileId,
+    word: &Word,
+    at: Range<usize>,
+    source_of: &dyn Fn(Range<usize>) -> String,
+) -> Diagnostic {
+    let diagnostic = Diagnostic::error("E0695", "a quote inside a word")
+        .primary(span(file, at), "not at the start of an argument")
+        .note("A quote starts a whole argument of literal text, so it can only open a word; inside one it's part of the word's text.");
+    let whole = source_of(word.start..word.end);
+    let holes = word.bits.iter().any(|b| matches!(b, Bit::Hole(_)));
+    let other = if whole.contains('"') { '\'' } else { '"' };
+    let edit = |text: String| [Edit::replace(span(file, word.start..word.end), text)];
+    if !holes && !(whole.contains('"') && whole.contains('\'')) {
+        diagnostic.suggest(
+            format!("quote the whole argument with `{other}`"),
+            edit(format!("{other}{whole}{other}")),
+            Applicability::Mechanical,
+        )
+    } else if !whole.contains('`') {
+        diagnostic.suggest(
+            "make the word one argument with a text template",
+            edit(format!("{{`{whole}`}}")),
+            Applicability::Mechanical,
+        )
+    } else {
+        diagnostic.help("make the word one argument with a text template in a hole: ``{`…`}``")
+    }
+}
+
+/// E0697: a command's name, or `CLIENT`'s subcommand, given by a hole.
+fn name_not_written(file: FileId, at: Range<usize>, what: &str) -> Diagnostic {
+    Diagnostic::error("E0697", format!("{what} must be written out"))
+        .primary(span(file, at), "a hole, not a name")
+        .note("The name says what the command does, so it's checked here: a command that would change the connection for other requests is refused before it runs.")
+        .help("write the name, as in `` redis`GET {key}` ``; to choose between commands, write a template for each and choose between those")
+}
+
+/// E0696: a command that changes the connection.
+fn connection_changed(
+    file: FileId,
+    at: Range<usize>,
+    name: &str,
+    why: &str,
+    what: &str,
+) -> Diagnostic {
+    Diagnostic::error("E0696", format!("`{name}` can't be sent as a command: {why}"))
+        .primary(span(file, at), "changes the connection")
+        .note("A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.")
+        .help(what.to_string())
+}
+
+fn span(file: FileId, range: Range<usize>) -> skate_diagnostics::Span {
+    skate_diagnostics::Span {
+        file,
+        start: range.start,
+        end: range.end,
+    }
+}

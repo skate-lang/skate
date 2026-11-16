@@ -1,0 +1,138 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `redis` command that would change the connection (subscribing, a transaction, `WATCH`, `SELECT`, `AUTH`, `HELLO`, `RESET`, `QUIT`, `MONITOR`, `CLIENT REPLY`, `CLIENT TRACKING`, `CLIENT CACHING`) is refused, in any letter case, each saying what to write instead"
+---
+error[E0696]: `SUBSCRIBE` can't be sent as a command: it turns the connection into one that only receives messages
+   ╭▸ src/index.sk8:11:11
+   │
+11 │     redis`SUBSCRIBE {channel}`,
+   │           ━━━━━━━━━ changes the connection
+   │
+   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
+   ╰ help: subscribing isn't built yet; publishing is a command like any other: `PUBLISH {channel} {message}`
+
+error[E0696]: `psubscribe` can't be sent as a command: it turns the connection into one that only receives messages
+   ╭▸ src/index.sk8:12:11
+   │
+12 │     redis`psubscribe news.*`,
+   │           ━━━━━━━━━━ changes the connection
+   │
+   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
+   ╰ help: subscribing isn't built yet; publishing is a command like any other: `PUBLISH {channel} {message}`
+
+error[E0696]: `MULTI` can't be sent as a command: a transaction spans several commands, and a connection that's left inside one would run the next request's commands in it
+   ╭▸ src/index.sk8:13:11
+   │
+13 │     redis`MULTI`,
+   │           ━━━━━ changes the connection
+   │
+   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
+   ╰ help: send each command on its own for now, or run them as one script with `EVAL`; a transaction sent in one piece, `pipeline(…, atomic = true)`, isn't built yet
+
+error[E0696]: `EXEC` can't be sent as a command: a transaction spans several commands, and a connection that's left inside one would run the next request's commands in it
+   ╭▸ src/index.sk8:14:11
+   │
+14 │     redis`EXEC`,
+   │           ━━━━ changes the connection
+   │
+   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
+   ╰ help: send each command on its own for now, or run them as one script with `EVAL`; a transaction sent in one piece, `pipeline(…, atomic = true)`, isn't built yet
+
+error[E0696]: `DISCARD` can't be sent as a command: a transaction spans several commands, and a connection that's left inside one would run the next request's commands in it
+   ╭▸ src/index.sk8:15:11
+   │
+15 │     redis`DISCARD`,
+   │           ━━━━━━━ changes the connection
+   │
+   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
+   ╰ help: send each command on its own for now, or run them as one script with `EVAL`; a transaction sent in one piece, `pipeline(…, atomic = true)`, isn't built yet
+
+error[E0696]: `WATCH` can't be sent as a command: it marks keys on the connection until a transaction ends, and the connection goes on to other requests
+   ╭▸ src/index.sk8:16:11
+   │
+16 │     redis`WATCH {key}`,
+   │           ━━━━━ changes the connection
+   │
+   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
+   ╰ help: watching keys isn't built yet; a script run with `EVAL` reads and writes as one step
+
+error[E0696]: `SELECT` can't be sent as a command: it changes the database for every later command on the connection, other requests' included
+   ╭▸ src/index.sk8:17:11
+   │
+17 │     redis`SELECT 2`,
+   │           ━━━━━━ changes the connection
+   │
+   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
+   ╰ help: put the database number in the URL: `Redis.configure('redis://cache.internal/2')`
+
+error[E0696]: `AUTH` can't be sent as a command: the password and the protocol are set when the connection opens, from what `Redis.configure` was given
+   ╭▸ src/index.sk8:18:11
+   │
+18 │     redis`AUTH app hunter2`,
+   │           ━━━━ changes the connection
+   │
+   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
+   ╰ help: give the password to `Redis.configure`: `Redis.configure(url, password = settings.redisPassword)`
+
+error[E0696]: `HELLO` can't be sent as a command: the password and the protocol are set when the connection opens, from what `Redis.configure` was given
+   ╭▸ src/index.sk8:19:11
+   │
+19 │     redis`HELLO 3`,
+   │           ━━━━━ changes the connection
+   │
+   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
+   ╰ help: give the password to `Redis.configure`: `Redis.configure(url, password = settings.redisPassword)`
+
+error[E0696]: `RESET` can't be sent as a command: the connection belongs to the request, and goes back when the request ends
+   ╭▸ src/index.sk8:20:11
+   │
+20 │     redis`RESET`,
+   │           ━━━━━ changes the connection
+   │
+   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
+   ╰ help: leave it out: nothing needs to end the connection
+
+error[E0696]: `QUIT` can't be sent as a command: the connection belongs to the request, and goes back when the request ends
+   ╭▸ src/index.sk8:21:11
+   │
+21 │     redis`QUIT`,
+   │           ━━━━ changes the connection
+   │
+   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
+   ╰ help: leave it out: nothing needs to end the connection
+
+error[E0696]: `MONITOR` can't be sent as a command: it turns the connection into one that only receives the server's log of commands
+   ╭▸ src/index.sk8:22:11
+   │
+22 │     redis`MONITOR`,
+   │           ━━━━━━━ changes the connection
+   │
+   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
+   ╰ help: watch the server's commands from `redis-cli MONITOR` instead
+
+error[E0696]: `CLIENT REPLY` can't be sent as a command: the server would stop replying, or skip replies, and every later reply would be read as the answer to another command
+   ╭▸ src/index.sk8:23:11
+   │
+23 │     redis`CLIENT REPLY OFF`,
+   │           ━━━━━━━━━━━━ changes the connection
+   │
+   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
+   ╰ help: leave it out: every command's reply is read
+
+error[E0696]: `client tracking` can't be sent as a command: it turns on client-side caching, which sends messages the connection doesn't expect
+   ╭▸ src/index.sk8:24:11
+   │
+24 │     redis`client tracking on`,
+   │           ━━━━━━━━━━━━━━━ changes the connection
+   │
+   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
+   ╰ help: client-side caching isn't built yet; leave it out
+
+error[E0696]: `CLIENT CACHING` can't be sent as a command: it turns on client-side caching, which sends messages the connection doesn't expect
+   ╭▸ src/index.sk8:25:11
+   │
+25 │     redis`CLIENT CACHING yes`,
+   │           ━━━━━━━━━━━━━━ changes the connection
+   │
+   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
+   ╰ help: client-side caching isn't built yet; leave it out

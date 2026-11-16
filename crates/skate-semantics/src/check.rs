@@ -31,6 +31,7 @@ mod members;
 mod narrowing;
 mod operators;
 mod patterns;
+mod redis;
 mod regex;
 mod results;
 mod routes;
@@ -3548,6 +3549,9 @@ impl Checker<'_> {
         }
         if self.is_regex_label(&label) {
             return self.regex_template(node);
+        }
+        if self.is_redis_label(&label) {
+            return self.redis_template(node);
         }
         // Another name as a label: the resolver reported it; the holes'
         // expressions are still checked.

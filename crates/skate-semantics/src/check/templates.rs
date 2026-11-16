@@ -588,7 +588,7 @@ impl Checker<'_> {
         )
     }
 
-    fn string_const(&self, text: String, span: SpanId) -> Expr {
+    pub(super) fn string_const(&self, text: String, span: SpanId) -> Expr {
         Expr {
             kind: ExprKind::Const(Const::String(text)),
             ty: self.sig.types.string,

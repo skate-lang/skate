@@ -1,0 +1,13 @@
+// feature: a `redis` command's name, and `CLIENT`'s subcommand, must be written out, not given by a hole, and an empty command is refused
+// describes: "Redis"
+// expect: error E0697
+
+import @skate.redis [redis, RedisCommand];
+
+export constant chosen = (name: string, key: string): RedisCommand => redis`{name} {key}`;
+
+export constant joined = (name: string): RedisCommand => redis`H{name} profile`;
+
+export constant client = (sub: string): RedisCommand => redis`CLIENT {sub} OFF`;
+
+export constant empty = (): RedisCommand => redis`  `;

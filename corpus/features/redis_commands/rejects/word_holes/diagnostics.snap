@@ -1,0 +1,43 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a hole inside a word of a `redis` command joins text or a whole number: a fraction is refused with a text template to write, and `bytes`, a `Secret` and an array with a space to make them arguments of their own"
+---
+error[E0698]: a hole inside a word joins text or a whole number, not `float`
+  ╭▸ src/index.sk8:7:74
+  │
+7 │ export constant price = (amount: float): RedisCommand => redis`SET price:{amount} 1`;
+  │                                                                          ━━━━━━━━ this is `float`, inside a word
+  │
+  ╰ note: A hole inside a word, as in `page:{id}`, becomes part of that word's text. On its own, with a space before and after it, a hole is a whole argument.
+help: write it as text, in a text template
+  ╭╴
+7 - export constant price = (amount: float): RedisCommand => redis`SET price:{amount} 1`;
+7 + export constant price = (amount: float): RedisCommand => redis`SET price:{`{amount}`} 1`;
+  ╰╴
+
+error[E0698]: a hole inside a word joins text or a whole number, not `bytes`
+  ╭▸ src/index.sk8:9:70
+  │
+9 │ export constant data = (body: bytes): RedisCommand => redis`SET page:{body} 1`;
+  │                                                                      ━━━━━━ this is `bytes`, inside a word
+  │
+  ├ note: A hole inside a word, as in `page:{id}`, becomes part of that word's text. On its own, with a space before and after it, a hole is a whole argument.
+  ╰ help: send it as an argument of its own, `{body}`, with a space before it
+
+error[E0698]: a hole inside a word joins text or a whole number, not `Secret<string>`
+   ╭▸ src/index.sk8:11:83
+   │
+11 │ export constant token = (secret: Secret<string>): RedisCommand => redis`SET token:{secret} 1`;
+   │                                                                                   ━━━━━━━━ this is `Secret<string>`, inside a word
+   │
+   ├ note: A hole inside a word, as in `page:{id}`, becomes part of that word's text. On its own, with a space before and after it, a hole is a whole argument.
+   ╰ help: send it as an argument of its own, `{secret}`, with a space before it: a `Secret` is never joined into text
+
+error[E0698]: a hole inside a word joins text or a whole number, not `string[]`
+   ╭▸ src/index.sk8:13:73
+   │
+13 │ export constant keys = (names: string[]): RedisCommand => redis`DEL key:{names}`;
+   │                                                                         ━━━━━━━ this is `string[]`, inside a word
+   │
+   ├ note: A hole inside a word, as in `page:{id}`, becomes part of that word's text. On its own, with a space before and after it, a hole is a whole argument.
+   ╰ help: send it as an argument of its own, `{names}`, with a space before it

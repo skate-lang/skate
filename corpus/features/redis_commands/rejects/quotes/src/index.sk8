@@ -1,0 +1,11 @@
+// feature: quotes in a `redis` command make whole arguments: one never closed, one inside a word and text straight after a closing one are refused, a quote inside a word fixed by quoting the whole word
+// describes: "Redis"
+// expect: error E0695
+
+import @skate.redis [redis, RedisCommand];
+
+export constant unclosed = (): RedisCommand => redis`SET greeting "hello there`;
+
+export constant inside = (): RedisCommand => redis`SET motto it's`;
+
+export constant after = (): RedisCommand => redis`SET greeting "hello"there`;

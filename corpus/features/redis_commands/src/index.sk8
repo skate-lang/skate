@@ -1,0 +1,60 @@
+// feature: `` redis`…` `` commands: words split at spaces and line breaks, a hole one argument whatever it holds (a space or a line break in it included), a hole inside a word joined into it, an array one argument per item, quotes for literal text with spaces, a spliced command, and the text form with `?` for each value
+// describes: "Redis"
+// expect: { array: 'DEL ? ? ?', bytes: 'SET page:? ? EX 300', empty: 'DEL', escaped: 'SET braces {x}', joined: 'INCR rate:?:?', lines: 'HSET profile:? name ? visits ?', numbers: 'ZADD board ? ? ? ?', quoted: 'SET greeting "hello there" \'it is\'', secret: 'SET token ?', spaced: 'SET ? v', spliced: 'SET k ? EX 300 NX' }
+
+import @skate.redis [redis, RedisCommand];
+
+// A part of a command, spliced into another as its own words.
+constant expiry = redis`EX 300`;
+
+// The arguments the Rust tests read back, byte for byte: a key with a
+// space and a line break in it, bytes no text could hold, and the
+// largest `u64` joined into a word, written by its own width.
+export constant binary = (): RedisCommand => {
+    constant body = bytes.fromHex('00ff7f800a0d20') ?? panic('hex');
+    constant big: u64 = 18_446_744_073_709_551_615;
+    return redis`SET {'a key\nhere'} {body} id:{big} {expiry}`;
+};
+
+export constant main = (): {
+    array: string,
+    bytes: string,
+    empty: string,
+    escaped: string,
+    joined: string,
+    lines: string,
+    numbers: string,
+    quoted: string,
+    secret: string,
+    spaced: string,
+    spliced: string,
+} => {
+    constant path = '/about us';
+    constant body = bytes.fromHex('00ff7f800a0d20') ?? panic('hex');
+    constant keys = ['a', 'b', 'c'];
+    constant none: string[] = [];
+    constant id = 42;
+    constant visitor = 'ann';
+    constant minute = 7;
+    constant score: float = 1.5;
+    constant big: u64 = 18_446_744_073_709_551_615;
+    constant price: decimal = 2.50;
+    constant token = Secret.of('sk_live_4f1c');
+    return {
+        bytes: `{redis`SET page:{path} {body} EX 300`}`,
+        // A line break is a space between words.
+        lines: `{redis`HSET profile:{id}
+            name {'Ann Lee'}
+            visits {3}`}`,
+        array: `{redis`DEL {keys}`}`,
+        empty: `{redis`DEL {none}`}`,
+        quoted: `{redis`SET greeting "hello there" 'it is'`}`,
+        spliced: `{redis`SET k {visitor} {expiry} NX`}`,
+        numbers: `{redis`ZADD board {score} {big} {price} {id}`}`,
+        joined: `{redis`INCR rate:{visitor}:{minute}`}`,
+        // A space in a value doesn't split it: still one argument.
+        spaced: `{redis`SET {path} v`}`,
+        secret: `{redis`SET token {token}`}`,
+        escaped: `{redis`SET braces \{x}`}`,
+    };
+};

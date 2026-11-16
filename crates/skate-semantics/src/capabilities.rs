@@ -199,6 +199,10 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.number.integer.compare",
     "@skate.number.integer.parse",
     "@skate.number.integer.quotient",
+    // @skate.redis: building a command from a template reaches nothing.
+    "@skate.redis.argument",
+    "@skate.redis.command",
+    "@skate.redis.words",
     // @skate.regex
     "@skate.regex.escapeText",
     "@skate.regex.literal",

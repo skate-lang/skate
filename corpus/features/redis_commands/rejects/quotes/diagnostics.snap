@@ -1,0 +1,40 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "quotes in a `redis` command make whole arguments: one never closed, one inside a word and text straight after a closing one are refused, a quote inside a word fixed by quoting the whole word"
+---
+error[E0695]: this `"` is never closed
+  ╭▸ src/index.sk8:7:67
+  │
+7 │ export constant unclosed = (): RedisCommand => redis`SET greeting "hello there`;
+  │                                                                   ━ opens an argument
+  │
+  ╰ note: Quotes make one argument of the text between them, so each one that opens a word closes it.
+help: close it where the argument ends: here, at the end of the command
+  ╭╴
+7 │ export constant unclosed = (): RedisCommand => redis`SET greeting "hello there"`;
+  ╰╴                                                                              +
+
+error[E0695]: a quote inside a word
+  ╭▸ src/index.sk8:9:64
+  │
+9 │ export constant inside = (): RedisCommand => redis`SET motto it's`;
+  │                                                                ━ not at the start of an argument
+  │
+  ╰ note: A quote starts a whole argument of literal text, so it can only open a word; inside one it's part of the word's text.
+help: quote the whole argument with `"` (`skate check --write` can apply this)
+  ╭╴
+9 - export constant inside = (): RedisCommand => redis`SET motto it's`;
+9 + export constant inside = (): RedisCommand => redis`SET motto "it's"`;
+  ╰╴
+
+error[E0695]: a quoted argument ends at its closing quote
+   ╭▸ src/index.sk8:11:71
+   │
+11 │ export constant after = (): RedisCommand => redis`SET greeting "hello"there`;
+   │                                                                       ━ straight after the quote
+   │
+   ╰ note: Quotes make one whole argument, so the closing quote ends it, and the next argument starts after a space.
+help: put a space before it for another argument, or move it inside the quotes
+   ╭╴
+11 │ export constant after = (): RedisCommand => redis`SET greeting "hello" there`;
+   ╰╴                                                                      +
