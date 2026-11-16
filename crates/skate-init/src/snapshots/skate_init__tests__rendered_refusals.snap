@@ -1,0 +1,32 @@
+---
+source: crates/skate-init/src/tests.rs
+expression: "text.join(\"\\n\")"
+---
+error[E0730]: `guestbook` is already a Skate project
+  │
+  ├ note: `guestbook/skate.toml` exists, and `skate init` never changes a file that's there.
+  ╰ help: check the project that's there with `skate check guestbook`, or start the new one in a directory of its own: `skate init guestbook-2`
+
+
+error[E0731]: `blog/src/index.sk8` already exists
+  │
+  ├ note: `skate init` would write `skate.toml`, `README.md`, `.gitignore`, `src/index.sk8`, `src/index.test.sk8` and `assets/site.css` there, and never replaces a file.
+  ╰ help: move or rename `blog/src/index.sk8`, then run `skate init blog` again
+
+
+error[E0732]: `guestbook/src/admin` is inside the Skate project in `guestbook`
+  │
+  ├ note: A project is every `.sk8` file under its `skate.toml`, so the project in `guestbook` would count the new project's files as its own.
+  ╰ help: start it beside that project instead: `skate init guestbook-admin`
+
+
+error[E0733]: `notes.txt` is a file, not a directory
+  │
+  ├ note: `skate init` starts a project in a directory, and creates the directory when it isn't there.
+  ╰ help: name a directory instead, such as one that isn't there yet: `skate init notes`
+
+
+error[E0734]: `Billing` isn't a package name
+  │
+  ├ note: A library is named `@scope.name`: the scope says whose it is (yours or your organisation's), and both parts are lowercase letters, digits and dashes, a letter first.
+  ╰ help: with your own scope in place of `acme`: `skate init billing --kind library --name @acme.billing`

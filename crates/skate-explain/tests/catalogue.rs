@@ -347,6 +347,41 @@ fn parameter_codes(example: &str) -> Vec<String> {
     codes
 }
 
+/// The diagnostic codes a shell example produces, for `skate init`'s
+/// codes: run in a new, empty directory, its `mkdir`, `touch` and `mv`
+/// lines make what's there, and its `skate init` line is checked
+/// against it, as `skate init` checks before it writes anything.
+fn init_codes(example: &str) -> Vec<String> {
+    let root = tempfile::tempdir().unwrap();
+    let at = |path: &str| root.path().join(path);
+    let mut codes = Vec::new();
+    for line in example.lines() {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        match words.as_slice() {
+            ["mkdir", "-p", path] | ["mkdir", path] => std::fs::create_dir_all(at(path)).unwrap(),
+            ["touch", path] => std::fs::write(at(path), "").unwrap(),
+            ["mv", from, to] => std::fs::rename(at(from), at(to)).unwrap(),
+            ["skate", "init", directory, flags @ ..] => {
+                let kind = match flags {
+                    [] => skate_init::Kind::Web,
+                    ["--kind", "library", "--name", name] => {
+                        skate_init::Kind::Library(name.to_string())
+                    }
+                    _ => panic!("an example's flags are `--kind library --name …`: {line}"),
+                };
+                let request = skate_init::Request {
+                    directory: Path::new(directory),
+                    kind: &kind,
+                    cwd: root.path(),
+                };
+                codes.extend(skate_init::plan(request).err().map(|d| d.code));
+            }
+            _ => panic!("an example runs `mkdir`, `touch`, `mv` and `skate init`: {line}"),
+        }
+    }
+    codes
+}
+
 /// Each entry is independent -- its own `Program`, its own analysis --
 /// so they are checked in parallel. Serially this was the slowest test
 /// in the workspace by a factor of two, because every one of the 248
@@ -379,8 +414,12 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
         // Found only when the server loads the program, from what its
         // constants hold.
         let loaded = *code == "E0720";
+        // `skate init`'s, from what's on disk and what was typed.
+        let init = matches!(&code[..], "E0730" | "E0731" | "E0732" | "E0733" | "E0734");
         let codes_for = |example: &str, semantic: bool| {
-            if loaded {
+            if init {
+                init_codes(example)
+            } else if loaded {
                 load_codes(example)
             } else if daemon {
                 daemon_codes(example)
