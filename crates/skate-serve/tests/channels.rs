@@ -215,7 +215,8 @@ impl Client {
 /// scope), usually subscriptions.
 ///
 /// Its handler logs `heard TEXT on CHANNEL by LABEL`; a message `fail`
-/// fails, and `sleep:N` holds its lane N milliseconds first. Its
+/// fails, `sleep:N` holds its lane N milliseconds first, and `quiet`
+/// logs nothing. Its
 /// `onMissed` logs `missed CHANNEL by LABEL`.
 ///
 /// - `/subscribe?name=n` (`&pattern=1` for a pattern), `/unsubscribe`,
@@ -239,6 +240,9 @@ constant pause = (span: Duration): void => {
 };
 
 constant heard = (context: Context, message: ChannelMessage): Result<void, Error> => {
+    if (message.text == 'quiet') {
+        return ok();
+    }
     if (message.text == 'fail') {
         fail SimpleError({ reason: 'the disk is full' });
     }
@@ -753,6 +757,17 @@ fn a_redis_that_is_down_at_start_is_waited_for() {
         level_of(&server.log(), "the subscriber connection").as_deref(),
         Some("warning")
     );
+    // A publish while it's down is the caller's failure, and nothing is
+    // delivered in its place.
+    assert_eq!(
+        server.get("/publish?name=news&text=lost"),
+        (
+            200,
+            format!(
+                "publishing to the channel `news` failed: couldn't connect to redis://127.0.0.1:{port}: nothing is listening at 127.0.0.1:{port}: check the port, and that the server is running"
+            )
+        )
+    );
     let redis = Redis::on(&bin, port);
     server.wait_for("missed news by one");
     server.wait_for(&format!(
@@ -1083,5 +1098,82 @@ fn one_channel_over_the_maximum_panics_naming_the_setting() {
     assert_eq!(client.subscribers("more"), 0);
     client.publish("news", b"kept");
     server.wait_for("heard kept on news by one");
+    server.stop();
+}
+
+/// `unsubscribe` from a request while a message runs: what was waiting
+/// behind it in the lane is dropped with the subscription, and runs no
+/// handler, though it arrived before the request.
+#[test]
+fn unsubscribing_drops_what_waits_in_the_lane() {
+    let Some(bin) = redis_bin() else { return };
+    let redis = Redis::start(&bin);
+    let project = Project::new(
+        redis.port,
+        "workers = 4\n",
+        &app("one", redis.port, &subscribing("news")),
+    );
+    let server = project.serve();
+    let mut client = redis.client();
+    client.publish("news", b"sleep:600");
+    client.publish("news", b"waiting");
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(
+        server.get("/unsubscribe?name=news"),
+        (200, "unsubscribed".into())
+    );
+    server.wait_for("heard sleep:600 on news by one");
+    settle();
+    assert!(server.lines("heard waiting").is_empty(), "{}", server.log());
+    server.stop();
+}
+
+/// Measures, rather than asserts, what a lane costs (the issue's
+/// estimates, replaced by numbers from this machine): how many messages
+/// a second one lane runs when its handler does nothing, so each is the
+/// cost of a run that forwards nothing, and how long one message takes
+/// from `PUBLISH` to its handler having run. Run it with `cargo test -p
+/// skate-serve --test channels -- --ignored --nocapture measure`, in a
+/// release build for numbers worth quoting.
+#[test]
+#[ignore]
+fn measure_one_lane() {
+    let Some(bin) = redis_bin() else { return };
+    let redis = Redis::start(&bin);
+    let project = Project::new(
+        redis.port,
+        "",
+        &app("one", redis.port, &subscribing("news")),
+    );
+    let server = project.serve();
+    let mut client = redis.client();
+    const COUNT: usize = 5000;
+    let started = Instant::now();
+    for _ in 0..COUNT {
+        client.publish("news", b"quiet");
+    }
+    client.publish("news", b"done");
+    server.wait_for("heard done ");
+    let elapsed = started.elapsed();
+    shout(&format!(
+        "one lane: {COUNT} messages in {elapsed:?}, {:.0} a second, {:?} a run\n",
+        COUNT as f64 / elapsed.as_secs_f64(),
+        elapsed / COUNT as u32
+    ));
+    let mut total = Duration::ZERO;
+    const ROUNDS: usize = 50;
+    for n in 0..ROUNDS {
+        let sent = Instant::now();
+        client.publish("news", format!("ping{n}").as_bytes());
+        let line = format!("heard ping{n} ");
+        while !server.messages().iter().any(|m| m.starts_with(&line)) {
+            std::thread::sleep(Duration::from_micros(200));
+        }
+        total += sent.elapsed();
+    }
+    shout(&format!(
+        "one message from PUBLISH to its handler's log line: {:?} on average over {ROUNDS}\n",
+        total / ROUNDS as u32
+    ));
     server.stop();
 }
