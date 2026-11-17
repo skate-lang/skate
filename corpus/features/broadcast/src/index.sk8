@@ -1,0 +1,355 @@
+// feature: `@skate.broadcast`: with no channel a send reaches the group's members here at once, with nothing published; with a channel nothing listens until the first `add`, a send is published as one envelope and reaches each member here once, its text exactly, in one order with what others publish, and an envelope another process published reaches them too; `sendText` fails when the publish does and reaches nobody; a message that isn't an envelope is logged and the next one runs; `count` and `remove` are this process's; one group holds WebSockets and event streams; `loseMessages` closes every connection of that `Broadcast` with 1013, and leaves another's open
+// describes: "Broadcasting"
+// expect: { count: '0 0 1 2 1 1 | [hi] []', envelope: '[from elsewhere]', exact: 'true', failed: '[small] | publishing to the channel `big` failed: the channel\'s name and the text are 8026 bytes together, and a Postgres notification holds at most 7,900: publish an id, and let each process read the rest from the database | [small]', listening: 'false true false []', local: '[to a] [to a | to b] [to b] | 2', lost: '1013 true | gil closed 1013 (missed messages) | hal ended | ivy open | [after]', malformed: '[after] error: `onMessage` for the channel `lines` failed', mixed: '[both] [both]', once: '[hello] [hello]', ordered: '[1 | 2 | 3]', removed: '[one]' }
+
+// Decision: *WebSockets and pub/sub*, 31. Two processes on one Redis,
+// a send in one reaching a member in the other, are in
+// `crates/skate-serve/tests/channels.rs`; that the library has no
+// `native` in it, in `crates/skate-program/tests/natives.rs`.
+//
+// The local case runs before `interceptChannels`, when a publish or a
+// subscription would panic: that's how it shows nothing is published.
+
+import @skate.broadcast [Broadcast];
+import @skate.channel [Channel];
+import @skate.http [
+    Application,
+    Closed,
+    EventStream,
+    EventStreamHandler,
+    Request,
+    Response,
+    Routes,
+    WebSocket,
+    WebSocketHandler,
+];
+import @skate.process [Shared];
+import @skate.redis [Redis];
+import @skate.sql [Database];
+import @skate.test [
+    connectEventStream,
+    connectWebSocket,
+    EventStreamClient,
+    interceptChannels,
+    logged,
+    loseMessages,
+    WebSocketClient,
+];
+
+constant empty: string[] = [];
+
+// Nothing connects to either: configuring is no I/O, and every publish
+// here is intercepted.
+constant cache = Redis.configure('redis://127.0.0.1:1') ?? panic('configured');
+constant pg = Database.configure('postgres://app@127.0.0.1:3/app?sslmode=disable') ??
+    panic('configured');
+
+constant lines = Channel.configure(cache, 'lines') ?? panic('configured');
+constant quiet = Channel.configure(cache, 'quiet') ?? panic('configured');
+constant big = Channel.configure(pg, 'big') ?? panic('configured');
+
+// Four broadcasts: one in this process only, one on a Redis channel, one
+// on a channel nobody here joins, one on a Postgres channel; and where
+// the connections write down how they closed.
+type Context = {
+    local: Broadcast,
+    shared: Broadcast,
+    unheard: Broadcast,
+    onPostgres: Broadcast,
+    notes: Shared<string[]>,
+};
+
+constant note = (context: Context, line: string): void => {
+    mutable kept = context.notes.get();
+    kept.push(line);
+    context.notes.set(kept);
+};
+
+// The broadcast a connection's request names in `via`.
+constant chosen = (context: Context, request: Request): Broadcast => {
+    constant via = request.url.query.get('via') ?? '';
+    if (via == 'local') {
+        return context.local;
+    }
+    if (via == 'postgres') {
+        return context.onPostgres;
+    }
+    return context.shared;
+};
+
+constant nameOf = (request: Request): string => request.url.query.get('name') ?? '';
+
+// Does what the client asks, written `join|group` or `leave|group`: the
+// client asks, and the handler decides.
+constant obey = (
+    context: Context,
+    socket: WebSocket,
+    state: {},
+    text: string,
+): Result<{}, Error> => {
+    constant parts = text.split('|', 2);
+    constant group = parts[1] ?? '';
+    constant broadcast = chosen(context, socket.request);
+    if (parts[0] == 'join') {
+        broadcast.add(socket, group);
+    } else if (parts[0] == 'leave') {
+        broadcast.remove(socket, group);
+    }
+    return ok(state);
+};
+
+constant goodbye = (
+    context: Context,
+    socket: WebSocket,
+    state: {},
+    closed: Closed,
+): Result<void, Error> => {
+    note(context, `{nameOf(socket.request)} closed {closed.code} ({closed.reason})`);
+    return ok();
+};
+
+constant member = WebSocketHandler.create(onTextMessage = obey, onClose = goodbye);
+
+// A stream joins the group its request names as it opens.
+constant follow = (context: Context, stream: EventStream, state: {}): Result<{}, Error> => {
+    chosen(context, stream.request).add(stream, stream.request.url.query.get('group') ?? '');
+    return ok(state);
+};
+
+constant ended = (context: Context, stream: EventStream, state: {}): Result<void, Error> => {
+    note(context, `{nameOf(stream.request)} ended`);
+    return ok();
+};
+
+constant follower = EventStreamHandler.create(onOpen = follow, onClose = ended);
+
+constant pages = Routes.create(Context)
+    .add(
+        'GET',
+        '/socket',
+        (context: Context, request: Request, response: Response): Result<Response, Error> =>
+            response.upgrade(request, member, context),
+    )
+    .add(
+        'GET',
+        '/events',
+        (context: Context, request: Request, response: Response): Result<Response, Error> =>
+            ok(response.setEventStream(request, follower, context, {})),
+    );
+
+constant respond = (context: Context, request: Request, response: Response): Response =>
+    pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+
+constant local = Broadcast.create();
+constant shared = Broadcast.create(lines);
+constant unheard = Broadcast.create(quiet);
+constant onPostgres = Broadcast.create(big);
+constant notes = Shared.create(empty);
+
+export constant app = Application.create(
+    context = Context({ local, shared, unheard, onPostgres, notes }),
+    onRequest = respond,
+);
+
+// A WebSocket that joins `group` on the broadcast `via` names.
+constant joined = (name: string, group: string, via: string = 'shared'): WebSocketClient => {
+    constant client = connectWebSocket(app, Request.create('GET', `/socket?via={via}&name={name}`));
+    client.sendText(`join|{group}`);
+    return client;
+};
+
+constant streaming = (name: string, group: string): EventStreamClient =>
+    connectEventStream(app, Request.create('GET', `/events?name={name}&group={group}`));
+
+// Every message a client has had, in brackets, so none at all shows as `[]`.
+constant seen = (client: WebSocketClient): string => `[{client.received().join(' | ')}]`;
+
+constant seenStream = (client: EventStreamClient): string => `[{client.received().join(' | ')}]`;
+
+// What the connections wrote down since the last call.
+constant written = (): string => {
+    constant said = notes.get().join(' | ');
+    notes.set(empty);
+    return said;
+};
+
+constant sent = (result: Result<void, Error>): string => match (result) {
+    Error => result.message,
+    void => 'sent',
+};
+
+// With no channel: two groups of two with one member in common, each
+// send reaching its two and not the third, before any channel could
+// carry it.
+constant localOnly = (): string => {
+    constant ann = joined('ann', 'a', via = 'local');
+    constant bob = joined('bob', 'a', via = 'local');
+    bob.sendText('join|b');
+    constant cat = joined('cat', 'b', via = 'local');
+    local.sendText('a', 'to a') ?? panic('sent');
+    local.sendText('b', 'to b') ?? panic('sent');
+    return `{seen(ann)} {seen(bob)} {seen(cat)} | {local.count('a')}`;
+};
+
+// Nothing listens until a connection is added in this process, and a
+// send on a broadcast nobody here joined listens to nothing, and
+// reaches no group of the same name on another.
+constant listening = (): string => {
+    constant before = lines.subscribed;
+    constant dan = joined('dan', 'l');
+    unheard.sendText('l', 'unheard') ?? panic('sent');
+    return `{before} {lines.subscribed} {quiet.subscribed} {seen(dan)}`;
+};
+
+// A send through the channel reaches each member here once, not once
+// from the send and again from the channel.
+constant once = (): string => {
+    constant eve = joined('eve', 'o');
+    constant fay = joined('fay', 'o');
+    shared.sendText('o', 'hello') ?? panic('sent');
+    return `{seen(eve)} {seen(fay)}`;
+};
+
+// The text arrives as sent, through the envelope's JSON: quotes, a
+// backslash, a line break and characters of more than one byte.
+constant exact = (): string => {
+    constant gus = joined('gus', 'x');
+    constant text = 'say "hi" \\ \n é ✓';
+    shared.sendText('x', text) ?? panic('sent');
+    return `{(gus.received()[0] ?? '') == text}`;
+};
+
+// What another process published, as the library writes it, reaches the
+// members here.
+constant envelope = (): string => {
+    constant hal = joined('hal', 'e');
+    lines.publish('{"group":"e","text":"from elsewhere"}') ?? panic('published');
+    return seen(hal);
+};
+
+// Sends from here and publishes from elsewhere arrive in the one order
+// they were published.
+constant ordered = (): string => {
+    constant ida = joined('ida', 'n');
+    shared.sendText('n', '1') ?? panic('sent');
+    lines.publish('{"group":"n","text":"2"}') ?? panic('published');
+    shared.sendJson('n', 3) ?? panic('sent');
+    return seen(ida);
+};
+
+// A message on the channel that isn't an envelope is logged as the
+// handler's failure, and the next one still runs.
+constant malformed = (): string => {
+    constant jan = joined('jan', 'm');
+    lines.publish('not an envelope') ?? panic('published');
+    shared.sendText('m', 'after') ?? panic('sent');
+    constant entry = logged().find((entry) => entry.level == 'error') ?? panic('logged');
+    constant head = entry.message.split(':', 2)[0] ?? '';
+    return `{seen(jan)} {entry.level}: {head}`;
+};
+
+// A send whose publish fails reaches nobody, and says why: on Postgres,
+// the channel's name (3 bytes) and the envelope around 8,000 bytes of
+// text (23 more) are over the 7,900 a notification holds.
+constant failed = (): string => {
+    constant kim = joined('kim', 'p', via = 'postgres');
+    onPostgres.sendText('p', 'small') ?? panic('sent');
+    constant first = seen(kim);
+    constant refused = sent(onPostgres.sendText('p', ''.padEnd(8000, 'x')));
+    return `{first} | {refused} | {seen(kim)}`;
+};
+
+// Added twice, a connection counts once; another makes two; removed,
+// one; an envelope from elsewhere for the group changes nothing; a
+// group never used counts 0, and so does a group on another broadcast.
+constant counted = (): string => {
+    constant unused = shared.count('c');
+    constant lee = joined('lee', 'c');
+    constant elsewhere = local.count('c');
+    lee.sendText('join|c');
+    constant twice = shared.count('c');
+    constant mia = joined('mia', 'c');
+    constant both = shared.count('c');
+    mia.sendText('leave|c');
+    constant left = shared.count('c');
+    lines.publish('{"group":"c","text":"hi"}') ?? panic('published');
+    return `{unused} {elsewhere} {twice} {both} {left} {shared.count('c')} | {seen(lee)} {seen(mia)}`;
+};
+
+// Removed, a connection gets nothing more.
+constant removed = (): string => {
+    constant ned = joined('ned', 'r');
+    shared.sendText('r', 'one') ?? panic('sent');
+    ned.sendText('leave|r');
+    shared.sendText('r', 'two') ?? panic('sent');
+    return seen(ned);
+};
+
+// A WebSocket and an event stream in one group each get one send.
+constant mixed = (): string => {
+    constant oli = joined('oli', 'both');
+    constant pia = streaming('pia', 'both');
+    shared.sendText('both', 'both') ?? panic('sent');
+    return `{seen(oli)} {seenStream(pia)}`;
+};
+
+// Messages may have been lost: every connection of the broadcast on that
+// channel is closed, a WebSocket with 1013 and its reason, a stream
+// ended, and a connection on another broadcast is left open. Listening
+// goes on, so a new member hears the next send.
+constant lost = (): string => {
+    notes.set(empty);
+    constant gil = joined('gil', 'g');
+    constant hal = streaming('hal', 'g');
+    constant ivy = joined('ivy', 'g', via = 'local');
+    loseMessages(lines);
+    constant gone = `{gil.closed?.code ?? 0} {hal.closed}`;
+    constant open = (ivy.closed == null) ? 'open' : 'closed';
+    constant again = joined('joy', 'g');
+    shared.sendText('g', 'after') ?? panic('sent');
+    return `{gone} | {written()} | ivy {open} | {seen(again)}`;
+};
+
+export constant main = (): {
+    count: string,
+    envelope: string,
+    exact: string,
+    failed: string,
+    listening: string,
+    local: string,
+    lost: string,
+    malformed: string,
+    mixed: string,
+    once: string,
+    ordered: string,
+    removed: string,
+} => {
+    // In this order: the local case before any channel could be used.
+    constant localSeen = localOnly();
+    interceptChannels();
+    constant listeningSeen = listening();
+    constant onceSeen = once();
+    constant exactSeen = exact();
+    constant envelopeSeen = envelope();
+    constant orderedSeen = ordered();
+    constant malformedSeen = malformed();
+    constant failedSeen = failed();
+    constant countSeen = counted();
+    constant removedSeen = removed();
+    constant mixedSeen = mixed();
+    constant lostSeen = lost();
+    return {
+        count: countSeen,
+        envelope: envelopeSeen,
+        exact: exactSeen,
+        failed: failedSeen,
+        listening: listeningSeen,
+        local: localSeen,
+        lost: lostSeen,
+        malformed: malformedSeen,
+        mixed: mixedSeen,
+        once: onceSeen,
+        ordered: orderedSeen,
+        removed: removedSeen,
+    };
+};

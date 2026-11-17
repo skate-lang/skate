@@ -1,0 +1,5560 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`@skate.broadcast`: with no channel a send reaches the group's members here at once, with nothing published; with a channel nothing listens until the first `add`, a send is published as one envelope and reaches each member here once, its text exactly, in one order with what others publish, and an envelope another process published reaches them too; `sendText` fails when the publish does and reaches nobody; a message that isn't an envelope is logged and the next one runs; `count` and `remove` are this process's; one group holds WebSockets and event streams; `loseMessages` closes every connection of that `Broadcast` with 1013, and leaves another's open"
+---
+SOURCE_FILE
+  COMMENT "// feature: `@skate.broadcast`: with no channel a send reaches the group's members here at once, with nothing published; with a channel nothing listens until the first `add`, a send is published as one envelope and reaches each member here once, its text exactly, in one order with what others publish, and an envelope another process published reaches them too; `sendText` fails when the publish does and reaches nobody; a message that isn't an envelope is logged and the next one runs; `count` and `remove` are this process's; one group holds WebSockets and event streams; `loseMessages` closes every connection of that `Broadcast` with 1013, and leaves another's open"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Broadcasting\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { count: '0 0 1 2 1 1 | [hi] []', envelope: '[from elsewhere]', exact: 'true', failed: '[small] | publishing to the channel `big` failed: the channel\\'s name and the text are 8026 bytes together, and a Postgres notification holds at most 7,900: publish an id, and let each process read the rest from the database | [small]', listening: 'false true false []', local: '[to a] [to a | to b] [to b] | 2', lost: '1013 true | gil closed 1013 (missed messages) | hal ended | ivy open | [after]', malformed: '[after] error: `onMessage` for the channel `lines` failed', mixed: '[both] [both]', once: '[hello] [hello]', ordered: '[1 | 2 | 3]', removed: '[one]' }"
+  WHITESPACE "\n\n"
+  COMMENT "// Decision: *WebSockets and pub/sub*, 31. Two processes on one Redis,"
+  WHITESPACE "\n"
+  COMMENT "// a send in one reaching a member in the other, are in"
+  WHITESPACE "\n"
+  COMMENT "// `crates/skate-serve/tests/channels.rs`; that the library has no"
+  WHITESPACE "\n"
+  COMMENT "// `native` in it, in `crates/skate-program/tests/natives.rs`."
+  WHITESPACE "\n"
+  COMMENT "//"
+  WHITESPACE "\n"
+  COMMENT "// The local case runs before `interceptChannels`, when a publish or a"
+  WHITESPACE "\n"
+  COMMENT "// subscription would panic: that's how it shows nothing is published."
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "broadcast"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Broadcast"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "channel"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Channel"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "http"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Application"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Closed"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "EventStream"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "EventStreamHandler"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Request"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Response"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Routes"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "WebSocket"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "WebSocketHandler"
+      COMMA ","
+      WHITESPACE "\n"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "process"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Shared"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "redis"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Redis"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "sql"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Database"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "test"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "connectEventStream"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "connectWebSocket"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "EventStreamClient"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "interceptChannels"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "logged"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "loseMessages"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "WebSocketClient"
+      COMMA ","
+      WHITESPACE "\n"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "empty"
+    TYPE_ANNOTATION
+      COLON ":"
+      WHITESPACE " "
+      ARRAY_TYPE
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+        L_BRACK "["
+        R_BRACK "]"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    ARRAY_EXPR
+      L_BRACK "["
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Nothing connects to either: configuring is no I/O, and every publish"
+    WHITESPACE "\n"
+    COMMENT "// here is intercepted."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "cache"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    BIN_EXPR
+      CALL_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "Redis"
+          DOT "."
+          NAME_REF
+            IDENT "configure"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            STRING "'redis://127.0.0.1:1'"
+          R_PAREN ")"
+      WHITESPACE " "
+      QUESTION2 "??"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "panic"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            STRING "'configured'"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "pg"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    BIN_EXPR
+      CALL_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "Database"
+          DOT "."
+          NAME_REF
+            IDENT "configure"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            STRING "'postgres://app@127.0.0.1:3/app?sslmode=disable'"
+          R_PAREN ")"
+      WHITESPACE " "
+      QUESTION2 "??"
+      WHITESPACE "\n    "
+      CALL_EXPR
+        NAME_REF
+          IDENT "panic"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            STRING "'configured'"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "lines"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    BIN_EXPR
+      CALL_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "Channel"
+          DOT "."
+          NAME_REF
+            IDENT "configure"
+        ARG_LIST
+          L_PAREN "("
+          NAME_REF
+            IDENT "cache"
+          COMMA ","
+          WHITESPACE " "
+          LITERAL
+            STRING "'lines'"
+          R_PAREN ")"
+      WHITESPACE " "
+      QUESTION2 "??"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "panic"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            STRING "'configured'"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "quiet"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    BIN_EXPR
+      CALL_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "Channel"
+          DOT "."
+          NAME_REF
+            IDENT "configure"
+        ARG_LIST
+          L_PAREN "("
+          NAME_REF
+            IDENT "cache"
+          COMMA ","
+          WHITESPACE " "
+          LITERAL
+            STRING "'quiet'"
+          R_PAREN ")"
+      WHITESPACE " "
+      QUESTION2 "??"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "panic"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            STRING "'configured'"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "big"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    BIN_EXPR
+      CALL_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "Channel"
+          DOT "."
+          NAME_REF
+            IDENT "configure"
+        ARG_LIST
+          L_PAREN "("
+          NAME_REF
+            IDENT "pg"
+          COMMA ","
+          WHITESPACE " "
+          LITERAL
+            STRING "'big'"
+          R_PAREN ")"
+      WHITESPACE " "
+      QUESTION2 "??"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "panic"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            STRING "'configured'"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    COMMENT "// Four broadcasts: one in this process only, one on a Redis channel, one"
+    WHITESPACE "\n"
+    COMMENT "// on a channel nobody here joins, one on a Postgres channel; and where"
+    WHITESPACE "\n"
+    COMMENT "// the connections write down how they closed."
+    WHITESPACE "\n"
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Context"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "local"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "Broadcast"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "shared"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "Broadcast"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "unheard"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "Broadcast"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "onPostgres"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "Broadcast"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "notes"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "Shared"
+            GENERIC_ARG_LIST
+              LT "<"
+              ARRAY_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                L_BRACK "["
+                R_BRACK "]"
+              GT ">"
+      COMMA ","
+      WHITESPACE "\n"
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "note"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "context"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Context"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "line"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "void"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "kept"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "context"
+                DOT "."
+                NAME_REF
+                  IDENT "notes"
+              DOT "."
+              NAME_REF
+                IDENT "get"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "kept"
+              DOT "."
+              NAME_REF
+                IDENT "push"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "line"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            FIELD_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "context"
+                DOT "."
+                NAME_REF
+                  IDENT "notes"
+              DOT "."
+              NAME_REF
+                IDENT "set"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "kept"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// The broadcast a connection's request names in `via`."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "chosen"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "context"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Context"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "request"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Request"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Broadcast"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "via"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                FIELD_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "request"
+                    DOT "."
+                    NAME_REF
+                      IDENT "url"
+                  DOT "."
+                  NAME_REF
+                    IDENT "query"
+                DOT "."
+                NAME_REF
+                  IDENT "get"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'via'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            LITERAL
+              STRING "''"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        IF_STMT
+          IF_KW "if"
+          WHITESPACE " "
+          CONDITION
+            L_PAREN "("
+            BIN_EXPR
+              NAME_REF
+                IDENT "via"
+              WHITESPACE " "
+              EQ2 "=="
+              WHITESPACE " "
+              LITERAL
+                STRING "'local'"
+            R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            EXPR_STMT
+              RETURN_EXPR
+                RETURN_KW "return"
+                WHITESPACE " "
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "context"
+                  DOT "."
+                  NAME_REF
+                    IDENT "local"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        IF_STMT
+          IF_KW "if"
+          WHITESPACE " "
+          CONDITION
+            L_PAREN "("
+            BIN_EXPR
+              NAME_REF
+                IDENT "via"
+              WHITESPACE " "
+              EQ2 "=="
+              WHITESPACE " "
+              LITERAL
+                STRING "'postgres'"
+            R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            EXPR_STMT
+              RETURN_EXPR
+                RETURN_KW "return"
+                WHITESPACE " "
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "context"
+                  DOT "."
+                  NAME_REF
+                    IDENT "onPostgres"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            FIELD_EXPR
+              NAME_REF
+                IDENT "context"
+              DOT "."
+              NAME_REF
+                IDENT "shared"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "nameOf"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "request"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Request"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BIN_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            FIELD_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "request"
+                DOT "."
+                NAME_REF
+                  IDENT "url"
+              DOT "."
+              NAME_REF
+                IDENT "query"
+            DOT "."
+            NAME_REF
+              IDENT "get"
+          ARG_LIST
+            L_PAREN "("
+            LITERAL
+              STRING "'name'"
+            R_PAREN ")"
+        WHITESPACE " "
+        QUESTION2 "??"
+        WHITESPACE " "
+        LITERAL
+          STRING "''"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Does what the client asks, written `join|group` or `leave|group`: the"
+    WHITESPACE "\n"
+    COMMENT "// client asks, and the handler decides."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "obey"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "context"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Context"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "socket"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "WebSocket"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "state"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            RECORD_TYPE
+              L_CURLY "{"
+              R_CURLY "}"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "text"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        COMMA ","
+        WHITESPACE "\n"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            RECORD_TYPE
+              L_CURLY "{"
+              R_CURLY "}"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "parts"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "text"
+              DOT "."
+              NAME_REF
+                IDENT "split"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'|'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                INT_NUMBER "2"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "group"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            INDEX_EXPR
+              NAME_REF
+                IDENT "parts"
+              L_BRACK "["
+              LITERAL
+                INT_NUMBER "1"
+              R_BRACK "]"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            LITERAL
+              STRING "''"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "broadcast"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "chosen"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "context"
+              COMMA ","
+              WHITESPACE " "
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "socket"
+                DOT "."
+                NAME_REF
+                  IDENT "request"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        IF_STMT
+          IF_KW "if"
+          WHITESPACE " "
+          CONDITION
+            L_PAREN "("
+            BIN_EXPR
+              INDEX_EXPR
+                NAME_REF
+                  IDENT "parts"
+                L_BRACK "["
+                LITERAL
+                  INT_NUMBER "0"
+                R_BRACK "]"
+              WHITESPACE " "
+              EQ2 "=="
+              WHITESPACE " "
+              LITERAL
+                STRING "'join'"
+            R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            EXPR_STMT
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "broadcast"
+                  DOT "."
+                  NAME_REF
+                    IDENT "add"
+                ARG_LIST
+                  L_PAREN "("
+                  NAME_REF
+                    IDENT "socket"
+                  COMMA ","
+                  WHITESPACE " "
+                  NAME_REF
+                    IDENT "group"
+                  R_PAREN ")"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+          WHITESPACE " "
+          ELSE_BRANCH
+            ELSE_KW "else"
+            WHITESPACE " "
+            IF_STMT
+              IF_KW "if"
+              WHITESPACE " "
+              CONDITION
+                L_PAREN "("
+                BIN_EXPR
+                  INDEX_EXPR
+                    NAME_REF
+                      IDENT "parts"
+                    L_BRACK "["
+                    LITERAL
+                      INT_NUMBER "0"
+                    R_BRACK "]"
+                  WHITESPACE " "
+                  EQ2 "=="
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'leave'"
+                R_PAREN ")"
+              WHITESPACE " "
+              BLOCK_EXPR
+                L_CURLY "{"
+                WHITESPACE "\n        "
+                EXPR_STMT
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "broadcast"
+                      DOT "."
+                      NAME_REF
+                        IDENT "remove"
+                    ARG_LIST
+                      L_PAREN "("
+                      NAME_REF
+                        IDENT "socket"
+                      COMMA ","
+                      WHITESPACE " "
+                      NAME_REF
+                        IDENT "group"
+                      R_PAREN ")"
+                  SEMICOLON ";"
+                WHITESPACE "\n    "
+                R_CURLY "}"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "ok"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "state"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "goodbye"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "context"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Context"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "socket"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "WebSocket"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "state"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            RECORD_TYPE
+              L_CURLY "{"
+              R_CURLY "}"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "closed"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Closed"
+        COMMA ","
+        WHITESPACE "\n"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "void"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            NAME_REF
+              IDENT "note"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "context"
+              COMMA ","
+              WHITESPACE " "
+              TEMPLATE_LITERAL
+                TEMPLATE_START "`"
+                TEMPLATE_HOLE
+                  HOLE_START "{"
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "nameOf"
+                    ARG_LIST
+                      L_PAREN "("
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "socket"
+                        DOT "."
+                        NAME_REF
+                          IDENT "request"
+                      R_PAREN ")"
+                  HOLE_END "}"
+                TEMPLATE_FRAGMENT
+                  TEMPLATE_TEXT " closed "
+                TEMPLATE_HOLE
+                  HOLE_START "{"
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "closed"
+                    DOT "."
+                    NAME_REF
+                      IDENT "code"
+                  HOLE_END "}"
+                TEMPLATE_FRAGMENT
+                  TEMPLATE_TEXT " ("
+                TEMPLATE_HOLE
+                  HOLE_START "{"
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "closed"
+                    DOT "."
+                    NAME_REF
+                      IDENT "reason"
+                  HOLE_END "}"
+                TEMPLATE_FRAGMENT
+                  TEMPLATE_TEXT ")"
+                TEMPLATE_END "`"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "ok"
+              ARG_LIST
+                L_PAREN "("
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "member"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        NAME_REF
+          IDENT "WebSocketHandler"
+        DOT "."
+        NAME_REF
+          IDENT "create"
+      ARG_LIST
+        L_PAREN "("
+        NAMED_ARG
+          NAME_REF
+            IDENT "onTextMessage"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          NAME_REF
+            IDENT "obey"
+        COMMA ","
+        WHITESPACE " "
+        NAMED_ARG
+          NAME_REF
+            IDENT "onClose"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          NAME_REF
+            IDENT "goodbye"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A stream joins the group its request names as it opens."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "follow"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "context"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Context"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "stream"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "EventStream"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "state"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            RECORD_TYPE
+              L_CURLY "{"
+              R_CURLY "}"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            RECORD_TYPE
+              L_CURLY "{"
+              R_CURLY "}"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            FIELD_EXPR
+              CALL_EXPR
+                NAME_REF
+                  IDENT "chosen"
+                ARG_LIST
+                  L_PAREN "("
+                  NAME_REF
+                    IDENT "context"
+                  COMMA ","
+                  WHITESPACE " "
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "stream"
+                    DOT "."
+                    NAME_REF
+                      IDENT "request"
+                  R_PAREN ")"
+              DOT "."
+              NAME_REF
+                IDENT "add"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "stream"
+              COMMA ","
+              WHITESPACE " "
+              BIN_EXPR
+                CALL_EXPR
+                  FIELD_EXPR
+                    FIELD_EXPR
+                      FIELD_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "stream"
+                          DOT "."
+                          NAME_REF
+                            IDENT "request"
+                        DOT "."
+                        NAME_REF
+                          IDENT "url"
+                      DOT "."
+                      NAME_REF
+                        IDENT "query"
+                    DOT "."
+                    NAME_REF
+                      IDENT "get"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'group'"
+                    R_PAREN ")"
+                WHITESPACE " "
+                QUESTION2 "??"
+                WHITESPACE " "
+                LITERAL
+                  STRING "''"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "ok"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "state"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "ended"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "context"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Context"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "stream"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "EventStream"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "state"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            RECORD_TYPE
+              L_CURLY "{"
+              R_CURLY "}"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "void"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            NAME_REF
+              IDENT "note"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "context"
+              COMMA ","
+              WHITESPACE " "
+              TEMPLATE_LITERAL
+                TEMPLATE_START "`"
+                TEMPLATE_HOLE
+                  HOLE_START "{"
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "nameOf"
+                    ARG_LIST
+                      L_PAREN "("
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "stream"
+                        DOT "."
+                        NAME_REF
+                          IDENT "request"
+                      R_PAREN ")"
+                  HOLE_END "}"
+                TEMPLATE_FRAGMENT
+                  TEMPLATE_TEXT " ended"
+                TEMPLATE_END "`"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "ok"
+              ARG_LIST
+                L_PAREN "("
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "follower"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        NAME_REF
+          IDENT "EventStreamHandler"
+        DOT "."
+        NAME_REF
+          IDENT "create"
+      ARG_LIST
+        L_PAREN "("
+        NAMED_ARG
+          NAME_REF
+            IDENT "onOpen"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          NAME_REF
+            IDENT "follow"
+        COMMA ","
+        WHITESPACE " "
+        NAMED_ARG
+          NAME_REF
+            IDENT "onClose"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          NAME_REF
+            IDENT "ended"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "pages"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Routes"
+                DOT "."
+                NAME_REF
+                  IDENT "create"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "Context"
+                R_PAREN ")"
+            WHITESPACE "\n    "
+            DOT "."
+            NAME_REF
+              IDENT "add"
+          ARG_LIST
+            L_PAREN "("
+            WHITESPACE "\n        "
+            LITERAL
+              STRING "'GET'"
+            COMMA ","
+            WHITESPACE "\n        "
+            LITERAL
+              STRING "'/socket'"
+            COMMA ","
+            WHITESPACE "\n        "
+            LAMBDA_EXPR
+              PARAM_LIST
+                L_PAREN "("
+                PARAM
+                  IDENT_PAT
+                    NAME
+                      IDENT "context"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "Context"
+                COMMA ","
+                WHITESPACE " "
+                PARAM
+                  IDENT_PAT
+                    NAME
+                      IDENT "request"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "Request"
+                COMMA ","
+                WHITESPACE " "
+                PARAM
+                  IDENT_PAT
+                    NAME
+                      IDENT "response"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "Response"
+                R_PAREN ")"
+              RET_TYPE
+                COLON ":"
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Result"
+                  GENERIC_ARG_LIST
+                    LT "<"
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "Response"
+                    COMMA ","
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "Error"
+                    GT ">"
+              WHITESPACE " "
+              FAT_ARROW "=>"
+              WHITESPACE "\n            "
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "response"
+                  DOT "."
+                  NAME_REF
+                    IDENT "upgrade"
+                ARG_LIST
+                  L_PAREN "("
+                  NAME_REF
+                    IDENT "request"
+                  COMMA ","
+                  WHITESPACE " "
+                  NAME_REF
+                    IDENT "member"
+                  COMMA ","
+                  WHITESPACE " "
+                  NAME_REF
+                    IDENT "context"
+                  R_PAREN ")"
+            COMMA ","
+            WHITESPACE "\n    "
+            R_PAREN ")"
+        WHITESPACE "\n    "
+        DOT "."
+        NAME_REF
+          IDENT "add"
+      ARG_LIST
+        L_PAREN "("
+        WHITESPACE "\n        "
+        LITERAL
+          STRING "'GET'"
+        COMMA ","
+        WHITESPACE "\n        "
+        LITERAL
+          STRING "'/events'"
+        COMMA ","
+        WHITESPACE "\n        "
+        LAMBDA_EXPR
+          PARAM_LIST
+            L_PAREN "("
+            PARAM
+              IDENT_PAT
+                NAME
+                  IDENT "context"
+              TYPE_ANNOTATION
+                COLON ":"
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Context"
+            COMMA ","
+            WHITESPACE " "
+            PARAM
+              IDENT_PAT
+                NAME
+                  IDENT "request"
+              TYPE_ANNOTATION
+                COLON ":"
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Request"
+            COMMA ","
+            WHITESPACE " "
+            PARAM
+              IDENT_PAT
+                NAME
+                  IDENT "response"
+              TYPE_ANNOTATION
+                COLON ":"
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Response"
+            R_PAREN ")"
+          RET_TYPE
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Result"
+              GENERIC_ARG_LIST
+                LT "<"
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Response"
+                COMMA ","
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Error"
+                GT ">"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE "\n            "
+          CALL_EXPR
+            NAME_REF
+              IDENT "ok"
+            ARG_LIST
+              L_PAREN "("
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "response"
+                  DOT "."
+                  NAME_REF
+                    IDENT "setEventStream"
+                ARG_LIST
+                  L_PAREN "("
+                  NAME_REF
+                    IDENT "request"
+                  COMMA ","
+                  WHITESPACE " "
+                  NAME_REF
+                    IDENT "follower"
+                  COMMA ","
+                  WHITESPACE " "
+                  NAME_REF
+                    IDENT "context"
+                  COMMA ","
+                  WHITESPACE " "
+                  OBJECT_EXPR
+                    L_CURLY "{"
+                    R_CURLY "}"
+                  R_PAREN ")"
+              R_PAREN ")"
+        COMMA ","
+        WHITESPACE "\n    "
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "respond"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "context"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Context"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "request"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Request"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "response"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Response"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Response"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      CALL_EXPR
+        FIELD_EXPR
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "pages"
+              DOT "."
+              NAME_REF
+                IDENT "dispatch"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "context"
+              COMMA ","
+              WHITESPACE " "
+              NAME_REF
+                IDENT "request"
+              COMMA ","
+              WHITESPACE " "
+              NAME_REF
+                IDENT "response"
+              R_PAREN ")"
+          DOT "."
+          NAME_REF
+            IDENT "catch"
+        ARG_LIST
+          L_PAREN "("
+          LAMBDA_EXPR
+            PARAM_LIST
+              L_PAREN "("
+              PARAM
+                IDENT_PAT
+                  NAME
+                    IDENT "error"
+              R_PAREN ")"
+            WHITESPACE " "
+            FAT_ARROW "=>"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "ok"
+              ARG_LIST
+                L_PAREN "("
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "response"
+                    DOT "."
+                    NAME_REF
+                      IDENT "answer"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "error"
+                    R_PAREN ")"
+                R_PAREN ")"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "local"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        NAME_REF
+          IDENT "Broadcast"
+        DOT "."
+        NAME_REF
+          IDENT "create"
+      ARG_LIST
+        L_PAREN "("
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "shared"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        NAME_REF
+          IDENT "Broadcast"
+        DOT "."
+        NAME_REF
+          IDENT "create"
+      ARG_LIST
+        L_PAREN "("
+        NAME_REF
+          IDENT "lines"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "unheard"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        NAME_REF
+          IDENT "Broadcast"
+        DOT "."
+        NAME_REF
+          IDENT "create"
+      ARG_LIST
+        L_PAREN "("
+        NAME_REF
+          IDENT "quiet"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "onPostgres"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        NAME_REF
+          IDENT "Broadcast"
+        DOT "."
+        NAME_REF
+          IDENT "create"
+      ARG_LIST
+        L_PAREN "("
+        NAME_REF
+          IDENT "big"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "notes"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        NAME_REF
+          IDENT "Shared"
+        DOT "."
+        NAME_REF
+          IDENT "create"
+      ARG_LIST
+        L_PAREN "("
+        NAME_REF
+          IDENT "empty"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "app"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        NAME_REF
+          IDENT "Application"
+        DOT "."
+        NAME_REF
+          IDENT "create"
+      ARG_LIST
+        L_PAREN "("
+        WHITESPACE "\n    "
+        NAMED_ARG
+          NAME_REF
+            IDENT "context"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "Context"
+            ARG_LIST
+              L_PAREN "("
+              OBJECT_EXPR
+                L_CURLY "{"
+                WHITESPACE " "
+                OBJECT_FIELD
+                  NAME_REF
+                    IDENT "local"
+                COMMA ","
+                WHITESPACE " "
+                OBJECT_FIELD
+                  NAME_REF
+                    IDENT "shared"
+                COMMA ","
+                WHITESPACE " "
+                OBJECT_FIELD
+                  NAME_REF
+                    IDENT "unheard"
+                COMMA ","
+                WHITESPACE " "
+                OBJECT_FIELD
+                  NAME_REF
+                    IDENT "onPostgres"
+                COMMA ","
+                WHITESPACE " "
+                OBJECT_FIELD
+                  NAME_REF
+                    IDENT "notes"
+                WHITESPACE " "
+                R_CURLY "}"
+              R_PAREN ")"
+        COMMA ","
+        WHITESPACE "\n    "
+        NAMED_ARG
+          NAME_REF
+            IDENT "onRequest"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          NAME_REF
+            IDENT "respond"
+        COMMA ","
+        WHITESPACE "\n"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A WebSocket that joins `group` on the broadcast `via` names."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "joined"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "name"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "group"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "via"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+          WHITESPACE " "
+          DEFAULT
+            EQ "="
+            WHITESPACE " "
+            LITERAL
+              STRING "'shared'"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "WebSocketClient"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "client"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "connectWebSocket"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "app"
+              COMMA ","
+              WHITESPACE " "
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "Request"
+                  DOT "."
+                  NAME_REF
+                    IDENT "create"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'GET'"
+                  COMMA ","
+                  WHITESPACE " "
+                  TEMPLATE_LITERAL
+                    TEMPLATE_START "`"
+                    TEMPLATE_FRAGMENT
+                      TEMPLATE_TEXT "/socket?via="
+                    TEMPLATE_HOLE
+                      HOLE_START "{"
+                      NAME_REF
+                        IDENT "via"
+                      HOLE_END "}"
+                    TEMPLATE_FRAGMENT
+                      TEMPLATE_TEXT "&name="
+                    TEMPLATE_HOLE
+                      HOLE_START "{"
+                      NAME_REF
+                        IDENT "name"
+                      HOLE_END "}"
+                    TEMPLATE_END "`"
+                  R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "client"
+              DOT "."
+              NAME_REF
+                IDENT "sendText"
+            ARG_LIST
+              L_PAREN "("
+              TEMPLATE_LITERAL
+                TEMPLATE_START "`"
+                TEMPLATE_FRAGMENT
+                  TEMPLATE_TEXT "join|"
+                TEMPLATE_HOLE
+                  HOLE_START "{"
+                  NAME_REF
+                    IDENT "group"
+                  HOLE_END "}"
+                TEMPLATE_END "`"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            NAME_REF
+              IDENT "client"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "streaming"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "name"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "group"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "EventStreamClient"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      CALL_EXPR
+        NAME_REF
+          IDENT "connectEventStream"
+        ARG_LIST
+          L_PAREN "("
+          NAME_REF
+            IDENT "app"
+          COMMA ","
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "Request"
+              DOT "."
+              NAME_REF
+                IDENT "create"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'GET'"
+              COMMA ","
+              WHITESPACE " "
+              TEMPLATE_LITERAL
+                TEMPLATE_START "`"
+                TEMPLATE_FRAGMENT
+                  TEMPLATE_TEXT "/events?name="
+                TEMPLATE_HOLE
+                  HOLE_START "{"
+                  NAME_REF
+                    IDENT "name"
+                  HOLE_END "}"
+                TEMPLATE_FRAGMENT
+                  TEMPLATE_TEXT "&group="
+                TEMPLATE_HOLE
+                  HOLE_START "{"
+                  NAME_REF
+                    IDENT "group"
+                  HOLE_END "}"
+                TEMPLATE_END "`"
+              R_PAREN ")"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Every message a client has had, in brackets, so none at all shows as `[]`."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "seen"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "client"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "WebSocketClient"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      TEMPLATE_LITERAL
+        TEMPLATE_START "`"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "["
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          CALL_EXPR
+            FIELD_EXPR
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "client"
+                  DOT "."
+                  NAME_REF
+                    IDENT "received"
+                ARG_LIST
+                  L_PAREN "("
+                  R_PAREN ")"
+              DOT "."
+              NAME_REF
+                IDENT "join"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "' | '"
+              R_PAREN ")"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "]"
+        TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "seenStream"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "client"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "EventStreamClient"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      TEMPLATE_LITERAL
+        TEMPLATE_START "`"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "["
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          CALL_EXPR
+            FIELD_EXPR
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "client"
+                  DOT "."
+                  NAME_REF
+                    IDENT "received"
+                ARG_LIST
+                  L_PAREN "("
+                  R_PAREN ")"
+              DOT "."
+              NAME_REF
+                IDENT "join"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "' | '"
+              R_PAREN ")"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "]"
+        TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// What the connections wrote down since the last call."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "written"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "said"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "notes"
+                  DOT "."
+                  NAME_REF
+                    IDENT "get"
+                ARG_LIST
+                  L_PAREN "("
+                  R_PAREN ")"
+              DOT "."
+              NAME_REF
+                IDENT "join"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "' | '"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "notes"
+              DOT "."
+              NAME_REF
+                IDENT "set"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "empty"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            NAME_REF
+              IDENT "said"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "sent"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "result"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Result"
+              GENERIC_ARG_LIST
+                LT "<"
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "void"
+                COMMA ","
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Error"
+                GT ">"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        NAME_REF
+          IDENT "result"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          TYPE_PAT
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "result"
+            DOT "."
+            NAME_REF
+              IDENT "message"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          TYPE_PAT
+            PATH_TYPE
+              NAME_REF
+                IDENT "void"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          LITERAL
+            STRING "'sent'"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// With no channel: two groups of two with one member in common, each"
+    WHITESPACE "\n"
+    COMMENT "// send reaching its two and not the third, before any channel could"
+    WHITESPACE "\n"
+    COMMENT "// carry it."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "localOnly"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "ann"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "joined"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'ann'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'a'"
+              COMMA ","
+              WHITESPACE " "
+              NAMED_ARG
+                NAME_REF
+                  IDENT "via"
+                WHITESPACE " "
+                EQ "="
+                WHITESPACE " "
+                LITERAL
+                  STRING "'local'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "bob"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "joined"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'bob'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'a'"
+              COMMA ","
+              WHITESPACE " "
+              NAMED_ARG
+                NAME_REF
+                  IDENT "via"
+                WHITESPACE " "
+                EQ "="
+                WHITESPACE " "
+                LITERAL
+                  STRING "'local'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "bob"
+              DOT "."
+              NAME_REF
+                IDENT "sendText"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'join|b'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "cat"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "joined"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'cat'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'b'"
+              COMMA ","
+              WHITESPACE " "
+              NAMED_ARG
+                NAME_REF
+                  IDENT "via"
+                WHITESPACE " "
+                EQ "="
+                WHITESPACE " "
+                LITERAL
+                  STRING "'local'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "local"
+                DOT "."
+                NAME_REF
+                  IDENT "sendText"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'a'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'to a'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'sent'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "local"
+                DOT "."
+                NAME_REF
+                  IDENT "sendText"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'b'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'to b'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'sent'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            TEMPLATE_LITERAL
+              TEMPLATE_START "`"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "seen"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "ann"
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT " "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "seen"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "bob"
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT " "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "seen"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "cat"
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT " | "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "local"
+                    DOT "."
+                    NAME_REF
+                      IDENT "count"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'a'"
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Nothing listens until a connection is added in this process, and a"
+    WHITESPACE "\n"
+    COMMENT "// send on a broadcast nobody here joined listens to nothing, and"
+    WHITESPACE "\n"
+    COMMENT "// reaches no group of the same name on another."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "listening"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "before"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "lines"
+            DOT "."
+            NAME_REF
+              IDENT "subscribed"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "dan"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "joined"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'dan'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'l'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "unheard"
+                DOT "."
+                NAME_REF
+                  IDENT "sendText"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'l'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'unheard'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'sent'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            TEMPLATE_LITERAL
+              TEMPLATE_START "`"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                NAME_REF
+                  IDENT "before"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT " "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "lines"
+                  DOT "."
+                  NAME_REF
+                    IDENT "subscribed"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT " "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "quiet"
+                  DOT "."
+                  NAME_REF
+                    IDENT "subscribed"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT " "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "seen"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "dan"
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A send through the channel reaches each member here once, not once"
+    WHITESPACE "\n"
+    COMMENT "// from the send and again from the channel."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "once"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "eve"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "joined"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'eve'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'o'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "fay"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "joined"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'fay'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'o'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "shared"
+                DOT "."
+                NAME_REF
+                  IDENT "sendText"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'o'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'hello'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'sent'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            TEMPLATE_LITERAL
+              TEMPLATE_START "`"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "seen"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "eve"
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT " "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "seen"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "fay"
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// The text arrives as sent, through the envelope's JSON: quotes, a"
+    WHITESPACE "\n"
+    COMMENT "// backslash, a line break and characters of more than one byte."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "exact"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "gus"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "joined"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'gus'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'x'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "text"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            STRING "'say \"hi\" \\\\ \\n é ✓'"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "shared"
+                DOT "."
+                NAME_REF
+                  IDENT "sendText"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'x'"
+                COMMA ","
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "text"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'sent'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            TEMPLATE_LITERAL
+              TEMPLATE_START "`"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                BIN_EXPR
+                  PAREN_EXPR
+                    L_PAREN "("
+                    BIN_EXPR
+                      INDEX_EXPR
+                        CALL_EXPR
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "gus"
+                            DOT "."
+                            NAME_REF
+                              IDENT "received"
+                          ARG_LIST
+                            L_PAREN "("
+                            R_PAREN ")"
+                        L_BRACK "["
+                        LITERAL
+                          INT_NUMBER "0"
+                        R_BRACK "]"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "''"
+                    R_PAREN ")"
+                  WHITESPACE " "
+                  EQ2 "=="
+                  WHITESPACE " "
+                  NAME_REF
+                    IDENT "text"
+                HOLE_END "}"
+              TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// What another process published, as the library writes it, reaches the"
+    WHITESPACE "\n"
+    COMMENT "// members here."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "envelope"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "hal"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "joined"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'hal'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'e'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "lines"
+                DOT "."
+                NAME_REF
+                  IDENT "publish"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'{\"group\":\"e\",\"text\":\"from elsewhere\"}'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'published'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "seen"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "hal"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Sends from here and publishes from elsewhere arrive in the one order"
+    WHITESPACE "\n"
+    COMMENT "// they were published."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "ordered"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "ida"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "joined"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'ida'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'n'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "shared"
+                DOT "."
+                NAME_REF
+                  IDENT "sendText"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'n'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'1'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'sent'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "lines"
+                DOT "."
+                NAME_REF
+                  IDENT "publish"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'{\"group\":\"n\",\"text\":\"2\"}'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'published'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "shared"
+                DOT "."
+                NAME_REF
+                  IDENT "sendJson"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'n'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  INT_NUMBER "3"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'sent'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "seen"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "ida"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A message on the channel that isn't an envelope is logged as the"
+    WHITESPACE "\n"
+    COMMENT "// handler's failure, and the next one still runs."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "malformed"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "jan"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "joined"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'jan'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'m'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "lines"
+                DOT "."
+                NAME_REF
+                  IDENT "publish"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'not an envelope'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'published'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "shared"
+                DOT "."
+                NAME_REF
+                  IDENT "sendText"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'m'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'after'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'sent'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "entry"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "logged"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+                DOT "."
+                NAME_REF
+                  IDENT "find"
+              ARG_LIST
+                L_PAREN "("
+                LAMBDA_EXPR
+                  PARAM_LIST
+                    L_PAREN "("
+                    PARAM
+                      IDENT_PAT
+                        NAME
+                          IDENT "entry"
+                    R_PAREN ")"
+                  WHITESPACE " "
+                  FAT_ARROW "=>"
+                  WHITESPACE " "
+                  BIN_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "entry"
+                      DOT "."
+                      NAME_REF
+                        IDENT "level"
+                    WHITESPACE " "
+                    EQ2 "=="
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'error'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'logged'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "head"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            INDEX_EXPR
+              CALL_EXPR
+                FIELD_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "entry"
+                    DOT "."
+                    NAME_REF
+                      IDENT "message"
+                  DOT "."
+                  NAME_REF
+                    IDENT "split"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "':'"
+                  COMMA ","
+                  WHITESPACE " "
+                  LITERAL
+                    INT_NUMBER "2"
+                  R_PAREN ")"
+              L_BRACK "["
+              LITERAL
+                INT_NUMBER "0"
+              R_BRACK "]"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            LITERAL
+              STRING "''"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            TEMPLATE_LITERAL
+              TEMPLATE_START "`"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "seen"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "jan"
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT " "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "entry"
+                  DOT "."
+                  NAME_REF
+                    IDENT "level"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT ": "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                NAME_REF
+                  IDENT "head"
+                HOLE_END "}"
+              TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A send whose publish fails reaches nobody, and says why: on Postgres,"
+    WHITESPACE "\n"
+    COMMENT "// the channel's name (3 bytes) and the envelope around 8,000 bytes of"
+    WHITESPACE "\n"
+    COMMENT "// text (23 more) are over the 7,900 a notification holds."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "failed"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "kim"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "joined"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'kim'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'p'"
+              COMMA ","
+              WHITESPACE " "
+              NAMED_ARG
+                NAME_REF
+                  IDENT "via"
+                WHITESPACE " "
+                EQ "="
+                WHITESPACE " "
+                LITERAL
+                  STRING "'postgres'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "onPostgres"
+                DOT "."
+                NAME_REF
+                  IDENT "sendText"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'p'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'small'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'sent'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "first"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "seen"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "kim"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "refused"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "sent"
+            ARG_LIST
+              L_PAREN "("
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "onPostgres"
+                  DOT "."
+                  NAME_REF
+                    IDENT "sendText"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'p'"
+                  COMMA ","
+                  WHITESPACE " "
+                  CALL_EXPR
+                    FIELD_EXPR
+                      LITERAL
+                        STRING "''"
+                      DOT "."
+                      NAME_REF
+                        IDENT "padEnd"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        INT_NUMBER "8000"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'x'"
+                      R_PAREN ")"
+                  R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            TEMPLATE_LITERAL
+              TEMPLATE_START "`"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                NAME_REF
+                  IDENT "first"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT " | "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                NAME_REF
+                  IDENT "refused"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT " | "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "seen"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "kim"
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Added twice, a connection counts once; another makes two; removed,"
+    WHITESPACE "\n"
+    COMMENT "// one; an envelope from elsewhere for the group changes nothing; a"
+    WHITESPACE "\n"
+    COMMENT "// group never used counts 0, and so does a group on another broadcast."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "counted"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "unused"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "shared"
+              DOT "."
+              NAME_REF
+                IDENT "count"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'c'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "lee"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "joined"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'lee'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'c'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "elsewhere"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "local"
+              DOT "."
+              NAME_REF
+                IDENT "count"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'c'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "lee"
+              DOT "."
+              NAME_REF
+                IDENT "sendText"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'join|c'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "twice"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "shared"
+              DOT "."
+              NAME_REF
+                IDENT "count"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'c'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "mia"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "joined"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'mia'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'c'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "both"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "shared"
+              DOT "."
+              NAME_REF
+                IDENT "count"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'c'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "mia"
+              DOT "."
+              NAME_REF
+                IDENT "sendText"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'leave|c'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "left"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "shared"
+              DOT "."
+              NAME_REF
+                IDENT "count"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'c'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "lines"
+                DOT "."
+                NAME_REF
+                  IDENT "publish"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'{\"group\":\"c\",\"text\":\"hi\"}'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'published'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            TEMPLATE_LITERAL
+              TEMPLATE_START "`"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                NAME_REF
+                  IDENT "unused"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT " "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                NAME_REF
+                  IDENT "elsewhere"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT " "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                NAME_REF
+                  IDENT "twice"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT " "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                NAME_REF
+                  IDENT "both"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT " "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                NAME_REF
+                  IDENT "left"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT " "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "shared"
+                    DOT "."
+                    NAME_REF
+                      IDENT "count"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'c'"
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT " | "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "seen"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "lee"
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT " "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "seen"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "mia"
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Removed, a connection gets nothing more."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "removed"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "ned"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "joined"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'ned'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'r'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "shared"
+                DOT "."
+                NAME_REF
+                  IDENT "sendText"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'r'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'one'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'sent'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "ned"
+              DOT "."
+              NAME_REF
+                IDENT "sendText"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'leave|r'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "shared"
+                DOT "."
+                NAME_REF
+                  IDENT "sendText"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'r'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'two'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'sent'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "seen"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "ned"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A WebSocket and an event stream in one group each get one send."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "mixed"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "oli"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "joined"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'oli'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'both'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "pia"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "streaming"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'pia'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'both'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "shared"
+                DOT "."
+                NAME_REF
+                  IDENT "sendText"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'both'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'both'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'sent'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            TEMPLATE_LITERAL
+              TEMPLATE_START "`"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "seen"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "oli"
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT " "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "seenStream"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "pia"
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Messages may have been lost: every connection of the broadcast on that"
+    WHITESPACE "\n"
+    COMMENT "// channel is closed, a WebSocket with 1013 and its reason, a stream"
+    WHITESPACE "\n"
+    COMMENT "// ended, and a connection on another broadcast is left open. Listening"
+    WHITESPACE "\n"
+    COMMENT "// goes on, so a new member hears the next send."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "lost"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "notes"
+              DOT "."
+              NAME_REF
+                IDENT "set"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "empty"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "gil"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "joined"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'gil'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'g'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "hal"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "streaming"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'hal'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'g'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "ivy"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "joined"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'ivy'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'g'"
+              COMMA ","
+              WHITESPACE " "
+              NAMED_ARG
+                NAME_REF
+                  IDENT "via"
+                WHITESPACE " "
+                EQ "="
+                WHITESPACE " "
+                LITERAL
+                  STRING "'local'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            NAME_REF
+              IDENT "loseMessages"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "lines"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "gone"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              BIN_EXPR
+                FIELD_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "gil"
+                    DOT "."
+                    NAME_REF
+                      IDENT "closed"
+                  QUESTION_DOT "?."
+                  NAME_REF
+                    IDENT "code"
+                WHITESPACE " "
+                QUESTION2 "??"
+                WHITESPACE " "
+                LITERAL
+                  INT_NUMBER "0"
+              HOLE_END "}"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT " "
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "hal"
+                DOT "."
+                NAME_REF
+                  IDENT "closed"
+              HOLE_END "}"
+            TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "open"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          TERNARY_EXPR
+            PAREN_EXPR
+              L_PAREN "("
+              BIN_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "ivy"
+                  DOT "."
+                  NAME_REF
+                    IDENT "closed"
+                WHITESPACE " "
+                EQ2 "=="
+                WHITESPACE " "
+                LITERAL
+                  NULL_KW "null"
+              R_PAREN ")"
+            WHITESPACE " "
+            QUESTION "?"
+            WHITESPACE " "
+            LITERAL
+              STRING "'open'"
+            WHITESPACE " "
+            COLON ":"
+            WHITESPACE " "
+            LITERAL
+              STRING "'closed'"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "again"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "joined"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'joy'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'g'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "shared"
+                DOT "."
+                NAME_REF
+                  IDENT "sendText"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'g'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'after'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'sent'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            TEMPLATE_LITERAL
+              TEMPLATE_START "`"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                NAME_REF
+                  IDENT "gone"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT " | "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "written"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT " | ivy "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                NAME_REF
+                  IDENT "open"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT " | "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "seen"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "again"
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "count"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "envelope"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "exact"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "failed"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "listening"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "local"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "lost"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "malformed"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "mixed"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "once"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "ordered"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "removed"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// In this order: the local case before any channel could be used."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "localSeen"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "localOnly"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            NAME_REF
+              IDENT "interceptChannels"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "listeningSeen"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "listening"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "onceSeen"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "once"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "exactSeen"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "exact"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "envelopeSeen"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "envelope"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "orderedSeen"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "ordered"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "malformedSeen"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "malformed"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "failedSeen"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "failed"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "countSeen"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "counted"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "removedSeen"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "removed"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "mixedSeen"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "mixed"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "lostSeen"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "lost"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "count"
+                COLON ":"
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "countSeen"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "envelope"
+                COLON ":"
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "envelopeSeen"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "exact"
+                COLON ":"
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "exactSeen"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "failed"
+                COLON ":"
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "failedSeen"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "listening"
+                COLON ":"
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "listeningSeen"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "local"
+                COLON ":"
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "localSeen"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "lost"
+                COLON ":"
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "lostSeen"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "malformed"
+                COLON ":"
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "malformedSeen"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "mixed"
+                COLON ":"
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "mixedSeen"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "once"
+                COLON ":"
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "onceSeen"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "ordered"
+                COLON ":"
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "orderedSeen"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "removed"
+                COLON ":"
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "removedSeen"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

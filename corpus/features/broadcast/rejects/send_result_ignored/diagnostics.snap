@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a broadcast's `sendText` publishes, which can fail, so its `Result` is used: unlike a `ConnectionGroups` send, it isn't a statement on its own"
+---
+error[E0518]: this `Result<void, PublishError>` is ignored, so a failure would go unnoticed
+   ╭▸ src/index.sk8:10:5
+   │
+10 │     watchers.sendText('lobby', 'hello');
+   │     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ result not used
+   │
+   ├ note: A function that can fail returns a `Result`, and its failure is handled or passed on, never dropped.
+   ╰ help: pass the failure on with `try watchers.sendText('lobby', 'hello')`, handle it with `.catch((error) => …)`, or decide with `?? return …`

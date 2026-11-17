@@ -26,12 +26,29 @@ fn std_files_check_and_are_formatted() {
 /// a test can call is one a program's own scheme couldn't use.
 #[test]
 fn the_session_library_declares_no_natives() {
+    assert_plain_skate("@skate.session");
+}
+
+/// `@skate.broadcast` is plain Skate over `ConnectionGroups` and a
+/// `Channel` (*WebSockets and pub/sub*, decision 31), so a program that
+/// wants another policy (a channel per group, no envelope, another
+/// answer to a gap) builds it from the same parts, by the same rules as
+/// `@skate.session`.
+#[test]
+fn the_broadcast_library_declares_no_natives() {
+    assert_plain_skate("@skate.broadcast");
+}
+
+/// The std file `module` says `native` nowhere outside comments, and
+/// imports nothing from `@skate.test`. Both libraries listen on a
+/// channel, so an import of `@skate.channel` shows the imports were read.
+fn assert_plain_skate(module: &str) {
     let program = skate_semantics::Program::new();
     let info = program
         .infos
         .iter()
-        .find(|info| info.module == "@skate.session")
-        .expect("the session library is a std file");
+        .find(|info| info.module == module)
+        .unwrap_or_else(|| panic!("{module} is a std file"));
     let text = &program.files.get(info.id).text;
     let parse = skate_syntax::parse(text);
     let natives = parse
@@ -42,7 +59,7 @@ fn the_session_library_declares_no_natives() {
             token.text() == "native" && token.kind() != skate_syntax::SyntaxKind::COMMENT
         })
         .count();
-    assert_eq!(natives, 0, "`@skate.session` must stay plain Skate");
+    assert_eq!(natives, 0, "`{module}` must stay plain Skate");
     let imports: Vec<String> = parse
         .syntax_node()
         .descendants()
@@ -55,7 +72,7 @@ fn the_session_library_declares_no_natives() {
     );
     assert!(
         !imports.iter().any(|path| path == "@skate.test"),
-        "`@skate.session` must not import `@skate.test`: {imports:?}"
+        "`{module}` must not import `@skate.test`: {imports:?}"
     );
 }
 

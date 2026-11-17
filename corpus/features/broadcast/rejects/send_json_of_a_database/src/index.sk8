@@ -1,0 +1,14 @@
+// feature: a broadcast's `sendJson` writes plain data, and a `Database` isn't: send what was read from it
+// describes: "Broadcasting"
+// expect: error E0416
+
+import @skate.broadcast [Broadcast];
+import @skate.sql [Database];
+
+constant watchers = Broadcast.create();
+constant db = Database.configure('sqlite::memory:') ?? panic('settings');
+
+export constant announce = (): Result<void, Error> => {
+    try watchers.sendJson('lobby', db);
+    return ok();
+};

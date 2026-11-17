@@ -1,0 +1,535 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`@skate.broadcast`: with no channel a send reaches the group's members here at once, with nothing published; with a channel nothing listens until the first `add`, a send is published as one envelope and reaches each member here once, its text exactly, in one order with what others publish, and an envelope another process published reaches them too; `sendText` fails when the publish does and reaches nobody; a message that isn't an envelope is logged and the next one runs; `count` and `remove` are this process's; one group holds WebSockets and event streams; `loseMessages` closes every connection of that `Broadcast` with 1013, and leaves another's open"
+---
+global g15 empty: string[] = index.empty
+global g16 cache: Redis = index.cache
+global g17 pg: Database = index.pg
+global g18 lines: Channel = index.lines
+global g19 quiet: Channel = index.quiet
+global g20 big: Channel = index.big
+global g21 member: WebSocketHandler<Context, {}> = index.member
+global g22 follower: EventStreamHandler<Context, {}> = index.follower
+global g23 pages: Routes<Context> = index.pages
+global g24 local: Broadcast = index.local
+global g25 shared: Broadcast = index.shared
+global g26 unheard: Broadcast = index.unheard
+global g27 onPostgres: Broadcast = index.onPostgres
+global g28 notes: Shared<string[]> = index.notes
+global g29 app: Application<Context> = index.app
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, UpgradeRequired => @skate.http.UpgradeRequired.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, UpgradeRequired => @skate.http.UpgradeRequired.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, WebSocketClosed => @skate.http.WebSocketClosed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, EventStreamClosed => @skate.http.EventStreamClosed.message, InvalidImage => @skate.image.InvalidImage.message, LockBusy => @skate.lock.LockBusy.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r3 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r4 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r5 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r6 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r7 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+fn index.note(context%0: Context, line%1: string): void {
+    let mutable kept%2: string[] = call @skate.process.Shared.get(context%0.notes#4)
+    call_mutating @skate.array.$Item[].push(kept%2, line%1) into kept%2
+    call @skate.process.Shared.set(context%0.notes#4, kept%2)
+}
+
+fn index.chosen(context%0: Context, request%1: Request): Broadcast {
+    let via%2: string = or_else(call @skate.http.Query.get(request%1.url#3.query#5, "via"), "")
+    if equal(via%2, "local") {
+        return context%0.local#0
+    }
+    if equal(via%2, "postgres") {
+        return context%0.onPostgres#3
+    }
+    return context%0.shared#1
+}
+
+fn index.nameOf(request%0: Request): string {
+    return or_else(call @skate.http.Query.get(request%0.url#3.query#5, "name"), "")
+}
+
+fn index.obey(context%0: Context, socket%1: WebSocket, state%2: {}, text%3: string): Result<{}, Error> {
+    let parts%4: string[] = call @skate.string.string.split(text%3, "|", coerce(2: integer to integer | null))
+    let group%6: string = or_else({
+        let entry%5: Result<string, IndexOutOfRange> = get(parts%4, 1: integer)
+        if(is_failure(entry%5), coerce(null to string | null), coerce(unwrap_ok(entry%5) to string | null))
+    }, "")
+    let broadcast%7: Broadcast = call index.chosen(context%0, call @skate.http.WebSocket.request(socket%1))
+    if equal({
+        let entry%8: Result<string, IndexOutOfRange> = get(parts%4, 0: integer)
+        if(is_failure(entry%8), coerce(null to string | null), coerce(unwrap_ok(entry%8) to string | null))
+    }, "join") {
+        call @skate.broadcast.Broadcast.add(broadcast%7, coerce(socket%1 to WebSocket | EventStream), group%6)
+    } else {
+        if equal({
+            let entry%9: Result<string, IndexOutOfRange> = get(parts%4, 0: integer)
+            if(is_failure(entry%9), coerce(null to string | null), coerce(unwrap_ok(entry%9) to string | null))
+        }, "leave") {
+            call @skate.broadcast.Broadcast.remove(broadcast%7, coerce(socket%1 to WebSocket | EventStream), group%6)
+        }
+    }
+    return ok(state%2)
+}
+
+fn index.goodbye(context%0: Context, socket%1: WebSocket, state%2: {}, closed%3: Closed): Result<void, Error> {
+    call index.note(context%0, add(add(add(add(add(call index.nameOf(call @skate.http.WebSocket.request(socket%1)), " closed "), to_text(closed%3.code#0)), " ("), closed%3.reason#1), ")"))
+    return ok(null)
+}
+
+fn index.follow(context%0: Context, stream%1: EventStream, state%2: {}): Result<{}, Error> {
+    call @skate.broadcast.Broadcast.add(call index.chosen(context%0, call @skate.http.EventStream.request(stream%1)), coerce(stream%1 to WebSocket | EventStream), or_else(call @skate.http.Query.get(call @skate.http.EventStream.request(stream%1).url#3.query#5, "group"), ""))
+    return ok(state%2)
+}
+
+fn index.ended(context%0: Context, stream%1: EventStream, state%2: {}): Result<void, Error> {
+    call index.note(context%0, add(call index.nameOf(call @skate.http.EventStream.request(stream%1)), " ended"))
+    return ok(null)
+}
+
+fn index.respond(context%0: Context, request%1: Request, response%2: Response): Response {
+    return {
+        let result%3: Result<Response, Error> = call @skate.http.Routes.dispatch(g23, context%0, request%1, response%2)
+        if(is_failure(result%3), call_value closure index.respond#1 [response%2](unwrap_failure(result%3)), unwrap_ok(result%3))
+    }
+}
+
+fn index.joined(name%0: string, group%1: string, via%2: string): WebSocketClient {
+    let client%9: WebSocketClient = call @skate.test.connectWebSocket(g29, {
+        let arg0%3: Method = coerce("GET" to Method)
+        let arg1%4: string = add(add(add("/socket?via=", via%2), "&name="), name%0)
+        let arg2%5: Query = call @skate.http.Request.create#default.query(arg0%3, arg1%4)
+        let arg3%6: Headers = call @skate.http.Request.create#default.headers(arg0%3, arg1%4, arg2%5)
+        let arg4%7: bytes = call @skate.http.Request.create#default.body(arg0%3, arg1%4, arg2%5, arg3%6)
+        let arg5%8: {} = call @skate.http.Request.create#default.params(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7)
+        call @skate.http.Request.create(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, arg5%8, type {})
+    })
+    call @skate.test.WebSocketClient.sendText(client%9, add("join|", group%1))
+    return client%9
+}
+
+fn index.streaming(name%0: string, group%1: string): EventStreamClient {
+    return call @skate.test.connectEventStream(g29, {
+        let arg0%2: Method = coerce("GET" to Method)
+        let arg1%3: string = add(add(add("/events?name=", name%0), "&group="), group%1)
+        let arg2%4: Query = call @skate.http.Request.create#default.query(arg0%2, arg1%3)
+        let arg3%5: Headers = call @skate.http.Request.create#default.headers(arg0%2, arg1%3, arg2%4)
+        let arg4%6: bytes = call @skate.http.Request.create#default.body(arg0%2, arg1%3, arg2%4, arg3%5)
+        let arg5%7: {} = call @skate.http.Request.create#default.params(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6)
+        call @skate.http.Request.create(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7, type {})
+    })
+}
+
+fn index.seen(client%0: WebSocketClient): string {
+    return add(add("[", call @skate.array.string[].join(call @skate.test.WebSocketClient.received(client%0), " | ")), "]")
+}
+
+fn index.seenStream(client%0: EventStreamClient): string {
+    return add(add("[", call @skate.array.string[].join(call @skate.test.EventStreamClient.received(client%0), " | ")), "]")
+}
+
+fn index.written(): string {
+    let said%0: string = call @skate.array.string[].join(call @skate.process.Shared.get(g28), " | ")
+    call @skate.process.Shared.set(g28, g15)
+    return said%0
+}
+
+fn index.sent(result%0: Result<void, Error>): string {
+    return {
+        let matched%1: Result<void, Error> = result%0
+        if(test(matched%1 is Error), call_required r2(downcast(result%0 to Error)), if(test(matched%1 is void), "sent", unreachable))
+    }
+}
+
+fn index.localOnly(): string {
+    let ann%0: WebSocketClient = call index.joined("ann", "a", "local")
+    let bob%1: WebSocketClient = call index.joined("bob", "a", "local")
+    call @skate.test.WebSocketClient.sendText(bob%1, "join|b")
+    let cat%2: WebSocketClient = call index.joined("cat", "b", "local")
+    {
+        let result%3: Result<void, PublishError> = call @skate.broadcast.Broadcast.sendText(g24, "a", "to a")
+        if(is_failure(result%3), panic("sent", cause: result%3), unwrap_ok(result%3))
+    }
+    {
+        let result%4: Result<void, PublishError> = call @skate.broadcast.Broadcast.sendText(g24, "b", "to b")
+        if(is_failure(result%4), panic("sent", cause: result%4), unwrap_ok(result%4))
+    }
+    return add(add(add(add(add(add(call index.seen(ann%0), " "), call index.seen(bob%1)), " "), call index.seen(cat%2)), " | "), to_text(call @skate.broadcast.Broadcast.count(g24, "a")))
+}
+
+fn index.listening(): string {
+    let before%0: boolean = call @skate.channel.Channel.subscribed(g18)
+    let dan%4: WebSocketClient = {
+        let arg0%1: string = "dan"
+        let arg1%2: string = "l"
+        let arg2%3: string = call index.joined#default.via(arg0%1, arg1%2)
+        call index.joined(arg0%1, arg1%2, arg2%3)
+    }
+    {
+        let result%5: Result<void, PublishError> = call @skate.broadcast.Broadcast.sendText(g26, "l", "unheard")
+        if(is_failure(result%5), panic("sent", cause: result%5), unwrap_ok(result%5))
+    }
+    return add(add(add(add(add(add(to_text(before%0), " "), to_text(call @skate.channel.Channel.subscribed(g18))), " "), to_text(call @skate.channel.Channel.subscribed(g19))), " "), call index.seen(dan%4))
+}
+
+fn index.once(): string {
+    let eve%3: WebSocketClient = {
+        let arg0%0: string = "eve"
+        let arg1%1: string = "o"
+        let arg2%2: string = call index.joined#default.via(arg0%0, arg1%1)
+        call index.joined(arg0%0, arg1%1, arg2%2)
+    }
+    let fay%7: WebSocketClient = {
+        let arg0%4: string = "fay"
+        let arg1%5: string = "o"
+        let arg2%6: string = call index.joined#default.via(arg0%4, arg1%5)
+        call index.joined(arg0%4, arg1%5, arg2%6)
+    }
+    {
+        let result%8: Result<void, PublishError> = call @skate.broadcast.Broadcast.sendText(g25, "o", "hello")
+        if(is_failure(result%8), panic("sent", cause: result%8), unwrap_ok(result%8))
+    }
+    return add(add(call index.seen(eve%3), " "), call index.seen(fay%7))
+}
+
+fn index.exact(): string {
+    let gus%3: WebSocketClient = {
+        let arg0%0: string = "gus"
+        let arg1%1: string = "x"
+        let arg2%2: string = call index.joined#default.via(arg0%0, arg1%1)
+        call index.joined(arg0%0, arg1%1, arg2%2)
+    }
+    let text%4: string = "say \"hi\" \\ \n é ✓"
+    {
+        let result%5: Result<void, PublishError> = call @skate.broadcast.Broadcast.sendText(g25, "x", text%4)
+        if(is_failure(result%5), panic("sent", cause: result%5), unwrap_ok(result%5))
+    }
+    return to_text(equal(or_else({
+        let entry%6: Result<string, IndexOutOfRange> = get(call @skate.test.WebSocketClient.received(gus%3), 0: integer)
+        if(is_failure(entry%6), coerce(null to string | null), coerce(unwrap_ok(entry%6) to string | null))
+    }, ""), text%4))
+}
+
+fn index.envelope(): string {
+    let hal%3: WebSocketClient = {
+        let arg0%0: string = "hal"
+        let arg1%1: string = "e"
+        let arg2%2: string = call index.joined#default.via(arg0%0, arg1%1)
+        call index.joined(arg0%0, arg1%1, arg2%2)
+    }
+    {
+        let result%4: Result<void, PublishError> = call @skate.channel.Channel.publish(g18, "{\"group\":\"e\",\"text\":\"from elsewhere\"}")
+        if(is_failure(result%4), panic("published", cause: result%4), unwrap_ok(result%4))
+    }
+    return call index.seen(hal%3)
+}
+
+fn index.ordered(): string {
+    let ida%3: WebSocketClient = {
+        let arg0%0: string = "ida"
+        let arg1%1: string = "n"
+        let arg2%2: string = call index.joined#default.via(arg0%0, arg1%1)
+        call index.joined(arg0%0, arg1%1, arg2%2)
+    }
+    {
+        let result%4: Result<void, PublishError> = call @skate.broadcast.Broadcast.sendText(g25, "n", "1")
+        if(is_failure(result%4), panic("sent", cause: result%4), unwrap_ok(result%4))
+    }
+    {
+        let result%5: Result<void, PublishError> = call @skate.channel.Channel.publish(g18, "{\"group\":\"n\",\"text\":\"2\"}")
+        if(is_failure(result%5), panic("published", cause: result%5), unwrap_ok(result%5))
+    }
+    {
+        let result%6: Result<void, PublishError> = call @skate.broadcast.Broadcast.sendJson(g25, "n", 3: integer)
+        if(is_failure(result%6), panic("sent", cause: result%6), unwrap_ok(result%6))
+    }
+    return call index.seen(ida%3)
+}
+
+fn index.malformed(): string {
+    let jan%3: WebSocketClient = {
+        let arg0%0: string = "jan"
+        let arg1%1: string = "m"
+        let arg2%2: string = call index.joined#default.via(arg0%0, arg1%1)
+        call index.joined(arg0%0, arg1%1, arg2%2)
+    }
+    {
+        let result%4: Result<void, PublishError> = call @skate.channel.Channel.publish(g18, "not an envelope")
+        if(is_failure(result%4), panic("published", cause: result%4), unwrap_ok(result%4))
+    }
+    {
+        let result%5: Result<void, PublishError> = call @skate.broadcast.Broadcast.sendText(g25, "m", "after")
+        if(is_failure(result%5), panic("sent", cause: result%5), unwrap_ok(result%5))
+    }
+    let entry%6: LogEntry = or_else(call @skate.array.$Item[].find(call @skate.test.logged(), coerce(closure index.malformed#1 [] to (item: LogEntry) => boolean)), panic("logged"))
+    let head%8: string = or_else({
+        let entry%7: Result<string, IndexOutOfRange> = get(call @skate.string.string.split(entry%6.message#1, ":", coerce(2: integer to integer | null)), 0: integer)
+        if(is_failure(entry%7), coerce(null to string | null), coerce(unwrap_ok(entry%7) to string | null))
+    }, "")
+    return add(add(add(add(call index.seen(jan%3), " "), to_text(entry%6.level#0)), ": "), head%8)
+}
+
+fn index.failed(): string {
+    let kim%0: WebSocketClient = call index.joined("kim", "p", "postgres")
+    {
+        let result%1: Result<void, PublishError> = call @skate.broadcast.Broadcast.sendText(g27, "p", "small")
+        if(is_failure(result%1), panic("sent", cause: result%1), unwrap_ok(result%1))
+    }
+    let first%2: string = call index.seen(kim%0)
+    let refused%3: string = call index.sent(coerce(call @skate.broadcast.Broadcast.sendText(g27, "p", call @skate.string.string.padEnd("", 8000: integer, "x")) to Result<void, Error>))
+    return add(add(add(add(first%2, " | "), refused%3), " | "), call index.seen(kim%0))
+}
+
+fn index.counted(): string {
+    let unused%0: integer = call @skate.broadcast.Broadcast.count(g25, "c")
+    let lee%4: WebSocketClient = {
+        let arg0%1: string = "lee"
+        let arg1%2: string = "c"
+        let arg2%3: string = call index.joined#default.via(arg0%1, arg1%2)
+        call index.joined(arg0%1, arg1%2, arg2%3)
+    }
+    let elsewhere%5: integer = call @skate.broadcast.Broadcast.count(g24, "c")
+    call @skate.test.WebSocketClient.sendText(lee%4, "join|c")
+    let twice%6: integer = call @skate.broadcast.Broadcast.count(g25, "c")
+    let mia%10: WebSocketClient = {
+        let arg0%7: string = "mia"
+        let arg1%8: string = "c"
+        let arg2%9: string = call index.joined#default.via(arg0%7, arg1%8)
+        call index.joined(arg0%7, arg1%8, arg2%9)
+    }
+    let both%11: integer = call @skate.broadcast.Broadcast.count(g25, "c")
+    call @skate.test.WebSocketClient.sendText(mia%10, "leave|c")
+    let left%12: integer = call @skate.broadcast.Broadcast.count(g25, "c")
+    {
+        let result%13: Result<void, PublishError> = call @skate.channel.Channel.publish(g18, "{\"group\":\"c\",\"text\":\"hi\"}")
+        if(is_failure(result%13), panic("published", cause: result%13), unwrap_ok(result%13))
+    }
+    return add(add(add(add(add(add(add(add(add(add(add(add(add(add(to_text(unused%0), " "), to_text(elsewhere%5)), " "), to_text(twice%6)), " "), to_text(both%11)), " "), to_text(left%12)), " "), to_text(call @skate.broadcast.Broadcast.count(g25, "c"))), " | "), call index.seen(lee%4)), " "), call index.seen(mia%10))
+}
+
+fn index.removed(): string {
+    let ned%3: WebSocketClient = {
+        let arg0%0: string = "ned"
+        let arg1%1: string = "r"
+        let arg2%2: string = call index.joined#default.via(arg0%0, arg1%1)
+        call index.joined(arg0%0, arg1%1, arg2%2)
+    }
+    {
+        let result%4: Result<void, PublishError> = call @skate.broadcast.Broadcast.sendText(g25, "r", "one")
+        if(is_failure(result%4), panic("sent", cause: result%4), unwrap_ok(result%4))
+    }
+    call @skate.test.WebSocketClient.sendText(ned%3, "leave|r")
+    {
+        let result%5: Result<void, PublishError> = call @skate.broadcast.Broadcast.sendText(g25, "r", "two")
+        if(is_failure(result%5), panic("sent", cause: result%5), unwrap_ok(result%5))
+    }
+    return call index.seen(ned%3)
+}
+
+fn index.mixed(): string {
+    let oli%3: WebSocketClient = {
+        let arg0%0: string = "oli"
+        let arg1%1: string = "both"
+        let arg2%2: string = call index.joined#default.via(arg0%0, arg1%1)
+        call index.joined(arg0%0, arg1%1, arg2%2)
+    }
+    let pia%4: EventStreamClient = call index.streaming("pia", "both")
+    {
+        let result%5: Result<void, PublishError> = call @skate.broadcast.Broadcast.sendText(g25, "both", "both")
+        if(is_failure(result%5), panic("sent", cause: result%5), unwrap_ok(result%5))
+    }
+    return add(add(call index.seen(oli%3), " "), call index.seenStream(pia%4))
+}
+
+fn index.lost(): string {
+    call @skate.process.Shared.set(g28, g15)
+    let gil%3: WebSocketClient = {
+        let arg0%0: string = "gil"
+        let arg1%1: string = "g"
+        let arg2%2: string = call index.joined#default.via(arg0%0, arg1%1)
+        call index.joined(arg0%0, arg1%1, arg2%2)
+    }
+    let hal%4: EventStreamClient = call index.streaming("hal", "g")
+    let ivy%5: WebSocketClient = call index.joined("ivy", "g", "local")
+    call @skate.test.loseMessages(g18)
+    let gone%7: string = add(add(to_text(or_else({
+        let value%6: Closed | null = call @skate.test.WebSocketClient.closed(gil%3)
+        if(test(value%6 is null), coerce(null to integer | null), coerce(downcast(value%6 to Closed).code#0 to integer | null))
+    }, 0: integer)), " "), to_text(call @skate.test.EventStreamClient.closed(hal%4)))
+    let open%8: string = if(equal(call @skate.test.WebSocketClient.closed(ivy%5), null), "open", "closed")
+    let again%12: WebSocketClient = {
+        let arg0%9: string = "joy"
+        let arg1%10: string = "g"
+        let arg2%11: string = call index.joined#default.via(arg0%9, arg1%10)
+        call index.joined(arg0%9, arg1%10, arg2%11)
+    }
+    {
+        let result%13: Result<void, PublishError> = call @skate.broadcast.Broadcast.sendText(g25, "g", "after")
+        if(is_failure(result%13), panic("sent", cause: result%13), unwrap_ok(result%13))
+    }
+    return add(add(add(add(add(add(gone%7, " | "), call index.written()), " | ivy "), open%8), " | "), call index.seen(again%12))
+}
+
+fn index.main(): { count: string, envelope: string, exact: string, failed: string, listening: string, local: string, lost: string, malformed: string, mixed: string, once: string, ordered: string, removed: string } {
+    let localSeen%0: string = call index.localOnly()
+    call @skate.test.interceptChannels()
+    let listeningSeen%1: string = call index.listening()
+    let onceSeen%2: string = call index.once()
+    let exactSeen%3: string = call index.exact()
+    let envelopeSeen%4: string = call index.envelope()
+    let orderedSeen%5: string = call index.ordered()
+    let malformedSeen%6: string = call index.malformed()
+    let failedSeen%7: string = call index.failed()
+    let countSeen%8: string = call index.counted()
+    let removedSeen%9: string = call index.removed()
+    let mixedSeen%10: string = call index.mixed()
+    let lostSeen%11: string = call index.lost()
+    return record { countSeen%8, envelopeSeen%4, exactSeen%3, failedSeen%7, listeningSeen%1, localSeen%0, lostSeen%11, malformedSeen%6, mixedSeen%10, onceSeen%2, orderedSeen%5, removedSeen%9 }
+}
+
+fn index.empty(): string[] {
+    return []: string[]
+}
+
+fn index.cache(): Redis {
+    return {
+        let result%5: Result<Redis, ConfigurationError> = {
+            let arg0%0: string = "redis://127.0.0.1:1"
+            let arg1%1: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%0)
+            let arg2%2: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%0, arg1%1)
+            let arg3%3: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%0, arg1%1, arg2%2)
+            let arg4%4: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%0, arg1%1, arg2%2, arg3%3)
+            call @skate.redis.Redis.configure(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4)
+        }
+        if(is_failure(result%5), panic("configured", cause: result%5), unwrap_ok(result%5))
+    }
+}
+
+fn index.pg(): Database {
+    return {
+        let result%0: Result<Database, ConfigurationError> = call @skate.sql.Database.configure("postgres://app@127.0.0.1:3/app?sslmode=disable")
+        if(is_failure(result%0), panic("configured", cause: result%0), unwrap_ok(result%0))
+    }
+}
+
+fn index.lines(): Channel {
+    return {
+        let result%3: Result<Channel, ConfigurationError> = {
+            let arg0%0: Database | Redis = coerce(g16 to Database | Redis)
+            let arg1%1: string = "lines"
+            let arg2%2: boolean = call @skate.channel.Channel.configure#default.pattern(arg0%0, arg1%1)
+            call @skate.channel.Channel.configure(arg0%0, arg1%1, arg2%2)
+        }
+        if(is_failure(result%3), panic("configured", cause: result%3), unwrap_ok(result%3))
+    }
+}
+
+fn index.quiet(): Channel {
+    return {
+        let result%3: Result<Channel, ConfigurationError> = {
+            let arg0%0: Database | Redis = coerce(g16 to Database | Redis)
+            let arg1%1: string = "quiet"
+            let arg2%2: boolean = call @skate.channel.Channel.configure#default.pattern(arg0%0, arg1%1)
+            call @skate.channel.Channel.configure(arg0%0, arg1%1, arg2%2)
+        }
+        if(is_failure(result%3), panic("configured", cause: result%3), unwrap_ok(result%3))
+    }
+}
+
+fn index.big(): Channel {
+    return {
+        let result%3: Result<Channel, ConfigurationError> = {
+            let arg0%0: Database | Redis = coerce(g17 to Database | Redis)
+            let arg1%1: string = "big"
+            let arg2%2: boolean = call @skate.channel.Channel.configure#default.pattern(arg0%0, arg1%1)
+            call @skate.channel.Channel.configure(arg0%0, arg1%1, arg2%2)
+        }
+        if(is_failure(result%3), panic("configured", cause: result%3), unwrap_ok(result%3))
+    }
+}
+
+fn index.member(): WebSocketHandler<Context, {}> {
+    return {
+        let arg1%0: ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null = coerce(index.obey to ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null)
+        let arg3%1: ((context: Context, socket: WebSocket, state: {}, closed: Closed) => Result<void, Error>) | null = coerce(index.goodbye to ((context: Context, socket: WebSocket, state: {}, closed: Closed) => Result<void, Error>) | null)
+        let arg0%2: ((context: Context, socket: WebSocket, state: {}) => Result<{}, Error>) | null = call @skate.http.WebSocketHandler.create#default.onOpen()
+        let arg2%3: ((context: Context, socket: WebSocket, state: {}, data: bytes) => Result<{}, Error>) | null = call @skate.http.WebSocketHandler.create#default.onBinaryMessage(arg0%2, arg1%0)
+        call @skate.http.WebSocketHandler.create(arg0%2, arg1%0, arg2%3, arg3%1)
+    }
+}
+
+fn index.follower(): EventStreamHandler<Context, {}> {
+    return call @skate.http.EventStreamHandler.create(coerce(index.follow to ((context: Context, stream: EventStream, state: {}) => Result<{}, Error>) | null), coerce(index.ended to ((context: Context, stream: EventStream, state: {}) => Result<void, Error>) | null))
+}
+
+fn index.pages#1(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
+    return coerce({
+        let arg0%3: Response = response%2
+        let arg1%4: Request = request%1
+        let arg2%5: WebSocketHandler<Context, {}> = g21
+        let arg3%6: Context = context%0
+        let arg4%7: {} = call @skate.http.upgrade#default.state(arg0%3, arg1%4, arg2%5, arg3%6)
+        let arg5%8: string[] = call @skate.http.upgrade#default.protocols(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7)
+        call @skate.http.Response.upgrade(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, arg5%8)
+    } to Result<Response, Error>)
+}
+
+fn index.pages#2(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
+    return ok(call @skate.http.Response.setEventStream(response%2, request%1, g22, context%0, record {  }, type {}))
+}
+
+fn index.pages(): Routes<Context> {
+    return call @skate.http.Routes.add(call @skate.http.Routes.add({
+        let arg0%0: Context = type Context
+        let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
+        call @skate.http.Routes.create(arg0%0, arg1%1)
+    }, coerce("GET" to Method), "/socket", closure index.pages#1 [], type {}), coerce("GET" to Method), "/events", closure index.pages#2 [], type {})
+}
+
+fn index.respond#1(error%0: Error): Response captures [response%1: Response] {
+    return {
+        let arg0%2: Response = response%1
+        let arg1%3: Error = error%0
+        let arg2%4: 'json' | 'text' = call @skate.http.answer#default.format(arg0%2, arg1%3)
+        call @skate.http.Response.answer(arg0%2, arg1%3, arg2%4)
+    }
+}
+
+fn index.local(): Broadcast {
+    return {
+        let arg0%0: Channel | null = call @skate.broadcast.Broadcast.create#default.channel()
+        call @skate.broadcast.Broadcast.create(arg0%0)
+    }
+}
+
+fn index.shared(): Broadcast {
+    return call @skate.broadcast.Broadcast.create(coerce(g18 to Channel | null))
+}
+
+fn index.unheard(): Broadcast {
+    return call @skate.broadcast.Broadcast.create(coerce(g19 to Channel | null))
+}
+
+fn index.onPostgres(): Broadcast {
+    return call @skate.broadcast.Broadcast.create(coerce(g20 to Channel | null))
+}
+
+fn index.notes(): Shared<string[]> {
+    return call @skate.process.Shared.create(g15, type string[])
+}
+
+fn index.app(): Application<Context> {
+    return {
+        let arg0%0: Context = Context { g24, g25, g26, g27, g28 }
+        let arg1%1: (context: Context, request: Request, response: Response) => Response = index.respond
+        let arg2%2: (context: Context) => Result<void, Error> = call @skate.http.Application.create#default.onStart(arg0%0, arg1%1)
+        call @skate.http.Application.create(arg0%0, arg1%1, arg2%2)
+    }
+}
+
+fn index.joined#default.via(name%0: string, group%1: string): string {
+    return "shared"
+}
+
+fn index.malformed#1(entry%0: LogEntry): boolean {
+    return equal(entry%0.level#0, "error")
+}

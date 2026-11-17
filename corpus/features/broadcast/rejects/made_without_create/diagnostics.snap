@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `Broadcast` is made by `Broadcast.create`, since its groups and channel are private to the library"
+---
+error[E0226]: `Broadcast` has private members, so it's built only in its own file
+  ╭▸ src/index.sk8:8:31
+  │
+8 │ constant watchers = Broadcast({ groups: ConnectionGroups.create(), channel: null });
+  │                               ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ a `Broadcast` built here
+  │
+  ├ note: Building a value sets every member, and `groups`, `channel` can only be set in `Broadcast`'s file.
+  ╰ help: build one with `Broadcast.create(…)`
