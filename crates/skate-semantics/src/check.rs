@@ -111,6 +111,8 @@ enum Origin {
     Argument {
         function: String,
         param: String,
+        /// `function` is the standard library's.
+        std: bool,
         declared: Option<(FileId, Range<usize>)>,
         /// The next parameter's type, when this argument is written in
         /// its place and that one is left out: a fix can add it after.
@@ -2174,6 +2176,10 @@ impl Checker<'_> {
     }
 
     fn report_mismatch(&mut self, node: &SyntaxNode, found: TypeId, expected: TypeId) {
+        if let Some(diagnostic) = self.hook_mismatch(node, found, expected) {
+            self.analysis.diagnostics.push(diagnostic);
+            return;
+        }
         let file = self.file();
         let at = trimmed_range(node);
         let types = &self.sig.types;
@@ -2229,6 +2235,106 @@ impl Checker<'_> {
         self.point_to_narrowing(node);
     }
 
+    /// A function given to `Application.create` as its `onRequest` or
+    /// `onStart` that doesn't fit (decisions: *Application value*). The
+    /// mismatch would show a function type the reader never wrote, with
+    /// the context's type where `$Context` was: this names the hook, the
+    /// function and the two context types instead.
+    fn hook_mismatch(
+        &mut self,
+        node: &SyntaxNode,
+        found: TypeId,
+        expected: TypeId,
+    ) -> Option<skate_diagnostics::Diagnostic> {
+        let hook = match self.frames.last()?.expecting.clone()? {
+            (
+                ty,
+                Origin::Argument {
+                    function,
+                    param,
+                    std: true,
+                    ..
+                },
+            ) if ty == expected
+                && function == "Application.create"
+                && (param == "onRequest" || param == "onStart") =>
+            {
+                param
+            }
+            _ => return None,
+        };
+        let TypeKind::Function(wanted) = self.sig.types.kind(expected).clone() else {
+            return None;
+        };
+        let TypeKind::Function(given) = self.sig.types.kind(found).clone() else {
+            return None;
+        };
+        if wanted.params.len() != given.params.len() || wanted.params.is_empty() {
+            return None;
+        }
+        let file = self.file();
+        let at = trimmed_range(node);
+        let text = node.text().to_string();
+        let text = text.trim().to_string();
+        let named = !text.is_empty()
+            && text
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.');
+        let function = named.then_some(text.as_str());
+        // The first parameter is the context, which `$Context` is fixed to
+        // by the `context` argument.
+        let (context, takes) = (wanted.params[0].ty, given.params[0].ty);
+        let rest_fit = (1..wanted.params.len())
+            .all(|i| self.sig.types.fits(wanted.params[i].ty, given.params[i].ty));
+        if !self.sig.types.fits(context, takes) {
+            if !rest_fit {
+                return None;
+            }
+            let argument = context_argument(node);
+            // `context = { … }` for a `Context`: the literal's own record
+            // type fixed `$Context`, where the reader meant their type.
+            let named_type = matches!(self.sig.types.kind(takes), TypeKind::Named(..));
+            let shape = self.shape_of(takes);
+            let literal_fits = self.sig.types.fits(context, shape);
+            let wrap = argument.as_ref().and_then(|argument| {
+                (named_type && literal_fits && argument.kind() == OBJECT_EXPR)
+                    .then(|| (trimmed_range(argument), argument.text().to_string()))
+            });
+            let (takes, context) = (
+                self.sig.types.display(takes),
+                self.sig.types.display(context),
+            );
+            return Some(errors::hook_context(
+                file,
+                at,
+                &hook,
+                function,
+                &takes,
+                &context,
+                argument.map(|argument| trimmed_range(&argument)),
+                wrap,
+            ));
+        }
+        let returns = given.ret;
+        if hook == "onRequest"
+            && rest_fit
+            && let TypeKind::Result(value, _) = *self.sig.types.kind(returns)
+            && self.sig.types.fits(value, wanted.ret)
+        {
+            let names: Vec<String> = given.params.iter().map(|p| p.name.clone()).collect();
+            let names = if names.len() == 3 && names.iter().all(|n| !n.is_empty()) {
+                names
+            } else {
+                vec!["context".into(), "request".into(), "response".into()]
+            };
+            let returns = self.sig.types.display(returns);
+            return Some(errors::on_request_result(
+                file, at, function, &returns, &names,
+            ));
+        }
+        None
+    }
+
     /// Where `expected` comes from, when the value being checked is
     /// checked against it, as a mismatch shows it.
     fn expectation(&mut self, expected: TypeId) -> errors::Expectation {
@@ -2253,6 +2359,7 @@ impl Checker<'_> {
                 param,
                 declared,
                 next,
+                ..
             }) => errors::Expectation {
                 next: next.map(|next| self.sig.types.display(next)),
                 called: Some(function.clone()),
@@ -5021,6 +5128,7 @@ impl Checker<'_> {
                 let origin = Origin::Argument {
                     function: name.clone(),
                     param: function.params[i].name.clone(),
+                    std: self.program.info(callee_def.file).is_std,
                     declared: self.param_range(&callee_def, i),
                     next,
                 };
@@ -6315,6 +6423,31 @@ fn short_text(node: &SyntaxNode) -> String {
     } else {
         String::from("value")
     }
+}
+
+/// The `context` argument of the call `node` is an argument to: named,
+/// or the first given in its place.
+fn context_argument(node: &SyntaxNode) -> Option<SyntaxNode> {
+    let mut list = node.parent()?;
+    if list.kind() == NAMED_ARG {
+        list = list.parent()?;
+    }
+    if list.kind() != ARG_LIST {
+        return None;
+    }
+    let named = list.children().find_map(|arg| {
+        (arg.kind() == NAMED_ARG
+            && arg
+                .children()
+                .find(|c| c.kind() == NAME_REF)
+                .is_some_and(|key| name_text(&key) == "context"))
+        .then(|| arg.children().filter(|c| is_expr(c.kind())).last())
+        .flatten()
+    });
+    named.or_else(|| {
+        list.children()
+            .find(|arg| arg.kind() != NAMED_ARG && is_expr(arg.kind()))
+    })
 }
 
 /// The function `node` is an argument to, as it's written

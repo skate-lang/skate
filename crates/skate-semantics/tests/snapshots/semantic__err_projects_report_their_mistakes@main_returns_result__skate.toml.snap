@@ -3,11 +3,11 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: "render_human(&analysis.diagnostics, &program.files, false)"
 input_file: corpus/semantic/err/main_returns_result/skate.toml
 ---
-error[E0710]: `main` has to return a `Response`, not a `Result`
-  ╭▸ src/index.sk8:6:17
+error[E0725]: the server no longer calls `main`: it reads `app`
+  ╭▸ src/index.sk8:7:17
   │
-6 │ export constant main = (
-  │                 ━━━━ this returns `Result<Response, SimpleError>`
+7 │ export constant main = (
+  │                 ━━━━ the server used to call this for each request
   │
-  ├ note: `main` has one signature, so every failure gets an answer you chose. The functions it calls can still return a `Result`.
-  ╰ help: move the work into a function that returns the `Result`, and answer its failure in `main`: `return respond(request, response).catch((error) => ok(response.setStatus(Status.internalServerError)));`
+  ├ note: A web program exports an `Application` named `app`: the context every request is given, and the function that answers one. Run `skate explain E0725` for the whole change.
+  ╰ help: serve it from an application: add `export constant app = Application.create(context = {}, onRequest = (context, request, response) => main(request, response).catch((error) => ok(response.answer(error))));`, and `Application` to what this file imports from `@skate.http`

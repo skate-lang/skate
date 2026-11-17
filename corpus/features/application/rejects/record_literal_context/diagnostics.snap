@@ -1,0 +1,18 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a record written out as the context is a record of its own fields, so it doesn't fix `$Context` to the `Context` the functions take; the fix names the type"
+---
+error[E0304]: the application's `onRequest` takes a `Context`, but its context is a `{ greeting: string }`
+   ╭▸ src/index.sk8:14:87
+   │
+14 │ export constant app = Application.create(context = { greeting: 'hello' }, onRequest = respond);
+   │                                                    ┬────────────────────              ━━━━━━━ `respond` takes a `Context` first: the context it's given
+   │                                                    │
+   │                                                    the context is a `{ greeting: string }`
+   │
+   ╰ note: `Application.create` takes the context's type from `context`, and a record written out is a record of its own fields until it's given a type: name the type to make it a `Context`.
+help: make the context a `Context` (`skate check --write` can apply this)
+   ╭╴
+14 - export constant app = Application.create(context = { greeting: 'hello' }, onRequest = respond);
+14 + export constant app = Application.create(context = Context({ greeting: 'hello' }), onRequest = respond);
+   ╰╴

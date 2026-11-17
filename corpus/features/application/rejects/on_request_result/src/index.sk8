@@ -1,0 +1,23 @@
+// feature: an application's `onRequest` returns a `Response`, never a `Result`, so every failure is answered the way the program chose; the fix answers it with `response.answer`
+// describes: "Web runtime model"
+// expect: error E0710
+
+import @skate.http [Application, NotFound, Request, Response];
+
+type Context = { greeting: string };
+
+constant respond = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => {
+    if (request.url.path != '/') {
+        fail NotFound({ reason: 'only the front page' });
+    }
+    return ok(response.setText(context.greeting));
+};
+
+export constant app = Application.create(
+    context = Context({ greeting: 'hello' }),
+    onRequest = respond,
+);

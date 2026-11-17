@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an application's `onRequest` returns a `Response`, never a `Result`, so every failure is answered the way the program chose; the fix answers it with `response.answer`"
+---
+error[E0710]: an application's `onRequest` has to return a `Response`, not a `Result`
+   ╭▸ src/index.sk8:22:17
+   │
+22 │     onRequest = respond,
+   │                 ━━━━━━━ `respond` returns `Result<Response, Error>`
+   │
+   ╰ note: The server sends what `onRequest` returns, so every failure gets an answer you chose. The functions it calls can still return a `Result`.
+help: answer its failure: `response.answer` sends an `HttpError` with its status, and anything else as a 500
+   ╭╴
+22 -     onRequest = respond,
+22 +     onRequest = (context, request, response) => respond(context, request, response).catch((error) => ok(response.answer(error))),
+   ╰╴

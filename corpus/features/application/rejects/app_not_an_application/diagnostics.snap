@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "the entrypoint's exported `app` is what the server serves, so it has to be an `Application`; a request function exported as `app` is named and built into one"
+---
+error[E0710]: `app` has to be an `Application`
+  ╭▸ src/index.sk8:7:17
+  │
+7 │ export constant app = (request: Request, response: Response): Response => response.setText('hello');
+  │                 ━━━ this is `(request: Request, response: Response) => Response`
+  │
+  ├ note: The server serves the entrypoint's exported `app`, an `Application` that holds the context every request is given and the function that answers each one.
+  ╰ help: name this function `respond`, and build `app` from it: `export constant app = Application.create(context = {}, onRequest = (context, request, response) => respond(request, response));`, importing `Application` from `@skate.http`

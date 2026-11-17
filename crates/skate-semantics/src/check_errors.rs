@@ -3728,24 +3728,83 @@ pub(crate) fn unsupported_unknown(file: FileId, at: Range<usize>, function: &str
     .note("`skate check` only accepts code the compiler can run. Which part is unsupported couldn't be determined, which is a bug in the compiler: please report this program.")
 }
 
-/// E0710: the entrypoint's `main` isn't a shape the server calls.
-pub(crate) fn entrypoint_shape(
+/// E0304 for a hook given to `Application.create` that takes another
+/// context than the application's. `function` is the argument as
+/// written, when it's a name; `wrap` is the `context` argument, a record
+/// literal that fits the type the function takes, and its text.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn hook_context(
     file: FileId,
     at: Range<usize>,
-    params: &str,
-    ret: &str,
-    returns_result: bool,
+    hook: &str,
+    function: Option<&str>,
+    takes: &str,
+    context: &str,
+    argument: Option<Range<usize>>,
+    wrap: Option<(Range<usize>, String)>,
 ) -> Diagnostic {
-    if returns_result {
-        return Diagnostic::error("E0710", "`main` has to return a `Response`, not a `Result`")
-            .primary(span(file, at), format!("this returns `{ret}`"))
-            .note("`main` has one signature, so every failure gets an answer you chose. The functions it calls can still return a `Result`.")
-            .help("move the work into a function that returns the `Result`, and answer its failure in `main`: `return respond(request, response).catch((error) => ok(response.setStatus(Status.internalServerError)));`");
+    let who = function.map_or_else(|| "this function".to_string(), |f| format!("`{f}`"));
+    let mut diagnostic = Diagnostic::error(
+        "E0304",
+        format!("the application's `{hook}` takes a `{takes}`, but its context is a `{context}`"),
+    )
+    .primary(
+        span(file, at),
+        format!("{who} takes a `{takes}` first: the context it's given"),
+    );
+    if let Some(argument) = argument {
+        diagnostic = diagnostic.secondary(
+            span(file, argument),
+            format!("the context is a `{context}`"),
+        );
     }
-    Diagnostic::error("E0710", "`main` isn't a shape the server can call")
-        .primary(span(file, at), format!("this is `({params}): {ret}`"))
-        .note("The server hands `main` the request and a seed response carrying the project's defaults, and sends back the response it returns. Returning it, rather than sending it, is what makes exactly one response per request a matter of the type rather than of the code's paths.")
-        .help("write `export constant main = (request: Request, response: Response): Response => …;`")
+    match wrap {
+        Some((range, text)) => diagnostic
+            .note(format!("`Application.create` takes the context's type from `context`, and a record written out is a record of its own fields until it's given a type: name the type to make it a `{takes}`."))
+            .suggest(
+                format!("make the context a `{takes}`"),
+                [Edit::replace(span(file, range), format!("{takes}({})", text.trim()))],
+                Applicability::Mechanical,
+            ),
+        None => diagnostic
+            .note(format!("The server calls `{hook}` with the application's context, so every function it holds takes the context's type first."))
+            .help(format!("pass a `{takes}` as `context`, or have {who} take a `{context}`")),
+    }
+}
+
+/// E0710: the `onRequest` given to `Application.create` returns a
+/// `Result`. `names` are the function's parameters, for the lambda that
+/// answers its failure.
+pub(crate) fn on_request_result(
+    file: FileId,
+    at: Range<usize>,
+    function: Option<&str>,
+    returns: &str,
+    names: &[String],
+) -> Diagnostic {
+    let who = function.map_or_else(|| "this".to_string(), |f| format!("`{f}`"));
+    let diagnostic = Diagnostic::error(
+        "E0710",
+        "an application's `onRequest` has to return a `Response`, not a `Result`",
+    )
+    .primary(span(file, at.clone()), format!("{who} returns `{returns}`"))
+    .note("The server sends what `onRequest` returns, so every failure gets an answer you chose. The functions it calls can still return a `Result`.");
+    let [context, request, response] = names else {
+        return diagnostic;
+    };
+    match function {
+        Some(function) => diagnostic.suggest(
+            "answer its failure: `response.answer` sends an `HttpError` with its status, and anything else as a 500",
+            [Edit::replace(
+                span(file, at),
+                format!("({context}, {request}, {response}) => {function}({context}, {request}, {response}).catch((error) => ok({response}.answer(error)))"),
+            )],
+            Applicability::NeedsReview,
+        ),
+        None => diagnostic.help(format!(
+            "answer the failure where it's returned, with `.catch((error) => ok({response}.answer(error)))`"
+        )),
+    }
 }
 
 /// E0351: a function that can end without returning the value its type

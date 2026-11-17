@@ -1,0 +1,10 @@
+// feature: an `app` the entrypoint doesn't export is never served; the fix exports it
+// describes: "Web runtime model"
+// expect: error E0726
+
+import @skate.http [Application, Request, Response];
+
+constant respond = (context: {}, request: Request, response: Response): Response =>
+    response.setText('hello');
+
+constant app = Application.create(context = {}, onRequest = respond);

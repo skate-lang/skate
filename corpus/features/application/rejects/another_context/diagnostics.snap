@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an application's functions all take its context first, so an `onStart` written for another context type is refused where the application is created, naming the hook and both types"
+---
+error[E0304]: the application's `onStart` takes a `Services`, but its context is a `Context`
+   ╭▸ src/index.sk8:18:15
+   │
+16 │     context = Context({ greeting: 'hello' }),
+   │               ────────────────────────────── the context is a `Context`
+17 │     onRequest = respond,
+18 │     onStart = prepare,
+   │               ━━━━━━━ `prepare` takes a `Services` first: the context it's given
+   │
+   ├ note: The server calls `onStart` with the application's context, so every function it holds takes the context's type first.
+   ╰ help: pass a `Services` as `context`, or have `prepare` take a `Context`

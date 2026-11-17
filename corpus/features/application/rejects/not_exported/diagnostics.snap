@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an `app` the entrypoint doesn't export is never served; the fix exports it"
+---
+error[E0726]: this application is never served
+   ╭▸ src/index.sk8:10:10
+   │
+10 │ constant app = Application.create(context = {}, onRequest = respond);
+   │          ━━━ not exported, so the server can't read it
+   │
+   ╰ note: The server reads one value from the entrypoint: the `Application` it exports under the name `app`.
+help: export it (`skate check --write` can apply this)
+   ╭╴
+10 │ export constant app = Application.create(context = {}, onRequest = respond);
+   ╰╴++++++

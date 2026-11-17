@@ -1,0 +1,19 @@
+// feature: an application's functions all take its context first, so an `onStart` written for another context type is refused where the application is created, naming the hook and both types
+// describes: "Web runtime model"
+// expect: error E0304
+
+import @skate.http [Application, Request, Response];
+
+type Context = { greeting: string };
+type Services = { greeting: string, name: string };
+
+constant respond = (context: Context, request: Request, response: Response): Response =>
+    response.setText(context.greeting);
+
+constant prepare = (services: Services): Result<void, Error> => ok();
+
+export constant app = Application.create(
+    context = Context({ greeting: 'hello' }),
+    onRequest = respond,
+    onStart = prepare,
+);
