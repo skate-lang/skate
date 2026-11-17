@@ -172,8 +172,8 @@ constant readCookies = (headers: Headers): Map<string, string> => {
 // top-level link but not on a form posted from elsewhere.
 export type SameSite = 'Strict' | 'Lax' | 'None';
 
-// A request the program builds: to send with an `HttpClient`, or to call
-// an application's `onRequest` with in a test. `path` is the path as sent, starting with `/`,
+// A request the program builds: to send with an `HttpClient`, or for a
+// test to call `onRequest` with. `path` is the path as sent, from `/`,
 // and may carry a query (`'/users?page=2'`), taken apart as the server
 // takes one apart; `query` adds parameters after it. The path is a URL
 // Pattern, as a route's is, filled from `params` with each value escaped
@@ -390,9 +390,8 @@ export constant removeHeader = (self: $M extends Message, name: string): $M => n
 
 // The response `onRequest` returns, derived from the one it was given:
 // the body, the content type that goes with it, and the status. They
-// derive rather than construct so that the seed response `onRequest` is
-// handed -- which carries the server's defaults -- can't be stepped
-// around.
+// derive rather than construct so that the seed response it's handed --
+// which carries the server's defaults -- can't be stepped around.
 
 // The page as the body, with `text/html; charset=utf-8`.
 export constant setHtml = (self: Response, body: Html<{}>): Response => native;
@@ -795,41 +794,6 @@ constant routeRequest = (
     response: Response,
 ): Result<Response, Error> => native;
 
-// What `skate serve` serves: the entrypoint's exported constant named
-// `app`, built with `Application.create`. It holds the context every
-// function the server calls is given, and those functions. The server
-// calls `onStart` once when a version of the program begins serving,
-// then `onRequest` once per request. A test calls them itself, with a
-// context of its own: `app.onRequest(mine, request, createResponse())`.
-export type Application<$Context> = {
-    context: $Context,
-    onRequest: (context: $Context, request: Request, response: Response) => Response,
-    onStart: (context: $Context) => Result<void, Error>,
-};
-
-// The application to serve. `context` is built once, as the program
-// loads, and handed first to `onRequest` and `onStart`.
-//
-// `onRequest` answers one request: it's given the request and a seed
-// response carrying the project's defaults, and returns the response to
-// send. It returns a `Response`, never a `Result`, so every failure is
-// answered the way the program chose: `respond(context, request,
-// response).catch((error) => ok(response.answer(error)))`.
-//
-// `onStart` runs once per version of the program, after its top-level
-// values and before its first request, under the same limits as a
-// request. A failure stops that version from loading: `skate serve`
-// doesn't start, and a reload keeps the version already serving. It's
-// for what a version needs done once, such as creating a table.
-export constant Application.create = (
-    context: $Context,
-    onRequest: (context: $Context, request: Request, response: Response) => Response,
-    // By default there's nothing to do. (A default sees the parameters
-    // before it, so its own can't be called `context` too.)
-    onStart: (context: $Context) => Result<void, Error> = (given: $Context): Result<void, Error> =>
-        ok(),
-): Application<$Context> => Application({ context, onRequest, onStart });
-
 // Refuses a request that changes something (any method but `GET`, `HEAD`
 // and `OPTIONS`) sent by another site's page: the browser would attach
 // this site's cookies, so a form elsewhere could act as the visitor
@@ -950,3 +914,38 @@ export constant decodeJson = (
     $Body: type extends Data,
     maxIssues: integer | null = 100,
 ): Result<$Body, InvalidJson | DecodeError> => native;
+
+// What `skate serve` serves: the entrypoint's exported constant named
+// `app`, built with `Application.create`. It holds the context every
+// function the server calls is given, and those functions. The server
+// calls `onStart` once when a version of the program begins serving,
+// then `onRequest` once per request. A test calls them itself, with a
+// context of its own: `app.onRequest(mine, request, createResponse())`.
+export type Application<$Context> = {
+    context: $Context,
+    onRequest: (context: $Context, request: Request, response: Response) => Response,
+    onStart: (context: $Context) => Result<void, Error>,
+};
+
+// The application to serve. `context` is built once, as the program
+// loads, and handed first to `onRequest` and `onStart`.
+//
+// `onRequest` answers one request: it's given the request and a seed
+// response carrying the project's defaults, and returns the response to
+// send. It returns a `Response`, never a `Result`, so every failure is
+// answered the way the program chose: `respond(context, request,
+// response).catch((error) => ok(response.answer(error)))`.
+//
+// `onStart` runs once per version of the program, after its top-level
+// values and before its first request, under the same limits as a
+// request. A failure stops that version from loading: `skate serve`
+// doesn't start, and a reload keeps the version already serving. It's
+// for what a version needs done once, such as creating a table.
+export constant Application.create = (
+    context: $Context,
+    onRequest: (context: $Context, request: Request, response: Response) => Response,
+    // By default there's nothing to do. (A default sees the parameters
+    // before it, so its own can't be called `context` too.)
+    onStart: (context: $Context) => Result<void, Error> = (given: $Context): Result<void, Error> =>
+        ok(),
+): Application<$Context> => Application({ context, onRequest, onStart });
