@@ -1,0 +1,81 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a close code is from 1000 to 4999, and a program's own go from 4000 to 4999"
+---
+SOURCE_FILE
+  COMMENT "// feature: a close code is from 1000 to 4999, and a program's own go from 4000 to 4999"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"WebSockets\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0433"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "http"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "WebSocket"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "hangUp"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "socket"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "WebSocket"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "void"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "socket"
+          DOT "."
+          NAME_REF
+            IDENT "close"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            INT_NUMBER "5000"
+          COMMA ","
+          WHITESPACE " "
+          LITERAL
+            STRING "'done'"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"

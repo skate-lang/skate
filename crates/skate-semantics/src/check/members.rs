@@ -1835,7 +1835,7 @@ impl Checker<'_> {
     }
 
     /// The associated declaration `Type.name`.
-    fn associated(&self, base: &SyntaxNode, name: &str) -> Option<DefId> {
+    pub(super) fn associated(&self, base: &SyntaxNode, name: &str) -> Option<DefId> {
         let (type_name, _) = self.owner(base);
         let full = format!("{type_name}.{name}");
         self.associated_defs(base)

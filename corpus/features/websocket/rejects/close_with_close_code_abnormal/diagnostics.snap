@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`CloseCode.abnormal` is read in `onClose`, and can't be sent"
+---
+error[E0433]: `CloseCode.abnormal` (1006) can't be sent as a close code
+  ╭▸ src/index.sk8:7:68
+  │
+7 │ export constant hangUp = (socket: WebSocket): void => socket.close(CloseCode.abnormal);
+  │                                                                    ━━━━━━━━━━━━━━━━━━ 1006 means the connection dropped without a close, so it's only ever read in `onClose`
+  │
+  ╰ note: A close code tells the other side why the connection ended: 1000 to 2999 are the protocol's, each with its meaning, and 4000 to 4999 are a program's own. `CloseCode` names the ones a server sends.
+help: close normally, with 1000 (`CloseCode.normal`)
+  ╭╴
+7 - export constant hangUp = (socket: WebSocket): void => socket.close(CloseCode.abnormal);
+7 + export constant hangUp = (socket: WebSocket): void => socket.close(CloseCode.normal);
+  ╰╴

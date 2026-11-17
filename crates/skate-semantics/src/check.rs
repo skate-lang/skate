@@ -39,6 +39,7 @@ mod setters;
 mod sql;
 mod templates;
 mod type_args;
+mod websocket;
 use crate::collect::{close_enough, name_range, name_text};
 use crate::ir::{
     Block, Const, Expr, ExprKind, FieldRef, Function, FunctionId, Global, GlobalId, Local, LocalId,
@@ -5331,6 +5332,17 @@ impl Checker<'_> {
                 })
                 .and_then(|var| bound.get(var).copied());
             self.check_pipeline_call(&slots, replies);
+        }
+        if name == "close"
+            && matches!(
+                (&callee_def.kind, self.program.info(callee_def.file).module.as_str()),
+                (DefKind::SelfFunction { type_name, .. }, "@skate.http") if type_name == "WebSocket"
+            ) | matches!(
+                (&callee_def.kind, self.program.info(callee_def.file).module.as_str()),
+                (DefKind::SelfFunction { type_name, .. }, "@skate.test") if type_name == "WebSocketClient"
+            )
+        {
+            self.check_close_call(&slots);
         }
         let ret = self.sig.types.substitute(function.ret, &bound);
         // Defaults for the parameters left out: a call to the default's
