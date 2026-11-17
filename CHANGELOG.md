@@ -65,6 +65,16 @@ do for you.
   `LimitNOFILE=` line to write, or the `maximum` that would fit. With
   the defaults and 8 workers that's 1,352, over the 1,024 many Linux
   systems give a process by default.
+- **A profile you declare sets `[profiles.<name>.eventStreams]`**
+  (E0705), as it sets the rest: `maximum = 1024`, `buffer = '256KB'`,
+  `ping = '30s'`, production's defaults. All three are read as the
+  server starts, so a reload that changes one is refused.
+- **The open files `skate serve` checks for count event streams too**:
+  `eventStreams.maximum` is added to `websockets.maximum`, so with the
+  defaults and 8 workers the need is 2,376 rather than 1,352 (E0735
+  gives the `ulimit -n` or `LimitNOFILE=` line, or the maxima that would
+  fit). Lower `eventStreams.maximum` if the program holds no streams
+  and the limit can't be raised.
 - **A profile you declare sets `[profiles.<name>.subscriptions]`**
   (E0705), as it sets the rest: `maximum = 10000`, `message = '64KB'`,
   `buffer = '1MB'`, production's defaults. All three are read as the
@@ -168,6 +178,32 @@ do for you.
   program has its own. A `WebSocketClient` in a test now reads what was
   sent to it from elsewhere, and a close sent that way, when the test
   next uses it.
+- **Event streams (server-sent events) in `@skate.http`**: a `GET`
+  handler answers with `response.setEventStream(request, handler,
+  context, state = {})`, a `text/event-stream` response the server
+  keeps open on its own threads with no worker waiting on it, for a
+  browser's `EventSource`. `EventStreamHandler.create(onOpen, onClose)`,
+  both optional, run as short runs of their own with the context, the
+  `EventStream` and the state (held to `websockets.state`);
+  `stream.sendText(text)` and `stream.sendJson(value)` write one event
+  each (a `data:` line per line of the text), `stream.close()` ends it,
+  and `stream.request` and `stream.id` are the stream's own. The server
+  writes a `retry:` of one to five seconds, different per stream, and a
+  comment line after `eventStreams.ping` with nothing sent; a client
+  more than `eventStreams.buffer` behind, or one that reads nothing for
+  `ping`, is dropped, and one stream past `eventStreams.maximum` is
+  answered 503. **`ConnectionGroups.add` and `remove` take a
+  `WebSocket | EventStream`**: one group feeds both kinds, with no run
+  per member, and its `close` ends a stream. A reload ends the old
+  version's streams as it closes its WebSockets, and a shutdown every
+  stream; the startup log sizes them (`event streams: up to 1024, at
+  most 278MB (6MB when idle)`). `connectEventStream(app, request)` in
+  `@skate.test` reads one as a browser would: `received()`, `close()`,
+  `closed` and `response`.
+- **Where a standard-library type made by its own `create` is expected
+  and another type is given** (E0304), the help now says to make one
+  with it (`EventStreamHandler.create(…)`), rather than to build the
+  record by hand or declare a type that extends it.
 - **The server can hold WebSocket connections**, on its own threads
   with no worker waiting on them. `[profiles.<name>.websockets]`
   limits them: how many are open at once (one more handshake is
@@ -194,7 +230,10 @@ do for you.
   (`GET /chat 101 2ms`) and its end (`GET /chat closed 1000 after
   12m31s: 48 received, 310 sent`).
 - **`skate serve status` shows what the server is doing**: the workers
-  busy, the requests waiting, the WebSockets open, the groups and their
+  busy, the requests waiting, the WebSockets and event streams open
+  (`3412 open of 10000 (3398 WebSocket, 14 event streams)`, the maximum
+  being both tables' together; `eventStreams` beside `webSockets` in the
+  JSON), the groups and their
   members, the connections closed for falling behind, the timers waiting
   and the subscriptions, and how long ago they were counted. The server
   rewrites them beside its pid file every five seconds, as
