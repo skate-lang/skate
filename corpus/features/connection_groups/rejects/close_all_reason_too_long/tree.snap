@@ -1,0 +1,95 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`closeAll`'s reason goes in every member's close frame, which holds at most 123 bytes of it, and this literal's 124 ASCII characters take 124"
+---
+SOURCE_FILE
+  COMMENT "// feature: `closeAll`'s reason goes in every member's close frame, which holds at most 123 bytes of it, and this literal's 124 ASCII characters take 124"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Groups of connections\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0434"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "http"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "ConnectionGroups"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "groups"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        NAME_REF
+          IDENT "ConnectionGroups"
+        DOT "."
+        NAME_REF
+          IDENT "create"
+      ARG_LIST
+        L_PAREN "("
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "hangUp"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "void"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      CALL_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "groups"
+          DOT "."
+          NAME_REF
+            IDENT "closeAll"
+        ARG_LIST
+          L_PAREN "("
+          WHITESPACE "\n        "
+          LITERAL
+            INT_NUMBER "4000"
+          COMMA ","
+          WHITESPACE "\n        "
+          LITERAL
+            STRING "'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'"
+          COMMA ","
+          WHITESPACE "\n    "
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"

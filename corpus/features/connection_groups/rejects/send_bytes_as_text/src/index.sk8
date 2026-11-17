@@ -1,0 +1,9 @@
+// feature: a group's `sendText` sends text, and `bytes` aren't text until they're decoded
+// describes: "Groups of connections"
+// expect: error E0304
+
+import @skate.http [ConnectionGroups];
+
+constant groups = ConnectionGroups.create();
+
+export constant announce = (data: bytes): void => groups.sendText('lobby', data);

@@ -1,7 +1,8 @@
 //! A WebSocket's `close` with a code or a reason that can't go on the
 //! wire, written as a literal (decisions: *WebSockets and pub/sub*, 15):
 //! `socket.close(1006)`, `socket.close(5000)`, `CloseCode.abnormal`, a
-//! reason over 123 bytes. The same values built while the program runs
+//! reason over 123 bytes; and a group's `close` and `closeAll`, which
+//! close each member the same way (29). The same values built while the program runs
 //! panic in `close` (skate-std's `websocket.rs`, whose `unsendable` is
 //! this file's `unsendable`).
 
@@ -50,12 +51,13 @@ fn value_of(arg: &SyntaxNode) -> Option<SyntaxNode> {
 }
 
 impl Checker<'_> {
-    /// Checks `socket.close(code, reason)` (and the test client's) when
-    /// the code or the reason is written as a literal. `slots` are the
-    /// call's arguments by parameter, `self` first.
-    pub(super) fn check_close_call(&mut self, slots: &[Option<SyntaxNode>]) {
+    /// Checks `socket.close(code, reason)` (and the test client's, and a
+    /// group's) when the code or the reason is written as a literal.
+    /// `slots` are the call's arguments by parameter, `self` first; the
+    /// code is at `code_at` and the reason after it.
+    pub(super) fn check_close_call(&mut self, slots: &[Option<SyntaxNode>], code_at: usize) {
         let file = self.file();
-        if let Some(Some(code)) = slots.get(1)
+        if let Some(Some(code)) = slots.get(code_at)
             && let Some(code) = value_of(code)
             && let Some((value, shown)) = self.close_code(&code)
             && let Some((why, instead)) = unsendable(value)
@@ -83,7 +85,7 @@ impl Checker<'_> {
                     ),
             );
         }
-        if let Some(Some(reason)) = slots.get(2)
+        if let Some(Some(reason)) = slots.get(code_at + 1)
             && let Some(reason) = value_of(reason)
             && reason.kind() == LITERAL
             && let Some(text) = string_value(reason.text().to_string().trim())

@@ -1126,6 +1126,75 @@ constant accept = (
     protocols: string[],
 ): Result<Response, UpgradeRequired> => native;
 
+// Named groups of this process's open connections, for sending one
+// message to many: a group per user (`user:{id}`), per page, per
+// import. They're memory, with no I/O, so nothing here can fail, and
+// nothing is shared with another process. Make them at the top level
+// and pass them in the context: a request's handler, a timer and a
+// connection's own functions all send to the same ones. Each version of
+// the program has its own, as it has its own top-level values.
+//
+// A group's name is any text up to 255 bytes of UTF-8 (a longer one
+// panics). A connection leaves every group it's in when it closes, so a
+// group holds only open connections, and an empty group is no group.
+// Only the server's code puts a connection in a group: a client can ask,
+// and a handler decides.
+export type ConnectionGroups = native;
+
+export constant ConnectionGroups.create = (): ConnectionGroups => native;
+
+// Puts `connection` in the group `name` until it closes or is removed.
+// Adding it again does nothing: it gets each message once.
+export constant add = (self: ConnectionGroups, connection: WebSocket, name: string): void => native;
+
+// Takes `connection` out of the group `name`, if it's in it.
+export constant remove = (
+    self: ConnectionGroups,
+    connection: WebSocket,
+    name: string,
+): void => native;
+
+// Queues `text` as one message for every connection in the group `name`
+// and returns at once, running no code for any of them: each gets it
+// as if `socket.sendText(text)` had been called on it, in one order for
+// every member. A sender in the group gets its own message. A member
+// more than `websockets.buffer` behind is closed with 1013 (try again
+// later) and the others still get the message. Sending to a group with
+// no one in it does nothing.
+export constant sendText = (self: ConnectionGroups, name: string, text: string): void => native;
+
+// `value` written once as JSON, as `setJson` writes a body, and sent to
+// every connection in the group `name` as `sendText` sends.
+export constant sendJson = (
+    self: ConnectionGroups,
+    name: string,
+    value: $Value extends Data,
+): void => native;
+
+// Closes every connection in the group `name` with `code` and `reason`,
+// after what was already sent to it, as `socket.close` does; each
+// connection's `onClose` runs then. A code that can't be sent or a
+// reason over 123 bytes is a mistake, as it is for `socket.close`.
+export constant close = (
+    self: ConnectionGroups,
+    name: string,
+    code: integer = CloseCode.policyViolation,
+    reason: string = '',
+): void => native;
+
+// Closes every connection in any of these groups, as `close` closes one
+// group's: for a program that's being told to stop serving them.
+export constant closeAll = (
+    self: ConnectionGroups,
+    code: integer,
+    reason: string = '',
+): void => native;
+
+// How many of this process's open connections are in the group `name`:
+// each once, however often it was added. A number across processes is
+// the program's to keep, in a store.
+export constant count = (self: ConnectionGroups, name: string): integer => native;
+
 // What `skate serve` serves: the entrypoint's exported constant named
 // `app`, built with `Application.create`. It holds the context every
 // function the server calls is given, and those functions. The server

@@ -18,6 +18,7 @@ pub use client::set_destinations;
 mod errors;
 pub mod files;
 pub use files::{Files, set_files};
+pub mod groups;
 pub mod http;
 pub mod image;
 pub mod json;
@@ -65,6 +66,7 @@ pub fn natives() -> NativeTable {
         .chain(crypto::NATIVES)
         .chain(embed::NATIVES)
         .chain(errors::NATIVES)
+        .chain(groups::NATIVES)
         .chain(http::NATIVES)
         .chain(image::NATIVES)
         .chain(json::NATIVES)
@@ -128,6 +130,7 @@ pub fn end_run(vm: &mut Vm<'_>) {
     redis::forget(&of("Redis"));
     client::forget(&of("HttpClient"));
     shared::forget(&of("Shared"));
+    groups::forget(&of("ConnectionGroups"));
     websocket::forget_upgrades();
     channel::forget(&of("Channel"));
 }
@@ -163,6 +166,7 @@ pub fn retire(resources: &[skate_vm::Resource]) {
     client::retire(resources);
     shared::retire(resources);
     channel::retire(resources);
+    groups::retire(resources);
 }
 
 /// What the process keeps for the handles configured with one set of

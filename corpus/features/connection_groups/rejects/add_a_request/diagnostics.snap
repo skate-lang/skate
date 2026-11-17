@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a group holds connections, and a `Request` isn't one: the connection is the `WebSocket` its handler's functions are given"
+---
+error[E0304]: expected `WebSocket`, found `Request`
+   ╭▸ src/index.sk8:10:16
+   │
+10 │     groups.add(request, 'lobby');
+   │                ━━━━━━━ this is `Request`
+   │
+   ├ note: `Request` and `WebSocket` are separate types, even if their fields match: a named type says what a value is, not only what it holds.
+   ╰ help: pass a `WebSocket` here

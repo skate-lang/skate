@@ -286,6 +286,18 @@ struct Socket {
     request: Value,
 }
 
+/// The outbound queue of the connection `value` is: a `WebSocket`, or
+/// `None` for anything else. What a group holds of a member.
+pub(crate) fn outbound_of(value: &Value) -> Option<Arc<Outbound>> {
+    let Value::Handle(handle) = value else {
+        return None;
+    };
+    let state = handle.state.borrow();
+    state
+        .downcast_ref::<Socket>()
+        .map(|socket| Arc::clone(&socket.outbound))
+}
+
 fn with_socket<T>(vm: &Vm<'_>, args: Args, f: impl FnOnce(&Socket) -> T) -> Result<T, Trap> {
     let Value::Handle(handle) = vm.arg(args, 0) else {
         return Err(wrong("a `WebSocket` function given something else"));
@@ -341,7 +353,7 @@ pub fn unsendable(code: i64) -> Option<&'static str> {
 
 /// The code and reason of a `close`, unless they can't be sent: a panic
 /// saying why.
-fn closing(code: i64, reason: &str) -> Result<u16, Trap> {
+pub(crate) fn closing(code: i64, reason: &str) -> Result<u16, Trap> {
     if let Some(why) = unsendable(code) {
         return Err(panic(format!(
             "{code} can't be sent as a close code: {why}. Use a `CloseCode`, such as `CloseCode.normal` (1000), or one of your own from 4000 to 4999"
@@ -625,6 +637,27 @@ fn happen(vm: &mut Vm<'_>, client: &Value, happened: Happened) -> Result<(), Tra
             outbound.close(1011, "");
         }
     }
+    deliver(vm, client)
+}
+
+/// Reads what the server has queued for the client since the test last
+/// looked: its messages, then a close it asked for, which closes the
+/// connection and runs `onClose`. What a group or another connection's
+/// run sent arrives this way too, when the test next uses the client: a
+/// client the test doesn't use isn't reading, and falls behind as a
+/// slow one would.
+fn deliver(vm: &mut Vm<'_>, client: &Value) -> Result<(), Trap> {
+    let Some((kept, outbound)) = with_client_value(client, |c| {
+        if c.closed.is_some() {
+            return None;
+        }
+        c.open
+            .as_ref()
+            .map(|o| (o.kept.clone(), Arc::clone(&o.outbound)))
+    })?
+    else {
+        return Ok(());
+    };
     let taken = outbound.take();
     outbound.written();
     let texts = taken
@@ -713,6 +746,7 @@ fn client_response(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 fn client_send_text(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let client = vm.arg(args, 0).clone();
     let text = vm.arg(args, 1).as_str().to_string();
+    deliver(vm, &client)?;
     sendable(vm, &client, "send on")?;
     let limit = settings().message;
     if text.len() as u64 > limit {
@@ -737,6 +771,8 @@ fn client_send_text(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 }
 
 fn client_received(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let client = vm.arg(args, 0).clone();
+    deliver(vm, &client)?;
     with_client(vm, args, |c| {
         Value::array(c.received.iter().map(|t| Value::str(t.clone())).collect())
     })
@@ -748,6 +784,7 @@ fn client_close(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let client = vm.arg(args, 0).clone();
     let reason = vm.arg(args, 2).as_str().to_string();
     let code = closing(vm.arg(args, 1).as_int(), &reason)?;
+    deliver(vm, &client)?;
     if with_client_value(&client, |c| c.closed.is_some())? {
         return Ok(Value::Null);
     }
@@ -757,6 +794,8 @@ fn client_close(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 }
 
 fn client_closed(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let client = vm.arg(args, 0).clone();
+    deliver(vm, &client)?;
     let closed = with_client(vm, args, |c| c.closed.clone())?;
     Ok(match closed {
         None => Value::Null,

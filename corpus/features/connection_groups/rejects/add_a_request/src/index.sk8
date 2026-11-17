@@ -1,0 +1,12 @@
+// feature: a group holds connections, and a `Request` isn't one: the connection is the `WebSocket` its handler's functions are given
+// describes: "Groups of connections"
+// expect: error E0304
+
+import @skate.http [ConnectionGroups, Request, Response];
+
+constant groups = ConnectionGroups.create();
+
+export constant join = (request: Request, response: Response): Response => {
+    groups.add(request, 'lobby');
+    return response;
+};

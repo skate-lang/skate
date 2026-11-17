@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a group's `sendText` sends text, and `bytes` aren't text until they're decoded"
+---
+error[E0304]: expected `string`, found `bytes`
+  ╭▸ src/index.sk8:9:76
+  │
+9 │ export constant announce = (data: bytes): void => groups.sendText('lobby', data);
+  │                                                                            ━━━━ this is `bytes`
+  │
+  ├ note: Skate never converts values implicitly: a value is used where its type fits.
+  ╰ help: pass a `string` here

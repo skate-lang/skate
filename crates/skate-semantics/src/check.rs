@@ -5547,10 +5547,11 @@ impl Checker<'_> {
         }
         // A route pattern written as a literal, checked now rather than
         // when the program loads.
-        if matches!(
-            name.as_str(),
-            "Route.create" | "add" | "addFile" | "Request.create"
-        ) && self.program.info(callee_def.file).module == "@skate.http"
+        // `add` is `Routes`' only: a group's `add` takes a group's name.
+        let routes = matches!(&callee_def.kind, DefKind::SelfFunction { type_name, .. } if type_name == "Routes");
+        if (matches!(name.as_str(), "Route.create" | "Request.create")
+            || (routes && matches!(name.as_str(), "add" | "addFile")))
+            && self.program.info(callee_def.file).module == "@skate.http"
         {
             let params = vars
                 .iter()
@@ -5574,16 +5575,36 @@ impl Checker<'_> {
                 .and_then(|var| bound.get(var).copied());
             self.check_pipeline_call(&slots, replies);
         }
-        if name == "close"
-            && matches!(
-                (&callee_def.kind, self.program.info(callee_def.file).module.as_str()),
-                (DefKind::SelfFunction { type_name, .. }, "@skate.http") if type_name == "WebSocket"
-            ) | matches!(
-                (&callee_def.kind, self.program.info(callee_def.file).module.as_str()),
-                (DefKind::SelfFunction { type_name, .. }, "@skate.test") if type_name == "WebSocketClient"
-            )
-        {
-            self.check_close_call(&slots);
+        // Where a close's code is among the arguments, `self` first.
+        let close_code_at = match (
+            name.as_str(),
+            &callee_def.kind,
+            self.program.info(callee_def.file).module.as_str(),
+        ) {
+            ("close", DefKind::SelfFunction { type_name, .. }, "@skate.http")
+                if type_name == "WebSocket" =>
+            {
+                Some(1)
+            }
+            ("close", DefKind::SelfFunction { type_name, .. }, "@skate.test")
+                if type_name == "WebSocketClient" =>
+            {
+                Some(1)
+            }
+            ("close", DefKind::SelfFunction { type_name, .. }, "@skate.http")
+                if type_name == "ConnectionGroups" =>
+            {
+                Some(2)
+            }
+            ("closeAll", DefKind::SelfFunction { type_name, .. }, "@skate.http")
+                if type_name == "ConnectionGroups" =>
+            {
+                Some(1)
+            }
+            _ => None,
+        };
+        if let Some(code_at) = close_code_at {
+            self.check_close_call(&slots, code_at);
         }
         let ret = self.sig.types.substitute(function.ret, &bound);
         // The arguments run in the order they're written, whatever the

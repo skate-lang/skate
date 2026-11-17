@@ -1,0 +1,11 @@
+// feature: a group's `sendJson` writes plain data, and a `Database` isn't: send what was read from it
+// describes: "Groups of connections"
+// expect: error E0416
+
+import @skate.http [ConnectionGroups];
+import @skate.sql [Database];
+
+constant groups = ConnectionGroups.create();
+constant db = Database.configure('sqlite::memory:') ?? panic('settings');
+
+export constant announce = (): void => groups.sendJson('lobby', db);

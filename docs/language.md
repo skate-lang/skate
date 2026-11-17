@@ -806,6 +806,64 @@ export constant app = Application.create(context = Context({ greeting: 'hello' }
 - **A function that fails** (returns an error, panics, runs out of time or memory) or returns a state over `websockets.state` is logged at `error` with its trace, under the handshake's reference, and the connection is closed with 1011 (internal error); `onClose` still runs, with the last state that was returned. The server logs each close it chose itself, with the reason: `GET /socket closed 1011 after 4s: an event's run failed`.
 - **Testing one:** `connectWebSocket(app, request)` from `@skate.test` sends `request` to the app as a handshake, adding the handshake's headers (give it `origin` and `host` to test the check), and returns a **`WebSocketClient`**: `client.response` is what the app answered (the 101, or the refusal), and if it upgraded, the connection is open and `onOpen` has run. **`client.sendText(text)`** runs `onTextMessage` there and then, as a run of its own, so **`client.received()`**, every message the server sent so far, has its answer on the next line; **`client.close(code, reason)`** closes from the client's side, running `onClose`; **`client.closed`** is how it ended, by either side, or `null`. There's no network, no server and no waiting. The profile's `[websockets]` limits apply with the server's codes (1009 for a message over `message`, 1011 for a state over `state`, 1013 past `buffer`), and a failure is logged as the server logs it, for `logged()` to read. A handler's functions are also just functions, which a test can call with a context of its own.
 
+### Groups of connections
+
+**`ConnectionGroups` sends one message to many connections, with no run per connection.** A group is a name and the open connections in it: a group per user (`user:{id}`) is how one user's tabs are reached, a group per page how everyone watching it is. Sending to a group appends the message to each member's queue on the sending run's thread, and the server's own threads write it, so sending to ten thousand connections is ten thousand appends, not ten thousand runs. Everything here is in `@skate.http`.
+
+```sk8
+import @skate.http [Application, ConnectionGroups, Routes, WebSocket, WebSocketHandler];
+
+type Context = { groups: ConnectionGroups };
+
+// Which order a page is watching.
+type Watching = { order: integer };
+
+// Puts the page's connection in its order's group as it opens.
+constant follow = (context: Context, socket: WebSocket, state: Watching): Result<Watching, Error> => {
+    context.groups.add(socket, `order:{state.order}`);
+    return ok(state);
+};
+
+constant watcher = WebSocketHandler.create(onOpen = follow);
+
+constant watch = (
+    context: Context,
+    request: Request<{ id: integer }>,
+    response: Response,
+): Result<Response, Error> =>
+    response.upgrade(request, watcher, context, Watching({ order: request.params.id }));
+
+// An ordinary request, with no connection of its own: every page
+// watching the order hears that it shipped.
+constant ship = (
+    context: Context,
+    request: Request<{ id: integer }>,
+    response: Response,
+): Result<Response, Error> => {
+    context.groups.sendJson(`order:{request.params.id}`, { status: 'shipped' });
+    return ok(response.setText('shipped'));
+};
+
+constant pages = Routes.create(Context)
+    .add('GET', '/orders/:id/watch', watch)
+    .add('POST', '/orders/:id/ship', ship);
+
+constant respond = (context: Context, request: Request, response: Response): Response =>
+    pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+
+export constant app = Application.create(
+    context = Context({ groups: ConnectionGroups.create() }),
+    onRequest = respond,
+);
+```
+
+- **`ConnectionGroups.create()`** makes a set of groups, kept in this process's memory: no I/O, so nothing here can fail or returns a `Result`, and nothing is shared with another process (reaching the browsers connected to other processes is a channel's job, **(later)**). **Make it at the top level and pass it in the context**, so a request's handler, a timer and a connection's own functions all reach the same groups; one made inside a run goes when the run ends, and using it after panics. Two `ConnectionGroups` share no names, so two libraries can't collide on one and a test's are its own. **Each version of the program has its own**, as it has its own top-level values: after a reload, the new version's code sends to the new version's groups, and the connections the old version accepted stay in the old one's.
+- **`groups.add(connection, name)`** puts a `WebSocket` in the group `name` until it closes or **`groups.remove(connection, name)`** takes it out; adding it again does nothing, so it gets each message once. A connection can be in any number of groups. **A name is any text up to 255 bytes** of UTF-8 (spaces and newlines included; a longer one panics), built while the program runs. **Only the server's code adds a connection to a group**: a client can't name a group and listen; it asks, and a handler decides.
+- **`groups.sendText(name, text)`** and **`groups.sendJson(name, value)`** (written once, as `setJson` writes a body) send to every connection in the group as `socket.sendText` would, and return at once. **Every member sees one order**, and a sender that's a member gets its own message. **A member more than `websockets.buffer` behind is closed with 1013** (try again later), and the others still get the message. Sending to a group with no one in it does nothing. A handler that adds its connection, then reads the current state and sends it, may send an update the state already holds, but can't miss one.
+- **`groups.close(name, code = CloseCode.policyViolation, reason = '')`** closes every connection in the group as `socket.close` would, after what was already sent to it, and each one's `onClose` runs; **`groups.closeAll(code, reason = '')`** closes every connection in any of the groups. Their codes and reasons are checked as `socket.close`'s are (E0433, E0434; a panic when built while the program runs).
+- **A connection leaves every group it's in when it closes**, however it closed, so a group holds only open connections and a send after a member closed reaches the others. **`groups.count(name)`** is how many of this process's open connections are in the group, each once however often it was added: a library listens for something only while someone's there, or sees that a group has emptied. A count across processes is the program's to keep, in a store.
+- **Testing:** a `WebSocketClient` reads what was sent to it, by its own connection's functions or by a group, when the test next uses it (`received()`, `closed`, `sendText`, `close`), and a close a group sent closes it then, running `onClose`. So a client the test doesn't use isn't reading, and falls behind as a slow one would. The test's own code can send to a group, and call `app.onRequest(…)` to send from a request.
+
 ### Cross-origin requests
 
 **A `GET` must never change anything.** A browser sends a site's cookies, the `SameSite=Lax` session cookie included, with a link from any other site, so a `GET` that deletes, buys or signs out can be triggered by a page elsewhere (cross-site request forgery). What changes something is a `POST`, `PUT`, `PATCH` or `DELETE`, and those are checked.

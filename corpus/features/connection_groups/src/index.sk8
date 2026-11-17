@@ -1,0 +1,328 @@
+// feature: `ConnectionGroups` put connections in named groups and send to each group with no run per member: a send reaches exactly the group's members, the sender included, once however often it was added, in order; `remove` and closing take a connection out, and `count` counts open connections, not calls; two `ConnectionGroups` keep the same name apart; a name is any text, spaces and newlines included, up to 255 bytes; `sendJson` writes JSON; a member past `websockets.buffer` is closed 1013 while the other gets the message; a request handler with no connection sends too; `close` closes one group's members with its code and reason, running their `onClose`, and `closeAll` the rest; sending to an empty group does nothing
+// describes: "Groups of connections"
+// expect: { closing: '4000 gone 4000 gone 1008 open | sam closed 4000 (gone) | tia closed 4000 (gone) | vic closed 1008 () | 0 | 1013 uma closed 1013 ()', counted: '0 1 2 1 | mia closed 1000 ()', empty: 'fine 0', gone: '[after] 1 | gus closed 1000 ()', members: '[to a] [to a | to b] [to b]', names: '[spaced | 255 | {"done":3}]', order: '[first | second] [first | second]', own: '[mine] [mine]', removed: '1 [one]', request: '200 [hello]', separate: '[mine] [theirs]', slow: '1013 [] [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa | bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb] 1 | pat closed 1013 () | warning: GET /socket closed 1013: the client fell more than websockets.buffer (40B) behind' }
+
+// Decisions: *WebSockets and pub/sub*, 13 and 29. The cases that stop
+// the run (a name of 256 bytes, a reason of 124) are in
+// `crates/skate-program/tests/connection_groups.rs`; a real server's,
+// a thousand members sent to while the only worker is busy and eight
+// connections on eight workers, in
+// `crates/skate-serve/tests/connection_groups.rs`.
+//
+// The test client reads what was sent to it when the test next uses it,
+// so a client the test leaves alone isn't reading: that's the slow
+// member, with `websockets.buffer` at 40 bytes in `skate.toml`.
+
+import @skate.http [
+    Application,
+    Closed,
+    ConnectionGroups,
+    Request,
+    Response,
+    Routes,
+    WebSocket,
+    WebSocketHandler,
+];
+import @skate.process [Shared];
+import @skate.test [connectWebSocket, createResponse, logged, WebSocketClient];
+
+constant empty: string[] = [];
+
+// The groups every run sends to, a second set of groups to keep apart
+// from them, and where the connections write down how they closed.
+type Context = { groups: ConnectionGroups, others: ConnectionGroups, notes: Shared<string[]> };
+
+constant note = (context: Context, line: string): void => {
+    mutable lines = context.notes.get();
+    lines.push(line);
+    context.notes.set(lines);
+};
+
+// Does what the client asks, written `verb|group` or `verb|group|text`,
+// or `lobby` for the group every page shows: the client asks, and the
+// handler decides.
+constant obey = (
+    context: Context,
+    socket: WebSocket,
+    state: {},
+    text: string,
+): Result<{}, Error> => {
+    constant parts = text.split('|', 3);
+    constant verb = parts[0] ?? '';
+    constant group = parts[1] ?? '';
+    if (verb == 'join') {
+        context.groups.add(socket, group);
+    } else if (verb == 'leave') {
+        context.groups.remove(socket, group);
+    } else if (verb == 'say') {
+        context.groups.sendText(group, parts[2] ?? '');
+    } else if (verb == 'elsewhere') {
+        context.others.add(socket, group);
+    } else if (verb == 'lobby') {
+        // A name written as a literal is a group's, not a route's.
+        context.groups.add(socket, 'lobby');
+    }
+    return ok(state);
+};
+
+// Writes down who closed, with what.
+constant goodbye = (
+    context: Context,
+    socket: WebSocket,
+    state: {},
+    closed: Closed,
+): Result<void, Error> => {
+    constant name = socket.request.url.query.get('name') ?? '';
+    note(context, `{name} closed {closed.code} ({closed.reason})`);
+    return ok();
+};
+
+constant member = WebSocketHandler.create(onTextMessage = obey, onClose = goodbye);
+
+constant open = (context: Context, request: Request, response: Response): Result<Response, Error> =>
+    response.upgrade(request, member, context);
+
+// An ordinary request, with no connection of its own, sending to one.
+constant announce = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => {
+    constant group = request.url.query.get('group') ?? '';
+    context.groups.sendText(group, request.url.query.get('text') ?? '');
+    return ok(response.setText('sent'));
+};
+
+constant pages = Routes.create(Context)
+    .add('GET', '/socket', open)
+    .add('POST', '/announce', announce);
+
+constant respond = (context: Context, request: Request, response: Response): Response =>
+    pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+
+constant groups = ConnectionGroups.create();
+constant others = ConnectionGroups.create();
+constant notes = Shared.create(empty);
+
+export constant app = Application.create(
+    context = Context({ groups, others, notes }),
+    onRequest = respond,
+);
+
+constant connect = (name: string): WebSocketClient =>
+    connectWebSocket(app, Request.create('GET', `/socket?name={name}`));
+
+// What the connections wrote down since the last call.
+constant written = (): string => {
+    constant lines = notes.get().join(' | ');
+    notes.set(empty);
+    return lines;
+};
+
+// Every message a client has had, in brackets, so none at all shows as `[]`.
+constant seen = (client: WebSocketClient): string => `[{client.received().join(' | ')}]`;
+
+constant code = (client: WebSocketClient): integer => client.closed?.code ?? 0;
+
+// Two groups of two with one member in common: a send to either reaches
+// its two and not the third.
+constant members = (): string => {
+    constant ann = connect('ann');
+    constant bob = connect('bob');
+    constant cat = connect('cat');
+    ann.sendText('join|a');
+    bob.sendText('join|a');
+    bob.sendText('join|b');
+    cat.sendText('join|b');
+    groups.sendText('a', 'to a');
+    groups.sendText('b', 'to b');
+    return `{seen(ann)} {seen(bob)} {seen(cat)}`;
+};
+
+// The sender is a member, and gets its own message.
+constant own = (): string => {
+    constant dan = connect('dan');
+    constant eve = connect('eve');
+    dan.sendText('lobby');
+    eve.sendText('lobby');
+    dan.sendText('say|lobby|mine');
+    return `{seen(dan)} {seen(eve)}`;
+};
+
+// Added twice, a connection is in once and gets one copy; removed, it
+// gets nothing.
+constant removed = (): string => {
+    constant fay = connect('fay');
+    fay.sendText('join|r');
+    fay.sendText('join|r');
+    constant once = groups.count('r');
+    groups.sendText('r', 'one');
+    fay.sendText('leave|r');
+    groups.sendText('r', 'two');
+    return `{once} {seen(fay)}`;
+};
+
+// A connection that closed is no longer in the group: a send after it
+// reaches the other, and nothing fails.
+constant gone = (): string => {
+    constant gus = connect('gus');
+    constant hal = connect('hal');
+    gus.sendText('join|c');
+    hal.sendText('join|c');
+    gus.close();
+    groups.sendText('c', 'after');
+    return `{seen(hal)} {groups.count('c')} | {written()}`;
+};
+
+// The same name in two `ConnectionGroups` is two groups.
+constant separate = (): string => {
+    constant ida = connect('ida');
+    constant jan = connect('jan');
+    ida.sendText('join|x');
+    jan.sendText('elsewhere|x');
+    groups.sendText('x', 'mine');
+    others.sendText('x', 'theirs');
+    return `{seen(ida)} {seen(jan)}`;
+};
+
+constant order = (): string => {
+    constant kim = connect('kim');
+    constant lee = connect('lee');
+    kim.sendText('join|o');
+    lee.sendText('join|o');
+    groups.sendText('o', 'first');
+    groups.sendText('o', 'second');
+    return `{seen(kim)} {seen(lee)}`;
+};
+
+// A group never used counts 0; one connection added twice counts 1;
+// with another, 2; after one closes, 1.
+constant counts = (): string => {
+    constant unused = groups.count('unused');
+    constant mia = connect('mia');
+    constant ned = connect('ned');
+    mia.sendText('join|n');
+    mia.sendText('join|n');
+    constant once = groups.count('n');
+    ned.sendText('join|n');
+    constant both = groups.count('n');
+    mia.close();
+    return `{unused} {once} {both} {groups.count('n')} | {written()}`;
+};
+
+// A name is any text: with a space and a newline it's one group, which
+// its first word doesn't reach; 255 bytes is the longest.
+constant names = (): string => {
+    constant oli = connect('oli');
+    constant long = ''.padEnd(255, 'x');
+    oli.sendText('join|a b\nc');
+    oli.sendText(`join|{long}`);
+    oli.sendText('join|json');
+    groups.sendText('a b', 'partial');
+    groups.sendText('a b\nc', 'spaced');
+    groups.sendText(long, '255');
+    groups.sendJson('json', { done: 3 });
+    return seen(oli);
+};
+
+// Two messages of 30 bytes against a buffer of 40: the member that read
+// the first has room for the second, and the one that didn't is closed
+// 1013 with what was waiting dropped.
+constant slow = (): string => {
+    constant pat = connect('pat');
+    constant quinn = connect('quinn');
+    pat.sendText('join|s');
+    quinn.sendText('join|s');
+    groups.sendText('s', ''.padEnd(30, 'a'));
+    quinn.received();
+    groups.sendText('s', ''.padEnd(30, 'b'));
+    // Looking at `pat` reads its close, and its `onClose` runs.
+    constant closedCode = code(pat);
+    constant warned = logged().find((entry) => entry.message.contains(' closed 1013')) ??
+        panic('logged');
+    return `{closedCode} {seen(pat)} {seen(quinn)} {groups.count('s')} | {written()} | {warned.level}: {warned.message}`;
+};
+
+// Sent by a request's handler, which has no connection of its own.
+constant announced = (): string => {
+    constant rae = connect('rae');
+    rae.sendText('join|news');
+    constant response = app.onRequest(
+        app.context,
+        Request.create('POST', '/announce?group=news&text=hello'),
+        createResponse(),
+    );
+    return `{response.status} {seen(rae)}`;
+};
+
+// `close` closes one group's members with its code and reason, running
+// their `onClose`, and leaves the rest open; `closeAll` closes those.
+constant closing = (): string => {
+    constant sam = connect('sam');
+    constant tia = connect('tia');
+    constant uma = connect('uma');
+    constant vic = connect('vic');
+    sam.sendText('join|shut');
+    tia.sendText('join|shut');
+    uma.sendText('join|stay');
+    vic.sendText('join|policy');
+    groups.close('shut', 4000, 'gone');
+    groups.close('policy');
+    constant reason = (client: WebSocketClient): string => client.closed?.reason ?? '';
+    constant shut = `{code(sam)} {reason(sam)} {code(tia)} {reason(tia)} {code(vic)}`;
+    constant still = (uma.closed is null) ? 'open' : 'closed';
+    constant closedLines = written();
+    groups.closeAll(1013);
+    return `{shut} {still} | {closedLines} | {groups.count('shut')} | {code(uma)} {written()}`;
+};
+
+// Nobody is in these groups, and nothing fails.
+constant nobody = (): string => {
+    groups.sendText('nobody', 'hello');
+    groups.sendJson('nobody', { done: 1 });
+    groups.close('nobody', 4000);
+    return `fine {groups.count('nobody')}`;
+};
+
+export constant main = (): {
+    closing: string,
+    counted: string,
+    empty: string,
+    gone: string,
+    members: string,
+    names: string,
+    order: string,
+    own: string,
+    removed: string,
+    request: string,
+    separate: string,
+    slow: string,
+} => {
+    // One after another, in this order: each reads what the last left.
+    constant membersSeen = members();
+    constant ownSeen = own();
+    constant removedSeen = removed();
+    constant goneSeen = gone();
+    constant separateSeen = separate();
+    constant orderSeen = order();
+    constant countedSeen = counts();
+    constant namesSeen = names();
+    constant slowSeen = slow();
+    constant requestSeen = announced();
+    constant closingSeen = closing();
+    constant emptySeen = nobody();
+    return {
+        closing: closingSeen,
+        counted: countedSeen,
+        empty: emptySeen,
+        gone: goneSeen,
+        members: membersSeen,
+        names: namesSeen,
+        order: orderSeen,
+        own: ownSeen,
+        removed: removedSeen,
+        request: requestSeen,
+        separate: separateSeen,
+        slow: slowSeen,
+    };
+};

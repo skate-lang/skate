@@ -56,7 +56,11 @@ export constant advanceTime = (by: Duration): void => native;
 // what `upgrade` checks), and if it upgrades, the connection opens and
 // its handler's `onOpen` has run when this returns. Each `sendText` runs
 // the handler's function there and then, as a run of its own, so what
-// it sent is in `received()` on the next line. The profile's
+// it sent is in `received()` on the next line. What was sent to the
+// connection from elsewhere (a group's send, another connection's run)
+// is read when the test next uses the client, and a close sent that way
+// closes it then, running `onClose`: a client the test leaves alone
+// isn't reading, and falls behind as a slow one would. The profile's
 // `[websockets]` limits apply, and close it with the codes the server
 // uses. A failure in a function is logged, as the server logs it.
 export constant connectWebSocket = (
