@@ -176,6 +176,27 @@ do for you.
   lists them per profile. On shutdown each connection is sent 1001 and
   given until `shutdown_timeout` to answer, and the warning about what
   was left open now counts it.
+- **A reload closes the old version's WebSockets with 1012**, spread
+  evenly over ten seconds (or `shutdown_timeout`, if that's shorter) so
+  the clients don't all reconnect at once, each after its run in
+  flight, with its `onClose` on the old version, which is let go of
+  once the last has gone. New handshakes go to the new version at once;
+  a reload that fails closes nothing. The reload line counts them:
+  `closing 3,412 connections of version 1 over 10s (code 1012)`. A
+  shutdown runs each connection's `onClose` (with 1001) within
+  `shutdown_timeout`.
+- **A WebSocket's log lines all carry its handshake's reference**, and
+  with `log.requests` on it gets two of the server's own: the handshake
+  (`GET /chat 101 2ms`) and its end (`GET /chat closed 1000 after
+  12m31s: 48 received, 310 sent`).
+- **`skate serve status` shows what the server is doing**: the workers
+  busy, the requests waiting, the WebSockets open, the groups and their
+  members, the connections closed for falling behind, the timers waiting
+  and the subscriptions, and how long ago they were counted. The server
+  rewrites them beside its pid file every five seconds, as
+  `<pidFile>.status`. In `--format json` they're the `server` object's
+  new `counts` (`null` when it isn't running): an addition to the
+  document, whose `schemaVersion` stays 1.
 - **`skate init <directory>` starts a project**: a web app (an HTML
   page, a JSON endpoint, a stylesheet and their tests), or with
   `--kind library --name @scope.name` a library. What it writes passes
