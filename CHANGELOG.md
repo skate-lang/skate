@@ -65,9 +65,41 @@ do for you.
   `LimitNOFILE=` line to write, or the `maximum` that would fit. With
   the defaults and 8 workers that's 1,352, over the 1,024 many Linux
   systems give a process by default.
+- **A profile you declare sets `[profiles.<name>.subscriptions]`**
+  (E0705), as it sets the rest: `maximum = 10000`, `message = '64KB'`,
+  `buffer = '1MB'`, production's defaults. All three are read as the
+  server starts, so a reload that changes one is refused.
+- **`SUBSCRIBE` and its family through a `Redis`'s `call` are still
+  refused** (E0696), and the message now points at `Channel.subscribe`
+  in `@skate.channel`, whose connection is the runtime's own.
 
 ### Other changes
 
+- **Channels, in the new `@skate.channel`**: a message published on a
+  Redis channel runs a function in every process subscribed to it.
+  `Channel.configure(cache, 'prices_changed')` describes one (no I/O;
+  `pattern = true` for a Redis glob); `channel.subscribe(context,
+  onMessage, onMissed)` runs `onMessage(context, message)` for each
+  message, a `ChannelMessage { channel, text }`, one at a time in the
+  order they arrived, each as a short run of its own, and
+  `onMissed(context, channel)` whenever messages may have been lost (a
+  dropped connection, falling more than `subscriptions.buffer` behind,
+  a message too large or not text, Redis unreachable as `subscribe`
+  was called). `onMissed` is required. `unsubscribe()`, `subscribed`
+  and `publish(text)` complete it. Delivery is at most once and every
+  subscribed process runs the handler, so a subscription handler does
+  what every process must each do, and work that must happen once is a
+  job. A subscription belongs to the version that made it: one made in
+  `onStart` runs once `onStart` returns `ok`, both versions run during
+  a reload's overlap, and the release line names what the old one
+  dropped (`version 1: 1 subscription was dropped (prices_changed)`).
+  `interceptChannels()` in `@skate.test` keeps a test's publishes in
+  the test, running its subscribers at once, and `loseMessages(channel)`
+  runs `onMissed`. Postgres channels come later: a Postgres `Database`
+  is refused with a `ConfigurationError` that says so.
+- **A Redis command in a request no longer fails with the memory limit
+  when the request had let go of values older than its run**: the room
+  a native asks for before it allocates was counted as none.
 - **`Timers` and `Shared` in `@skate.process`**: how code runs later,
   and one value the process keeps between runs. `timers.set(key, at,
   context, run)` calls `run(context)` at `at` as a run of its own, once;
