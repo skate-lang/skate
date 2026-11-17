@@ -1,0 +1,21 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`sendBytes` sends a binary message, and text is sent with `sendText`"
+---
+error[E0304]: `sendBytes` sends `bytes`, and `text` is a `string`
+  ╭▸ src/index.sk8:8:26
+  │
+8 │     try socket.sendBytes(text);
+  │                          ━━━━ this is a `string`
+  │
+  ╰ note: A WebSocket message is text or binary, and each kind is sent by its own function.
+help: send it as a text message with `sendText`
+  ╭╴
+8 -     try socket.sendBytes(text);
+8 +     try socket.sendText(text);
+  ╰╴
+help: or send the text's UTF-8 bytes as a binary message
+  ╭╴
+8 -     try socket.sendBytes(text);
+8 +     try socket.sendBytes(bytes(text));
+  ╰╴

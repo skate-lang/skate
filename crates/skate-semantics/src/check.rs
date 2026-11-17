@@ -114,6 +114,9 @@ enum Origin {
         param: String,
         /// `function` is the standard library's.
         std: bool,
+        /// The type `function` is a `self` function of: `WebSocket` for
+        /// `socket.sendText(…)`.
+        owner: Option<String>,
         declared: Option<(FileId, Range<usize>)>,
         /// The next parameter's type, when this argument is written in
         /// its place and that one is left out: a fix can add it after.
@@ -2185,6 +2188,10 @@ impl Checker<'_> {
             self.analysis.diagnostics.push(diagnostic);
             return;
         }
+        if let Some(diagnostic) = self.message_kind_mismatch(node, found, expected) {
+            self.analysis.diagnostics.push(diagnostic);
+            return;
+        }
         let file = self.file();
         let at = trimmed_range(node);
         let types = &self.sig.types;
@@ -2415,6 +2422,114 @@ impl Checker<'_> {
                 let channel = self.unused_name(&["channel", "lost", "silent"]);
                 Some(errors::subscriber_missed(
                     file, at, function, &context, &channel,
+                ))
+            }
+            _ => None,
+        }
+    }
+
+    /// Text where a WebSocket sends or takes bytes, or bytes where it
+    /// sends or takes text (decisions: *WebSockets and pub/sub*, 11: one
+    /// verb per kind): `socket.sendText(data)` is fixed by `sendBytes`,
+    /// and a function taking a `string` given as `onBinaryMessage` by
+    /// giving it as `onTextMessage`, and the other way round.
+    fn message_kind_mismatch(
+        &mut self,
+        node: &SyntaxNode,
+        found: TypeId,
+        expected: TypeId,
+    ) -> Option<skate_diagnostics::Diagnostic> {
+        let Some((
+            ty,
+            Origin::Argument {
+                function,
+                param,
+                std: true,
+                owner,
+                ..
+            },
+        )) = self.frames.last()?.expecting.clone()
+        else {
+            return None;
+        };
+        if ty != expected {
+            return None;
+        }
+        let (string, bytes) = (self.sig.types.string, self.sig.types.bytes);
+        let text = node.text().to_string();
+        let written = text.trim();
+        let named = !written.is_empty()
+            && written
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.');
+        let shown = named.then_some(written);
+        let file = self.file();
+        let at = trimmed_range(node);
+        let sends = matches!(owner.as_deref(), Some("WebSocket" | "WebSocketClient"));
+        match (function.as_str(), param.as_str()) {
+            ("sendText", "text") | ("sendBytes", "data") if sends => {
+                let to_bytes = function == "sendText";
+                let (wanted, given) = if to_bytes {
+                    (string, bytes)
+                } else {
+                    (bytes, string)
+                };
+                if expected != wanted || found != given {
+                    return None;
+                }
+                let method = called_name(node);
+                Some(errors::message_kind_send(
+                    file, at, &function, to_bytes, shown, method,
+                ))
+            }
+            ("WebSocketHandler.create", "onTextMessage" | "onBinaryMessage") => {
+                let wanted = self
+                    .sig
+                    .types
+                    .members(expected)
+                    .into_iter()
+                    .find(|&m| matches!(self.sig.types.kind(m), TypeKind::Function(_)))?;
+                let TypeKind::Function(wanted) = self.sig.types.kind(wanted).clone() else {
+                    return None;
+                };
+                let TypeKind::Function(given) = self.sig.types.kind(found).clone() else {
+                    return None;
+                };
+                let binary = param == "onBinaryMessage";
+                let (is, takes) = if binary {
+                    (bytes, string)
+                } else {
+                    (string, bytes)
+                };
+                if wanted.params.len() != 4
+                    || given.params.len() != 4
+                    || wanted.params[3].ty != is
+                    || given.params[3].ty != takes
+                    || !(0..3).all(|i| self.sig.types.fits(wanted.params[i].ty, given.params[i].ty))
+                    || !self.sig.types.fits(given.ret, wanted.ret)
+                {
+                    return None;
+                }
+                let other = if binary {
+                    "onTextMessage"
+                } else {
+                    "onBinaryMessage"
+                };
+                let label = node
+                    .parent()
+                    .filter(|parent| parent.kind() == NAMED_ARG)
+                    .and_then(|named| {
+                        let taken = named.parent().is_some_and(|list| {
+                            list.children()
+                                .filter(|arg| arg.kind() == NAMED_ARG)
+                                .filter_map(|arg| arg.children().find(|c| c.kind() == NAME_REF))
+                                .any(|name| name_text(&name) == other)
+                        });
+                        let name = named.children().find(|c| c.kind() == NAME_REF)?;
+                        (!taken).then(|| name_range(&name))
+                    });
+                Some(errors::message_kind_handler(
+                    file, at, &param, other, binary, shown, label,
                 ))
             }
             _ => None,
@@ -5380,6 +5495,10 @@ impl Checker<'_> {
                     function: name.clone(),
                     param: function.params[i].name.clone(),
                     std: self.program.info(callee_def.file).is_std,
+                    owner: match &callee_def.kind {
+                        DefKind::SelfFunction { type_name, .. } => Some(type_name.clone()),
+                        _ => None,
+                    },
                     declared: self.param_range(&callee_def, i),
                     next,
                 };
@@ -6734,6 +6853,22 @@ fn short_text(node: &SyntaxNode) -> String {
     } else {
         String::from("value")
     }
+}
+
+/// Where the name of the function called is written, when `node` is an
+/// argument to a method: `sendText` in `socket.sendText(data)`.
+fn called_name(node: &SyntaxNode) -> Option<Range<usize>> {
+    let mut list = node.parent()?;
+    if list.kind() == NAMED_ARG {
+        list = list.parent()?;
+    }
+    if list.kind() != ARG_LIST {
+        return None;
+    }
+    let call = list.parent().filter(|call| call.kind() == CALL_EXPR)?;
+    let callee = call.children().find(|c| c.kind() == FIELD_EXPR)?;
+    let name = callee.children().filter(|c| c.kind() == NAME_REF).last()?;
+    Some(name_range(&name))
 }
 
 /// The `context` argument of the call `node` is an argument to: named,

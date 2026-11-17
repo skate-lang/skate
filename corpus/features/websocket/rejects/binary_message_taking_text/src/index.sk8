@@ -1,0 +1,12 @@
+// feature: `onBinaryMessage` is given the message as `bytes`: a function that takes a `string` belongs at `onTextMessage`
+// describes: "WebSockets"
+// expect: error E0304
+
+import @skate.http [WebSocket, WebSocketHandler];
+
+constant echo = (context: {}, socket: WebSocket, state: {}, text: string): Result<{}, Error> => {
+    try socket.sendText(text);
+    return ok(state);
+};
+
+export constant handler = WebSocketHandler.create(onBinaryMessage = echo);

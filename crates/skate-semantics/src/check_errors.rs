@@ -4076,3 +4076,89 @@ pub(crate) fn secret_parameter(
         "move `{field}` into a type read with `Environment.decode`, and set it as an environment variable where the program runs"
     ))
 }
+
+/// E0304: `bytes` given to a WebSocket's `sendText`, or a `string` to its
+/// `sendBytes`: each kind of message has its own verb, and the fix is the
+/// other one (`method` is where the called name is written).
+pub(crate) fn message_kind_send(
+    file: FileId,
+    at: Range<usize>,
+    function: &str,
+    to_bytes: bool,
+    value: Option<&str>,
+    method: Option<Range<usize>>,
+) -> Diagnostic {
+    let (sends, is, other, kind) = if to_bytes {
+        ("text", "`bytes`", "sendBytes", "a binary message")
+    } else {
+        ("`bytes`", "a `string`", "sendText", "a text message")
+    };
+    let headline = match value {
+        Some(value) => format!("`{function}` sends {sends}, and `{value}` is {is}"),
+        None => format!("`{function}` sends {sends}, and this is {is}"),
+    };
+    let mut diagnostic = Diagnostic::error("E0304", headline)
+        .primary(span(file, at.clone()), format!("this is {is}"))
+        .note("A WebSocket message is text or binary, and each kind is sent by its own function.");
+    diagnostic = match method {
+        Some(method) => diagnostic.suggest(
+            format!("send it as {kind} with `{other}`"),
+            [Edit::replace(span(file, method), other)],
+            Applicability::NeedsReview,
+        ),
+        None => diagnostic.help(format!("send it as {kind} with `{other}`")),
+    };
+    match (to_bytes, value) {
+        (false, Some(value)) => diagnostic.suggest(
+            "or send the text's UTF-8 bytes as a binary message",
+            [Edit::replace(span(file, at), format!("bytes({value})"))],
+            Applicability::NeedsReview,
+        ),
+        _ => diagnostic,
+    }
+}
+
+/// E0304: a function taking a `string` given to `WebSocketHandler.create`
+/// as its `onBinaryMessage` (`binary`), or one taking `bytes` as its
+/// `onTextMessage`: it was written for the other kind of message, and
+/// the fix is giving it as that one's function (`label` is where the
+/// argument's name is written, when it's named and the other isn't
+/// given too).
+pub(crate) fn message_kind_handler(
+    file: FileId,
+    at: Range<usize>,
+    param: &str,
+    other: &str,
+    binary: bool,
+    function: Option<&str>,
+    label: Option<Range<usize>>,
+) -> Diagnostic {
+    let (given, takes, kind) = if binary {
+        ("`bytes`", "a `string`", "text")
+    } else {
+        ("a `string`", "`bytes`", "binary")
+    };
+    let (headline, primary, fix) = match function {
+        Some(function) => (
+            format!("`{param}` is given {given}, and `{function}` takes {takes}"),
+            format!("`{function}` takes {takes} after the state"),
+            format!("give `{function}` the {kind} messages, as `{other}`"),
+        ),
+        None => (
+            format!("`{param}` is given {given}, and this function takes {takes}"),
+            format!("this takes {takes} after the state"),
+            format!("give this function the {kind} messages, as `{other}`"),
+        ),
+    };
+    let diagnostic = Diagnostic::error("E0304", headline)
+        .primary(span(file, at), primary)
+        .note("Text messages go to `onTextMessage` as a `string`, and binary messages to `onBinaryMessage` as `bytes`, which needn't be UTF-8.");
+    match label {
+        Some(label) => diagnostic.suggest(
+            fix,
+            [Edit::replace(span(file, label), other)],
+            Applicability::NeedsReview,
+        ),
+        None => diagnostic.help(fix),
+    }
+}

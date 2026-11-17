@@ -1,0 +1,12 @@
+// feature: `sendBytes` sends a binary message, and text is sent with `sendText`
+// describes: "WebSockets"
+// expect: error E0304
+
+import @skate.http [WebSocket, WebSocketHandler];
+
+constant echo = (context: {}, socket: WebSocket, state: {}, text: string): Result<{}, Error> => {
+    try socket.sendBytes(text);
+    return ok(state);
+};
+
+export constant handler = WebSocketHandler.create(onTextMessage = echo);

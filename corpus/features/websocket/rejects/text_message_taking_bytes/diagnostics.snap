@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`onTextMessage` is given the message as a `string`: a function that takes `bytes` belongs at `onBinaryMessage`"
+---
+error[E0304]: `onTextMessage` is given a `string`, and `echo` takes `bytes`
+   ╭▸ src/index.sk8:12:67
+   │
+12 │ export constant handler = WebSocketHandler.create(onTextMessage = echo);
+   │                                                                   ━━━━ `echo` takes `bytes` after the state
+   │
+   ╰ note: Text messages go to `onTextMessage` as a `string`, and binary messages to `onBinaryMessage` as `bytes`, which needn't be UTF-8.
+help: give `echo` the binary messages, as `onBinaryMessage`
+   ╭╴
+12 - export constant handler = WebSocketHandler.create(onTextMessage = echo);
+12 + export constant handler = WebSocketHandler.create(onBinaryMessage = echo);
+   ╰╴
