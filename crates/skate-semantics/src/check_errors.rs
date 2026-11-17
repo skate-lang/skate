@@ -85,6 +85,9 @@ pub(crate) enum Shape {
     /// expected one can be built from a record.
     SeparateTypes {
         buildable: bool,
+        /// The standard library's function that makes the expected type,
+        /// when it has one: `EventStreamHandler.create`.
+        made_by: Option<String>,
     },
     /// A record with a field that would fit: `user.name`.
     FieldOf {
@@ -402,11 +405,13 @@ pub(crate) fn mismatch(
                 None => diagnostic,
             }
         }
-        Shape::SeparateTypes { buildable } => {
+        Shape::SeparateTypes { buildable, made_by } => {
             let diagnostic = diagnostic.note(format!(
                 "`{found}` and `{expected}` are separate types, even if their fields match: a named type says what a value is, not only what it holds."
             ));
-            if buildable {
+            if let Some(made_by) = made_by {
+                diagnostic.help(format!("make one with `{made_by}(…)`"))
+            } else if buildable {
                 diagnostic
                     .help(format!("{give}, built with `{expected}({{ … }})`"))
                     .help(format!(

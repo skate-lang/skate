@@ -2833,13 +2833,29 @@ impl Checker<'_> {
         if let (TypeKind::Named(have, _), TypeKind::Named(want, _)) = (&found_kind, &expected_kind)
         {
             let want = types.decl(*want).clone();
+            // A standard-library type made by its own `create`
+            // (`EventStreamHandler.create`): that is how to make one, and
+            // a program can't make a library's type extend another.
+            let made_by = self.program.info(want.file).is_std.then(|| {
+                let create = format!("{}.create", want.name);
+                self.analysis
+                    .defs
+                    .iter()
+                    .any(|def| {
+                        def.file == want.file
+                            && def.name == create
+                            && matches!(def.kind, DefKind::Associated { .. })
+                    })
+                    .then_some(create)
+            });
             return Some(if want.ancestors.contains(have) {
                 errors::Shape::ParentForChild {
                     text: text.to_string(),
                 }
             } else {
                 errors::Shape::SeparateTypes {
-                    buildable: !want.native,
+                    buildable: !want.native && made_by.is_none(),
+                    made_by: made_by.flatten(),
                 }
             });
         }
