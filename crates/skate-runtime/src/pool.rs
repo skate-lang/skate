@@ -1,5 +1,5 @@
-//! The worker pool: OS threads that take fully read requests from one
-//! bounded queue and run them.
+//! The worker pool: OS threads that take fully read requests, and the
+//! tasks the program asked for, from one bounded queue and run them.
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -11,7 +11,7 @@ use tokio::sync::oneshot;
 
 use skate_log::{Entry, Level, Log};
 
-use crate::{Current, Reply, Request, Response};
+use crate::{Current, Reply, Request, Response, Task};
 
 /// Each worker's stack: the VM's interpreter loop nests for natives that
 /// call back into Skate.
@@ -31,10 +31,16 @@ pub(crate) struct Job {
     pub abandoned: Arc<AtomicBool>,
 }
 
+/// What waits in the queue: a request, or a task.
+enum Work {
+    Request(Job),
+    Task(Task),
+}
+
 pub(crate) struct Pool {
     /// Taken at shutdown, so the workers finish the queue and stop.
-    sender: Mutex<Option<Sender<Job>>>,
-    receiver: Receiver<Job>,
+    sender: Mutex<Option<Sender<Work>>>,
+    receiver: Receiver<Work>,
     current: Arc<Current>,
     wait: Duration,
     minimum: usize,
@@ -73,17 +79,41 @@ impl Pool {
             pool.alive.fetch_add(1, Ordering::SeqCst);
             pool.spawn()?;
         }
+        pool.current.attach(&pool);
         Ok(pool)
     }
 
     /// Queues a job. Returns `false` when the queue is full or closed.
     pub fn submit(self: &Arc<Self>, job: Job) -> bool {
-        let sender = self.sender.lock().expect("pool lock").clone();
-        let queued = sender.is_some_and(|sender| sender.try_send(job).is_ok());
+        let queued = self
+            .sender()
+            .is_some_and(|sender| sender.try_send(Work::Request(job)).is_ok());
         if queued {
             self.grow();
         }
         queued
+    }
+
+    /// Queues a task, or gives it back when the queue is full or closed.
+    pub fn submit_task(self: &Arc<Self>, task: Task) -> Result<(), Task> {
+        let Some(sender) = self.sender() else {
+            return Err(task);
+        };
+        match sender.try_send(Work::Task(task)) {
+            Ok(()) => {
+                self.grow();
+                Ok(())
+            }
+            Err(refused) => match refused.into_inner() {
+                Work::Task(task) => Err(task),
+                Work::Request(_) => unreachable!("a task was queued"),
+            },
+        }
+    }
+
+    /// Where work is queued, until the pool shuts down.
+    fn sender(&self) -> Option<Sender<Work>> {
+        self.sender.lock().expect("pool lock").clone()
     }
 
     /// Adds a worker when more requests wait than workers are idle, and
@@ -141,9 +171,9 @@ impl Pool {
 
     fn work(self: &Arc<Self>, replaced: &Receiver<()>) {
         loop {
-            let job = crossbeam_channel::select! {
-                recv(self.receiver) -> job => match job {
-                    Ok(job) => job,
+            let work = crossbeam_channel::select! {
+                recv(self.receiver) -> work => match work {
+                    Ok(work) => work,
                     Err(_) => break,
                 },
                 // A reload: the old handler's copies go now, rather than
@@ -159,6 +189,16 @@ impl Pool {
                     if stop {
                         return;
                     }
+                    continue;
+                }
+            };
+            let job = match work {
+                Work::Request(job) => job,
+                Work::Task(task) => {
+                    self.busy.fetch_add(1, Ordering::SeqCst);
+                    self.grow();
+                    self.run_task(task);
+                    self.busy.fetch_sub(1, Ordering::SeqCst);
                     continue;
                 }
             };
@@ -209,6 +249,18 @@ impl Pool {
             );
             self.log
                 .write(&Entry::new(Level::Error, &message).reference(&reference));
+        }
+    }
+
+    /// Runs a task on the handler it holds. A panic is a bug in Skate,
+    /// and stops only the task.
+    fn run_task(&self, task: Task) {
+        let run = std::panic::AssertUnwindSafe(|| task.run());
+        if std::panic::catch_unwind(run).is_err() {
+            self.log.line(
+                Level::Error,
+                "a bug in Skate stopped a run the program asked for, such as a timer's",
+            );
         }
     }
 

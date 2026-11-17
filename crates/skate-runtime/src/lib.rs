@@ -11,11 +11,17 @@
 //! When the queue is full a request gets 503 at once; one that waited
 //! longer than the queue's `wait` gets 503 without running; one whose
 //! client went away is skipped.
+//!
+//! The same queue carries [`Task`]s: runs the program asked for that
+//! aren't a request's, such as a timer falling due. Each is pinned to the
+//! handler (the program's version) that will run it, whatever is current
+//! when a worker takes it.
 
 mod listen;
 mod pool;
 
-use std::sync::{Arc, Mutex};
+use std::any::Any;
+use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
 use arc_swap::ArcSwap;
@@ -94,6 +100,36 @@ pub trait Handler: Send + Sync + 'static {
     /// what it keeps for the old handler, which an idle worker would
     /// otherwise hold until its next request.
     fn settle(&self) {}
+
+    /// Runs a [`Task`]'s work, on a worker thread: what the handler put
+    /// in it when it was made, such as a timer that fell due.
+    fn run(&self, work: Box<dyn Any + Send>) {
+        let _ = work;
+    }
+}
+
+/// A run the program asked for that isn't a request's: a timer falling
+/// due (and later a channel's message). It waits in the requests' queue
+/// and runs on a worker, on the handler it holds, so it runs on the
+/// version that asked for it, which isn't let go of before it has.
+pub struct Task {
+    handler: Arc<Box<dyn Handler>>,
+    work: Box<dyn Any + Send>,
+}
+
+impl Task {
+    pub fn new(handler: Arc<Box<dyn Handler>>, work: Box<dyn Any + Send>) -> Task {
+        Task { handler, work }
+    }
+
+    /// The work, back from a task that couldn't be queued.
+    pub fn into_work(self) -> Box<dyn Any + Send> {
+        self.work
+    }
+
+    pub(crate) fn run(self) {
+        self.handler.run(self.work);
+    }
 }
 
 /// Where a request's response goes: to the client at once. A request
@@ -143,6 +179,15 @@ pub struct Current {
     /// Each worker's bell, rung when the handler is replaced so that an
     /// idle worker [`settle`](Handler::settle)s at once.
     bells: Mutex<Vec<crossbeam_channel::Sender<()>>>,
+    /// Where tasks go: the pool once it's started, and until then a list
+    /// it takes them from as it starts.
+    tasks: Mutex<Tasks>,
+}
+
+#[derive(Default)]
+struct Tasks {
+    pool: Option<Weak<pool::Pool>>,
+    early: Vec<Task>,
 }
 
 impl Current {
@@ -150,7 +195,49 @@ impl Current {
         Arc::new(Current {
             handler: ArcSwap::from_pointee(handler),
             bells: Mutex::new(Vec::new()),
+            tasks: Mutex::new(Tasks::default()),
         })
+    }
+
+    /// The handler requests start on now, for a task that must run on
+    /// it, and for a host that keeps track of its versions.
+    pub fn handler(&self) -> Arc<Box<dyn Handler>> {
+        self.get()
+    }
+
+    /// Queues a task beside the requests. One made before the server
+    /// has started waits until it has; one the queue can't take (it's
+    /// full, or the server is stopping) is given back.
+    pub fn submit(&self, task: Task) -> Result<(), Task> {
+        let mut tasks = self.tasks.lock().unwrap_or_else(|e| e.into_inner());
+        match &tasks.pool {
+            None => {
+                tasks.early.push(task);
+                Ok(())
+            }
+            Some(pool) => match pool.upgrade() {
+                Some(pool) => {
+                    drop(tasks);
+                    pool.submit_task(task)
+                }
+                None => Err(task),
+            },
+        }
+    }
+
+    /// The pool has started: tasks go to it from now on, the early ones
+    /// first.
+    fn attach(&self, pool: &Arc<pool::Pool>) {
+        let early = {
+            let mut tasks = self.tasks.lock().unwrap_or_else(|e| e.into_inner());
+            tasks.pool = Some(Arc::downgrade(pool));
+            std::mem::take(&mut tasks.early)
+        };
+        for task in early {
+            // One the queue can't take is dropped, and its work says
+            // what that means: a timer's is armed again.
+            let _ = pool.submit_task(task);
+        }
     }
 
     /// Requests started from now on run on `handler`, and every worker
