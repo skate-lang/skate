@@ -312,6 +312,15 @@ fn an_empty_file_has_every_default() {
     assert_eq!(production.limits.shared, 256 << 20);
     assert_eq!(production.limits.body, 8 << 20);
     assert_eq!(production.timers.maximum, 100_000);
+    // decisions: *WebSockets and pub/sub*, 22 and 24.
+    assert_eq!(
+        production.subscriptions,
+        SubscriptionSettings {
+            maximum: 10_000,
+            message: 64 << 10,
+            buffer: 1 << 20,
+        }
+    );
     // decisions: *WebSockets and pub/sub*, 14.
     assert_eq!(
         production.websockets,
@@ -410,7 +419,7 @@ fn settings_are_read() {
 }
 
 /// Every setting a declared profile must write, in TOML.
-const QA: &str = "[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\nshutdown_timeout = '10s'\n\n[profiles.qa.limits]\ntime = '10s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\n\n[profiles.qa.websockets]\nmaximum = 512\nmessage = '32KB'\nstate = '8KB'\nbuffer = '128KB'\nping = '20s'\n\n[profiles.qa.log]\nminimum_level = 'debug'\nrequests = true\n\n[profiles.qa.timers]\nmaximum = 500\n";
+const QA: &str = "[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\nshutdown_timeout = '10s'\n\n[profiles.qa.limits]\ntime = '10s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\n\n[profiles.qa.websockets]\nmaximum = 512\nmessage = '32KB'\nstate = '8KB'\nbuffer = '128KB'\nping = '20s'\n\n[profiles.qa.log]\nminimum_level = 'debug'\nrequests = true\n\n[profiles.qa.timers]\nmaximum = 500\n\n[profiles.qa.subscriptions]\nmaximum = 300\nmessage = '16KB'\nbuffer = '256KB'\n";
 
 #[test]
 fn a_declared_profile_that_sets_everything_is_read() {
@@ -448,6 +457,14 @@ fn a_declared_profile_that_sets_everything_is_read() {
         }
     );
     assert_eq!(qa.timers.maximum, 500);
+    assert_eq!(
+        qa.subscriptions,
+        SubscriptionSettings {
+            maximum: 300,
+            message: 16 << 10,
+            buffer: 256 << 10,
+        }
+    );
     // Only the built-in development profile shows detailed error pages,
     // whatever a declared profile's settings are.
     assert!(!qa.is_development());
@@ -457,7 +474,7 @@ fn a_declared_profile_that_sets_everything_is_read() {
 fn a_declared_profile_must_set_every_setting() {
     let (_, problems) = check("[profiles.qa.server]\nworkers = 2\n");
     assert!(
-        problems.contains("error[E0705]: profile `qa` doesn't set 16 settings"),
+        problems.contains("error[E0705]: profile `qa` doesn't set 19 settings"),
         "{problems}"
     );
     for line in [
@@ -477,6 +494,9 @@ fn a_declared_profile_must_set_every_setting() {
         "log.minimum_level = 'info'",
         "log.requests = false",
         "timers.maximum = 100000",
+        "subscriptions.maximum = 10000",
+        "subscriptions.message = '64KB'",
+        "subscriptions.buffer = '1MB'",
     ] {
         assert!(problems.contains(line), "{line}: {problems}");
     }
@@ -602,6 +622,35 @@ help: did you mean `maximum`?
   ╰╴
 
 "
+    );
+}
+
+/// `[profiles.<name>.subscriptions]` (decisions: *WebSockets and
+/// pub/sub*, 22 and 24): each setting read as written, the rest keeping
+/// production's defaults, and a value that can't be right refused.
+#[test]
+fn subscription_settings_are_read() {
+    let (config, problems) =
+        check("[profiles.production.subscriptions]\nmaximum = 50\nbuffer = '4KB'\n");
+    assert_eq!(problems, "");
+    assert_eq!(
+        production(&config).subscriptions,
+        SubscriptionSettings {
+            maximum: 50,
+            message: 64 << 10,
+            buffer: 4 << 10,
+        }
+    );
+    assert_eq!(development(&config).subscriptions.maximum, 10_000);
+    let (_, problems) = check("[profiles.production.subscriptions]\nmessage = 65536\n");
+    assert_eq!(
+        problems.lines().next(),
+        Some("error[E0702]: `message` is a size in quotes, such as `'128MB'`")
+    );
+    let (_, problems) = check("[profiles.production.subscriptions]\nmaximum = 0\n");
+    assert_eq!(
+        problems.lines().next(),
+        Some("error[E0703]: this must be a whole number of at least 1")
     );
 }
 
@@ -801,7 +850,7 @@ fn destinations_are_listed_once_and_added_to_by_a_profile() {
     assert_eq!(problems, "");
     assert!(production(&empty).destinations.is_empty());
     let (config, problems) = check(
-        "[network]\ndestinations = ['https://api.stripe.com', 'HTTPS://*.AmazonAWS.com', 'https://api.example.com:8443']\n\n[profiles.development.network]\ndestinations = ['http://localhost:4010']\n\n[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 8, wait = '5s' }\nshutdown_timeout = '5s'\n[profiles.qa.limits]\ntime = '5s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\n[profiles.qa.websockets]\nmaximum = 16\nmessage = '4KB'\nstate = '1KB'\nbuffer = '16KB'\nping = '5s'\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n[profiles.qa.timers]\nmaximum = 100000\n",
+        "[network]\ndestinations = ['https://api.stripe.com', 'HTTPS://*.AmazonAWS.com', 'https://api.example.com:8443']\n\n[profiles.development.network]\ndestinations = ['http://localhost:4010']\n\n[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 8, wait = '5s' }\nshutdown_timeout = '5s'\n[profiles.qa.limits]\ntime = '5s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\n[profiles.qa.websockets]\nmaximum = 16\nmessage = '4KB'\nstate = '1KB'\nbuffer = '16KB'\nping = '5s'\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n[profiles.qa.timers]\nmaximum = 100000\n[profiles.qa.subscriptions]\nmaximum = 10000\nmessage = '64KB'\nbuffer = '1MB'\n",
     );
     assert_eq!(problems, "");
     assert_eq!(
@@ -1005,7 +1054,7 @@ fn working_directory_is_optional_and_resolved_from_the_default() {
 
 /// Every setting of a declared profile but `workingDirectory`, so a test
 /// of that one isn't also told what it left out.
-const DECLARED_QA_SECTIONS: &str = "\n[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 8, wait = '1s' }\nshutdown_timeout = '1s'\n\n[profiles.qa.limits]\ntime = '1s'\nmemory = '8MB'\nshared = '64MB'\nbody = '1MB'\n\n[profiles.qa.websockets]\nmaximum = 64\nmessage = '4KB'\nstate = '1KB'\nbuffer = '16KB'\nping = '5s'\n\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n[profiles.qa.timers]\nmaximum = 100000\n";
+const DECLARED_QA_SECTIONS: &str = "\n[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 8, wait = '1s' }\nshutdown_timeout = '1s'\n\n[profiles.qa.limits]\ntime = '1s'\nmemory = '8MB'\nshared = '64MB'\nbody = '1MB'\n\n[profiles.qa.websockets]\nmaximum = 64\nmessage = '4KB'\nstate = '1KB'\nbuffer = '16KB'\nping = '5s'\n\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n[profiles.qa.timers]\nmaximum = 100000\n[profiles.qa.subscriptions]\nmaximum = 10000\nmessage = '64KB'\nbuffer = '1MB'\n";
 
 /// A `workingDirectory` that can't be one is refused with what to write:
 /// empty, `~` (never expanded) or not text.

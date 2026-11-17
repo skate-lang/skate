@@ -181,6 +181,29 @@ skate = '0.3'
 # context, a few hundred bytes. Read as the server starts.
 # maximum = 100000
 
+# The channels the program subscribes to with `@skate.channel`. The server
+# holds one connection per Redis server for them and always reads it;
+# each message waits its turn in its channel's buffer. Read once, as the
+# server starts. At most they hold `maximum` × `buffer`, if every channel
+# were stalled at once.
+[profiles.production.subscriptions]
+
+# How many channels may be subscribed at once in a process. One more
+# panics in the run that subscribes, so a loop that subscribes per user
+# and never unsubscribes fails loudly instead of growing.
+# maximum = 10000
+
+# The largest message delivered. A larger one isn't, and counts as
+# lost: the channel's `onMissed` runs. Publish an id and let the handler
+# read the rest, rather than raising this.
+# message = '64KB'
+
+# How much may wait for its turn on one channel while its handler runs
+# for the messages before. Past it, what's waiting is dropped and the
+# channel's `onMissed` runs next, rather than the server's connection
+# being left unread.
+# buffer = '1MB'
+
 # Running in the background, with `skate serve -d`. Optional, in a profile
 # you declare too: without `pidFile` and `logFile`, `-d` is refused.
 # Relative paths start at the profile's `workingDirectory`.

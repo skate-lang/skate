@@ -38,7 +38,8 @@ use crate::{Grants, LOADING, Program, Source, Versions, find, problem, start};
 /// queue it made, the limits its I/O threads apply before a request
 /// reaches a worker, what it holds a WebSocket connection to, the folder
 /// it changed to and the files it holds. The most timers that may wait
-/// is read at start too, so a limit can't fall below what's waiting.
+/// and the channels' limits are read at start too, so a limit can't
+/// fall below what's waiting.
 /// A reload that changes any is refused; `skate serve reload` reads the
 /// list the server recorded as it started, to say so before sending.
 /// `directory` is where relative paths start when the profile doesn't
@@ -96,6 +97,18 @@ pub(crate) fn fixed(profile: &Profile, directory: &Path) -> Vec<(String, String)
             profile.working_directory(directory).display().to_string(),
         ),
         ("timers.maximum".into(), profile.timers.maximum.to_string()),
+        (
+            "subscriptions.maximum".into(),
+            profile.subscriptions.maximum.to_string(),
+        ),
+        (
+            "subscriptions.message".into(),
+            size(profile.subscriptions.message),
+        ),
+        (
+            "subscriptions.buffer".into(),
+            size(profile.subscriptions.buffer),
+        ),
         ("daemon.pidFile".into(), file(&profile.daemon.pid_file)),
         ("daemon.logFile".into(), file(&profile.daemon.log_file)),
     ]
@@ -696,6 +709,20 @@ mod tests {
             (
                 "[profiles.production.timers]\nmaximum = 10\n",
                 "timers.maximum: 100000 → 10".to_string(),
+            ),
+            // The channels' limits too (decisions: *WebSockets and
+            // pub/sub*, 24): the subscriber connection is read by them.
+            (
+                "[profiles.production.subscriptions]\nmaximum = 20\n",
+                "subscriptions.maximum: 10000 → 20".to_string(),
+            ),
+            (
+                "[profiles.production.subscriptions]\nmessage = '1MB'\n",
+                "subscriptions.message: '64KB' → '1MB'".to_string(),
+            ),
+            (
+                "[profiles.production.subscriptions]\nbuffer = '64KB'\n",
+                "subscriptions.buffer: '1MB' → '64KB'".to_string(),
             ),
             // decisions: *WebSockets and pub/sub*, 14: all five are
             // read as the server starts.

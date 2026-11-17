@@ -202,7 +202,7 @@ error[E0701]: `[profiles.production]` has no section `sever`
 1 │ [profiles.production.sever]
   │                      ━━━━━ unknown section
   │
-  ╰ note: A profile's sections are `server`, `limits`, `websockets`, `log`, `timers`, `daemon`, `network`, `files`, `http`, `parameters`, and its one setting outside them is `workingDirectory`.
+  ╰ note: A profile's sections are `server`, `limits`, `websockets`, `log`, `timers`, `subscriptions`, `daemon`, `network`, `files`, `http`, `parameters`, and its one setting outside them is `workingDirectory`.
 help: did you mean `server`?
   ╭╴
 1 │ [profiles.production.server]
@@ -233,11 +233,11 @@ error[E0702]: `requests` is `true` or `false`
 
 === [profiles.prodution.server]
 workers = 2
-error[E0705]: profile `prodution` doesn't set 16 settings
+error[E0705]: profile `prodution` doesn't set 19 settings
   ╭▸ skate.toml:1:11
   │
 1 │ [profiles.prodution.server]
-  │           ━━━━━━━━━ 16 settings missing
+  │           ━━━━━━━━━ 19 settings missing
   │
   ├ note: A profile you declare sets every setting itself, so each one is a decision you made; only `development` and `production` have defaults.
   ╰ help: set each of these in `[profiles.prodution]`; the values shown are production's defaults:
@@ -257,6 +257,9 @@ error[E0705]: profile `prodution` doesn't set 16 settings
               log.minimum_level = 'info'
               log.requests = false
               timers.maximum = 100000
+              subscriptions.maximum = 10000
+              subscriptions.message = '64KB'
+              subscriptions.buffer = '1MB'
 help: did you mean `production`?
   ╭╴
 1 │ [profiles.production.server]

@@ -464,7 +464,7 @@ export constant parameters = try ProfileParameters.decode(Parameters, ProfilePar
 /// mistake, so each code must come from its own profile.
 #[test]
 fn every_profiles_parameters_are_checked_against_the_type() {
-    let runtime = "[profiles.qa.server]\naddress = '127.0.0.1:8080'\nworkers = 2\nqueue = { capacity = 256, wait = '10s' }\nshutdown_timeout = '30s'\n[profiles.qa.limits]\ntime = '30s'\nmemory = '128MB'\nshared = '256MB'\nbody = '8MB'\n[profiles.qa.websockets]\nmaximum = 64\nmessage = '16KB'\nstate = '4KB'\nbuffer = '64KB'\nping = '30s'\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n[profiles.qa.timers]\nmaximum = 100000\n";
+    let runtime = "[profiles.qa.server]\naddress = '127.0.0.1:8080'\nworkers = 2\nqueue = { capacity = 256, wait = '10s' }\nshutdown_timeout = '30s'\n[profiles.qa.limits]\ntime = '30s'\nmemory = '128MB'\nshared = '256MB'\nbody = '8MB'\n[profiles.qa.websockets]\nmaximum = 64\nmessage = '16KB'\nstate = '4KB'\nbuffer = '64KB'\nping = '30s'\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n[profiles.qa.timers]\nmaximum = 100000\n[profiles.qa.subscriptions]\nmaximum = 10000\nmessage = '64KB'\nbuffer = '1MB'\n";
     let config = format!(
         "[profiles.development.parameters]\npayments = 'sandbox'\npage_size = '20'\n\n[profiles.production.parameters]\npayments = 'live'\n\n[profiles.qa.parameters]\npayments = 'sandbox'\npage_size = 5\nbaner = 'QA'\n\n{runtime}"
     );

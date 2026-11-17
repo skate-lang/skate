@@ -89,6 +89,7 @@ pub struct Profile {
     pub websockets: WebSocketSettings,
     pub log: LogSettings,
     pub timers: TimerSettings,
+    pub subscriptions: SubscriptionSettings,
     /// `[profiles.<name>.parameters]`: the app's own values for this
     /// profile, read with `ProfileParameters.all()`.
     pub parameters: Parameters,
@@ -639,6 +640,21 @@ impl Profile {
             )),
         }
     }
+}
+
+/// `[profiles.<name>.subscriptions]`: the channels a process listens
+/// to, each read once as the server starts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SubscriptionSettings {
+    /// How many channels may be subscribed at once in a process: one
+    /// more is a panic in the run that subscribes.
+    pub maximum: usize,
+    /// Bytes: the largest message delivered; a larger one counts as
+    /// lost, and the channel's `onMissed` runs.
+    pub message: u64,
+    /// Bytes: what may wait for its turn on one channel; past it, what's
+    /// waiting is dropped and the channel's `onMissed` runs.
+    pub buffer: u64,
 }
 
 /// `[profiles.<name>.timers]`: the timers a process keeps waiting.
@@ -2295,6 +2311,14 @@ impl Reader {
                     Value::Count(count) => count,
                     other => unreachable!("{other:?}"),
                 },
+            },
+            subscriptions: SubscriptionSettings {
+                maximum: match get("subscriptions.maximum") {
+                    Value::Count(count) => count,
+                    other => unreachable!("{other:?}"),
+                },
+                message: size("subscriptions.message"),
+                buffer: size("subscriptions.buffer"),
             },
             name,
         }

@@ -345,6 +345,33 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
         }],
     },
     Section {
+        name: "subscriptions",
+        doc: "The channels the program subscribes to with `@skate.channel`. The server\nholds one connection per Redis server for them and always reads it;\neach message waits its turn in its channel's buffer. Read once, as the\nserver starts. At most they hold `maximum` × `buffer`, if every channel\nwere stalled at once.",
+        settings: &[
+            Setting {
+                name: "maximum",
+                kind: Kind::Count,
+                default: Some("10000"),
+                development: None,
+                doc: "How many channels may be subscribed at once in a process. One more\npanics in the run that subscribes, so a loop that subscribes per user\nand never unsubscribes fails loudly instead of growing.",
+            },
+            Setting {
+                name: "message",
+                kind: Kind::Size,
+                default: Some("'64KB'"),
+                development: None,
+                doc: "The largest message delivered. A larger one isn't, and counts as\nlost: the channel's `onMissed` runs. Publish an id and let the handler\nread the rest, rather than raising this.",
+            },
+            Setting {
+                name: "buffer",
+                kind: Kind::Size,
+                default: Some("'1MB'"),
+                development: None,
+                doc: "How much may wait for its turn on one channel while its handler runs\nfor the messages before. Past it, what's waiting is dropped and the\nchannel's `onMissed` runs next, rather than the server's connection\nbeing left unread.",
+            },
+        ],
+    },
+    Section {
         name: DAEMON,
         doc: "Running in the background, with `skate serve -d`. Optional, in a profile\nyou declare too: without `pidFile` and `logFile`, `-d` is refused.\nRelative paths start at the profile's `workingDirectory`.",
         settings: &[
