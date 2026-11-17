@@ -268,10 +268,6 @@ pub(crate) fn top_level(program: &Program, analysis: &Analysis) -> Vec<Diagnosti
         if info.is_std || def.exported || !matches!(def.kind, DefKind::Function | DefKind::Value) {
             continue;
         }
-        // The server calls the entrypoint's `main`.
-        if def.name == "main" && program.entrypoint == Some(def.file) {
-            continue;
-        }
         let id = DefId(i as u32);
         // Uses inside its own declaration (recursion) don't count.
         if def_used_in(analysis, None, id, &def.range, def.file) {

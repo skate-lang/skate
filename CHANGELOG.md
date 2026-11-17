@@ -90,6 +90,9 @@ do for you.
 
 ### Other changes
 
+- **A private `main` in the entrypoint is warned about (L0002)** like
+  any other unused function: the server reads `app` and never calls
+  it, so it's left over from before `app`.
 - **Sessions on WebSocket connections**, in `@skate.session`, still
   plain Skate. `sessions.read(socket.request)` reads the session live
   in any of a connection's runs. `sessions.updateExisting(request,

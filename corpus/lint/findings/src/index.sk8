@@ -11,6 +11,10 @@ type User = { name: string };
 // L0002: private, and nothing uses it.
 constant helper = (): integer => 1;
 
+// L0002 too, in the entrypoint: the server reads `app`, and never
+// calls a `main`.
+constant main = (): integer => 2;
+
 export constant describe = (payment: Card | Transfer | null): string => match (payment) {
     null => 'unpaid',
     else => 'paid',

@@ -52,8 +52,9 @@ fn json_uses_the_shared_document() {
 /// elements, a lambda's parameter or a field named beside a rest; and
 /// `allow` silences the ones it names. The nearest wrong answers: every
 /// local (would add `unread`, `item`, `first`, `second`, `each`,
-/// `secret`), or the old constants-only lint (would drop `name`, `card`
-/// and `transfer`).
+/// `secret`), the old constants-only lint (would drop `name`, `card`
+/// and `transfer`), or sparing the entrypoint's private `main`, which
+/// the server called before it read `app` (would drop `main`).
 #[test]
 fn unused_names_are_reported_where_a_name_can_go() {
     let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/lint/findings");
@@ -78,6 +79,7 @@ fn unused_names_are_reported_where_a_name_can_go() {
             "`transfer` is never used",
             "`unused` is never used",
             "the function `helper` is never used",
+            "the function `main` is never used",
         ]
     );
 }
