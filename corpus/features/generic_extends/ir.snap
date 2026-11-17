@@ -32,5 +32,11 @@ fn index.count(listing%0: Listing<$Item>): integer {
 fn index.main(): { counted: integer, greeted: string, named: string, total: integer } {
     let tagged%0: Tagged<integer> = Tagged { "Ada", 3: integer }
     let page%1: Page<integer> = Page { [3: integer, 4: integer]: integer[], 1: integer }
-    return record { call index.count(coerce(page%1 to Listing<integer>)), call index.$N extends Named.greet(tagged%0), call index.nameOf(coerce(tagged%0 to Named)), call index.total(coerce(page%1 to Listing<integer>)) }
+    return {
+        let written%2: string = call index.nameOf(coerce(tagged%0 to Named))
+        let written%3: string = call index.$N extends Named.greet(tagged%0)
+        let written%4: integer = call index.total(coerce(page%1 to Listing<integer>))
+        let written%5: integer = call index.count(coerce(page%1 to Listing<integer>))
+        record { written%5, written%3, written%2, written%4 }
+    }
 }

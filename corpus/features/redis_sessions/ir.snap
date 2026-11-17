@@ -111,23 +111,23 @@ fn index.main(): { expired: string, locked: string, lockedAgain: string, read: s
         let result%20: Result<SessionStore<Visitor>, Error> = {
             let arg0%13: Visitor = type Visitor
             let arg1%14: SessionBackend | Database | Redis | null = coerce(g13 to SessionBackend | Database | Redis | null)
-            let arg2%15: Duration = call @skate.session.SessionStore.create#default.lifetime(arg0%13, arg1%14)
-            let arg3%16: Duration | null = call @skate.session.SessionStore.create#default.idle(arg0%13, arg1%14, arg2%15)
-            let arg4%17: string = call @skate.session.SessionStore.create#default.cookie(arg0%13, arg1%14, arg2%15, arg3%16)
-            let arg5%18: boolean | null = coerce(true to boolean | null)
-            let arg6%19: Duration = call @skate.session.SessionStore.create#default.lockWait(arg0%13, arg1%14, arg2%15, arg3%16, arg4%17, arg5%18)
-            call @skate.session.SessionStore.create(arg0%13, arg1%14, arg2%15, arg3%16, arg4%17, arg5%18, arg6%19)
+            let arg5%15: boolean | null = coerce(true to boolean | null)
+            let arg2%16: Duration = call @skate.session.SessionStore.create#default.lifetime(arg0%13, arg1%14)
+            let arg3%17: Duration | null = call @skate.session.SessionStore.create#default.idle(arg0%13, arg1%14, arg2%16)
+            let arg4%18: string = call @skate.session.SessionStore.create#default.cookie(arg0%13, arg1%14, arg2%16, arg3%17)
+            let arg6%19: Duration = call @skate.session.SessionStore.create#default.lockWait(arg0%13, arg1%14, arg2%16, arg3%17, arg4%18, arg5%15)
+            call @skate.session.SessionStore.create(arg0%13, arg1%14, arg2%16, arg3%17, arg4%18, arg5%15, arg6%19)
         }
         if(is_failure(result%20), panic("create", cause: result%20), unwrap_ok(result%20))
     }
     let returning%28: Request = {
         let arg0%22: Method = coerce("GET" to Method)
         let arg1%23: string = "/"
-        let arg2%24: Query = call @skate.http.Request.create#default.query(arg0%22, arg1%23)
-        let arg3%25: Headers = call @skate.http.Headers.from(map_from_record(record { "__Host-session=returning" }))
-        let arg4%26: bytes = call @skate.http.Request.create#default.body(arg0%22, arg1%23, arg2%24, arg3%25)
-        let arg5%27: {} = call @skate.http.Request.create#default.params(arg0%22, arg1%23, arg2%24, arg3%25, arg4%26)
-        call @skate.http.Request.create(arg0%22, arg1%23, arg2%24, arg3%25, arg4%26, arg5%27, type {})
+        let arg3%24: Headers = call @skate.http.Headers.from(map_from_record(record { "__Host-session=returning" }))
+        let arg2%25: Query = call @skate.http.Request.create#default.query(arg0%22, arg1%23)
+        let arg4%26: bytes = call @skate.http.Request.create#default.body(arg0%22, arg1%23, arg2%25, arg3%24)
+        let arg5%27: {} = call @skate.http.Request.create#default.params(arg0%22, arg1%23, arg2%25, arg3%24, arg4%26)
+        call @skate.http.Request.create(arg0%22, arg1%23, arg2%25, arg3%24, arg4%26, arg5%27, type {})
     }
     let changed%29: Result<Response, Error> = call @skate.session.SessionStore.update(sessions%21, returning%28, call @skate.test.createResponse(), closure index.main#1 [], type Visitor)
     let read%33: Result<Visitor | null, Error> = {
@@ -140,12 +140,12 @@ fn index.main(): { expired: string, locked: string, lockedAgain: string, read: s
         let result%41: Result<SessionStore<Visitor>, Error> = {
             let arg0%34: Visitor = type Visitor
             let arg1%35: SessionBackend | Database | Redis | null = coerce(backend%10 to SessionBackend | Database | Redis | null)
-            let arg2%36: Duration = call @skate.session.SessionStore.create#default.lifetime(arg0%34, arg1%35)
-            let arg3%37: Duration | null = call @skate.session.SessionStore.create#default.idle(arg0%34, arg1%35, arg2%36)
-            let arg4%38: string = call @skate.session.SessionStore.create#default.cookie(arg0%34, arg1%35, arg2%36, arg3%37)
-            let arg5%39: boolean | null = coerce(true to boolean | null)
-            let arg6%40: Duration = call @skate.session.SessionStore.create#default.lockWait(arg0%34, arg1%35, arg2%36, arg3%37, arg4%38, arg5%39)
-            call @skate.session.SessionStore.create(arg0%34, arg1%35, arg2%36, arg3%37, arg4%38, arg5%39, arg6%40)
+            let arg5%36: boolean | null = coerce(true to boolean | null)
+            let arg2%37: Duration = call @skate.session.SessionStore.create#default.lifetime(arg0%34, arg1%35)
+            let arg3%38: Duration | null = call @skate.session.SessionStore.create#default.idle(arg0%34, arg1%35, arg2%37)
+            let arg4%39: string = call @skate.session.SessionStore.create#default.cookie(arg0%34, arg1%35, arg2%37, arg3%38)
+            let arg6%40: Duration = call @skate.session.SessionStore.create#default.lockWait(arg0%34, arg1%35, arg2%37, arg3%38, arg4%39, arg5%36)
+            call @skate.session.SessionStore.create(arg0%34, arg1%35, arg2%37, arg3%38, arg4%39, arg5%36, arg6%40)
         }
         if(is_failure(result%41), panic("create", cause: result%41), unwrap_ok(result%41))
     }
@@ -158,7 +158,15 @@ fn index.main(): { expired: string, locked: string, lockedAgain: string, read: s
         let arg5%48: {} = call @skate.http.Request.create#default.params(arg0%43, arg1%44, arg2%45, arg3%46, arg4%47)
         call @skate.http.Request.create(arg0%43, arg1%44, arg2%45, arg3%46, arg4%47, arg5%48, type {})
     }, call @skate.test.createResponse(), closure index.main#2 [], type Visitor)
-    return record { expired%12, locked%4, if(call @skate.string.string.startsWith(again%9, "connect: "), "connect", again%9), call index.answered(coerce(read%33 to Result<Response | Visitor | null, Error>)), call index.answered(coerce(first%49 to Result<Response | Visitor | null, Error>)), call index.answered(coerce(changed%29 to Result<Response | Visitor | null, Error>)) }
+    return {
+        let written%50: string = locked%4
+        let written%51: string = if(call @skate.string.string.startsWith(again%9, "connect: "), "connect", again%9)
+        let written%52: string = expired%12
+        let written%53: string = call index.answered(coerce(changed%29 to Result<Response | Visitor | null, Error>))
+        let written%54: string = call index.answered(coerce(read%33 to Result<Response | Visitor | null, Error>))
+        let written%55: string = call index.answered(coerce(first%49 to Result<Response | Visitor | null, Error>))
+        record { written%52, written%50, written%51, written%54, written%55, written%53 }
+    }
 }
 
 fn index.nowhere(): Redis {

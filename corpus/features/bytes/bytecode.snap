@@ -52,90 +52,100 @@ fn index.byteAt (src/index.sk8) params=2 captures=0 frame=13
    21  Unreachable
    22  Return r5
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=57
-    ; r0=written r1=data r2=result r3=entry r4=arg0 r5=arg1 r6=arg2 r7=result r8=result
+fn index.main (src/index.sk8) params=0 captures=0 frame=67
+    ; r0=written r1=data r2=result r3=entry r4=arg0 r5=arg1 r6=arg2 r7=result r8=result r9=written r10=written r11=written r12=written r13=written r14=written r15=written r16=written r17=written r18=written
     0  LoadConst r0, "hi café"             ; 37:24
-    1  Copy r9, r0                          ; 38:27
-    2  CallNative r9, native bytes_from_text, 1 ; 38:21
-    3  Move r1, r9
-    4  Copy r22, r1                         ; 42:19
-    5  Call r22, @skate.bytes.bytes.length
-    6  Move r21, r22
-    7  Copy r24, r0                         ; 42:34
-    8  Call r24, @skate.string.string.byteLength
-    9  Move r23, r24
-   10  Eq r20, r21, r23                     ; 42:19
-   11  ToText r10, r20, s64                 ; 42:17
-   12  Copy r25, r1                         ; 43:23
-   13  LoadInt r26, 0                       ; 43:29
-   14  Call r25, index.byteAt               ; 43:16
-   15  Move r11, r25
-   16  Copy r27, r1                         ; 44:23
-   17  LoadInt r28, 1                       ; 44:29
-   18  Call r27, index.byteAt               ; 44:16
-   19  Move r12, r27
-   20  LoadConst r31, "!"                   ; 50:39
-   21  CallNative r31, native bytes_from_text, 1 ; 50:33
-   22  Move r30, r31
-   23  ConcatBytes r29, r1, r30             ; 50:26
-   24  Call r29, index.readable             ; 50:17
-   25  Move r8, r29
-   26  IsFailure r32, r8
-   27  JumpIfFalse r32, -> 31
-   28  LoadConst r33, "still UTF-8"         ; 50:54
-   29  PanicWithCause r33, r8               ; 50:48
-   30  Jump -> 32                           ; 50:17
-   31  UnwrapOk r13, r8
-   32  Copy r35, r0                         ; 40:27
-   33  Call r35, index.counted              ; 40:19
-   34  Move r34, r35
-   35  ToText r14, r34, s64                 ; 40:17
-   36  Copy r36, r1                         ; 45:25
-   37  LoadInt r37, 99                      ; 45:31
-   38  Call r36, index.byteAt               ; 45:18
-   39  Move r15, r36
-   40  LoadInt r40, 99                      ; 46:22
-   41  IndexGet r3, r1, r40                 ; 46:17
-   42  IsFailure r41, r3
-   43  JumpIfFalse r41, -> 46
-   44  LoadNull r39
-   45  Jump -> 47
-   46  UnwrapOk r39, r3
-   47  LoadNull r42                         ; 46:29
-   48  Eq r38, r39, r42                     ; 46:17
-   49  ToText r16, r38, s64                 ; 46:15
-   50  Move r45, r0                         ; 51:31
-   51  CallNative r45, native bytes_from_text, 1 ; 51:25
-   52  Move r44, r45
-   53  Eq r43, r1, r44                      ; 51:17
-   54  ToText r17, r43, s64                 ; 51:15
-   55  Copy r4, r1                          ; 49:26
-   56  LoadInt r5, 3                        ; 49:37
-   57  Copy r47, r4                         ; 49:26
-   58  Copy r48, r5                         ; 49:37
-   59  Call r47, @skate.bytes.slice#default.end ; 49:26
-   60  Move r6, r47
-   61  Move r49, r4
-   62  Move r50, r5                         ; 49:37
-   63  Move r51, r6                         ; 49:26
-   64  Call r49, @skate.bytes.bytes.slice
-   65  Move r46, r49
-   66  Call r46, index.readable             ; 49:17
-   67  Move r7, r46
-   68  IsFailure r52, r7
-   69  JumpIfFalse r52, -> 73
-   70  LoadConst r53, "a whole character"   ; 49:50
-   71  PanicWithCause r53, r7               ; 49:44
-   72  Jump -> 74                           ; 49:17
-   73  UnwrapOk r18, r7
-   74  Move r54, r1                         ; 41:24
-   75  Call r54, index.readable             ; 41:15
-   76  Move r2, r54
-   77  IsFailure r55, r2
-   78  JumpIfFalse r55, -> 82
-   79  LoadConst r56, "text that came from a string is UTF-8" ; 41:39
-   80  PanicWithCause r56, r2               ; 41:33
-   81  Jump -> 83                           ; 41:15
-   82  UnwrapOk r19, r2
-   83  MakeRecord r9, { agrees: string, first: string, found: string, joined: string, length: string, missing: string, past: string, same: string, sliced: string, text: string }, r10 ; 39:12
-   84  Return r9
+    1  Copy r19, r0                         ; 38:27
+    2  CallNative r19, native bytes_from_text, 1 ; 38:21
+    3  Move r1, r19
+    4  Copy r21, r0                         ; 40:27
+    5  Call r21, index.counted              ; 40:19
+    6  Move r20, r21
+    7  ToText r9, r20, s64                  ; 40:17
+    8  Copy r22, r1                         ; 41:24
+    9  Call r22, index.readable             ; 41:15
+   10  Move r2, r22
+   11  IsFailure r23, r2
+   12  JumpIfFalse r23, -> 16
+   13  LoadConst r24, "text that came from a string is UTF-8" ; 41:39
+   14  PanicWithCause r24, r2               ; 41:33
+   15  Jump -> 17                           ; 41:15
+   16  UnwrapOk r10, r2
+   17  Copy r27, r1                         ; 42:19
+   18  Call r27, @skate.bytes.bytes.length
+   19  Move r26, r27
+   20  Copy r29, r0                         ; 42:34
+   21  Call r29, @skate.string.string.byteLength
+   22  Move r28, r29
+   23  Eq r25, r26, r28                     ; 42:19
+   24  ToText r11, r25, s64                 ; 42:17
+   25  Copy r30, r1                         ; 43:23
+   26  LoadInt r31, 0                       ; 43:29
+   27  Call r30, index.byteAt               ; 43:16
+   28  Move r12, r30
+   29  Copy r32, r1                         ; 44:23
+   30  LoadInt r33, 1                       ; 44:29
+   31  Call r32, index.byteAt               ; 44:16
+   32  Move r13, r32
+   33  Copy r34, r1                         ; 45:25
+   34  LoadInt r35, 99                      ; 45:31
+   35  Call r34, index.byteAt               ; 45:18
+   36  Move r14, r34
+   37  LoadInt r38, 99                      ; 46:22
+   38  IndexGet r3, r1, r38                 ; 46:17
+   39  IsFailure r39, r3
+   40  JumpIfFalse r39, -> 43
+   41  LoadNull r37
+   42  Jump -> 44
+   43  UnwrapOk r37, r3
+   44  LoadNull r40                         ; 46:29
+   45  Eq r36, r37, r40                     ; 46:17
+   46  ToText r15, r36, s64                 ; 46:15
+   47  Copy r4, r1                          ; 49:26
+   48  LoadInt r5, 3                        ; 49:37
+   49  Copy r42, r4                         ; 49:26
+   50  Copy r43, r5                         ; 49:37
+   51  Call r42, @skate.bytes.slice#default.end ; 49:26
+   52  Move r6, r42
+   53  Move r44, r4
+   54  Move r45, r5                         ; 49:37
+   55  Move r46, r6                         ; 49:26
+   56  Call r44, @skate.bytes.bytes.slice
+   57  Move r41, r44
+   58  Call r41, index.readable             ; 49:17
+   59  Move r7, r41
+   60  IsFailure r47, r7
+   61  JumpIfFalse r47, -> 65
+   62  LoadConst r48, "a whole character"   ; 49:50
+   63  PanicWithCause r48, r7               ; 49:44
+   64  Jump -> 66                           ; 49:17
+   65  UnwrapOk r16, r7
+   66  LoadConst r51, "!"                   ; 50:39
+   67  CallNative r51, native bytes_from_text, 1 ; 50:33
+   68  Move r50, r51
+   69  ConcatBytes r49, r1, r50             ; 50:26
+   70  Call r49, index.readable             ; 50:17
+   71  Move r8, r49
+   72  IsFailure r52, r8
+   73  JumpIfFalse r52, -> 77
+   74  LoadConst r53, "still UTF-8"         ; 50:54
+   75  PanicWithCause r53, r8               ; 50:48
+   76  Jump -> 78                           ; 50:17
+   77  UnwrapOk r17, r8
+   78  Move r56, r0                         ; 51:31
+   79  CallNative r56, native bytes_from_text, 1 ; 51:25
+   80  Move r55, r56
+   81  Eq r54, r1, r55                      ; 51:17
+   82  ToText r18, r54, s64                 ; 51:15
+   83  Move r57, r11                        ; 42:17
+   84  Move r58, r12                        ; 43:16
+   85  Move r59, r13                        ; 44:16
+   86  Move r60, r17                        ; 50:17
+   87  Move r61, r9                         ; 40:17
+   88  Move r62, r14                        ; 45:18
+   89  Move r63, r15                        ; 46:15
+   90  Move r64, r18                        ; 51:15
+   91  Move r65, r16                        ; 49:17
+   92  Move r66, r10                        ; 41:15
+   93  MakeRecord r19, { agrees: string, first: string, found: string, joined: string, length: string, missing: string, past: string, same: string, sliced: string, text: string }, r57 ; 39:12
+   94  Return r19

@@ -14,7 +14,14 @@ dispatch r6 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBac
 dispatch r7 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
 
 fn index.posted(body%0: string, contentType%1: string): Request {
-    return Request { call @skate.http.Headers.from(map_from_record(record { contentType%1 })), bytes_from_text(body%0), coerce("POST" to Method), Url { "http", "example.test", 80: integer, "/entries", "/entries", call @skate.http.Query.from(map_from_record(record {  })), "" }, record {  } }
+    return {
+        let written%2: Method = coerce("POST" to Method)
+        let written%3: Url = Url { "http", "example.test", 80: integer, "/entries", "/entries", call @skate.http.Query.from(map_from_record(record {  })), "" }
+        let written%4: Headers = call @skate.http.Headers.from(map_from_record(record { contentType%1 }))
+        let written%5: bytes = bytes_from_text(body%0)
+        let written%6: {} = record {  }
+        Request { written%4, written%5, written%2, written%3, written%6 }
+    }
 }
 
 fn index.read(body%0: string, contentType%1: string): string {
@@ -43,7 +50,15 @@ fn index.read(body%0: string, contentType%1: string): string {
 }
 
 fn index.main(): { escaped: string, missing: string, multipart: string, notANumber: string, repeated: string, torn: string } {
-    return record { call index.read("name=Ada&message=caf%C3%A9&votes=3&tags=solo", g13), call index.read("name=Ada&votes=1&tags=a", g13), call index.read("name=Ada&message=x&votes=1&tags=a", "multipart/form-data"), call index.read("name=Ada&message=x&votes=lots&tags=a", g13), call index.read("name=Ada&message=Hello+there&votes=3&tags[]=a&tags[]=b", g13), call index.read("name=Ada&message=%zz&votes=1&tags=a", g13) }
+    return {
+        let written%0: string = call index.read("name=Ada&message=Hello+there&votes=3&tags[]=a&tags[]=b", g13)
+        let written%1: string = call index.read("name=Ada&message=caf%C3%A9&votes=3&tags=solo", g13)
+        let written%2: string = call index.read("name=Ada&message=x&votes=lots&tags=a", g13)
+        let written%3: string = call index.read("name=Ada&votes=1&tags=a", g13)
+        let written%4: string = call index.read("name=Ada&message=x&votes=1&tags=a", "multipart/form-data")
+        let written%5: string = call index.read("name=Ada&message=%zz&votes=1&tags=a", g13)
+        record { written%1, written%3, written%4, written%2, written%0, written%5 }
+    }
 }
 
 fn index.urlencoded(): string {

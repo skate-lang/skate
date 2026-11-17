@@ -51,22 +51,30 @@ fn index.main(): { found: decimal, invalid: string, nested: boolean, order: stri
         if(is_failure(result%16), panic("payload", cause: result%16), unwrap_ok(result%16))
     }
     let flags%18: { flags: Map<string, boolean> } | null = call @skate.json.Json.as(payload%17, type { flags: Map<string, boolean> })
-    return record { or_else({
-        let entry%19: Result<decimal, MissingKey> = get(prices%5, "apple")
-        if(is_failure(entry%19), coerce(null to decimal | null), coerce(unwrap_ok(entry%19) to decimal | null))
-    }, 0: decimal), {
-        let result%20: Result<string, DecodeError | InvalidJson> = call index.invalid()
-        if(is_failure(result%20), call_value closure index.main#1 [](unwrap_failure(result%20)), unwrap_ok(result%20))
-    }, or_else({
-        let value%22: Map<string, boolean> | null = {
-            let value%21: { flags: Map<string, boolean> } | null = flags%18
-            if(test(value%21 is null), coerce(null to Map<string, boolean> | null), coerce(downcast(value%21 to { flags: Map<string, boolean> }).flags#0 to Map<string, boolean> | null))
+    return {
+        let written%24: string = call @skate.json.Json.encode(prices%5, type Map<string, decimal>)
+        let written%25: decimal = or_else({
+            let entry%19: Result<decimal, MissingKey> = get(prices%5, "apple")
+            if(is_failure(entry%19), coerce(null to decimal | null), coerce(unwrap_ok(entry%19) to decimal | null))
+        }, 0: decimal)
+        let written%26: string = call @skate.array.string[].join(call @skate.iterator.Iterator.toArray(call @skate.map.Map.keys(order%11.extras#1)), ",")
+        let written%27: string = call @skate.json.Json.encode(map_from_record(record { [1: integer, 2: integer]: integer[] }), type Map<string, integer[]>)
+        let written%28: string = {
+            let result%20: Result<string, DecodeError | InvalidJson> = call index.invalid()
+            if(is_failure(result%20), call_value closure index.main#1 [](unwrap_failure(result%20)), unwrap_ok(result%20))
         }
-        if(test(value%22 is null), coerce(null to boolean | null), {
-            let entry%23: Result<boolean, MissingKey> = get(downcast(value%22 to Map<string, boolean>), "beta")
-            if(is_failure(entry%23), coerce(null to boolean | null), coerce(unwrap_ok(entry%23) to boolean | null))
-        })
-    }, false), call @skate.array.string[].join(call @skate.iterator.Iterator.toArray(call @skate.map.Map.keys(order%11.extras#1)), ","), call @skate.json.Json.encode(prices%5, type Map<string, decimal>), call @skate.json.Json.encode(map_from_record(record { [1: integer, 2: integer]: integer[] }), type Map<string, integer[]>) }
+        let written%29: boolean = or_else({
+            let value%22: Map<string, boolean> | null = {
+                let value%21: { flags: Map<string, boolean> } | null = flags%18
+                if(test(value%21 is null), coerce(null to Map<string, boolean> | null), coerce(downcast(value%21 to { flags: Map<string, boolean> }).flags#0 to Map<string, boolean> | null))
+            }
+            if(test(value%22 is null), coerce(null to boolean | null), {
+                let entry%23: Result<boolean, MissingKey> = get(downcast(value%22 to Map<string, boolean>), "beta")
+                if(is_failure(entry%23), coerce(null to boolean | null), coerce(unwrap_ok(entry%23) to boolean | null))
+            })
+        }, false)
+        record { written%25, written%28, written%29, written%26, written%24, written%27 }
+    }
 }
 
 fn index.main#1#1(issue%0: Issue): string {

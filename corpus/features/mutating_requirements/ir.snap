@@ -46,5 +46,11 @@ fn index.twiceOver(start%0: Counter): integer {
 fn index.main(): { bound: integer[], field: integer[], local: integer[], twice: integer[] } {
     let small%0: Small = Small { 101: integer }
     let big%1: Big = Big { 101: integer }
-    return record { [call index.viaBound(small%0), call index.viaBound(big%1)]: integer[], [call index.viaField(coerce(small%0 to Counter)), call index.viaField(coerce(big%1 to Counter))]: integer[], [call index.viaLocal(coerce(small%0 to Counter)), call index.viaLocal(coerce(big%1 to Counter))]: integer[], [call index.twiceOver(coerce(small%0 to Counter)), call index.twiceOver(coerce(big%1 to Counter))]: integer[] }
+    return {
+        let written%2: integer[] = [call index.viaLocal(coerce(small%0 to Counter)), call index.viaLocal(coerce(big%1 to Counter))]: integer[]
+        let written%3: integer[] = [call index.viaBound(small%0), call index.viaBound(big%1)]: integer[]
+        let written%4: integer[] = [call index.viaField(coerce(small%0 to Counter)), call index.viaField(coerce(big%1 to Counter))]: integer[]
+        let written%5: integer[] = [call index.twiceOver(coerce(small%0 to Counter)), call index.twiceOver(coerce(big%1 to Counter))]: integer[]
+        record { written%3, written%4, written%2, written%5 }
+    }
 }

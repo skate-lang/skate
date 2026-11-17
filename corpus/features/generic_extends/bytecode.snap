@@ -37,27 +37,31 @@ fn index.count (src/index.sk8) params=1 captures=0 frame=3
     2  Move r1, r2
     3  Return r1
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=11
-    ; r0=tagged r1=page
-    0  LoadConst r2, "Ada"                  ; 25:38
-    1  LoadInt r3, 3                        ; 25:50
-    2  MakeRecord r0, Tagged, r2            ; 25:30
-    3  LoadInt r4, 3                        ; 26:36
-    4  LoadInt r5, 4                        ; 26:39
-    5  MakeArray r2, r4, 2                  ; 26:35
-    6  LoadInt r3, 1                        ; 26:51
-    7  MakeRecord r1, Page, r2              ; 26:26
-    8  Copy r7, r1                          ; 31:24
-    9  Call r7, index.count                 ; 31:18
-   10  Move r3, r7
-   11  Copy r8, r0                          ; 29:18
+fn index.main (src/index.sk8) params=0 captures=0 frame=15
+    ; r0=tagged r1=page r2=written r3=written r4=written r5=written
+    0  LoadConst r6, "Ada"                  ; 25:38
+    1  LoadInt r7, 3                        ; 25:50
+    2  MakeRecord r0, Tagged, r6            ; 25:30
+    3  LoadInt r8, 3                        ; 26:36
+    4  LoadInt r9, 4                        ; 26:39
+    5  MakeArray r6, r8, 2                  ; 26:35
+    6  LoadInt r7, 1                        ; 26:51
+    7  MakeRecord r1, Page, r6              ; 26:26
+    8  Copy r7, r0                          ; 28:23
+    9  Call r7, index.nameOf                ; 28:16
+   10  Move r2, r7
+   11  Move r8, r0                          ; 29:18
    12  Call r8, index.$N extends Named.greet
-   13  Move r4, r8
-   14  Move r9, r0                          ; 28:23
-   15  Call r9, index.nameOf                ; 28:16
-   16  Move r5, r9
-   17  Move r10, r1                         ; 30:22
-   18  Call r10, index.total                ; 30:16
-   19  Move r6, r10
-   20  MakeRecord r2, { counted: integer, greeted: string, named: string, total: integer }, r3 ; 27:12
-   21  Return r2
+   13  Move r3, r8
+   14  Copy r9, r1                          ; 30:22
+   15  Call r9, index.total                 ; 30:16
+   16  Move r4, r9
+   17  Move r10, r1                         ; 31:24
+   18  Call r10, index.count                ; 31:18
+   19  Move r5, r10
+   20  Move r11, r5
+   21  Move r12, r3                         ; 29:18
+   22  Move r13, r2                         ; 28:16
+   23  Move r14, r4                         ; 30:16
+   24  MakeRecord r6, { counted: integer, greeted: string, named: string, total: integer }, r11 ; 27:12
+   25  Return r6

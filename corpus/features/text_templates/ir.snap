@@ -35,7 +35,16 @@ fn index.markup(): string {
 }
 
 fn index.main(): { combined: string, escapes: string, joined: string, markup: string, nothing: string, numbers: string, own: string } {
-    return record { call index.combined("one", "two"), call index.escapes(), call index.joined([1: integer, 2: integer, 3: integer]: integer[], [Money { 250: integer }, Money { 75: integer }]: Money[]), call index.markup(), call index.nothing(coerce(null to string | null)), call index.numbers(7: integer, 2.50: decimal, 1.5: float, true), call index.@toString(Money { 250: integer }) }
+    return {
+        let written%0: string = call index.markup()
+        let written%1: string = call index.numbers(7: integer, 2.50: decimal, 1.5: float, true)
+        let written%2: string = call index.nothing(coerce(null to string | null))
+        let written%3: string = call index.@toString(Money { 250: integer })
+        let written%4: string = call index.escapes()
+        let written%5: string = call index.combined("one", "two")
+        let written%6: string = call index.joined([1: integer, 2: integer, 3: integer]: integer[], [Money { 250: integer }, Money { 75: integer }]: Money[])
+        record { written%5, written%4, written%6, written%0, written%2, written%1, written%3 }
+    }
 }
 
 fn index.joined#1(item%0: integer): string {

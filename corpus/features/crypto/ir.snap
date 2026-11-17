@@ -102,34 +102,53 @@ fn index.main(): { badKey: string, badSecret: string, badStored: string, compare
         let arg0%12: Totp = secret%9
         let arg1%13: string = "287082"
         let arg2%14: integer | null = coerce(null to integer | null)
-        let arg3%15: integer = call @skate.crypto.verify#default.drift(arg0%12, arg1%13, arg2%14)
-        let arg4%16: Timestamp = at59%11
-        call @skate.crypto.Totp.verify(arg0%12, arg1%13, arg2%14, arg3%15, arg4%16)
+        let arg4%15: Timestamp = at59%11
+        let arg3%16: integer = call @skate.crypto.verify#default.drift(arg0%12, arg1%13, arg2%14)
+        call @skate.crypto.Totp.verify(arg0%12, arg1%13, arg2%14, arg3%16, arg4%15)
     }, {
         let arg0%17: Totp = secret%9
         let arg1%18: string = "287082"
         let arg2%19: integer | null = coerce(1: integer to integer | null)
-        let arg3%20: integer = call @skate.crypto.verify#default.drift(arg0%17, arg1%18, arg2%19)
-        let arg4%21: Timestamp = at59%11
-        call @skate.crypto.Totp.verify(arg0%17, arg1%18, arg2%19, arg3%20, arg4%21)
+        let arg4%20: Timestamp = at59%11
+        let arg3%21: integer = call @skate.crypto.verify#default.drift(arg0%17, arg1%18, arg2%19)
+        call @skate.crypto.Totp.verify(arg0%17, arg1%18, arg2%19, arg3%21, arg4%20)
     }, {
         let arg0%22: Totp = secret%9
         let arg1%23: string = "287083"
         let arg2%24: integer | null = coerce(null to integer | null)
-        let arg3%25: integer = call @skate.crypto.verify#default.drift(arg0%22, arg1%23, arg2%24)
-        let arg4%26: Timestamp = at59%11
-        call @skate.crypto.Totp.verify(arg0%22, arg1%23, arg2%24, arg3%25, arg4%26)
+        let arg4%25: Timestamp = at59%11
+        let arg3%26: integer = call @skate.crypto.verify#default.drift(arg0%22, arg1%23, arg2%24)
+        call @skate.crypto.Totp.verify(arg0%22, arg1%23, arg2%24, arg3%26, arg4%25)
     }, {
         let arg0%27: Totp = secret%9
         let arg1%28: string = "28708"
         let arg2%29: integer | null = coerce(null to integer | null)
-        let arg3%30: integer = call @skate.crypto.verify#default.drift(arg0%27, arg1%28, arg2%29)
-        let arg4%31: Timestamp = at59%11
-        call @skate.crypto.Totp.verify(arg0%27, arg1%28, arg2%29, arg3%30, arg4%31)
+        let arg4%30: Timestamp = at59%11
+        let arg3%31: integer = call @skate.crypto.verify#default.drift(arg0%27, arg1%28, arg2%29)
+        call @skate.crypto.Totp.verify(arg0%27, arg1%28, arg2%29, arg3%31, arg4%30)
     }]: (integer | null)[], coerce(index.shown to (item: integer | null) => string)), " ")
     let at89%33: Timestamp = call @skate.timestamp.Timestamp.fromSeconds(89: integer)
     let drift%34: string = call @skate.array.string[].join(call @skate.array.$Item[].map([call @skate.crypto.Totp.verify(secret%9, "287082", coerce(null to integer | null), 1: integer, at89%33), call @skate.crypto.Totp.verify(secret%9, "287082", coerce(null to integer | null), 0: integer, at89%33)]: (integer | null)[], coerce(index.shown to (item: integer | null) => string)), " ")
-    return record { call index.keyProblem("AAECAwQFBgcICQoLDA0ODxAREhMUFRYX"), call index.secretProblem(call @skate.bytes.bytes.toBase32(bytes_from_text("1234567890123456789"))), call index.checked("Correct Horse", coerce("$bcrypt$x$y$z" to string | null)), compare%2, drift%34, add(add(add(add(call index.opened(g15, sealed%4, "users/1"), ", "), to_text(call @skate.bytes.bytes.length(sealed%4))), " bytes, "), different%6), call index.jefe(coerce("sha1" to HmacDigest)), call index.jefe(coerce("sha256" to HmacDigest)), call index.jefe(coerce("sha512" to HmacDigest)), passwords%3, refused%7, call @skate.crypto.Totp.setupLink(secret%9, "Guest book", "ann@example.com"), sha256%0, sha512%1, totpCodes%10, totpReplay%32, call @skate.string.string.length(call @skate.secret.Secret.reveal(call @skate.crypto.Totp.toBase32(call @skate.crypto.Totp.generate()))) }
+    return {
+        let written%35: string = sha256%0
+        let written%36: string = sha512%1
+        let written%37: string = call index.jefe(coerce("sha1" to HmacDigest))
+        let written%38: string = call index.jefe(coerce("sha256" to HmacDigest))
+        let written%39: string = call index.jefe(coerce("sha512" to HmacDigest))
+        let written%40: string = compare%2
+        let written%41: string = passwords%3
+        let written%42: string = call index.checked("Correct Horse", coerce("$bcrypt$x$y$z" to string | null))
+        let written%43: string = add(add(add(add(call index.opened(g15, sealed%4, "users/1"), ", "), to_text(call @skate.bytes.bytes.length(sealed%4))), " bytes, "), different%6)
+        let written%44: string = refused%7
+        let written%45: string = call index.keyProblem("AAECAwQFBgcICQoLDA0ODxAREhMUFRYX")
+        let written%46: string = totpCodes%10
+        let written%47: string = totpReplay%32
+        let written%48: string = drift%34
+        let written%49: string = call @skate.crypto.Totp.setupLink(secret%9, "Guest book", "ann@example.com")
+        let written%50: integer = call @skate.string.string.length(call @skate.secret.Secret.reveal(call @skate.crypto.Totp.toBase32(call @skate.crypto.Totp.generate())))
+        let written%51: string = call index.secretProblem(call @skate.bytes.bytes.toBase32(bytes_from_text("1234567890123456789")))
+        record { written%45, written%51, written%42, written%40, written%48, written%43, written%37, written%38, written%39, written%41, written%44, written%49, written%35, written%36, written%46, written%47, written%50 }
+    }
 }
 
 fn index.current(): string {

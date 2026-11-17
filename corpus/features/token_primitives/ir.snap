@@ -27,18 +27,23 @@ fn index.main(): { fromJson: string, read: string, written: string } {
     }, 2: integer }
     let json%6: Json = call @skate.json.Json.from(visitor%5, type Visitor)
     let back%7: Visitor | null = call @skate.json.Json.as(json%6, type Visitor)
-    return record { add(add(add(add(or_else({
-        let value%10: Visitor | null = back%7
-        if(test(value%10 is null), coerce(null to string | null), coerce(downcast(value%10 to Visitor).name#0 to string | null))
-    }, "-"), " "), or_else({
-        let value%11: Json | null = call @skate.json.Json.get(json%6, "since")
-        if(test(value%11 is null), coerce(null to string | null), call @skate.json.Json.as(downcast(value%11 to Json), type string))
-    }, "-")), " "), to_text(or_else({
-        let value%12: Visitor | null = back%7
-        if(test(value%12 is null), coerce(null to integer | null), coerce(downcast(value%12 to Visitor).visits#2 to integer | null))
-    }, 0: integer))), add(add(add(add(add(add(add(add(call index.shown(coerce(call @skate.bytes.bytes.fromBase64("-_8", true) to Result<bytes, Error>)), " "), call index.shown(coerce(call @skate.bytes.bytes.fromBase64("-_8A", true) to Result<bytes, Error>))), " "), call index.shown(coerce(call @skate.bytes.bytes.fromBase64("-_8=", true) to Result<bytes, Error>))), " "), call index.shown(coerce(call @skate.bytes.bytes.fromBase64("+/8", true) to Result<bytes, Error>))), " "), call index.shown(coerce(call @skate.bytes.bytes.fromBase64("-_8AB", true) to Result<bytes, Error>))), add(add(add(add({
-        let arg0%8: bytes = data%1
-        let arg1%9: boolean = call @skate.bytes.toBase64#default.urlSafe(arg0%8)
-        call @skate.bytes.bytes.toBase64(arg0%8, arg1%9)
-    }, " "), call @skate.bytes.bytes.toBase64(data%1, true)), " "), call @skate.bytes.bytes.toBase64(three%3, true)) }
+    return {
+        let written%13: string = add(add(add(add({
+            let arg0%8: bytes = data%1
+            let arg1%9: boolean = call @skate.bytes.toBase64#default.urlSafe(arg0%8)
+            call @skate.bytes.bytes.toBase64(arg0%8, arg1%9)
+        }, " "), call @skate.bytes.bytes.toBase64(data%1, true)), " "), call @skate.bytes.bytes.toBase64(three%3, true))
+        let written%14: string = add(add(add(add(add(add(add(add(call index.shown(coerce(call @skate.bytes.bytes.fromBase64("-_8", true) to Result<bytes, Error>)), " "), call index.shown(coerce(call @skate.bytes.bytes.fromBase64("-_8A", true) to Result<bytes, Error>))), " "), call index.shown(coerce(call @skate.bytes.bytes.fromBase64("-_8=", true) to Result<bytes, Error>))), " "), call index.shown(coerce(call @skate.bytes.bytes.fromBase64("+/8", true) to Result<bytes, Error>))), " "), call index.shown(coerce(call @skate.bytes.bytes.fromBase64("-_8AB", true) to Result<bytes, Error>)))
+        let written%15: string = add(add(add(add(or_else({
+            let value%10: Visitor | null = back%7
+            if(test(value%10 is null), coerce(null to string | null), coerce(downcast(value%10 to Visitor).name#0 to string | null))
+        }, "-"), " "), or_else({
+            let value%11: Json | null = call @skate.json.Json.get(json%6, "since")
+            if(test(value%11 is null), coerce(null to string | null), call @skate.json.Json.as(downcast(value%11 to Json), type string))
+        }, "-")), " "), to_text(or_else({
+            let value%12: Visitor | null = back%7
+            if(test(value%12 is null), coerce(null to integer | null), coerce(downcast(value%12 to Visitor).visits#2 to integer | null))
+        }, 0: integer)))
+        record { written%15, written%14, written%13 }
+    }
 }

@@ -43,5 +43,15 @@ fn index.generic(): string {
 }
 
 fn index.main(): { decimals: string, equality: string, floats: string, generic: string, integers: string, negated: string, strings: string, widths: string } {
-    return record { call index.decimals(10.50: decimal, 0.25: decimal), call index.equality(Point { 1: integer, 2: integer }, Point { 1: integer, 3: integer }, "apple", "banana"), call index.floats(7.5: float, 2.0: float), call index.generic(), call index.integers(2: integer, 9: integer), call index.negated(false), call index.strings("apple", "banana"), call index.widths(200: u8, 7: u8) }
+    return {
+        let written%0: string = call index.integers(2: integer, 9: integer)
+        let written%1: string = call index.floats(7.5: float, 2.0: float)
+        let written%2: string = call index.decimals(10.50: decimal, 0.25: decimal)
+        let written%3: string = call index.widths(200: u8, 7: u8)
+        let written%4: string = call index.strings("apple", "banana")
+        let written%5: string = call index.negated(false)
+        let written%6: string = call index.equality(Point { 1: integer, 2: integer }, Point { 1: integer, 3: integer }, "apple", "banana")
+        let written%7: string = call index.generic()
+        record { written%2, written%6, written%1, written%7, written%0, written%5, written%4, written%3 }
+    }
 }

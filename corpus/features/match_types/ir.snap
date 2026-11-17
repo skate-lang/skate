@@ -76,5 +76,11 @@ fn index.main(): { colours: string, kinds: string, results: string, statement: s
         index%3 = add(index%3, 1: integer)
         call_mutating @skate.array.$Item[].push(kinds%1, add(add(call index.kind(shape%4), ":"), to_text(call index.area(shape%4)))) into kinds%1
     }
-    return record { add(add(add(add(call index.colour(coerce("paid" to Status)), "/"), call index.colour(coerce("pending" to Status))), "/"), call index.colour(coerce("void" to Status))), call @skate.array.string[].join(kinds%1, "/"), add(add(call index.describe(0: integer), "/"), call index.describe(1: integer)), add(add(call index.statement(coerce(Circle { 1: integer } to Shape)), "/"), call index.statement(coerce(Square { 1: integer } to Shape))) }
+    return {
+        let written%5: string = call @skate.array.string[].join(kinds%1, "/")
+        let written%6: string = add(add(add(add(call index.colour(coerce("paid" to Status)), "/"), call index.colour(coerce("pending" to Status))), "/"), call index.colour(coerce("void" to Status)))
+        let written%7: string = add(add(call index.describe(0: integer), "/"), call index.describe(1: integer))
+        let written%8: string = add(add(call index.statement(coerce(Circle { 1: integer } to Shape)), "/"), call index.statement(coerce(Square { 1: integer } to Shape)))
+        record { written%6, written%5, written%7, written%8 }
+    }
 }

@@ -43,7 +43,13 @@ fn index.boxed(item%0: $Item, label%1: string): string {
 }
 
 fn index.main(): { boxed: string, narrowed: string, rows: string, typed: string } {
-    return record { call index.boxed(7: integer, "seven"), call index.narrowed(3: integer), call index.rows(), call index.typed() }
+    return {
+        let written%0: string = call index.rows()
+        let written%1: string = call index.typed()
+        let written%2: string = call index.narrowed(3: integer)
+        let written%3: string = call index.boxed(7: integer, "seven")
+        record { written%3, written%2, written%0, written%1 }
+    }
 }
 
 fn index.typed#1(self%0: Money): string {

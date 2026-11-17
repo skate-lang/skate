@@ -89,20 +89,33 @@ fn index.asValues(): string {
 fn index.main(): { asValues: string, constructed: string, either: integer, first: string, largest: integer, missing: string, named: string, paged: string, picked: integer, third: integer, total: integer } {
     let page%0: Page<integer> = call index.counted([1: integer, 2: integer, 3: integer]: integer[])
     let coins%1: Money[] = [Money { 5: integer }, Money { 9: integer }, Money { 1: integer }]: Money[]
-    return record { call index.asValues(), add(add(add(add(add(add(or_else({
-        let entry%4: Result<string, IndexOutOfRange> = get(call index.titled("Emma").items#0, 0: integer)
-        if(is_failure(entry%4), coerce(null to string | null), coerce(unwrap_ok(entry%4) to string | null))
-    }, "-"), "/"), to_text(call index.blank().total#1)), "/"), to_text(or_else({
-        let value%5: Page<string> | null = call index.blankOrNone(true)
-        if(test(value%5 is null), coerce(null to integer | null), coerce(downcast(value%5 to Page<string>).total#1 to integer | null))
-    }, -1: integer))), "/"), to_text(or_else({
-        let value%6: Page<string> | null = call index.blankOrNone(false)
-        if(test(value%6 is null), coerce(null to integer | null), coerce(downcast(value%6 to Page<string>).total#1 to integer | null))
-    }, -1: integer))), call index.totalOf(coerce(Page { [7: integer, 8: integer]: integer[], 2: integer } to Page<integer> | Page<string>)), or_else(call index.first(["a", "b"]: string[]), "none"), or_else(call index.largest(coins%1), Money { 0: integer }).cents#0, or_else(call index.first([]: never[]), "none"), call index.nameOf(User { "Ada", 1: integer }), or_else({
-        let entry%3: Result<string, IndexOutOfRange> = get(call index.paged(["x"]: string[]).items#0, 0: integer)
-        if(is_failure(entry%3), coerce(null to string | null), coerce(unwrap_ok(entry%3) to string | null))
-    }, "none"), call index.larger(Money { 4: integer }, Money { 2: integer }).cents#0, or_else({
-        let entry%2: Result<integer, IndexOutOfRange> = get(call index.itemsOf(page%0), 2: integer)
-        if(is_failure(entry%2), coerce(null to integer | null), coerce(unwrap_ok(entry%2) to integer | null))
-    }, 0: integer), page%0.total#1 }
+    return {
+        let written%7: string = or_else(call index.first(["a", "b"]: string[]), "none")
+        let written%8: string = or_else(call index.first([]: never[]), "none")
+        let written%9: integer = page%0.total#1
+        let written%10: integer = or_else({
+            let entry%2: Result<integer, IndexOutOfRange> = get(call index.itemsOf(page%0), 2: integer)
+            if(is_failure(entry%2), coerce(null to integer | null), coerce(unwrap_ok(entry%2) to integer | null))
+        }, 0: integer)
+        let written%11: string = or_else({
+            let entry%3: Result<string, IndexOutOfRange> = get(call index.paged(["x"]: string[]).items#0, 0: integer)
+            if(is_failure(entry%3), coerce(null to string | null), coerce(unwrap_ok(entry%3) to string | null))
+        }, "none")
+        let written%12: integer = or_else(call index.largest(coins%1), Money { 0: integer }).cents#0
+        let written%13: integer = call index.larger(Money { 4: integer }, Money { 2: integer }).cents#0
+        let written%14: string = call index.nameOf(User { "Ada", 1: integer })
+        let written%15: string = add(add(add(add(add(add(or_else({
+            let entry%4: Result<string, IndexOutOfRange> = get(call index.titled("Emma").items#0, 0: integer)
+            if(is_failure(entry%4), coerce(null to string | null), coerce(unwrap_ok(entry%4) to string | null))
+        }, "-"), "/"), to_text(call index.blank().total#1)), "/"), to_text(or_else({
+            let value%5: Page<string> | null = call index.blankOrNone(true)
+            if(test(value%5 is null), coerce(null to integer | null), coerce(downcast(value%5 to Page<string>).total#1 to integer | null))
+        }, -1: integer))), "/"), to_text(or_else({
+            let value%6: Page<string> | null = call index.blankOrNone(false)
+            if(test(value%6 is null), coerce(null to integer | null), coerce(downcast(value%6 to Page<string>).total#1 to integer | null))
+        }, -1: integer)))
+        let written%16: integer = call index.totalOf(coerce(Page { [7: integer, 8: integer]: integer[], 2: integer } to Page<integer> | Page<string>))
+        let written%17: string = call index.asValues()
+        record { written%17, written%15, written%16, written%7, written%12, written%8, written%14, written%11, written%13, written%10, written%9 }
+    }
 }

@@ -15,5 +15,11 @@ fn index.outcome(url%0: string): string {
 fn index.main(): { certificate: string, found: string, host: string, missing: boolean } {
     let found%0: string = call index.outcome("postgres://ann@db.example.com/app?sslrootcert=certs/ca.pem")
     let missing%1: string = call index.outcome("postgres://ann@db.example.com/app?sslrootcert=certs/missing.pem")
-    return record { call index.outcome("postgres://ann@db.example.com/app?sslrootcert=ca.pem"), found%0, call index.outcome("postgres://ann@other.example.com/app"), call @skate.string.string.contains(missing%1, "/postgres_root_certificate/certs/missing.pem` can't be read") }
+    return {
+        let written%2: string = found%0
+        let written%3: boolean = call @skate.string.string.contains(missing%1, "/postgres_root_certificate/certs/missing.pem` can't be read")
+        let written%4: string = call index.outcome("postgres://ann@other.example.com/app")
+        let written%5: string = call index.outcome("postgres://ann@db.example.com/app?sslrootcert=ca.pem")
+        record { written%5, written%2, written%4, written%3 }
+    }
 }

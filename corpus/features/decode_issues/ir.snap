@@ -63,55 +63,66 @@ fn index.main(): { capped: string, escaped: string[], every: string, few: string
         let arg3%3: Validator<integer[]> | null = call @skate.json.Json.decode#default.rules(arg0%0, arg1%1, arg2%2)
         call @skate.json.Json.decode(arg0%0, arg1%1, arg2%2, arg3%3)
     }
-    return record { call index.counted(coerce({
-        let arg0%17: integer[] = type integer[]
-        let arg1%18: string = call index.tooMany()
-        let arg2%19: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%17, arg1%18)
-        let arg3%20: Validator<integer[]> | null = call @skate.json.Json.decode#default.rules(arg0%17, arg1%18, arg2%19)
-        call @skate.json.Json.decode(arg0%17, arg1%18, arg2%19, arg3%20)
-    } to Result<integer[], Error>)), call @skate.array.$Item[].map(call index.issuesOf(coerce({
-        let arg0%13: Scores = type Scores
-        let arg1%14: string = "{\"scores\": {\"a/b\": \"x\", \"c~d\": \"y\"}}"
-        let arg2%15: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%13, arg1%14)
-        let arg3%16: Validator<Scores> | null = call @skate.json.Json.decode#default.rules(arg0%13, arg1%14, arg2%15)
-        call @skate.json.Json.decode(arg0%13, arg1%14, arg2%15, arg3%16)
-    } to Result<Scores, Error>)), coerce(closure index.main#2 [] to (item: Issue) => string)), call index.counted(coerce({
-        let arg0%21: integer[] = type integer[]
-        let arg1%22: string = call index.tooMany()
-        let arg2%23: integer | null = coerce(null to integer | null)
-        let arg3%24: Validator<integer[]> | null = call @skate.json.Json.decode#default.rules(arg0%21, arg1%22, arg2%23)
-        call @skate.json.Json.decode(arg0%21, arg1%22, arg2%23, arg3%24)
-    } to Result<integer[], Error>)), add(add(call index.counted(coerce(few%4 to Result<integer[], Error>)), " "), call index.messageOf(coerce(few%4 to Result<integer[], Error>))), call index.messageOf(coerce({
-        let arg0%33: Order = type Order
-        let arg1%34: string = "{\"id\": 1, \"note\": \"\", \"lines\": []}"
-        let arg2%35: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%33, arg1%34)
-        let arg3%36: Validator<Order> | null = call @skate.json.Json.decode#default.rules(arg0%33, arg1%34, arg2%35)
-        call @skate.json.Json.decode(arg0%33, arg1%34, arg2%35, arg3%36)
-    } to Result<Order, Error>)), call @skate.array.$Item[].map(call index.issuesOf(coerce({
-        let arg0%5: Order = type Order
-        let arg1%6: string = g13
-        let arg2%7: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%5, arg1%6)
-        let arg3%8: Validator<Order> | null = call @skate.json.Json.decode#default.rules(arg0%5, arg1%6, arg2%7)
-        call @skate.json.Json.decode(arg0%5, arg1%6, arg2%7, arg3%8)
-    } to Result<Order, Error>)), coerce(closure index.main#1 [] to (item: Issue) => string)), call index.messageOf(coerce({
-        let arg0%9: Order = type Order
-        let arg1%10: string = g13
-        let arg2%11: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%9, arg1%10)
-        let arg3%12: Validator<Order> | null = call @skate.json.Json.decode#default.rules(arg0%9, arg1%10, arg2%11)
-        call @skate.json.Json.decode(arg0%9, arg1%10, arg2%11, arg3%12)
-    } to Result<Order, Error>)), call index.messageOf(coerce({
-        let arg0%29: Order = type Order
-        let arg1%30: string = "[]"
-        let arg2%31: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%29, arg1%30)
-        let arg3%32: Validator<Order> | null = call @skate.json.Json.decode#default.rules(arg0%29, arg1%30, arg2%31)
-        call @skate.json.Json.decode(arg0%29, arg1%30, arg2%31, arg3%32)
-    } to Result<Order, Error>)), call @skate.array.$Item[].map(call index.issuesOf(coerce({
-        let arg0%25: Payment = type Payment
-        let arg1%26: string = "{\"status\": \"x\"}"
-        let arg2%27: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%25, arg1%26)
-        let arg3%28: Validator<Payment> | null = call @skate.json.Json.decode#default.rules(arg0%25, arg1%26, arg2%27)
-        call @skate.json.Json.decode(arg0%25, arg1%26, arg2%27, arg3%28)
-    } to Result<Payment, Error>)), coerce(closure index.main#3 [] to (item: Issue) => string)) }
+    return {
+        let written%37: string[] = call @skate.array.$Item[].map(call index.issuesOf(coerce({
+            let arg0%5: Order = type Order
+            let arg1%6: string = g13
+            let arg2%7: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%5, arg1%6)
+            let arg3%8: Validator<Order> | null = call @skate.json.Json.decode#default.rules(arg0%5, arg1%6, arg2%7)
+            call @skate.json.Json.decode(arg0%5, arg1%6, arg2%7, arg3%8)
+        } to Result<Order, Error>)), coerce(closure index.main#1 [] to (item: Issue) => string))
+        let written%38: string = call index.messageOf(coerce({
+            let arg0%9: Order = type Order
+            let arg1%10: string = g13
+            let arg2%11: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%9, arg1%10)
+            let arg3%12: Validator<Order> | null = call @skate.json.Json.decode#default.rules(arg0%9, arg1%10, arg2%11)
+            call @skate.json.Json.decode(arg0%9, arg1%10, arg2%11, arg3%12)
+        } to Result<Order, Error>))
+        let written%39: string[] = call @skate.array.$Item[].map(call index.issuesOf(coerce({
+            let arg0%13: Scores = type Scores
+            let arg1%14: string = "{\"scores\": {\"a/b\": \"x\", \"c~d\": \"y\"}}"
+            let arg2%15: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%13, arg1%14)
+            let arg3%16: Validator<Scores> | null = call @skate.json.Json.decode#default.rules(arg0%13, arg1%14, arg2%15)
+            call @skate.json.Json.decode(arg0%13, arg1%14, arg2%15, arg3%16)
+        } to Result<Scores, Error>)), coerce(closure index.main#2 [] to (item: Issue) => string))
+        let written%40: string = call index.counted(coerce({
+            let arg0%17: integer[] = type integer[]
+            let arg1%18: string = call index.tooMany()
+            let arg2%19: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%17, arg1%18)
+            let arg3%20: Validator<integer[]> | null = call @skate.json.Json.decode#default.rules(arg0%17, arg1%18, arg2%19)
+            call @skate.json.Json.decode(arg0%17, arg1%18, arg2%19, arg3%20)
+        } to Result<integer[], Error>))
+        let written%41: string = call index.counted(coerce({
+            let arg0%21: integer[] = type integer[]
+            let arg1%22: string = call index.tooMany()
+            let arg2%23: integer | null = coerce(null to integer | null)
+            let arg3%24: Validator<integer[]> | null = call @skate.json.Json.decode#default.rules(arg0%21, arg1%22, arg2%23)
+            call @skate.json.Json.decode(arg0%21, arg1%22, arg2%23, arg3%24)
+        } to Result<integer[], Error>))
+        let written%42: string = add(add(call index.counted(coerce(few%4 to Result<integer[], Error>)), " "), call index.messageOf(coerce(few%4 to Result<integer[], Error>)))
+        let written%43: string[] = call @skate.array.$Item[].map(call index.issuesOf(coerce({
+            let arg0%25: Payment = type Payment
+            let arg1%26: string = "{\"status\": \"x\"}"
+            let arg2%27: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%25, arg1%26)
+            let arg3%28: Validator<Payment> | null = call @skate.json.Json.decode#default.rules(arg0%25, arg1%26, arg2%27)
+            call @skate.json.Json.decode(arg0%25, arg1%26, arg2%27, arg3%28)
+        } to Result<Payment, Error>)), coerce(closure index.main#3 [] to (item: Issue) => string))
+        let written%44: string = call index.messageOf(coerce({
+            let arg0%29: Order = type Order
+            let arg1%30: string = "[]"
+            let arg2%31: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%29, arg1%30)
+            let arg3%32: Validator<Order> | null = call @skate.json.Json.decode#default.rules(arg0%29, arg1%30, arg2%31)
+            call @skate.json.Json.decode(arg0%29, arg1%30, arg2%31, arg3%32)
+        } to Result<Order, Error>))
+        let written%45: string = call index.messageOf(coerce({
+            let arg0%33: Order = type Order
+            let arg1%34: string = "{\"id\": 1, \"note\": \"\", \"lines\": []}"
+            let arg2%35: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%33, arg1%34)
+            let arg3%36: Validator<Order> | null = call @skate.json.Json.decode#default.rules(arg0%33, arg1%34, arg2%35)
+            call @skate.json.Json.decode(arg0%33, arg1%34, arg2%35, arg3%36)
+        } to Result<Order, Error>))
+        record { written%40, written%39, written%41, written%42, written%45, written%37, written%38, written%44, written%43 }
+    }
 }
 
 fn index.order(): string {

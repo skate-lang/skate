@@ -27,7 +27,13 @@ fn index.Routes.match(routes%0: Routes, path%1: string): boolean {
 
 fn index.main(): { fromDiameter: string, matched: string, unit: string, zero: string } {
     let routes%0: Routes = Routes { "/users" }
-    return record { to_text(call index.Circle.fromDiameter(5.0: decimal).radius#0), add(add(to_text(call index.Routes.match(routes%0, "/users/1")), "/"), to_text(call index.Routes.match(routes%0, "/posts"))), to_text(g13.radius#0), to_text(call index.Circle.empty().radius#0) }
+    return {
+        let written%1: string = to_text(call index.Circle.fromDiameter(5.0: decimal).radius#0)
+        let written%2: string = to_text(g13.radius#0)
+        let written%3: string = to_text(call index.Circle.empty().radius#0)
+        let written%4: string = add(add(to_text(call index.Routes.match(routes%0, "/users/1")), "/"), to_text(call index.Routes.match(routes%0, "/posts")))
+        record { written%1, written%4, written%2, written%3 }
+    }
 }
 
 fn index.Circle.unit(): Circle {

@@ -26,74 +26,78 @@ fn index.named (src/index.sk8) params=1 captures=0 frame=7
    17  Unreachable
    18  Return r2
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=21
-    ; r0=result r1=signing r2=arg0 r3=arg1 r4=result r5=encryption r6=arg0 r7=arg1 r8=arg2 r9=result r10=held
-    0  LoadGlobal r12, g13 pem              ; 29:51
-    1  Call r12, @skate.secret.Secret.of    ; 29:41
-    2  Move r11, r12
-    3  Call r11, @skate.crypto.SigningKey.parse ; 29:24
-    4  Move r0, r11
-    5  IsFailure r13, r0
-    6  JumpIfFalse r13, -> 10
-    7  LoadConst r14, "the fixed key parses" ; 29:66
-    8  PanicWithCause r14, r0               ; 29:60
+fn index.main (src/index.sk8) params=0 captures=0 frame=25
+    ; r0=result r1=signing r2=arg0 r3=arg1 r4=result r5=encryption r6=arg0 r7=arg1 r8=arg2 r9=result r10=held r11=written r12=written r13=written r14=written
+    0  LoadGlobal r16, g13 pem              ; 29:51
+    1  Call r16, @skate.secret.Secret.of    ; 29:41
+    2  Move r15, r16
+    3  Call r15, @skate.crypto.SigningKey.parse ; 29:24
+    4  Move r0, r15
+    5  IsFailure r17, r0
+    6  JumpIfFalse r17, -> 10
+    7  LoadConst r18, "the fixed key parses" ; 29:66
+    8  PanicWithCause r18, r0               ; 29:60
     9  Jump -> 11                           ; 29:24
    10  UnwrapOk r1, r0
-   11  LoadInt r13, 32                      ; 30:70
-   12  Call r13, @skate.bytes.bytes.random  ; 30:57
-   13  Move r2, r13
-   14  Copy r14, r2
-   15  Call r14, @skate.bytes.toBase64#default.urlSafe
-   16  Move r3, r14
-   17  Move r15, r2
-   18  Move r16, r3
-   19  Call r15, @skate.bytes.bytes.toBase64
-   20  Move r12, r15
-   21  Call r12, @skate.secret.Secret.of    ; 30:47
-   22  Move r11, r12
-   23  Call r11, @skate.crypto.EncryptionKey.parse ; 30:27
-   24  Move r4, r11
-   25  IsFailure r17, r4
-   26  JumpIfFalse r17, -> 30
-   27  LoadConst r18, "32 bytes"            ; 31:15
-   28  PanicWithCause r18, r4               ; 31:9
+   11  LoadInt r17, 32                      ; 30:70
+   12  Call r17, @skate.bytes.bytes.random  ; 30:57
+   13  Move r2, r17
+   14  Copy r18, r2
+   15  Call r18, @skate.bytes.toBase64#default.urlSafe
+   16  Move r3, r18
+   17  Move r19, r2
+   18  Move r20, r3
+   19  Call r19, @skate.bytes.bytes.toBase64
+   20  Move r16, r19
+   21  Call r16, @skate.secret.Secret.of    ; 30:47
+   22  Move r15, r16
+   23  Call r15, @skate.crypto.EncryptionKey.parse ; 30:27
+   24  Move r4, r15
+   25  IsFailure r21, r4
+   26  JumpIfFalse r21, -> 30
+   27  LoadConst r22, "32 bytes"            ; 31:15
+   28  PanicWithCause r22, r4               ; 31:9
    29  Jump -> 31                           ; 30:27
    30  UnwrapOk r5, r4
    31  LoadConst r6, "native-type-tests"    ; 32:34
-   32  LoadInt r11, 1                       ; 32:76
-   33  Call r11, @skate.timestamp.Duration.fromSeconds ; 32:55
-   34  Move r7, r11
-   35  Copy r12, r6                         ; 32:34
-   36  Copy r13, r7                         ; 32:55
-   37  Call r12, @skate.lock.Lock.acquire#default.queue ; 32:21
-   38  Move r8, r12
-   39  Move r14, r6                         ; 32:34
-   40  Move r15, r7                         ; 32:55
-   41  Move r16, r8                         ; 32:21
-   42  Call r14, @skate.lock.Lock.acquire
-   43  Move r9, r14
-   44  IsFailure r17, r9
-   45  JumpIfFalse r17, -> 49
-   46  LoadConst r18, "a free lock"         ; 33:15
-   47  PanicWithCause r18, r9               ; 33:9
+   32  LoadInt r15, 1                       ; 32:76
+   33  Call r15, @skate.timestamp.Duration.fromSeconds ; 32:55
+   34  Move r7, r15
+   35  Copy r16, r6                         ; 32:34
+   36  Copy r17, r7                         ; 32:55
+   37  Call r16, @skate.lock.Lock.acquire#default.queue ; 32:21
+   38  Move r8, r16
+   39  Move r18, r6                         ; 32:34
+   40  Move r19, r7                         ; 32:55
+   41  Move r20, r8                         ; 32:21
+   42  Call r18, @skate.lock.Lock.acquire
+   43  Move r9, r18
+   44  IsFailure r21, r9
+   45  JumpIfFalse r21, -> 49
+   46  LoadConst r22, "a free lock"         ; 33:15
+   47  PanicWithCause r22, r9               ; 33:9
    48  Jump -> 50                           ; 32:21
    49  UnwrapOk r10, r9
    50  Move r16, r5                         ; 35:27
    51  Call r16, index.named                ; 35:21
-   52  Move r12, r16
-   53  Move r17, r10                        ; 38:21
-   54  Call r17, index.named                ; 38:15
-   55  Move r13, r17
-   56  Copy r18, r1                         ; 36:24
-   57  Call r18, index.named                ; 36:18
-   58  Move r14, r18
-   59  Move r20, r1                         ; 37:26
-   60  Call r20, @skate.crypto.SigningKey.verifyingKey
-   61  Move r19, r20
-   62  Call r19, index.named                ; 37:20
-   63  Move r15, r19
-   64  MakeRecord r11, { encryption: string, lock: string, signing: string, verifying: string }, r12 ; 34:12
-   65  Return r11
+   52  Move r11, r16
+   53  Copy r17, r1                         ; 36:24
+   54  Call r17, index.named                ; 36:18
+   55  Move r12, r17
+   56  Move r19, r1                         ; 37:26
+   57  Call r19, @skate.crypto.SigningKey.verifyingKey
+   58  Move r18, r19
+   59  Call r18, index.named                ; 37:20
+   60  Move r13, r18
+   61  Move r20, r10                        ; 38:21
+   62  Call r20, index.named                ; 38:15
+   63  Move r14, r20
+   64  Move r21, r11                        ; 35:21
+   65  Move r22, r14                        ; 38:15
+   66  Move r23, r12                        ; 36:18
+   67  Move r24, r13                        ; 37:20
+   68  MakeRecord r15, { encryption: string, lock: string, signing: string, verifying: string }, r21 ; 34:12
+   69  Return r15
 
 fn index.pem (src/index.sk8) params=0 captures=0 frame=1
     0  LoadConst r0, "-----BEGIN PRIVATE KEY-----\nMDQCAQAwCwYJYIZIAWUDBAMTBCKAIEszrnGLM2UvQDC3YJU/nRsZjtX+f4qkhAix\nLlWNqtxH\n-----END PRIVATE KEY-----\n" ; 10:16

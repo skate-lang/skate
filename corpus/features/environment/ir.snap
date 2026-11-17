@@ -34,11 +34,20 @@ fn index.settings(variables%0: Map<string, string>): string {
 
 fn index.main(): { arrayField: string, emptyIsSet: string, notANumber: string, notInTheUnion: string, read: string, realEnvironment: boolean, unset: string } {
     let listed%0: Result<Listed, DecodeError> = call index.decoded(type Listed, map_from_record(record { "a,b" }))
-    return record { {
-        let matched%1: Result<Listed, DecodeError> = listed%0
-        if(test(matched%1 is DecodeError), {
-            let failed%2: DecodeError = downcast(matched%1 to DecodeError)
-            call @skate.errors.DecodeError.message(failed%2)
-        }, if(true, "it read a list", unreachable))
-    }, call index.settings(map_from_record(record { "", "prod", "0" })), call index.settings(map_from_record(record { "x", "true", "dev", "lots" })), call index.settings(map_from_record(record { "x", "true", "staging", "1" })), call index.settings(map_from_record(record { "sqlite:guestbook.sqlite", "true", "dev", "8080" })), call @skate.map.Map.has(call @skate.process.Environment.all(), "PATH"), call index.settings(map_from_record(record { "true", "dev", "8080" })) }
+    return {
+        let written%3: string = call index.settings(map_from_record(record { "sqlite:guestbook.sqlite", "true", "dev", "8080" }))
+        let written%4: string = call index.settings(map_from_record(record { "true", "dev", "8080" }))
+        let written%5: string = call index.settings(map_from_record(record { "x", "true", "dev", "lots" }))
+        let written%6: string = call index.settings(map_from_record(record { "x", "true", "staging", "1" }))
+        let written%7: string = call index.settings(map_from_record(record { "", "prod", "0" }))
+        let written%8: string = {
+            let matched%1: Result<Listed, DecodeError> = listed%0
+            if(test(matched%1 is DecodeError), {
+                let failed%2: DecodeError = downcast(matched%1 to DecodeError)
+                call @skate.errors.DecodeError.message(failed%2)
+            }, if(true, "it read a list", unreachable))
+        }
+        let written%9: boolean = call @skate.map.Map.has(call @skate.process.Environment.all(), "PATH")
+        record { written%8, written%7, written%5, written%6, written%3, written%9, written%4 }
+    }
 }

@@ -90,41 +90,49 @@ fn index.markup (src/index.sk8) params=0 captures=0 frame=5
     5  ConcatStr r0, r1, r2                 ; 40:33
     6  Return r0
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=28
-    0  LoadConst r8, "one"                  ; 59:24
-    1  LoadConst r9, "two"                  ; 59:31
-    2  Call r8, index.combined              ; 59:15
-    3  Move r1, r8
-    4  Call r10, index.escapes              ; 58:14
-    5  Move r2, r10
-    6  LoadInt r13, 1                       ; 60:21
-    7  LoadInt r14, 2                       ; 60:24
-    8  LoadInt r15, 3                       ; 60:27
-    9  MakeArray r11, r13, 3                ; 60:20
-   10  LoadInt r18, 250                     ; 60:47
-   11  MakeRecord r16, Money, r18           ; 60:38
-   12  LoadInt r19, 75                      ; 60:70
-   13  MakeRecord r17, Money, r19           ; 60:61
-   14  MakeArray r12, r16, 2                ; 60:31
-   15  Call r11, index.joined               ; 60:13
-   16  Move r3, r11
-   17  Call r20, index.markup               ; 54:13
-   18  Move r4, r20
-   19  LoadNull r21                         ; 56:22
-   20  Call r21, index.nothing              ; 56:14
-   21  Move r5, r21
-   22  LoadInt r22, 7                       ; 55:22
-   23  LoadConst r23, 2.50d                 ; 55:25
-   24  LoadConst r24, 1.5                   ; 55:31
-   25  LoadBool r25, true                   ; 55:36
-   26  Call r22, index.numbers              ; 55:14
-   27  Move r6, r22
-   28  LoadInt r27, 250                     ; 57:27
-   29  MakeRecord r26, Money, r27           ; 57:18
-   30  Call r26, index.@toString            ; 57:10
-   31  Move r7, r26
-   32  MakeRecord r0, { combined: string, escapes: string, joined: string, markup: string, nothing: string, numbers: string, own: string }, r1 ; 53:7
-   33  Return r0
+fn index.main (src/index.sk8) params=0 captures=0 frame=35
+    ; r0=written r1=written r2=written r3=written r4=written r5=written r6=written
+    0  Call r8, index.markup                ; 54:13
+    1  Move r0, r8
+    2  LoadInt r9, 7                        ; 55:22
+    3  LoadConst r10, 2.50d                 ; 55:25
+    4  LoadConst r11, 1.5                   ; 55:31
+    5  LoadBool r12, true                   ; 55:36
+    6  Call r9, index.numbers               ; 55:14
+    7  Move r1, r9
+    8  LoadNull r13                         ; 56:22
+    9  Call r13, index.nothing              ; 56:14
+   10  Move r2, r13
+   11  LoadInt r15, 250                     ; 57:27
+   12  MakeRecord r14, Money, r15           ; 57:18
+   13  Call r14, index.@toString            ; 57:10
+   14  Move r3, r14
+   15  Call r16, index.escapes              ; 58:14
+   16  Move r4, r16
+   17  LoadConst r17, "one"                 ; 59:24
+   18  LoadConst r18, "two"                 ; 59:31
+   19  Call r17, index.combined             ; 59:15
+   20  Move r5, r17
+   21  LoadInt r21, 1                       ; 60:21
+   22  LoadInt r22, 2                       ; 60:24
+   23  LoadInt r23, 3                       ; 60:27
+   24  MakeArray r19, r21, 3                ; 60:20
+   25  LoadInt r26, 250                     ; 60:47
+   26  MakeRecord r24, Money, r26           ; 60:38
+   27  LoadInt r27, 75                      ; 60:70
+   28  MakeRecord r25, Money, r27           ; 60:61
+   29  MakeArray r20, r24, 2                ; 60:31
+   30  Call r19, index.joined               ; 60:13
+   31  Move r6, r19
+   32  Move r28, r5                         ; 59:15
+   33  Move r29, r4                         ; 58:14
+   34  Move r30, r6                         ; 60:13
+   35  Move r31, r0                         ; 54:13
+   36  Move r32, r2                         ; 56:14
+   37  Move r33, r1                         ; 55:14
+   38  Move r34, r3                         ; 57:10
+   39  MakeRecord r7, { combined: string, escapes: string, joined: string, markup: string, nothing: string, numbers: string, own: string }, r28 ; 53:7
+   40  Return r7
 
 fn index.joined#1 (src/index.sk8) params=1 captures=0 frame=2
     ; r0=item

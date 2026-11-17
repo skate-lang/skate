@@ -20,5 +20,11 @@ fn index.tagged(page%0: Page<integer, { tag: string }>): string {
 
 fn index.main(): { both: string, counted: integer, explicit: integer, meta: string } {
     let page%0: Page<integer> = Page { [1: integer, 2: integer]: integer[], record {  } }
-    return record { call index.both(Pair { "a", "b" }), call index.count(page%0), call index.full(Page { [4: integer, 5: integer, 6: integer]: integer[], record {  } }), call index.tagged(Page { []: integer[], record { "none" } }) }
+    return {
+        let written%1: integer = call index.count(page%0)
+        let written%2: string = call index.both(Pair { "a", "b" })
+        let written%3: integer = call index.full(Page { [4: integer, 5: integer, 6: integer]: integer[], record {  } })
+        let written%4: string = call index.tagged(Page { []: integer[], record { "none" } })
+        record { written%2, written%1, written%3, written%4 }
+    }
 }

@@ -23,5 +23,12 @@ fn index.widths(a%0: s16, b%1: s16): string {
 }
 
 fn index.main(): { decimals: string, floats: string, integers: string, quotients: string, widths: string } {
-    return record { call index.decimals(10.50: decimal, 0.25: decimal), call index.floats(7.5: float, 2.0: float), call index.integers(17: integer, 5: integer), call index.quotients(10.00: decimal, 4: decimal, 2.00: decimal, 3: decimal), call index.widths(24: s16, 8: s16) }
+    return {
+        let written%0: string = call index.integers(17: integer, 5: integer)
+        let written%1: string = call index.floats(7.5: float, 2.0: float)
+        let written%2: string = call index.decimals(10.50: decimal, 0.25: decimal)
+        let written%3: string = call index.quotients(10.00: decimal, 4: decimal, 2.00: decimal, 3: decimal)
+        let written%4: string = call index.widths(24: s16, 8: s16)
+        record { written%2, written%1, written%0, written%3, written%4 }
+    }
 }

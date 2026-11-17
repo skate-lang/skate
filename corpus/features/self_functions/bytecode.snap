@@ -78,29 +78,34 @@ fn index.shout (src/index.sk8) params=1 captures=0 frame=5
     6  Move r1, r2
     7  Return r1
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=14
-    ; r0=ada r1=user
-    0  LoadConst r2, "Ada"                  ; 34:35
-    1  LoadConst r3, "L"                    ; 34:48
-    2  LoadInt r4, 3                        ; 34:60
-    3  MakeRecord r0, Admin, r2             ; 34:26
+fn index.main (src/index.sk8) params=0 captures=0 frame=19
+    ; r0=ada r1=user r2=written r3=written r4=written r5=written r6=written
+    0  LoadConst r7, "Ada"                  ; 34:35
+    1  LoadConst r8, "L"                    ; 34:48
+    2  LoadInt r9, 3                        ; 34:60
+    3  MakeRecord r0, Admin, r7             ; 34:26
     4  Copy r1, r0                          ; 36:27
-    5  Copy r8, r1                          ; 41:24
-    6  Call r8, index.shout                 ; 41:18
-    7  Move r3, r8
-    8  Copy r10, r1                         ; 44:17
-    9  Call r10, index.User.fullName
-   10  Move r9, r10
-   11  Call r9, @skate.string.string.length
-   12  Move r4, r9
-   13  Copy r11, r1                         ; 39:19
-   14  Call r11, index.User.fullName
-   15  Move r5, r11
-   16  Move r12, r1                         ; 38:15
-   17  Call r12, index.User.initials
-   18  Move r6, r12
-   19  Move r13, r0                         ; 40:18
-   20  Call r13, index.Admin.describe
-   21  Move r7, r13
-   22  MakeRecord r2, { chained: string, length: integer, property: string, self: string, subtype: string }, r3 ; 37:12
-   23  Return r2
+    5  Copy r8, r1                          ; 38:15
+    6  Call r8, index.User.initials
+    7  Move r2, r8
+    8  Copy r9, r1                          ; 39:19
+    9  Call r9, index.User.fullName
+   10  Move r3, r9
+   11  Move r10, r0                         ; 40:18
+   12  Call r10, index.Admin.describe
+   13  Move r4, r10
+   14  Copy r11, r1                         ; 41:24
+   15  Call r11, index.shout                ; 41:18
+   16  Move r5, r11
+   17  Move r13, r1                         ; 44:17
+   18  Call r13, index.User.fullName
+   19  Move r12, r13
+   20  Call r12, @skate.string.string.length
+   21  Move r6, r12
+   22  Move r14, r5                         ; 41:18
+   23  Move r15, r6                         ; 44:17
+   24  Move r16, r3                         ; 39:19
+   25  Move r17, r2                         ; 38:15
+   26  Move r18, r4                         ; 40:18
+   27  MakeRecord r7, { chained: string, length: integer, property: string, self: string, subtype: string }, r14 ; 37:12
+   28  Return r7

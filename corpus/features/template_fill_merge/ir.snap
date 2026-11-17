@@ -84,5 +84,14 @@ fn index.sameName(): string {
 }
 
 fn index.main(): { annotated: string, finishedQuery: Sql, page: string, query: Sql, sameName: string, text: string, typed: string } {
-    return record { call index.annotated(), call index.finishedQuery(), call index.page(), call index.query(), call index.sameName(), call index.text(), call index.typed() }
+    return {
+        let written%0: string = call index.text()
+        let written%1: string = call index.page()
+        let written%2: string = call index.annotated()
+        let written%3: Sql = call index.query()
+        let written%4: Sql = call index.finishedQuery()
+        let written%5: string = call index.typed()
+        let written%6: string = call index.sameName()
+        record { written%2, written%4, written%1, written%3, written%6, written%0, written%5 }
+    }
 }

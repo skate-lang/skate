@@ -81,11 +81,11 @@ fn index.main(): { array: string, assigned: string, built: string, compound: str
     let posted%21: Request = {
         let arg0%15: Method = coerce("POST" to Method)
         let arg1%16: string = "/products"
-        let arg2%17: Query = call @skate.http.Request.create#default.query(arg0%15, arg1%16)
-        let arg3%18: Headers = call @skate.http.Headers.from(map_from_record(record { "application/x-www-form-urlencoded" }))
-        let arg4%19: bytes = bytes_from_text("title=Fan&sku=+m-4&cents=5")
-        let arg5%20: {} = call @skate.http.Request.create#default.params(arg0%15, arg1%16, arg2%17, arg3%18, arg4%19)
-        call @skate.http.Request.create(arg0%15, arg1%16, arg2%17, arg3%18, arg4%19, arg5%20, type {})
+        let arg3%17: Headers = call @skate.http.Headers.from(map_from_record(record { "application/x-www-form-urlencoded" }))
+        let arg4%18: bytes = bytes_from_text("title=Fan&sku=+m-4&cents=5")
+        let arg2%19: Query = call @skate.http.Request.create#default.query(arg0%15, arg1%16)
+        let arg5%20: {} = call @skate.http.Request.create#default.params(arg0%15, arg1%16, arg2%19, arg3%17, arg4%18)
+        call @skate.http.Request.create(arg0%15, arg1%16, arg2%19, arg3%17, arg4%18, arg5%20, type {})
     }
     let fan%27: Product = {
         let result%26: Result<Product, UnsupportedMediaType | InvalidForm | InvalidBody> = {

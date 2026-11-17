@@ -15,43 +15,46 @@ fn index.pair (src/index.sk8) params=2 captures=0 frame=5
     2  MakeArray r2, r3, 2                  ; 11:67
     3  Return r2
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=21
-    ; r0=arg0 r1=arg1 r2=plain r3=empty r4=given
+fn index.main (src/index.sk8) params=0 captures=0 frame=24
+    ; r0=arg0 r1=arg1 r2=plain r3=empty r4=given r5=written r6=written r7=written
     0  LoadConst r0, "a"                    ; 15:27
-    1  Copy r5, r0
-    2  Call r5, index.wrap#default.item     ; 15:22
-    3  Move r1, r5
-    4  Move r6, r0                          ; 15:27
-    5  Move r7, r1                          ; 15:22
-    6  Call r6, index.wrap
-    7  Move r2, r6
+    1  Copy r8, r0
+    2  Call r8, index.wrap#default.item     ; 15:22
+    3  Move r1, r8
+    4  Move r9, r0                          ; 15:27
+    5  Move r10, r1                         ; 15:22
+    6  Call r9, index.wrap
+    7  Move r2, r9
     8  Move r3, r2                          ; 16:31
-    9  LoadConst r5, "b"                    ; 18:27
-   10  LoadInt r7, 7                        ; 18:45
-   11  MakeRecord r6, { id: integer }, r7   ; 18:39
-   12  Call r5, index.wrap                  ; 18:22
-   13  Move r4, r5
-   14  LoadConst r9, "id "                  ; 21:16
-   15  GetField r12, r4, .item, #0          ; 21:21
-   16  GetField r11, r12, .id, #0
-   17  ToText r10, r11, s64
-   18  ConcatStr r6, r9, r10                ; 21:16
-   19  GetField r14, r3, .item, #0          ; 20:19
-   20  MakeRecord r15, {}, r16              ; 20:33
-   21  Eq r13, r14, r15                     ; 20:19
-   22  JumpIfFalse r13, -> 25               ; 20:18
-   23  LoadConst r7, "no fields"            ; 20:39
-   24  Jump -> 26                           ; 20:18
-   25  LoadConst r7, "fields"               ; 20:53
+    9  LoadConst r8, "b"                    ; 18:27
+   10  LoadInt r10, 7                       ; 18:45
+   11  MakeRecord r9, { id: integer }, r10  ; 18:39
+   12  Call r8, index.wrap                  ; 18:22
+   13  Move r4, r8
+   14  GetField r10, r3, .item, #0          ; 20:19
+   15  MakeRecord r11, {}, r12              ; 20:33
+   16  Eq r9, r10, r11                      ; 20:19
+   17  JumpIfFalse r9, -> 20                ; 20:18
+   18  LoadConst r5, "no fields"            ; 20:39
+   19  Jump -> 21                           ; 20:18
+   20  LoadConst r5, "fields"               ; 20:53
+   21  LoadConst r13, "id "                 ; 21:16
+   22  GetField r16, r4, .item, #0          ; 21:21
+   23  GetField r15, r16, .id, #0
+   24  ToText r14, r15, s64
+   25  ConcatStr r6, r13, r14               ; 21:16
    26  LoadConst r19, "a"                   ; 22:21
    27  LoadConst r20, "b"                   ; 22:35
    28  Call r19, index.pair                 ; 22:16
    29  Move r17, r19
    30  LoadConst r18, ""                    ; 22:45
    31  Call r17, @skate.array.string[].join ; 22:16
-   32  Move r8, r17
-   33  MakeRecord r5, { given: string, omitted: string, twice: string }, r6 ; 19:12
-   34  Return r5
+   32  Move r7, r17
+   33  Move r21, r6                         ; 21:16
+   34  Move r22, r5                         ; 20:18
+   35  Move r23, r7                         ; 22:16
+   36  MakeRecord r8, { given: string, omitted: string, twice: string }, r21 ; 19:12
+   37  Return r8
 
 fn index.wrap#default.item (src/index.sk8) params=1 captures=0 frame=3
     ; r0=label

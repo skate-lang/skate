@@ -270,30 +270,30 @@ fn index.nested (src/index.sk8) params=0 captures=0 frame=44
    97  ConcatStr r12, r13, r34              ; 67:12
    98  Return r12
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=29
-    ; r0=prices
-    0  LoadConst r2, 1.20d                  ; 78:36
-    1  MakeRecord r1, { apple: decimal }, r2 ; 78:27
-    2  CallNative r1, native map_from_record, 1 ; 78:23
-    3  Move r0, r1
-    4  LoadConst r9, "dark"                 ; 82:40
-    5  LoadConst r10, "en"                  ; 82:56
-    6  MakeRecord r8, Settings, r9          ; 82:31
-    7  Call r8, index.byKey                 ; 82:16
-    8  Move r2, r8
-    9  LoadConst r13, "a"                   ; 80:27
-   10  LoadConst r14, "b"                   ; 80:32
-   11  MakeArray r11, r13, 2                ; 80:26
-   12  Copy r12, r0                         ; 80:38
-   13  Call r11, index.lenient              ; 80:18
-   14  Move r3, r11
-   15  Call r15, index.nested               ; 85:17
-   16  Move r4, r15
-   17  LoadConst r18, "a"                   ; 81:27
-   18  MakeArray r16, r18, 1                ; 81:26
-   19  Move r17, r0                         ; 81:33
-   20  Call r16, index.precise              ; 81:18
-   21  Move r5, r16
+fn index.main (src/index.sk8) params=0 captures=0 frame=35
+    ; r0=prices r1=written r2=written r3=written r4=written r5=written r6=written
+    0  LoadConst r8, 1.20d                  ; 78:36
+    1  MakeRecord r7, { apple: decimal }, r8 ; 78:27
+    2  CallNative r7, native map_from_record, 1 ; 78:23
+    3  Move r0, r7
+    4  LoadConst r10, "a"                   ; 80:27
+    5  LoadConst r11, "b"                   ; 80:32
+    6  MakeArray r8, r10, 2                 ; 80:26
+    7  Copy r9, r0                          ; 80:38
+    8  Call r8, index.lenient               ; 80:18
+    9  Move r1, r8
+   10  LoadConst r14, "a"                   ; 81:27
+   11  MakeArray r12, r14, 1                ; 81:26
+   12  Move r13, r0                         ; 81:33
+   13  Call r12, index.precise              ; 81:18
+   14  Move r2, r12
+   15  LoadConst r16, "dark"                ; 82:40
+   16  LoadConst r17, "en"                  ; 82:56
+   17  MakeRecord r15, Settings, r16        ; 82:31
+   18  Call r15, index.byKey                ; 82:16
+   19  Move r3, r15
+   20  Call r18, index.written              ; 83:18
+   21  Move r4, r18
    22  LoadConst r23, "x"                   ; 84:24
    23  LoadConst r24, "y"                   ; 84:29
    24  MakeArray r22, r23, 2                ; 84:23
@@ -305,8 +305,14 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=29
    30  LoadNull r27                         ; 84:43
    31  Call r27, index.safe                 ; 84:38
    32  Move r26, r27
-   33  ConcatStr r6, r19, r26               ; 84:15
-   34  Call r28, index.written              ; 83:18
-   35  Move r7, r28
-   36  MakeRecord r1, { byKey: string, lenient: string, nested: string, precise: string, safe: string, written: string }, r2 ; 79:12
-   37  Return r1
+   33  ConcatStr r5, r19, r26               ; 84:15
+   34  Call r28, index.nested               ; 85:17
+   35  Move r6, r28
+   36  Move r29, r3                         ; 82:16
+   37  Move r30, r1                         ; 80:18
+   38  Move r31, r6                         ; 85:17
+   39  Move r32, r2                         ; 81:18
+   40  Move r33, r5                         ; 84:15
+   41  Move r34, r4                         ; 83:18
+   42  MakeRecord r7, { byKey: string, lenient: string, nested: string, precise: string, safe: string, written: string }, r29 ; 79:12
+   43  Return r7

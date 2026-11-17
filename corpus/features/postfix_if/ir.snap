@@ -61,5 +61,11 @@ fn index.main(): { clamped: string, guarded: integer, refused: string, sum: inte
     } {
         refused%0 = call @skate.errors.SimpleError.message(error%2)
     }
-    return record { add(add(add(add(to_text(call index.clamp(-5: integer)), "/"), to_text(call index.clamp(42: integer))), "/"), to_text(call index.clamp(500: integer))), call index.guarded(7: integer), refused%0, call index.sumSmall([2: integer, 3: integer, 4: integer, 6: integer, 12: integer, 8: integer]: integer[]) }
+    return {
+        let written%3: string = add(add(add(add(to_text(call index.clamp(-5: integer)), "/"), to_text(call index.clamp(42: integer))), "/"), to_text(call index.clamp(500: integer)))
+        let written%4: string = refused%0
+        let written%5: integer = call index.sumSmall([2: integer, 3: integer, 4: integer, 6: integer, 12: integer, 8: integer]: integer[])
+        let written%6: integer = call index.guarded(7: integer)
+        record { written%3, written%6, written%4, written%5 }
+    }
 }

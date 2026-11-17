@@ -4521,13 +4521,26 @@ impl Checker<'_> {
             span: SpanId(0),
         };
         if spreads.is_empty() {
+            // Each field by its place in the type, in the order written.
+            // A name given twice was reported, and the first one counts.
+            let mut written: Vec<(usize, Expr)> = Vec::new();
+            for (name, value, _) in given {
+                let Some(at) = fields.iter().position(|f| f.name == *name) else {
+                    continue;
+                };
+                if !written.iter().any(|(seen, _)| *seen == at) {
+                    written.push((at, value.clone()));
+                }
+            }
+            let (stmts, mut placed) = self.evaluated_as_written(written);
             let values: Vec<Expr> = fields
                 .iter()
-                .map(|f| {
-                    given
+                .enumerate()
+                .map(|(at, f)| {
+                    placed
                         .iter()
-                        .find(|(n, _, _)| *n == f.name)
-                        .map(|(_, v, _)| v.clone())
+                        .position(|(slot, _)| *slot == at)
+                        .map(|i| placed.swap_remove(i).1)
                         .unwrap_or_else(|| missing(f.ty))
                 })
                 .collect();
@@ -4535,7 +4548,7 @@ impl Checker<'_> {
                 self.check_private_construction(node, decl);
             }
             let values = self.gated(tag, values);
-            return self.make(
+            let record = self.make(
                 node,
                 ExprKind::MakeRecord {
                     tag,
@@ -4543,6 +4556,15 @@ impl Checker<'_> {
                 },
                 ty,
             );
+            if stmts.is_empty() {
+                return record;
+            }
+            let span = record.span;
+            return Expr {
+                kind: ExprKind::Block(Block { stmts }, Box::new(record)),
+                ty,
+                span,
+            };
         }
         let file = self.file();
         let span = self.span(file, trimmed_range(node));
@@ -4612,6 +4634,66 @@ impl Checker<'_> {
             span,
         };
         self.make(node, ExprKind::Block(Block { stmts }, Box::new(record)), ty)
+    }
+
+    /// Values written in one order and used in another -- a record's
+    /// fields, kept in its type's order; named arguments, in the
+    /// parameters' -- made to run in the order written. Each is given
+    /// with its place in the order it's used in, and comes back with
+    /// it. Where they are already in that order, they're left in place;
+    /// otherwise every value whose running could be seen goes into a
+    /// temporary first, in written order, and the place reads the
+    /// temporary.
+    fn evaluated_as_written(
+        &mut self,
+        written: Vec<(usize, Expr)>,
+    ) -> (Vec<Stmt>, Vec<(usize, Expr)>) {
+        // A constant gives the same value whenever it's read, and does
+        // nothing else. A local doesn't count: a later value may be a
+        // `mutable self` call that changes it.
+        let settled = |value: &Expr| {
+            matches!(
+                value.kind,
+                ExprKind::Const(_)
+                    | ExprKind::Null
+                    | ExprKind::Global(_)
+                    | ExprKind::Function(_)
+                    | ExprKind::TypeArg(_)
+                    | ExprKind::EmbeddedFile(_)
+            )
+        };
+        let places: Vec<usize> = written
+            .iter()
+            .filter(|(_, value)| !settled(value))
+            .map(|(at, _)| *at)
+            .collect();
+        if places.is_sorted() {
+            return (Vec::new(), written);
+        }
+        let mut stmts = Vec::new();
+        let placed = written
+            .into_iter()
+            .map(|(at, value)| {
+                if settled(&value) {
+                    return (at, value);
+                }
+                (at, self.temporary("written", value, &mut stmts))
+            })
+            .collect();
+        (stmts, placed)
+    }
+
+    /// `value` put in a new temporary by a statement added to `stmts`,
+    /// and the read of it that stands for it.
+    fn temporary(&mut self, name: &str, value: Expr, stmts: &mut Vec<Stmt>) -> Expr {
+        let (ty, span) = (value.ty, value.span);
+        let local = self.new_local(name, ty, false);
+        stmts.push(Stmt::Let(local, value));
+        Expr {
+            kind: ExprKind::Local(local),
+            ty,
+            span,
+        }
     }
 
     /// A value as a record's field: an explicit `Coerce` where the
@@ -5122,8 +5204,12 @@ impl Checker<'_> {
         let mut given_at: Vec<Option<Range<usize>>> = vec![None; function.params.len()];
         let mut ok = true;
         let mut positional = offset;
+        // The parameters given values, in the order the values are
+        // written: the receiver, then the arguments.
+        let mut written: Vec<usize> = Vec::new();
         if let Some((_, receiver_node, _)) = &receiver {
             given_at[0] = Some(trimmed_range(receiver_node));
+            written.push(0);
         }
         for arg in args {
             if arg.kind() == NAMED_ARG {
@@ -5145,6 +5231,7 @@ impl Checker<'_> {
                         } else {
                             slots[i] = value;
                             given_at[i] = Some(trimmed_range(arg));
+                            written.push(i);
                         }
                     }
                     None => {
@@ -5177,6 +5264,7 @@ impl Checker<'_> {
             }
             slots[positional] = Some(arg.clone());
             given_at[positional] = Some(trimmed_range(arg));
+            written.push(positional);
             positional += 1;
         }
         if ok && self.missing_type_argument(node, &function, &slots, &name) {
@@ -5498,15 +5586,34 @@ impl Checker<'_> {
             self.check_close_call(&slots);
         }
         let ret = self.sig.types.substitute(function.ret, &bound);
-        // Defaults for the parameters left out: a call to the default's
-        // function with the earlier arguments.
+        // The arguments run in the order they're written, whatever the
+        // parameters' order. Any left out then take their defaults, in
+        // the parameters' order: a call to the default's function with
+        // the earlier arguments, so each argument goes into a temporary
+        // first and is evaluated once.
+        let written: Vec<(usize, Expr)> = written
+            .into_iter()
+            .chain(0..values.len())
+            .filter_map(|i| values[i].take().map(|value| (i, value)))
+            .collect();
         let mut temps: Vec<Stmt> = Vec::new();
         let mut final_args: Vec<Expr> = Vec::new();
-        let any_default = values.iter().any(|v| v.is_none());
-        for (i, value) in values.into_iter().enumerate() {
-            let value = match value {
-                Some(v) => v,
-                None => match self.default_function(def, i) {
+        if written.len() == values.len() {
+            let (stmts, mut placed) = self.evaluated_as_written(written);
+            placed.sort_by_key(|(i, _)| *i);
+            temps = stmts;
+            final_args = placed.into_iter().map(|(_, value)| value).collect();
+        } else {
+            let mut held: Vec<Option<Expr>> = vec![None; values.len()];
+            for (i, value) in written {
+                held[i] = Some(self.temporary(&format!("arg{i}"), value, &mut temps));
+            }
+            for (i, read) in held.into_iter().enumerate() {
+                if let Some(read) = read {
+                    final_args.push(read);
+                    continue;
+                }
+                let value = match self.default_function(def, i) {
                     Some(default) => {
                         let ty = self.sig.types.substitute(function.params[i].ty, &bound);
                         // A generic parameter's default has its own type,
@@ -5540,22 +5647,8 @@ impl Checker<'_> {
                         }
                     }
                     None => self.error_expr(node),
-                },
-            };
-            if any_default {
-                // Evaluate arguments once, in order, before any default
-                // that may read them.
-                let temp = self.new_local(&format!("arg{i}"), value.ty, false);
-                let span = value.span;
-                let ty = value.ty;
-                temps.push(Stmt::Let(temp, value));
-                final_args.push(Expr {
-                    kind: ExprKind::Local(temp),
-                    ty,
-                    span,
-                });
-            } else {
-                final_args.push(value);
+                };
+                final_args.push(self.temporary(&format!("arg{i}"), value, &mut temps));
             }
         }
         // The type of each value a native writes out, after the

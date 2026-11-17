@@ -74,264 +74,280 @@ fn index.problem (src/index.sk8) params=2 captures=0 frame=13
    21  Unreachable
    22  Return r4
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=158
-    ; r0=upright r1=wide r2=seeThrough r3=arg0 r4=arg1 r5=rewritten r6=arg0 r7=arg1 r8=matched r9=failed r10=heicReason r11=result r12=fits r13=arg0 r14=arg1 r15=result r16=arg0 r17=arg1 r18=arg2 r19=arg3 r20=arg4 r21=arg0 r22=arg1 r23=arg2 r24=arg3 r25=arg4 r26=arg0 r27=arg1 r28=arg2 r29=arg3 r30=arg4 r31=arg0 r32=arg1 r33=arg2 r34=arg3 r35=arg4 r36=arg0 r37=arg1 r38=arg0 r39=arg1 r40=result r41=arg0 r42=arg1 r43=arg0 r44=arg1 r45=arg0 r46=arg1
-    0  LoadGlobal r47, g13 rotated          ; 62:29
-    1  Call r47, index.read                 ; 62:24
-    2  Move r0, r47
-    3  LoadGlobal r47, g15 wideFile         ; 63:26
-    4  Call r47, index.read                 ; 63:21
-    5  Move r1, r47
-    6  LoadGlobal r47, g14 alpha            ; 64:32
-    7  Call r47, index.read                 ; 64:27
-    8  Move r2, r47
+fn index.main (src/index.sk8) params=0 captures=0 frame=174
+    ; r0=upright r1=wide r2=seeThrough r3=arg0 r4=arg1 r5=rewritten r6=arg0 r7=arg1 r8=matched r9=failed r10=heicReason r11=result r12=fits r13=arg0 r14=arg1 r15=result r16=arg0 r17=arg1 r18=arg2 r19=arg3 r20=arg4 r21=arg0 r22=arg1 r23=arg2 r24=arg3 r25=arg4 r26=arg0 r27=arg1 r28=arg2 r29=arg3 r30=arg4 r31=arg0 r32=arg1 r33=arg2 r34=arg3 r35=arg4 r36=arg0 r37=arg1 r38=arg0 r39=arg1 r40=result r41=arg0 r42=arg1 r43=arg0 r44=arg1 r45=arg0 r46=arg1 r47=written r48=written r49=written r50=written r51=written r52=written r53=written r54=written r55=written r56=written r57=written r58=written r59=written r60=written r61=written r62=written
+    0  LoadGlobal r63, g13 rotated          ; 62:29
+    1  Call r63, index.read                 ; 62:24
+    2  Move r0, r63
+    3  LoadGlobal r63, g15 wideFile         ; 63:26
+    4  Call r63, index.read                 ; 63:21
+    5  Move r1, r63
+    6  LoadGlobal r63, g14 alpha            ; 64:32
+    7  Call r63, index.read                 ; 64:27
+    8  Move r2, r63
     9  Copy r3, r0                          ; 67:26
-   10  Copy r47, r3
-   11  Call r47, @skate.image.toJpeg#default.quality
-   12  Move r4, r47
-   13  Move r48, r3
-   14  Move r49, r4
-   15  Call r48, @skate.image.Image.toJpeg
-   16  Move r5, r48
+   10  Copy r63, r3
+   11  Call r63, @skate.image.toJpeg#default.quality
+   12  Move r4, r63
+   13  Move r64, r3
+   14  Move r65, r4
+   15  Call r64, @skate.image.Image.toJpeg
+   16  Move r5, r64
    17  LoadGlobal r6, g18 heic              ; 68:46
-   18  Copy r47, r6
-   19  Call r47, @skate.image.Image.parse#default.maxPixels ; 68:34
-   20  Move r7, r47
-   21  Move r48, r6                         ; 68:46
-   22  Move r49, r7                         ; 68:34
-   23  Call r48, @skate.image.Image.parse
-   24  Move r8, r48
-   25  IsFailure r51, r8                    ; 68:27
-   26  LoadBool r50, false
-   27  JumpIfFalse r51, -> 30
-   28  UnwrapFailure r52, r8
-   29  IsTag r50, r52, InvalidImage
-   30  JumpIfFalse r50, -> 46
+   18  Copy r63, r6
+   19  Call r63, @skate.image.Image.parse#default.maxPixels ; 68:34
+   20  Move r7, r63
+   21  Move r64, r6                         ; 68:46
+   22  Move r65, r7                         ; 68:34
+   23  Call r64, @skate.image.Image.parse
+   24  Move r8, r64
+   25  IsFailure r67, r8                    ; 68:27
+   26  LoadBool r66, false
+   27  JumpIfFalse r67, -> 30
+   28  UnwrapFailure r68, r8
+   29  IsTag r66, r68, InvalidImage
+   30  JumpIfFalse r66, -> 46
    31  UnwrapFailure r9, r8
-   32  GetField r55, r9, .problem, #0       ; 69:35
-   33  ToText r54, r55, s64
-   34  LoadConst r56, " "                   ; 69:33
-   35  ConcatStr r53, r54, r56
-   36  GetField r59, r9, .reason, #1        ; 69:53
-   37  LoadConst r60, "HEIC"                ; 69:76
-   38  Call r59, @skate.string.string.contains ; 69:53
-   39  Move r58, r59
-   40  JumpIfFalse r58, -> 43               ; 69:52
-   41  LoadConst r57, "HEIC"                ; 69:87
+   32  GetField r71, r9, .problem, #0       ; 69:35
+   33  ToText r70, r71, s64
+   34  LoadConst r72, " "                   ; 69:33
+   35  ConcatStr r69, r70, r72
+   36  GetField r75, r9, .reason, #1        ; 69:53
+   37  LoadConst r76, "HEIC"                ; 69:76
+   38  Call r75, @skate.string.string.contains ; 69:53
+   39  Move r74, r75
+   40  JumpIfFalse r74, -> 43               ; 69:52
+   41  LoadConst r73, "HEIC"                ; 69:87
    42  Jump -> 44                           ; 69:52
-   43  LoadConst r57, "?"                   ; 69:96
-   44  ConcatStr r10, r53, r57              ; 69:33
+   43  LoadConst r73, "?"                   ; 69:96
+   44  ConcatStr r10, r69, r73              ; 69:33
    45  Jump -> 55                           ; 68:27
-   46  IsFailure r62, r8
-   47  LoadBool r61, false
-   48  JumpIfTrue r62, -> 51
-   49  UnwrapOk r63, r8
-   50  IsNotNull r61, r63
-   51  JumpIfFalse r61, -> 54
+   46  IsFailure r78, r8
+   47  LoadBool r77, false
+   48  JumpIfTrue r78, -> 51
+   49  UnwrapOk r79, r8
+   50  IsNotNull r77, r79
+   51  JumpIfFalse r77, -> 54
    52  LoadConst r10, "read"                ; 70:18
    53  Jump -> 55                           ; 68:27
    54  Unreachable
-   55  LoadGlobal r47, g15 wideFile         ; 72:33
-   56  LoadInt r48, 800                     ; 72:55
-   57  Call r47, @skate.image.Image.parse   ; 72:21
-   58  Move r11, r47
-   59  IsFailure r49, r11
-   60  JumpIfFalse r49, -> 64
-   61  LoadConst r50, "fits"                ; 72:69
-   62  PanicWithCause r50, r11              ; 72:63
+   55  LoadGlobal r63, g15 wideFile         ; 72:33
+   56  LoadInt r64, 800                     ; 72:55
+   57  Call r63, @skate.image.Image.parse   ; 72:21
+   58  Move r11, r63
+   59  IsFailure r65, r11
+   60  JumpIfFalse r65, -> 64
+   61  LoadConst r66, "fits"                ; 72:69
+   62  PanicWithCause r66, r11              ; 72:63
    63  Jump -> 65                           ; 72:21
    64  UnwrapOk r12, r11
-   65  LoadGlobal r43, g16 bomb             ; 87:23
-   66  Copy r64, r43
-   67  Call r64, index.problem#default.maxPixels ; 87:15
-   68  Move r44, r64
-   69  Move r65, r43                        ; 87:23
-   70  Move r66, r44                        ; 87:15
-   71  Call r65, index.problem
-   72  Move r48, r65
-   73  Copy r16, r1                         ; 77:21
-   74  LoadInt r17, 10                      ; 77:33
-   75  LoadInt r18, 10                      ; 77:37
-   76  LoadConst r19, "cover"               ; 77:41
-   77  Copy r68, r16                        ; 77:21
-   78  Copy r69, r17                        ; 77:33
-   79  Copy r70, r18                        ; 77:37
-   80  Copy r71, r19                        ; 77:41
-   81  Call r68, @skate.image.resize#default.enlarge ; 77:21
-   82  Move r20, r68
-   83  Move r72, r16
-   84  Move r73, r17                        ; 77:33
-   85  Move r74, r18                        ; 77:37
-   86  Move r75, r19                        ; 77:41
-   87  Move r76, r20                        ; 77:21
-   88  Call r72, @skate.image.Image.resize
-   89  Move r67, r72
-   90  Call r67, index.size                 ; 77:16
-   91  Move r49, r67
-   92  Copy r31, r1                         ; 81:26
-   93  LoadInt r32, 100                     ; 81:38
-   94  LoadInt r33, 100                     ; 81:43
-   95  LoadConst r34, "cover"               ; 81:48
-   96  Copy r78, r31                        ; 81:26
-   97  Copy r79, r32                        ; 81:38
-   98  Copy r80, r33                        ; 81:43
-   99  Copy r81, r34                        ; 81:48
-  100  Call r78, @skate.image.resize#default.enlarge ; 81:26
-  101  Move r35, r78
-  102  Move r82, r31
-  103  Move r83, r32                        ; 81:38
-  104  Move r84, r33                        ; 81:43
-  105  Move r85, r34                        ; 81:48
-  106  Move r86, r35                        ; 81:26
-  107  Call r82, @skate.image.Image.resize
-  108  Move r77, r82
-  109  Call r77, index.size                 ; 81:21
-  110  Move r50, r77
-  111  LoadGlobal r45, g17 truncated        ; 89:26
-  112  Copy r87, r45
-  113  Call r87, index.problem#default.maxPixels ; 89:18
-  114  Move r46, r87
-  115  Move r88, r45                        ; 89:26
-  116  Move r89, r46                        ; 89:18
-  117  Call r88, index.problem
-  118  Move r51, r88
-  119  Copy r91, r1                         ; 80:24
-  120  LoadInt r92, 100                     ; 80:36
-  121  LoadInt r93, 100                     ; 80:41
-  122  LoadConst r94, "inside"              ; 80:46
-  123  LoadBool r95, true                   ; 80:66
-  124  Call r91, @skate.image.Image.resize  ; 80:24
-  125  Move r90, r91
-  126  Call r90, index.size                 ; 80:19
-  127  Move r52, r90
-  128  Copy r36, r2                         ; 84:35
-  129  Copy r98, r36
-  130  Call r98, @skate.image.toJpeg#default.quality
-  131  Move r37, r98
-  132  Move r99, r36
-  133  Move r100, r37
-  134  Call r99, @skate.image.Image.toJpeg
-  135  Move r38, r99
-  136  Copy r101, r38
-  137  Call r101, @skate.image.Image.parse#default.maxPixels ; 84:23
-  138  Move r39, r101
-  139  Move r102, r38                       ; 84:35
-  140  Move r103, r39                       ; 84:23
-  141  Call r102, @skate.image.Image.parse
-  142  Move r40, r102
-  143  IsFailure r104, r40
-  144  JumpIfFalse r104, -> 148
-  145  LoadConst r105, "its own JPEG"       ; 84:65
-  146  PanicWithCause r105, r40             ; 84:59
-  147  Jump -> 149                          ; 84:23
-  148  UnwrapOk r97, r40
-  149  Call r97, @skate.image.Image.hasAlpha ; 84:22
-  150  Move r96, r97
-  151  ToText r53, r96, s64                 ; 84:20
-  152  Move r54, r10                        ; 90:15
-  153  Copy r21, r1                         ; 78:22
-  154  LoadInt r22, 10                      ; 78:34
-  155  LoadInt r23, 10                      ; 78:38
-  156  LoadConst r24, "inside"              ; 78:42
-  157  Copy r107, r21                       ; 78:22
-  158  Copy r108, r22                       ; 78:34
-  159  Copy r109, r23                       ; 78:38
-  160  Copy r110, r24                       ; 78:42
-  161  Call r107, @skate.image.resize#default.enlarge ; 78:22
-  162  Move r25, r107
-  163  Move r111, r21
-  164  Move r112, r22                       ; 78:34
-  165  Move r113, r23                       ; 78:38
-  166  Move r114, r24                       ; 78:42
-  167  Move r115, r25                       ; 78:22
-  168  Call r111, @skate.image.Image.resize
-  169  Move r106, r111
-  170  Call r106, index.size                ; 78:17
-  171  Move r55, r106
-  172  Copy r41, r2                         ; 85:15
-  173  Copy r120, r41
-  174  Call r120, @skate.image.toJpeg#default.quality
-  175  Move r42, r120
-  176  Move r121, r41
-  177  Move r122, r42
-  178  Call r121, @skate.image.Image.toJpeg
-  179  Move r117, r121
-  180  LoadInt r118, 0                      ; 85:41
-  181  LoadInt r119, 3                      ; 85:44
-  182  Call r117, @skate.bytes.bytes.slice  ; 85:15
-  183  Move r116, r117
-  184  Call r116, @skate.bytes.bytes.toHex
-  185  Move r56, r116
-  186  LoadGlobal r125, g15 wideFile        ; 88:26
-  187  LoadInt r126, 799                    ; 88:48
-  188  Call r125, index.problem             ; 88:18
-  189  Move r124, r125
-  190  LoadConst r127, " "                  ; 88:16
-  191  ConcatStr r123, r124, r127
-  192  Move r129, r12                       ; 88:60
-  193  Call r129, index.size                ; 88:55
-  194  Move r128, r129
-  195  ConcatStr r57, r123, r128            ; 88:16
-  196  Copy r133, r5                        ; 76:17
-  197  Call r133, @skate.bytes.bytes.toHex
-  198  Move r131, r133
-  199  LoadConst r132, "457869660000"       ; 76:44
-  200  Call r131, @skate.string.string.contains ; 76:17
-  201  Move r130, r131
-  202  LoadBool r134, false                 ; 76:63
-  203  Eq r58, r130, r134                   ; 76:17
-  204  Copy r26, r1                         ; 79:27
-  205  LoadInt r27, 100                     ; 79:39
-  206  LoadInt r28, 100                     ; 79:44
-  207  LoadConst r29, "inside"              ; 79:49
-  208  Copy r136, r26                       ; 79:27
-  209  Copy r137, r27                       ; 79:39
-  210  Copy r138, r28                       ; 79:44
-  211  Copy r139, r29                       ; 79:49
-  212  Call r136, @skate.image.resize#default.enlarge ; 79:27
-  213  Move r30, r136
-  214  Move r140, r26
-  215  Move r141, r27                       ; 79:39
-  216  Move r142, r28                       ; 79:44
-  217  Move r143, r29                       ; 79:49
-  218  Move r144, r30                       ; 79:27
-  219  Call r140, @skate.image.Image.resize
-  220  Move r135, r140
-  221  Call r135, index.size                ; 79:22
-  222  Move r59, r135
-  223  Move r149, r1                        ; 86:14
-  224  Call r149, @skate.image.Image.toPng
-  225  Move r146, r149
-  226  LoadInt r147, 0                      ; 86:33
-  227  LoadInt r148, 4                      ; 86:36
-  228  Call r146, @skate.bytes.bytes.slice  ; 86:14
-  229  Move r145, r146
-  230  Call r145, @skate.bytes.bytes.toHex
-  231  Move r60, r145
-  232  Move r13, r5                         ; 75:36
-  233  Copy r151, r13
-  234  Call r151, @skate.image.Image.parse#default.maxPixels ; 75:24
-  235  Move r14, r151
-  236  Move r152, r13                       ; 75:36
-  237  Move r153, r14                       ; 75:24
-  238  Call r152, @skate.image.Image.parse
-  239  Move r15, r152
-  240  IsFailure r154, r15
-  241  JumpIfFalse r154, -> 245
-  242  LoadConst r155, "its own JPEG"       ; 75:56
-  243  PanicWithCause r155, r15             ; 75:50
-  244  Jump -> 246                          ; 75:24
-  245  UnwrapOk r150, r15
-  246  Call r150, index.size                ; 75:19
-  247  Move r61, r150
-  248  Move r156, r2                        ; 82:22
-  249  Call r156, @skate.image.Image.hasAlpha
-  250  Move r62, r156
-  251  Move r157, r0                        ; 74:23
-  252  Call r157, index.size                ; 74:18
-  253  Move r63, r157
-  254  MakeRecord r47, { bomb: string, cover: string, coverSmall: string, damaged: string, enlarged: string, flattened: string, heic: string, inside: string, jpeg: string, limit: string, noExif: boolean, notEnlarged: string, png: string, reparsed: string, transparent: boolean, upright: string }, r48 ; 73:12
-  255  Return r47
+   65  Move r64, r0                         ; 74:23
+   66  Call r64, index.size                 ; 74:18
+   67  Move r47, r64
+   68  Copy r13, r5                         ; 75:36
+   69  Copy r66, r13
+   70  Call r66, @skate.image.Image.parse#default.maxPixels ; 75:24
+   71  Move r14, r66
+   72  Move r67, r13                        ; 75:36
+   73  Move r68, r14                        ; 75:24
+   74  Call r67, @skate.image.Image.parse
+   75  Move r15, r67
+   76  IsFailure r69, r15
+   77  JumpIfFalse r69, -> 81
+   78  LoadConst r70, "its own JPEG"        ; 75:56
+   79  PanicWithCause r70, r15              ; 75:50
+   80  Jump -> 82                           ; 75:24
+   81  UnwrapOk r65, r15
+   82  Call r65, index.size                 ; 75:19
+   83  Move r48, r65
+   84  Move r74, r5                         ; 76:17
+   85  Call r74, @skate.bytes.bytes.toHex
+   86  Move r72, r74
+   87  LoadConst r73, "457869660000"        ; 76:44
+   88  Call r72, @skate.string.string.contains ; 76:17
+   89  Move r71, r72
+   90  LoadBool r75, false                  ; 76:63
+   91  Eq r49, r71, r75                     ; 76:17
+   92  Copy r16, r1                         ; 77:21
+   93  LoadInt r17, 10                      ; 77:33
+   94  LoadInt r18, 10                      ; 77:37
+   95  LoadConst r19, "cover"               ; 77:41
+   96  Copy r77, r16                        ; 77:21
+   97  Copy r78, r17                        ; 77:33
+   98  Copy r79, r18                        ; 77:37
+   99  Copy r80, r19                        ; 77:41
+  100  Call r77, @skate.image.resize#default.enlarge ; 77:21
+  101  Move r20, r77
+  102  Move r81, r16
+  103  Move r82, r17                        ; 77:33
+  104  Move r83, r18                        ; 77:37
+  105  Move r84, r19                        ; 77:41
+  106  Move r85, r20                        ; 77:21
+  107  Call r81, @skate.image.Image.resize
+  108  Move r76, r81
+  109  Call r76, index.size                 ; 77:16
+  110  Move r50, r76
+  111  Copy r21, r1                         ; 78:22
+  112  LoadInt r22, 10                      ; 78:34
+  113  LoadInt r23, 10                      ; 78:38
+  114  LoadConst r24, "inside"              ; 78:42
+  115  Copy r87, r21                        ; 78:22
+  116  Copy r88, r22                        ; 78:34
+  117  Copy r89, r23                        ; 78:38
+  118  Copy r90, r24                        ; 78:42
+  119  Call r87, @skate.image.resize#default.enlarge ; 78:22
+  120  Move r25, r87
+  121  Move r91, r21
+  122  Move r92, r22                        ; 78:34
+  123  Move r93, r23                        ; 78:38
+  124  Move r94, r24                        ; 78:42
+  125  Move r95, r25                        ; 78:22
+  126  Call r91, @skate.image.Image.resize
+  127  Move r86, r91
+  128  Call r86, index.size                 ; 78:17
+  129  Move r51, r86
+  130  Copy r26, r1                         ; 79:27
+  131  LoadInt r27, 100                     ; 79:39
+  132  LoadInt r28, 100                     ; 79:44
+  133  LoadConst r29, "inside"              ; 79:49
+  134  Copy r97, r26                        ; 79:27
+  135  Copy r98, r27                        ; 79:39
+  136  Copy r99, r28                        ; 79:44
+  137  Copy r100, r29                       ; 79:49
+  138  Call r97, @skate.image.resize#default.enlarge ; 79:27
+  139  Move r30, r97
+  140  Move r101, r26
+  141  Move r102, r27                       ; 79:39
+  142  Move r103, r28                       ; 79:44
+  143  Move r104, r29                       ; 79:49
+  144  Move r105, r30                       ; 79:27
+  145  Call r101, @skate.image.Image.resize
+  146  Move r96, r101
+  147  Call r96, index.size                 ; 79:22
+  148  Move r52, r96
+  149  Copy r107, r1                        ; 80:24
+  150  LoadInt r108, 100                    ; 80:36
+  151  LoadInt r109, 100                    ; 80:41
+  152  LoadConst r110, "inside"             ; 80:46
+  153  LoadBool r111, true                  ; 80:66
+  154  Call r107, @skate.image.Image.resize ; 80:24
+  155  Move r106, r107
+  156  Call r106, index.size                ; 80:19
+  157  Move r53, r106
+  158  Copy r31, r1                         ; 81:26
+  159  LoadInt r32, 100                     ; 81:38
+  160  LoadInt r33, 100                     ; 81:43
+  161  LoadConst r34, "cover"               ; 81:48
+  162  Copy r113, r31                       ; 81:26
+  163  Copy r114, r32                       ; 81:38
+  164  Copy r115, r33                       ; 81:43
+  165  Copy r116, r34                       ; 81:48
+  166  Call r113, @skate.image.resize#default.enlarge ; 81:26
+  167  Move r35, r113
+  168  Move r117, r31
+  169  Move r118, r32                       ; 81:38
+  170  Move r119, r33                       ; 81:43
+  171  Move r120, r34                       ; 81:48
+  172  Move r121, r35                       ; 81:26
+  173  Call r117, @skate.image.Image.resize
+  174  Move r112, r117
+  175  Call r112, index.size                ; 81:21
+  176  Move r54, r112
+  177  Copy r122, r2                        ; 82:22
+  178  Call r122, @skate.image.Image.hasAlpha
+  179  Move r55, r122
+  180  Copy r36, r2                         ; 84:35
+  181  Copy r125, r36
+  182  Call r125, @skate.image.toJpeg#default.quality
+  183  Move r37, r125
+  184  Move r126, r36
+  185  Move r127, r37
+  186  Call r126, @skate.image.Image.toJpeg
+  187  Move r38, r126
+  188  Copy r128, r38
+  189  Call r128, @skate.image.Image.parse#default.maxPixels ; 84:23
+  190  Move r39, r128
+  191  Move r129, r38                       ; 84:35
+  192  Move r130, r39                       ; 84:23
+  193  Call r129, @skate.image.Image.parse
+  194  Move r40, r129
+  195  IsFailure r131, r40
+  196  JumpIfFalse r131, -> 200
+  197  LoadConst r132, "its own JPEG"       ; 84:65
+  198  PanicWithCause r132, r40             ; 84:59
+  199  Jump -> 201                          ; 84:23
+  200  UnwrapOk r124, r40
+  201  Call r124, @skate.image.Image.hasAlpha ; 84:22
+  202  Move r123, r124
+  203  ToText r56, r123, s64                ; 84:20
+  204  Move r41, r2                         ; 85:15
+  205  Copy r137, r41
+  206  Call r137, @skate.image.toJpeg#default.quality
+  207  Move r42, r137
+  208  Move r138, r41
+  209  Move r139, r42
+  210  Call r138, @skate.image.Image.toJpeg
+  211  Move r134, r138
+  212  LoadInt r135, 0                      ; 85:41
+  213  LoadInt r136, 3                      ; 85:44
+  214  Call r134, @skate.bytes.bytes.slice  ; 85:15
+  215  Move r133, r134
+  216  Call r133, @skate.bytes.bytes.toHex
+  217  Move r57, r133
+  218  Move r144, r1                        ; 86:14
+  219  Call r144, @skate.image.Image.toPng
+  220  Move r141, r144
+  221  LoadInt r142, 0                      ; 86:33
+  222  LoadInt r143, 4                      ; 86:36
+  223  Call r141, @skate.bytes.bytes.slice  ; 86:14
+  224  Move r140, r141
+  225  Call r140, @skate.bytes.bytes.toHex
+  226  Move r58, r140
+  227  LoadGlobal r43, g16 bomb             ; 87:23
+  228  Copy r145, r43
+  229  Call r145, index.problem#default.maxPixels ; 87:15
+  230  Move r44, r145
+  231  Move r146, r43                       ; 87:23
+  232  Move r147, r44                       ; 87:15
+  233  Call r146, index.problem
+  234  Move r59, r146
+  235  LoadGlobal r150, g15 wideFile        ; 88:26
+  236  LoadInt r151, 799                    ; 88:48
+  237  Call r150, index.problem             ; 88:18
+  238  Move r149, r150
+  239  LoadConst r152, " "                  ; 88:16
+  240  ConcatStr r148, r149, r152
+  241  Move r154, r12                       ; 88:60
+  242  Call r154, index.size                ; 88:55
+  243  Move r153, r154
+  244  ConcatStr r60, r148, r153            ; 88:16
+  245  LoadGlobal r45, g17 truncated        ; 89:26
+  246  Copy r155, r45
+  247  Call r155, index.problem#default.maxPixels ; 89:18
+  248  Move r46, r155
+  249  Move r156, r45                       ; 89:26
+  250  Move r157, r46                       ; 89:18
+  251  Call r156, index.problem
+  252  Move r61, r156
+  253  Move r62, r10                        ; 90:15
+  254  Move r158, r59                       ; 87:15
+  255  Move r159, r50                       ; 77:16
+  256  Move r160, r54                       ; 81:21
+  257  Move r161, r61                       ; 89:18
+  258  Move r162, r53                       ; 80:19
+  259  Move r163, r56                       ; 84:20
+  260  Move r164, r62                       ; 90:15
+  261  Move r165, r51                       ; 78:17
+  262  Move r166, r57                       ; 85:15
+  263  Move r167, r60                       ; 88:16
+  264  Move r168, r49                       ; 76:17
+  265  Move r169, r52                       ; 79:22
+  266  Move r170, r58                       ; 86:14
+  267  Move r171, r48                       ; 75:19
+  268  Move r172, r55                       ; 82:22
+  269  Move r173, r47                       ; 74:18
+  270  MakeRecord r63, { bomb: string, cover: string, coverSmall: string, damaged: string, enlarged: string, flattened: string, heic: string, inside: string, jpeg: string, limit: string, noExif: boolean, notEnlarged: string, png: string, reparsed: string, transparent: boolean, upright: string }, r158 ; 73:12
+  271  Return r63
 
 fn index.rotated (src/index.sk8) params=0 captures=0 frame=2
     0  LoadConst r1, embedded #0 "assets/rotated-exif6.jpg" ; 13:20

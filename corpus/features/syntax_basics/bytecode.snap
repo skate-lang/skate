@@ -57,14 +57,19 @@ fn index.trailing (src/index.sk8) params=0 captures=0 frame=5
     5  Move r0, r1
     6  Return r0
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=9
+fn index.main (src/index.sk8) params=0 captures=0 frame=13
+    ; r0=written r1=written r2=written r3=written
     0  Call r5, index.bases                 ; 39:16
-    1  Move r1, r5
-    2  Call r6, index.keys                  ; 39:49
-    3  Move r2, r6
-    4  Call r7, index.quotes                ; 39:33
-    5  Move r3, r7
+    1  Move r0, r5
+    2  Call r6, index.quotes                ; 39:33
+    3  Move r1, r6
+    4  Call r7, index.keys                  ; 39:49
+    5  Move r2, r7
     6  Call r8, index.trailing              ; 39:67
-    7  Move r4, r8
-    8  MakeRecord r0, { bases: string, keys: string, quotes: string, trailing: integer }, r1 ; 39:7
-    9  Return r0
+    7  Move r3, r8
+    8  Move r9, r0                          ; 39:16
+    9  Move r10, r2                         ; 39:49
+   10  Move r11, r1                         ; 39:33
+   11  Move r12, r3                         ; 39:67
+   12  MakeRecord r4, { bases: string, keys: string, quotes: string, trailing: integer }, r9 ; 39:7
+   13  Return r4

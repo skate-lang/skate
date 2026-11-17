@@ -87,125 +87,132 @@ fn index.outcome (src/index.sk8) params=1 captures=0 frame=10
    19  Unreachable
    20  Return r2
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=36
-    ; r0=refused r1=first r2=items r3=index r4=name r5=tested r6=error r7=stopped r8=tested r9=error r10=clean r11=tested r12=quiet r13=tested r14=quietFailed r15=tested r16=error
+fn index.main (src/index.sk8) params=0 captures=0 frame=43
+    ; r0=refused r1=first r2=items r3=index r4=name r5=tested r6=error r7=stopped r8=tested r9=error r10=clean r11=tested r12=quiet r13=tested r14=quietFailed r15=tested r16=error r17=written r18=written r19=written r20=written r21=written r22=written r23=written
     0  LoadInt r0, 0                        ; 50:23
     1  LoadConst r1, ""                     ; 51:21
-    2  LoadConst r17, "Ada"                 ; 52:28
-    3  LoadConst r18, "  "                  ; 52:35
-    4  LoadConst r19, "Grace"               ; 52:41
-    5  LoadConst r20, ""                    ; 52:50
-    6  MakeArray r2, r17, 4                 ; 52:27
+    2  LoadConst r24, "Ada"                 ; 52:28
+    3  LoadConst r25, "  "                  ; 52:35
+    4  LoadConst r26, "Grace"               ; 52:41
+    5  LoadConst r27, ""                    ; 52:50
+    6  MakeArray r2, r24, 4                 ; 52:27
     7  LoadInt r3, 0                        ; 52:5
-    8  ArrayLen r18, r2
-    9  CmpS64 r17, r3, r18, >=
-   10  JumpIfTrue r17, -> 38
+    8  ArrayLen r25, r2
+    9  CmpS64 r24, r3, r25, >=
+   10  JumpIfTrue r24, -> 38
    11  ArrayElement r4, r2, r3
-   12  LoadInt r17, 1
-   13  AddS64 r3, r3, r17
-   14  Move r18, r4                         ; 53:19
-   15  Call r18, index.check                ; 53:13
-   16  Move r5, r18
-   17  IsFailure r19, r5
-   18  LoadBool r17, false
-   19  JumpIfFalse r19, -> 22
-   20  UnwrapFailure r20, r5
-   21  IsTag r17, r20, SimpleError
-   22  JumpIfFalse r17, -> 25
+   12  LoadInt r24, 1
+   13  AddS64 r3, r3, r24
+   14  Move r25, r4                         ; 53:19
+   15  Call r25, index.check                ; 53:13
+   16  Move r5, r25
+   17  IsFailure r26, r5
+   18  LoadBool r24, false
+   19  JumpIfFalse r26, -> 22
+   20  UnwrapFailure r27, r5
+   21  IsTag r24, r27, SimpleError
+   22  JumpIfFalse r24, -> 25
    23  UnwrapFailure r6, r5
-   24  LoadBool r17, true
-   25  JumpIfFalse r17, -> 37
-   26  LoadInt r21, 1                       ; 54:24
-   27  AddS64 r0, r0, r21                   ; 54:13
-   28  Copy r23, r1                         ; 55:17
-   29  Call r23, @skate.string.string.length
-   30  Move r22, r23
-   31  LoadInt r24, 0                       ; 55:33
-   32  Eq r21, r22, r24                     ; 55:17
-   33  JumpIfFalse r21, -> 37
-   34  Copy r25, r6                         ; 56:25
-   35  Call r25, @skate.errors.SimpleError.message
-   36  Move r1, r25
+   24  LoadBool r24, true
+   25  JumpIfFalse r24, -> 37
+   26  LoadInt r28, 1                       ; 54:24
+   27  AddS64 r0, r0, r28                   ; 54:13
+   28  Copy r30, r1                         ; 55:17
+   29  Call r30, @skate.string.string.length
+   30  Move r29, r30
+   31  LoadInt r31, 0                       ; 55:33
+   32  Eq r28, r29, r31                     ; 55:17
+   33  JumpIfFalse r28, -> 37
+   34  Copy r32, r6                         ; 56:25
+   35  Call r32, @skate.errors.SimpleError.message
+   36  Move r1, r32
    37  Jump -> 8
    38  LoadConst r7, "none"                 ; 60:23
-   39  LoadConst r19, "Ada"                 ; 61:19
-   40  LoadConst r20, ""                    ; 61:26
-   41  LoadConst r21, "Grace"               ; 61:30
-   42  MakeArray r18, r19, 3                ; 61:18
-   43  Call r18, index.checkAll             ; 61:9
-   44  Move r8, r18
-   45  IsFailure r22, r8
-   46  LoadBool r17, false
-   47  JumpIfFalse r22, -> 50
-   48  UnwrapFailure r23, r8
-   49  IsTag r17, r23, SimpleError
-   50  JumpIfFalse r17, -> 53
+   39  LoadConst r26, "Ada"                 ; 61:19
+   40  LoadConst r27, ""                    ; 61:26
+   41  LoadConst r28, "Grace"               ; 61:30
+   42  MakeArray r25, r26, 3                ; 61:18
+   43  Call r25, index.checkAll             ; 61:9
+   44  Move r8, r25
+   45  IsFailure r29, r8
+   46  LoadBool r24, false
+   47  JumpIfFalse r29, -> 50
+   48  UnwrapFailure r30, r8
+   49  IsTag r24, r30, SimpleError
+   50  JumpIfFalse r24, -> 53
    51  UnwrapFailure r9, r8
-   52  LoadBool r17, true
-   53  JumpIfFalse r17, -> 57
-   54  Move r24, r9                         ; 62:19
-   55  Call r24, @skate.errors.SimpleError.message
-   56  Move r7, r24
+   52  LoadBool r24, true
+   53  JumpIfFalse r24, -> 57
+   54  Move r31, r9                         ; 62:19
+   55  Call r31, @skate.errors.SimpleError.message
+   56  Move r7, r31
    57  LoadConst r10, "yes"                 ; 64:21
-   58  LoadConst r19, "Ada"                 ; 65:19
-   59  LoadConst r20, "Grace"               ; 65:26
-   60  MakeArray r18, r19, 2                ; 65:18
-   61  Call r18, index.checkAll             ; 65:9
-   62  Move r11, r18
-   63  IsFailure r21, r11
-   64  LoadBool r17, false
-   65  JumpIfFalse r21, -> 68
-   66  UnwrapFailure r22, r11
-   67  IsTag r17, r22, SimpleError
-   68  JumpIfFalse r17, -> 70
+   58  LoadConst r26, "Ada"                 ; 65:19
+   59  LoadConst r27, "Grace"               ; 65:26
+   60  MakeArray r25, r26, 2                ; 65:18
+   61  Call r25, index.checkAll             ; 65:9
+   62  Move r11, r25
+   63  IsFailure r28, r11
+   64  LoadBool r24, false
+   65  JumpIfFalse r28, -> 68
+   66  UnwrapFailure r29, r11
+   67  IsTag r24, r29, SimpleError
+   68  JumpIfFalse r24, -> 70
    69  LoadConst r10, "no"                  ; 66:17
    70  LoadConst r12, "ok"                  ; 68:21
-   71  LoadConst r18, "Ada"                 ; 69:22
-   72  Call r18, index.checkQuietly         ; 69:9
-   73  Move r13, r18
-   74  IsFailure r19, r13
-   75  LoadBool r17, false
-   76  JumpIfFalse r19, -> 79
-   77  UnwrapFailure r20, r13
-   78  IsTag r17, r20, SimpleError
-   79  JumpIfFalse r17, -> 81
+   71  LoadConst r25, "Ada"                 ; 69:22
+   72  Call r25, index.checkQuietly         ; 69:9
+   73  Move r13, r25
+   74  IsFailure r26, r13
+   75  LoadBool r24, false
+   76  JumpIfFalse r26, -> 79
+   77  UnwrapFailure r27, r13
+   78  IsTag r24, r27, SimpleError
+   79  JumpIfFalse r24, -> 81
    80  LoadConst r12, "failed"              ; 70:17
    81  LoadConst r14, "none"                ; 72:27
-   82  LoadConst r18, " "                   ; 73:22
-   83  Call r18, index.checkQuietly         ; 73:9
-   84  Move r15, r18
-   85  IsFailure r19, r15
-   86  LoadBool r17, false
-   87  JumpIfFalse r19, -> 90
-   88  UnwrapFailure r20, r15
-   89  IsTag r17, r20, SimpleError
-   90  JumpIfFalse r17, -> 93
+   82  LoadConst r25, " "                   ; 73:22
+   83  Call r25, index.checkQuietly         ; 73:9
+   84  Move r15, r25
+   85  IsFailure r26, r15
+   86  LoadBool r24, false
+   87  JumpIfFalse r26, -> 90
+   88  UnwrapFailure r27, r15
+   89  IsTag r24, r27, SimpleError
+   90  JumpIfFalse r24, -> 93
    91  UnwrapFailure r16, r15
-   92  LoadBool r17, true
-   93  JumpIfFalse r17, -> 97
-   94  Move r21, r16                        ; 74:23
-   95  Call r21, @skate.errors.SimpleError.message
-   96  Move r14, r21
-   97  Move r18, r10                        ; 81:16
-   98  Move r19, r1                         ; 79:16
-   99  LoadConst r29, "Ada"                 ; 77:28
-  100  Call r29, index.outcome              ; 77:20
-  101  Move r28, r29
-  102  LoadConst r30, " "                   ; 77:18
-  103  ConcatStr r27, r28, r30
-  104  LoadConst r32, ""                    ; 77:45
-  105  Call r32, index.outcome              ; 77:37
-  106  Move r31, r32
-  107  ConcatStr r26, r27, r31              ; 77:18
-  108  LoadConst r33, " "
-  109  ConcatStr r25, r26, r33
-  110  LoadConst r35, "Grace"               ; 77:59
-  111  Call r35, index.outcome              ; 77:51
-  112  Move r34, r35
-  113  ConcatStr r20, r25, r34              ; 77:18
-  114  Move r21, r12                        ; 82:16
-  115  Move r22, r14                        ; 83:22
-  116  Move r23, r0                         ; 78:18
-  117  Move r24, r7                         ; 80:18
-  118  MakeRecord r17, { clean: string, first: string, matched: string, quiet: string, quietFailed: string, refused: integer, stopped: string }, r18 ; 76:12
-  119  Return r17
+   92  LoadBool r24, true
+   93  JumpIfFalse r24, -> 97
+   94  Move r28, r16                        ; 74:23
+   95  Call r28, @skate.errors.SimpleError.message
+   96  Move r14, r28
+   97  LoadConst r29, "Ada"                 ; 77:28
+   98  Call r29, index.outcome              ; 77:20
+   99  Move r28, r29
+  100  LoadConst r30, " "                   ; 77:18
+  101  ConcatStr r27, r28, r30
+  102  LoadConst r32, ""                    ; 77:45
+  103  Call r32, index.outcome              ; 77:37
+  104  Move r31, r32
+  105  ConcatStr r26, r27, r31              ; 77:18
+  106  LoadConst r33, " "
+  107  ConcatStr r25, r26, r33
+  108  LoadConst r35, "Grace"               ; 77:59
+  109  Call r35, index.outcome              ; 77:51
+  110  Move r34, r35
+  111  ConcatStr r17, r25, r34              ; 77:18
+  112  Move r18, r0                         ; 78:18
+  113  Move r19, r1                         ; 79:16
+  114  Move r20, r7                         ; 80:18
+  115  Move r21, r10                        ; 81:16
+  116  Move r22, r12                        ; 82:16
+  117  Move r23, r14                        ; 83:22
+  118  Move r36, r21                        ; 81:16
+  119  Move r37, r19                        ; 79:16
+  120  Move r38, r17                        ; 77:18
+  121  Move r39, r22                        ; 82:16
+  122  Move r40, r23                        ; 83:22
+  123  Move r41, r18                        ; 78:18
+  124  Move r42, r20                        ; 80:18
+  125  MakeRecord r24, { clean: string, first: string, matched: string, quiet: string, quietFailed: string, refused: integer, stopped: string }, r36 ; 76:12
+  126  Return r24

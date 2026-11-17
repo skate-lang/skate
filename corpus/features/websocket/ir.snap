@@ -179,11 +179,11 @@ fn index.connect(path%0: string, headers%1: Headers): WebSocketClient {
     return call @skate.test.connectWebSocket(g17, {
         let arg0%2: Method = coerce("GET" to Method)
         let arg1%3: string = path%0
-        let arg2%4: Query = call @skate.http.Request.create#default.query(arg0%2, arg1%3)
-        let arg3%5: Headers = headers%1
-        let arg4%6: bytes = call @skate.http.Request.create#default.body(arg0%2, arg1%3, arg2%4, arg3%5)
-        let arg5%7: {} = call @skate.http.Request.create#default.params(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6)
-        call @skate.http.Request.create(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7, type {})
+        let arg3%4: Headers = headers%1
+        let arg2%5: Query = call @skate.http.Request.create#default.query(arg0%2, arg1%3)
+        let arg4%6: bytes = call @skate.http.Request.create#default.body(arg0%2, arg1%3, arg2%5, arg3%4)
+        let arg5%7: {} = call @skate.http.Request.create#default.params(arg0%2, arg1%3, arg2%5, arg3%4, arg4%6)
+        call @skate.http.Request.create(arg0%2, arg1%3, arg2%5, arg3%4, arg4%6, arg5%7, type {})
     })
 }
 
@@ -456,10 +456,10 @@ fn index.pages#1(context%0: Context, request%1: Request, response%2: Response): 
         let arg0%6: Response = response%2
         let arg1%7: Request = request%1
         let arg2%8: WebSocketHandler<Context, {}> = {
-            let arg0%3: ((context: Context, socket: WebSocket, state: {}) => Result<{}, Error>) | null = call @skate.http.WebSocketHandler.create#default.onOpen()
-            let arg1%4: ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null = coerce(index.closing to ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null)
-            let arg2%5: ((context: Context, socket: WebSocket, state: {}, closed: Closed) => Result<void, Error>) | null = call @skate.http.WebSocketHandler.create#default.onClose(arg0%3, arg1%4)
-            call @skate.http.WebSocketHandler.create(arg0%3, arg1%4, arg2%5)
+            let arg1%3: ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null = coerce(index.closing to ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null)
+            let arg0%4: ((context: Context, socket: WebSocket, state: {}) => Result<{}, Error>) | null = call @skate.http.WebSocketHandler.create#default.onOpen()
+            let arg2%5: ((context: Context, socket: WebSocket, state: {}, closed: Closed) => Result<void, Error>) | null = call @skate.http.WebSocketHandler.create#default.onClose(arg0%4, arg1%3)
+            call @skate.http.WebSocketHandler.create(arg0%4, arg1%3, arg2%5)
         }
         let arg3%9: Context = context%0
         let arg4%10: {} = call @skate.http.upgrade#default.state(arg0%6, arg1%7, arg2%8, arg3%9)
@@ -479,9 +479,9 @@ fn index.pages#2(context%0: Context, request%1: Request, response%2: Response): 
             call @skate.http.WebSocketHandler.create(arg0%3, arg1%4, arg2%5)
         }
         let arg3%9: Context = context%0
-        let arg4%10: {} = call @skate.http.upgrade#default.state(arg0%6, arg1%7, arg2%8, arg3%9)
-        let arg5%11: string[] = ["v2", "v1"]: string[]
-        call @skate.http.Response.upgrade(arg0%6, arg1%7, arg2%8, arg3%9, arg4%10, arg5%11)
+        let arg5%10: string[] = ["v2", "v1"]: string[]
+        let arg4%11: {} = call @skate.http.upgrade#default.state(arg0%6, arg1%7, arg2%8, arg3%9)
+        call @skate.http.Response.upgrade(arg0%6, arg1%7, arg2%8, arg3%9, arg4%11, arg5%10)
     } to Result<Response, Error>)
 }
 
@@ -491,30 +491,30 @@ fn index.pages(): Routes<Context> {
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
         call @skate.http.Routes.create(arg0%0, arg1%1)
     }, coerce("GET" to Method), "/count", call index.upgraded(g14, Count { 0: integer }), type {}), coerce("GET" to Method), "/pair", call index.upgraded({
-        let arg0%2: ((context: Context, socket: WebSocket, state: {}) => Result<{}, Error>) | null = call @skate.http.WebSocketHandler.create#default.onOpen()
-        let arg1%3: ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null = coerce(index.pair to ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null)
-        let arg2%4: ((context: Context, socket: WebSocket, state: {}, closed: Closed) => Result<void, Error>) | null = call @skate.http.WebSocketHandler.create#default.onClose(arg0%2, arg1%3)
-        call @skate.http.WebSocketHandler.create(arg0%2, arg1%3, arg2%4)
+        let arg1%2: ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null = coerce(index.pair to ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null)
+        let arg0%3: ((context: Context, socket: WebSocket, state: {}) => Result<{}, Error>) | null = call @skate.http.WebSocketHandler.create#default.onOpen()
+        let arg2%4: ((context: Context, socket: WebSocket, state: {}, closed: Closed) => Result<void, Error>) | null = call @skate.http.WebSocketHandler.create#default.onClose(arg0%3, arg1%2)
+        call @skate.http.WebSocketHandler.create(arg0%3, arg1%2, arg2%4)
     }, record {  }), type {}), coerce("GET" to Method), "/fails", call index.upgraded(call @skate.http.WebSocketHandler.create(coerce(index.countOpen to ((context: Context, socket: WebSocket, state: Count) => Result<Count, Error>) | null), coerce(index.failing to ((context: Context, socket: WebSocket, state: Count, text: string) => Result<Count, Error>) | null), coerce(index.countClose to ((context: Context, socket: WebSocket, state: Count, closed: Closed) => Result<void, Error>) | null)), Count { 0: integer }), type {}), coerce("GET" to Method), "/big", call index.upgraded({
-        let arg0%5: ((context: Context, socket: WebSocket, state: Kept) => Result<Kept, Error>) | null = call @skate.http.WebSocketHandler.create#default.onOpen()
-        let arg1%6: ((context: Context, socket: WebSocket, state: Kept, text: string) => Result<Kept, Error>) | null = coerce(index.keep to ((context: Context, socket: WebSocket, state: Kept, text: string) => Result<Kept, Error>) | null)
-        let arg2%7: ((context: Context, socket: WebSocket, state: Kept, closed: Closed) => Result<void, Error>) | null = coerce(index.keepClose to ((context: Context, socket: WebSocket, state: Kept, closed: Closed) => Result<void, Error>) | null)
-        call @skate.http.WebSocketHandler.create(arg0%5, arg1%6, arg2%7)
+        let arg1%5: ((context: Context, socket: WebSocket, state: Kept, text: string) => Result<Kept, Error>) | null = coerce(index.keep to ((context: Context, socket: WebSocket, state: Kept, text: string) => Result<Kept, Error>) | null)
+        let arg2%6: ((context: Context, socket: WebSocket, state: Kept, closed: Closed) => Result<void, Error>) | null = coerce(index.keepClose to ((context: Context, socket: WebSocket, state: Kept, closed: Closed) => Result<void, Error>) | null)
+        let arg0%7: ((context: Context, socket: WebSocket, state: Kept) => Result<Kept, Error>) | null = call @skate.http.WebSocketHandler.create#default.onOpen()
+        call @skate.http.WebSocketHandler.create(arg0%7, arg1%5, arg2%6)
     }, Kept { "" }), type {}), coerce("GET" to Method), "/push", call index.upgraded({
         let arg0%8: ((context: Context, socket: WebSocket, state: {}) => Result<{}, Error>) | null = coerce(index.welcome to ((context: Context, socket: WebSocket, state: {}) => Result<{}, Error>) | null)
         let arg1%9: ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null = call @skate.http.WebSocketHandler.create#default.onTextMessage(arg0%8)
         let arg2%10: ((context: Context, socket: WebSocket, state: {}, closed: Closed) => Result<void, Error>) | null = call @skate.http.WebSocketHandler.create#default.onClose(arg0%8, arg1%9)
         call @skate.http.WebSocketHandler.create(arg0%8, arg1%9, arg2%10)
     }, record {  }), type {}), coerce("GET" to Method), "/late", closure index.pages#1 [], type {}), coerce("GET" to Method), "/protocols", closure index.pages#2 [], type {}), coerce("GET" to Method), "/who", call index.upgraded({
-        let arg0%11: ((context: Context, socket: WebSocket, state: {}) => Result<{}, Error>) | null = call @skate.http.WebSocketHandler.create#default.onOpen()
-        let arg1%12: ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null = coerce(index.whoAsks to ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null)
-        let arg2%13: ((context: Context, socket: WebSocket, state: {}, closed: Closed) => Result<void, Error>) | null = coerce(index.whoCloses to ((context: Context, socket: WebSocket, state: {}, closed: Closed) => Result<void, Error>) | null)
-        call @skate.http.WebSocketHandler.create(arg0%11, arg1%12, arg2%13)
+        let arg1%11: ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null = coerce(index.whoAsks to ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null)
+        let arg2%12: ((context: Context, socket: WebSocket, state: {}, closed: Closed) => Result<void, Error>) | null = coerce(index.whoCloses to ((context: Context, socket: WebSocket, state: {}, closed: Closed) => Result<void, Error>) | null)
+        let arg0%13: ((context: Context, socket: WebSocket, state: {}) => Result<{}, Error>) | null = call @skate.http.WebSocketHandler.create#default.onOpen()
+        call @skate.http.WebSocketHandler.create(arg0%13, arg1%11, arg2%12)
     }, record {  }), type {}), coerce("GET" to Method), "/json", call index.upgraded({
-        let arg0%14: ((context: Context, socket: WebSocket, state: {}) => Result<{}, Error>) | null = call @skate.http.WebSocketHandler.create#default.onOpen()
-        let arg1%15: ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null = coerce(index.echoJson to ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null)
-        let arg2%16: ((context: Context, socket: WebSocket, state: {}, closed: Closed) => Result<void, Error>) | null = call @skate.http.WebSocketHandler.create#default.onClose(arg0%14, arg1%15)
-        call @skate.http.WebSocketHandler.create(arg0%14, arg1%15, arg2%16)
+        let arg1%14: ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null = coerce(index.echoJson to ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null)
+        let arg0%15: ((context: Context, socket: WebSocket, state: {}) => Result<{}, Error>) | null = call @skate.http.WebSocketHandler.create#default.onOpen()
+        let arg2%16: ((context: Context, socket: WebSocket, state: {}, closed: Closed) => Result<void, Error>) | null = call @skate.http.WebSocketHandler.create#default.onClose(arg0%15, arg1%14)
+        call @skate.http.WebSocketHandler.create(arg0%15, arg1%14, arg2%16)
     }, record {  }), type {}), coerce("GET" to Method), "/wrapped", call index.upgraded(call index.greeted(g14), Count { 0: integer }), type {})
 }
 

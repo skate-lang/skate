@@ -73,24 +73,24 @@ fn index.guarded (src/index.sk8) params=1 captures=0 frame=5
     5  Move r1, r0                          ; 37:12
     6  Return r1
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=30
-    ; r0=refused r1=tested r2=error
+fn index.main (src/index.sk8) params=0 captures=0 frame=34
+    ; r0=refused r1=tested r2=error r3=written r4=written r5=written r6=written
     0  LoadConst r0, "none"                 ; 41:23
-    1  LoadConst r4, "  "                   ; 42:15
-    2  Call r4, index.check                 ; 42:9
-    3  Move r1, r4
-    4  IsFailure r5, r1
-    5  LoadBool r3, false
-    6  JumpIfFalse r5, -> 9
-    7  UnwrapFailure r6, r1
-    8  IsTag r3, r6, SimpleError
-    9  JumpIfFalse r3, -> 12
+    1  LoadConst r8, "  "                   ; 42:15
+    2  Call r8, index.check                 ; 42:9
+    3  Move r1, r8
+    4  IsFailure r9, r1
+    5  LoadBool r7, false
+    6  JumpIfFalse r9, -> 9
+    7  UnwrapFailure r10, r1
+    8  IsTag r7, r10, SimpleError
+    9  JumpIfFalse r7, -> 12
    10  UnwrapFailure r2, r1
-   11  LoadBool r3, true
-   12  JumpIfFalse r3, -> 16
-   13  Move r7, r2                          ; 43:19
-   14  Call r7, @skate.errors.SimpleError.message
-   15  Move r0, r7
+   11  LoadBool r7, true
+   12  JumpIfFalse r7, -> 16
+   13  Move r11, r2                         ; 43:19
+   14  Call r11, @skate.errors.SimpleError.message
+   15  Move r0, r11
    16  LoadInt r13, -5                      ; 46:27
    17  Call r13, index.clamp                ; 46:20
    18  Move r12, r13
@@ -108,19 +108,23 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=30
    30  Call r21, index.clamp                ; 46:44
    31  Move r20, r21
    32  ToText r19, r20, s64
-   33  ConcatStr r4, r8, r19                ; 46:18
-   34  LoadInt r22, 7                       ; 49:26
-   35  Call r22, index.guarded              ; 49:18
-   36  Move r5, r22
-   37  Move r6, r0                          ; 47:18
-   38  LoadInt r24, 2                       ; 48:24
-   39  LoadInt r25, 3                       ; 48:27
-   40  LoadInt r26, 4                       ; 48:30
-   41  LoadInt r27, 6                       ; 48:33
-   42  LoadInt r28, 12                      ; 48:36
-   43  LoadInt r29, 8                       ; 48:40
-   44  MakeArray r23, r24, 6                ; 48:23
-   45  Call r23, index.sumSmall             ; 48:14
-   46  Move r7, r23
-   47  MakeRecord r3, { clamped: string, guarded: integer, refused: string, sum: integer }, r4 ; 45:12
-   48  Return r3
+   33  ConcatStr r3, r8, r19                ; 46:18
+   34  Move r4, r0                          ; 47:18
+   35  LoadInt r23, 2                       ; 48:24
+   36  LoadInt r24, 3                       ; 48:27
+   37  LoadInt r25, 4                       ; 48:30
+   38  LoadInt r26, 6                       ; 48:33
+   39  LoadInt r27, 12                      ; 48:36
+   40  LoadInt r28, 8                       ; 48:40
+   41  MakeArray r22, r23, 6                ; 48:23
+   42  Call r22, index.sumSmall             ; 48:14
+   43  Move r5, r22
+   44  LoadInt r29, 7                       ; 49:26
+   45  Call r29, index.guarded              ; 49:18
+   46  Move r6, r29
+   47  Move r30, r3                         ; 46:18
+   48  Move r31, r6                         ; 49:18
+   49  Move r32, r4                         ; 47:18
+   50  Move r33, r5                         ; 48:14
+   51  MakeRecord r7, { clamped: string, guarded: integer, refused: string, sum: integer }, r30 ; 45:12
+   52  Return r7

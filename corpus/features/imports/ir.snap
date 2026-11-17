@@ -21,7 +21,13 @@ fn index.typed(user%0: User): string {
 
 fn index.main(): { associated: string, imported: string, renamed: string, shared: integer, typed: string } {
     let ada%0: User = call lib.users.loadUser(1: integer)
-    return record { add(add(call lib.plans.Plan.basic().name#0, "|"), call lib.archive.Plan.basic().name#0), call lib.users.User.label(ada%0), g13, add(g14, g14), call index.typed(User { "Bo", "bo@example.com" }) }
+    return {
+        let written%1: string = call lib.users.User.label(ada%0)
+        let written%2: string = call index.typed(User { "Bo", "bo@example.com" })
+        let written%3: integer = add(g14, g14)
+        let written%4: string = add(add(call lib.plans.Plan.basic().name#0, "|"), call lib.archive.Plan.basic().name#0)
+        record { written%4, written%1, g13, written%3, written%2 }
+    }
 }
 
 fn lib.archive.Plan.basic(): Plan {

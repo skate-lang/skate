@@ -18,14 +18,35 @@ fn index.described(message%0: Message): string {
 }
 
 fn index.main(): { added: string, body: string, chained: string, folded: string, keys: string, missing: string, notText: string, removed: string, replaced: string, shown: string, stripped: string, url: string } {
-    let request%0: Request = Request { call index.headers(), bytes_from_text("hi"), coerce("GET" to Method), call index.address(), record {  } }
-    let twice%1: Request = call @skate.http.$M extends Message.addHeader(call @skate.http.$M extends Message.addHeader(request%0, "set-cookie", "a"), "set-cookie", "b")
-    let plain%2: Request = call @skate.http.$M extends Message.setHeader(request%0, "content-type", "text/plain")
-    let chained%3: Response = call @skate.http.$M extends Message.removeHeader(call @skate.http.$M extends Message.addHeader(call @skate.http.$M extends Message.setHeader(Response { call @skate.http.Headers.from(map_from_record(record {  })), bytes_from_text(""), 201: integer }, "content-type", "text/plain"), "set-cookie", "a"), "content-type")
-    return record { call @skate.array.string[].join(call @skate.http.Headers.all(twice%1.headers#0, "set-cookie"), "/"), call index.described(coerce(request%0 to Message)), add(add(to_text(chained%3.status#2), "/"), call @skate.array.string[].join(call @skate.http.Headers.keys(chained%3.headers#0), ",")), or_else(call @skate.http.Headers.get(request%0.headers#0, "CONTENT-TYPE"), "none"), call @skate.array.string[].join(call @skate.http.Headers.keys(twice%1.headers#0), ","), add(add(add(add(or_else(call @skate.http.Headers.get(request%0.headers#0, "accept"), "none"), "/"), to_text(call @skate.http.Headers.has(request%0.headers#0, "accept"))), "/"), to_text(call @skate.array.$Item[].length(call @skate.http.Headers.all(request%0.headers#0, "accept")))), call index.described(coerce(Response { call @skate.http.Headers.from(map_from_record(record {  })), {
-        let result%4: Result<bytes, InvalidHex> = call @skate.bytes.bytes.fromHex("ff")
-        if(is_failure(result%4), panic("one hex pair", cause: result%4), unwrap_ok(result%4))
-    }, 200: integer } to Message)), to_text(call @skate.http.Headers.has(call @skate.http.$M extends Message.removeHeader(request%0, "x-trace").headers#0, "x-trace")), or_else(call @skate.http.Headers.get(plain%2.headers#0, "content-type"), "none"), call @skate.http.@toString(request%0.url#3), or_else(call @skate.http.Query.get(call @skate.http.Query.from(map_from_record(record { "new" })), "filter"), "none"), add(add(add(add(request%0.url#3.path#3, "|"), request%0.url#3.rawPath#4), "|"), or_else(call @skate.http.Query.get(request%0.url#3.query#5, "tag"), "none")) }
+    let request%5: Request = {
+        let written%0: Method = coerce("GET" to Method)
+        let written%1: Url = call index.address()
+        let written%2: Headers = call index.headers()
+        let written%3: bytes = bytes_from_text("hi")
+        let written%4: {} = record {  }
+        Request { written%2, written%3, written%0, written%1, written%4 }
+    }
+    let twice%6: Request = call @skate.http.$M extends Message.addHeader(call @skate.http.$M extends Message.addHeader(request%5, "set-cookie", "a"), "set-cookie", "b")
+    let plain%7: Request = call @skate.http.$M extends Message.setHeader(request%5, "content-type", "text/plain")
+    let chained%8: Response = call @skate.http.$M extends Message.removeHeader(call @skate.http.$M extends Message.addHeader(call @skate.http.$M extends Message.setHeader(Response { call @skate.http.Headers.from(map_from_record(record {  })), bytes_from_text(""), 201: integer }, "content-type", "text/plain"), "set-cookie", "a"), "content-type")
+    return {
+        let written%10: string = or_else(call @skate.http.Headers.get(request%5.headers#0, "CONTENT-TYPE"), "none")
+        let written%11: string = add(add(add(add(or_else(call @skate.http.Headers.get(request%5.headers#0, "accept"), "none"), "/"), to_text(call @skate.http.Headers.has(request%5.headers#0, "accept"))), "/"), to_text(call @skate.array.$Item[].length(call @skate.http.Headers.all(request%5.headers#0, "accept"))))
+        let written%12: string = call @skate.array.string[].join(call @skate.http.Headers.all(twice%6.headers#0, "set-cookie"), "/")
+        let written%13: string = call @skate.array.string[].join(call @skate.http.Headers.keys(twice%6.headers#0), ",")
+        let written%14: string = add(add(to_text(chained%8.status#2), "/"), call @skate.array.string[].join(call @skate.http.Headers.keys(chained%8.headers#0), ","))
+        let written%15: string = or_else(call @skate.http.Headers.get(plain%7.headers#0, "content-type"), "none")
+        let written%16: string = to_text(call @skate.http.Headers.has(call @skate.http.$M extends Message.removeHeader(request%5, "x-trace").headers#0, "x-trace"))
+        let written%17: string = add(add(add(add(request%5.url#3.path#3, "|"), request%5.url#3.rawPath#4), "|"), or_else(call @skate.http.Query.get(request%5.url#3.query#5, "tag"), "none"))
+        let written%18: string = or_else(call @skate.http.Query.get(call @skate.http.Query.from(map_from_record(record { "new" })), "filter"), "none")
+        let written%19: string = call @skate.http.@toString(request%5.url#3)
+        let written%20: string = call index.described(coerce(request%5 to Message))
+        let written%21: string = call index.described(coerce(Response { call @skate.http.Headers.from(map_from_record(record {  })), {
+            let result%9: Result<bytes, InvalidHex> = call @skate.bytes.bytes.fromHex("ff")
+            if(is_failure(result%9), panic("one hex pair", cause: result%9), unwrap_ok(result%9))
+        }, 200: integer } to Message))
+        record { written%12, written%20, written%14, written%10, written%13, written%11, written%21, written%16, written%15, written%19, written%18, written%17 }
+    }
 }
 
 fn index.described#1(error%0: InvalidUtf8): string {

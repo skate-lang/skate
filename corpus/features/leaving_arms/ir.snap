@@ -74,10 +74,16 @@ fn index.doubled(x%0: A | B | null): Result<integer, Error> {
 fn index.main(): { found: string, kinds: string, logged: string, missing: string } {
     let found%0: string = call index.greet(coerce(User { "Ada" } to User | null))
     let missing%1: string = call index.greet(coerce(null to User | null))
-    return record { found%0, add(add(add(add(to_text(call index.total([coerce(A { 1: integer } to A | B | null), coerce(B { 2: integer } to A | B | null), coerce(A { 3: integer } to A | B | null), coerce(null to A | B | null), coerce(A { 50: integer } to A | B | null)]: (A | B | null)[])), "/"), to_text(call index.required(coerce(A { 7: integer } to A | null)))), "/"), to_text({
-        let result%2: Result<integer, Error> = call index.doubled(coerce(B { 4: integer } to A | B | null))
-        if(is_failure(result%2), panic("x", cause: result%2), unwrap_ok(result%2))
-    })), call @skate.array.string[].join(call @skate.array.$Item[].map(call @skate.test.logged(), coerce(closure index.main#1 [] to (item: LogEntry) => string)), ","), missing%1 }
+    return {
+        let written%3: string = found%0
+        let written%4: string = missing%1
+        let written%5: string = call @skate.array.string[].join(call @skate.array.$Item[].map(call @skate.test.logged(), coerce(closure index.main#1 [] to (item: LogEntry) => string)), ",")
+        let written%6: string = add(add(add(add(to_text(call index.total([coerce(A { 1: integer } to A | B | null), coerce(B { 2: integer } to A | B | null), coerce(A { 3: integer } to A | B | null), coerce(null to A | B | null), coerce(A { 50: integer } to A | B | null)]: (A | B | null)[])), "/"), to_text(call index.required(coerce(A { 7: integer } to A | null)))), "/"), to_text({
+            let result%2: Result<integer, Error> = call index.doubled(coerce(B { 4: integer } to A | B | null))
+            if(is_failure(result%2), panic("x", cause: result%2), unwrap_ok(result%2))
+        }))
+        record { written%3, written%6, written%5, written%4 }
+    }
 }
 
 fn index.main#1(entry%0: LogEntry): string {

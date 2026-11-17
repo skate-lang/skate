@@ -3,7 +3,14 @@ source: crates/skate-conformance/tests/features.rs
 description: "`message.bodyFormat`, which reader a body is for"
 ---
 fn index.sent(headers%0: Headers): Request {
-    return Request { headers%0, bytes_from_text(""), coerce("POST" to Method), Url { "http", "example.test", 80: integer, "/entries", "/entries", call @skate.http.Query.from(map_from_record(record {  })), "" }, record {  } }
+    return {
+        let written%1: Method = coerce("POST" to Method)
+        let written%2: Url = Url { "http", "example.test", 80: integer, "/entries", "/entries", call @skate.http.Query.from(map_from_record(record {  })), "" }
+        let written%3: Headers = headers%0
+        let written%4: bytes = bytes_from_text("")
+        let written%5: {} = record {  }
+        Request { written%3, written%4, written%1, written%2, written%5 }
+    }
 }
 
 fn index.format(headers%0: Headers): string {
@@ -16,5 +23,16 @@ fn index.of(contentType%0: string): string {
 }
 
 fn index.main(): { absent: string, form: string, formUpper: string, json: string, jsonSuffix: string, jsonUpper: string, jsonish: string, multipart: string, other: string } {
-    return record { call index.format(call @skate.http.Headers.from(map_from_record(record {  }))), call index.of("application/x-www-form-urlencoded; charset=utf-8"), call index.of("Application/X-WWW-Form-Urlencoded"), call index.of("application/json"), call index.of("application/vnd.api+json"), call index.of("APPLICATION/JSON"), call index.of("application/jsonish"), call index.of("multipart/form-data; boundary=abc"), call index.of("text/plain") }
+    return {
+        let written%0: string = call index.of("application/json")
+        let written%1: string = call index.of("application/vnd.api+json")
+        let written%2: string = call index.of("APPLICATION/JSON")
+        let written%3: string = call index.of("application/jsonish")
+        let written%4: string = call index.of("application/x-www-form-urlencoded; charset=utf-8")
+        let written%5: string = call index.of("Application/X-WWW-Form-Urlencoded")
+        let written%6: string = call index.of("multipart/form-data; boundary=abc")
+        let written%7: string = call index.of("text/plain")
+        let written%8: string = call index.format(call @skate.http.Headers.from(map_from_record(record {  })))
+        record { written%8, written%4, written%5, written%0, written%1, written%2, written%3, written%6, written%7 }
+    }
 }

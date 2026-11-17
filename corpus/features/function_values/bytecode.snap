@@ -80,50 +80,57 @@ fn index.refuse (src/index.sk8) params=1 captures=0 frame=3
     4  LoadConst r2, "a count is never negative" ; 39:11
     5  Panic r2                             ; 39:5
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=23
-    ; r0=plusTwo r1=checked r2=handlers
-    0  LoadInt r3, 2                        ; 51:30
-    1  Call r3, index.adder                 ; 51:24
-    2  Move r0, r3
-    3  LoadInt r4, 1                        ; 53:12
-    4  Call r4, index.refuse                ; 53:5
-    5  Move r3, r4
+fn index.main (src/index.sk8) params=0 captures=0 frame=30
+    ; r0=plusTwo r1=checked r2=handlers r3=written r4=written r5=written r6=written r7=written r8=written r9=written
+    0  LoadInt r10, 2                       ; 51:30
+    1  Call r10, index.adder                ; 51:24
+    2  Move r0, r10
+    3  LoadInt r11, 1                       ; 53:12
+    4  Call r11, index.refuse               ; 53:5
+    5  Move r10, r11
     6  LoadConst r1, "ok"                   ; 54:24
-    7  LoadConst r5, "shout"                ; 56:26
-    8  MakeClosure r7, index.main#1         ; 56:40
-    9  Move r6, r7
-   10  MakeRecord r3, Handler, r5           ; 56:17
-   11  LoadConst r8, "trim"                 ; 57:26
-   12  MakeClosure r10, index.main#2        ; 57:39
-   13  Move r9, r10
-   14  MakeRecord r4, Handler, r8           ; 57:17
-   15  MakeArray r2, r3, 2                  ; 55:25
-   16  Call r11, index.captured             ; 63:19
-   17  Move r4, r11
-   18  Move r5, r1                          ; 64:18
-   19  Move r12, r2                         ; 62:26
-   20  LoadConst r13, " hi "                ; 62:36
-   21  Call r12, index.runAll               ; 62:19
-   22  Move r6, r12
-   23  MakeClosure r15, index.main#4        ; 65:24
-   24  Move r14, r15
-   25  Call r14, index.listed               ; 65:17
-   26  Move r7, r14
-   27  Move r16, r0                         ; 61:15
-   28  LoadInt r17, 5                       ; 61:23
-   29  CallClosure r16, r17, 1              ; 61:15
-   30  Move r8, r17
-   31  MakeClosure r19, index.main#5        ; 66:22
-   32  Move r18, r19
-   33  Call r18, index.maybe                ; 66:16
-   34  Move r9, r18
-   35  LoadInt r20, 1                       ; 60:27
-   36  MakeClosure r22, index.main#3        ; 60:30
+    7  LoadConst r12, "shout"               ; 56:26
+    8  MakeClosure r14, index.main#1        ; 56:40
+    9  Move r13, r14
+   10  MakeRecord r10, Handler, r12         ; 56:17
+   11  LoadConst r15, "trim"                ; 57:26
+   12  MakeClosure r17, index.main#2        ; 57:39
+   13  Move r16, r17
+   14  MakeRecord r11, Handler, r15         ; 57:17
+   15  MakeArray r2, r10, 2                 ; 55:25
+   16  LoadInt r11, 1                       ; 60:27
+   17  MakeClosure r13, index.main#3        ; 60:30
+   18  Move r12, r13
+   19  Call r11, index.applyTwice           ; 60:16
+   20  Move r3, r11
+   21  Move r14, r0                         ; 61:15
+   22  LoadInt r15, 5                       ; 61:23
+   23  CallClosure r14, r15, 1              ; 61:15
+   24  Move r4, r15
+   25  Move r16, r2                         ; 62:26
+   26  LoadConst r17, " hi "                ; 62:36
+   27  Call r16, index.runAll               ; 62:19
+   28  Move r5, r16
+   29  Call r18, index.captured             ; 63:19
+   30  Move r6, r18
+   31  Move r7, r1                          ; 64:18
+   32  MakeClosure r20, index.main#4        ; 65:24
+   33  Move r19, r20
+   34  Call r19, index.listed               ; 65:17
+   35  Move r8, r19
+   36  MakeClosure r22, index.main#5        ; 66:22
    37  Move r21, r22
-   38  Call r20, index.applyTwice           ; 60:16
-   39  Move r10, r20
-   40  MakeRecord r3, { captured: string, checked: string, handlers: string, listed: string, made: integer, maybe: string, twice: integer }, r4 ; 59:12
-   41  Return r3
+   38  Call r21, index.maybe                ; 66:16
+   39  Move r9, r21
+   40  Move r23, r6                         ; 63:19
+   41  Move r24, r7                         ; 64:18
+   42  Move r25, r5                         ; 62:19
+   43  Move r26, r8                         ; 65:17
+   44  Move r27, r4                         ; 61:15
+   45  Move r28, r9                         ; 66:16
+   46  Move r29, r3                         ; 60:16
+   47  MakeRecord r10, { captured: string, checked: string, handlers: string, listed: string, made: integer, maybe: string, twice: integer }, r23 ; 59:12
+   48  Return r10
 
 fn index.runAll#1 (src/index.sk8) params=1 captures=1 frame=5
     ; r0=handler r1=input

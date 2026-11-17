@@ -29,21 +29,21 @@ fn index.tagged (src/index.sk8) params=1 captures=0 frame=3
     1  GetField r1, r2, .tag, #0
     2  Return r1
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=22
-    ; r0=page
-    0  LoadInt r3, 1                        ; 18:51
-    1  LoadInt r4, 2                        ; 18:54
-    2  MakeArray r1, r3, 2                  ; 18:50
-    3  MakeRecord r2, {}, r5                ; 18:64
-    4  MakeRecord r0, Page, r1              ; 18:41
-    5  LoadConst r7, "a"                    ; 21:32
-    6  LoadConst r8, "b"                    ; 21:44
-    7  MakeRecord r6, Pair, r7              ; 21:25
-    8  Call r6, index.both                  ; 21:15
-    9  Move r2, r6
-   10  Move r9, r0                          ; 20:24
-   11  Call r9, index.count                 ; 20:18
-   12  Move r3, r9
+fn index.main (src/index.sk8) params=0 captures=0 frame=26
+    ; r0=page r1=written r2=written r3=written r4=written
+    0  LoadInt r7, 1                        ; 18:51
+    1  LoadInt r8, 2                        ; 18:54
+    2  MakeArray r5, r7, 2                  ; 18:50
+    3  MakeRecord r6, {}, r9                ; 18:64
+    4  MakeRecord r0, Page, r5              ; 18:41
+    5  Move r6, r0                          ; 20:24
+    6  Call r6, index.count                 ; 20:18
+    7  Move r1, r6
+    8  LoadConst r8, "a"                    ; 21:32
+    9  LoadConst r9, "b"                    ; 21:44
+   10  MakeRecord r7, Pair, r8              ; 21:25
+   11  Call r7, index.both                  ; 21:15
+   12  Move r2, r7
    13  LoadInt r13, 4                       ; 22:39
    14  LoadInt r14, 5                       ; 22:42
    15  LoadInt r15, 6                       ; 22:45
@@ -51,12 +51,16 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=22
    17  MakeRecord r12, {}, r16              ; 22:55
    18  MakeRecord r10, Page, r11            ; 22:29
    19  Call r10, index.full                 ; 22:19
-   20  Move r4, r10
+   20  Move r3, r10
    21  MakeArray r18, r20, 0                ; 23:36
    22  LoadConst r21, "none"                ; 23:53
    23  MakeRecord r19, { tag: string }, r21 ; 23:46
    24  MakeRecord r17, Page, r18            ; 23:27
    25  Call r17, index.tagged               ; 23:15
-   26  Move r5, r17
-   27  MakeRecord r1, { both: string, counted: integer, explicit: integer, meta: string }, r2 ; 19:12
-   28  Return r1
+   26  Move r4, r17
+   27  Move r22, r2                         ; 21:15
+   28  Move r23, r1                         ; 20:18
+   29  Move r24, r3                         ; 22:19
+   30  Move r25, r4                         ; 23:15
+   31  MakeRecord r5, { both: string, counted: integer, explicit: integer, meta: string }, r22 ; 19:12
+   32  Return r5

@@ -238,35 +238,40 @@ fn index.read (src/index.sk8) params=3 captures=0 frame=59
   199  MakeOk r20, r21                      ; 54:12
   200  Return r20
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=21
-    0  LoadGlobal r6, g13 nowhere           ; 66:23
-    1  LoadConst r7, "about"                ; 66:32
-    2  LoadConst r8, "ann"                  ; 66:41
-    3  Call r6, index.read                  ; 66:18
-    4  Move r5, r6
-    5  Call r5, index.said                  ; 66:13
-    6  Move r1, r5
-    7  LoadGlobal r10, g13 nowhere          ; 65:31
-    8  Call r10, index.connected            ; 65:21
-    9  Move r9, r10
-   10  Call r9, index.said                  ; 65:16
-   11  Move r2, r9
+fn index.main (src/index.sk8) params=0 captures=0 frame=25
+    ; r0=written r1=written r2=written r3=written
+    0  LoadGlobal r6, g13 nowhere           ; 65:31
+    1  Call r6, index.connected             ; 65:21
+    2  Move r5, r6
+    3  Call r5, index.said                  ; 65:16
+    4  Move r0, r5
+    5  LoadGlobal r8, g13 nowhere           ; 66:23
+    6  LoadConst r9, "about"                ; 66:32
+    7  LoadConst r10, "ann"                 ; 66:41
+    8  Call r8, index.read                  ; 66:18
+    9  Move r7, r8
+   10  Call r7, index.said                  ; 66:13
+   11  Move r1, r7
    12  LoadConst r13, "WRONGTYPE"           ; 72:23
    13  LoadConst r14, "Operation against a key holding the wrong kind of value" ; 73:25
    14  LoadConst r15, "LPUSH ? ?"           ; 74:26
    15  MakeRecord r12, CommandError, r13    ; 71:26
    16  MakeFailure r11, r12, site 70:9      ; 70:9
    17  Call r11, index.said                 ; 69:14
-   18  Move r3, r11
+   18  Move r2, r11
    19  LoadNull r18                         ; 81:23
    20  LoadConst r19, "there was no reply within the `timeout` of 5s, so the command may have run" ; 82:25
    21  LoadConst r20, "BLPOP jobs ? 0"      ; 83:26
    22  MakeRecord r17, CommandError, r18    ; 80:26
    23  MakeFailure r16, r17, site 79:9      ; 79:9
    24  Call r16, index.said                 ; 78:17
-   25  Move r4, r16
-   26  MakeRecord r0, { called: string, connected: string, refused: string, unanswered: string }, r1 ; 64:7
-   27  Return r0
+   25  Move r3, r16
+   26  Move r21, r1                         ; 66:13
+   27  Move r22, r0                         ; 65:16
+   28  Move r23, r2                         ; 69:14
+   29  Move r24, r3                         ; 78:17
+   30  MakeRecord r4, { called: string, connected: string, refused: string, unanswered: string }, r21 ; 64:7
+   31  Return r4
 
 fn index.nowhere (src/index.sk8) params=0 captures=0 frame=24
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=arg4 r5=result

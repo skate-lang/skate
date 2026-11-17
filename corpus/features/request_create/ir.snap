@@ -21,5 +21,12 @@ fn index.main(): { host: string, merged: string, path: string, tags: string[], u
         let arg5%12: {} = call @skate.http.Request.create#default.params(arg0%7, arg1%8, arg2%9, arg3%10, arg4%11)
         call @skate.http.Request.create(arg0%7, arg1%8, arg2%9, arg3%10, arg4%11, arg5%12, type {})
     }
-    return record { request%6.url#3.host#1, twice%13.url#3.rawQuery#6, request%6.url#3.path#3, call @skate.http.Query.all(twice%13.url#3.query#5, "tag"), call @skate.http.@toString(twice%13.url#3) }
+    return {
+        let written%14: string = twice%13.url#3.rawQuery#6
+        let written%15: string[] = call @skate.http.Query.all(twice%13.url#3.query#5, "tag")
+        let written%16: string = request%6.url#3.path#3
+        let written%17: string = request%6.url#3.host#1
+        let written%18: string = call @skate.http.@toString(twice%13.url#3)
+        record { written%17, written%14, written%16, written%15, written%18 }
+    }
 }

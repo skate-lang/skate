@@ -91,53 +91,61 @@ fn index.maybe (src/index.sk8) params=1 captures=0 frame=6
    10  LoadConst r2, "none"                 ; 33:71
    11  Return r2
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=35
-    ; r0=lamp r1=away
-    0  LoadConst r2, "Lamp"                 ; 45:38
-    1  LoadConst r3, "L-1"                  ; 45:51
-    2  MakeRecord r0, Product, r2           ; 45:29
-    3  LoadConst r2, "users"                ; 46:44
-    4  MakeRecord r1, Unavailable, r2       ; 46:33
-    5  Copy r11, r0                         ; 49:16
-    6  Call r11, index.Product.summary
-    7  Move r3, r11
-    8  LoadInt r13, 7                       ; 51:39
-    9  MakeRecord r12, NotFound, r13        ; 51:33
-   10  Call r12, index.bounded              ; 51:16
-   11  Move r4, r12
-   12  LoadConst r15, "Lamp"                ; 56:44
-   13  LoadConst r16, "L-1"                 ; 56:57
-   14  MakeRecord r14, Product, r15         ; 56:35
-   15  Eq r5, r0, r14                       ; 56:19
-   16  Copy r17, r0                         ; 48:17
-   17  Call r17, index.Product.label
-   18  Move r6, r17
-   19  Move r18, r0                         ; 57:30
-   20  LoadConst r19, type Product          ; 57:18
-   21  Call r18, @skate.json.Json.encode
-   22  Move r7, r18
-   23  LoadNull r22                         ; 53:24
-   24  Call r22, index.maybe                ; 53:18
-   25  Move r21, r22
-   26  LoadConst r23, "/"                   ; 53:16
-   27  ConcatStr r20, r21, r23
-   28  Copy r25, r1                         ; 53:38
-   29  Call r25, index.maybe                ; 53:32
-   30  Move r24, r25
-   31  ConcatStr r8, r20, r24               ; 53:16
-   32  LoadInt r29, 7                       ; 50:43
-   33  MakeRecord r28, NotFound, r29        ; 50:37
-   34  Call r28, index.through              ; 50:20
-   35  Move r27, r28
-   36  LoadConst r30, "/"                   ; 50:18
-   37  ConcatStr r26, r27, r30
-   38  Move r32, r1                         ; 50:59
-   39  Call r32, index.through              ; 50:51
-   40  Move r31, r32
-   41  ConcatStr r9, r26, r31               ; 50:18
-   42  LoadInt r34, 3                       ; 52:38
-   43  MakeRecord r33, NotFound, r34        ; 52:32
-   44  Call r33, index.either               ; 52:16
-   45  Move r10, r33
-   46  MakeRecord r2, { block: string, bound: string, compared: boolean, direct: string, encoded: string, maybe: string, through: string, union: string }, r3 ; 47:12
-   47  Return r2
+fn index.main (src/index.sk8) params=0 captures=0 frame=43
+    ; r0=lamp r1=away r2=written r3=written r4=written r5=written r6=written r7=written r8=written r9=written
+    0  LoadConst r10, "Lamp"                ; 45:38
+    1  LoadConst r11, "L-1"                 ; 45:51
+    2  MakeRecord r0, Product, r10          ; 45:29
+    3  LoadConst r10, "users"               ; 46:44
+    4  MakeRecord r1, Unavailable, r10      ; 46:33
+    5  Copy r11, r0                         ; 48:17
+    6  Call r11, index.Product.label
+    7  Move r2, r11
+    8  Copy r12, r0                         ; 49:16
+    9  Call r12, index.Product.summary
+   10  Move r3, r12
+   11  LoadInt r16, 7                       ; 50:43
+   12  MakeRecord r15, NotFound, r16        ; 50:37
+   13  Call r15, index.through              ; 50:20
+   14  Move r14, r15
+   15  LoadConst r17, "/"                   ; 50:18
+   16  ConcatStr r13, r14, r17
+   17  Copy r19, r1                         ; 50:59
+   18  Call r19, index.through              ; 50:51
+   19  Move r18, r19
+   20  ConcatStr r4, r13, r18               ; 50:18
+   21  LoadInt r21, 7                       ; 51:39
+   22  MakeRecord r20, NotFound, r21        ; 51:33
+   23  Call r20, index.bounded              ; 51:16
+   24  Move r5, r20
+   25  LoadInt r23, 3                       ; 52:38
+   26  MakeRecord r22, NotFound, r23        ; 52:32
+   27  Call r22, index.either               ; 52:16
+   28  Move r6, r22
+   29  LoadNull r26                         ; 53:24
+   30  Call r26, index.maybe                ; 53:18
+   31  Move r25, r26
+   32  LoadConst r27, "/"                   ; 53:16
+   33  ConcatStr r24, r25, r27
+   34  Move r29, r1                         ; 53:38
+   35  Call r29, index.maybe                ; 53:32
+   36  Move r28, r29
+   37  ConcatStr r7, r24, r28               ; 53:16
+   38  LoadConst r31, "Lamp"                ; 56:44
+   39  LoadConst r32, "L-1"                 ; 56:57
+   40  MakeRecord r30, Product, r31         ; 56:35
+   41  Eq r8, r0, r30                       ; 56:19
+   42  Move r33, r0                         ; 57:30
+   43  LoadConst r34, type Product          ; 57:18
+   44  Call r33, @skate.json.Json.encode
+   45  Move r9, r33
+   46  Move r35, r3                         ; 49:16
+   47  Move r36, r5                         ; 51:16
+   48  Move r37, r8                         ; 56:19
+   49  Move r38, r2                         ; 48:17
+   50  Move r39, r9                         ; 57:18
+   51  Move r40, r7                         ; 53:16
+   52  Move r41, r4                         ; 50:18
+   53  Move r42, r6                         ; 52:16
+   54  MakeRecord r10, { block: string, bound: string, compared: boolean, direct: string, encoded: string, maybe: string, through: string, union: string }, r35 ; 47:12
+   55  Return r10

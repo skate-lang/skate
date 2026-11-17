@@ -142,28 +142,34 @@ fn index.widths (src/index.sk8) params=2 captures=0 frame=29
    26  ConcatStr r2, r3, r27                ; 33:47
    27  Return r2
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=18
-    0  LoadConst r6, 10.50d                 ; 44:24
-    1  LoadConst r7, 0.25d                  ; 44:31
-    2  Call r6, index.decimals              ; 44:15
-    3  Move r1, r6
+fn index.main (src/index.sk8) params=0 captures=0 frame=23
+    ; r0=written r1=written r2=written r3=written r4=written
+    0  LoadInt r6, 17                       ; 42:24
+    1  LoadInt r7, 5                        ; 42:28
+    2  Call r6, index.integers              ; 42:15
+    3  Move r0, r6
     4  LoadConst r8, 7.5                    ; 43:20
     5  LoadConst r9, 2.0                    ; 43:25
     6  Call r8, index.floats                ; 43:13
-    7  Move r2, r8
-    8  LoadInt r10, 17                      ; 42:24
-    9  LoadInt r11, 5                       ; 42:28
-   10  Call r10, index.integers             ; 42:15
-   11  Move r3, r10
+    7  Move r1, r8
+    8  LoadConst r10, 10.50d                ; 44:24
+    9  LoadConst r11, 0.25d                 ; 44:31
+   10  Call r10, index.decimals             ; 44:15
+   11  Move r2, r10
    12  LoadConst r12, 10.00d                ; 45:26
    13  LoadConst r13, 4d                    ; 45:33
    14  LoadConst r14, 2.00d                 ; 45:36
    15  LoadConst r15, 3d                    ; 45:42
    16  Call r12, index.quotients            ; 45:16
-   17  Move r4, r12
+   17  Move r3, r12
    18  LoadInt r16, 24                      ; 46:20
    19  LoadInt r17, 8                       ; 46:24
    20  Call r16, index.widths               ; 46:13
-   21  Move r5, r16
-   22  MakeRecord r0, { decimals: string, floats: string, integers: string, quotients: string, widths: string }, r1 ; 41:7
-   23  Return r0
+   21  Move r4, r16
+   22  Move r18, r2                         ; 44:15
+   23  Move r19, r1                         ; 43:13
+   24  Move r20, r0                         ; 42:15
+   25  Move r21, r3                         ; 45:16
+   26  Move r22, r4                         ; 46:13
+   27  MakeRecord r5, { decimals: string, floats: string, integers: string, quotients: string, widths: string }, r18 ; 41:7
+   28  Return r5

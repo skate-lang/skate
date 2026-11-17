@@ -164,16 +164,22 @@ fn index.ordered (src/index.sk8) params=0 captures=0 frame=26
    32  ConcatStr r2, r3, r20                ; 79:12
    33  Return r2
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=11
-    0  Call r6, index.compared              ; 90:15
-    1  Move r1, r6
-    2  Call r7, index.encoded               ; 92:14
-    3  Move r2, r7
-    4  Call r8, index.label                 ; 93:12
-    5  Move r3, r8
-    6  Call r9, index.ordered               ; 91:14
-    7  Move r4, r9
-    8  Call r10, index.roundTrip            ; 89:16
-    9  Move r5, r10
-   10  MakeRecord r0, { compared: string, encoded: string, label: string, ordered: string, roundTrip: string }, r1 ; 88:7
-   11  Return r0
+fn index.main (src/index.sk8) params=0 captures=0 frame=16
+    ; r0=written r1=written r2=written r3=written r4=written
+    0  Call r6, index.roundTrip             ; 89:16
+    1  Move r0, r6
+    2  Call r7, index.compared              ; 90:15
+    3  Move r1, r7
+    4  Call r8, index.ordered               ; 91:14
+    5  Move r2, r8
+    6  Call r9, index.encoded               ; 92:14
+    7  Move r3, r9
+    8  Call r10, index.label                ; 93:12
+    9  Move r4, r10
+   10  Move r11, r1                         ; 90:15
+   11  Move r12, r3                         ; 92:14
+   12  Move r13, r4                         ; 93:12
+   13  Move r14, r2                         ; 91:14
+   14  Move r15, r0                         ; 89:16
+   15  MakeRecord r5, { compared: string, encoded: string, label: string, ordered: string, roundTrip: string }, r11 ; 88:7
+   16  Return r5

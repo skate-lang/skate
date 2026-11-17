@@ -32,22 +32,34 @@ fn index.byteAt(data%0: bytes, index%1: integer): string {
 fn index.main(): { agrees: string, first: string, found: string, joined: string, length: string, missing: string, past: string, same: string, sliced: string, text: string } {
     let written%0: string = "hi café"
     let data%1: bytes = bytes_from_text(written%0)
-    return record { to_text(equal(call @skate.bytes.bytes.length(data%1), call @skate.string.string.byteLength(written%0))), call index.byteAt(data%1, 0: integer), call index.byteAt(data%1, 1: integer), {
-        let result%8: Result<string, InvalidUtf8> = call index.readable(add(data%1, bytes_from_text("!")))
-        if(is_failure(result%8), panic("still UTF-8", cause: result%8), unwrap_ok(result%8))
-    }, to_text(call index.counted(written%0)), call index.byteAt(data%1, 99: integer), to_text(equal({
-        let entry%3: Result<u8, IndexOutOfRange> = get(data%1, 99: integer)
-        if(is_failure(entry%3), coerce(null to u8 | null), coerce(unwrap_ok(entry%3) to u8 | null))
-    }, null)), to_text(equal(data%1, bytes_from_text(written%0))), {
-        let result%7: Result<string, InvalidUtf8> = call index.readable({
-            let arg0%4: bytes = data%1
-            let arg1%5: integer = 3: integer
-            let arg2%6: integer = call @skate.bytes.slice#default.end(arg0%4, arg1%5)
-            call @skate.bytes.bytes.slice(arg0%4, arg1%5, arg2%6)
-        })
-        if(is_failure(result%7), panic("a whole character", cause: result%7), unwrap_ok(result%7))
-    }, {
-        let result%2: Result<string, InvalidUtf8> = call index.readable(data%1)
-        if(is_failure(result%2), panic("text that came from a string is UTF-8", cause: result%2), unwrap_ok(result%2))
-    } }
+    return {
+        let written%9: string = to_text(call index.counted(written%0))
+        let written%10: string = {
+            let result%2: Result<string, InvalidUtf8> = call index.readable(data%1)
+            if(is_failure(result%2), panic("text that came from a string is UTF-8", cause: result%2), unwrap_ok(result%2))
+        }
+        let written%11: string = to_text(equal(call @skate.bytes.bytes.length(data%1), call @skate.string.string.byteLength(written%0)))
+        let written%12: string = call index.byteAt(data%1, 0: integer)
+        let written%13: string = call index.byteAt(data%1, 1: integer)
+        let written%14: string = call index.byteAt(data%1, 99: integer)
+        let written%15: string = to_text(equal({
+            let entry%3: Result<u8, IndexOutOfRange> = get(data%1, 99: integer)
+            if(is_failure(entry%3), coerce(null to u8 | null), coerce(unwrap_ok(entry%3) to u8 | null))
+        }, null))
+        let written%16: string = {
+            let result%7: Result<string, InvalidUtf8> = call index.readable({
+                let arg0%4: bytes = data%1
+                let arg1%5: integer = 3: integer
+                let arg2%6: integer = call @skate.bytes.slice#default.end(arg0%4, arg1%5)
+                call @skate.bytes.bytes.slice(arg0%4, arg1%5, arg2%6)
+            })
+            if(is_failure(result%7), panic("a whole character", cause: result%7), unwrap_ok(result%7))
+        }
+        let written%17: string = {
+            let result%8: Result<string, InvalidUtf8> = call index.readable(add(data%1, bytes_from_text("!")))
+            if(is_failure(result%8), panic("still UTF-8", cause: result%8), unwrap_ok(result%8))
+        }
+        let written%18: string = to_text(equal(data%1, bytes_from_text(written%0)))
+        record { written%11, written%12, written%13, written%17, written%9, written%14, written%15, written%18, written%16, written%10 }
+    }
 }

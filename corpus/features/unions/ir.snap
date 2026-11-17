@@ -104,17 +104,29 @@ fn index.main(): { described: string, dispatched: string, generic: string, greet
             }, unreachable))
         }) into matched%3
     }
-    return record { add(add(call index.described(or_else({
-        let entry%10: Result<Payment, IndexOutOfRange> = get(payments%1, 0: integer)
-        if(is_failure(entry%10), coerce(null to Card | Transfer | null), coerce(unwrap_ok(entry%10) to Card | Transfer | null))
-    }, first%0)), "/"), call index.described(or_else({
-        let entry%11: Result<Payment, IndexOutOfRange> = get(payments%1, 1: integer)
-        if(is_failure(entry%11), coerce(null to Card | Transfer | null), coerce(unwrap_ok(entry%11) to Card | Transfer | null))
-    }, first%0))), add(add(call index.maybeDescribed(coerce(first%0 to Card | Transfer | null)), "/"), call index.maybeDescribed(coerce(null to Card | Transfer | null))), to_text(or_else({
-        let value%13: Payment = or_else({
-            let entry%12: Result<Payment, IndexOutOfRange> = get(payments%1, 0: integer)
-            if(is_failure(entry%12), coerce(null to Card | Transfer | null), coerce(unwrap_ok(entry%12) to Card | Transfer | null))
-        }, first%0)
-        if(test(value%13 is Card), call index.Card.firstOf(downcast(value%13 to Card), [7: integer, 8: integer]: integer[]), call index.Transfer.firstOf(downcast(value%13 to Transfer), [7: integer, 8: integer]: integer[]))
-    }, 0: integer)), call index.greeted(coerce(Admin { "Ada", 1: integer } to Admin | Owner)), call @skate.array.string[].join(holders%2, "/"), add(add(call index.named(coerce(Admin { "Ada", 1: integer } to Admin | Owner)), "/"), call index.named(coerce(Owner { "Bo", 2020: integer } to Admin | Owner))), add(add(call index.Card.initial(first%0), "/"), call index.Transfer.initial(Transfer { "Bo", "Deutsche" })), call @skate.array.string[].join(matched%3, "/"), add(add(call index.nickname(User { "Grace", coerce(" Amazing " to string | null) }), "/"), call index.nickname(User { "Ada", coerce(null to string | null) })), add(add(call index.colour(coerce("paid" to Status)), "/"), call index.colour(coerce("pending" to Status))) }
+    return {
+        let written%14: string = add(add(call index.described(or_else({
+            let entry%10: Result<Payment, IndexOutOfRange> = get(payments%1, 0: integer)
+            if(is_failure(entry%10), coerce(null to Card | Transfer | null), coerce(unwrap_ok(entry%10) to Card | Transfer | null))
+        }, first%0)), "/"), call index.described(or_else({
+            let entry%11: Result<Payment, IndexOutOfRange> = get(payments%1, 1: integer)
+            if(is_failure(entry%11), coerce(null to Card | Transfer | null), coerce(unwrap_ok(entry%11) to Card | Transfer | null))
+        }, first%0)))
+        let written%15: string = add(add(call index.maybeDescribed(coerce(first%0 to Card | Transfer | null)), "/"), call index.maybeDescribed(coerce(null to Card | Transfer | null)))
+        let written%16: string = add(add(call index.Card.initial(first%0), "/"), call index.Transfer.initial(Transfer { "Bo", "Deutsche" }))
+        let written%17: string = to_text(or_else({
+            let value%13: Payment = or_else({
+                let entry%12: Result<Payment, IndexOutOfRange> = get(payments%1, 0: integer)
+                if(is_failure(entry%12), coerce(null to Card | Transfer | null), coerce(unwrap_ok(entry%12) to Card | Transfer | null))
+            }, first%0)
+            if(test(value%13 is Card), call index.Card.firstOf(downcast(value%13 to Card), [7: integer, 8: integer]: integer[]), call index.Transfer.firstOf(downcast(value%13 to Transfer), [7: integer, 8: integer]: integer[]))
+        }, 0: integer))
+        let written%18: string = call index.greeted(coerce(Admin { "Ada", 1: integer } to Admin | Owner))
+        let written%19: string = call @skate.array.string[].join(holders%2, "/")
+        let written%20: string = call @skate.array.string[].join(matched%3, "/")
+        let written%21: string = add(add(call index.named(coerce(Admin { "Ada", 1: integer } to Admin | Owner)), "/"), call index.named(coerce(Owner { "Bo", 2020: integer } to Admin | Owner)))
+        let written%22: string = add(add(call index.colour(coerce("paid" to Status)), "/"), call index.colour(coerce("pending" to Status)))
+        let written%23: string = add(add(call index.nickname(User { "Grace", coerce(" Amazing " to string | null) }), "/"), call index.nickname(User { "Ada", coerce(null to string | null) }))
+        record { written%14, written%15, written%17, written%18, written%19, written%21, written%16, written%20, written%23, written%22 }
+    }
 }

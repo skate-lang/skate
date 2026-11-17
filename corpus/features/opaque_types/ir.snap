@@ -60,5 +60,12 @@ fn index.ordered(): string {
 }
 
 fn index.main(): { compared: string, encoded: string, label: string, ordered: string, roundTrip: string } {
-    return record { call index.compared(), call index.encoded(), call index.label(), call index.ordered(), call index.roundTrip() }
+    return {
+        let written%0: string = call index.roundTrip()
+        let written%1: string = call index.compared()
+        let written%2: string = call index.ordered()
+        let written%3: string = call index.encoded()
+        let written%4: string = call index.label()
+        record { written%1, written%3, written%4, written%2, written%0 }
+    }
 }

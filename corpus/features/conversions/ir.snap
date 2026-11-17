@@ -51,8 +51,13 @@ fn index.main(): { narrowing: string, parsed: string, typedLiteral: u8, widened:
     } {
         parsedText%4 = add(parsedText%4, "/not a number")
     }
-    return record { narrowing%0, parsedText%4, 200: u8, add(add(to_text(call index.widened(7: integer)), "/"), to_text({
-        let result%8: Result<float, OutOfRange> = call index.asFloat(3: integer)
-        if(is_failure(result%8), panic("3 is exact as a float", cause: result%8), unwrap_ok(result%8))
-    })) }
+    return {
+        let written%9: string = add(add(to_text(call index.widened(7: integer)), "/"), to_text({
+            let result%8: Result<float, OutOfRange> = call index.asFloat(3: integer)
+            if(is_failure(result%8), panic("3 is exact as a float", cause: result%8), unwrap_ok(result%8))
+        }))
+        let written%10: string = narrowing%0
+        let written%11: string = parsedText%4
+        record { written%10, written%11, 200: u8, written%9 }
+    }
 }

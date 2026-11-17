@@ -432,30 +432,40 @@ fn index.failed (src/index.sk8) params=0 captures=0 frame=17
    48  ConcatStr r3, r4, r16                ; 145:12
    49  Return r3
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=19
-    0  LoadInt r1, 0                        ; 161:10
-    1  Call r1, index.wait                  ; 161:5
-    2  Move r0, r1
-    3  Call r10, index.cancelled            ; 165:20
-    4  Move r1, r10
-    5  Call r11, index.failed               ; 171:17
-    6  Move r2, r11
-    7  Call r12, index.kept                 ; 169:15
-    8  Move r3, r12
+fn index.main (src/index.sk8) params=0 captures=0 frame=28
+    ; r0=written r1=written r2=written r3=written r4=written r5=written r6=written r7=written r8=written
+    0  LoadInt r10, 0                       ; 161:10
+    1  Call r10, index.wait                 ; 161:5
+    2  Move r9, r10
+    3  Call r10, index.tenSeconds           ; 163:21
+    4  Move r0, r10
+    5  Call r11, index.replaced             ; 164:19
+    6  Move r1, r11
+    7  Call r12, index.cancelled            ; 165:20
+    8  Move r2, r12
     9  Call r13, index.ordered              ; 166:18
-   10  Move r4, r13
-   11  Call r14, index.past                 ; 168:15
-   12  Move r5, r14
-   13  Call r15, index.repeating            ; 167:20
-   14  Move r6, r15
-   15  Call r16, index.replaced             ; 164:19
-   16  Move r7, r16
+   10  Move r3, r13
+   11  Call r14, index.repeating            ; 167:20
+   12  Move r4, r14
+   13  Call r15, index.past                 ; 168:15
+   14  Move r5, r15
+   15  Call r16, index.kept                 ; 169:15
+   16  Move r6, r16
    17  Call r17, index.separate             ; 170:19
-   18  Move r8, r17
-   19  Call r18, index.tenSeconds           ; 163:21
-   20  Move r9, r18
-   21  MakeRecord r0, { cancelled: string, failed: string, kept: string, ordered: string, past: string, repeating: string, replaced: string, separate: string, tenSeconds: string }, r1 ; 162:12
-   22  Return r0
+   18  Move r7, r17
+   19  Call r18, index.failed               ; 171:17
+   20  Move r8, r18
+   21  Move r19, r2                         ; 165:20
+   22  Move r20, r8                         ; 171:17
+   23  Move r21, r6                         ; 169:15
+   24  Move r22, r3                         ; 166:18
+   25  Move r23, r5                         ; 168:15
+   26  Move r24, r4                         ; 167:20
+   27  Move r25, r1                         ; 164:19
+   28  Move r26, r7                         ; 170:19
+   29  Move r27, r0                         ; 163:21
+   30  MakeRecord r9, { cancelled: string, failed: string, kept: string, ordered: string, past: string, repeating: string, replaced: string, separate: string, tenSeconds: string }, r19 ; 162:12
+   31  Return r9
 
 fn index.timers (src/index.sk8) params=0 captures=0 frame=2
     0  Call r1, @skate.process.Timers.create ; 14:19

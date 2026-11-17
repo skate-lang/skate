@@ -27,11 +27,11 @@ fn index.posted(contentType%0: string, body%1: string): Request {
     return {
         let arg0%2: Method = coerce("POST" to Method)
         let arg1%3: string = "/entries"
-        let arg2%4: Query = call @skate.http.Request.create#default.query(arg0%2, arg1%3)
-        let arg3%5: Headers = call @skate.http.Headers.from(map_from_record(record { contentType%0 }))
-        let arg4%6: bytes = bytes_from_text(body%1)
-        let arg5%7: {} = call @skate.http.Request.create#default.params(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6)
-        call @skate.http.Request.create(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7, type {})
+        let arg3%4: Headers = call @skate.http.Headers.from(map_from_record(record { contentType%0 }))
+        let arg4%5: bytes = bytes_from_text(body%1)
+        let arg2%6: Query = call @skate.http.Request.create#default.query(arg0%2, arg1%3)
+        let arg5%7: {} = call @skate.http.Request.create#default.params(arg0%2, arg1%3, arg2%6, arg3%4, arg4%5)
+        call @skate.http.Request.create(arg0%2, arg1%3, arg2%6, arg3%4, arg4%5, arg5%7, type {})
     }
 }
 
@@ -69,31 +69,39 @@ fn index.typed(): string {
 
 fn index.main(): { checked: string[], form: string, json: string, passes: string, shapeFirst: string[], typed: string } {
     let blank%0: NewEntry = NewEntry { " ", "" }
-    return record { call @skate.array.$Item[].map(call index.issuesOf(coerce(call @skate.errors.Validator.check(g13, blank%0, type DecodeError) to Result<void, Error>)), coerce(closure index.main#1 [] to (item: Issue) => string)), call index.refused(coerce({
-        let arg0%7: Request = call index.posted("application/x-www-form-urlencoded", "name=+&message=")
-        let arg1%8: NewEntry = type NewEntry
-        let arg2%9: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%7, arg1%8)
-        let arg3%10: Validator<NewEntry> | null = coerce(g13 to Validator<NewEntry> | null)
-        call @skate.http.Request.decodeForm(arg0%7, arg1%8, arg2%9, arg3%10)
-    } to Result<NewEntry, Error>)), call index.refused(coerce({
-        let arg0%3: Request = call index.posted("application/json", "{\"name\": \" \", \"message\": \"\"}")
-        let arg1%4: NewEntry = type NewEntry
-        let arg2%5: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%3, arg1%4)
-        let arg3%6: Validator<NewEntry> | null = coerce(g13 to Validator<NewEntry> | null)
-        call @skate.http.Request.decodeJson(arg0%3, arg1%4, arg2%5, arg3%6)
-    } to Result<NewEntry, Error>)), {
-        let matched%1: Result<void, DecodeError> = call @skate.errors.Validator.check(g13, NewEntry { "Ada", "Hi" }, type DecodeError)
-        if(test(matched%1 is Error), {
-            let failed%2: Error = downcast(matched%1 to Error)
-            call_required r2(failed%2)
-        }, if(true, "ok", unreachable))
-    }, call @skate.array.$Item[].map(call index.issuesOf(coerce({
-        let arg0%11: Request = call index.posted("application/json", "{\"name\": \"\"}")
-        let arg1%12: NewEntry = type NewEntry
-        let arg2%13: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%11, arg1%12)
-        let arg3%14: Validator<NewEntry> | null = coerce(g13 to Validator<NewEntry> | null)
-        call @skate.http.Request.decodeJson(arg0%11, arg1%12, arg2%13, arg3%14)
-    } to Result<NewEntry, Error>)), coerce(closure index.main#2 [] to (item: Issue) => string)), call index.typed() }
+    return {
+        let written%15: string[] = call @skate.array.$Item[].map(call index.issuesOf(coerce(call @skate.errors.Validator.check(g13, blank%0, type DecodeError) to Result<void, Error>)), coerce(closure index.main#1 [] to (item: Issue) => string))
+        let written%16: string = {
+            let matched%1: Result<void, DecodeError> = call @skate.errors.Validator.check(g13, NewEntry { "Ada", "Hi" }, type DecodeError)
+            if(test(matched%1 is Error), {
+                let failed%2: Error = downcast(matched%1 to Error)
+                call_required r2(failed%2)
+            }, if(true, "ok", unreachable))
+        }
+        let written%17: string = call index.refused(coerce({
+            let arg0%3: Request = call index.posted("application/json", "{\"name\": \" \", \"message\": \"\"}")
+            let arg1%4: NewEntry = type NewEntry
+            let arg3%5: Validator<NewEntry> | null = coerce(g13 to Validator<NewEntry> | null)
+            let arg2%6: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%3, arg1%4)
+            call @skate.http.Request.decodeJson(arg0%3, arg1%4, arg2%6, arg3%5)
+        } to Result<NewEntry, Error>))
+        let written%18: string = call index.refused(coerce({
+            let arg0%7: Request = call index.posted("application/x-www-form-urlencoded", "name=+&message=")
+            let arg1%8: NewEntry = type NewEntry
+            let arg3%9: Validator<NewEntry> | null = coerce(g13 to Validator<NewEntry> | null)
+            let arg2%10: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%7, arg1%8)
+            call @skate.http.Request.decodeForm(arg0%7, arg1%8, arg2%10, arg3%9)
+        } to Result<NewEntry, Error>))
+        let written%19: string[] = call @skate.array.$Item[].map(call index.issuesOf(coerce({
+            let arg0%11: Request = call index.posted("application/json", "{\"name\": \"\"}")
+            let arg1%12: NewEntry = type NewEntry
+            let arg3%13: Validator<NewEntry> | null = coerce(g13 to Validator<NewEntry> | null)
+            let arg2%14: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%11, arg1%12)
+            call @skate.http.Request.decodeJson(arg0%11, arg1%12, arg2%14, arg3%13)
+        } to Result<NewEntry, Error>)), coerce(closure index.main#2 [] to (item: Issue) => string))
+        let written%20: string = call index.typed()
+        record { written%15, written%18, written%17, written%16, written%19, written%20 }
+    }
 }
 
 fn index.entryRules#1(entry%0: NewEntry): boolean {

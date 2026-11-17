@@ -39,11 +39,22 @@ fn index.shownOrNothing(query%0: Sql | null): string {
 }
 
 fn index.main(): { bound: Sql, filled: Sql, identifier: Sql, nothing: string, shown: string, something: string, spliced: Sql, types: Sql, unusable: string } {
-    return record { call index.byName("x' OR 1=1 --"), {
-        let values%1: { since: string } = record { "2026-01-01" }
-        render({
-            let values%0: { limit: integer } = record { 10: integer }
-            render(call index.recent(), limit: values%0.limit#0)
-        }, since: values%1.since#0)
-    }, call index.sorted("na\"me", coerce("DESC" to 'ASC' | 'DESC')), call index.shownOrNothing(coerce(null to Sql | null)), call index.logged("Ada"), call index.shownOrNothing(coerce(call index.byName("Ada") to Sql | null)), call index.spliced(), call index.types(), call index.shownUnusable("DESC; DROP TABLE users") }
+    return {
+        let written%2: Sql = call index.byName("x' OR 1=1 --")
+        let written%3: Sql = call index.types()
+        let written%4: Sql = call index.sorted("na\"me", coerce("DESC" to 'ASC' | 'DESC'))
+        let written%5: Sql = call index.spliced()
+        let written%6: Sql = {
+            let values%1: { since: string } = record { "2026-01-01" }
+            render({
+                let values%0: { limit: integer } = record { 10: integer }
+                render(call index.recent(), limit: values%0.limit#0)
+            }, since: values%1.since#0)
+        }
+        let written%7: string = call index.logged("Ada")
+        let written%8: string = call index.shownUnusable("DESC; DROP TABLE users")
+        let written%9: string = call index.shownOrNothing(coerce(null to Sql | null))
+        let written%10: string = call index.shownOrNothing(coerce(call index.byName("Ada") to Sql | null))
+        record { written%2, written%6, written%4, written%9, written%7, written%10, written%5, written%3, written%8 }
+    }
 }

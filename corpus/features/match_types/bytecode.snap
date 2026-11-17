@@ -121,58 +121,58 @@ fn index.statement (src/index.sk8) params=1 captures=0 frame=5
     9  Move r3, r1                          ; 62:12
    10  Return r3
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=37
-    ; r0=shapes r1=kinds r2=items r3=index r4=shape
-    0  LoadInt r8, 2                        ; 71:50
-    1  MakeRecord r5, Circle, r8            ; 71:40
-    2  LoadInt r9, 3                        ; 71:71
-    3  MakeRecord r6, Square, r9            ; 71:63
-    4  LoadInt r10, 4                       ; 71:92
-    5  MakeRecord r7, Line, r10             ; 71:82
-    6  MakeArray r0, r5, 3                  ; 71:32
-    7  MakeArray r1, r5, 0                  ; 72:31
+fn index.main (src/index.sk8) params=0 captures=0 frame=41
+    ; r0=shapes r1=kinds r2=items r3=index r4=shape r5=written r6=written r7=written r8=written
+    0  LoadInt r12, 2                       ; 71:50
+    1  MakeRecord r9, Circle, r12           ; 71:40
+    2  LoadInt r13, 3                       ; 71:71
+    3  MakeRecord r10, Square, r13          ; 71:63
+    4  LoadInt r14, 4                       ; 71:92
+    5  MakeRecord r11, Line, r14            ; 71:82
+    6  MakeArray r0, r9, 3                  ; 71:32
+    7  MakeArray r1, r9, 0                  ; 72:31
     8  Move r2, r0                          ; 73:28
     9  LoadInt r3, 0                        ; 73:5
-   10  ArrayLen r6, r2
-   11  CmpS64 r5, r3, r6, >=
-   12  JumpIfTrue r5, -> 31
+   10  ArrayLen r10, r2
+   11  CmpS64 r9, r3, r10, >=
+   12  JumpIfTrue r9, -> 31
    13  ArrayElement r4, r2, r3
-   14  LoadInt r5, 1
-   15  AddS64 r3, r3, r5
-   16  Copy r10, r4                         ; 74:27
-   17  Call r10, index.kind                 ; 74:22
-   18  Move r9, r10
-   19  LoadConst r11, ":"                   ; 74:20
-   20  ConcatStr r8, r9, r11
-   21  Move r14, r4                         ; 74:41
-   22  Call r14, index.area                 ; 74:36
-   23  Move r13, r14
-   24  ToText r12, r13, s64
-   25  ConcatStr r7, r8, r12                ; 74:20
-   26  Move r6, r1                          ; 74:9
-   27  Call r6, @skate.array.$Item[].push
-   28  Move r1, r7
-   29  Move r5, r6
+   14  LoadInt r9, 1
+   15  AddS64 r3, r3, r9
+   16  Copy r14, r4                         ; 74:27
+   17  Call r14, index.kind                 ; 74:22
+   18  Move r13, r14
+   19  LoadConst r15, ":"                   ; 74:20
+   20  ConcatStr r12, r13, r15
+   21  Move r18, r4                         ; 74:41
+   22  Call r18, index.area                 ; 74:36
+   23  Move r17, r18
+   24  ToText r16, r17, s64
+   25  ConcatStr r11, r12, r16              ; 74:20
+   26  Move r10, r1                         ; 74:9
+   27  Call r10, @skate.array.$Item[].push
+   28  Move r1, r11
+   29  Move r9, r10
    30  Jump -> 10
-   31  LoadConst r14, "paid"                ; 78:27
-   32  Call r14, index.colour               ; 78:20
-   33  Move r13, r14
-   34  LoadConst r15, "/"                   ; 78:18
-   35  ConcatStr r12, r13, r15
-   36  LoadConst r17, "pending"             ; 78:44
-   37  Call r17, index.colour               ; 78:37
-   38  Move r16, r17
-   39  ConcatStr r11, r12, r16              ; 78:18
-   40  LoadConst r18, "/"
-   41  ConcatStr r10, r11, r18
-   42  LoadConst r20, "void"                ; 78:64
-   43  Call r20, index.colour               ; 78:57
-   44  Move r19, r20
-   45  ConcatStr r6, r10, r19               ; 78:18
-   46  Move r21, r1                         ; 77:16
-   47  LoadConst r22, "/"                   ; 77:27
-   48  Call r21, @skate.array.string[].join ; 77:16
-   49  Move r7, r21
+   31  Move r10, r1                         ; 77:16
+   32  LoadConst r11, "/"                   ; 77:27
+   33  Call r10, @skate.array.string[].join ; 77:16
+   34  Move r5, r10
+   35  LoadConst r16, "paid"                ; 78:27
+   36  Call r16, index.colour               ; 78:20
+   37  Move r15, r16
+   38  LoadConst r17, "/"                   ; 78:18
+   39  ConcatStr r14, r15, r17
+   40  LoadConst r19, "pending"             ; 78:44
+   41  Call r19, index.colour               ; 78:37
+   42  Move r18, r19
+   43  ConcatStr r13, r14, r18              ; 78:18
+   44  LoadConst r20, "/"
+   45  ConcatStr r12, r13, r20
+   46  LoadConst r22, "void"                ; 78:64
+   47  Call r22, index.colour               ; 78:57
+   48  Move r21, r22
+   49  ConcatStr r6, r12, r21               ; 78:18
    50  LoadInt r25, 0                       ; 79:29
    51  Call r25, index.describe             ; 79:20
    52  Move r24, r25
@@ -181,7 +181,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=37
    55  LoadInt r28, 1                       ; 79:43
    56  Call r28, index.describe             ; 79:34
    57  Move r27, r28
-   58  ConcatStr r8, r23, r27               ; 79:18
+   58  ConcatStr r7, r23, r27               ; 79:18
    59  LoadInt r32, 1                       ; 80:49
    60  MakeRecord r31, Circle, r32          ; 80:39
    61  Call r31, index.statement            ; 80:22
@@ -192,6 +192,10 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=37
    66  MakeRecord r35, Square, r36          ; 80:74
    67  Call r35, index.statement            ; 80:57
    68  Move r34, r35
-   69  ConcatStr r9, r29, r34               ; 80:20
-   70  MakeRecord r5, { colours: string, kinds: string, results: string, statement: string }, r6 ; 76:12
-   71  Return r5
+   69  ConcatStr r8, r29, r34               ; 80:20
+   70  Move r37, r6                         ; 78:18
+   71  Move r38, r5                         ; 77:16
+   72  Move r39, r7                         ; 79:18
+   73  Move r40, r8                         ; 80:20
+   74  MakeRecord r9, { colours: string, kinds: string, results: string, statement: string }, r37 ; 76:12
+   75  Return r9

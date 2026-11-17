@@ -48,13 +48,21 @@ fn index.main(): { constrained: integer, decoded: string, nothing: string, paged
         }
         if(is_failure(result%8), call_value closure index.main#2 [](unwrap_failure(result%8)), unwrap_ok(result%8))
     }
-    return record { call @skate.array.$Item[].length(call index.listOf(type integer, 2: integer)), or_else({
-        let value%11: User | null = {
-            let entry%10: Result<User, IndexOutOfRange> = get(users%3, 0: integer)
-            if(is_failure(entry%10), coerce(null to User | null), coerce(unwrap_ok(entry%10) to User | null))
-        }
-        if(test(value%11 is null), coerce(null to string | null), coerce(downcast(value%11 to User).name#0 to string | null))
-    }, "none"), or_else(call index.noneOf(type string | null), "none"), add(add(to_text(call @skate.array.$Item[].length(page%9.items#0)), "/"), to_text(page%9.total#1)), call @skate.array.$Item[].length(names%0), call @skate.array.$Item[].length(rows%1) }
+    return {
+        let written%12: integer = call @skate.array.$Item[].length(names%0)
+        let written%13: integer = call @skate.array.$Item[].length(rows%1)
+        let written%14: string = or_else(call index.noneOf(type string | null), "none")
+        let written%15: integer = call @skate.array.$Item[].length(call index.listOf(type integer, 2: integer))
+        let written%16: string = or_else({
+            let value%11: User | null = {
+                let entry%10: Result<User, IndexOutOfRange> = get(users%3, 0: integer)
+                if(is_failure(entry%10), coerce(null to User | null), coerce(unwrap_ok(entry%10) to User | null))
+            }
+            if(test(value%11 is null), coerce(null to string | null), coerce(downcast(value%11 to User).name#0 to string | null))
+        }, "none")
+        let written%17: string = add(add(to_text(call @skate.array.$Item[].length(page%9.items#0)), "/"), to_text(page%9.total#1))
+        record { written%15, written%16, written%14, written%17, written%12, written%13 }
+    }
 }
 
 fn index.main#1(error%0: DecodeError | InvalidJson): never[] {

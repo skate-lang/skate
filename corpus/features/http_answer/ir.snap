@@ -43,7 +43,13 @@ fn index.handle(id%0: integer): string {
 fn index.main(): { client: string, kept: string, logged: string[], server: string } {
     let client%0: string = call index.handle(7: integer)
     let server%1: string = call index.handle(0: integer)
-    return record { client%0, call index.handle(3: integer), call @skate.array.$Item[].map(call @skate.test.logged(), coerce(closure index.main#1 [] to (item: LogEntry) => string)), server%1 }
+    return {
+        let written%2: string = client%0
+        let written%3: string = server%1
+        let written%4: string[] = call @skate.array.$Item[].map(call @skate.test.logged(), coerce(closure index.main#1 [] to (item: LogEntry) => string))
+        let written%5: string = call index.handle(3: integer)
+        record { written%2, written%5, written%4, written%3 }
+    }
 }
 
 fn index.handle#1(error%0: Error): Response {

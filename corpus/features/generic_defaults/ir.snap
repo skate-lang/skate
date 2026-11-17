@@ -18,7 +18,12 @@ fn index.main(): { given: string, omitted: string, twice: string } {
     }
     let empty%3: Box<{}> = plain%2
     let given%4: Box<{ id: integer }> = call index.wrap("b", record { 7: integer })
-    return record { add("id ", to_text(given%4.item#0.id#0)), if(equal(empty%3.item#0, record {  }), "no fields", "fields"), call @skate.array.string[].join(call index.pair("a", "b"), "") }
+    return {
+        let written%5: string = if(equal(empty%3.item#0, record {  }), "no fields", "fields")
+        let written%6: string = add("id ", to_text(given%4.item#0.id#0))
+        let written%7: string = call @skate.array.string[].join(call index.pair("a", "b"), "")
+        record { written%6, written%5, written%7 }
+    }
 }
 
 fn index.wrap#default.item(label%0: string): {} {

@@ -91,7 +91,13 @@ fn index.run(): Result<{ notJson: string, number: string, same: boolean, stored:
             call_required r2(failed%24)
         }, if(test(matched%23 is Document), "read", unreachable))
     }
-    return ok(record { notJson%25, number%21, equal(read%13.body#1, document%8), stored%11 })
+    return ok({
+        let written%26: string = stored%11
+        let written%27: boolean = equal(read%13.body#1, document%8)
+        let written%28: string = number%21
+        let written%29: string = notJson%25
+        record { written%29, written%28, written%27, written%26 }
+    })
 }
 
 fn index.main(): { notJson: string, number: string, same: boolean, stored: string } {

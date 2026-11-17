@@ -216,200 +216,215 @@ fn index.roundTrips (src/index.sk8) params=1 captures=0 frame=23
    61  LoadBool r15, true                   ; 73:12
    62  Return r15
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=144
-    ; r0=data r1=hello r2=arg0 r3=arg1 r4=arg2 r5=arg0 r6=arg1 r7=arg2 r8=arg0 r9=arg1 r10=arg2 r11=arg0 r12=arg1 r13=arg2 r14=result r15=arg0 r16=arg1 r17=arg2 r18=arg0 r19=arg1 r20=arg2 r21=arg0 r22=arg1 r23=arg2 r24=arg0 r25=arg1 r26=arg2 r27=arg0 r28=arg1 r29=arg2 r30=arg0 r31=arg1 r32=arg2
-    0  Call r33, index.sample               ; 93:21
-    1  Move r0, r33
-    2  LoadGlobal r33, g13 helloGzip        ; 94:30
-    3  Call r33, index.fromHex              ; 94:22
-    4  Move r1, r33
-    5  LoadGlobal r52, g16 zeros            ; 102:31
-    6  Call r52, index.fromHex              ; 102:23
-    7  Move r49, r52
-    8  LoadConst r50, "zstd"                ; 102:39
-    9  LoadInt r51, 1000                    ; 102:47
-   10  Call r49, index.problem              ; 102:15
-   11  Move r34, r49
-   12  LoadGlobal r54, g16 zeros            ; 103:39
-   13  Call r54, index.fromHex              ; 103:31
-   14  Move r11, r54
-   15  LoadConst r12, "zstd"                ; 103:47
-   16  Copy r55, r11                        ; 103:31
-   17  Copy r56, r12                        ; 103:47
-   18  Call r55, @skate.compression.decompress#default.maxBytes ; 103:20
-   19  Move r13, r55
-   20  Move r57, r11                        ; 103:31
-   21  Move r58, r12                        ; 103:47
-   22  Move r59, r13                        ; 103:20
-   23  Call r57, @skate.compression.decompress
-   24  Move r14, r57
-   25  IsFailure r60, r14
-   26  JumpIfFalse r60, -> 30
-   27  LoadConst r61, "fits 8 MiB"          ; 103:64
-   28  PanicWithCause r61, r14              ; 103:58
-   29  Jump -> 31                           ; 103:20
-   30  UnwrapOk r53, r14
-   31  Call r53, @skate.bytes.bytes.length  ; 103:19
-   32  Move r35, r53
-   33  Copy r62, r1                         ; 111:27
-   34  LoadInt r63, 0                       ; 111:39
-   35  Copy r66, r1                         ; 111:42
-   36  Call r66, @skate.bytes.bytes.length
-   37  Move r65, r66
-   38  LoadInt r67, 3                       ; 111:57
-   39  SubS64 r64, r65, r67                 ; 111:42
-   40  Call r62, @skate.bytes.bytes.slice   ; 111:27
-   41  Move r27, r62
-   42  LoadConst r28, "gzip"                ; 111:61
-   43  Copy r68, r27                        ; 111:27
-   44  Copy r69, r28                        ; 111:61
-   45  Call r68, index.outcome#default.maxBytes ; 111:19
-   46  Move r29, r68
-   47  Move r70, r27                        ; 111:27
-   48  Move r71, r28                        ; 111:61
-   49  Move r72, r29                        ; 111:19
-   50  Call r70, index.outcome
-   51  Move r36, r70
-   52  LoadConst r73, ""                    ; 110:30
-   53  CallNative r73, native bytes_from_text, 1 ; 110:24
-   54  Move r24, r73
-   55  LoadConst r25, "zstd"                ; 110:35
-   56  Copy r74, r24                        ; 110:24
-   57  Copy r75, r25                        ; 110:35
-   58  Call r74, index.outcome#default.maxBytes ; 110:16
-   59  Move r26, r74
-   60  Move r76, r24                        ; 110:24
-   61  Move r77, r25                        ; 110:35
-   62  Move r78, r26                        ; 110:16
-   63  Call r76, index.outcome
-   64  Move r37, r76
-   65  Copy r79, r1                         ; 100:24
-   66  LoadConst r80, "gzip"                ; 100:31
-   67  LoadInt r81, 12                      ; 100:50
-   68  Call r79, index.outcome              ; 100:16
-   69  Move r38, r79
-   70  Copy r15, r0                         ; 104:30
-   71  LoadConst r16, "gzip"                ; 104:36
-   72  Copy r86, r15                        ; 104:30
-   73  Copy r87, r16                        ; 104:36
-   74  Call r86, @skate.compression.compress#default.level ; 104:21
-   75  Move r17, r86
-   76  Move r88, r15                        ; 104:30
-   77  Move r89, r16                        ; 104:36
-   78  Move r90, r17                        ; 104:21
-   79  Call r88, @skate.compression.compress
-   80  Move r83, r88
-   81  LoadInt r84, 0                       ; 104:50
-   82  LoadInt r85, 3                       ; 104:53
-   83  Call r83, @skate.bytes.bytes.slice   ; 104:21
-   84  Move r82, r83
-   85  Call r82, @skate.bytes.bytes.toHex
-   86  Move r39, r82
-   87  Copy r93, r0                         ; 107:26
-   88  LoadConst r94, "zstd"                ; 107:32
-   89  LoadConst r95, "smallest"            ; 107:40
-   90  Call r93, @skate.compression.compress ; 107:17
-   91  Move r92, r93
-   92  Call r92, @skate.bytes.bytes.length
-   93  Move r91, r92
-   94  Copy r98, r0                         ; 108:22
-   95  LoadConst r99, "zstd"                ; 108:28
-   96  LoadConst r100, "fastest"            ; 108:36
-   97  Call r98, @skate.compression.compress ; 108:13
-   98  Move r97, r98
-   99  Call r97, @skate.bytes.bytes.length
-  100  Move r96, r97
-  101  CmpS64 r40, r91, r96, <              ; 107:17
-  102  LoadGlobal r101, g15 twoMembers      ; 98:34
-  103  Call r101, index.fromHex             ; 98:26
-  104  Move r8, r101
-  105  LoadConst r9, "gzip"                 ; 98:47
-  106  Copy r102, r8                        ; 98:26
-  107  Copy r103, r9                        ; 98:47
-  108  Call r102, index.outcome#default.maxBytes ; 98:18
-  109  Move r10, r102
-  110  Move r104, r8                        ; 98:26
-  111  Move r105, r9                        ; 98:47
-  112  Move r106, r10                       ; 98:18
-  113  Call r104, index.outcome
-  114  Move r41, r104
-  115  Copy r107, r1                        ; 101:26
-  116  LoadConst r108, "gzip"               ; 101:33
-  117  LoadInt r109, 11                     ; 101:41
-  118  Call r107, index.problem             ; 101:18
-  119  Move r42, r107
-  120  Copy r2, r1                          ; 96:27
-  121  LoadConst r3, "gzip"                 ; 96:34
-  122  Copy r110, r2                        ; 96:27
-  123  Copy r111, r3                        ; 96:34
-  124  Call r110, index.outcome#default.maxBytes ; 96:19
-  125  Move r4, r110
-  126  Move r112, r2                        ; 96:27
-  127  Move r113, r3                        ; 96:34
-  128  Move r114, r4                        ; 96:19
-  129  Call r112, index.outcome
-  130  Move r43, r112
-  131  LoadGlobal r115, g14 helloZstd       ; 97:35
-  132  Call r115, index.fromHex             ; 97:27
-  133  Move r5, r115
-  134  LoadConst r6, "zstd"                 ; 97:47
-  135  Copy r116, r5                        ; 97:27
-  136  Copy r117, r6                        ; 97:47
-  137  Call r116, index.outcome#default.maxBytes ; 97:19
-  138  Move r7, r116
-  139  Move r118, r5                        ; 97:27
-  140  Move r119, r6                        ; 97:47
-  141  Move r120, r7                        ; 97:19
-  142  Call r118, index.outcome
-  143  Move r44, r118
-  144  Copy r121, r0                        ; 106:32
-  145  Call r121, index.roundTrips          ; 106:21
-  146  Move r45, r121
-  147  LoadGlobal r123, g13 helloGzip       ; 112:35
-  148  LoadConst r124, "6a756e6b"           ; 112:47
-  149  ConcatStr r122, r123, r124           ; 112:35
-  150  Call r122, index.fromHex             ; 112:27
-  151  Move r30, r122
-  152  LoadConst r31, "gzip"                ; 112:60
-  153  Copy r125, r30                       ; 112:27
-  154  Copy r126, r31                       ; 112:60
-  155  Call r125, index.outcome#default.maxBytes ; 112:19
-  156  Move r32, r125
-  157  Move r127, r30                       ; 112:27
-  158  Move r128, r31                       ; 112:60
-  159  Move r129, r32                       ; 112:19
-  160  Call r127, index.outcome
-  161  Move r46, r127
-  162  Move r21, r1                         ; 109:30
-  163  LoadConst r22, "zstd"                ; 109:37
-  164  Copy r130, r21                       ; 109:30
-  165  Copy r131, r22                       ; 109:37
-  166  Call r130, index.outcome#default.maxBytes ; 109:22
-  167  Move r23, r130
-  168  Move r132, r21                       ; 109:30
-  169  Move r133, r22                       ; 109:37
-  170  Move r134, r23                       ; 109:22
-  171  Call r132, index.outcome
-  172  Move r47, r132
-  173  Move r18, r0                         ; 105:30
-  174  LoadConst r19, "zstd"                ; 105:36
-  175  Copy r139, r18                       ; 105:30
-  176  Copy r140, r19                       ; 105:36
-  177  Call r139, @skate.compression.compress#default.level ; 105:21
-  178  Move r20, r139
-  179  Move r141, r18                       ; 105:30
-  180  Move r142, r19                       ; 105:36
-  181  Move r143, r20                       ; 105:21
-  182  Call r141, @skate.compression.compress
-  183  Move r136, r141
-  184  LoadInt r137, 0                      ; 105:50
-  185  LoadInt r138, 4                      ; 105:53
-  186  Call r136, @skate.bytes.bytes.slice  ; 105:21
-  187  Move r135, r136
-  188  Call r135, @skate.bytes.bytes.toHex
-  189  Move r48, r135
-  190  MakeRecord r33, { bomb: string, bombFits: integer, cutShort: string, empty: string, exact: string, gzipHeader: string, levels: boolean, members: string, oneOver: string, readGzip: string, readZstd: string, roundTrips: boolean, trailing: string, wrongFormat: string, zstdHeader: string }, r34 ; 95:12
-  191  Return r33
+fn index.main (src/index.sk8) params=0 captures=0 frame=159
+    ; r0=data r1=hello r2=arg0 r3=arg1 r4=arg2 r5=arg0 r6=arg1 r7=arg2 r8=arg0 r9=arg1 r10=arg2 r11=arg0 r12=arg1 r13=arg2 r14=result r15=arg0 r16=arg1 r17=arg2 r18=arg0 r19=arg1 r20=arg2 r21=arg0 r22=arg1 r23=arg2 r24=arg0 r25=arg1 r26=arg2 r27=arg0 r28=arg1 r29=arg2 r30=arg0 r31=arg1 r32=arg2 r33=written r34=written r35=written r36=written r37=written r38=written r39=written r40=written r41=written r42=written r43=written r44=written r45=written r46=written r47=written
+    0  Call r48, index.sample               ; 93:21
+    1  Move r0, r48
+    2  LoadGlobal r48, g13 helloGzip        ; 94:30
+    3  Call r48, index.fromHex              ; 94:22
+    4  Move r1, r48
+    5  Copy r2, r1                          ; 96:27
+    6  LoadConst r3, "gzip"                 ; 96:34
+    7  Copy r49, r2                         ; 96:27
+    8  Copy r50, r3                         ; 96:34
+    9  Call r49, index.outcome#default.maxBytes ; 96:19
+   10  Move r4, r49
+   11  Move r51, r2                         ; 96:27
+   12  Move r52, r3                         ; 96:34
+   13  Move r53, r4                         ; 96:19
+   14  Call r51, index.outcome
+   15  Move r33, r51
+   16  LoadGlobal r54, g14 helloZstd        ; 97:35
+   17  Call r54, index.fromHex              ; 97:27
+   18  Move r5, r54
+   19  LoadConst r6, "zstd"                 ; 97:47
+   20  Copy r55, r5                         ; 97:27
+   21  Copy r56, r6                         ; 97:47
+   22  Call r55, index.outcome#default.maxBytes ; 97:19
+   23  Move r7, r55
+   24  Move r57, r5                         ; 97:27
+   25  Move r58, r6                         ; 97:47
+   26  Move r59, r7                         ; 97:19
+   27  Call r57, index.outcome
+   28  Move r34, r57
+   29  LoadGlobal r60, g15 twoMembers       ; 98:34
+   30  Call r60, index.fromHex              ; 98:26
+   31  Move r8, r60
+   32  LoadConst r9, "gzip"                 ; 98:47
+   33  Copy r61, r8                         ; 98:26
+   34  Copy r62, r9                         ; 98:47
+   35  Call r61, index.outcome#default.maxBytes ; 98:18
+   36  Move r10, r61
+   37  Move r63, r8                         ; 98:26
+   38  Move r64, r9                         ; 98:47
+   39  Move r65, r10                        ; 98:18
+   40  Call r63, index.outcome
+   41  Move r35, r63
+   42  Copy r66, r1                         ; 100:24
+   43  LoadConst r67, "gzip"                ; 100:31
+   44  LoadInt r68, 12                      ; 100:50
+   45  Call r66, index.outcome              ; 100:16
+   46  Move r36, r66
+   47  Copy r69, r1                         ; 101:26
+   48  LoadConst r70, "gzip"                ; 101:33
+   49  LoadInt r71, 11                      ; 101:41
+   50  Call r69, index.problem              ; 101:18
+   51  Move r37, r69
+   52  LoadGlobal r75, g16 zeros            ; 102:31
+   53  Call r75, index.fromHex              ; 102:23
+   54  Move r72, r75
+   55  LoadConst r73, "zstd"                ; 102:39
+   56  LoadInt r74, 1000                    ; 102:47
+   57  Call r72, index.problem              ; 102:15
+   58  Move r38, r72
+   59  LoadGlobal r77, g16 zeros            ; 103:39
+   60  Call r77, index.fromHex              ; 103:31
+   61  Move r11, r77
+   62  LoadConst r12, "zstd"                ; 103:47
+   63  Copy r78, r11                        ; 103:31
+   64  Copy r79, r12                        ; 103:47
+   65  Call r78, @skate.compression.decompress#default.maxBytes ; 103:20
+   66  Move r13, r78
+   67  Move r80, r11                        ; 103:31
+   68  Move r81, r12                        ; 103:47
+   69  Move r82, r13                        ; 103:20
+   70  Call r80, @skate.compression.decompress
+   71  Move r14, r80
+   72  IsFailure r83, r14
+   73  JumpIfFalse r83, -> 77
+   74  LoadConst r84, "fits 8 MiB"          ; 103:64
+   75  PanicWithCause r84, r14              ; 103:58
+   76  Jump -> 78                           ; 103:20
+   77  UnwrapOk r76, r14
+   78  Call r76, @skate.bytes.bytes.length  ; 103:19
+   79  Move r39, r76
+   80  Copy r15, r0                         ; 104:30
+   81  LoadConst r16, "gzip"                ; 104:36
+   82  Copy r89, r15                        ; 104:30
+   83  Copy r90, r16                        ; 104:36
+   84  Call r89, @skate.compression.compress#default.level ; 104:21
+   85  Move r17, r89
+   86  Move r91, r15                        ; 104:30
+   87  Move r92, r16                        ; 104:36
+   88  Move r93, r17                        ; 104:21
+   89  Call r91, @skate.compression.compress
+   90  Move r86, r91
+   91  LoadInt r87, 0                       ; 104:50
+   92  LoadInt r88, 3                       ; 104:53
+   93  Call r86, @skate.bytes.bytes.slice   ; 104:21
+   94  Move r85, r86
+   95  Call r85, @skate.bytes.bytes.toHex
+   96  Move r40, r85
+   97  Copy r18, r0                         ; 105:30
+   98  LoadConst r19, "zstd"                ; 105:36
+   99  Copy r98, r18                        ; 105:30
+  100  Copy r99, r19                        ; 105:36
+  101  Call r98, @skate.compression.compress#default.level ; 105:21
+  102  Move r20, r98
+  103  Move r100, r18                       ; 105:30
+  104  Move r101, r19                       ; 105:36
+  105  Move r102, r20                       ; 105:21
+  106  Call r100, @skate.compression.compress
+  107  Move r95, r100
+  108  LoadInt r96, 0                       ; 105:50
+  109  LoadInt r97, 4                       ; 105:53
+  110  Call r95, @skate.bytes.bytes.slice   ; 105:21
+  111  Move r94, r95
+  112  Call r94, @skate.bytes.bytes.toHex
+  113  Move r41, r94
+  114  Copy r103, r0                        ; 106:32
+  115  Call r103, index.roundTrips          ; 106:21
+  116  Move r42, r103
+  117  Copy r106, r0                        ; 107:26
+  118  LoadConst r107, "zstd"               ; 107:32
+  119  LoadConst r108, "smallest"           ; 107:40
+  120  Call r106, @skate.compression.compress ; 107:17
+  121  Move r105, r106
+  122  Call r105, @skate.bytes.bytes.length
+  123  Move r104, r105
+  124  Move r111, r0                        ; 108:22
+  125  LoadConst r112, "zstd"               ; 108:28
+  126  LoadConst r113, "fastest"            ; 108:36
+  127  Call r111, @skate.compression.compress ; 108:13
+  128  Move r110, r111
+  129  Call r110, @skate.bytes.bytes.length
+  130  Move r109, r110
+  131  CmpS64 r43, r104, r109, <            ; 107:17
+  132  Copy r21, r1                         ; 109:30
+  133  LoadConst r22, "zstd"                ; 109:37
+  134  Copy r114, r21                       ; 109:30
+  135  Copy r115, r22                       ; 109:37
+  136  Call r114, index.outcome#default.maxBytes ; 109:22
+  137  Move r23, r114
+  138  Move r116, r21                       ; 109:30
+  139  Move r117, r22                       ; 109:37
+  140  Move r118, r23                       ; 109:22
+  141  Call r116, index.outcome
+  142  Move r44, r116
+  143  LoadConst r119, ""                   ; 110:30
+  144  CallNative r119, native bytes_from_text, 1 ; 110:24
+  145  Move r24, r119
+  146  LoadConst r25, "zstd"                ; 110:35
+  147  Copy r120, r24                       ; 110:24
+  148  Copy r121, r25                       ; 110:35
+  149  Call r120, index.outcome#default.maxBytes ; 110:16
+  150  Move r26, r120
+  151  Move r122, r24                       ; 110:24
+  152  Move r123, r25                       ; 110:35
+  153  Move r124, r26                       ; 110:16
+  154  Call r122, index.outcome
+  155  Move r45, r122
+  156  Copy r125, r1                        ; 111:27
+  157  LoadInt r126, 0                      ; 111:39
+  158  Move r129, r1                        ; 111:42
+  159  Call r129, @skate.bytes.bytes.length
+  160  Move r128, r129
+  161  LoadInt r130, 3                      ; 111:57
+  162  SubS64 r127, r128, r130              ; 111:42
+  163  Call r125, @skate.bytes.bytes.slice  ; 111:27
+  164  Move r27, r125
+  165  LoadConst r28, "gzip"                ; 111:61
+  166  Copy r131, r27                       ; 111:27
+  167  Copy r132, r28                       ; 111:61
+  168  Call r131, index.outcome#default.maxBytes ; 111:19
+  169  Move r29, r131
+  170  Move r133, r27                       ; 111:27
+  171  Move r134, r28                       ; 111:61
+  172  Move r135, r29                       ; 111:19
+  173  Call r133, index.outcome
+  174  Move r46, r133
+  175  LoadGlobal r137, g13 helloGzip       ; 112:35
+  176  LoadConst r138, "6a756e6b"           ; 112:47
+  177  ConcatStr r136, r137, r138           ; 112:35
+  178  Call r136, index.fromHex             ; 112:27
+  179  Move r30, r136
+  180  LoadConst r31, "gzip"                ; 112:60
+  181  Copy r139, r30                       ; 112:27
+  182  Copy r140, r31                       ; 112:60
+  183  Call r139, index.outcome#default.maxBytes ; 112:19
+  184  Move r32, r139
+  185  Move r141, r30                       ; 112:27
+  186  Move r142, r31                       ; 112:60
+  187  Move r143, r32                       ; 112:19
+  188  Call r141, index.outcome
+  189  Move r47, r141
+  190  Move r144, r38                       ; 102:15
+  191  Move r145, r39                       ; 103:19
+  192  Move r146, r46                       ; 111:19
+  193  Move r147, r45                       ; 110:16
+  194  Move r148, r36                       ; 100:16
+  195  Move r149, r40                       ; 104:21
+  196  Move r150, r43                       ; 107:17
+  197  Move r151, r35                       ; 98:18
+  198  Move r152, r37                       ; 101:18
+  199  Move r153, r33                       ; 96:19
+  200  Move r154, r34                       ; 97:19
+  201  Move r155, r42                       ; 106:21
+  202  Move r156, r47                       ; 112:19
+  203  Move r157, r44                       ; 109:22
+  204  Move r158, r41                       ; 105:21
+  205  MakeRecord r48, { bomb: string, bombFits: integer, cutShort: string, empty: string, exact: string, gzipHeader: string, levels: boolean, members: string, oneOver: string, readGzip: string, readZstd: string, roundTrips: boolean, trailing: string, wrongFormat: string, zstdHeader: string }, r144 ; 95:12
+  206  Return r48
 
 fn index.helloGzip (src/index.sk8) params=0 captures=0 frame=1
     0  LoadConst r0, "1f8b0800000000000003cb48cdc9c9d75128ce4e2c4905004bf6356e0c000000" ; 17:22

@@ -79,80 +79,86 @@ fn index.described (src/index.sk8) params=1 captures=0 frame=41
    67  Unreachable
    68  Return r9
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=60
-    0  LoadGlobal r6, g14 productionLike    ; 66:32
-    1  Call r6, index.described             ; 66:22
-    2  Move r1, r6
-    3  Call r10, @skate.process.ProfileParameters.all ; 65:16
-    4  Move r9, r10
-    5  Call r9, @skate.json.Json.keys
-    6  Move r7, r9
-    7  IsNull r11, r7
-    8  JumpIfFalse r11, -> 10
-    9  MakeArray r7, r12, 0                 ; 65:48
-   10  LoadConst r8, ","                    ; 65:57
-   11  Call r7, @skate.array.string[].join  ; 65:15
-   12  Move r2, r7
-   13  LoadGlobal r13, g16 noPageSize       ; 70:28
-   14  Call r13, index.described            ; 70:18
-   15  Move r3, r13
-   16  LoadGlobal r27, g13 parameters       ; 59:17
-   17  GetField r26, r27, .payments, #0
-   18  ToText r25, r26, s64
-   19  LoadConst r28, "|"                   ; 59:15
-   20  ConcatStr r24, r25, r28
-   21  LoadGlobal r31, g13 parameters       ; 59:39
-   22  GetField r30, r31, .page_size, #1
-   23  ToText r29, r30, s64
-   24  ConcatStr r23, r24, r29              ; 59:15
-   25  LoadConst r32, "|"
-   26  ConcatStr r22, r23, r32
-   27  LoadGlobal r35, g13 parameters       ; 59:62
-   28  GetField r34, r35, .ratio, #2
-   29  ToText r33, r34, decimal
-   30  ConcatStr r21, r22, r33              ; 59:15
-   31  LoadConst r36, "|"
-   32  ConcatStr r20, r21, r36
-   33  LoadGlobal r40, g13 parameters       ; 60:13
-   34  GetField r39, r40, .admins, #3
-   35  Call r39, @skate.array.$Item[].length
-   36  Move r38, r39
-   37  ToText r37, r38, s64
-   38  ConcatStr r19, r20, r37              ; 59:15
-   39  LoadConst r41, "|"
-   40  ConcatStr r18, r19, r41
-   41  LoadGlobal r43, g13 parameters       ; 61:12
-   42  GetField r42, r43, .banner, #4
-   43  IsNull r44, r42
-   44  JumpIfFalse r44, -> 46
-   45  LoadConst r42, "none"                ; 61:33
-   46  ConcatStr r17, r18, r42              ; 59:15
-   47  LoadConst r45, "|"
-   48  ConcatStr r16, r17, r45
-   49  LoadGlobal r48, g13 parameters       ; 61:42
-   50  GetField r47, r48, .mail, #5
-   51  GetField r46, r47, .from, #0
-   52  ConcatStr r15, r16, r46              ; 59:15
-   53  LoadConst r49, "|"
-   54  ConcatStr r14, r15, r49
-   55  LoadGlobal r54, g13 parameters       ; 62:14
-   56  GetField r53, r54, .mail, #5
-   57  GetField r52, r53, .retries, #1
-   58  LoadNull r55                         ; 62:41
-   59  Eq r51, r52, r55                     ; 62:14
-   60  JumpIfFalse r51, -> 63               ; 62:13
-   61  LoadConst r50, "none"                ; 62:49
-   62  Jump -> 67                           ; 62:13
-   63  LoadGlobal r58, g13 parameters       ; 62:60
-   64  GetField r57, r58, .mail, #5
-   65  GetField r56, r57, .retries, #1
-   66  ToText r50, r56, s64                 ; 62:58
-   67  ConcatStr r4, r14, r50               ; 59:15
-   68  LoadGlobal r59, g15 notAPayment      ; 69:31
-   69  Call r59, index.described            ; 69:21
-   70  Move r5, r59
-   71  MakeRecord r0, { handWritten: string, keys: string, missing: string, read: string, wrongValue: string }, r1 ; 56:12
-   72  Return r0
+fn index.main (src/index.sk8) params=0 captures=0 frame=65
+    ; r0=written r1=written r2=written r3=written r4=written
+    0  LoadGlobal r19, g13 parameters       ; 59:17
+    1  GetField r18, r19, .payments, #0
+    2  ToText r17, r18, s64
+    3  LoadConst r20, "|"                   ; 59:15
+    4  ConcatStr r16, r17, r20
+    5  LoadGlobal r23, g13 parameters       ; 59:39
+    6  GetField r22, r23, .page_size, #1
+    7  ToText r21, r22, s64
+    8  ConcatStr r15, r16, r21              ; 59:15
+    9  LoadConst r24, "|"
+   10  ConcatStr r14, r15, r24
+   11  LoadGlobal r27, g13 parameters       ; 59:62
+   12  GetField r26, r27, .ratio, #2
+   13  ToText r25, r26, decimal
+   14  ConcatStr r13, r14, r25              ; 59:15
+   15  LoadConst r28, "|"
+   16  ConcatStr r12, r13, r28
+   17  LoadGlobal r32, g13 parameters       ; 60:13
+   18  GetField r31, r32, .admins, #3
+   19  Call r31, @skate.array.$Item[].length
+   20  Move r30, r31
+   21  ToText r29, r30, s64
+   22  ConcatStr r11, r12, r29              ; 59:15
+   23  LoadConst r33, "|"
+   24  ConcatStr r10, r11, r33
+   25  LoadGlobal r35, g13 parameters       ; 61:12
+   26  GetField r34, r35, .banner, #4
+   27  IsNull r36, r34
+   28  JumpIfFalse r36, -> 30
+   29  LoadConst r34, "none"                ; 61:33
+   30  ConcatStr r9, r10, r34               ; 59:15
+   31  LoadConst r37, "|"
+   32  ConcatStr r8, r9, r37
+   33  LoadGlobal r40, g13 parameters       ; 61:42
+   34  GetField r39, r40, .mail, #5
+   35  GetField r38, r39, .from, #0
+   36  ConcatStr r7, r8, r38                ; 59:15
+   37  LoadConst r41, "|"
+   38  ConcatStr r6, r7, r41
+   39  LoadGlobal r46, g13 parameters       ; 62:14
+   40  GetField r45, r46, .mail, #5
+   41  GetField r44, r45, .retries, #1
+   42  LoadNull r47                         ; 62:41
+   43  Eq r43, r44, r47                     ; 62:14
+   44  JumpIfFalse r43, -> 47               ; 62:13
+   45  LoadConst r42, "none"                ; 62:49
+   46  Jump -> 51                           ; 62:13
+   47  LoadGlobal r50, g13 parameters       ; 62:60
+   48  GetField r49, r50, .mail, #5
+   49  GetField r48, r49, .retries, #1
+   50  ToText r42, r48, s64                 ; 62:58
+   51  ConcatStr r0, r6, r42                ; 59:15
+   52  Call r54, @skate.process.ProfileParameters.all ; 65:16
+   53  Move r53, r54
+   54  Call r53, @skate.json.Json.keys
+   55  Move r51, r53
+   56  IsNull r55, r51
+   57  JumpIfFalse r55, -> 59
+   58  MakeArray r51, r56, 0                ; 65:48
+   59  LoadConst r52, ","                   ; 65:57
+   60  Call r51, @skate.array.string[].join ; 65:15
+   61  Move r1, r51
+   62  LoadGlobal r57, g14 productionLike   ; 66:32
+   63  Call r57, index.described            ; 66:22
+   64  Move r2, r57
+   65  LoadGlobal r58, g15 notAPayment      ; 69:31
+   66  Call r58, index.described            ; 69:21
+   67  Move r3, r58
+   68  LoadGlobal r59, g16 noPageSize       ; 70:28
+   69  Call r59, index.described            ; 70:18
+   70  Move r4, r59
+   71  Move r60, r2                         ; 66:22
+   72  Move r61, r1                         ; 65:15
+   73  Move r62, r4                         ; 70:18
+   74  Move r63, r0                         ; 59:15
+   75  Move r64, r3                         ; 69:21
+   76  MakeRecord r5, { handWritten: string, keys: string, missing: string, read: string, wrongValue: string }, r60 ; 56:12
+   77  Return r5
 
 fn index.parameters (src/index.sk8) params=0 captures=0 frame=19
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=result

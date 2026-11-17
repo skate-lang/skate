@@ -72,20 +72,25 @@ fn index.boxed (src/index.sk8) params=2 captures=0 frame=5
     3  GetField r3, r2, .label, #1          ; 39:12
     4  Return r3
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=10
-    0  LoadInt r5, 7                        ; 47:75
-    1  LoadConst r6, "seven"                ; 47:78
-    2  Call r5, index.boxed                 ; 47:69
-    3  Move r1, r5
+fn index.main (src/index.sk8) params=0 captures=0 frame=14
+    ; r0=written r1=written r2=written r3=written
+    0  Call r5, index.rows                  ; 47:15
+    1  Move r0, r5
+    2  Call r6, index.typed                 ; 47:30
+    3  Move r1, r6
     4  LoadInt r7, 3                        ; 47:58
     5  Call r7, index.narrowed              ; 47:49
     6  Move r2, r7
-    7  Call r8, index.rows                  ; 47:15
-    8  Move r3, r8
-    9  Call r9, index.typed                 ; 47:30
-   10  Move r4, r9
-   11  MakeRecord r0, { boxed: string, narrowed: string, rows: string, typed: string }, r1 ; 47:7
-   12  Return r0
+    7  LoadInt r8, 7                        ; 47:75
+    8  LoadConst r9, "seven"                ; 47:78
+    9  Call r8, index.boxed                 ; 47:69
+   10  Move r3, r8
+   11  Move r10, r3
+   12  Move r11, r2                         ; 47:49
+   13  Move r12, r0                         ; 47:15
+   14  Move r13, r1                         ; 47:30
+   15  MakeRecord r4, { boxed: string, narrowed: string, rows: string, typed: string }, r10 ; 47:7
+   16  Return r4
 
 fn index.typed#1 (src/index.sk8) params=1 captures=0 frame=5
     ; r0=self

@@ -16,139 +16,158 @@ fn index.main(): { bothPasswords: string, certificateNotListed: string, certific
     let password%0: Secret<string> = call @skate.secret.Secret.of("hunter2")
     let plain%1: string = "redis://cache.example.com:6380"
     let other%2: string = "redis://other.internal"
-    return record { call index.refusal({
-        let arg0%33: string = "redis://app:hunter2@cache.internal"
-        let arg1%34: Secret<string> | null = coerce(password%0 to Secret<string> | null)
-        let arg2%35: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%33, arg1%34)
-        let arg3%36: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%33, arg1%34, arg2%35)
-        let arg4%37: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%33, arg1%34, arg2%35, arg3%36)
-        call @skate.redis.Redis.configure(arg0%33, arg1%34, arg2%35, arg3%36, arg4%37)
-    }), call index.refusal({
-        let arg0%53: string = "rediss://cache.example.com:6380"
-        let arg1%54: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%53)
-        let arg2%55: string | null = coerce("ca.pem" to string | null)
-        let arg3%56: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%53, arg1%54, arg2%55)
-        let arg4%57: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%53, arg1%54, arg2%55, arg3%56)
-        call @skate.redis.Redis.configure(arg0%53, arg1%54, arg2%55, arg3%56, arg4%57)
-    }), call index.refusal({
-        let arg0%48: string = "redis://cache.internal"
-        let arg1%49: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%48)
-        let arg2%50: string | null = coerce("certs/ca.pem" to string | null)
-        let arg3%51: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%48, arg1%49, arg2%50)
-        let arg4%52: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%48, arg1%49, arg2%50, arg3%51)
-        call @skate.redis.Redis.configure(arg0%48, arg1%49, arg2%50, arg3%51, arg4%52)
-    }), {
-        let result%8: Result<Redis, ConfigurationError> = {
-            let arg0%3: string = "redis://app@cache.internal:6379/2"
-            let arg1%4: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%3)
-            let arg2%5: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%3, arg1%4)
-            let arg3%6: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%3, arg1%4, arg2%5)
-            let arg4%7: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%3, arg1%4, arg2%5, arg3%6)
-            call @skate.redis.Redis.configure(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7)
+    return {
+        let written%93: Redis = {
+            let result%8: Result<Redis, ConfigurationError> = {
+                let arg0%3: string = "redis://app@cache.internal:6379/2"
+                let arg1%4: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%3)
+                let arg2%5: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%3, arg1%4)
+                let arg3%6: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%3, arg1%4, arg2%5)
+                let arg4%7: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%3, arg1%4, arg2%5, arg3%6)
+                call @skate.redis.Redis.configure(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7)
+            }
+            if(is_failure(result%8), panic("database", cause: result%8), unwrap_ok(result%8))
         }
-        if(is_failure(result%8), panic("database", cause: result%8), unwrap_ok(result%8))
-    }, call index.refusal({
-        let arg0%43: string = other%2
-        let arg1%44: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%43)
-        let arg2%45: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%43, arg1%44)
-        let arg3%46: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%43, arg1%44, arg2%45)
-        let arg4%47: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%43, arg1%44, arg2%45, arg3%46)
-        call @skate.redis.Redis.configure(arg0%43, arg1%44, arg2%45, arg3%46, arg4%47)
-    }), call index.refusal({
-        let arg0%83: string = "redis://cache.internal/cache"
-        let arg1%84: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%83)
-        let arg2%85: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%83, arg1%84)
-        let arg3%86: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%83, arg1%84, arg2%85)
-        let arg4%87: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%83, arg1%84, arg2%85, arg3%86)
-        call @skate.redis.Redis.configure(arg0%83, arg1%84, arg2%85, arg3%86, arg4%87)
-    }), {
-        let result%14: Result<Redis, ConfigurationError> = {
-            let arg0%9: string = "redis://app:hunter2@cache.internal/1"
-            let arg1%10: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%9)
-            let arg2%11: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%9, arg1%10)
-            let arg3%12: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%9, arg1%10, arg2%11)
-            let arg4%13: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%9, arg1%10, arg2%11, arg3%12)
-            call @skate.redis.Redis.configure(arg0%9, arg1%10, arg2%11, arg3%12, arg4%13)
+        let written%94: Redis = {
+            let result%14: Result<Redis, ConfigurationError> = {
+                let arg0%9: string = "redis://app:hunter2@cache.internal/1"
+                let arg1%10: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%9)
+                let arg2%11: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%9, arg1%10)
+                let arg3%12: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%9, arg1%10, arg2%11)
+                let arg4%13: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%9, arg1%10, arg2%11, arg3%12)
+                call @skate.redis.Redis.configure(arg0%9, arg1%10, arg2%11, arg3%12, arg4%13)
+            }
+            if(is_failure(result%14), panic("url", cause: result%14), unwrap_ok(result%14))
         }
-        if(is_failure(result%14), panic("url", cause: result%14), unwrap_ok(result%14))
-    }, {
-        let result%20: Result<Redis, ConfigurationError> = {
-            let arg0%15: string = "redis://app@cache.internal"
-            let arg1%16: Secret<string> | null = coerce(password%0 to Secret<string> | null)
-            let arg2%17: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%15, arg1%16)
-            let arg3%18: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%15, arg1%16, arg2%17)
-            let arg4%19: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%15, arg1%16, arg2%17, arg3%18)
-            call @skate.redis.Redis.configure(arg0%15, arg1%16, arg2%17, arg3%18, arg4%19)
+        let written%95: Redis = {
+            let result%20: Result<Redis, ConfigurationError> = {
+                let arg0%15: string = "redis://app@cache.internal"
+                let arg1%16: Secret<string> | null = coerce(password%0 to Secret<string> | null)
+                let arg2%17: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%15, arg1%16)
+                let arg3%18: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%15, arg1%16, arg2%17)
+                let arg4%19: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%15, arg1%16, arg2%17, arg3%18)
+                call @skate.redis.Redis.configure(arg0%15, arg1%16, arg2%17, arg3%18, arg4%19)
+            }
+            if(is_failure(result%20), panic("parameter", cause: result%20), unwrap_ok(result%20))
         }
-        if(is_failure(result%20), panic("parameter", cause: result%20), unwrap_ok(result%20))
-    }, call index.refusal({
-        let arg0%38: string = plain%1
-        let arg1%39: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%38)
-        let arg2%40: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%38, arg1%39)
-        let arg3%41: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%38, arg1%39, arg2%40)
-        let arg4%42: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%38, arg1%39, arg2%40, arg3%41)
-        call @skate.redis.Redis.configure(arg0%38, arg1%39, arg2%40, arg3%41, arg4%42)
-    }), call index.refusal({
-        let arg0%78: string = "redis://cache.internal?password=hunter2"
-        let arg1%79: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%78)
-        let arg2%80: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%78, arg1%79)
-        let arg3%81: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%78, arg1%79, arg2%80)
-        let arg4%82: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%78, arg1%79, arg2%80, arg3%81)
-        call @skate.redis.Redis.configure(arg0%78, arg1%79, arg2%80, arg3%81, arg4%82)
-    }), {
-        let result%32: Result<Redis, ConfigurationError> = {
-            let arg0%27: string = "unix:///run/redis/redis.sock?db=3"
-            let arg1%28: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%27)
-            let arg2%29: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%27, arg1%28)
-            let arg3%30: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%27, arg1%28, arg2%29)
-            let arg4%31: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%27, arg1%28, arg2%29, arg3%30)
-            call @skate.redis.Redis.configure(arg0%27, arg1%28, arg2%29, arg3%30, arg4%31)
+        let written%96: Redis = {
+            let result%26: Result<Redis, ConfigurationError> = {
+                let arg0%21: string = "rediss://cache.example.com:6380"
+                let arg2%22: string | null = coerce("certs/missing.pem" to string | null)
+                let arg1%23: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%21)
+                let arg3%24: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%21, arg1%23, arg2%22)
+                let arg4%25: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%21, arg1%23, arg2%22, arg3%24)
+                call @skate.redis.Redis.configure(arg0%21, arg1%23, arg2%22, arg3%24, arg4%25)
+            }
+            if(is_failure(result%26), panic("tls", cause: result%26), unwrap_ok(result%26))
         }
-        if(is_failure(result%32), panic("socket", cause: result%32), unwrap_ok(result%32))
-    }, call index.refusal({
-        let arg0%58: string = "unix:///tmp/redis.sock"
-        let arg1%59: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%58)
-        let arg2%60: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%58, arg1%59)
-        let arg3%61: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%58, arg1%59, arg2%60)
-        let arg4%62: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%58, arg1%59, arg2%60, arg3%61)
-        call @skate.redis.Redis.configure(arg0%58, arg1%59, arg2%60, arg3%61, arg4%62)
-    }), call index.refusal({
-        let arg0%73: string = "redis+unix:///run/redis/redis.sock"
-        let arg1%74: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%73)
-        let arg2%75: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%73, arg1%74)
-        let arg3%76: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%73, arg1%74, arg2%75)
-        let arg4%77: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%73, arg1%74, arg2%75, arg3%76)
-        call @skate.redis.Redis.configure(arg0%73, arg1%74, arg2%75, arg3%76, arg4%77)
-    }), call index.refusal({
-        let arg0%88: string = "redis://cache.internal"
-        let arg1%89: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%88)
-        let arg2%90: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%88, arg1%89)
-        let arg3%91: Duration = call @skate.timestamp.Duration.fromSeconds(0: integer)
-        let arg4%92: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%88, arg1%89, arg2%90, arg3%91)
-        call @skate.redis.Redis.configure(arg0%88, arg1%89, arg2%90, arg3%91, arg4%92)
-    }), {
-        let result%26: Result<Redis, ConfigurationError> = {
-            let arg0%21: string = "rediss://cache.example.com:6380"
-            let arg1%22: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%21)
-            let arg2%23: string | null = coerce("certs/missing.pem" to string | null)
-            let arg3%24: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%21, arg1%22, arg2%23)
-            let arg4%25: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%21, arg1%22, arg2%23, arg3%24)
-            call @skate.redis.Redis.configure(arg0%21, arg1%22, arg2%23, arg3%24, arg4%25)
+        let written%97: Redis = {
+            let result%32: Result<Redis, ConfigurationError> = {
+                let arg0%27: string = "unix:///run/redis/redis.sock?db=3"
+                let arg1%28: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%27)
+                let arg2%29: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%27, arg1%28)
+                let arg3%30: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%27, arg1%28, arg2%29)
+                let arg4%31: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%27, arg1%28, arg2%29, arg3%30)
+                call @skate.redis.Redis.configure(arg0%27, arg1%28, arg2%29, arg3%30, arg4%31)
+            }
+            if(is_failure(result%32), panic("socket", cause: result%32), unwrap_ok(result%32))
         }
-        if(is_failure(result%26), panic("tls", cause: result%26), unwrap_ok(result%26))
-    }, call index.refusal({
-        let arg0%63: string = "memcached://cache.internal"
-        let arg1%64: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%63)
-        let arg2%65: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%63, arg1%64)
-        let arg3%66: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%63, arg1%64, arg2%65)
-        let arg4%67: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%63, arg1%64, arg2%65, arg3%66)
-        call @skate.redis.Redis.configure(arg0%63, arg1%64, arg2%65, arg3%66, arg4%67)
-    }), call index.refusal({
-        let arg0%68: string = "valkey://cache.internal"
-        let arg1%69: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%68)
-        let arg2%70: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%68, arg1%69)
-        let arg3%71: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%68, arg1%69, arg2%70)
-        let arg4%72: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%68, arg1%69, arg2%70, arg3%71)
-        call @skate.redis.Redis.configure(arg0%68, arg1%69, arg2%70, arg3%71, arg4%72)
-    }) }
+        let written%98: string = call index.refusal({
+            let arg0%33: string = "redis://app:hunter2@cache.internal"
+            let arg1%34: Secret<string> | null = coerce(password%0 to Secret<string> | null)
+            let arg2%35: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%33, arg1%34)
+            let arg3%36: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%33, arg1%34, arg2%35)
+            let arg4%37: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%33, arg1%34, arg2%35, arg3%36)
+            call @skate.redis.Redis.configure(arg0%33, arg1%34, arg2%35, arg3%36, arg4%37)
+        })
+        let written%99: string = call index.refusal({
+            let arg0%38: string = plain%1
+            let arg1%39: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%38)
+            let arg2%40: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%38, arg1%39)
+            let arg3%41: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%38, arg1%39, arg2%40)
+            let arg4%42: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%38, arg1%39, arg2%40, arg3%41)
+            call @skate.redis.Redis.configure(arg0%38, arg1%39, arg2%40, arg3%41, arg4%42)
+        })
+        let written%100: string = call index.refusal({
+            let arg0%43: string = other%2
+            let arg1%44: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%43)
+            let arg2%45: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%43, arg1%44)
+            let arg3%46: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%43, arg1%44, arg2%45)
+            let arg4%47: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%43, arg1%44, arg2%45, arg3%46)
+            call @skate.redis.Redis.configure(arg0%43, arg1%44, arg2%45, arg3%46, arg4%47)
+        })
+        let written%101: string = call index.refusal({
+            let arg0%48: string = "redis://cache.internal"
+            let arg2%49: string | null = coerce("certs/ca.pem" to string | null)
+            let arg1%50: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%48)
+            let arg3%51: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%48, arg1%50, arg2%49)
+            let arg4%52: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%48, arg1%50, arg2%49, arg3%51)
+            call @skate.redis.Redis.configure(arg0%48, arg1%50, arg2%49, arg3%51, arg4%52)
+        })
+        let written%102: string = call index.refusal({
+            let arg0%53: string = "rediss://cache.example.com:6380"
+            let arg2%54: string | null = coerce("ca.pem" to string | null)
+            let arg1%55: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%53)
+            let arg3%56: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%53, arg1%55, arg2%54)
+            let arg4%57: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%53, arg1%55, arg2%54, arg3%56)
+            call @skate.redis.Redis.configure(arg0%53, arg1%55, arg2%54, arg3%56, arg4%57)
+        })
+        let written%103: string = call index.refusal({
+            let arg0%58: string = "unix:///tmp/redis.sock"
+            let arg1%59: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%58)
+            let arg2%60: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%58, arg1%59)
+            let arg3%61: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%58, arg1%59, arg2%60)
+            let arg4%62: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%58, arg1%59, arg2%60, arg3%61)
+            call @skate.redis.Redis.configure(arg0%58, arg1%59, arg2%60, arg3%61, arg4%62)
+        })
+        let written%104: string = call index.refusal({
+            let arg0%63: string = "memcached://cache.internal"
+            let arg1%64: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%63)
+            let arg2%65: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%63, arg1%64)
+            let arg3%66: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%63, arg1%64, arg2%65)
+            let arg4%67: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%63, arg1%64, arg2%65, arg3%66)
+            call @skate.redis.Redis.configure(arg0%63, arg1%64, arg2%65, arg3%66, arg4%67)
+        })
+        let written%105: string = call index.refusal({
+            let arg0%68: string = "valkey://cache.internal"
+            let arg1%69: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%68)
+            let arg2%70: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%68, arg1%69)
+            let arg3%71: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%68, arg1%69, arg2%70)
+            let arg4%72: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%68, arg1%69, arg2%70, arg3%71)
+            call @skate.redis.Redis.configure(arg0%68, arg1%69, arg2%70, arg3%71, arg4%72)
+        })
+        let written%106: string = call index.refusal({
+            let arg0%73: string = "redis+unix:///run/redis/redis.sock"
+            let arg1%74: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%73)
+            let arg2%75: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%73, arg1%74)
+            let arg3%76: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%73, arg1%74, arg2%75)
+            let arg4%77: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%73, arg1%74, arg2%75, arg3%76)
+            call @skate.redis.Redis.configure(arg0%73, arg1%74, arg2%75, arg3%76, arg4%77)
+        })
+        let written%107: string = call index.refusal({
+            let arg0%78: string = "redis://cache.internal?password=hunter2"
+            let arg1%79: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%78)
+            let arg2%80: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%78, arg1%79)
+            let arg3%81: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%78, arg1%79, arg2%80)
+            let arg4%82: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%78, arg1%79, arg2%80, arg3%81)
+            call @skate.redis.Redis.configure(arg0%78, arg1%79, arg2%80, arg3%81, arg4%82)
+        })
+        let written%108: string = call index.refusal({
+            let arg0%83: string = "redis://cache.internal/cache"
+            let arg1%84: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%83)
+            let arg2%85: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%83, arg1%84)
+            let arg3%86: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%83, arg1%84, arg2%85)
+            let arg4%87: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%83, arg1%84, arg2%85, arg3%86)
+            call @skate.redis.Redis.configure(arg0%83, arg1%84, arg2%85, arg3%86, arg4%87)
+        })
+        let written%109: string = call index.refusal({
+            let arg0%88: string = "redis://cache.internal"
+            let arg3%89: Duration = call @skate.timestamp.Duration.fromSeconds(0: integer)
+            let arg1%90: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%88)
+            let arg2%91: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%88, arg1%90)
+            let arg4%92: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%88, arg1%90, arg2%91, arg3%89)
+            call @skate.redis.Redis.configure(arg0%88, arg1%90, arg2%91, arg3%89, arg4%92)
+        })
+        record { written%98, written%102, written%101, written%93, written%100, written%108, written%94, written%95, written%99, written%107, written%97, written%103, written%106, written%109, written%96, written%104, written%105 }
+    }
 }

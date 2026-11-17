@@ -138,22 +138,28 @@ fn index.run(): Result<{ committed: string, doubleBegin: string, failedHalfway: 
         }
         unwrap_ok(result%10)
     }
-    return ok(record { {
-        let result%14: Result<string, Error> = call index.balances(whole%4)
-        if is_failure(result%14) {
-            return propagate(result%14) @2494
+    return ok({
+        let written%15: string = if({
+            let tested%12: Result<void, Error> = stopped%2
+            test(tested%12 is Error)
+        }, {
+            let result%13: Result<string, Error> = call index.balances(halfway%1)
+            if is_failure(result%13) {
+                return propagate(result%13) @2436
+            }
+            unwrap_ok(result%13)
+        }, "not stopped")
+        let written%16: string = {
+            let result%14: Result<string, Error> = call index.balances(whole%4)
+            if is_failure(result%14) {
+                return propagate(result%14) @2494
+            }
+            unwrap_ok(result%14)
         }
-        unwrap_ok(result%14)
-    }, call index.reason(again%9), if({
-        let tested%12: Result<void, Error> = stopped%2
-        test(tested%12 is Error)
-    }, {
-        let result%13: Result<string, Error> = call index.balances(halfway%1)
-        if is_failure(result%13) {
-            return propagate(result%13) @2436
-        }
-        unwrap_ok(result%13)
-    }, "not stopped"), call index.reason(call @skate.sql.Database.commit(none%11)) })
+        let written%17: string = call index.reason(again%9)
+        let written%18: string = call index.reason(call @skate.sql.Database.commit(none%11))
+        record { written%16, written%17, written%15, written%18 }
+    })
 }
 
 fn index.main(): { committed: string, doubleBegin: string, failedHalfway: string, noTransaction: string } {

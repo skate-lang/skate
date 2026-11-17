@@ -41,7 +41,16 @@ fn index.main(): { captured: string, checked: string, handlers: string, listed: 
     call index.refuse(1: integer)
     let checked%1: string = "ok"
     let handlers%2: Handler[] = [Handler { "shout", closure index.main#1 [] }, Handler { "trim", closure index.main#2 [] }]: Handler[]
-    return record { call index.captured(), checked%1, call index.runAll(handlers%2, " hi "), call index.listed(closure index.main#4 []), call_value plusTwo%0(5: integer), call index.maybe(closure index.main#5 []), call index.applyTwice(1: integer, closure index.main#3 []) }
+    return {
+        let written%3: integer = call index.applyTwice(1: integer, closure index.main#3 [])
+        let written%4: integer = call_value plusTwo%0(5: integer)
+        let written%5: string = call index.runAll(handlers%2, " hi ")
+        let written%6: string = call index.captured()
+        let written%7: string = checked%1
+        let written%8: string = call index.listed(closure index.main#4 [])
+        let written%9: string = call index.maybe(closure index.main#5 [])
+        record { written%6, written%7, written%5, written%8, written%4, written%9, written%3 }
+    }
 }
 
 fn index.runAll#1(handler%0: Handler): string captures [input%1: string] {

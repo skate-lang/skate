@@ -86,39 +86,43 @@ fn index.twiceOver (src/index.sk8) params=1 captures=0 frame=5
    13  Move r2, r3
    14  Return r2
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=23
-    ; r0=small r1=big
-    0  LoadInt r2, 101                      ; 57:37
-    1  MakeRecord r0, Small, r2             ; 57:28
-    2  LoadInt r2, 101                      ; 58:33
-    3  MakeRecord r1, Big, r2               ; 58:24
-    4  Copy r9, r0                          ; 61:26
-    5  Call r9, index.viaBound              ; 61:17
+fn index.main (src/index.sk8) params=0 captures=0 frame=27
+    ; r0=small r1=big r2=written r3=written r4=written r5=written
+    0  LoadInt r6, 101                      ; 57:37
+    1  MakeRecord r0, Small, r6             ; 57:28
+    2  LoadInt r6, 101                      ; 58:33
+    3  MakeRecord r1, Big, r6               ; 58:24
+    4  Copy r9, r0                          ; 60:26
+    5  Call r9, index.viaLocal              ; 60:17
     6  Move r7, r9
-    7  Copy r10, r1                         ; 61:43
-    8  Call r10, index.viaBound             ; 61:34
+    7  Copy r10, r1                         ; 60:43
+    8  Call r10, index.viaLocal             ; 60:34
     9  Move r8, r10
-   10  MakeArray r3, r7, 2                  ; 61:16
-   11  Copy r13, r0                         ; 62:26
-   12  Call r13, index.viaField             ; 62:17
+   10  MakeArray r2, r7, 2                  ; 60:16
+   11  Copy r13, r0                         ; 61:26
+   12  Call r13, index.viaBound             ; 61:17
    13  Move r11, r13
-   14  Copy r14, r1                         ; 62:43
-   15  Call r14, index.viaField             ; 62:34
+   14  Copy r14, r1                         ; 61:43
+   15  Call r14, index.viaBound             ; 61:34
    16  Move r12, r14
-   17  MakeArray r4, r11, 2                 ; 62:16
-   18  Copy r17, r0                         ; 60:26
-   19  Call r17, index.viaLocal             ; 60:17
+   17  MakeArray r3, r11, 2                 ; 61:16
+   18  Copy r17, r0                         ; 62:26
+   19  Call r17, index.viaField             ; 62:17
    20  Move r15, r17
-   21  Copy r18, r1                         ; 60:43
-   22  Call r18, index.viaLocal             ; 60:34
+   21  Copy r18, r1                         ; 62:43
+   22  Call r18, index.viaField             ; 62:34
    23  Move r16, r18
-   24  MakeArray r5, r15, 2                 ; 60:16
+   24  MakeArray r4, r15, 2                 ; 62:16
    25  Move r21, r0                         ; 63:27
    26  Call r21, index.twiceOver            ; 63:17
    27  Move r19, r21
    28  Move r22, r1                         ; 63:45
    29  Call r22, index.twiceOver            ; 63:35
    30  Move r20, r22
-   31  MakeArray r6, r19, 2                 ; 63:16
-   32  MakeRecord r2, { bound: integer[], field: integer[], local: integer[], twice: integer[] }, r3 ; 59:12
-   33  Return r2
+   31  MakeArray r5, r19, 2                 ; 63:16
+   32  Move r23, r3                         ; 61:16
+   33  Move r24, r4                         ; 62:16
+   34  Move r25, r2                         ; 60:16
+   35  Move r26, r5                         ; 63:16
+   36  MakeRecord r6, { bound: integer[], field: integer[], local: integer[], twice: integer[] }, r23 ; 59:12
+   37  Return r6

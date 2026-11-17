@@ -59,5 +59,10 @@ fn index.main(): { named: string, shapes: string, widest: string } {
         call_mutating @skate.array.$Item[].push(described%1, call index.describe(shape%4)) into described%1
     }
     let person%5: Named = coerce(Person { "Ada" } to Named)
-    return record { call_required r10(person%5), call @skate.array.string[].join(described%1, "/"), call index.widest(shapes%0) }
+    return {
+        let written%6: string = call @skate.array.string[].join(described%1, "/")
+        let written%7: string = call index.widest(shapes%0)
+        let written%8: string = call_required r10(person%5)
+        record { written%8, written%6, written%7 }
+    }
 }

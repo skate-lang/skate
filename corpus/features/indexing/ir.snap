@@ -121,5 +121,13 @@ fn index.nested(): string {
 
 fn index.main(): { byKey: string, lenient: string, nested: string, precise: string, safe: string, written: string } {
     let prices%0: Map<string, decimal> = map_from_record(record { 1.20: decimal })
-    return record { call index.byKey(Settings { "dark", "en" }), call index.lenient(["a", "b"]: string[], prices%0), call index.nested(), call index.precise(["a"]: string[], prices%0), add(add(call index.safe(coerce([["x", "y"]: string[]]: string[][] to string[][] | null)), "/"), call index.safe(coerce(null to string[][] | null))), call index.written() }
+    return {
+        let written%1: string = call index.lenient(["a", "b"]: string[], prices%0)
+        let written%2: string = call index.precise(["a"]: string[], prices%0)
+        let written%3: string = call index.byKey(Settings { "dark", "en" })
+        let written%4: string = call index.written()
+        let written%5: string = add(add(call index.safe(coerce([["x", "y"]: string[]]: string[][] to string[][] | null)), "/"), call index.safe(coerce(null to string[][] | null)))
+        let written%6: string = call index.nested()
+        record { written%3, written%1, written%6, written%2, written%5, written%4 }
+    }
 }

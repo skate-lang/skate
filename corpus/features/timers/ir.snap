@@ -136,7 +136,18 @@ fn index.failed(): string {
 
 fn index.main(): { cancelled: string, failed: string, kept: string, ordered: string, past: string, repeating: string, replaced: string, separate: string, tenSeconds: string } {
     call index.wait(0: integer)
-    return record { call index.cancelled(), call index.failed(), call index.kept(), call index.ordered(), call index.past(), call index.repeating(), call index.replaced(), call index.separate(), call index.tenSeconds() }
+    return {
+        let written%0: string = call index.tenSeconds()
+        let written%1: string = call index.replaced()
+        let written%2: string = call index.cancelled()
+        let written%3: string = call index.ordered()
+        let written%4: string = call index.repeating()
+        let written%5: string = call index.past()
+        let written%6: string = call index.kept()
+        let written%7: string = call index.separate()
+        let written%8: string = call index.failed()
+        record { written%2, written%8, written%6, written%3, written%5, written%4, written%1, written%7, written%0 }
+    }
 }
 
 fn index.timers(): Timers {

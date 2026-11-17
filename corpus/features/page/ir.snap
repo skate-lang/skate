@@ -14,7 +14,11 @@ dispatch r6 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBac
 dispatch r7 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
 
 fn index.entryPage(title%0: string): Html {
-    return call @skate.html.Page.finish(call @skate.html.Page.addToHead(call @skate.html.Page.addMeta(call @skate.html.Page.addMeta(call @skate.html.Page.addStylesheet(g13, "/entry.css"), coerce("description" to AllowedMetaName), "A <b>cat</b> & a \"mouse\", who's who \0"), coerce("author" to AllowedMetaName), "Ada"), "<link rel=\"preload\" href=\"/font.woff2\" as=\"font\">"), record { add(add("<h1>", escape(title%0 @text)), "</h1>"), title%0 })
+    return call @skate.html.Page.finish(call @skate.html.Page.addToHead(call @skate.html.Page.addMeta(call @skate.html.Page.addMeta(call @skate.html.Page.addStylesheet(g13, "/entry.css"), coerce("description" to AllowedMetaName), "A <b>cat</b> & a \"mouse\", who's who \0"), coerce("author" to AllowedMetaName), "Ada"), "<link rel=\"preload\" href=\"/font.woff2\" as=\"font\">"), {
+        let written%1: string = title%0
+        let written%2: Html = add(add("<h1>", escape(title%0 @text)), "</h1>")
+        record { written%2, written%1 }
+    })
 }
 
 fn index.plain(): Html {
@@ -34,28 +38,33 @@ fn index.blocked(): Html {
 }
 
 fn index.main(): { blocked: string[], plain: string[], site: string[] } {
-    return record { {
-        let arg0%6: string = to_text(call index.blocked())
-        let arg1%7: string = "\n"
-        let arg2%8: integer | null = call @skate.string.split#default.limit(arg0%6, arg1%7)
-        call @skate.string.string.split(arg0%6, arg1%7, arg2%8)
-    }, {
-        let arg0%3: string = to_text(call index.plain())
-        let arg1%4: string = "\n"
-        let arg2%5: integer | null = call @skate.string.split#default.limit(arg0%3, arg1%4)
-        call @skate.string.string.split(arg0%3, arg1%4, arg2%5)
-    }, {
-        let arg0%0: string = to_text(call index.entryPage("Tom & \"Jerry\" <3"))
-        let arg1%1: string = "\n"
-        let arg2%2: integer | null = call @skate.string.split#default.limit(arg0%0, arg1%1)
-        call @skate.string.string.split(arg0%0, arg1%1, arg2%2)
-    } }
+    return {
+        let written%9: string[] = {
+            let arg0%0: string = to_text(call index.entryPage("Tom & \"Jerry\" <3"))
+            let arg1%1: string = "\n"
+            let arg2%2: integer | null = call @skate.string.split#default.limit(arg0%0, arg1%1)
+            call @skate.string.string.split(arg0%0, arg1%1, arg2%2)
+        }
+        let written%10: string[] = {
+            let arg0%3: string = to_text(call index.plain())
+            let arg1%4: string = "\n"
+            let arg2%5: integer | null = call @skate.string.split#default.limit(arg0%3, arg1%4)
+            call @skate.string.string.split(arg0%3, arg1%4, arg2%5)
+        }
+        let written%11: string[] = {
+            let arg0%6: string = to_text(call index.blocked())
+            let arg1%7: string = "\n"
+            let arg2%8: integer | null = call @skate.string.split#default.limit(arg0%6, arg1%7)
+            call @skate.string.string.split(arg0%6, arg1%7, arg2%8)
+        }
+        record { written%11, written%10, written%9 }
+    }
 }
 
 fn index.page(): Html<{ body: Html, head: Html, title: string }> {
     return call @skate.html.Page.addScript(call @skate.html.Page.addStylesheet(call @skate.html.Page.addStylesheet({
-        let arg0%0: string = call @skate.html.Page.create#default.language()
-        let arg1%1: string | null = coerce("/icon.svg" to string | null)
-        call @skate.html.Page.create(arg0%0, arg1%1)
+        let arg1%0: string | null = coerce("/icon.svg" to string | null)
+        let arg0%1: string = call @skate.html.Page.create#default.language()
+        call @skate.html.Page.create(arg0%1, arg1%0)
     }, "/base.css"), "/theme.css"), "/app.js")
 }

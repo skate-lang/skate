@@ -19,7 +19,12 @@ fn index.main(): Seen {
     call @skate.log.log(coerce("info" to Level), "direct")
     call @skate.log.log(coerce("error" to Level), "a \\ b")
     let entries%1: LogEntry[] = call @skate.test.logged()
-    return Seen { call @skate.array.string[].join(call @skate.array.$Item[].map(entries%1, coerce(closure index.main#1 [] to (item: LogEntry) => string)), "|"), call @skate.array.string[].join(coerce(call @skate.array.$Item[].map(entries%1, coerce(closure index.main#2 [] to (item: LogEntry) => Level)) to string[]), ","), quietly%0 }
+    return {
+        let written%2: string = call @skate.array.string[].join(call @skate.array.$Item[].map(entries%1, coerce(closure index.main#1 [] to (item: LogEntry) => string)), "|")
+        let written%3: string = quietly%0
+        let written%4: string = call @skate.array.string[].join(coerce(call @skate.array.$Item[].map(entries%1, coerce(closure index.main#2 [] to (item: LogEntry) => Level)) to string[]), ",")
+        Seen { written%2, written%4, written%3 }
+    }
 }
 
 fn index.main#1(entry%0: LogEntry): string {

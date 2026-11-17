@@ -41,7 +41,13 @@ fn index.main(): { initial: string, mine: string, other: string, theirs: string 
     let mutable mine%1: Flags = call @skate.process.Shared.get(g13)
     call_mutating @skate.array.$Item[].push(mine%1.regions#1, "ap") into mine%1.regions#1
     call index.inAnotherRun("look", index.look)
-    return record { initial%0, call index.describe(mine%1), call @skate.process.Shared.get(g14), call @skate.process.Shared.get(g15) }
+    return {
+        let written%2: string = initial%0
+        let written%3: string = call @skate.process.Shared.get(g15)
+        let written%4: string = call index.describe(mine%1)
+        let written%5: string = call @skate.process.Shared.get(g14)
+        record { written%2, written%4, written%5, written%3 }
+    }
 }
 
 fn index.flags(): Shared<Flags> {

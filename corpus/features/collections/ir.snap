@@ -69,7 +69,16 @@ fn index.setsCompare(): string {
 }
 
 fn index.main(): { grown: string, maps: string, searched: string, sets: string, setsCompare: string, sorted: string, transformed: string } {
-    return record { call index.grown(), call index.maps(), call index.searched([1: integer, 2: integer, 3: integer, 4: integer]: integer[]), call index.sets(), call index.setsCompare(), call index.sorted(), call index.transformed([1: integer, 2: integer, 3: integer]: integer[]) }
+    return {
+        let written%0: string = call index.transformed([1: integer, 2: integer, 3: integer]: integer[])
+        let written%1: string = call index.searched([1: integer, 2: integer, 3: integer, 4: integer]: integer[])
+        let written%2: string = call index.grown()
+        let written%3: string = call index.sorted()
+        let written%4: string = call index.maps()
+        let written%5: string = call index.sets()
+        let written%6: string = call index.setsCompare()
+        record { written%2, written%4, written%1, written%5, written%6, written%3, written%0 }
+    }
 }
 
 fn index.shown#1(number%0: integer): string {

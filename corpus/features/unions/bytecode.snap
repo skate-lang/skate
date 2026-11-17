@@ -152,51 +152,51 @@ fn index.nickname (src/index.sk8) params=1 captures=0 frame=6
    10  LoadConst r2, "n/a"                  ; 67:70
    11  Return r2
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=98
-    ; r0=first r1=payments r2=holders r3=matched r4=items r5=index r6=payment r7=matched r8=card r9=transfer r10=entry r11=entry r12=entry r13=value
-    0  LoadConst r14, "Ada"                 ; 81:37
-    1  LoadConst r15, "4242"                ; 81:51
-    2  MakeRecord r0, Card, r14             ; 81:27
-    3  LoadConst r16, "Ada"                 ; 83:24
-    4  LoadConst r17, "4242"                ; 83:38
-    5  MakeRecord r14, Card, r16            ; 83:14
-    6  LoadConst r18, "Bo"                  ; 84:28
-    7  LoadConst r19, "Deutsche"            ; 84:40
-    8  MakeRecord r15, Transfer, r18        ; 84:18
-    9  MakeArray r1, r14, 2                 ; 82:36
-   10  MakeArray r2, r14, 0                 ; 86:33
-   11  MakeArray r3, r14, 0                 ; 87:33
+fn index.main (src/index.sk8) params=0 captures=0 frame=108
+    ; r0=first r1=payments r2=holders r3=matched r4=items r5=index r6=payment r7=matched r8=card r9=transfer r10=entry r11=entry r12=entry r13=value r14=written r15=written r16=written r17=written r18=written r19=written r20=written r21=written r22=written r23=written
+    0  LoadConst r24, "Ada"                 ; 81:37
+    1  LoadConst r25, "4242"                ; 81:51
+    2  MakeRecord r0, Card, r24             ; 81:27
+    3  LoadConst r26, "Ada"                 ; 83:24
+    4  LoadConst r27, "4242"                ; 83:38
+    5  MakeRecord r24, Card, r26            ; 83:14
+    6  LoadConst r28, "Bo"                  ; 84:28
+    7  LoadConst r29, "Deutsche"            ; 84:40
+    8  MakeRecord r25, Transfer, r28        ; 84:18
+    9  MakeArray r1, r24, 2                 ; 82:36
+   10  MakeArray r2, r24, 0                 ; 86:33
+   11  MakeArray r3, r24, 0                 ; 87:33
    12  Copy r4, r1                          ; 88:30
    13  LoadInt r5, 0                        ; 88:5
-   14  ArrayLen r15, r4
-   15  CmpS64 r14, r5, r15, >=
-   16  JumpIfTrue r14, -> 44
+   14  ArrayLen r25, r4
+   15  CmpS64 r24, r5, r25, >=
+   16  JumpIfTrue r24, -> 44
    17  ArrayElement r6, r4, r5
-   18  LoadInt r14, 1
-   19  AddS64 r5, r5, r14
-   20  Copy r17, r6                         ; 89:29
-   21  Call r17, index.holder               ; 89:22
-   22  Move r16, r17
-   23  Move r15, r2                         ; 89:9
-   24  Call r15, @skate.array.$Item[].push
-   25  Move r2, r16
-   26  Move r14, r15
+   18  LoadInt r24, 1
+   19  AddS64 r5, r5, r24
+   20  Copy r27, r6                         ; 89:29
+   21  Call r27, index.holder               ; 89:22
+   22  Move r26, r27
+   23  Move r25, r2                         ; 89:9
+   24  Call r25, @skate.array.$Item[].push
+   25  Move r2, r26
+   26  Move r24, r25
    27  Move r7, r6                          ; 93:20
-   28  IsTag r17, r7, Card                  ; 93:13
-   29  JumpIfFalse r17, -> 33
+   28  IsTag r27, r7, Card                  ; 93:13
+   29  JumpIfFalse r27, -> 33
    30  Move r8, r7
-   31  GetField r16, r8, .last4, #1         ; 94:31
+   31  GetField r26, r8, .last4, #1         ; 94:31
    32  Jump -> 39                           ; 93:13
-   33  IsTag r18, r7, Transfer
-   34  JumpIfFalse r18, -> 38
+   33  IsTag r28, r7, Transfer
+   34  JumpIfFalse r28, -> 38
    35  Move r9, r7
-   36  GetField r16, r9, .bank, #1          ; 95:39
+   36  GetField r26, r9, .bank, #1          ; 95:39
    37  Jump -> 39                           ; 93:13
    38  Unreachable
-   39  Move r15, r3                         ; 92:9
-   40  Call r15, @skate.array.$Item[].push
-   41  Move r3, r16
-   42  Move r14, r15
+   39  Move r25, r3                         ; 92:9
+   40  Call r25, @skate.array.$Item[].push
+   41  Move r3, r26
+   42  Move r24, r25
    43  Jump -> 14
    44  LoadInt r28, 0                       ; 100:41
    45  IndexGet r10, r1, r28                ; 100:32
@@ -224,7 +224,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
    67  Copy r33, r0                         ; 100:81
    68  Call r33, index.described            ; 100:56
    69  Move r32, r33
-   70  ConcatStr r15, r25, r32              ; 100:20
+   70  ConcatStr r14, r25, r32              ; 100:20
    71  Copy r39, r0                         ; 101:38
    72  Call r39, index.maybeDescribed       ; 101:23
    73  Move r38, r39
@@ -233,94 +233,104 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
    76  LoadNull r42                         ; 101:62
    77  Call r42, index.maybeDescribed       ; 101:47
    78  Move r41, r42
-   79  ConcatStr r16, r37, r41              ; 101:21
-   80  LoadInt r44, 0                       ; 103:30
-   81  IndexGet r12, r1, r44                ; 103:21
-   82  IsFailure r45, r12
-   83  JumpIfFalse r45, -> 86
-   84  LoadNull r13
-   85  Jump -> 87
-   86  UnwrapOk r13, r12
-   87  IsNull r46, r13
-   88  JumpIfFalse r46, -> 90
-   89  Copy r13, r0                         ; 103:36
-   90  IsTag r47, r13, Card                 ; 103:21
-   91  JumpIfFalse r47, -> 99
-   92  Move r48, r13
-   93  LoadInt r50, 7                       ; 103:52
-   94  LoadInt r51, 8                       ; 103:55
-   95  MakeArray r49, r50, 2                ; 103:51
-   96  Call r48, index.Card.firstOf         ; 103:20
-   97  Move r43, r48
-   98  Jump -> 105                          ; 103:21
-   99  Move r52, r13
-  100  LoadInt r54, 7                       ; 103:52
-  101  LoadInt r55, 8                       ; 103:55
-  102  MakeArray r53, r54, 2                ; 103:51
-  103  Call r52, index.Transfer.firstOf     ; 103:20
-  104  Move r43, r52
-  105  IsNull r56, r43
-  106  JumpIfFalse r56, -> 108
-  107  LoadInt r43, 0                       ; 103:62
-  108  ToText r17, r43, s64                 ; 103:18
-  109  LoadConst r58, "Ada"                 ; 104:42
-  110  LoadInt r59, 1                       ; 104:56
-  111  MakeRecord r57, Admin, r58           ; 104:34
-  112  Call r57, index.greeted              ; 104:18
-  113  Move r18, r57
-  114  Move r60, r2                         ; 105:17
-  115  LoadConst r61, "/"                   ; 105:30
-  116  Call r60, @skate.array.string[].join ; 105:17
-  117  Move r19, r60
-  118  LoadConst r65, "Ada"                 ; 107:42
-  119  LoadInt r66, 1                       ; 107:56
-  120  MakeRecord r64, Admin, r65           ; 107:34
-  121  Call r64, index.named                ; 107:22
-  122  Move r63, r64
-  123  LoadConst r67, "/"                   ; 107:20
-  124  ConcatStr r62, r63, r67
-  125  LoadConst r70, "Bo"                  ; 107:84
-  126  LoadInt r71, 2020                    ; 107:97
-  127  MakeRecord r69, Owner, r70           ; 107:76
-  128  Call r69, index.named                ; 107:64
-  129  Move r68, r69
-  130  ConcatStr r20, r62, r68              ; 107:20
-  131  Move r74, r0                         ; 102:20
-  132  Call r74, index.Card.initial
-  133  Move r73, r74
-  134  LoadConst r75, "/"                   ; 102:18
-  135  ConcatStr r72, r73, r75
-  136  LoadConst r78, "Bo"                  ; 102:55
-  137  LoadConst r79, "Deutsche"            ; 102:67
-  138  MakeRecord r77, Transfer, r78        ; 102:45
-  139  Call r77, index.Transfer.initial     ; 102:36
-  140  Move r76, r77
-  141  ConcatStr r21, r72, r76              ; 102:18
-  142  Move r80, r3                         ; 106:18
-  143  LoadConst r81, "/"                   ; 106:31
-  144  Call r80, @skate.array.string[].join ; 106:18
-  145  Move r22, r80
-  146  LoadConst r85, "Grace"               ; 109:43
-  147  LoadConst r86, " Amazing "           ; 109:62
-  148  MakeRecord r84, User, r85            ; 109:35
-  149  Call r84, index.nickname             ; 109:21
-  150  Move r83, r84
-  151  LoadConst r87, "/"                   ; 109:19
-  152  ConcatStr r82, r83, r87
-  153  LoadConst r90, "Ada"                 ; 109:102
-  154  LoadNull r91                         ; 109:119
-  155  MakeRecord r89, User, r90            ; 109:94
-  156  Call r89, index.nickname             ; 109:80
-  157  Move r88, r89
-  158  ConcatStr r23, r82, r88              ; 109:19
-  159  LoadConst r94, "paid"                ; 108:26
-  160  Call r94, index.colour               ; 108:19
-  161  Move r93, r94
-  162  LoadConst r95, "/"                   ; 108:17
-  163  ConcatStr r92, r93, r95
-  164  LoadConst r97, "pending"             ; 108:43
-  165  Call r97, index.colour               ; 108:36
-  166  Move r96, r97
-  167  ConcatStr r24, r92, r96              ; 108:17
-  168  MakeRecord r14, { described: string, dispatched: string, generic: string, greeted: string, holder: string, inherited: string, initial: string, matched: string, nickname: string, status: string }, r15 ; 99:12
-  169  Return r14
+   79  ConcatStr r15, r37, r41              ; 101:21
+   80  Copy r45, r0                         ; 102:20
+   81  Call r45, index.Card.initial
+   82  Move r44, r45
+   83  LoadConst r46, "/"                   ; 102:18
+   84  ConcatStr r43, r44, r46
+   85  LoadConst r49, "Bo"                  ; 102:55
+   86  LoadConst r50, "Deutsche"            ; 102:67
+   87  MakeRecord r48, Transfer, r49        ; 102:45
+   88  Call r48, index.Transfer.initial     ; 102:36
+   89  Move r47, r48
+   90  ConcatStr r16, r43, r47              ; 102:18
+   91  LoadInt r52, 0                       ; 103:30
+   92  IndexGet r12, r1, r52                ; 103:21
+   93  IsFailure r53, r12
+   94  JumpIfFalse r53, -> 97
+   95  LoadNull r13
+   96  Jump -> 98
+   97  UnwrapOk r13, r12
+   98  IsNull r54, r13
+   99  JumpIfFalse r54, -> 101
+  100  Move r13, r0                         ; 103:36
+  101  IsTag r55, r13, Card                 ; 103:21
+  102  JumpIfFalse r55, -> 110
+  103  Move r56, r13
+  104  LoadInt r58, 7                       ; 103:52
+  105  LoadInt r59, 8                       ; 103:55
+  106  MakeArray r57, r58, 2                ; 103:51
+  107  Call r56, index.Card.firstOf         ; 103:20
+  108  Move r51, r56
+  109  Jump -> 116                          ; 103:21
+  110  Move r60, r13
+  111  LoadInt r62, 7                       ; 103:52
+  112  LoadInt r63, 8                       ; 103:55
+  113  MakeArray r61, r62, 2                ; 103:51
+  114  Call r60, index.Transfer.firstOf     ; 103:20
+  115  Move r51, r60
+  116  IsNull r64, r51
+  117  JumpIfFalse r64, -> 119
+  118  LoadInt r51, 0                       ; 103:62
+  119  ToText r17, r51, s64                 ; 103:18
+  120  LoadConst r66, "Ada"                 ; 104:42
+  121  LoadInt r67, 1                       ; 104:56
+  122  MakeRecord r65, Admin, r66           ; 104:34
+  123  Call r65, index.greeted              ; 104:18
+  124  Move r18, r65
+  125  Move r68, r2                         ; 105:17
+  126  LoadConst r69, "/"                   ; 105:30
+  127  Call r68, @skate.array.string[].join ; 105:17
+  128  Move r19, r68
+  129  Move r70, r3                         ; 106:18
+  130  LoadConst r71, "/"                   ; 106:31
+  131  Call r70, @skate.array.string[].join ; 106:18
+  132  Move r20, r70
+  133  LoadConst r75, "Ada"                 ; 107:42
+  134  LoadInt r76, 1                       ; 107:56
+  135  MakeRecord r74, Admin, r75           ; 107:34
+  136  Call r74, index.named                ; 107:22
+  137  Move r73, r74
+  138  LoadConst r77, "/"                   ; 107:20
+  139  ConcatStr r72, r73, r77
+  140  LoadConst r80, "Bo"                  ; 107:84
+  141  LoadInt r81, 2020                    ; 107:97
+  142  MakeRecord r79, Owner, r80           ; 107:76
+  143  Call r79, index.named                ; 107:64
+  144  Move r78, r79
+  145  ConcatStr r21, r72, r78              ; 107:20
+  146  LoadConst r84, "paid"                ; 108:26
+  147  Call r84, index.colour               ; 108:19
+  148  Move r83, r84
+  149  LoadConst r85, "/"                   ; 108:17
+  150  ConcatStr r82, r83, r85
+  151  LoadConst r87, "pending"             ; 108:43
+  152  Call r87, index.colour               ; 108:36
+  153  Move r86, r87
+  154  ConcatStr r22, r82, r86              ; 108:17
+  155  LoadConst r91, "Grace"               ; 109:43
+  156  LoadConst r92, " Amazing "           ; 109:62
+  157  MakeRecord r90, User, r91            ; 109:35
+  158  Call r90, index.nickname             ; 109:21
+  159  Move r89, r90
+  160  LoadConst r93, "/"                   ; 109:19
+  161  ConcatStr r88, r89, r93
+  162  LoadConst r96, "Ada"                 ; 109:102
+  163  LoadNull r97                         ; 109:119
+  164  MakeRecord r95, User, r96            ; 109:94
+  165  Call r95, index.nickname             ; 109:80
+  166  Move r94, r95
+  167  ConcatStr r23, r88, r94              ; 109:19
+  168  Move r98, r14                        ; 100:20
+  169  Move r99, r15                        ; 101:21
+  170  Move r100, r17                       ; 103:18
+  171  Move r101, r18                       ; 104:18
+  172  Move r102, r19                       ; 105:17
+  173  Move r103, r21                       ; 107:20
+  174  Move r104, r16                       ; 102:18
+  175  Move r105, r20                       ; 106:18
+  176  Move r106, r23                       ; 109:19
+  177  Move r107, r22                       ; 108:17
+  178  MakeRecord r24, { described: string, dispatched: string, generic: string, greeted: string, holder: string, inherited: string, initial: string, matched: string, nickname: string, status: string }, r98 ; 99:12
+  179  Return r24

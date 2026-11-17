@@ -35,10 +35,19 @@ fn index.page(): Html<{ body: Html }> {
 }
 
 fn index.main(): { attribute: Html, blocked: Html, flags: Html, list: Html, rendered: Html, text: Html, url: Html } {
-    return record { call index.attribute("\"Grace\""), call index.blocked("javascript:alert(1)"), call index.flags(true, false), call index.list(["Ada & <Lovelace>"]: string[]), {
-        let values%0: { body: Html } = record { "<p>hi</p>" }
-        render(call index.page(), body: markup values%0.body#0)
-    }, call index.text("Ada & <Lovelace>"), call index.url("a b&c") }
+    return {
+        let written%1: Html = call index.text("Ada & <Lovelace>")
+        let written%2: Html = call index.attribute("\"Grace\"")
+        let written%3: Html = call index.url("a b&c")
+        let written%4: Html = call index.blocked("javascript:alert(1)")
+        let written%5: Html = call index.flags(true, false)
+        let written%6: Html = call index.list(["Ada & <Lovelace>"]: string[])
+        let written%7: Html = {
+            let values%0: { body: Html } = record { "<p>hi</p>" }
+            render(call index.page(), body: markup values%0.body#0)
+        }
+        record { written%2, written%4, written%5, written%6, written%7, written%1, written%3 }
+    }
 }
 
 fn index.list#1(name%0: string): Html {

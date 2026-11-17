@@ -171,20 +171,28 @@ fn index.sameName (src/index.sk8) params=0 captures=0 frame=10
    17  TemplateFinish r3, r5
    18  Return r3
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=15
-    0  Call r8, index.annotated             ; 72:16
-    1  Move r1, r8
-    2  Call r9, index.finishedQuery         ; 74:20
-    3  Move r2, r9
-    4  Call r10, index.page                 ; 71:11
-    5  Move r3, r10
+fn index.main (src/index.sk8) params=0 captures=0 frame=22
+    ; r0=written r1=written r2=written r3=written r4=written r5=written r6=written
+    0  Call r8, index.text                  ; 70:11
+    1  Move r0, r8
+    2  Call r9, index.page                  ; 71:11
+    3  Move r1, r9
+    4  Call r10, index.annotated            ; 72:16
+    5  Move r2, r10
     6  Call r11, index.query                ; 73:12
-    7  Move r4, r11
-    8  Call r12, index.sameName             ; 76:15
-    9  Move r5, r12
-   10  Call r13, index.text                 ; 70:11
-   11  Move r6, r13
-   12  Call r14, index.typed                ; 75:12
-   13  Move r7, r14
-   14  MakeRecord r0, { annotated: string, finishedQuery: Sql, page: string, query: Sql, sameName: string, text: string, typed: string }, r1 ; 69:7
-   15  Return r0
+    7  Move r3, r11
+    8  Call r12, index.finishedQuery        ; 74:20
+    9  Move r4, r12
+   10  Call r13, index.typed                ; 75:12
+   11  Move r5, r13
+   12  Call r14, index.sameName             ; 76:15
+   13  Move r6, r14
+   14  Move r15, r2                         ; 72:16
+   15  Move r16, r4                         ; 74:20
+   16  Move r17, r1                         ; 71:11
+   17  Move r18, r3                         ; 73:12
+   18  Move r19, r6                         ; 76:15
+   19  Move r20, r0                         ; 70:11
+   20  Move r21, r5                         ; 75:12
+   21  MakeRecord r7, { annotated: string, finishedQuery: Sql, page: string, query: Sql, sameName: string, text: string, typed: string }, r15 ; 69:7
+   22  Return r7

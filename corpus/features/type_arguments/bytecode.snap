@@ -31,102 +31,108 @@ fn index.decode (src/index.sk8) params=1 captures=0 frame=20
    24  MakeOk r6, r7                        ; 29:5
    25  Return r6
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=38
-    ; r0=names r1=rows r2=result r3=users r4=arg0 r5=arg1 r6=arg2 r7=arg3 r8=result r9=page r10=entry r11=value
-    0  LoadConst r12, type string           ; 41:31
-    1  Call r12, index.emptyList<string>    ; 41:21
-    2  Move r0, r12
-    3  LoadConst r14, "a"                   ; 42:16
-    4  Move r13, r0                         ; 42:5
-    5  Call r13, @skate.array.$Item[].push
-    6  Move r0, r14
-    7  Move r12, r13
-    8  LoadConst r12, type User[]           ; 43:31
-    9  Call r12, index.emptyList<User[]>    ; 43:21
-   10  Move r1, r12
-   11  LoadConst r12, "[{\"name\":\"Ada\",\"id\":1}]" ; 44:29
-   12  Call r12, index.decode               ; 44:22
-   13  Move r2, r12
-   14  IsFailure r13, r2
-   15  JumpIfFalse r13, -> 22
-   16  MakeClosure r15, index.main#1        ; 44:62
-   17  Move r14, r15
-   18  UnwrapFailure r16, r2                ; 44:22
-   19  CallClosure r14, r16, 1
-   20  Move r3, r16
+fn index.main (src/index.sk8) params=0 captures=0 frame=44
+    ; r0=names r1=rows r2=result r3=users r4=arg0 r5=arg1 r6=arg2 r7=arg3 r8=result r9=page r10=entry r11=value r12=written r13=written r14=written r15=written r16=written r17=written
+    0  LoadConst r18, type string           ; 41:31
+    1  Call r18, index.emptyList<string>    ; 41:21
+    2  Move r0, r18
+    3  LoadConst r20, "a"                   ; 42:16
+    4  Move r19, r0                         ; 42:5
+    5  Call r19, @skate.array.$Item[].push
+    6  Move r0, r20
+    7  Move r18, r19
+    8  LoadConst r18, type User[]           ; 43:31
+    9  Call r18, index.emptyList<User[]>    ; 43:21
+   10  Move r1, r18
+   11  LoadConst r18, "[{\"name\":\"Ada\",\"id\":1}]" ; 44:29
+   12  Call r18, index.decode               ; 44:22
+   13  Move r2, r18
+   14  IsFailure r19, r2
+   15  JumpIfFalse r19, -> 22
+   16  MakeClosure r21, index.main#1        ; 44:62
+   17  Move r20, r21
+   18  UnwrapFailure r22, r2                ; 44:22
+   19  CallClosure r20, r22, 1
+   20  Move r3, r22
    21  Jump -> 23
    22  UnwrapOk r3, r2
    23  LoadConst r4, type Page<integer>     ; 45:33
    24  LoadConst r5, "{\"items\":[4,5,6],\"total\":9}" ; 45:46
-   25  Copy r12, r4                         ; 45:33
-   26  Copy r13, r5                         ; 45:46
-   27  Call r12, @skate.json.Json.decode#default.maxIssues ; 45:21
-   28  Move r6, r12
-   29  Copy r14, r4                         ; 45:33
-   30  Copy r15, r5                         ; 45:46
-   31  Copy r16, r6                         ; 45:21
-   32  Call r14, @skate.json.Json.decode#default.rules
-   33  Move r7, r14
-   34  Move r17, r4                         ; 45:33
-   35  Move r18, r5                         ; 45:46
-   36  Move r19, r6                         ; 45:21
-   37  Move r20, r7
-   38  Call r17, @skate.json.Json.decode
-   39  Move r8, r17
-   40  IsFailure r21, r8
-   41  JumpIfFalse r21, -> 48
-   42  MakeClosure r23, index.main#2        ; 45:83
-   43  Move r22, r23
-   44  UnwrapFailure r24, r8                ; 45:21
-   45  CallClosure r22, r24, 1
-   46  Move r9, r24
+   25  Copy r18, r4                         ; 45:33
+   26  Copy r19, r5                         ; 45:46
+   27  Call r18, @skate.json.Json.decode#default.maxIssues ; 45:21
+   28  Move r6, r18
+   29  Copy r20, r4                         ; 45:33
+   30  Copy r21, r5                         ; 45:46
+   31  Copy r22, r6                         ; 45:21
+   32  Call r20, @skate.json.Json.decode#default.rules
+   33  Move r7, r20
+   34  Move r23, r4                         ; 45:33
+   35  Move r24, r5                         ; 45:46
+   36  Move r25, r6                         ; 45:21
+   37  Move r26, r7
+   38  Call r23, @skate.json.Json.decode
+   39  Move r8, r23
+   40  IsFailure r27, r8
+   41  JumpIfFalse r27, -> 48
+   42  MakeClosure r29, index.main#2        ; 45:83
+   43  Move r28, r29
+   44  UnwrapFailure r30, r8                ; 45:21
+   45  CallClosure r28, r30, 1
+   46  Move r9, r30
    47  Jump -> 49
    48  UnwrapOk r9, r8
-   49  LoadConst r20, type integer          ; 51:29
-   50  LoadInt r21, 2                       ; 51:38
-   51  Call r20, index.listOf<s64>          ; 51:22
-   52  Move r19, r20
-   53  Call r19, @skate.array.$Item[].length
-   54  Move r13, r19
-   55  LoadInt r22, 0                       ; 52:24
-   56  IndexGet r10, r3, r22                ; 52:18
-   57  IsFailure r23, r10
-   58  JumpIfFalse r23, -> 61
-   59  LoadNull r11
-   60  Jump -> 62
-   61  UnwrapOk r11, r10
-   62  IsNull r24, r11
-   63  JumpIfFalse r24, -> 66
-   64  LoadNull r14
-   65  Jump -> 68
-   66  Move r25, r11
-   67  GetField r14, r25, .name, #0
-   68  IsNull r26, r14
-   69  JumpIfFalse r26, -> 71
-   70  LoadConst r14, "none"                ; 52:36
-   71  LoadConst r27, type null | string    ; 50:25
-   72  Call r27, index.noneOf<null | string> ; 50:18
-   73  Move r15, r27
-   74  IsNull r28, r15
-   75  JumpIfFalse r28, -> 77
-   76  LoadConst r15, "none"                ; 50:43
-   77  GetField r32, r9, .items, #0         ; 53:18
-   78  Call r32, @skate.array.$Item[].length
-   79  Move r31, r32
-   80  ToText r30, r31, s64
-   81  LoadConst r33, "/"                   ; 53:16
-   82  ConcatStr r29, r30, r33
-   83  GetField r35, r9, .total, #1         ; 53:38
-   84  ToText r34, r35, s64
-   85  ConcatStr r16, r29, r34              ; 53:16
-   86  Move r36, r0                         ; 48:17
-   87  Call r36, @skate.array.$Item[].length
-   88  Move r17, r36
-   89  Move r37, r1                         ; 49:15
-   90  Call r37, @skate.array.$Item[].length
-   91  Move r18, r37
-   92  MakeRecord r12, { constrained: integer, decoded: string, nothing: string, paged: string, pushed: integer, rows: integer }, r13 ; 47:12
-   93  Return r12
+   49  Move r19, r0                         ; 48:17
+   50  Call r19, @skate.array.$Item[].length
+   51  Move r12, r19
+   52  Move r20, r1                         ; 49:15
+   53  Call r20, @skate.array.$Item[].length
+   54  Move r13, r20
+   55  LoadConst r21, type null | string    ; 50:25
+   56  Call r21, index.noneOf<null | string> ; 50:18
+   57  Move r14, r21
+   58  IsNull r22, r14
+   59  JumpIfFalse r22, -> 61
+   60  LoadConst r14, "none"                ; 50:43
+   61  LoadConst r24, type integer          ; 51:29
+   62  LoadInt r25, 2                       ; 51:38
+   63  Call r24, index.listOf<s64>          ; 51:22
+   64  Move r23, r24
+   65  Call r23, @skate.array.$Item[].length
+   66  Move r15, r23
+   67  LoadInt r26, 0                       ; 52:24
+   68  IndexGet r10, r3, r26                ; 52:18
+   69  IsFailure r27, r10
+   70  JumpIfFalse r27, -> 73
+   71  LoadNull r11
+   72  Jump -> 74
+   73  UnwrapOk r11, r10
+   74  IsNull r28, r11
+   75  JumpIfFalse r28, -> 78
+   76  LoadNull r16
+   77  Jump -> 80
+   78  Move r29, r11
+   79  GetField r16, r29, .name, #0
+   80  IsNull r30, r16
+   81  JumpIfFalse r30, -> 83
+   82  LoadConst r16, "none"                ; 52:36
+   83  GetField r34, r9, .items, #0         ; 53:18
+   84  Call r34, @skate.array.$Item[].length
+   85  Move r33, r34
+   86  ToText r32, r33, s64
+   87  LoadConst r35, "/"                   ; 53:16
+   88  ConcatStr r31, r32, r35
+   89  GetField r37, r9, .total, #1         ; 53:38
+   90  ToText r36, r37, s64
+   91  ConcatStr r17, r31, r36              ; 53:16
+   92  Move r38, r15                        ; 51:22
+   93  Move r39, r16                        ; 52:18
+   94  Move r40, r14                        ; 50:18
+   95  Move r41, r17                        ; 53:16
+   96  Move r42, r12                        ; 48:17
+   97  Move r43, r13                        ; 49:15
+   98  MakeRecord r18, { constrained: integer, decoded: string, nothing: string, paged: string, pushed: integer, rows: integer }, r38 ; 47:12
+   99  Return r18
 
 fn index.main#1 (src/index.sk8) params=1 captures=0 frame=3
     ; r0=error
@@ -151,12 +157,12 @@ fn index.emptyList<User[]> (src/index.sk8) params=1 captures=0 frame=3
     0  MakeArray r1, r2, 0                  ; 18:48
     1  Return r1
 
-fn index.listOf<s64> (src/index.sk8) params=2 captures=0 frame=4
-    ; r0=$Item r1=count
-    0  MakeArray r2, r3, 0                  ; 24:74
-    1  Return r2
-
 fn index.noneOf<null | string> (src/index.sk8) params=1 captures=0 frame=2
     ; r0=$Item
     0  LoadNull r1                          ; 20:50
     1  Return r1
+
+fn index.listOf<s64> (src/index.sk8) params=2 captures=0 frame=4
+    ; r0=$Item r1=count
+    0  MakeArray r2, r3, 0                  ; 24:74
+    1  Return r2

@@ -26,78 +26,102 @@ fn index.main(): { all: string[], digits: string, e164: string, email: string, e
     let version%4: Match<{ build: string | null, major: string, minor: string, patch: string, prerelease: string | null }> | null = call @skate.regex.Regex.wholeMatch(call @skate.regex.literal(add(add("v(?:", call @skate.regex.Regex.source(g15)), ")"), type { build: string | null, major: string, minor: string, patch: string, prerelease: string | null }), "v1.0.0-beta+exp.sha.5114f85")
     let label63%5: string = call @skate.string.string.padEnd("a", 63: integer, "b")
     let label64%6: string = call @skate.string.string.padEnd("a", 64: integer, "b")
-    return record { call @skate.array.$Item[].map(call @skate.regex.Regex.allMatches(call @skate.regex.literal("[0-9]+", type {}), "1 22 333", coerce(2: integer to integer | null)), coerce(closure index.main#1 [] to (item: Match<{}>) => string)), add(add(add(add(add(add(to_text(call @skate.regex.Regex.matches(call @skate.regex.literal("[0-9]+", type {}), "١٢٣")), " "), to_text(call @skate.regex.Regex.matches(call @skate.regex.literal("\\p{Nd}+", type {}), "١٢٣"))), " "), to_text(call @skate.regex.Regex.matches(call @skate.regex.literal("[0-9]+", type {}), "42"))), " "), to_text(call @skate.regex.Regex.matches(call @skate.regex.literal("[^0-9]+", type {}), "١٢٣"))), call index.checks(g25, ["+15555550123", "+123456789012345", "+1234567890123456", "15555550123", "+0123", "+1 555 555 0123"]: string[]), call index.checks(g17, ["ann+tag@example.co.uk", "o'brien@example.ie", "a@b", "a..b@example.com", "ann", "ann @example.com", "josé@example.com", "ann@example.com."]: string[]), add(add(to_text(call @skate.regex.Regex.matches(call @skate.regex.literal(add(add("a(?:", call @skate.regex.escapeText(dots%0)), ")b"), type {}), "a.*b")), " "), to_text(call @skate.regex.Regex.matches(call @skate.regex.literal(add(add("a(?:", call @skate.regex.escapeText(dots%0)), ")b"), type {}), "axyzb"))), add(add(add(add(or_else({
-        let value%7: Match<{ day: string, month: string, year: string }> | null = first%1
-        if(test(value%7 is null), coerce(null to string | null), coerce(downcast(value%7 to Match<{ day: string, month: string, year: string }>).text#0 to string | null))
-    }, ""), " at "), to_text(or_else({
-        let value%8: Match<{ day: string, month: string, year: string }> | null = first%1
-        if(test(value%8 is null), coerce(null to integer | null), coerce(downcast(value%8 to Match<{ day: string, month: string, year: string }>).start#1 to integer | null))
-    }, -1: integer))), " year "), or_else({
-        let value%10: { day: string, month: string, year: string } | null = {
-            let value%9: Match<{ day: string, month: string, year: string }> | null = first%1
-            if(test(value%9 is null), coerce(null to { day: string, month: string, year: string } | null), coerce(downcast(value%9 to Match<{ day: string, month: string, year: string }>).groups#2 to { day: string, month: string, year: string } | null))
+    return {
+        let written%34: string = if(equal(call @skate.regex.Regex.wholeMatch(g13, "due 2026-11-11"), null), "none", "found")
+        let written%35: string = add(add(add(add(or_else({
+            let value%7: Match<{ day: string, month: string, year: string }> | null = first%1
+            if(test(value%7 is null), coerce(null to string | null), coerce(downcast(value%7 to Match<{ day: string, month: string, year: string }>).text#0 to string | null))
+        }, ""), " at "), to_text(or_else({
+            let value%8: Match<{ day: string, month: string, year: string }> | null = first%1
+            if(test(value%8 is null), coerce(null to integer | null), coerce(downcast(value%8 to Match<{ day: string, month: string, year: string }>).start#1 to integer | null))
+        }, -1: integer))), " year "), or_else({
+            let value%10: { day: string, month: string, year: string } | null = {
+                let value%9: Match<{ day: string, month: string, year: string }> | null = first%1
+                if(test(value%9 is null), coerce(null to { day: string, month: string, year: string } | null), coerce(downcast(value%9 to Match<{ day: string, month: string, year: string }>).groups#2 to { day: string, month: string, year: string } | null))
+            }
+            if(test(value%10 is null), coerce(null to string | null), coerce(downcast(value%10 to { day: string, month: string, year: string }).year#2 to string | null))
+        }, ""))
+        let written%36: string = add(add(add(add(add(add(to_text(call @skate.regex.Regex.matches(call @skate.regex.literal("[0-9]+", type {}), "١٢٣")), " "), to_text(call @skate.regex.Regex.matches(call @skate.regex.literal("\\p{Nd}+", type {}), "١٢٣"))), " "), to_text(call @skate.regex.Regex.matches(call @skate.regex.literal("[0-9]+", type {}), "42"))), " "), to_text(call @skate.regex.Regex.matches(call @skate.regex.literal("[^0-9]+", type {}), "١٢٣")))
+        let written%37: string = add(add(to_text(call @skate.regex.Regex.matches(call @skate.regex.literal(add(add("a(?:", call @skate.regex.escapeText(dots%0)), ")b"), type {}), "a.*b")), " "), to_text(call @skate.regex.Regex.matches(call @skate.regex.literal(add(add("a(?:", call @skate.regex.escapeText(dots%0)), ")b"), type {}), "axyzb")))
+        let written%38: string = add(add(add(add(or_else({
+            let value%12: { digits: string, sign: string | null } | null = {
+                let value%11: Match<{ digits: string, sign: string | null }> | null = absent%2
+                if(test(value%11 is null), coerce(null to { digits: string, sign: string | null } | null), coerce(downcast(value%11 to Match<{ digits: string, sign: string | null }>).groups#2 to { digits: string, sign: string | null } | null))
+            }
+            if(test(value%12 is null), coerce(null to string | null), downcast(value%12 to { digits: string, sign: string | null }).sign#1)
+        }, "null"), " "), or_else({
+            let value%14: { digits: string, sign: string | null } | null = {
+                let value%13: Match<{ digits: string, sign: string | null }> | null = absent%2
+                if(test(value%13 is null), coerce(null to { digits: string, sign: string | null } | null), coerce(downcast(value%13 to Match<{ digits: string, sign: string | null }>).groups#2 to { digits: string, sign: string | null } | null))
+            }
+            if(test(value%14 is null), coerce(null to string | null), coerce(downcast(value%14 to { digits: string, sign: string | null }).digits#0 to string | null))
+        }, "")), " "), or_else({
+            let value%16: { digits: string, sign: string | null } | null = {
+                let value%15: Match<{ digits: string, sign: string | null }> | null = present%3
+                if(test(value%15 is null), coerce(null to { digits: string, sign: string | null } | null), coerce(downcast(value%15 to Match<{ digits: string, sign: string | null }>).groups#2 to { digits: string, sign: string | null } | null))
+            }
+            if(test(value%16 is null), coerce(null to string | null), downcast(value%16 to { digits: string, sign: string | null }).sign#1)
+        }, "null"))
+        let written%39: string = {
+            let arg0%17: Regex<{}> = call @skate.regex.literal("x", type {})
+            let arg1%18: string = "axbxc"
+            let arg2%19: string = "$1\\"
+            let arg3%20: integer | null = call @skate.regex.replace#default.limit(arg0%17, arg1%18, arg2%19)
+            call @skate.regex.Regex.replace(arg0%17, arg1%18, arg2%19, arg3%20)
         }
-        if(test(value%10 is null), coerce(null to string | null), coerce(downcast(value%10 to { day: string, month: string, year: string }).year#2 to string | null))
-    }, "")), call index.checks(g27, ["#fff", "#ff00", "#1A2B3C80", "#ff", "#fffff", "fff"]: string[]), call index.checks(g16, ["localhost", "xn--bcher-kva.example", "1.2.3.4", label63%5, label64%6, "example.com.", "-a.com", "under_score.example"]: string[]), call index.checks(g18, ["0.0.0.0", "255.255.255.255", "256.1.1.1", "01.2.3.4", "127.1", "1.2.3.4/24"]: string[]), call index.checks(g19, ["10.0.0.0/8", "0.0.0.0/0", "1.2.3.4/32", "10.0.0.1/8", "1.2.3.4/33", "1.2.3.4/08", "1.2.3.4"]: string[]), call index.checks(g22, ["::", "2001:db8::1", "2001:0db8:0000:0000:0000:ff00:0042:8329", "::ffff:192.0.2.1", "FE80::1", "1:2:3:4:5:6:7::", "::2:3:4:5:6:7:8", "1:2:3:4:5:6:7:8:9", "1::2::3", "12345::", ":1", "fe80::1%eth0", "::ffff:256.1.1.1", "1:2:3:4:5:6:7", "::1.2.3"]: string[]), call index.checks(g23, ["2001:db8::/32", "::/0", "::1/128", "::/129", "::/032", "::"]: string[]), add(add(add(add(or_else({
-        let value%12: { digits: string, sign: string | null } | null = {
-            let value%11: Match<{ digits: string, sign: string | null }> | null = absent%2
-            if(test(value%11 is null), coerce(null to { digits: string, sign: string | null } | null), coerce(downcast(value%11 to Match<{ digits: string, sign: string | null }>).groups#2 to { digits: string, sign: string | null } | null))
+        let written%40: string = call @skate.regex.Regex.replace(g13, "on 2026-11-11 and 2027-01-02", coerce(template($day, ".", $month) to Text<{ day: string, month: string, year: string }>), coerce(1: integer to integer | null))
+        let written%41: string[] = call @skate.array.$Item[].map(call @skate.regex.Regex.allMatches(call @skate.regex.literal("[0-9]+", type {}), "1 22 333", coerce(2: integer to integer | null)), coerce(closure index.main#1 [] to (item: Match<{}>) => string))
+        let written%42: string[] = {
+            let arg0%21: Regex<{}> = call @skate.regex.literal("\\s*,\\s*", type {})
+            let arg1%22: string = "a , b,c"
+            let arg2%23: integer | null = call @skate.regex.split#default.limit(arg0%21, arg1%22)
+            call @skate.regex.Regex.split(arg0%21, arg1%22, arg2%23)
         }
-        if(test(value%12 is null), coerce(null to string | null), downcast(value%12 to { digits: string, sign: string | null }).sign#1)
-    }, "null"), " "), or_else({
-        let value%14: { digits: string, sign: string | null } | null = {
-            let value%13: Match<{ digits: string, sign: string | null }> | null = absent%2
-            if(test(value%13 is null), coerce(null to { digits: string, sign: string | null } | null), coerce(downcast(value%13 to Match<{ digits: string, sign: string | null }>).groups#2 to { digits: string, sign: string | null } | null))
-        }
-        if(test(value%14 is null), coerce(null to string | null), coerce(downcast(value%14 to { digits: string, sign: string | null }).digits#0 to string | null))
-    }, "")), " "), or_else({
-        let value%16: { digits: string, sign: string | null } | null = {
-            let value%15: Match<{ digits: string, sign: string | null }> | null = present%3
-            if(test(value%15 is null), coerce(null to { digits: string, sign: string | null } | null), coerce(downcast(value%15 to Match<{ digits: string, sign: string | null }>).groups#2 to { digits: string, sign: string | null } | null))
-        }
-        if(test(value%16 is null), coerce(null to string | null), downcast(value%16 to { digits: string, sign: string | null }).sign#1)
-    }, "null")), call @skate.regex.Regex.replace(g13, "on 2026-11-11 and 2027-01-02", coerce(template($day, ".", $month) to Text<{ day: string, month: string, year: string }>), coerce(1: integer to integer | null)), {
-        let arg0%17: Regex<{}> = call @skate.regex.literal("x", type {})
-        let arg1%18: string = "axbxc"
-        let arg2%19: string = "$1\\"
-        let arg3%20: integer | null = call @skate.regex.replace#default.limit(arg0%17, arg1%18, arg2%19)
-        call @skate.regex.Regex.replace(arg0%17, arg1%18, arg2%19, arg3%20)
-    }, call index.checks(g15, ["1.2.3", "1.0.0--", "v1.2.3", "01.2.3", "1.2"]: string[]), call index.checks(g26, ["hello-world", "2026-11-11", "Hello", "a--b", "-a", ""]: string[]), {
-        let arg0%21: Regex<{}> = call @skate.regex.literal("\\s*,\\s*", type {})
-        let arg1%22: string = "a , b,c"
-        let arg2%23: integer | null = call @skate.regex.split#default.limit(arg0%21, arg1%22)
-        call @skate.regex.Regex.split(arg0%21, arg1%22, arg2%23)
-    }, call @skate.regex.Regex.split(call @skate.regex.literal(",", type {}), "a,b,c", coerce(2: integer to integer | null)), call index.checks(g24, ["550e8400-e29b-41d4-a716-446655440000", "00000000-0000-0000-0000-000000000000", "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF", "{550e8400-e29b-41d4-a716-446655440000}", "550e8400e29b41d4a716446655440000", "550e8400-e29b-41d4-a716-44665544000"]: string[]), add(add(add(add(add(add(add(add(or_else({
-        let value%25: { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null = {
-            let value%24: Match<{ build: string | null, major: string, minor: string, patch: string, prerelease: string | null }> | null = version%4
-            if(test(value%24 is null), coerce(null to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null), coerce(downcast(value%24 to Match<{ build: string | null, major: string, minor: string, patch: string, prerelease: string | null }>).groups#2 to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null))
-        }
-        if(test(value%25 is null), coerce(null to string | null), coerce(downcast(value%25 to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null }).major#1 to string | null))
-    }, ""), "."), or_else({
-        let value%27: { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null = {
-            let value%26: Match<{ build: string | null, major: string, minor: string, patch: string, prerelease: string | null }> | null = version%4
-            if(test(value%26 is null), coerce(null to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null), coerce(downcast(value%26 to Match<{ build: string | null, major: string, minor: string, patch: string, prerelease: string | null }>).groups#2 to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null))
-        }
-        if(test(value%27 is null), coerce(null to string | null), coerce(downcast(value%27 to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null }).minor#2 to string | null))
-    }, "")), "."), or_else({
-        let value%29: { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null = {
-            let value%28: Match<{ build: string | null, major: string, minor: string, patch: string, prerelease: string | null }> | null = version%4
-            if(test(value%28 is null), coerce(null to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null), coerce(downcast(value%28 to Match<{ build: string | null, major: string, minor: string, patch: string, prerelease: string | null }>).groups#2 to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null))
-        }
-        if(test(value%29 is null), coerce(null to string | null), coerce(downcast(value%29 to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null }).patch#3 to string | null))
-    }, "")), " "), or_else({
-        let value%31: { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null = {
-            let value%30: Match<{ build: string | null, major: string, minor: string, patch: string, prerelease: string | null }> | null = version%4
-            if(test(value%30 is null), coerce(null to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null), coerce(downcast(value%30 to Match<{ build: string | null, major: string, minor: string, patch: string, prerelease: string | null }>).groups#2 to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null))
-        }
-        if(test(value%31 is null), coerce(null to string | null), downcast(value%31 to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null }).prerelease#4)
-    }, "null")), " "), or_else({
-        let value%33: { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null = {
-            let value%32: Match<{ build: string | null, major: string, minor: string, patch: string, prerelease: string | null }> | null = version%4
-            if(test(value%32 is null), coerce(null to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null), coerce(downcast(value%32 to Match<{ build: string | null, major: string, minor: string, patch: string, prerelease: string | null }>).groups#2 to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null))
-        }
-        if(test(value%33 is null), coerce(null to string | null), downcast(value%33 to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null }).build#0)
-    }, "null")), if(equal(call @skate.regex.Regex.wholeMatch(g13, "due 2026-11-11"), null), "none", "found") }
+        let written%43: string[] = call @skate.regex.Regex.split(call @skate.regex.literal(",", type {}), "a,b,c", coerce(2: integer to integer | null))
+        let written%44: string = add(add(add(add(add(add(add(add(or_else({
+            let value%25: { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null = {
+                let value%24: Match<{ build: string | null, major: string, minor: string, patch: string, prerelease: string | null }> | null = version%4
+                if(test(value%24 is null), coerce(null to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null), coerce(downcast(value%24 to Match<{ build: string | null, major: string, minor: string, patch: string, prerelease: string | null }>).groups#2 to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null))
+            }
+            if(test(value%25 is null), coerce(null to string | null), coerce(downcast(value%25 to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null }).major#1 to string | null))
+        }, ""), "."), or_else({
+            let value%27: { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null = {
+                let value%26: Match<{ build: string | null, major: string, minor: string, patch: string, prerelease: string | null }> | null = version%4
+                if(test(value%26 is null), coerce(null to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null), coerce(downcast(value%26 to Match<{ build: string | null, major: string, minor: string, patch: string, prerelease: string | null }>).groups#2 to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null))
+            }
+            if(test(value%27 is null), coerce(null to string | null), coerce(downcast(value%27 to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null }).minor#2 to string | null))
+        }, "")), "."), or_else({
+            let value%29: { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null = {
+                let value%28: Match<{ build: string | null, major: string, minor: string, patch: string, prerelease: string | null }> | null = version%4
+                if(test(value%28 is null), coerce(null to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null), coerce(downcast(value%28 to Match<{ build: string | null, major: string, minor: string, patch: string, prerelease: string | null }>).groups#2 to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null))
+            }
+            if(test(value%29 is null), coerce(null to string | null), coerce(downcast(value%29 to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null }).patch#3 to string | null))
+        }, "")), " "), or_else({
+            let value%31: { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null = {
+                let value%30: Match<{ build: string | null, major: string, minor: string, patch: string, prerelease: string | null }> | null = version%4
+                if(test(value%30 is null), coerce(null to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null), coerce(downcast(value%30 to Match<{ build: string | null, major: string, minor: string, patch: string, prerelease: string | null }>).groups#2 to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null))
+            }
+            if(test(value%31 is null), coerce(null to string | null), downcast(value%31 to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null }).prerelease#4)
+        }, "null")), " "), or_else({
+            let value%33: { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null = {
+                let value%32: Match<{ build: string | null, major: string, minor: string, patch: string, prerelease: string | null }> | null = version%4
+                if(test(value%32 is null), coerce(null to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null), coerce(downcast(value%32 to Match<{ build: string | null, major: string, minor: string, patch: string, prerelease: string | null }>).groups#2 to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null } | null))
+            }
+            if(test(value%33 is null), coerce(null to string | null), downcast(value%33 to { build: string | null, major: string, minor: string, patch: string, prerelease: string | null }).build#0)
+        }, "null"))
+        let written%45: string = call index.checks(g16, ["localhost", "xn--bcher-kva.example", "1.2.3.4", label63%5, label64%6, "example.com.", "-a.com", "under_score.example"]: string[])
+        let written%46: string = call index.checks(g17, ["ann+tag@example.co.uk", "o'brien@example.ie", "a@b", "a..b@example.com", "ann", "ann @example.com", "josé@example.com", "ann@example.com."]: string[])
+        let written%47: string = call index.checks(g18, ["0.0.0.0", "255.255.255.255", "256.1.1.1", "01.2.3.4", "127.1", "1.2.3.4/24"]: string[])
+        let written%48: string = call index.checks(g19, ["10.0.0.0/8", "0.0.0.0/0", "1.2.3.4/32", "10.0.0.1/8", "1.2.3.4/33", "1.2.3.4/08", "1.2.3.4"]: string[])
+        let written%49: string = call index.checks(g22, ["::", "2001:db8::1", "2001:0db8:0000:0000:0000:ff00:0042:8329", "::ffff:192.0.2.1", "FE80::1", "1:2:3:4:5:6:7::", "::2:3:4:5:6:7:8", "1:2:3:4:5:6:7:8:9", "1::2::3", "12345::", ":1", "fe80::1%eth0", "::ffff:256.1.1.1", "1:2:3:4:5:6:7", "::1.2.3"]: string[])
+        let written%50: string = call index.checks(g23, ["2001:db8::/32", "::/0", "::1/128", "::/129", "::/032", "::"]: string[])
+        let written%51: string = call index.checks(g24, ["550e8400-e29b-41d4-a716-446655440000", "00000000-0000-0000-0000-000000000000", "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF", "{550e8400-e29b-41d4-a716-446655440000}", "550e8400e29b41d4a716446655440000", "550e8400-e29b-41d4-a716-44665544000"]: string[])
+        let written%52: string = call index.checks(g25, ["+15555550123", "+123456789012345", "+1234567890123456", "15555550123", "+0123", "+1 555 555 0123"]: string[])
+        let written%53: string = call index.checks(g26, ["hello-world", "2026-11-11", "Hello", "a--b", "-a", ""]: string[])
+        let written%54: string = call index.checks(g27, ["#fff", "#ff00", "#1A2B3C80", "#ff", "#fffff", "fff"]: string[])
+        let written%55: string = call index.checks(g15, ["1.2.3", "1.0.0--", "v1.2.3", "01.2.3", "1.2"]: string[])
+        record { written%41, written%36, written%52, written%46, written%37, written%35, written%54, written%45, written%47, written%48, written%49, written%50, written%38, written%40, written%39, written%55, written%53, written%42, written%43, written%51, written%44, written%34 }
+    }
 }
 
 fn index.isoDate(): Regex<{ day: string, month: string, year: string }> {

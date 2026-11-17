@@ -138,27 +138,34 @@ fn index.compound (src/index.sk8) params=0 captures=0 frame=7
    16  ConcatStr r2, r3, r6                 ; 59:12
    17  Return r2
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=16
-    0  Call r7, index.compound              ; 75:15
-    1  Move r1, r7
+fn index.main (src/index.sk8) params=0 captures=0 frame=22
+    ; r0=written r1=written r2=written r3=written r4=written r5=written
+    0  Call r7, index.copiedRecord          ; 70:19
+    1  Move r0, r7
     2  Call r8, index.copiedArray           ; 71:18
-    3  Move r2, r8
+    3  Move r1, r8
     4  Call r9, index.copiedMap             ; 72:16
-    5  Move r3, r9
-    6  Call r10, index.copiedRecord         ; 70:19
-    7  Move r4, r10
-    8  LoadConst r13, 1.50d                 ; 74:29
-    9  MakeRecord r12, { tea: decimal }, r13 ; 74:22
-   10  CallNative r12, native map_from_record, 1 ; 74:18
-   11  Move r11, r12
-   12  Call r11, index.entry                ; 74:12
-   13  Move r5, r11
-   14  LoadConst r14, "Ada"                 ; 73:26
-   15  LoadInt r15, 1                       ; 73:33
-   16  Call r14, index.shorthand            ; 73:16
-   17  Move r6, r14
-   18  MakeRecord r0, { compound: string, copiedArray: string, copiedMap: string, copiedRecord: string, entry: string, shorthand: string }, r1 ; 69:7
-   19  Return r0
+    5  Move r2, r9
+    6  LoadConst r10, "Ada"                 ; 73:26
+    7  LoadInt r11, 1                       ; 73:33
+    8  Call r10, index.shorthand            ; 73:16
+    9  Move r3, r10
+   10  LoadConst r14, 1.50d                 ; 74:29
+   11  MakeRecord r13, { tea: decimal }, r14 ; 74:22
+   12  CallNative r13, native map_from_record, 1 ; 74:18
+   13  Move r12, r13
+   14  Call r12, index.entry                ; 74:12
+   15  Move r4, r12
+   16  Call r15, index.compound             ; 75:15
+   17  Move r5, r15
+   18  Move r16, r5
+   19  Move r17, r1                         ; 71:18
+   20  Move r18, r2                         ; 72:16
+   21  Move r19, r0                         ; 70:19
+   22  Move r20, r4                         ; 74:12
+   23  Move r21, r3                         ; 73:16
+   24  MakeRecord r6, { compound: string, copiedArray: string, copiedMap: string, copiedRecord: string, entry: string, shorthand: string }, r16 ; 69:7
+   25  Return r6
 
 fn index.copiedArray#1#1 (src/index.sk8) params=1 captures=0 frame=2
     ; r0=item

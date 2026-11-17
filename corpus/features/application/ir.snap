@@ -40,7 +40,15 @@ fn index.started(application%0: Application<Context>, context%1: Context): strin
 
 fn index.main(): { bareStarted: string, held: string, mine: string, refused: string, started: string, top: string } {
     let mine%0: Context = Context { "hello from the test" }
-    return record { call index.started(g14, g14.context#0), g13.context#0.greeting#0, call index.answer(mine%0, "/visitors"), call index.started(g13, Context { "" }), call index.started(g13, g13.context#0), call index.answer(g13.context#0, "/") }
+    return {
+        let written%1: string = g13.context#0.greeting#0
+        let written%2: string = call index.answer(g13.context#0, "/")
+        let written%3: string = call index.answer(mine%0, "/visitors")
+        let written%4: string = call index.started(g13, g13.context#0)
+        let written%5: string = call index.started(g13, Context { "" })
+        let written%6: string = call index.started(g14, g14.context#0)
+        record { written%6, written%1, written%3, written%5, written%4, written%2 }
+    }
 }
 
 fn lib.greeting.EmptyGreeting.message(self%0: EmptyGreeting): string {

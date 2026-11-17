@@ -4,33 +4,35 @@ description: "`Page.create` makes a whole document; additions keep its head open
 ---
 global g13 page = index.page
 
-fn index.entryPage (src/index.sk8) params=1 captures=0 frame=20
-    ; r0=title
-    0  LoadGlobal r12, g13 page             ; 18:47
-    1  LoadConst r13, "/entry.css"          ; 19:20
-    2  Call r12, @skate.html.Page.addStylesheet ; 18:47
-    3  Move r9, r12
-    4  LoadConst r10, "description"         ; 20:14
-    5  LoadConst r11, "A <b>cat</b> & a \"mouse\", who's who \0" ; 20:29
-    6  Call r9, @skate.html.Page.addMeta    ; 18:47
-    7  Move r6, r9
-    8  LoadConst r7, "author"               ; 21:14
-    9  LoadConst r8, "Ada"                  ; 21:24
-   10  Call r6, @skate.html.Page.addMeta    ; 18:47
-   11  Move r4, r6
-   12  LoadConst r5, "<link rel=\"preload\" href=\"/font.woff2\" as=\"font\">" ; 22:16
-   13  Call r4, @skate.html.Page.addToHead  ; 18:47
-   14  Move r2, r4
-   15  LoadConst r17, "<h1>"                ; 23:28
-   16  Escape r18, r0, Text                 ; 23:38
-   17  ConcatStr r16, r17, r18              ; 23:28
-   18  LoadConst r19, "</h1>"
-   19  ConcatStr r14, r16, r19
-   20  Move r15, r0                         ; 23:15
-   21  MakeRecord r3, { body: Html, title: string }, r14 ; 23:13
-   22  Call r2, @skate.html.Page.finish     ; 18:47
-   23  Move r1, r2
-   24  Return r1
+fn index.entryPage (src/index.sk8) params=1 captures=0 frame=22
+    ; r0=title r1=written r2=written
+    0  LoadGlobal r14, g13 page             ; 18:47
+    1  LoadConst r15, "/entry.css"          ; 19:20
+    2  Call r14, @skate.html.Page.addStylesheet ; 18:47
+    3  Move r11, r14
+    4  LoadConst r12, "description"         ; 20:14
+    5  LoadConst r13, "A <b>cat</b> & a \"mouse\", who's who \0" ; 20:29
+    6  Call r11, @skate.html.Page.addMeta   ; 18:47
+    7  Move r8, r11
+    8  LoadConst r9, "author"               ; 21:14
+    9  LoadConst r10, "Ada"                 ; 21:24
+   10  Call r8, @skate.html.Page.addMeta    ; 18:47
+   11  Move r6, r8
+   12  LoadConst r7, "<link rel=\"preload\" href=\"/font.woff2\" as=\"font\">" ; 22:16
+   13  Call r6, @skate.html.Page.addToHead  ; 18:47
+   14  Move r4, r6
+   15  Copy r1, r0                          ; 23:15
+   16  LoadConst r17, "<h1>"                ; 23:28
+   17  Escape r18, r0, Text                 ; 23:38
+   18  ConcatStr r16, r17, r18              ; 23:28
+   19  LoadConst r19, "</h1>"
+   20  ConcatStr r2, r16, r19
+   21  Move r20, r2
+   22  Move r21, r1                         ; 23:15
+   23  MakeRecord r5, { body: Html, title: string }, r20 ; 23:13
+   24  Call r4, @skate.html.Page.finish     ; 18:47
+   25  Move r3, r4
+   26  Return r3
 
 fn index.plain (src/index.sk8) params=0 captures=0 frame=10
     ; r0=arg0 r1=arg1
@@ -70,58 +72,61 @@ fn index.blocked (src/index.sk8) params=0 captures=0 frame=13
    16  Move r2, r3
    17  Return r2
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=34
-    ; r0=arg0 r1=arg1 r2=arg2 r3=arg0 r4=arg1 r5=arg2 r6=arg0 r7=arg1 r8=arg2
-    0  Call r14, index.blocked              ; 43:16
-    1  Move r13, r14
-    2  ToText r6, r13, s64                  ; 43:14
-    3  LoadConst r7, "\n"                   ; 43:34
-    4  Copy r15, r6                         ; 43:14
-    5  Copy r16, r7                         ; 43:34
-    6  Call r15, @skate.string.split#default.limit ; 43:14
-    7  Move r8, r15
-    8  Move r17, r6
-    9  Move r18, r7                         ; 43:34
-   10  Move r19, r8                         ; 43:14
-   11  Call r17, @skate.string.string.split
-   12  Move r10, r17
-   13  Call r21, index.plain                ; 42:14
-   14  Move r20, r21
-   15  ToText r3, r20, s64                  ; 42:12
-   16  LoadConst r4, "\n"                   ; 42:30
-   17  Copy r22, r3                         ; 42:12
-   18  Copy r23, r4                         ; 42:30
-   19  Call r22, @skate.string.split#default.limit ; 42:12
-   20  Move r5, r22
-   21  Move r24, r3
-   22  Move r25, r4                         ; 42:30
-   23  Move r26, r5                         ; 42:12
-   24  Call r24, @skate.string.string.split
-   25  Move r11, r24
-   26  LoadConst r28, "Tom & \"Jerry\" <3"  ; 41:23
-   27  Call r28, index.entryPage            ; 41:13
+fn index.main (src/index.sk8) params=0 captures=0 frame=37
+    ; r0=arg0 r1=arg1 r2=arg2 r3=arg0 r4=arg1 r5=arg2 r6=arg0 r7=arg1 r8=arg2 r9=written r10=written r11=written
+    0  LoadConst r14, "Tom & \"Jerry\" <3"  ; 41:23
+    1  Call r14, index.entryPage            ; 41:13
+    2  Move r13, r14
+    3  ToText r0, r13, s64                  ; 41:11
+    4  LoadConst r1, "\n"                   ; 41:51
+    5  Copy r15, r0                         ; 41:11
+    6  Copy r16, r1                         ; 41:51
+    7  Call r15, @skate.string.split#default.limit ; 41:11
+    8  Move r2, r15
+    9  Move r17, r0
+   10  Move r18, r1                         ; 41:51
+   11  Move r19, r2                         ; 41:11
+   12  Call r17, @skate.string.string.split
+   13  Move r9, r17
+   14  Call r21, index.plain                ; 42:14
+   15  Move r20, r21
+   16  ToText r3, r20, s64                  ; 42:12
+   17  LoadConst r4, "\n"                   ; 42:30
+   18  Copy r22, r3                         ; 42:12
+   19  Copy r23, r4                         ; 42:30
+   20  Call r22, @skate.string.split#default.limit ; 42:12
+   21  Move r5, r22
+   22  Move r24, r3
+   23  Move r25, r4                         ; 42:30
+   24  Move r26, r5                         ; 42:12
+   25  Call r24, @skate.string.string.split
+   26  Move r10, r24
+   27  Call r28, index.blocked              ; 43:16
    28  Move r27, r28
-   29  ToText r0, r27, s64                  ; 41:11
-   30  LoadConst r1, "\n"                   ; 41:51
-   31  Copy r29, r0                         ; 41:11
-   32  Copy r30, r1                         ; 41:51
-   33  Call r29, @skate.string.split#default.limit ; 41:11
-   34  Move r2, r29
-   35  Move r31, r0
-   36  Move r32, r1                         ; 41:51
-   37  Move r33, r2                         ; 41:11
+   29  ToText r6, r27, s64                  ; 43:14
+   30  LoadConst r7, "\n"                   ; 43:34
+   31  Copy r29, r6                         ; 43:14
+   32  Copy r30, r7                         ; 43:34
+   33  Call r29, @skate.string.split#default.limit ; 43:14
+   34  Move r8, r29
+   35  Move r31, r6
+   36  Move r32, r7                         ; 43:34
+   37  Move r33, r8                         ; 43:14
    38  Call r31, @skate.string.string.split
-   39  Move r12, r31
-   40  MakeRecord r9, { blocked: string[], plain: string[], site: string[] }, r10 ; 40:7
-   41  Return r9
+   39  Move r11, r31
+   40  Move r34, r11
+   41  Move r35, r10                        ; 42:12
+   42  Move r36, r9                         ; 41:11
+   43  MakeRecord r12, { blocked: string[], plain: string[], site: string[] }, r34 ; 40:7
+   44  Return r12
 
 fn index.page (src/index.sk8) params=0 captures=0 frame=12
-    ; r0=arg0 r1=arg1
-    0  Call r9, @skate.html.Page.create#default.language ; 9:17
-    1  Move r0, r9
-    2  LoadConst r1, "/icon.svg"            ; 9:39
-    3  Move r10, r0                         ; 9:17
-    4  Move r11, r1                         ; 9:39
+    ; r0=arg1 r1=arg0
+    0  LoadConst r0, "/icon.svg"            ; 9:39
+    1  Call r9, @skate.html.Page.create#default.language ; 9:17
+    2  Move r1, r9
+    3  Move r10, r1
+    4  Move r11, r0                         ; 9:39
     5  Call r10, @skate.html.Page.create    ; 9:17
     6  Move r7, r10
     7  LoadConst r8, "/base.css"            ; 10:20

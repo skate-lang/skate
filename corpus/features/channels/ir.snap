@@ -322,7 +322,21 @@ fn index.refused(): string {
 
 fn index.main(): { exact: string, failed: string, lost: string, missedOnly: string, ordered: string, pattern: string, refused: string, replaced: string, routed: string, same: string, told: string, unsubscribed: string } {
     call @skate.test.interceptChannels()
-    return record { call index.exact(), call index.failed(), call index.lost(), call index.missedOnly(), call index.ordered(), call index.pattern(), call index.refused(), call index.replaced(), call index.routed(), call index.same(), call index.told(), call index.unsubscribed() }
+    return {
+        let written%0: string = call index.routed()
+        let written%1: string = call index.ordered()
+        let written%2: string = call index.exact()
+        let written%3: string = call index.told()
+        let written%4: string = call index.replaced()
+        let written%5: string = call index.unsubscribed()
+        let written%6: string = call index.failed()
+        let written%7: string = call index.missedOnly()
+        let written%8: string = call index.pattern()
+        let written%9: string = call index.lost()
+        let written%10: string = call index.same()
+        let written%11: string = call index.refused()
+        record { written%2, written%6, written%9, written%7, written%1, written%8, written%11, written%4, written%0, written%10, written%3, written%5 }
+    }
 }
 
 fn index.cache(): Redis {

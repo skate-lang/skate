@@ -46,12 +46,20 @@ fn index.main(): { badKey: string, checks: string, length: integer, pemLines: in
         let result%4: Result<VerifyingKey, InvalidKey> = call @skate.crypto.VerifyingKey.parse(published%3)
         if(is_failure(result%4), panic("a public key", cause: result%4), unwrap_ok(result%4))
     }
-    return record { call index.keyProblem("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="), checks%2, call @skate.bytes.bytes.length(signature%1), call @skate.array.$Item[].length({
-        let arg0%6: string = published%3
-        let arg1%7: string = "\n"
-        let arg2%8: integer | null = call @skate.string.split#default.limit(arg0%6, arg1%7)
-        call @skate.string.string.split(arg0%6, arg1%7, arg2%8)
-    }), call index.checked(readBack%5, data%0, signature%1), if(equal(call @skate.crypto.SigningKey.sign(g15, data%0), signature%1), "the same", "different") }
+    return {
+        let written%9: string = checks%2
+        let written%10: integer = call @skate.bytes.bytes.length(signature%1)
+        let written%11: string = if(equal(call @skate.crypto.SigningKey.sign(g15, data%0), signature%1), "the same", "different")
+        let written%12: string = call index.checked(readBack%5, data%0, signature%1)
+        let written%13: integer = call @skate.array.$Item[].length({
+            let arg0%6: string = published%3
+            let arg1%7: string = "\n"
+            let arg2%8: integer | null = call @skate.string.split#default.limit(arg0%6, arg1%7)
+            call @skate.string.string.split(arg0%6, arg1%7, arg2%8)
+        })
+        let written%14: string = call index.keyProblem("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=")
+        record { written%14, written%9, written%10, written%13, written%12, written%11 }
+    }
 }
 
 fn index.firstPem(): string {

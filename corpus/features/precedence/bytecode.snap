@@ -99,37 +99,38 @@ fn index.ternary (src/index.sk8) params=1 captures=0 frame=4
     5  LoadConst r1, "none"                 ; 28:71
     6  Return r1
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=32
+fn index.main (src/index.sk8) params=0 captures=0 frame=37
+    ; r0=written r1=written r2=written r3=written r4=written
     0  LoadInt r7, 7                        ; 37:43
     1  MakeRecord r6, Money, r7             ; 37:34
     2  Call r6, index.arithmetic            ; 37:17
-    3  Move r1, r6
-    4  LoadConst r12, "first"               ; 39:24
-    5  LoadNull r13                         ; 39:33
-    6  Call r12, index.chained              ; 39:16
-    7  Move r11, r12
-    8  LoadConst r14, "/"                   ; 39:14
-    9  ConcatStr r10, r11, r14
-   10  LoadNull r16                         ; 39:49
-   11  LoadConst r17, "second"              ; 39:55
-   12  Call r16, index.chained              ; 39:41
-   13  Move r15, r16
-   14  ConcatStr r9, r10, r15               ; 39:14
-   15  LoadConst r18, "/"
-   16  ConcatStr r8, r9, r18
-   17  LoadNull r20                         ; 39:75
-   18  LoadNull r21                         ; 39:81
-   19  Call r20, index.chained              ; 39:67
-   20  Move r19, r20
-   21  ConcatStr r2, r8, r19                ; 39:14
-   22  LoadBool r22, true                   ; 38:18
-   23  LoadBool r23, false                  ; 38:24
-   24  LoadBool r24, false                  ; 38:31
-   25  Call r22, index.logic                ; 38:12
-   26  Move r3, r22
+    3  Move r0, r6
+    4  LoadBool r8, true                    ; 38:18
+    5  LoadBool r9, false                   ; 38:24
+    6  LoadBool r10, false                  ; 38:31
+    7  Call r8, index.logic                 ; 38:12
+    8  Move r1, r8
+    9  LoadConst r15, "first"               ; 39:24
+   10  LoadNull r16                         ; 39:33
+   11  Call r15, index.chained              ; 39:16
+   12  Move r14, r15
+   13  LoadConst r17, "/"                   ; 39:14
+   14  ConcatStr r13, r14, r17
+   15  LoadNull r19                         ; 39:49
+   16  LoadConst r20, "second"              ; 39:55
+   17  Call r19, index.chained              ; 39:41
+   18  Move r18, r19
+   19  ConcatStr r12, r13, r18              ; 39:14
+   20  LoadConst r21, "/"
+   21  ConcatStr r11, r12, r21
+   22  LoadNull r23                         ; 39:75
+   23  LoadNull r24                         ; 39:81
+   24  Call r23, index.chained              ; 39:67
+   25  Move r22, r23
+   26  ConcatStr r2, r11, r22               ; 39:14
    27  LoadInt r25, 9                       ; 40:34
    28  Call r25, index.parenthesised        ; 40:20
-   29  Move r4, r25
+   29  Move r3, r25
    30  LoadInt r28, 1                       ; 41:24
    31  Call r28, index.ternary              ; 41:16
    32  Move r27, r28
@@ -138,6 +139,11 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=32
    35  LoadInt r31, 0                       ; 41:37
    36  Call r31, index.ternary              ; 41:29
    37  Move r30, r31
-   38  ConcatStr r5, r26, r30               ; 41:14
-   39  MakeRecord r0, { arithmetic: string, chained: string, logic: string, parenthesised: string, ternary: string }, r1 ; 36:7
-   40  Return r0
+   38  ConcatStr r4, r26, r30               ; 41:14
+   39  Move r32, r0                         ; 37:17
+   40  Move r33, r2                         ; 39:14
+   41  Move r34, r1                         ; 38:12
+   42  Move r35, r3                         ; 40:20
+   43  Move r36, r4                         ; 41:14
+   44  MakeRecord r5, { arithmetic: string, chained: string, logic: string, parenthesised: string, ternary: string }, r32 ; 36:7
+   45  Return r5

@@ -99,10 +99,19 @@ fn index.main(): { caught: string, described: string, fallback: string, handled:
     } {
         stopped%5 = "not a number: x"
     }
-    return record { call index.recovered(9: integer), call index.describe(call index.load(9: integer)), add(add(call index.nameOr(coerce(null to string | null)), "/"), call index.nameOr(coerce("Ada" to string | null))), handled%3, passedOn%0, stopped%5, {
-        let result%7: Result<string, InvalidNumber> = call index.halves(["2", "4"]: string[])
-        if(is_failure(result%7), panic("both parse", cause: result%7), unwrap_ok(result%7))
-    } }
+    return {
+        let written%8: string = call index.describe(call index.load(9: integer))
+        let written%9: string = passedOn%0
+        let written%10: string = handled%3
+        let written%11: string = call index.recovered(9: integer)
+        let written%12: string = add(add(call index.nameOr(coerce(null to string | null)), "/"), call index.nameOr(coerce("Ada" to string | null)))
+        let written%13: string = {
+            let result%7: Result<string, InvalidNumber> = call index.halves(["2", "4"]: string[])
+            if(is_failure(result%7), panic("both parse", cause: result%7), unwrap_ok(result%7))
+        }
+        let written%14: string = stopped%5
+        record { written%11, written%8, written%12, written%10, written%9, written%14, written%13 }
+    }
 }
 
 fn index.recovered#1(error%0: NotFound): string {

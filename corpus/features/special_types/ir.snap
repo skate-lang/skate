@@ -68,5 +68,13 @@ fn index.escapes(): string {
 }
 
 fn index.main(): { decoded: string, empty: string, encoded: string, escapes: string, refused: string, walked: string } {
-    return record { call index.decoded("{\"id\":7,\"lines\":[{\"sku\":\"A-1\",\"quantity\":2}],\"note\":\"hi\",\"extra\":true}"), call @skate.json.Json.encode(Marker {  }, type Marker), call index.encoded(Order { 7: integer, coerce(null to string | null), [Line { "A-1", 2: integer }]: Line[] }), call index.escapes(), call index.decoded("{\"id\":7,\"note\":null}"), call index.walked("{\"user\":{\"name\":\"Ana\",\"tags\":[\"a\",null]},\"tags\":[\"x\"],\"live\":true}") }
+    return {
+        let written%0: string = call index.escapes()
+        let written%1: string = call @skate.json.Json.encode(Marker {  }, type Marker)
+        let written%2: string = call index.encoded(Order { 7: integer, coerce(null to string | null), [Line { "A-1", 2: integer }]: Line[] })
+        let written%3: string = call index.decoded("{\"id\":7,\"lines\":[{\"sku\":\"A-1\",\"quantity\":2}],\"note\":\"hi\",\"extra\":true}")
+        let written%4: string = call index.decoded("{\"id\":7,\"note\":null}")
+        let written%5: string = call index.walked("{\"user\":{\"name\":\"Ana\",\"tags\":[\"a\",null]},\"tags\":[\"x\"],\"live\":true}")
+        record { written%3, written%1, written%2, written%0, written%4, written%5 }
+    }
 }

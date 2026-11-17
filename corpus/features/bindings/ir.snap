@@ -62,7 +62,15 @@ fn index.compound(): string {
 }
 
 fn index.main(): { compound: string, copiedArray: string, copiedMap: string, copiedRecord: string, entry: string, shorthand: string } {
-    return record { call index.compound(), call index.copiedArray(), call index.copiedMap(), call index.copiedRecord(), call index.entry(map_from_record(record { 1.50: decimal })), call index.shorthand("Ada", 1: integer) }
+    return {
+        let written%0: string = call index.copiedRecord()
+        let written%1: string = call index.copiedArray()
+        let written%2: string = call index.copiedMap()
+        let written%3: string = call index.shorthand("Ada", 1: integer)
+        let written%4: string = call index.entry(map_from_record(record { 1.50: decimal }))
+        let written%5: string = call index.compound()
+        record { written%5, written%1, written%2, written%0, written%4, written%3 }
+    }
 }
 
 fn index.copiedArray#1#1(item%0: integer): string {

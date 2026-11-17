@@ -172,83 +172,90 @@ fn index.nested (src/index.sk8) params=1 captures=0 frame=19
    26  MakeOk r7, r8                        ; 48:12
    27  Return r7
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=40
-    ; r0=result r1=ada r2=result r3=result r4=result r5=result
-    0  LoadConst r6, "{\"name\":\"Ada\",\"tags\":[\"x\",\"y\"]}" ; 60:27
-    1  Call r6, index.person                ; 60:20
-    2  Move r0, r6
-    3  IsFailure r7, r0
-    4  JumpIfFalse r7, -> 11
-    5  MakeClosure r9, index.main#1         ; 60:68
-    6  Move r8, r9
-    7  UnwrapFailure r10, r0                ; 60:20
-    8  CallClosure r8, r10, 1
-    9  Move r1, r10
+fn index.main (src/index.sk8) params=0 captures=0 frame=47
+    ; r0=result r1=ada r2=result r3=result r4=result r5=result r6=written r7=written r8=written r9=written r10=written r11=written r12=written
+    0  LoadConst r13, "{\"name\":\"Ada\",\"tags\":[\"x\",\"y\"]}" ; 60:27
+    1  Call r13, index.person               ; 60:20
+    2  Move r0, r13
+    3  IsFailure r14, r0
+    4  JumpIfFalse r14, -> 11
+    5  MakeClosure r16, index.main#1        ; 60:68
+    6  Move r15, r16
+    7  UnwrapFailure r17, r0                ; 60:20
+    8  CallClosure r15, r17, 1
+    9  Move r1, r17
    10  Jump -> 12
    11  UnwrapOk r1, r0
-   12  LoadConst r14, "null"                ; 66:24
-   13  Call r14, index.absent               ; 66:17
-   14  Move r3, r14
-   15  IsFailure r15, r3
-   16  JumpIfFalse r15, -> 23
-   17  MakeClosure r17, index.main#3        ; 66:38
-   18  Move r16, r17
-   19  UnwrapFailure r18, r3                ; 66:17
-   20  CallClosure r16, r18, 1
-   21  Move r7, r18
-   22  Jump -> 24
-   23  UnwrapOk r7, r3
-   24  Copy r19, r1                         ; 64:30
-   25  LoadConst r20, type { name: string, tags: string[] } ; 64:18
-   26  Call r19, @skate.json.Json.encode
-   27  Move r8, r19
-   28  LoadConst r21, "{\"id\":\"x7\"}"     ; 68:22
-   29  Call r21, index.label                ; 68:16
-   30  Move r5, r21
-   31  IsFailure r22, r5
-   32  JumpIfFalse r22, -> 39
-   33  MakeClosure r24, index.main#5        ; 68:43
-   34  Move r23, r24
-   35  UnwrapFailure r25, r5                ; 68:16
-   36  CallClosure r23, r25, 1
-   37  Move r9, r25
-   38  Jump -> 40
-   39  UnwrapOk r9, r5
-   40  LoadConst r27, type { id: integer }  ; 69:27
-   41  Call r27, index.emptyList<{ id: integer }> ; 69:17
-   42  Move r26, r27
-   43  Call r26, @skate.array.$Item[].length
-   44  Move r10, r26
-   45  LoadConst r28, "{\"user\":{\"name\":\"Lin\"}}" ; 67:24
-   46  Call r28, index.nested               ; 67:17
-   47  Move r4, r28
-   48  IsFailure r29, r4
-   49  JumpIfFalse r29, -> 56
-   50  MakeClosure r31, index.main#4        ; 67:57
-   51  Move r30, r31
-   52  UnwrapFailure r32, r4                ; 67:17
-   53  CallClosure r30, r32, 1
-   54  Move r11, r32
-   55  Jump -> 57
-   56  UnwrapOk r11, r4
-   57  LoadConst r33, "[{\"id\":3},{\"id\":4}]" ; 65:18
-   58  Call r33, index.ids                  ; 65:14
-   59  Move r2, r33
-   60  IsFailure r34, r2
-   61  JumpIfFalse r34, -> 68
-   62  MakeClosure r36, index.main#2        ; 65:47
-   63  Move r35, r36
-   64  UnwrapFailure r37, r2                ; 65:14
-   65  CallClosure r35, r37, 1
-   66  Move r12, r37
-   67  Jump -> 69
-   68  UnwrapOk r12, r2
-   69  GetField r38, r1, .tags, #1          ; 63:15
-   70  LoadConst r39, "/"                   ; 63:29
-   71  Call r38, @skate.array.string[].join ; 63:15
-   72  Move r13, r38
-   73  MakeRecord r6, { absent: string, encoded: string, label: string, listed: integer, nested: string, sum: integer, tags: string }, r7 ; 62:12
-   74  Return r6
+   12  GetField r14, r1, .tags, #1          ; 63:15
+   13  LoadConst r15, "/"                   ; 63:29
+   14  Call r14, @skate.array.string[].join ; 63:15
+   15  Move r6, r14
+   16  Move r16, r1                         ; 64:30
+   17  LoadConst r17, type { name: string, tags: string[] } ; 64:18
+   18  Call r16, @skate.json.Json.encode
+   19  Move r7, r16
+   20  LoadConst r18, "[{\"id\":3},{\"id\":4}]" ; 65:18
+   21  Call r18, index.ids                  ; 65:14
+   22  Move r2, r18
+   23  IsFailure r19, r2
+   24  JumpIfFalse r19, -> 31
+   25  MakeClosure r21, index.main#2        ; 65:47
+   26  Move r20, r21
+   27  UnwrapFailure r22, r2                ; 65:14
+   28  CallClosure r20, r22, 1
+   29  Move r8, r22
+   30  Jump -> 32
+   31  UnwrapOk r8, r2
+   32  LoadConst r23, "null"                ; 66:24
+   33  Call r23, index.absent               ; 66:17
+   34  Move r3, r23
+   35  IsFailure r24, r3
+   36  JumpIfFalse r24, -> 43
+   37  MakeClosure r26, index.main#3        ; 66:38
+   38  Move r25, r26
+   39  UnwrapFailure r27, r3                ; 66:17
+   40  CallClosure r25, r27, 1
+   41  Move r9, r27
+   42  Jump -> 44
+   43  UnwrapOk r9, r3
+   44  LoadConst r28, "{\"user\":{\"name\":\"Lin\"}}" ; 67:24
+   45  Call r28, index.nested               ; 67:17
+   46  Move r4, r28
+   47  IsFailure r29, r4
+   48  JumpIfFalse r29, -> 55
+   49  MakeClosure r31, index.main#4        ; 67:57
+   50  Move r30, r31
+   51  UnwrapFailure r32, r4                ; 67:17
+   52  CallClosure r30, r32, 1
+   53  Move r10, r32
+   54  Jump -> 56
+   55  UnwrapOk r10, r4
+   56  LoadConst r33, "{\"id\":\"x7\"}"     ; 68:22
+   57  Call r33, index.label                ; 68:16
+   58  Move r5, r33
+   59  IsFailure r34, r5
+   60  JumpIfFalse r34, -> 67
+   61  MakeClosure r36, index.main#5        ; 68:43
+   62  Move r35, r36
+   63  UnwrapFailure r37, r5                ; 68:16
+   64  CallClosure r35, r37, 1
+   65  Move r11, r37
+   66  Jump -> 68
+   67  UnwrapOk r11, r5
+   68  LoadConst r39, type { id: integer }  ; 69:27
+   69  Call r39, index.emptyList<{ id: integer }> ; 69:17
+   70  Move r38, r39
+   71  Call r38, @skate.array.$Item[].length
+   72  Move r12, r38
+   73  Move r40, r9                         ; 66:17
+   74  Move r41, r7                         ; 64:18
+   75  Move r42, r11                        ; 68:16
+   76  Move r43, r12                        ; 69:17
+   77  Move r44, r10                        ; 67:17
+   78  Move r45, r8                         ; 65:14
+   79  Move r46, r6                         ; 63:15
+   80  MakeRecord r13, { absent: string, encoded: string, label: string, listed: integer, nested: string, sum: integer, tags: string }, r40 ; 62:12
+   81  Return r13
 
 fn index.main#1 (src/index.sk8) params=1 captures=0 frame=5
     ; r0=error

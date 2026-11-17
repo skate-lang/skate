@@ -50,7 +50,13 @@ fn index.answer(handled%0: Result<string, Error>): string {
 }
 
 fn index.main(): { missing: string, notJson: string, other: string, succeeded: string } {
-    return record { call index.answer(call index.find(7: integer)), call index.answer(call index.parse("")), call index.answer(call index.find(0: integer)), call index.answer(call index.find(3: integer)) }
+    return {
+        let written%0: string = call index.answer(call index.find(3: integer))
+        let written%1: string = call index.answer(call index.find(7: integer))
+        let written%2: string = call index.answer(call index.parse(""))
+        let written%3: string = call index.answer(call index.find(0: integer))
+        record { written%1, written%2, written%3, written%0 }
+    }
 }
 
 fn index.answer#1(error%0: Error): string {

@@ -37,5 +37,12 @@ fn index.shout(user%0: User): string {
 fn index.main(): { chained: string, length: integer, property: string, self: string, subtype: string } {
     let ada%0: Admin = Admin { "Ada", "L", 3: integer }
     let user%1: User = coerce(ada%0 to User)
-    return record { call index.shout(user%1), call @skate.string.string.length(call index.User.fullName(user%1)), call index.User.fullName(user%1), call index.User.initials(user%1), call index.Admin.describe(ada%0) }
+    return {
+        let written%2: string = call index.User.initials(user%1)
+        let written%3: string = call index.User.fullName(user%1)
+        let written%4: string = call index.Admin.describe(ada%0)
+        let written%5: string = call index.shout(user%1)
+        let written%6: integer = call @skate.string.string.length(call index.User.fullName(user%1))
+        record { written%5, written%6, written%3, written%2, written%4 }
+    }
 }

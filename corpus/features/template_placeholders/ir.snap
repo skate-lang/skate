@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "open placeholders in a text template, filled later with `render` and `fill`"
+description: "open placeholders in a text template, filled later with `fill`"
 ---
 fn index.letter(): Text<{ day: string, name: string }> {
     return coerce(template("Dear ", $name, ", see you on ", $day, ".") to Text<{ day: string, name: string }>)
@@ -64,5 +64,14 @@ fn index.plain(text%0: string): string {
 }
 
 fn index.main(): { counted: string, joined: string, mixed: string, nested: string, partly: string, plain: string, simple: string } {
-    return record { call index.counted(), call index.joined(), call index.mixed(2: integer), call index.nested(), call index.partly(), call index.plain("here"), call index.greet("Bo") }
+    return {
+        let written%0: string = call index.nested()
+        let written%1: string = call index.greet("Bo")
+        let written%2: string = call index.mixed(2: integer)
+        let written%3: string = call index.counted()
+        let written%4: string = call index.partly()
+        let written%5: string = call index.joined()
+        let written%6: string = call index.plain("here")
+        record { written%3, written%5, written%2, written%0, written%4, written%6, written%1 }
+    }
 }

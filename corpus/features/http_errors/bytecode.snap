@@ -85,29 +85,34 @@ fn index.answer (src/index.sk8) params=1 captures=0 frame=7
     9  UnwrapOk r2, r1
    10  Return r2
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=13
-    0  LoadInt r6, 7                        ; 49:26
-    1  Call r6, index.find                  ; 49:21
+fn index.main (src/index.sk8) params=0 captures=0 frame=17
+    ; r0=written r1=written r2=written r3=written
+    0  LoadInt r6, 3                        ; 48:28
+    1  Call r6, index.find                  ; 48:23
     2  Move r5, r6
-    3  Call r5, index.answer                ; 49:14
-    4  Move r1, r5
-    5  LoadConst r8, ""                     ; 53:27
-    6  Call r8, index.parse                 ; 53:21
+    3  Call r5, index.answer                ; 48:16
+    4  Move r0, r5
+    5  LoadInt r8, 7                        ; 49:26
+    6  Call r8, index.find                  ; 49:21
     7  Move r7, r8
-    8  Call r7, index.answer                ; 53:14
-    9  Move r2, r7
-   10  LoadInt r10, 0                       ; 54:24
-   11  Call r10, index.find                 ; 54:19
+    8  Call r7, index.answer                ; 49:14
+    9  Move r1, r7
+   10  LoadConst r10, ""                    ; 53:27
+   11  Call r10, index.parse                ; 53:21
    12  Move r9, r10
-   13  Call r9, index.answer                ; 54:12
-   14  Move r3, r9
-   15  LoadInt r12, 3                       ; 48:28
-   16  Call r12, index.find                 ; 48:23
+   13  Call r9, index.answer                ; 53:14
+   14  Move r2, r9
+   15  LoadInt r12, 0                       ; 54:24
+   16  Call r12, index.find                 ; 54:19
    17  Move r11, r12
-   18  Call r11, index.answer               ; 48:16
-   19  Move r4, r11
-   20  MakeRecord r0, { missing: string, notJson: string, other: string, succeeded: string }, r1 ; 47:7
-   21  Return r0
+   18  Call r11, index.answer               ; 54:12
+   19  Move r3, r11
+   20  Move r13, r1                         ; 49:14
+   21  Move r14, r2                         ; 53:14
+   22  Move r15, r3                         ; 54:12
+   23  Move r16, r0                         ; 48:16
+   24  MakeRecord r4, { missing: string, notJson: string, other: string, succeeded: string }, r13 ; 47:7
+   25  Return r4
 
 fn index.answer#1 (src/index.sk8) params=1 captures=0 frame=13
     ; r0=error r1=matched r2=e

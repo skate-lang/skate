@@ -95,7 +95,13 @@ fn index.read(cache%0: Redis, page%1: string, visitor%2: string): Result<string,
 }
 
 fn index.main(): { called: string, connected: string, refused: string, unanswered: string } {
-    return record { call index.said(call index.read(g13, "about", "ann")), call index.said(call index.connected(g13)), call index.said(failure(coerce(CommandError { coerce("WRONGTYPE" to string | null), "Operation against a key holding the wrong kind of value", "LPUSH ? ?" } to DecodeError | ConnectError | CommandError)) @3655), call index.said(failure(coerce(CommandError { coerce(null to string | null), "there was no reply within the `timeout` of 5s, so the command may have run", "BLPOP jobs ? 0" } to DecodeError | ConnectError | CommandError)) @3911) }
+    return {
+        let written%0: string = call index.said(call index.connected(g13))
+        let written%1: string = call index.said(call index.read(g13, "about", "ann"))
+        let written%2: string = call index.said(failure(coerce(CommandError { coerce("WRONGTYPE" to string | null), "Operation against a key holding the wrong kind of value", "LPUSH ? ?" } to DecodeError | ConnectError | CommandError)) @3655)
+        let written%3: string = call index.said(failure(coerce(CommandError { coerce(null to string | null), "there was no reply within the `timeout` of 5s, so the command may have run", "BLPOP jobs ? 0" } to DecodeError | ConnectError | CommandError)) @3911)
+        record { written%1, written%0, written%2, written%3 }
+    }
 }
 
 fn index.nowhere(): Redis {

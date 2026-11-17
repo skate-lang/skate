@@ -37,7 +37,14 @@ fn index.described(source%0: Json): string {
 }
 
 fn index.main(): { handWritten: string, keys: string, missing: string, read: string, wrongValue: string } {
-    return record { call index.described(g14), call @skate.array.string[].join(or_else(call @skate.json.Json.keys(call @skate.process.ProfileParameters.all()), []: string[]), ","), call index.described(g16), add(add(add(add(add(add(add(add(add(add(add(add(to_text(g13.payments#0), "|"), to_text(g13.page_size#1)), "|"), to_text(g13.ratio#2)), "|"), to_text(call @skate.array.$Item[].length(g13.admins#3))), "|"), or_else(g13.banner#4, "none")), "|"), g13.mail#5.from#0), "|"), if(equal(g13.mail#5.retries#1, null), "none", to_text(g13.mail#5.retries#1))), call index.described(g15) }
+    return {
+        let written%0: string = add(add(add(add(add(add(add(add(add(add(add(add(to_text(g13.payments#0), "|"), to_text(g13.page_size#1)), "|"), to_text(g13.ratio#2)), "|"), to_text(call @skate.array.$Item[].length(g13.admins#3))), "|"), or_else(g13.banner#4, "none")), "|"), g13.mail#5.from#0), "|"), if(equal(g13.mail#5.retries#1, null), "none", to_text(g13.mail#5.retries#1)))
+        let written%1: string = call @skate.array.string[].join(or_else(call @skate.json.Json.keys(call @skate.process.ProfileParameters.all()), []: string[]), ",")
+        let written%2: string = call index.described(g14)
+        let written%3: string = call index.described(g15)
+        let written%4: string = call index.described(g16)
+        record { written%2, written%1, written%4, written%0, written%3 }
+    }
 }
 
 fn index.parameters(): Parameters {

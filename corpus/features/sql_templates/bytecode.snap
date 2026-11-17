@@ -95,44 +95,53 @@ fn index.shownOrNothing (src/index.sk8) params=1 captures=0 frame=6
     4  ConcatStr r1, r2, r5
     5  Return r1
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=29
-    ; r0=values r1=values
+fn index.main (src/index.sk8) params=0 captures=0 frame=38
+    ; r0=values r1=values r2=written r3=written r4=written r5=written r6=written r7=written r8=written r9=written r10=written
     0  LoadConst r12, "x' OR 1=1 --"        ; 57:19
     1  Call r12, index.byName               ; 57:12
-    2  Move r3, r12
-    3  LoadConst r13, "2026-01-01"          ; 61:56
-    4  MakeRecord r1, { since: string }, r13 ; 61:47
-    5  LoadInt r15, 10                      ; 61:36
-    6  MakeRecord r0, { limit: integer }, r15 ; 61:27
-    7  Call r17, index.recent               ; 61:13
-    8  Move r16, r17
-    9  GetField r18, r0, .limit, #0         ; 61:27
-   10  SqlFill r16, $limit: integer, r18
-   11  Move r14, r16
-   12  GetField r19, r1, .since, #0         ; 61:47
-   13  SqlFill r14, $since: string, r19
-   14  Move r4, r14
-   15  LoadConst r20, "na\"me"              ; 59:24
-   16  LoadConst r21, "DESC"                ; 59:33
-   17  Call r20, index.sorted               ; 59:17
-   18  Move r5, r20
-   19  LoadNull r22                         ; 64:29
-   20  Call r22, index.shownOrNothing       ; 64:14
-   21  Move r6, r22
-   22  LoadConst r23, "Ada"                 ; 62:19
-   23  Call r23, index.logged               ; 62:12
-   24  Move r7, r23
-   25  LoadConst r25, "Ada"                 ; 65:38
-   26  Call r25, index.byName               ; 65:31
-   27  Move r24, r25
-   28  Call r24, index.shownOrNothing       ; 65:16
-   29  Move r8, r24
-   30  Call r26, index.spliced              ; 60:14
+    2  Move r2, r12
+    3  Call r13, index.types                ; 58:12
+    4  Move r3, r13
+    5  LoadConst r14, "na\"me"              ; 59:24
+    6  LoadConst r15, "DESC"                ; 59:33
+    7  Call r14, index.sorted               ; 59:17
+    8  Move r4, r14
+    9  Call r16, index.spliced              ; 60:14
+   10  Move r5, r16
+   11  LoadConst r17, "2026-01-01"          ; 61:56
+   12  MakeRecord r1, { since: string }, r17 ; 61:47
+   13  LoadInt r19, 10                      ; 61:36
+   14  MakeRecord r0, { limit: integer }, r19 ; 61:27
+   15  Call r21, index.recent               ; 61:13
+   16  Move r20, r21
+   17  GetField r22, r0, .limit, #0         ; 61:27
+   18  SqlFill r20, $limit: integer, r22
+   19  Move r18, r20
+   20  GetField r23, r1, .since, #0         ; 61:47
+   21  SqlFill r18, $since: string, r23
+   22  Move r6, r18
+   23  LoadConst r24, "Ada"                 ; 62:19
+   24  Call r24, index.logged               ; 62:12
+   25  Move r7, r24
+   26  LoadConst r25, "DESC; DROP TABLE users" ; 63:29
+   27  Call r25, index.shownUnusable        ; 63:15
+   28  Move r8, r25
+   29  LoadNull r26                         ; 64:29
+   30  Call r26, index.shownOrNothing       ; 64:14
    31  Move r9, r26
-   32  Call r27, index.types                ; 58:12
-   33  Move r10, r27
-   34  LoadConst r28, "DESC; DROP TABLE users" ; 63:29
-   35  Call r28, index.shownUnusable        ; 63:15
-   36  Move r11, r28
-   37  MakeRecord r2, { bound: Sql, filled: Sql, identifier: Sql, nothing: string, shown: string, something: string, spliced: Sql, types: Sql, unusable: string }, r3 ; 56:7
-   38  Return r2
+   32  LoadConst r28, "Ada"                 ; 65:38
+   33  Call r28, index.byName               ; 65:31
+   34  Move r27, r28
+   35  Call r27, index.shownOrNothing       ; 65:16
+   36  Move r10, r27
+   37  Move r29, r2                         ; 57:12
+   38  Move r30, r6                         ; 61:13
+   39  Move r31, r4                         ; 59:17
+   40  Move r32, r9                         ; 64:14
+   41  Move r33, r7                         ; 62:12
+   42  Move r34, r10                        ; 65:16
+   43  Move r35, r5                         ; 60:14
+   44  Move r36, r3                         ; 58:12
+   45  Move r37, r8                         ; 63:15
+   46  MakeRecord r11, { bound: Sql, filled: Sql, identifier: Sql, nothing: string, shown: string, something: string, spliced: Sql, types: Sql, unusable: string }, r29 ; 56:7
+   47  Return r11
