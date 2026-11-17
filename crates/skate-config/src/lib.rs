@@ -40,8 +40,8 @@ use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
 use schema::{
-    DAEMON, DEVELOPMENT, Kind, PRODUCTION, PROFILE_SECTIONS, PROFILE_SETTINGS, SECTIONS, Section,
-    Setting, WEBSOCKETS,
+    DAEMON, DEVELOPMENT, EVENT_STREAMS, Kind, PRODUCTION, PROFILE_SECTIONS, PROFILE_SETTINGS,
+    SECTIONS, Section, Setting, WEBSOCKETS,
 };
 
 pub use skate_log::Level;
@@ -87,6 +87,7 @@ pub struct Profile {
     pub server: ServerSettings,
     pub limits: LimitSettings,
     pub websockets: WebSocketSettings,
+    pub event_streams: EventStreamSettings,
     pub log: LogSettings,
     pub timers: TimerSettings,
     pub subscriptions: SubscriptionSettings,
@@ -873,6 +874,21 @@ pub struct WebSocketSettings {
     pub buffer: u64,
     /// How long a connection may be silent before the server pings it;
     /// silent for as long again, it's closed.
+    pub ping: Duration,
+}
+
+/// `[profiles.<name>.eventStreams]`: the event streams (server-sent
+/// events) the server holds open, each read once as it starts. A
+/// stream's state is held to `websockets.state`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EventStreamSettings {
+    /// How many may be open at once; one more is answered 503.
+    pub maximum: usize,
+    /// Bytes: what may wait to be sent to one client (past it, the
+    /// stream is ended).
+    pub buffer: u64,
+    /// How long a stream may go with nothing sent before the server
+    /// sends a comment line to keep it open.
     pub ping: Duration,
 }
 
@@ -2207,6 +2223,14 @@ impl Reader {
                 state: size(&format!("{WEBSOCKETS}.state")),
                 buffer: size(&format!("{WEBSOCKETS}.buffer")),
                 ping: duration(&format!("{WEBSOCKETS}.ping")),
+            },
+            event_streams: EventStreamSettings {
+                maximum: match get(&format!("{EVENT_STREAMS}.maximum")) {
+                    Value::Count(count) => count,
+                    other => unreachable!("{other:?}"),
+                },
+                buffer: size(&format!("{EVENT_STREAMS}.buffer")),
+                ping: duration(&format!("{EVENT_STREAMS}.ping")),
             },
             parameters: self.parameters.get(&name).cloned().unwrap_or_default(),
             destinations: {

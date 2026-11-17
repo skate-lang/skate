@@ -79,6 +79,9 @@ pub(crate) const DAEMON: &str = "daemon";
 /// A profile's section for the WebSocket connections the server holds.
 pub(crate) const WEBSOCKETS: &str = "websockets";
 
+/// A profile's section for the event streams the server holds.
+pub(crate) const EVENT_STREAMS: &str = "eventStreams";
+
 const QUEUE: &[Setting] = &[
     Setting {
         name: "capacity",
@@ -310,6 +313,33 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 default: Some("'30s'"),
                 development: None,
                 doc: "How long a connection may be silent before the server pings it. With\nnothing from the client for as long again, it's taken to be gone and\nthe connection is closed.",
+            },
+        ],
+    },
+    Section {
+        name: EVENT_STREAMS,
+        doc: "Event streams (server-sent events, what a browser's `EventSource`\nreads), which the server holds open on its own threads with no worker\nwaiting on them, as it holds WebSockets. A stream's state is held to\n`websockets.state`. Read once, as the server starts. At most they take\n`maximum` × (about 6KB + `websockets.state` + `buffer`).",
+        settings: &[
+            Setting {
+                name: "maximum",
+                kind: Kind::Count,
+                default: Some("1024"),
+                development: None,
+                doc: "How many may be open at once. One more is answered with 503 Service\nUnavailable. Each is an open file, counted with `websockets.maximum` in\nthe server's check as it starts that the process may open enough\n(`ulimit -n`).",
+            },
+            Setting {
+                name: "buffer",
+                kind: Kind::Size,
+                default: Some("'256KB'"),
+                development: None,
+                doc: "How much may wait to be sent to one client that's reading slowly.\nPast it, the stream is ended rather than messages dropped: the\nbrowser reconnects by itself and reads the current state.",
+            },
+            Setting {
+                name: "ping",
+                kind: Kind::Duration,
+                default: Some("'30s'"),
+                development: None,
+                doc: "How long a stream may go with nothing sent before the server sends a\ncomment line, which the browser ignores: a proxy doesn't close the\nstream as idle, and a client that has gone is found.",
             },
         ],
     },

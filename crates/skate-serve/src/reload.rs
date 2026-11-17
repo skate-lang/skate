@@ -93,6 +93,18 @@ pub(crate) fn fixed(profile: &Profile, directory: &Path) -> Vec<(String, String)
         ("websockets.buffer".into(), size(profile.websockets.buffer)),
         ("websockets.ping".into(), duration(profile.websockets.ping)),
         (
+            "eventStreams.maximum".into(),
+            profile.event_streams.maximum.to_string(),
+        ),
+        (
+            "eventStreams.buffer".into(),
+            size(profile.event_streams.buffer),
+        ),
+        (
+            "eventStreams.ping".into(),
+            duration(profile.event_streams.ping),
+        ),
+        (
             "workingDirectory".into(),
             profile.working_directory(directory).display().to_string(),
         ),
@@ -784,6 +796,20 @@ mod tests {
             (
                 "[profiles.production.websockets]\nping = '1m'\n",
                 "websockets.ping: '30s' → '1m'".to_string(),
+            ),
+            // decisions: *WebSockets and pub/sub*, 14 and 30: event
+            // streams' three are read as the server starts too.
+            (
+                "[profiles.production.eventStreams]\nmaximum = 2048\n",
+                "eventStreams.maximum: 1024 → 2048".to_string(),
+            ),
+            (
+                "[profiles.production.eventStreams]\nbuffer = '1MB'\n",
+                "eventStreams.buffer: '256KB' → '1MB'".to_string(),
+            ),
+            (
+                "[profiles.production.eventStreams]\nping = '1m'\n",
+                "eventStreams.ping: '30s' → '1m'".to_string(),
             ),
             (
                 "[profiles.production]\nworkingDirectory = 'data'\n",

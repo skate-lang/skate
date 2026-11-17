@@ -332,6 +332,15 @@ fn an_empty_file_has_every_default() {
             ping: Duration::from_secs(30),
         }
     );
+    // decisions: *WebSockets and pub/sub*, 14 and 30.
+    assert_eq!(
+        production.event_streams,
+        EventStreamSettings {
+            maximum: 1024,
+            buffer: 256 << 10,
+            ping: Duration::from_secs(30),
+        }
+    );
     assert_eq!(
         production.log,
         LogSettings {
@@ -357,6 +366,7 @@ fn development_differs_from_production_only_in_its_log() {
     assert_eq!(development.server, production.server);
     assert_eq!(development.limits, production.limits);
     assert_eq!(development.websockets, production.websockets);
+    assert_eq!(development.event_streams, production.event_streams);
     assert!(development.is_development());
 }
 
@@ -419,7 +429,7 @@ fn settings_are_read() {
 }
 
 /// Every setting a declared profile must write, in TOML.
-const QA: &str = "[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\nshutdown_timeout = '10s'\n\n[profiles.qa.limits]\ntime = '10s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\n\n[profiles.qa.websockets]\nmaximum = 512\nmessage = '32KB'\nstate = '8KB'\nbuffer = '128KB'\nping = '20s'\n\n[profiles.qa.log]\nminimum_level = 'debug'\nrequests = true\n\n[profiles.qa.timers]\nmaximum = 500\n\n[profiles.qa.subscriptions]\nmaximum = 300\nmessage = '16KB'\nbuffer = '256KB'\n";
+const QA: &str = "[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\nshutdown_timeout = '10s'\n\n[profiles.qa.limits]\ntime = '10s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\n\n[profiles.qa.websockets]\nmaximum = 512\nmessage = '32KB'\nstate = '8KB'\nbuffer = '128KB'\nping = '20s'\n\n[profiles.qa.eventStreams]\nmaximum = 96\nbuffer = '48KB'\nping = '15s'\n\n[profiles.qa.log]\nminimum_level = 'debug'\nrequests = true\n\n[profiles.qa.timers]\nmaximum = 500\n\n[profiles.qa.subscriptions]\nmaximum = 300\nmessage = '16KB'\nbuffer = '256KB'\n";
 
 #[test]
 fn a_declared_profile_that_sets_everything_is_read() {
@@ -450,6 +460,14 @@ fn a_declared_profile_that_sets_everything_is_read() {
         }
     );
     assert_eq!(
+        qa.event_streams,
+        EventStreamSettings {
+            maximum: 96,
+            buffer: 48 << 10,
+            ping: Duration::from_secs(15),
+        }
+    );
+    assert_eq!(
         qa.log,
         LogSettings {
             minimum_level: Level::Debug,
@@ -474,7 +492,7 @@ fn a_declared_profile_that_sets_everything_is_read() {
 fn a_declared_profile_must_set_every_setting() {
     let (_, problems) = check("[profiles.qa.server]\nworkers = 2\n");
     assert!(
-        problems.contains("error[E0705]: profile `qa` doesn't set 19 settings"),
+        problems.contains("error[E0705]: profile `qa` doesn't set 22 settings"),
         "{problems}"
     );
     for line in [
@@ -491,6 +509,9 @@ fn a_declared_profile_must_set_every_setting() {
         "websockets.state = '16KB'",
         "websockets.buffer = '256KB'",
         "websockets.ping = '30s'",
+        "eventStreams.maximum = 1024",
+        "eventStreams.buffer = '256KB'",
+        "eventStreams.ping = '30s'",
         "log.minimum_level = 'info'",
         "log.requests = false",
         "timers.maximum = 100000",
@@ -654,6 +675,47 @@ fn subscription_settings_are_read() {
     );
 }
 
+/// `[profiles.<name>.eventStreams]` (decisions: *WebSockets and
+/// pub/sub*, 14 and 30): each setting read as written, the rest keeping
+/// production's defaults, the other profile its own, and a value that
+/// can't be right refused. It has no `state` or `message`: a stream's
+/// state is held to `websockets.state`, and nothing comes in.
+#[test]
+fn event_stream_settings_are_read() {
+    let (config, problems) =
+        check("[profiles.production.eventStreams]\nmaximum = 5000\nping = '15s'\n");
+    assert_eq!(problems, "");
+    assert_eq!(
+        production(&config).event_streams,
+        EventStreamSettings {
+            maximum: 5000,
+            buffer: 256 << 10,
+            ping: Duration::from_secs(15),
+        }
+    );
+    assert_eq!(development(&config).event_streams.maximum, 1024);
+    let (config, problems) = check("[profiles.production.eventStreams]\nbuffer = '1MB'\n");
+    assert_eq!(problems, "");
+    assert_eq!(production(&config).event_streams.buffer, 1 << 20);
+    let (_, problems) = check("[profiles.production.eventStreams]\nbuffer = 65536\n");
+    assert_eq!(
+        problems.lines().next(),
+        Some("error[E0702]: `buffer` is a size in quotes, such as `'128MB'`")
+    );
+    let (_, problems) = check("[profiles.production.eventStreams]\nmaximum = 0\n");
+    assert_eq!(
+        problems.lines().next(),
+        Some("error[E0703]: this must be a whole number of at least 1")
+    );
+    let (_, problems) = check("[profiles.production.eventStreams]\nstate = '16KB'\n");
+    assert!(
+        problems.contains(
+            "note: The settings in `[profiles.production.eventStreams]` are `maximum`, `buffer`, `ping`."
+        ),
+        "{problems}"
+    );
+}
+
 #[test]
 fn mistakes() {
     let cases = [
@@ -714,6 +776,7 @@ fn the_example_is_a_valid_file_of_defaults() {
         );
         assert_eq!(written.limits, default.limits, "{name}");
         assert_eq!(written.websockets, default.websockets, "{name}");
+        assert_eq!(written.event_streams, default.event_streams, "{name}");
         assert_eq!(written.server.queue, default.server.queue, "{name}");
         assert_eq!(written.log, default.log, "{name}");
     }
@@ -850,7 +913,7 @@ fn destinations_are_listed_once_and_added_to_by_a_profile() {
     assert_eq!(problems, "");
     assert!(production(&empty).destinations.is_empty());
     let (config, problems) = check(
-        "[network]\ndestinations = ['https://api.stripe.com', 'HTTPS://*.AmazonAWS.com', 'https://api.example.com:8443']\n\n[profiles.development.network]\ndestinations = ['http://localhost:4010']\n\n[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 8, wait = '5s' }\nshutdown_timeout = '5s'\n[profiles.qa.limits]\ntime = '5s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\n[profiles.qa.websockets]\nmaximum = 16\nmessage = '4KB'\nstate = '1KB'\nbuffer = '16KB'\nping = '5s'\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n[profiles.qa.timers]\nmaximum = 100000\n[profiles.qa.subscriptions]\nmaximum = 10000\nmessage = '64KB'\nbuffer = '1MB'\n",
+        "[network]\ndestinations = ['https://api.stripe.com', 'HTTPS://*.AmazonAWS.com', 'https://api.example.com:8443']\n\n[profiles.development.network]\ndestinations = ['http://localhost:4010']\n\n[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 8, wait = '5s' }\nshutdown_timeout = '5s'\n[profiles.qa.limits]\ntime = '5s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\n[profiles.qa.websockets]\nmaximum = 16\nmessage = '4KB'\nstate = '1KB'\nbuffer = '16KB'\nping = '5s'\n[profiles.qa.eventStreams]\nmaximum = 64\nbuffer = '64KB'\nping = '30s'\n\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n[profiles.qa.timers]\nmaximum = 100000\n[profiles.qa.subscriptions]\nmaximum = 10000\nmessage = '64KB'\nbuffer = '1MB'\n",
     );
     assert_eq!(problems, "");
     assert_eq!(
@@ -1054,7 +1117,7 @@ fn working_directory_is_optional_and_resolved_from_the_default() {
 
 /// Every setting of a declared profile but `workingDirectory`, so a test
 /// of that one isn't also told what it left out.
-const DECLARED_QA_SECTIONS: &str = "\n[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 8, wait = '1s' }\nshutdown_timeout = '1s'\n\n[profiles.qa.limits]\ntime = '1s'\nmemory = '8MB'\nshared = '64MB'\nbody = '1MB'\n\n[profiles.qa.websockets]\nmaximum = 64\nmessage = '4KB'\nstate = '1KB'\nbuffer = '16KB'\nping = '5s'\n\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n[profiles.qa.timers]\nmaximum = 100000\n[profiles.qa.subscriptions]\nmaximum = 10000\nmessage = '64KB'\nbuffer = '1MB'\n";
+const DECLARED_QA_SECTIONS: &str = "\n[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 8, wait = '1s' }\nshutdown_timeout = '1s'\n\n[profiles.qa.limits]\ntime = '1s'\nmemory = '8MB'\nshared = '64MB'\nbody = '1MB'\n\n[profiles.qa.websockets]\nmaximum = 64\nmessage = '4KB'\nstate = '1KB'\nbuffer = '16KB'\nping = '5s'\n\n[profiles.qa.eventStreams]\nmaximum = 64\nbuffer = '64KB'\nping = '30s'\n\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n[profiles.qa.timers]\nmaximum = 100000\n[profiles.qa.subscriptions]\nmaximum = 10000\nmessage = '64KB'\nbuffer = '1MB'\n";
 
 /// A `workingDirectory` that can't be one is refused with what to write:
 /// empty, `~` (never expanded) or not text.

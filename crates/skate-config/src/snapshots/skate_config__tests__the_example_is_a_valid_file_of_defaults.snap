@@ -160,6 +160,29 @@ skate = '0.3'
 # the connection is closed.
 # ping = '30s'
 
+# Event streams (server-sent events, what a browser's `EventSource`
+# reads), which the server holds open on its own threads with no worker
+# waiting on them, as it holds WebSockets. A stream's state is held to
+# `websockets.state`. Read once, as the server starts. At most they take
+# `maximum` × (about 6KB + `websockets.state` + `buffer`).
+[profiles.production.eventStreams]
+
+# How many may be open at once. One more is answered with 503 Service
+# Unavailable. Each is an open file, counted with `websockets.maximum` in
+# the server's check as it starts that the process may open enough
+# (`ulimit -n`).
+# maximum = 1024
+
+# How much may wait to be sent to one client that's reading slowly.
+# Past it, the stream is ended rather than messages dropped: the
+# browser reconnects by itself and reads the current state.
+# buffer = '256KB'
+
+# How long a stream may go with nothing sent before the server sends a
+# comment line, which the browser ignores: a proxy doesn't close the
+# stream as idle, and a client that has gone is found.
+# ping = '30s'
+
 # The log: one entry per line on standard error.
 [profiles.production.log]
 
