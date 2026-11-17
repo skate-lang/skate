@@ -27,8 +27,10 @@ pub struct Compiled {
     pub files: Vec<(String, String)>,
     /// The entrypoint's import path, if the project has one.
     pub entrypoint: Option<String>,
-    /// The entrypoint's `main` as a server calls it, or why it can't be.
-    pub web_main: Result<u32, String>,
+    /// The entrypoint's exported `app`, the `Application` a server
+    /// serves, by its index among the top-level constants; or, when
+    /// there's none, what to add.
+    pub app: Result<u32, NoApp>,
     /// The packages compiled in, as the lock recorded them: a built
     /// program says exactly which code it holds and what that code may
     /// do, with no cache or lock beside it.
@@ -54,6 +56,58 @@ impl CompiledConfig {
     pub fn new(text: String) -> CompiledConfig {
         let hash = skate_semantics::embed::sha256(text.as_bytes());
         CompiledConfig { text, hash }
+    }
+}
+
+/// Why a program has nothing to serve: its entrypoint exports no `app`.
+/// Not judged by `skate check`, which doesn't know which command will
+/// run the file (a library's `src/index.sk8` has none); `skate serve`
+/// and `skate build` refuse it (E0727).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NoApp {
+    /// The entrypoint's file name, or `None` when the project has none.
+    pub file: Option<String>,
+    /// The line that serves it, built from what the file has.
+    pub line: String,
+    /// A function the line uses that the file doesn't have yet, written
+    /// out, when it has none of the request's shape.
+    pub function: Option<String>,
+    /// What the line needs from `@skate.http` that the file doesn't
+    /// import.
+    pub imports: Vec<String>,
+}
+
+impl NoApp {
+    /// E0727, as `skate serve` and `skate build` refuse the program.
+    pub fn diagnostic(&self) -> skate_diagnostics::Diagnostic {
+        let Some(file) = &self.file else {
+            return skate_diagnostics::Diagnostic::error(
+                "E0727",
+                "the project has nothing to serve",
+            )
+            .note("The server serves the `Application` that the entrypoint exports as `app`, and the project has no entrypoint.")
+            .help("create the file `[project] entrypoint` names in `skate.toml`: `src/index.sk8`, unless it names another");
+        };
+        let mut help = format!("add `{}` to {file}", self.line);
+        if let Some(function) = &self.function {
+            help.push_str(&format!(", with the function it serves: `{function}`"));
+        }
+        let imports: Vec<String> = self
+            .imports
+            .iter()
+            .map(|name| format!("`{name}`"))
+            .collect();
+        match imports.as_slice() {
+            [] => {}
+            [one] => help.push_str(&format!(", importing {one} from `@skate.http`")),
+            [rest @ .., last] => help.push_str(&format!(
+                ", importing {} and {last} from `@skate.http`",
+                rest.join(", ")
+            )),
+        }
+        skate_diagnostics::Diagnostic::error("E0727", format!("{file} has nothing to serve"))
+            .note("The server serves the `Application` that the entrypoint exports as `app`: it holds the context every request is given and the function that answers one.")
+            .help(help)
     }
 }
 
@@ -121,9 +175,9 @@ impl Compiled {
                         .is_some_and(|file| own.contains(&file.as_str()))
             })
             .count();
-        let serves = match &self.web_main {
-            Ok(_) => "serves `main`",
-            Err(_) => "no web `main`",
+        let serves = match &self.app {
+            Ok(_) => "serves `app`",
+            Err(_) => "no `app` to serve",
         };
         let packages = if self.packages.is_empty() {
             String::new()
@@ -155,9 +209,8 @@ impl Compiled {
     /// line changes it, since the bytecode records where each
     /// instruction came from.
     pub fn version(&self) -> String {
-        let code =
-            postcard::to_allocvec(&(&self.code, &self.files, &self.entrypoint, &self.web_main))
-                .expect("a compiled program encodes");
+        let code = postcard::to_allocvec(&(&self.code, &self.files, &self.entrypoint, &self.app))
+            .expect("a compiled program encodes");
         skate_semantics::embed::sha256(&code)[..6]
             .iter()
             .map(|byte| format!("{byte:02x}"))

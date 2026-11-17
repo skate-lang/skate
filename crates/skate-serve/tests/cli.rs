@@ -40,12 +40,15 @@ fn with_version(config: &str) -> String {
 }
 
 /// Answers with the request's path.
-const INDEX: &str = "import @skate.http [Request, Response];
+const INDEX: &str = "import @skate.http [Application, Request, Response];
 
-export constant main = (
+constant respond = (
+    context: {},
     request: Request,
     response: Response,
 ): Response => response.setJson(request.url.path);
+
+export constant app = Application.create(context = {}, onRequest = respond);
 ";
 
 struct Server {
@@ -339,7 +342,7 @@ fn refuses_to_start_with_errors_in_the_code() {
     assert!(stderr.contains("error[E0304]"), "{stderr}");
 }
 
-/// With a `main` to call: one that's missing is found first, before
+/// With an `app` to serve: one that's missing is found first, before
 /// any code runs.
 #[test]
 fn refuses_to_start_when_a_top_level_value_fails() {
@@ -364,12 +367,12 @@ fn refuses_to_start_with_errors_in_the_settings() {
     assert!(stderr.contains("did you mean `address`?"), "{stderr}");
 }
 
-const ROUTES: &str = "import @skate.http [Request, Response, Status];
+const ROUTES: &str = "import @skate.http [Application, Request, Response, Status];
 import @skate.html [html];
 
 type User = { id: integer, name: string, balance: decimal };
 
-export constant main = (request: Request, response: Response): Response => {
+constant respond = (context: {}, request: Request, response: Response): Response => {
     match (request.url.path) {
         '/' => {
             return response.setHtml(html`<h1>Hello {request.url.query.get('name') ?? 'you'}</h1>`);
@@ -388,10 +391,12 @@ export constant main = (request: Request, response: Response): Response => {
         },
     }
 };
+
+export constant app = Application.create(context = {}, onRequest = respond);
 ";
 
 #[test]
-fn main_answers_each_request() {
+fn the_app_answers_each_request() {
     let dir = tempfile::tempdir().unwrap();
     project(
         dir.path(),
@@ -409,7 +414,7 @@ fn main_answers_each_request() {
     );
     assert_eq!(server.get("/created"), (201, String::new()));
     assert_eq!(server.get("/missing"), (404, String::new()));
-    // A method `Method` doesn't name never reaches `main`.
+    // A method `Method` doesn't name never reaches `onRequest`.
     assert_eq!(
         server.request("TRACE", "/", ""),
         (501, "Not Implemented\n".to_string())
@@ -436,7 +441,7 @@ fn main_answers_each_request() {
         "{log}"
     );
     assert!(
-        messages[2].starts_with("  at main (src/index.sk8:"),
+        messages[2].starts_with("  at respond (src/index.sk8:"),
         "{log}"
     );
     assert_eq!(failed[1].reference, failed[2].reference, "{log}");
@@ -449,27 +454,48 @@ fn main_answers_each_request() {
     server.stop();
 }
 
+/// An entrypoint that exports no `app` has nothing to serve (E0727),
+/// and the line to add is built from what it has: here, a function of
+/// the request's shape (decisions: *Application value*).
 #[test]
-fn refuses_to_start_without_a_main_to_call() {
+fn refuses_to_start_without_an_app_to_serve() {
     let stderr = refused(
         "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
-        "export constant greeting = 'hello';\n",
+        "import @skate.http [Request, Response];
+
+export constant respond = (request: Request, response: Response): Response =>
+    response.setText('hello');
+",
     );
-    assert!(stderr.contains("doesn't export a `main`"), "{stderr}");
-    // A `main` of the wrong shape is now caught by the checker, before
-    // the server looks at it: E0710 rather than a refusal at load.
-    let stderr = refused(
-        "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
-        "export constant main = (path: string): string => path;\n",
-    );
-    assert!(stderr.contains("E0710"), "{stderr}");
     assert!(
-        stderr.contains("isn't a shape the server can call"),
+        stderr.contains("error[E0727]: src/index.sk8 has nothing to serve"),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("add `export constant app = Application.create(context = {}, onRequest = (context, request, response) => respond(request, response));` to src/index.sk8, importing `Application` from `@skate.http`"),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("not starting: there's nothing to serve"),
+        "{stderr}"
+    );
+    // An `app` that isn't an `Application` is caught by the checker,
+    // before the server looks at it: E0710 rather than a refusal at load.
+    let stderr = refused(
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
+        "export constant app = (path: string): string => path;\n",
+    );
+    assert!(
+        stderr.contains("error[E0710]: `app` has to be an `Application`"),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("not starting: the project has errors"),
         "{stderr}"
     );
 }
 
-/// A library has no `main` by design, so the advice to add one would be
+/// A library has no `app` by design, so the advice to add one would be
 /// wrong: it says what the project is and what to run instead.
 #[test]
 fn refuses_to_serve_a_library_saying_what_it_is() {
@@ -478,35 +504,55 @@ fn refuses_to_serve_a_library_saying_what_it_is() {
         "export constant greeting = 'hello';\n",
     );
     assert!(
-        stderr.contains("not starting: this project is a library, `@acme.billing`, so there's no `main` to serve. Run its tests with `skate test`; a web app uses it after `skate package add @acme.billing <git url>`\n"),
+        stderr.contains("not starting: this project is a library, `@acme.billing`, so there's no `app` to serve. Run its tests with `skate test`; a web app uses it after `skate package add @acme.billing <git url>`\n"),
         "{stderr}"
     );
-    assert!(!stderr.contains("add `export constant main"), "{stderr}");
+    assert!(!stderr.contains("E0727"), "{stderr}");
 }
 
-/// `main` has one signature, so a `Result` is refused before the server
-/// starts rather than being answered with an automatic 500.
+/// The server no longer calls `main`: one of the old shape is refused
+/// before the server starts (E0725), with the line that serves it.
 #[test]
-fn refuses_a_main_that_returns_a_result() {
+fn refuses_an_old_main() {
     let stderr = refused(
         "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
         "import @skate.http [Request, Response];
+
+export constant main = (request: Request, response: Response): Response => response;
+",
+    );
+    assert!(
+        stderr.contains("error[E0725]: the server no longer calls `main`: it reads `app`"),
+        "{stderr}"
+    );
+}
+
+/// `onRequest` returns a `Response`, so a `Result` is refused before the
+/// server starts rather than being answered with an automatic 500.
+#[test]
+fn refuses_an_on_request_that_returns_a_result() {
+    let stderr = refused(
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
+        "import @skate.http [Application, Request, Response];
 import @skate.errors [SimpleError];
 
-export constant main = (
+constant respond = (
+    context: {},
     request: Request,
     response: Response,
 ): Result<Response, SimpleError> => ok(response);
+
+export constant app = Application.create(context = {}, onRequest = respond);
 ",
     );
     assert!(stderr.contains("E0710"), "{stderr}");
     assert!(
-        stderr.contains("`main` has to return a `Response`, not a `Result`"),
+        stderr.contains("an application's `onRequest` has to return a `Response`, not a `Result`"),
         "{stderr}"
     );
 }
 
-const ERRORS: &str = "import @skate.http [Request, Response, Status];
+const ERRORS: &str = "import @skate.http [Application, Request, Response, Status];
 import @skate.html [html];
 import @skate.errors [SimpleError];
 
@@ -517,7 +563,7 @@ constant load = (id: string): Result<string, SimpleError> => {
     return ok(user);
 };
 
-export constant main = (request: Request, response: Response): Response => {
+constant respond = (context: {}, request: Request, response: Response): Response => {
     match (request.url.path) {
         '/panic' => {
             panic('the handler broke');
@@ -547,6 +593,8 @@ export constant main = (request: Request, response: Response): Response => {
 };
 
 type Named = { name: string };
+
+export constant app = Application.create(context = {}, onRequest = respond);
 ";
 
 /// The `(ref …)` in a response body: twelve hex digits.
@@ -590,7 +638,7 @@ fn production_errors_show_only_a_reference() {
     );
 
     // Nothing can fail after the response went out: the server sends
-    // what `main` returned, so there is no "after" to fail in. What
+    // what `onRequest` returned, so there is no "after" to fail in. What
     // used to be the `/late` route can't be written any more.
     assert_eq!(server.get("/empty").0, 204);
 
@@ -636,7 +684,7 @@ fn production_errors_show_only_a_reference() {
         .unwrap_or_else(|| panic!("no warning:\n{log}"));
     assert_eq!(
         warning.message,
-        "blocked a URL in `href` at src/index.sk8:33:52 (in `main`): \"javascript:alert(1)\""
+        "blocked a URL in `href` at src/index.sk8:33:52 (in `respond`): \"javascript:alert(1)\""
     );
     assert_ne!(warning.reference, "-", "{log}");
     server.stop();
@@ -703,7 +751,7 @@ fn development_errors_show_the_details() {
     let json: serde_json::Value = serde_json::from_str(&body).unwrap();
     assert_eq!(json["problem"]["kind"], "Panic");
     assert_eq!(json["problem"]["message"], "the handler broke");
-    assert_eq!(json["problem"]["stack"][0]["function"], "main");
+    assert_eq!(json["problem"]["stack"][0]["function"], "respond");
     assert_eq!(json["request"], "GET /panic");
     let log = server.log();
     let reference = json["reference"].as_str().unwrap();
@@ -717,14 +765,16 @@ fn development_errors_show_the_details() {
     server.stop();
 }
 
-const LOGGING: &str = "import @skate.http [Request, Response];
+const LOGGING: &str = "import @skate.http [Application, Request, Response];
 import @skate.log [log];
 
-export constant main = (request: Request, response: Response): Response => {
+constant respond = (context: {}, request: Request, response: Response): Response => {
     log('debug', 'only in development');
     log('info', `read {request.url.path.length} entries`);
     return response.setText('ok');
 };
+
+export constant app = Application.create(context = {}, onRequest = respond);
 ";
 
 #[test]
@@ -889,16 +939,18 @@ fn the_profiles_parameters_reach_the_program() {
     project(
         dir.path(),
         "[profiles.production.server]\naddress = '127.0.0.1:0'\n[profiles.production.parameters]\npayments = 'live'\n\n[profiles.development.server]\naddress = '127.0.0.1:0'\n[profiles.development.parameters]\npayments = 'sandbox'\n",
-        "import @skate.http [Request, Response];
+        "import @skate.http [Application, Request, Response];
 import @skate.process [ProfileParameters];
 
 type Parameters = { payments: 'sandbox' | 'live' };
 
 constant parameters = try ProfileParameters.decode(Parameters, ProfileParameters.all());
 
-export constant main = (request: Request, response: Response): Response => response.setText(
+constant respond = (context: {}, request: Request, response: Response): Response => response.setText(
     `{parameters.payments}/{ProfileParameters.all()['payments']?.as(string) ?? 'none'}`,
 );
+
+export constant app = Application.create(context = {}, onRequest = respond);
 ",
     );
     let server = start(dir.path());
@@ -910,7 +962,7 @@ export constant main = (request: Request, response: Response): Response => respo
 
 impl Server {
     /// Sends `bytes` as they are, then reads whatever comes back until the
-    /// server closes: for requests the server refuses before `main`.
+    /// server closes: for requests the server refuses before `onRequest`.
     /// `raw`, keeping the reply as bytes: for a binary body.
     fn raw_bytes(&self, bytes: &[u8]) -> Vec<u8> {
         let address = self.address.strip_prefix("http://").expect("a TCP server");
@@ -940,7 +992,7 @@ fn refusal(log: &str, start: &str) -> Line {
         .unwrap_or_else(|| panic!("no line starting {start:?} in:\n{log}"))
 }
 
-/// What the server answers before `main` is logged, in production with
+/// What the server answers before `onRequest` is logged, in production with
 /// request entries off, so nothing else would show it: the status, why,
 /// and the setting behind it, with a reference.
 #[test]
@@ -1001,9 +1053,9 @@ fn a_busy_servers_refusals_are_logged() {
     project(
         dir.path(),
         "[profiles.production.server]\naddress = '127.0.0.1:0'\nworkers = 1\nqueue = { capacity = 1, wait = '100ms' }\n",
-        "import @skate.http [Request, Response];
+        "import @skate.http [Application, Request, Response];
 
-export constant main = (request: Request, response: Response): Response => {
+constant respond = (context: {}, request: Request, response: Response): Response => {
     // About 4 seconds in a debug build: the worker stays busy while the
     // other two requests arrive.
     mutable count = 0;
@@ -1012,6 +1064,8 @@ export constant main = (request: Request, response: Response): Response => {
     }
     return response.setText(`{count}`);
 };
+
+export constant app = Application.create(context = {}, onRequest = respond);
 ",
     );
     let server = Arc::new(start(dir.path()));
@@ -1160,15 +1214,17 @@ fn a_compiled_file_ignores_a_different_settings_file_beside_it() {
 }
 
 /// Opens `data.sqlite`, a relative path, on every request.
-const OPENS_A_FILE: &str = "import @skate.http [Request, Response];
+const OPENS_A_FILE: &str = "import @skate.http [Application, Request, Response];
 import @skate.sql [Database, sql];
 
 constant db = Database.configure('sqlite:data.sqlite') ?? panic('a SQLite URL');
 
-export constant main = (request: Request, response: Response): Response => {
+constant respond = (context: {}, request: Request, response: Response): Response => {
     db.execute(sql`CREATE TABLE IF NOT EXISTS visits (id INTEGER)`) ?? panic('not a database');
     return response.setJson('opened');
 };
+
+export constant app = Application.create(context = {}, onRequest = respond);
 ";
 
 /// A built program's relative paths start from the folder holding the
@@ -1296,14 +1352,16 @@ fn an_answered_failure_is_logged_at_the_app_s_line() {
         dir.path(),
         "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
         "import @skate.errors [SimpleError];
-import @skate.http [Request, Response];
+import @skate.http [Application, Request, Response];
 
 constant find = (): Result<Response, Error> => {
     fail SimpleError({ reason: 'the disk is full' });
 };
 
-export constant main = (request: Request, response: Response): Response =>
+constant respond = (context: {}, request: Request, response: Response): Response =>
     find().catch((error) => ok(response.answer(error)));
+
+export constant app = Application.create(context = {}, onRequest = respond);
 ",
     );
     let server = start(dir.path());
@@ -1329,12 +1387,13 @@ fn answers_head_without_a_body() {
     project(
         dir.path(),
         "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
-        "import @skate.http [Request, Response, Routes];\n\
+        "import @skate.http [Application, Request, Response, Routes];\n\
          constant handleHome = (context: {}, request: Request, response: Response): Result<Response, Error> =>\n    \
          ok(response.setText('the page'));\n\
          constant pages = Routes.create(type {}).add('GET', '/', handleHome);\n\
-         export constant main = (request: Request, response: Response): Response =>\n    \
-         pages.dispatch({}, request, response).catch((error) => ok(response.answer(error)));\n",
+         constant respond = (context: {}, request: Request, response: Response): Response =>\n    \
+         pages.dispatch({}, request, response).catch((error) => ok(response.answer(error)));\n\
+         export constant app = Application.create(context = {}, onRequest = respond);\n",
     );
     let server = start(dir.path());
     assert_eq!(server.get("/"), (200, "the page".to_string()));
@@ -1348,8 +1407,8 @@ fn answers_head_without_a_body() {
 }
 
 /// Every response tells the browser not to guess a content type: one
-/// `main` returns (from the seed it was handed), a panic's 500, and one
-/// the server writes before `main` runs (413). A handler that removes the
+/// `onRequest` returns (from the seed it was handed), a panic's 500, and one
+/// the server writes before `onRequest` runs (413). A handler that removes the
 /// header sends none: the seed is a plain container, not a rule.
 #[test]
 fn every_response_says_not_to_sniff() {
@@ -1357,8 +1416,8 @@ fn every_response_says_not_to_sniff() {
     project(
         dir.path(),
         "[profiles.production.server]\naddress = '127.0.0.1:0'\n[profiles.production.limits]\nbody = '16B'\n",
-        "import @skate.http [Request, Response];\n\
-         export constant main = (request: Request, response: Response): Response => {\n    \
+        "import @skate.http [Application, Request, Response];\n\
+         constant respond = (context: {}, request: Request, response: Response): Response => {\n    \
          match (request.url.path) {\n        \
          '/removed' => {\n            \
          return response.removeHeader('x-content-type-options').setText('guess');\n        \
@@ -1370,7 +1429,8 @@ fn every_response_says_not_to_sniff() {
          return response.setText('hello');\n        \
          },\n    \
          }\n\
-         };\n",
+         };\n\
+         export constant app = Application.create(context = {}, onRequest = respond);\n",
     );
     let server = start(dir.path());
     let nosniff = |response: &str| {
@@ -1406,10 +1466,11 @@ fn serves_an_embedded_file() {
         dir.path(),
         "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
         "import @skate.embed [embedFile];\n\
-         import @skate.http [Request, Response, Routes];\n\
+         import @skate.http [Application, Request, Response, Routes];\n\
          constant pages = Routes.create(type {}).addFile('/site.css', embedFile('assets/site.css'));\n\
-         export constant main = (request: Request, response: Response): Response =>\n    \
-         pages.dispatch({}, request, response).catch((error) => ok(response.answer(error)));\n",
+         constant respond = (context: {}, request: Request, response: Response): Response =>\n    \
+         pages.dispatch({}, request, response).catch((error) => ok(response.answer(error)));\n\
+         export constant app = Application.create(context = {}, onRequest = respond);\n",
     );
     std::fs::create_dir(dir.path().join("assets")).unwrap();
     std::fs::write(dir.path().join("assets/site.css"), "body { margin: 0; }\n").unwrap();
@@ -1473,12 +1534,13 @@ fn a_served_route_table_refuses_a_cross_origin_post() {
         dir.path(),
         "[http]\ntrustedOrigins = ['https://admin.example.com']\n\n\
          [profiles.production.server]\naddress = '127.0.0.1:0'\n",
-        "import @skate.http [Request, Response, Routes];\n\
+        "import @skate.http [Application, Request, Response, Routes];\n\
          constant handleSign = (context: {}, request: Request, response: Response): Result<Response, Error> =>\n    \
          ok(response.setText('signed'));\n\
          constant pages = Routes.create(type {}).add('POST', '/sign', handleSign);\n\
-         export constant main = (request: Request, response: Response): Response =>\n    \
-         pages.dispatch({}, request, response).catch((error) => ok(response.answer(error)));\n",
+         constant respond = (context: {}, request: Request, response: Response): Response =>\n    \
+         pages.dispatch({}, request, response).catch((error) => ok(response.answer(error)));\n\
+         export constant app = Application.create(context = {}, onRequest = respond);\n",
     );
     let server = start(dir.path());
     assert_eq!(
@@ -1545,7 +1607,7 @@ fn refuses_to_start_a_project_for_a_later_skate() {
 /// Keeps a visitor in a session store made at the top level, in the
 /// default `sessions.sqlite`; `/count` reads that file beside the store,
 /// to count the sessions it saved.
-const SESSIONS: &str = "import @skate.http [Request, Response];
+const SESSIONS: &str = "import @skate.http [Application, Request, Response];
 import @skate.session [SessionStore];
 import @skate.sql [sql, Database];
 
@@ -1554,7 +1616,7 @@ type Visitor = { name: string };
 constant sessions = try SessionStore.create(Visitor);
 constant file = try Database.configure('sqlite:sessions.sqlite');
 
-export constant main = (request: Request, response: Response): Response => {
+constant respond = (context: {}, request: Request, response: Response): Response => {
     if (request.url.path == '/count') {
         constant count = file.one(integer, sql`SELECT count(*) FROM skate_sessions`) ??
             panic('the count failed');
@@ -1563,6 +1625,8 @@ export constant main = (request: Request, response: Response): Response => {
     return sessions.update(request, response.setJson('saved'), (current) =>
         Visitor({ name: 'Ada' })) ?? panic('the session store failed');
 };
+
+export constant app = Application.create(context = {}, onRequest = respond);
 ";
 
 /// Making a session store does no I/O, so loading the program creates
@@ -1632,13 +1696,15 @@ fn a_session_file_that_cant_be_opened_fails_the_first_request_that_uses_it() {
 }
 
 /// A constant of text about 300 KB long (300,000 characters, and 40
-/// bytes for the value around them), and a `main` that serves it.
-const BANNER: &str = "import @skate.http [Request, Response];
+/// bytes for the value around them), and an `app` that serves it.
+const BANNER: &str = "import @skate.http [Application, Request, Response];
 
 constant banner = ''.padEnd(300_000, '=');
 
-export constant main = (request: Request, response: Response): Response =>
+constant respond = (context: {}, request: Request, response: Response): Response =>
     response.setText(banner);
+
+export constant app = Application.create(context = {}, onRequest = respond);
 ";
 
 /// The startup log says what the workers will keep between requests,

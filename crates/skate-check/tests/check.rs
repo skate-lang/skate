@@ -215,7 +215,7 @@ fn a_compiled_file_is_checked_as_serve_would() {
     assert_eq!(
         stderr(&output),
         format!(
-            "{}: bytecode from Skate {}, serves `main`, 2 files, 14 functions: no problems found (structure only: types aren't checked yet)\n",
+            "{}: bytecode from Skate {}, serves `app`, 2 files, 15 functions: no problems found (structure only: types aren't checked yet)\n",
             file.display(),
             env!("CARGO_PKG_VERSION"),
         )
@@ -272,7 +272,7 @@ fn a_compiled_file_is_described_as_json() {
     assert_eq!(
         document["program"]["summary"],
         format!(
-            "bytecode from Skate {}, serves `main`, 2 files, 14 functions",
+            "bytecode from Skate {}, serves `app`, 2 files, 15 functions",
             env!("CARGO_PKG_VERSION")
         )
     );
@@ -299,7 +299,7 @@ fn a_compiled_file_is_described_as_json() {
 fn a_compiled_file_reports_what_it_may_open_and_reach() {
     let dir = project(
         "[files]\nread = ['templates/']\nwrite = ['guestbook.sqlite']\n\n[network]\ndestinations = ['https://api.stripe.com']\n\n[profiles.production.daemon]\npidFile = '/run/guestbook/guestbook.pid'\nlogFile = 'guestbook.log'\nrotateLog = '6h'\nkeepLogs = 28\n\n[profiles.development.files]\nwrite = ['scratch/']\n\n[profiles.development.network]\ndestinations = ['http://localhost:4010']\n",
-        "import @skate.http [Request, Response];\n\nexport constant main = (request: Request, response: Response): Response => response.setText('hi');\n",
+        "import @skate.http [Application, Request, Response];\n\nexport constant app = Application.create(context = {}, onRequest = respond);\n\nconstant respond = (context: {}, request: Request, response: Response): Response =>\n    response.setText('hi');\n",
     );
     let built = Command::new(env!("CARGO_BIN_EXE_skate-check"))
         .arg(dir.path())
@@ -319,7 +319,7 @@ fn a_compiled_file_reports_what_it_may_open_and_reach() {
         format!(
             "
 Built by       Skate {version}. A `.sk8r` runs only on the Skate that built it.
-Runs           src/index.sk8, answering requests with `main`
+Runs           src/index.sk8, serving its `app`
 
 Files          read    templates/
                write   guestbook.sqlite
@@ -360,7 +360,7 @@ Profiles       production (the default)
         program["destinations"],
         serde_json::json!(["https://api.stripe.com"])
     );
-    assert_eq!(program["runs"]["servesMain"], true);
+    assert_eq!(program["runs"]["servesApp"], true);
     assert_eq!(program["profiles"][0]["name"], "production");
     assert_eq!(program["profiles"][0]["default"], true);
     assert_eq!(

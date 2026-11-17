@@ -43,7 +43,11 @@ fn a_package_embeds_from_its_own_folder() {
     .unwrap();
     std::fs::write(
         project.join("src/index.sk8"),
-        "import @acme.ui [badge];\nexport constant main = (): integer => badge().contents.length;\n",
+        "import @acme.ui [badge];\nimport @skate.http [Application];\n\n\
+         export constant app = Application.create(\n    \
+         context = {},\n    \
+         onRequest = (context, request, response) => response.setBody(badge().contents, 'image/svg+xml'),\n\
+         );\n",
     )
     .unwrap();
     std::fs::write(
@@ -134,7 +138,11 @@ fn a_built_program_records_its_packages() {
     .unwrap();
     std::fs::write(
         project.join("src/index.sk8"),
-        "import @acme.billing [total];\nexport constant main = (): integer => total(21);\n",
+        "import @acme.billing [total];\nimport @skate.http [Application];\n\n\
+         export constant app = Application.create(\n    \
+         context = {},\n    \
+         onRequest = (context, request, response) => response.setText(`{total(21)}`),\n\
+         );\n",
     )
     .unwrap();
     let hash = skate_lock::tree_hash(&package).unwrap();

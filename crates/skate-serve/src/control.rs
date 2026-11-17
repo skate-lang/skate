@@ -132,11 +132,16 @@ fn reload(
     let now = fixed(profile, &found.directory);
     let shown = found.shown.clone();
     let directory = found.directory.clone();
+    let found_files = found.read.files.clone();
     match compile(found.source, &skate_std::natives()) {
         Ok(_) => {}
         Err(CodeError::Diagnostics(diagnostics, files)) => {
             skate_cli::report(&diagnostics, &files, output);
             problems.push("the project has errors".to_string());
+        }
+        Err(CodeError::Unserved(nothing)) => {
+            skate_cli::report(&[*nothing], &found_files, output);
+            problems.push("there's nothing to serve".to_string());
         }
         Err(CodeError::Said(message)) => problems.push(message),
     }

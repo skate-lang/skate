@@ -3,12 +3,14 @@
 //!
 //! On SIGHUP the server reads `skate.toml` again (or the `.sk8r`, with
 //! the one built into it), compiles the project and computes the
-//! top-level values on a thread of its own, off the request path. If
-//! that works, new requests run on the new version while the ones
+//! top-level values on a thread of its own, off the request path, and
+//! runs the new version's `onStart`. If that works, new requests run on
+//! the new version while the ones
 //! already running finish on the old one, which lets go of its
 //! constants and connections once its last request has ended. If it
 //! doesn't (an error in the code or the settings, a top-level value
-//! that fails, constants over `[limits] shared`), the old version keeps
+//! that fails, constants over `[limits] shared`, an `onStart` that
+//! fails), the old version keeps
 //! serving and the log says why. A `skate.toml` that changes a setting
 //! the server reads only as it starts ([`fixed`]) is refused the same
 //! way, naming each one.
@@ -29,7 +31,7 @@ use skate_program::{Compiled, LoadError};
 use skate_runtime::Current;
 use skate_semantics::Project;
 
-use crate::{Grants, LOADING, Program, Source, find, problem};
+use crate::{Grants, LOADING, Program, Source, find, problem, start};
 
 /// The settings a running server can't change, each as `skate.toml`
 /// names it under the profile and with its value shown, from what the
@@ -180,13 +182,15 @@ pub(crate) fn lines(diagnostics: &[Diagnostic], files: &Files) -> Vec<String> {
 pub(crate) enum CodeError {
     /// The project has errors.
     Diagnostics(Vec<Diagnostic>, Files),
+    /// The entrypoint exports no `app` (E0727).
+    Unserved(Box<Diagnostic>),
     /// Anything else, in a sentence.
     Said(String),
 }
 
 /// Compiles the project as the server does (or takes the `.sk8r`'s
-/// program), and checks this Skate can run it and that it has a `main`
-/// to call: everything short of computing the top-level values.
+/// program), and checks this Skate can run it and that it has an `app`
+/// to serve: everything short of computing the top-level values.
 pub(crate) fn compile(
     source: Source,
     natives: &skate_vm::NativeTable,
@@ -204,15 +208,11 @@ pub(crate) fn compile(
         }
     };
     skate_program::validate(&compiled.code, natives).map_err(failed)?;
-    let main = match &compiled.web_main {
-        Ok(main) => *main,
-        Err(problem) => {
-            return Err(CodeError::Said(format!(
-                "there's no `main` to call: {problem}"
-            )));
-        }
+    let app = match &compiled.app {
+        Ok(app) => *app,
+        Err(nothing) => return Err(CodeError::Unserved(Box::new(nothing.diagnostic()))),
     };
-    Ok((compiled, program, main))
+    Ok((compiled, program, app))
 }
 
 /// The version serving now, as a reload compares the next one with it.
@@ -450,12 +450,17 @@ impl Reloader {
         let grants = Grants::of(&read.config, &profile, &self.directory);
         grants.apply_here();
         let natives = skate_std::natives();
-        let (compiled, program, main) =
+        let (compiled, program, app) =
             compile(found.source, &natives).map_err(|error| match error {
                 CodeError::Diagnostics(diagnostics, files) => Failure {
                     refused: false,
                     message: "the project has errors".into(),
                     detail: lines(&diagnostics, &files),
+                },
+                CodeError::Unserved(nothing) => Failure {
+                    refused: false,
+                    message: "there's nothing to serve".into(),
+                    detail: lines(&[*nothing], &read.files),
                 },
                 CodeError::Said(message) => Failure::failed(message),
             })?;
@@ -498,9 +503,20 @@ impl Reloader {
                 });
             }
         };
+        // On this thread, under this version's grants, before any
+        // request reaches it.
+        if let Err(trap) = start(&loaded, app, &profile, &self.log) {
+            skate_std::retire(&loaded.globals.resources());
+            let (first, detail) = problem::lines(&trap);
+            return Err(Failure {
+                refused: false,
+                message: first,
+                detail,
+            });
+        }
         let program = Program::new(
             loaded,
-            main,
+            app,
             &profile,
             Arc::clone(&self.log),
             number,

@@ -189,7 +189,7 @@ fn from_source(
         return Err(Stop::Reported);
     }
     // A library is used from its source, so a `.sk8r` of one has no
-    // use: there's no `main` in it to serve.
+    // use: there's no `app` in it to serve.
     if emit == Emit::Bytecode
         && let Some(package) = &read.config.package
     {
@@ -236,6 +236,16 @@ fn from_source(
         Emit::Bytecode | Emit::Listing => {
             let compiled = skate_program::compile(&project).map_err(failed)?;
             if emit == Emit::Bytecode {
+                // A `.sk8r` is for `skate serve`, which serves its `app`:
+                // one without would be refused where it's deployed.
+                if let Err(nothing) = &compiled.app {
+                    let files = skate_diagnostics::Files::default();
+                    skate_cli::report(&[nothing.diagnostic()], &files, output);
+                    if output.format == Format::Human && !output.quiet {
+                        eprintln!("not built: there's nothing to serve");
+                    }
+                    return Err(Stop::Reported);
+                }
                 compiled.to_bytes()
             } else {
                 listing(&compiled, only)?.into_bytes()

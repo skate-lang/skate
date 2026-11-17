@@ -73,7 +73,7 @@ fn builds_the_current_project_beside_its_settings() {
     assert!(stdout(&output).is_empty());
 }
 
-/// A library is used from its source and has no `main`, so a `.sk8r` of
+/// A library is used from its source and has no `app`, so a `.sk8r` of
 /// one could never be served: it's refused, saying what the project is
 /// and what to run. Its listing can still be read.
 #[test]
@@ -126,18 +126,20 @@ fn every_form_writes_a_file() {
     assert!(build(&app, &["--emit", "listing"]).status.success());
     let listing = std::fs::read_to_string(app.join("app.sk8listing")).unwrap();
     let header = format!(
-        "; bytecode from Skate {}, serves `main`, 2 files, 14 functions\n",
+        "; bytecode from Skate {}, serves `app`, 2 files, 15 functions\n",
         env!("CARGO_PKG_VERSION")
     );
     assert!(listing.starts_with(&header), "{listing}");
     assert!(
-        listing.contains("fn index.main (src/index.sk8)"),
+        listing.contains("fn index.respond (src/index.sk8)"),
         "{listing}"
     );
     assert!(build(&app, &["--emit", "intermediate"]).status.success());
     let intermediate = std::fs::read_to_string(app.join("app.sk8intermediate")).unwrap();
     assert!(
-        intermediate.contains("fn index.main(request%0: Request, response%1: Response): Response"),
+        intermediate.contains(
+            "fn index.respond(context%0: {}, request%1: Request, response%2: Response): Response"
+        ),
         "{intermediate}"
     );
     let output = build(&app, &["-o", "elsewhere.bin"]);
@@ -163,20 +165,20 @@ fn a_dash_writes_to_standard_output() {
 }
 
 /// `--only` narrows a text form to one function and those written inside
-/// it (a lambda, `index.main#1`), not another whose name starts the same.
+/// it (a lambda, `index.respond#1`), not another whose name starts the same.
 #[test]
 fn only_narrows_to_one_function() {
     let (_dir, app) = project("semantic/ok/app");
     let output = build(
         &app,
-        &["--emit", "listing", "--only", "index.main", "-o", "-"],
+        &["--emit", "listing", "--only", "index.respond", "-o", "-"],
     );
     assert!(output.status.success(), "{}", stderr(&output));
     let text = stdout(&output);
     let functions: Vec<&str> = text.lines().filter(|l| l.starts_with("fn ")).collect();
     assert_eq!(
         functions,
-        ["fn index.main (src/index.sk8) params=2 captures=0 frame=9"],
+        ["fn index.respond (src/index.sk8) params=3 captures=0 frame=10"],
         "{text}"
     );
     let output = build(
@@ -201,16 +203,16 @@ fn only_narrows_to_one_function() {
 fn only_suggests_the_name_with_its_file() {
     let (_dir, app) = project("semantic/ok/app");
     assert_eq!(
-        refused(&app, &["--emit", "listing", "--only", "main"]),
-        "error: there's no function `main` in the program: did you mean `--only index.main`?\n"
+        refused(&app, &["--emit", "listing", "--only", "respond"]),
+        "error: there's no function `respond` in the program: did you mean `--only index.respond`?\n"
     );
     assert!(
         refused(&app, &["--emit", "listing", "--only", "nowhere"])
             .contains("functions are named by file and name, as the listing names them")
     );
     assert_eq!(
-        refused(&app, &["--only", "index.main"]),
-        "error: `--only` narrows a listing or the intermediate form, and a `.sk8r` must hold the whole program to run: to read one function, run `skate build --emit listing --only index.main`\n"
+        refused(&app, &["--only", "index.respond"]),
+        "error: `--only` narrows a listing or the intermediate form, and a `.sk8r` must hold the whole program to run: to read one function, run `skate build --emit listing --only index.respond`\n"
     );
 }
 
@@ -311,11 +313,13 @@ fn text_forms_show_what_the_program_can_reach() {
     .unwrap();
     std::fs::write(
         app.join("src/index.sk8"),
-        "import @skate.http [Request, Response];
+        "import @skate.http [Application, Request, Response];
 
 constant unused = (text: string): string => text.trim();
 
-export constant main = (request: Request, response: Response): Response => {
+export constant app = Application.create(context = {}, onRequest = respond);
+
+constant respond = (context: {}, request: Request, response: Response): Response => {
     constant starts = (text: string): boolean => text.startsWith('/');
     return response.setText((starts(request.url.path)) ? 'yes' : 'no');
 };
@@ -329,7 +333,7 @@ export constant main = (request: Request, response: Response): Response => {
         let has = |name: &str| text.contains(&function.replace("{}", name));
         for reached in [
             "index.unused",
-            "index.main",
+            "index.respond",
             "@skate.string.string.trim",
             "@skate.string.string.startsWith",
             "@skate.http.$M extends Message.setText",
@@ -378,11 +382,13 @@ fn tests_are_checked_but_not_built() {
     .unwrap();
     std::fs::write(
         app.join("src/index.sk8"),
-        "import @skate.http [Request, Response];
+        "import @skate.http [Application, Request, Response];
 
 export constant double = (n: integer): integer => n * 2;
 
-export constant main = (request: Request, response: Response): Response => response.setText('hi');
+export constant app = Application.create(context = {}, onRequest = respond);
+
+constant respond = (context: {}, request: Request, response: Response): Response => response.setText('hi');
 ",
     )
     .unwrap();

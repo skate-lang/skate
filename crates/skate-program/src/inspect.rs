@@ -18,7 +18,7 @@ use crate::compiled::{Compiled, VERSION};
 pub struct Inspection {
     /// The Skate that built it, the only one that runs it.
     pub built_by: String,
-    /// The file it starts from, and whether it serves `main`.
+    /// The file it starts from, and whether it serves an `app`.
     pub runs: Runs,
     /// The files every profile may open (`[files]`); each profile lists
     /// its own as well.
@@ -34,7 +34,7 @@ pub struct Inspection {
 #[serde(rename_all = "camelCase")]
 pub struct Runs {
     pub entrypoint: Option<String>,
-    pub serves_main: bool,
+    pub serves_app: bool,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -112,7 +112,7 @@ pub fn inspect(compiled: &Compiled, config: &Config) -> Inspection {
                     .find(|(m, _)| m == module)
                     .map(|(_, name)| name.clone())
             }),
-            serves_main: compiled.web_main.is_ok(),
+            serves_app: compiled.app.is_ok(),
         },
         files: common_files,
         destinations,
@@ -210,9 +210,9 @@ impl Inspection {
                 self.built_by
             ),
         );
-        let runs = match (&self.runs.entrypoint, self.runs.serves_main) {
-            (Some(file), true) => format!("{file}, answering requests with `main`"),
-            (Some(file), false) => format!("{file}, which has no web `main`"),
+        let runs = match (&self.runs.entrypoint, self.runs.serves_app) {
+            (Some(file), true) => format!("{file}, serving its `app`"),
+            (Some(file), false) => format!("{file}, which exports no `app` to serve"),
             (None, _) => "no entrypoint".to_string(),
         };
         line("Runs", &runs);

@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 /// Answers every request with `answer`, and `/slow` after three seconds.
 fn answering(answer: &str) -> String {
     format!(
-        "import @skate.http [Request, Response];
+        "import @skate.http [Application, Request, Response];
 import @skate.timestamp [Duration, Timestamp];
 
 // Lets `span` pass.
@@ -24,12 +24,14 @@ constant pause = (span: Duration): void => {{
     while (Timestamp.now() < until) {{}}
 }};
 
-export constant main = (request: Request, response: Response): Response => {{
+constant respond = (context: {{}}, request: Request, response: Response): Response => {{
     if (request.url.path == '/slow') {{
         pause(Duration.fromSeconds(3));
     }}
     return response.setText('{answer}');
 }};
+
+export constant app = Application.create(context = {{}}, onRequest = respond);
 "
     )
 }
@@ -526,15 +528,17 @@ fn a_top_level_failure_keeps_the_old_version_serving() {
     let _cleanup = Cleanup::of(&project);
     let pid = project.start();
     project.write(
-        "import @skate.http [Request, Response];
+        "import @skate.http [Application, Request, Response];
 import @skate.process [ProfileParameters];
 
 type Parameters = { greeting: string };
 
 constant parameters = try ProfileParameters.decode(Parameters, ProfileParameters.all());
 
-export constant main = (request: Request, response: Response): Response =>
+constant respond = (context: {}, request: Request, response: Response): Response =>
     response.setText(parameters.greeting);
+
+export constant app = Application.create(context = {}, onRequest = respond);
 ",
     );
     let output = project.reload();
@@ -621,7 +625,7 @@ not reloading: nothing was sent to process {pid}, which goes on serving as it wa
 /// names exactly what changed, and the code didn't.
 #[test]
 fn a_changed_profile_parameter_and_log_setting_apply() {
-    let greeting = "import @skate.http [Request, Response];
+    let greeting = "import @skate.http [Application, Request, Response];
 import @skate.log [log];
 import @skate.process [ProfileParameters];
 
@@ -629,10 +633,12 @@ type Parameters = { greeting: string };
 
 constant parameters = try ProfileParameters.decode(Parameters, ProfileParameters.all());
 
-export constant main = (request: Request, response: Response): Response => {
+constant respond = (context: {}, request: Request, response: Response): Response => {
     log('debug', `greeting {parameters.greeting}`);
     return response.setText(parameters.greeting);
 };
+
+export constant app = Application.create(context = {}, onRequest = respond);
 ";
     let project = Project::new(
         "[profiles.production.parameters]\ngreeting = 'hello'\n",
@@ -687,17 +693,19 @@ export constant main = (request: Request, response: Response): Response => {
 fn the_old_version_s_database_connection_is_closed() {
     let database = |file: &str| {
         format!(
-            "import @skate.http [Request, Response];
+            "import @skate.http [Application, Request, Response];
 import @skate.sql [sql, Database];
 
 constant db = Database.configure('sqlite:{file}') ?? panic('settings');
 
-export constant main = (request: Request, response: Response): Response => {{
+constant respond = (context: {{}}, request: Request, response: Response): Response => {{
     constant mode = db.one(string, sql`PRAGMA journal_mode = WAL`) ?? panic('wal');
     constant made = db.execute(sql`CREATE TABLE IF NOT EXISTS hits (n INTEGER)`) ?? panic('table');
     constant added = db.execute(sql`INSERT INTO hits VALUES (1)`) ?? panic('insert');
     return response.setText(`{{mode}} {{made.affectedRows}} {{added.affectedRows}} {file}`);
 }};
+
+export constant app = Application.create(context = {{}}, onRequest = respond);
 "
         )
     };
@@ -724,6 +732,159 @@ export constant main = (request: Request, response: Response): Response => {{
     );
 }
 
+/// An app whose `onStart` adds a row to `starts.sqlite`, and whose
+/// `onRequest` answers with how many there are: how often `onStart` ran.
+/// `start` is the body `onStart` runs first.
+fn counting_starts(start: &str) -> String {
+    format!(
+        "import @skate.http [Application, Request, Response];
+import @skate.sql [sql, Database];
+import @skate.timestamp [Duration, Timestamp];
+
+type Context = {{ db: Database }};
+
+constant db = Database.configure('sqlite:starts.sqlite') ?? panic('settings');
+
+// Lets `span` pass.
+constant pause = (span: Duration): void => {{
+    constant until = Timestamp.now() + span;
+    while (Timestamp.now() < until) {{}}
+}};
+
+constant prepare = (context: Context): Result<void, Error> => {{
+    {start}
+    try context.db.execute(sql`CREATE TABLE IF NOT EXISTS starts (n INTEGER)`);
+    try context.db.execute(sql`INSERT INTO starts VALUES (1)`);
+    return ok();
+}};
+
+constant respond = (context: Context, request: Request, response: Response): Response => {{
+    constant count = context.db.one(integer, sql`SELECT count(*) FROM starts`) ?? panic('count');
+    return response.setText(`{{count}}`);
+}};
+
+export constant app = Application.create(context = Context({{ db }}), onRequest = respond, onStart = prepare);
+"
+    )
+}
+
+/// `skate.toml`'s lines for [`counting_starts`]'s database.
+const STARTS: &str = "[files]\nwrite = ['starts.sqlite']\n";
+
+/// `onStart` runs once per version, before its first request: once as
+/// the server starts, not per request (1 after two requests, not 0 or
+/// 2), and once more for the version a reload loads, which then serves
+/// (decisions: *Application value*).
+#[test]
+fn on_start_runs_once_per_version() {
+    let project = Project::new(STARTS, &counting_starts(""));
+    let _cleanup = Cleanup::of(&project);
+    let server = project.foreground();
+    assert_eq!(project.get("/"), (200, "1".into()));
+    assert_eq!(project.get("/"), (200, "1".into()));
+    signal("HUP", server.pid());
+    server.wait_for("reloaded: version 2 ");
+    assert_eq!(project.get("/"), (200, "2".into()));
+    assert_eq!(project.get("/"), (200, "2".into()));
+    server.stop();
+}
+
+/// A reload whose `onStart` fails keeps the old version serving, and the
+/// log says why, with where it failed. Its failure came before its row,
+/// so the count is still the first version's.
+#[test]
+fn a_failed_on_start_keeps_the_old_version_serving() {
+    let project = Project::new(STARTS, &counting_starts(""));
+    let _cleanup = Cleanup::of(&project);
+    let server = project.foreground();
+    assert_eq!(project.get("/"), (200, "1".into()));
+    project.write(&counting_starts(
+        "try context.db.execute(sql`INSERT INTO missing VALUES (1)`);",
+    ));
+    signal("HUP", server.pid());
+    server.wait_for("reload failed");
+    assert_eq!(project.get("/"), (200, "1".into()));
+    let log = server.stop();
+    let errors = at(&log, "error");
+    assert!(
+        errors[0].starts_with(
+            "reload failed, so version 1 keeps serving: the application's `onStart` failed: "
+        ) && errors[0].contains("no such table: missing"),
+        "{log}"
+    );
+    assert!(
+        errors
+            .iter()
+            .any(|line| line.contains("at prepare (src/index.sk8:")),
+        "{log}"
+    );
+}
+
+/// A failed `onStart` stops the server as it starts, saying why and
+/// where, as a top-level value that fails does.
+#[test]
+fn a_failed_on_start_stops_the_server() {
+    let project = Project::new(
+        STARTS,
+        &counting_starts("try context.db.execute(sql`INSERT INTO missing VALUES (1)`);"),
+    );
+    let _cleanup = Cleanup::of(&project);
+    let output = project.serve(&[]);
+    let stderr = text(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    assert!(
+        stderr.contains("not starting: the application's `onStart` failed: ")
+            && stderr.contains("no such table: missing")
+            && stderr.contains("at prepare (src/index.sk8:"),
+        "{stderr}"
+    );
+}
+
+/// Under `-d`, `onStart` runs in the server before it says it's ready,
+/// so one that fails fails the command, in the terminal, and leaves
+/// nothing running.
+#[test]
+fn a_failed_on_start_fails_dash_d() {
+    let project = Project::new(
+        &format!("{STARTS}{DAEMON}"),
+        &counting_starts("try context.db.execute(sql`INSERT INTO missing VALUES (1)`);"),
+    );
+    let _cleanup = Cleanup::of(&project);
+    let output = project.serve(&["-d"]);
+    let stderr = text(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    assert!(
+        stderr.contains("not starting: the application's `onStart` failed: ")
+            && stderr.contains("no such table: missing"),
+        "{stderr}"
+    );
+    assert!(!project.file("app.pid").exists(), "{stderr}");
+    assert!(
+        std::net::TcpStream::connect(("127.0.0.1", project.port)).is_err(),
+        "something is listening"
+    );
+}
+
+/// `onStart` is a run under the request limits: one over `[limits] time`
+/// is a failed load, as a top-level value over it would be.
+#[test]
+fn an_on_start_over_the_time_limit_fails_the_load() {
+    let project = Project::new(
+        &format!("{STARTS}[profiles.production.limits]\ntime = '1s'\n"),
+        &counting_starts("pause(Duration.fromSeconds(5));"),
+    );
+    let _cleanup = Cleanup::of(&project);
+    let output = project.serve(&[]);
+    let stderr = text(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    assert!(
+        stderr.contains(
+            "not starting: the application's `onStart` failed: stopped after 1 s, the time limit for a run"
+        ),
+        "{stderr}"
+    );
+}
+
 /// SIGHUPs that come while a reload is loading make one more reload
 /// once it has finished, however many there are, and never two at once:
 /// the server ends up on the files as they were at the last signal.
@@ -733,13 +894,13 @@ fn sighups_while_reloading_make_one_more_reload() {
     // loads.
     let slow = |answer: &str| {
         answering(answer).replace(
-            "export constant main",
+            "export constant app",
             "constant loaded: integer = (): integer => {
     pause(Duration.fromSeconds(2));
     return 1;
 }();
 
-export constant main",
+export constant app",
         )
     };
     let project = Project::new("", &answering("one"));
@@ -885,7 +1046,7 @@ fn threads(pid: u32) -> usize {
 fn large(answer: usize) -> String {
     answering(&answer.to_string())
         .replace(
-            "export constant main",
+            "export constant app",
             "constant numbers = (): integer[] => {
     mutable all: integer[] = [];
     while (all.length < 200_000) {
@@ -894,7 +1055,7 @@ fn large(answer: usize) -> String {
     return all;
 }();
 
-export constant main",
+export constant app",
         )
         .replace(
             &format!("response.setText('{answer}')"),

@@ -31,6 +31,8 @@ pub enum TrapKind {
     },
     /// A top-level constant's initialiser failed (`try` at the top level).
     TopLevelFailure,
+    /// An application's `onStart` failed, so its version doesn't load.
+    StartFailure,
     /// A value a top-level constant can't keep (an iterator).
     CantFreeze,
 }

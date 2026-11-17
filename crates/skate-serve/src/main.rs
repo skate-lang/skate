@@ -602,20 +602,22 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
     if let Err(error) = skate_program::validate(&compiled.code, &natives) {
         return startup.load_failed(error);
     }
-    let main = match &compiled.web_main {
-        Ok(main) => *main,
-        // A library has no `main`, and adding one isn't the fix.
+    let app = match &compiled.app {
+        Ok(app) => *app,
+        // A library has no `app`, and adding one isn't the fix.
         Err(_) if read.config.package.is_some() => {
             let name = read.config.package.as_ref().map(|p| p.name.as_str());
             return startup.say(&format!(
-                "not starting: this project is a library, `{0}`, so there's no `main` to serve. Run its tests with `skate test`; a web app uses it after `skate package add {0} <git url>`",
+                "not starting: this project is a library, `{0}`, so there's no `app` to serve. Run its tests with `skate test`; a web app uses it after `skate package add {0} <git url>`",
                 name.unwrap_or_default()
             ));
         }
-        Err(problem) => {
-            return startup.say(&format!(
-                "not starting: there's no `main` to call: {problem}"
-            ));
+        Err(nothing) => {
+            return startup.refuse(
+                Some((&[nothing.diagnostic()], &read.files)),
+                "not starting: there's nothing to serve",
+                &[],
+            );
         }
     };
     let listening = match skate_runtime::bind(&profile.server.address) {
@@ -692,7 +694,7 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
             compiled,
             program,
             natives,
-            main,
+            app,
         },
         profile,
         directory,
@@ -771,8 +773,8 @@ fn file_problem(
     )
 }
 
-/// Computes the top-level values, then serves on `listening` until a
-/// signal stops the server. In the background, this is the server
+/// Computes the top-level values and starts the application, then
+/// serves on `listening` until a signal stops the server. In the background, this is the server
 /// process, and says it's serving through `startup` once it is.
 #[allow(clippy::too_many_arguments)]
 fn run(
@@ -792,7 +794,7 @@ fn run(
         compiled,
         program,
         natives,
-        main,
+        app,
     } = code;
     let loaded = match skate_program::load_compiled(
         compiled,
@@ -828,9 +830,16 @@ fn run(
             );
         }
     }
+    // Before the first request, and before a server in the background
+    // says it's ready, so a failure stops it in the terminal.
+    if let Err(trap) = start(&loaded, app, &profile, &log) {
+        listening.close();
+        let (first, detail) = problem::lines(&trap);
+        return startup.refuse(None, &format!("not starting: {first}"), &detail);
+    }
     let handler = Program::new(
         loaded,
-        main,
+        app,
         &profile,
         Arc::clone(&log),
         1,
@@ -989,11 +998,40 @@ fn signals(
     }
 }
 
-/// Runs requests on the loaded program: `main(request, output)` on a
-/// VM of the request's own.
+/// The application's `onStart`, once for a version before its first
+/// request (decisions: *Application value*): as a run of its own under
+/// the request limits, logging to the server's log, its locks and
+/// connections given back as it ends. What it fails with is why the
+/// version doesn't load.
+fn start(
+    loaded: &Loaded,
+    app: u32,
+    profile: &Profile,
+    log: &Arc<Log>,
+) -> Result<(), skate_vm::Trap> {
+    let mut run = loaded.run(request_limits(profile));
+    run.vm_mut().set_logging(skate_vm::Logging::To {
+        log: Arc::clone(log),
+        reference: None,
+    });
+    run.on_start(app)
+}
+
+/// What one run may take under a profile: a request's, and `onStart`'s.
+fn request_limits(profile: &Profile) -> Limits {
+    Limits {
+        time: Some(profile.limits.time),
+        memory: usize::try_from(profile.limits.memory).ok(),
+        ..Limits::default()
+    }
+}
+
+/// Runs requests on the loaded program: the application's `onRequest`
+/// on a VM of the request's own.
 struct Program {
     loaded: Arc<Loaded>,
-    main: u32,
+    /// The constant holding the application.
+    app: u32,
     /// Each request's limits.
     limits: Limits,
     /// Detailed error responses: the built-in `development` profile
@@ -1021,7 +1059,7 @@ thread_local! {
 impl Program {
     fn new(
         loaded: Loaded,
-        main: u32,
+        app: u32,
         profile: &Profile,
         log: Arc<Log>,
         version: u64,
@@ -1029,13 +1067,9 @@ impl Program {
         replaced: Arc<AtomicBool>,
     ) -> Program {
         Program {
-            main,
+            app,
             loaded: Arc::new(loaded),
-            limits: Limits {
-                time: Some(profile.limits.time),
-                memory: usize::try_from(profile.limits.memory).ok(),
-                ..Limits::default()
-            },
+            limits: request_limits(profile),
             dev: profile.is_development(),
             requests: profile.log.requests,
             log,
@@ -1069,7 +1103,7 @@ impl Program {
 
 impl Handler for Program {
     fn handle(&self, request: Request, mut reply: Reply) {
-        // Only methods `Method` names reach `main` (RFC 9110: 501 for
+        // Only methods `Method` names reach `onRequest` (RFC 9110: 501 for
         // a method the server doesn't recognise).
         if !skate_std::http::METHODS.contains(&request.method.as_str()) {
             reply.send(Response::text(501, "Not Implemented\n"));
@@ -1095,11 +1129,11 @@ impl Handler for Program {
             &request.headers,
             &request.body,
         );
-        // `main` is handed a seed response carrying the server's
+        // `onRequest` is handed a seed response carrying the server's
         // defaults and returns the one to send, so there is no way to
         // answer twice and no way to answer not at all.
         let seed = skate_std::http::seed(run.vm());
-        let result = run.call(self.main, vec![value, seed]);
+        let result = run.on_request(self.app, value, seed);
         for blocked in run.take_blocked_urls() {
             let at = &blocked.at;
             let message = format!(
@@ -1233,5 +1267,6 @@ struct Code {
     compiled: skate_program::Compiled,
     program: Option<skate_semantics::Program>,
     natives: skate_vm::NativeTable,
-    main: u32,
+    /// The constant holding the application.
+    app: u32,
 }

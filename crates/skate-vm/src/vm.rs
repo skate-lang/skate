@@ -534,13 +534,7 @@ impl<'c> Vm<'c> {
     fn compute_each_global(&mut self) -> Result<Vec<Value>, Trap> {
         for g in 0..self.globals.len() {
             if matches!(self.globals[g], Slot::NotComputed) {
-                self.globals[g] = Slot::Computing;
-                self.computing.push(g as u32);
-                let init = self.code.globals[g].init.0;
-                let value = self.call(init, Vec::new())?;
-                let value = self.finish_global(g as u32, value)?;
-                self.computing.pop();
-                self.globals[g] = Slot::Done(value);
+                self.compute_global(g as u32)?;
             }
         }
         Ok(self
@@ -551,6 +545,61 @@ impl<'c> Vm<'c> {
                 _ => Value::Null,
             })
             .collect())
+    }
+
+    /// Computes a constant that hasn't been, and keeps it.
+    fn compute_global(&mut self, g: u32) -> Result<Value, Trap> {
+        self.globals[g as usize] = Slot::Computing;
+        self.computing.push(g);
+        let init = self.code.globals[g as usize].init.0;
+        let value = self.call(init, Vec::new())?;
+        let value = self.finish_global(g, value)?;
+        self.computing.pop();
+        self.globals[g as usize] = Slot::Done(value.clone());
+        Ok(value)
+    }
+
+    /// A top-level constant's value, for a host that reads one the
+    /// program exports: the server reads the entrypoint's `app`. A
+    /// session's constants were computed when the program loaded, and
+    /// are thawed here on first use as the program's own reads are.
+    pub fn global_value(&mut self, g: u32) -> Result<Value, Trap> {
+        match &self.globals[g as usize] {
+            Slot::Done(value) => Ok(value.clone()),
+            Slot::Frozen(frozen) => {
+                let value = frozen::thawed(self.program, g, frozen);
+                self.globals[g as usize] = Slot::Done(value.clone());
+                Ok(value)
+            }
+            Slot::NotComputed => self.in_run(|vm| vm.compute_global(g)),
+            Slot::Computing => Err(Trap::new(
+                TrapKind::Unreachable,
+                "read a top-level constant from outside the program while it was being computed",
+            )),
+        }
+    }
+
+    /// Runs a function value with these arguments, as [`Vm::call`] runs
+    /// a function: a host calling a function the program handed it, as
+    /// the server calls an application's `onRequest`.
+    pub fn call_closure(&mut self, callee: &Value, args: Vec<Value>) -> Result<Value, Trap> {
+        let Value::Closure(closure) = callee else {
+            return Err(Trap::new(
+                TrapKind::Unreachable,
+                "called a value that isn't a function",
+            ));
+        };
+        let closure = closure.clone();
+        self.in_run(|vm| vm.call_with(closure.function, args, Some(closure)))
+    }
+
+    /// What a failed `Result` holds, as a trap reports it, for a host
+    /// that was handed one: `None` for any other value.
+    pub fn failure(&mut self, value: &Value) -> Option<FailureReport> {
+        match value {
+            Value::Failure(failure) => Some(self.failure_report(failure)),
+            _ => None,
+        }
     }
 
     /// A computed constant: a failure stops the load unless the

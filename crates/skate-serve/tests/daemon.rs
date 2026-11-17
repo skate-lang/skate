@@ -10,12 +10,15 @@ use std::process::{Command, Output};
 use std::time::{Duration, Instant};
 
 /// Answers with the request's path.
-const INDEX: &str = "import @skate.http [Request, Response];
+const INDEX: &str = "import @skate.http [Application, Request, Response];
 
-export constant main = (
+constant respond = (
+    context: {},
     request: Request,
     response: Response,
 ): Response => response.setJson(request.url.path);
+
+export constant app = Application.create(context = {}, onRequest = respond);
 ";
 
 /// The `[daemon]` table the tests run with: files beside `skate.toml`.
@@ -544,7 +547,7 @@ fn the_foreground_writes_and_removes_the_pid_file() {
 /// Answers as [`INDEX`] does, after a top level that takes a while to
 /// compute: long enough that a server accepting connections before its
 /// signal handlers were in place would be found doing so.
-const SLOW: &str = "import @skate.http [Request, Response];
+const SLOW: &str = "import @skate.http [Application, Request, Response];
 
 constant warm = (): integer => {
     mutable i = 0;
@@ -556,10 +559,13 @@ constant warm = (): integer => {
 
 export constant warmed = warm();
 
-export constant main = (
+constant respond = (
+    context: {},
     request: Request,
     response: Response,
 ): Response => response.setJson(request.url.path);
+
+export constant app = Application.create(context = {}, onRequest = respond);
 ";
 
 /// Connects to the port until it accepts, with no pause between tries,

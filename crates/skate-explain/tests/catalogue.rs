@@ -230,6 +230,33 @@ fn load_codes(example: &str) -> Vec<String> {
     codes
 }
 
+/// The diagnostic codes `skate serve` and `skate build` refuse a project
+/// with, when its only file, `src/index.sk8`, has this text: its errors,
+/// or E0727 when it exports no `app`.
+fn served_codes(example: &str) -> Vec<String> {
+    let root = project_folder(&[(
+        "skate.toml".to_string(),
+        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+    )]);
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::write(root.join("src/index.sk8"), example).unwrap();
+    let project = skate_semantics::Project::from_config(&root.join("skate.toml")).unwrap();
+    let codes = match skate_program::compile_to_run(&project) {
+        Ok((compiled, _)) => compiled
+            .app
+            .err()
+            .map(|nothing| nothing.diagnostic().code)
+            .into_iter()
+            .collect(),
+        Err(skate_program::LoadError::Diagnostics { diagnostics, .. }) => {
+            diagnostics.into_iter().map(|d| d.code).collect()
+        }
+        Err(error) => panic!("{error}"),
+    };
+    let _ = std::fs::remove_dir_all(&root);
+    codes
+}
+
 /// The diagnostic codes `skate.toml` with this text produces.
 fn config_codes(example: &str) -> Vec<String> {
     let file = skate_diagnostics::Files::new().add("skate.toml", example);
@@ -397,7 +424,7 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
         let semantic = !code.starts_with("E00") && !code.starts_with("E01");
         // `skate.toml`'s codes have TOML examples: E0700 to E0707, E0712,
         // E0713, E0717, E0718 and E0722 to E0724. The rest of E07xx is
-        // the project's own, such as the shape of its `main` and the
+        // the project's own, such as the shape of its `app` and the
         // parameters it reads, and those examples are Skate.
         let config = matches!(&code[..4], "E070")
             || matches!(
@@ -414,11 +441,16 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
         // Found only when the server loads the program, from what its
         // constants hold.
         let loaded = *code == "E0720";
+        // Found by `skate serve` and `skate build`, which serve the
+        // entrypoint's `app`.
+        let served = *code == "E0727";
         // `skate init`'s, from what's on disk and what was typed.
         let init = matches!(&code[..], "E0730" | "E0731" | "E0732" | "E0733" | "E0734");
         let codes_for = |example: &str, semantic: bool| {
             if init {
                 init_codes(example)
+            } else if served {
+                served_codes(example)
             } else if loaded {
                 load_codes(example)
             } else if daemon {

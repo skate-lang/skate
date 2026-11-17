@@ -13,7 +13,7 @@ const SIZE: usize = 2 * 1024 * 1024;
 
 const PROGRAM: &str = "import @skate.embed [embedFile];
 import @skate.html [html];
-import @skate.http [Request, Response];
+import @skate.http [Application, Request, Response];
 
 constant big = embedFile('assets/big.bin');
 
@@ -26,7 +26,9 @@ export constant read = (): { length: integer, start: string } => {
 export constant copied = (): integer => big.contents.slice(1, big.contents.length).length;
 
 // Serves them.
-export constant main = (request: Request, response: Response): Response =>
+export constant app = Application.create(context = {}, onRequest = respond);
+
+constant respond = (context: {}, request: Request, response: Response): Response =>
     response.setBody(big.contents, 'application/octet-stream');
 
 // Serves a page made by the request.
@@ -117,11 +119,11 @@ fn a_constants_bytes_are_shared_by_every_request() {
 #[test]
 fn a_body_is_handed_to_the_server_without_a_copy() {
     let (_dir, loaded) = load(Limits::default());
-    let main = loaded.entry_function("main").unwrap();
+    let app = *loaded.app.as_ref().unwrap();
     let mut run = loaded.run(Limits::default());
     let request = skate_std::http::request(run.vm(), "GET", "/", &[], &[]);
     let seed = skate_std::http::seed(run.vm());
-    let response = run.call(main, vec![request, seed]).unwrap();
+    let response = run.on_request(app, request, seed).unwrap();
     let sent = skate_std::http::sent(run.vm(), response);
     assert_eq!(sent.body.len(), SIZE);
     assert_eq!(&sent.body[..4], &[0, 1, 2, 3]);

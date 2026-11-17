@@ -11,14 +11,13 @@ pub mod json;
 pub mod shared;
 pub mod testing;
 
-pub use compiled::{Compiled, CompiledConfig, CompiledPackage, ReadError};
+pub use compiled::{Compiled, CompiledConfig, CompiledPackage, NoApp, ReadError};
 
 use std::path::PathBuf;
 
 use skate_bytecode::Code;
 use skate_config::{Parameter, ParameterKind, Parameters};
 use skate_diagnostics::{Diagnostic, Files, Level};
-use skate_semantics::types::TypeKind;
 use skate_semantics::{Program, Project};
 use skate_vm::{
     FrozenGlobals, FrozenValue, Json, Limits, NativeFn, NativeTable, Trap, TrapKind, Value, Vm,
@@ -41,8 +40,9 @@ pub struct Loaded {
     pub natives: Vec<Option<NativeFn>>,
     /// The project's directory, for relative paths in settings.
     pub directory: PathBuf,
-    /// The entrypoint's `main` as a server calls it, or why it can't be.
-    pub web_main: Result<u32, String>,
+    /// The entrypoint's exported `app`, by its index among the top-level
+    /// constants, or what to add when there's none.
+    pub app: Result<u32, NoApp>,
     /// The profile's parameters, a frozen `Json`: what
     /// `ProfileParameters.all()` returns in every run.
     pub parameters: FrozenValue,
@@ -307,7 +307,7 @@ fn compile_with(
 ) -> Result<(Compiled, Program), LoadError> {
     let (program, analysis) = analyze(project, tests)?;
     let code = skate_compile::compile(&program, &analysis, options);
-    let web_main = web_main(&program, &analysis, &code);
+    let app = app(&program, &analysis);
     let compiled = Compiled {
         files: program
             .infos
@@ -316,7 +316,7 @@ fn compile_with(
             .collect(),
         entrypoint: program.entrypoint.map(|id| program.info(id).module.clone()),
         code,
-        web_main,
+        app,
         packages: project
             .packages
             .iter()
@@ -398,7 +398,7 @@ pub fn load_compiled(
         code,
         files,
         entrypoint,
-        web_main,
+        app,
         packages: _,
         config: _,
     } = compiled;
@@ -434,81 +434,38 @@ pub fn load_compiled(
         globals,
         natives,
         directory,
-        web_main,
+        app,
         parameters,
     })
 }
 
-/// The signature the server calls `main` with.
-const MAIN: &str =
-    "export constant main = (request: Request, response: Response): Response => { … };";
-
-/// The entrypoint's exported `main`, if it takes a `Request` and a seed
-/// `Response` (from `@skate.http`) and returns a response: its
-/// function. The shape is also checked by `skate check` (E0710), so
-/// reaching an error here means the project was never checked.
-fn web_main(
-    program: &Program,
-    analysis: &skate_semantics::Analysis,
-    code: &Code,
-) -> Result<u32, String> {
-    let entry = program.entrypoint.ok_or("the project has no entrypoint")?;
-    let entry_name = program.files.get(entry).name.clone();
-    let missing =
-        || format!("{entry_name} doesn't export a `main` for the server to call; add `{MAIN}`");
-    let function = analysis
-        .module
-        .functions
-        .iter()
-        .find(|f| {
-            f.file == entry
-                && f.def
-                    .map(|d| analysis.def(d))
-                    .is_some_and(|d| d.name == "main" && d.exported)
-        })
-        .ok_or_else(missing)?;
-    let types = &analysis.types;
-    let is_http = |ty, name: &str| match types.kind(ty) {
-        TypeKind::Named(decl, _) => {
-            let decl = types.decl(*decl);
-            decl.name == name && program.info(decl.file).module == "@skate.http"
-        }
-        _ => false,
-    };
-    let params: Vec<_> = function
-        .params
-        .iter()
-        .map(|&p| function.locals[p.0 as usize].ty)
-        .collect();
-    // A handler that can give up returns `Result<Response, …>`; the
-    // server answers 500 for a failure it didn't handle.
-    let returns_response = is_http(function.ret, "Response")
-        || matches!(*types.kind(function.ret), TypeKind::Result(value, _) if is_http(value, "Response"));
-    let fits = params.len() == 2
-        && is_http(params[0], "Request")
-        && is_http(params[1], "Response")
-        && returns_response;
-    if !fits {
-        let shown: Vec<String> = function
-            .params
-            .iter()
-            .map(|&p| {
-                let local = &function.locals[p.0 as usize];
-                format!("{}: {}", local.name, types.display(local.ty))
-            })
-            .collect();
-        return Err(format!(
-            "the server calls `main` with a `Request` and a seed `Response`, but {entry_name}'s `main` is `({}): {}`; write `{MAIN}`",
-            shown.join(", "),
-            types.display(function.ret)
-        ));
+/// The entrypoint's exported `app`, the `Application` a server serves
+/// (decisions: *Application value*); or, when it exports none, the line
+/// that would serve it. An `app` that isn't an `Application` was refused
+/// by the checker (E0710), so it's found here or not at all.
+fn app(program: &Program, analysis: &skate_semantics::Analysis) -> Result<u32, NoApp> {
+    if let Some(app) = skate_semantics::entrypoint::app_global(program, analysis) {
+        return Ok(app);
     }
-    let file_index = code.files.iter().position(|f| *f == entry_name);
-    code.functions
-        .iter()
-        .position(|f| Some(f.file as usize) == file_index && f.name == "main")
-        .map(|i| i as u32)
-        .ok_or_else(missing)
+    let Some(entry) = program.entrypoint else {
+        return Err(NoApp {
+            file: None,
+            line: String::new(),
+            function: None,
+            imports: Vec::new(),
+        });
+    };
+    let serving = skate_semantics::entrypoint::serving(program, analysis, entry, None);
+    Err(NoApp {
+        file: Some(program.files.get(entry).name.clone()),
+        line: serving.line,
+        function: serving.function,
+        imports: serving
+            .imports
+            .iter()
+            .map(|name| name.to_string())
+            .collect(),
+    })
 }
 
 impl Loaded {
@@ -563,11 +520,59 @@ impl<'l> Run<'l> {
     /// VM) comes back as an `Internal` trap rather than unwinding into
     /// the caller, and every later call returns it too.
     pub fn call(&mut self, function: u32, args: Vec<Value>) -> Result<Value, Trap> {
+        self.guarded(|vm| vm.call(function, args))
+    }
+
+    /// An application's `onRequest`, called as the server calls it: with
+    /// the application's own context, the request and the seed response.
+    /// `app` is the constant that holds it.
+    pub fn on_request(&mut self, app: u32, request: Value, seed: Value) -> Result<Value, Trap> {
+        self.guarded(|vm| {
+            let app = vm.global_value(app)?;
+            let on_request = vm.field(&app, "onRequest");
+            let context = vm.field(&app, "context");
+            vm.call_closure(&on_request, vec![context, request, seed])
+        })
+    }
+
+    /// An application's `onStart`, called as the server calls it before
+    /// a version's first request, with the application's own context. A
+    /// failure it returns comes back as a trap, as a panic in it does:
+    /// either way the version doesn't load.
+    pub fn on_start(&mut self, app: u32) -> Result<(), Trap> {
+        let started = self.guarded(|vm| {
+            let app = vm.global_value(app)?;
+            let on_start = vm.field(&app, "onStart");
+            let context = vm.field(&app, "context");
+            let value = vm.call_closure(&on_start, vec![context])?;
+            Ok(vm.failure(&value))
+        });
+        match started {
+            Ok(None) => Ok(()),
+            Ok(Some(failure)) => {
+                let said = failure.message.clone().unwrap_or(failure.rendered.clone());
+                let mut trap = Trap::new(
+                    TrapKind::StartFailure,
+                    format!("the application's `onStart` failed: {said}"),
+                );
+                trap.failure = Some(Box::new(failure));
+                Err(trap)
+            }
+            Err(mut trap) => {
+                trap.message = format!("the application's `onStart` failed: {}", trap.message);
+                Err(trap)
+            }
+        }
+    }
+
+    /// Runs `f` on the VM, unless a bug has already stopped this run; a
+    /// Rust panic inside is that bug.
+    fn guarded<T>(&mut self, f: impl FnOnce(&mut Vm<'l>) -> Result<T, Trap>) -> Result<T, Trap> {
         if let Some(trap) = &self.broken {
             return Err(trap.clone());
         }
         let vm = &mut self.vm;
-        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| vm.call(function, args))) {
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(vm))) {
             Ok(result) => result,
             Err(payload) => {
                 let message = payload
