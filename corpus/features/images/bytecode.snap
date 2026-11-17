@@ -2,12 +2,12 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`Image.parse` reads a picture upright with its metadata gone, `resize` fits it to a box with `'cover'` or `'inside'` without enlarging unless asked, `toJpeg` and `toPng` write it, and bad input is an `InvalidImage`"
 ---
-global g13 rotated = index.rotated
-global g14 alpha = index.alpha
-global g15 wideFile = index.wideFile
-global g16 bomb = index.bomb
-global g17 truncated = index.truncated
-global g18 heic = index.heic
+global g15 rotated = index.rotated
+global g16 alpha = index.alpha
+global g17 wideFile = index.wideFile
+global g18 bomb = index.bomb
+global g19 truncated = index.truncated
+global g20 heic = index.heic
 embedded #0 "assets/rotated-exif6.jpg": 663 bytes, sha256 4d25cf55e060cea964b64efaf952f1630adc6f4f8b7c56edc7fd1cbb740af201
 embedded #1 "assets/alpha.png": 102 bytes, sha256 944a5edf0fa1d009069bd4336c7eccced9ba26c7101ff4c589fc9f2ac283ed66
 embedded #2 "assets/wide.png": 188 bytes, sha256 fed1768a50169415015108c6e44ffe1772fd1cbdb3a2ef0ac20f2f9922464bb7
@@ -76,13 +76,13 @@ fn index.problem (src/index.sk8) params=2 captures=0 frame=13
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=174
     ; r0=upright r1=wide r2=seeThrough r3=arg0 r4=arg1 r5=rewritten r6=arg0 r7=arg1 r8=matched r9=failed r10=heicReason r11=result r12=fits r13=arg0 r14=arg1 r15=result r16=arg0 r17=arg1 r18=arg2 r19=arg3 r20=arg4 r21=arg0 r22=arg1 r23=arg2 r24=arg3 r25=arg4 r26=arg0 r27=arg1 r28=arg2 r29=arg3 r30=arg4 r31=arg0 r32=arg1 r33=arg2 r34=arg3 r35=arg4 r36=arg0 r37=arg1 r38=arg0 r39=arg1 r40=result r41=arg0 r42=arg1 r43=arg0 r44=arg1 r45=arg0 r46=arg1 r47=written r48=written r49=written r50=written r51=written r52=written r53=written r54=written r55=written r56=written r57=written r58=written r59=written r60=written r61=written r62=written
-    0  LoadGlobal r63, g13 rotated          ; 62:29
+    0  LoadGlobal r63, g15 rotated          ; 62:29
     1  Call r63, index.read                 ; 62:24
     2  Move r0, r63
-    3  LoadGlobal r63, g15 wideFile         ; 63:26
+    3  LoadGlobal r63, g17 wideFile         ; 63:26
     4  Call r63, index.read                 ; 63:21
     5  Move r1, r63
-    6  LoadGlobal r63, g14 alpha            ; 64:32
+    6  LoadGlobal r63, g16 alpha            ; 64:32
     7  Call r63, index.read                 ; 64:27
     8  Move r2, r63
     9  Copy r3, r0                          ; 67:26
@@ -93,7 +93,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=174
    14  Move r65, r4
    15  Call r64, @skate.image.Image.toJpeg
    16  Move r5, r64
-   17  LoadGlobal r6, g18 heic              ; 68:46
+   17  LoadGlobal r6, g20 heic              ; 68:46
    18  Copy r63, r6
    19  Call r63, @skate.image.Image.parse#default.maxPixels ; 68:34
    20  Move r7, r63
@@ -131,7 +131,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=174
    52  LoadConst r10, "read"                ; 70:18
    53  Jump -> 55                           ; 68:27
    54  Unreachable
-   55  LoadGlobal r63, g15 wideFile         ; 72:33
+   55  LoadGlobal r63, g17 wideFile         ; 72:33
    56  LoadInt r64, 800                     ; 72:55
    57  Call r63, @skate.image.Image.parse   ; 72:21
    58  Move r11, r63
@@ -303,7 +303,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=174
   224  Move r140, r141
   225  Call r140, @skate.bytes.bytes.toHex
   226  Move r58, r140
-  227  LoadGlobal r43, g16 bomb             ; 87:23
+  227  LoadGlobal r43, g18 bomb             ; 87:23
   228  Copy r145, r43
   229  Call r145, index.problem#default.maxPixels ; 87:15
   230  Move r44, r145
@@ -311,7 +311,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=174
   232  Move r147, r44                       ; 87:15
   233  Call r146, index.problem
   234  Move r59, r146
-  235  LoadGlobal r150, g15 wideFile        ; 88:26
+  235  LoadGlobal r150, g17 wideFile        ; 88:26
   236  LoadInt r151, 799                    ; 88:48
   237  Call r150, index.problem             ; 88:18
   238  Move r149, r150
@@ -321,7 +321,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=174
   242  Call r154, index.size                ; 88:55
   243  Move r153, r154
   244  ConcatStr r60, r148, r153            ; 88:16
-  245  LoadGlobal r45, g17 truncated        ; 89:26
+  245  LoadGlobal r45, g19 truncated        ; 89:26
   246  Copy r155, r45
   247  Call r155, index.problem#default.maxPixels ; 89:18
   248  Move r46, r155

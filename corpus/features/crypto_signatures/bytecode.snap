@@ -2,10 +2,10 @@
 source: crates/skate-conformance/tests/features.rs
 description: "ML-DSA-87 signatures in `@skate.crypto`: `SigningKey` and `VerifyingKey` from PEM, `sign`, `verify`, a signing key's `verifyingKey`, and `toPem`"
 ---
-global g13 firstPem = index.firstPem
-global g14 secondPem = index.secondPem
-global g15 first = index.first
-global g16 second = index.second
+global g15 firstPem = index.firstPem
+global g16 secondPem = index.secondPem
+global g17 first = index.first
+global g18 second = index.second
 
 fn index.checked (src/index.sk8) params=3 captures=0 frame=10
     ; r0=key r1=data r2=signature r3=result
@@ -58,18 +58,18 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=44
     0  LoadConst r15, "a licence for ann@example.com" ; 32:27
     1  CallNative r15, native bytes_from_text, 1 ; 32:21
     2  Move r0, r15
-    3  LoadGlobal r15, g15 first            ; 33:26
+    3  LoadGlobal r15, g17 first            ; 33:26
     4  Copy r16, r0                         ; 33:37
     5  Call r15, @skate.crypto.SigningKey.sign ; 33:26
     6  Move r1, r15
-    7  LoadGlobal r24, g15 first            ; 37:17
+    7  LoadGlobal r24, g17 first            ; 37:17
     8  Call r24, @skate.crypto.SigningKey.verifyingKey
     9  Move r21, r24
    10  Copy r22, r0                         ; 37:37
    11  Copy r23, r1                         ; 37:43
    12  Call r21, index.checked              ; 37:9
    13  Move r17, r21
-   14  LoadGlobal r28, g15 first            ; 38:17
+   14  LoadGlobal r28, g17 first            ; 38:17
    15  Call r28, @skate.crypto.SigningKey.verifyingKey
    16  Move r25, r28
    17  LoadConst r29, "a licence for ann@example.org" ; 38:43
@@ -78,14 +78,14 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=44
    20  Copy r27, r1                         ; 38:77
    21  Call r25, index.checked              ; 38:9
    22  Move r18, r25
-   23  LoadGlobal r33, g16 second           ; 39:17
+   23  LoadGlobal r33, g18 second           ; 39:17
    24  Call r33, @skate.crypto.SigningKey.verifyingKey
    25  Move r30, r33
    26  Copy r31, r0                         ; 39:38
    27  Copy r32, r1                         ; 39:44
    28  Call r30, index.checked              ; 39:9
    29  Move r19, r30
-   30  LoadGlobal r37, g15 first            ; 40:17
+   30  LoadGlobal r37, g17 first            ; 40:17
    31  Call r37, @skate.crypto.SigningKey.verifyingKey
    32  Move r34, r37
    33  Copy r35, r0                         ; 40:37
@@ -104,7 +104,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=44
    46  LoadConst r16, " "                   ; 41:12
    47  Call r15, @skate.array.string[].join ; 36:23
    48  Move r2, r15
-   49  LoadGlobal r16, g15 first            ; 43:26
+   49  LoadGlobal r16, g17 first            ; 43:26
    50  Call r16, @skate.crypto.SigningKey.verifyingKey
    51  Move r15, r16
    52  Call r15, @skate.crypto.VerifyingKey.toPem
@@ -122,7 +122,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=44
    64  Copy r16, r1                         ; 47:17
    65  Call r16, @skate.bytes.bytes.length
    66  Move r10, r16
-   67  LoadGlobal r19, g15 first            ; 50:23
+   67  LoadGlobal r19, g17 first            ; 50:23
    68  Copy r20, r0                         ; 50:34
    69  Call r19, @skate.crypto.SigningKey.sign ; 50:23
    70  Move r18, r19
@@ -171,7 +171,7 @@ fn index.secondPem (src/index.sk8) params=0 captures=0 frame=1
 
 fn index.first (src/index.sk8) params=0 captures=0 frame=6
     ; r0=result
-    0  LoadGlobal r3, g13 firstPem          ; 11:45
+    0  LoadGlobal r3, g15 firstPem          ; 11:45
     1  Call r3, @skate.secret.Secret.of     ; 11:35
     2  Move r2, r3
     3  Call r2, @skate.crypto.SigningKey.parse ; 11:18
@@ -186,7 +186,7 @@ fn index.first (src/index.sk8) params=0 captures=0 frame=6
 
 fn index.second (src/index.sk8) params=0 captures=0 frame=6
     ; r0=result
-    0  LoadGlobal r3, g14 secondPem         ; 12:46
+    0  LoadGlobal r3, g16 secondPem         ; 12:46
     1  Call r3, @skate.secret.Secret.of     ; 12:36
     2  Move r2, r3
     3  Call r2, @skate.crypto.SigningKey.parse ; 12:19

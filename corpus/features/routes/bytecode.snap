@@ -2,10 +2,10 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a query decodes into a type with every issue named by parameter (400); a route table picks the most specific route whatever the order, reads typed values from the raw path, falls back past a value that doesn't fit, and answers 404, 405 with `allow`, and HEAD; a route fills a path and matches by hand"
 ---
-global g13 literalFirst = index.literalFirst
-global g14 paramFirst = index.paramFirst
-global g15 pages = index.pages
-global g16 editRoute = index.editRoute
+global g15 literalFirst = index.literalFirst
+global g16 paramFirst = index.paramFirst
+global g17 pages = index.pages
+global g18 editRoute = index.editRoute
 
 fn index.handleHome (src/index.sk8) params=3 captures=0 frame=7
     ; r0=context r1=request r2=response
@@ -347,7 +347,7 @@ fn index.answered (src/index.sk8) params=1 captures=0 frame=11
 
 fn index.byHand (src/index.sk8) params=1 captures=0 frame=33
     ; r0=path r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=arg5 r7=matched
-    0  LoadGlobal r8, g16 editRoute         ; 118:24
+    0  LoadGlobal r8, g18 editRoute         ; 118:24
     1  LoadConst r1, "GET"                  ; 118:55
     2  Move r2, r0                          ; 118:62
     3  Copy r10, r1                         ; 118:55
@@ -409,7 +409,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=202
     9  LoadConst r69, type { id: string }   ; 143:53
    10  Call r68, @skate.http.Route.create   ; 143:24
    11  Move r2, r68
-   12  LoadGlobal r3, g13 literalFirst      ; 145:27
+   12  LoadGlobal r3, g15 literalFirst      ; 145:27
    13  LoadConst r4, "GET"                  ; 145:41
    14  LoadConst r5, "/entries/new"         ; 145:48
    15  Copy r69, r3                         ; 145:27
@@ -423,7 +423,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=202
    23  Move r75, r6                         ; 145:23
    24  Call r72, index.run
    25  Move r51, r72
-   26  LoadGlobal r7, g14 paramFirst        ; 146:25
+   26  LoadGlobal r7, g16 paramFirst        ; 146:25
    27  LoadConst r8, "GET"                  ; 146:37
    28  LoadConst r9, "/entries/new"         ; 146:44
    29  Copy r76, r7                         ; 146:25
@@ -437,7 +437,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=202
    37  Move r82, r10                        ; 146:21
    38  Call r79, index.run
    39  Move r52, r79
-   40  LoadGlobal r11, g15 pages            ; 147:20
+   40  LoadGlobal r11, g17 pages            ; 147:20
    41  LoadConst r12, "GET"                 ; 147:27
    42  LoadConst r13, "/entries/41"         ; 147:34
    43  Copy r83, r11                        ; 147:20
@@ -451,7 +451,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=202
    51  Move r89, r14                        ; 147:16
    52  Call r86, index.run
    53  Move r53, r86
-   54  LoadGlobal r15, g15 pages            ; 150:24
+   54  LoadGlobal r15, g17 pages            ; 150:24
    55  LoadConst r16, "GET"                 ; 150:31
    56  LoadConst r17, "/entries/new/comments" ; 150:38
    57  Copy r90, r15                        ; 150:24
@@ -465,7 +465,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=202
    65  Move r96, r18                        ; 150:20
    66  Call r93, index.run
    67  Move r54, r93
-   68  LoadGlobal r19, g15 pages            ; 151:24
+   68  LoadGlobal r19, g17 pages            ; 151:24
    69  LoadConst r20, "GET"                 ; 151:31
    70  LoadConst r21, "/entries/042"        ; 151:38
    71  Copy r97, r19                        ; 151:24
@@ -479,7 +479,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=202
    79  Move r103, r22                       ; 151:20
    80  Call r100, index.run
    81  Move r55, r100
-   82  LoadGlobal r23, g15 pages            ; 152:23
+   82  LoadGlobal r23, g17 pages            ; 152:23
    83  LoadConst r24, "GET"                 ; 152:30
    84  LoadConst r25, "/entries/41/likes"   ; 152:37
    85  Copy r104, r23                       ; 152:23
@@ -493,7 +493,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=202
    93  Move r110, r26                       ; 152:19
    94  Call r107, index.run
    95  Move r56, r107
-   96  LoadGlobal r27, g15 pages            ; 153:26
+   96  LoadGlobal r27, g17 pages            ; 153:26
    97  LoadConst r28, "DELETE"              ; 153:33
    98  LoadConst r29, "/entries/41"         ; 153:43
    99  Copy r111, r27                       ; 153:26
@@ -507,13 +507,13 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=202
   107  Move r117, r30                       ; 153:22
   108  Call r114, index.run
   109  Move r57, r114
-  110  LoadGlobal r118, g15 pages           ; 154:30
+  110  LoadGlobal r118, g17 pages           ; 154:30
   111  LoadConst r119, "DELETE"             ; 154:37
   112  LoadConst r120, "/entries/41"        ; 154:47
   113  LoadConst r121, "json"               ; 154:62
   114  Call r118, index.run                 ; 154:26
   115  Move r58, r118
-  116  LoadGlobal r31, g15 pages            ; 155:19
+  116  LoadGlobal r31, g17 pages            ; 155:19
   117  LoadConst r32, "HEAD"                ; 155:26
   118  LoadConst r33, "/"                   ; 155:34
   119  Copy r122, r31                       ; 155:19
@@ -527,7 +527,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=202
   127  Move r128, r34                       ; 155:15
   128  Call r125, index.run
   129  Move r59, r125
-  130  LoadGlobal r35, g15 pages            ; 156:22
+  130  LoadGlobal r35, g17 pages            ; 156:22
   131  LoadConst r36, "GET"                 ; 156:29
   132  LoadConst r37, "/names/a%2Fb"        ; 156:36
   133  Copy r129, r35                       ; 156:22
@@ -541,7 +541,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=202
   141  Move r135, r38                       ; 156:18
   142  Call r132, index.run
   143  Move r60, r132
-  144  LoadGlobal r39, g15 pages            ; 157:23
+  144  LoadGlobal r39, g17 pages            ; 157:23
   145  LoadConst r40, "GET"                 ; 157:30
   146  LoadConst r41, "/tags/a/b"           ; 157:37
   147  Copy r136, r39                       ; 157:23
@@ -555,7 +555,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=202
   155  Move r142, r42                       ; 157:19
   156  Call r139, index.run
   157  Move r61, r139
-  158  LoadGlobal r43, g15 pages            ; 158:19
+  158  LoadGlobal r43, g17 pages            ; 158:19
   159  LoadConst r44, "GET"                 ; 158:26
   160  LoadConst r45, "/years/2026"         ; 158:33
   161  Copy r143, r43                       ; 158:19
@@ -569,7 +569,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=202
   169  Move r149, r46                       ; 158:15
   170  Call r146, index.run
   171  Move r62, r146
-  172  LoadGlobal r47, g15 pages            ; 159:23
+  172  LoadGlobal r47, g17 pages            ; 159:23
   173  LoadConst r48, "GET"                 ; 159:30
   174  LoadConst r49, "/files/abc"          ; 159:37
   175  Copy r150, r47                       ; 159:23

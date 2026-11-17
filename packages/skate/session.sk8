@@ -22,14 +22,33 @@
 //   session until `session.save(response, data)`; `session.release()`
 //   lets the next one in without a change, and to change it after that,
 //   `lock` it again, which reads it fresh.
+// - `sessions.updateExisting(request, change)` changes a session that
+//   exists where no cookie can be sent: from a WebSocket's event, given
+//   `socket.request`.
+// - `sessions.guard(handler)` wraps a `WebSocketHandler` so each
+//   connection lasts only as long as the session its handshake carried,
+//   and keeps that session from going idle while it's open. It's built
+//   on `ConnectionGroups`, `Timers` and a `Channel`, as a scheme of your
+//   own could be.
 
+import @skate.channel [Channel, ChannelMessage, PublishError];
 import @skate.crypto [hash];
 import @skate.errors [DecodeError];
-import @skate.http [HttpError, Request, Response, Status];
+import @skate.http [
+    Closed,
+    CloseCode,
+    ConnectionGroups,
+    HttpError,
+    Request,
+    Response,
+    Status,
+    WebSocket,
+    WebSocketHandler,
+];
 import @skate.json [Json];
 import @skate.lock [Lock, LockBusy];
 import @skate.log [log];
-import @skate.process [profileName];
+import @skate.process [profileName, Shared, Timers];
 import @skate.redis [redis, Redis];
 import @skate.sql [sql, Database, DatabaseError, QueryError];
 import @skate.timestamp [Duration, Timestamp];
@@ -181,7 +200,9 @@ export constant lock = (self: RedisBackend, key: string, wait: Duration): Result
 // What `SET` answers.
 type Done = 'OK';
 
-// The settings, fixed for the program: made once by `SessionStore.create`.
+// The settings, fixed for the program, and what this process keeps for
+// the connections `guard` watches: made once by `SessionStore.create`,
+// at the top level, where every run reaches the same one.
 export type SessionStore<$Data> = {
     private backend: SessionBackend,
     private lifetime: Duration,
@@ -189,7 +210,21 @@ export type SessionStore<$Data> = {
     private cookie: string,
     private secure: boolean,
     private lockWait: Duration,
+    // Every guarded connection is in two groups: `session:{key}`, which
+    // ending the session closes, and `connection:{id}`, its own, through
+    // which a check (a run of its own, which can't be handed the
+    // connection) closes it, or finds it closed already.
+    private connections: ConnectionGroups,
+    // One check per guarded connection, under its `socket.id`.
+    private timers: Timers,
+    private endedChannel: Channel | null,
+    private told: Shared<Told>,
 };
+
+// What the store has already logged once, so it isn't logged again: that
+// ended sessions reach only this process, and that the backend can't be
+// reached by a connection's check (until a check reaches it again).
+type Told = { thisProcessOnly: boolean, unreachable: boolean };
 
 // Sessions holding a `$Data` each. `backend` is where they're kept: by
 // default the SQLite file `sessions.sqlite` in the working directory (it
@@ -206,6 +241,14 @@ export type SessionStore<$Data> = {
 // in every profile but `development`, which runs on `http://localhost`.
 // A request that wants to change a session waits up to `lockWait` for
 // another one to finish.
+//
+// `endedChannel` is where a session that ends is announced, so that the
+// connections `guard` watches in other processes close too. A `Redis`
+// backend announces on that server, on `skate:session-ended`, unless
+// given another. Any other backend announces nowhere unless given one:
+// on Postgres, `endedChannel = try Channel.configure(db,
+// 'session_ended')`; one SQLite file is served by one process, which
+// needs none.
 export constant SessionStore.create = (
     $Data: type extends Data,
     backend: Database | Redis | SessionBackend | null = null,
@@ -214,6 +257,7 @@ export constant SessionStore.create = (
     cookie: string = 'session',
     secure: boolean | null = null,
     lockWait: Duration = Duration.fromSeconds(5),
+    endedChannel: Channel | null = null,
 ): Result<SessionStore<$Data>, Error> => {
     constant chosen: SessionBackend = match (backend) {
         db: Database => DatabaseBackend({ db }),
@@ -221,6 +265,10 @@ export constant SessionStore.create = (
         own: SessionBackend => own,
         null => DatabaseBackend({ db: try Database.configure('sqlite:sessions.sqlite') }),
     };
+    mutable announced = endedChannel;
+    if (announced == null && backend is server: Redis) {
+        announced = try Channel.configure(server, 'skate:session-ended');
+    }
     return ok(
         SessionStore({
             backend: chosen,
@@ -229,6 +277,10 @@ export constant SessionStore.create = (
             cookie,
             secure: secure ?? (profileName() != 'development'),
             lockWait,
+            connections: ConnectionGroups.create(),
+            timers: Timers.create(),
+            endedChannel: announced,
+            told: Shared.create(Told({ thisProcessOnly: false, unreachable: false })),
         }),
     );
 };
@@ -293,24 +345,22 @@ constant expiry = (self: SessionStore<$Data>, stored: Stored): Timestamp => {
 // The session under `id`, or `null`: unknown, expired, or no longer a
 // `$Data` after a change to the type (logged, naming the fields). The
 // type is passed explicitly, so `read` and `lock`, which write it as a
-// type argument here, are handed it by their callers.
+// type argument here, are handed it by their callers. `held` says the
+// caller holds the session's lock.
 constant find = (
     self: SessionStore<$Data>,
     $Data: type extends Data,
     id: string | null,
+    held: boolean,
 ): Result<$Data | null, Error> => {
     return ok(null) if (id == null);
-    constant text = try self.backend.load(keyOf(id));
+    constant key = keyOf(id);
+    constant text = try self.backend.load(key);
     return ok(null) if (text == null);
     constant stored = Json.decode(Stored, text) ?? return ok(null);
     constant at = Timestamp.now();
     return ok(null) if (at >= self.expiry(stored));
-    // Touched at most once in a tenth of `idle`, so reading isn't a write
-    // on every request.
-    constant idle = self.idle;
-    if (idle != null && at - stored.seen >= Duration.fromSeconds(idle.toSeconds().quotient(10))) {
-        try self.write(keyOf(id), Stored({ ...stored, seen: at }));
-    }
+    try self.recordUse(key, stored, at, held);
     constant data = stored.data.as($Data);
     if (data == null) {
         constant problem = Json.decode($Data, Json.encode(stored.data));
@@ -325,6 +375,42 @@ constant find = (
     return ok(data);
 };
 
+// How often a use is recorded: at most once in a tenth of `idle`, so
+// reading isn't a write on every request.
+constant useEvery = (idle: Duration): Duration =>
+    Duration.fromMilliseconds(idle.toMilliseconds().quotient(10));
+
+// Records that the session under `key`, read as `stored`, was used at
+// `at`, if a use is due. A caller that holds the session's lock writes
+// it. Any other takes the lock without waiting, and reads the session
+// again under it, since a writer may have saved since `stored` was read:
+// writing `stored` back would undo that save. When the lock is busy (a
+// request is changing the session, this one perhaps), the use isn't
+// recorded: the next read or check records it.
+constant recordUse = (
+    self: SessionStore<$Data>,
+    key: string,
+    stored: Stored,
+    at: Timestamp,
+    held: boolean,
+): Result<void, Error> => {
+    constant idle = self.idle;
+    return ok() if (idle == null);
+    return ok() if (at - stored.seen < useEvery(idle));
+    if (held) {
+        return self.write(key, Stored({ ...stored, seen: at }));
+    }
+    constant taken = self.backend.lock(key, Duration.fromSeconds(0));
+    return ok() if (taken is LockBusy);
+    constant lock = try taken;
+    defer lock.release();
+    constant text = try self.backend.load(key);
+    return ok() if (text == null);
+    constant fresh = Json.decode(Stored, text) ?? return ok();
+    return ok() if (at >= self.expiry(fresh));
+    try self.write(key, Stored({ ...fresh, seen: at }));
+};
+
 // The session the request carries, or `null`. It doesn't wait: a write
 // in flight may finish after this reads. With `waitForWriter`, it waits
 // for one (up to `lockWait`, then `SessionBusy`), for the page right
@@ -335,10 +421,10 @@ export constant read = (
     waitForWriter: boolean = false,
 ): Result<$Data | null, Error> => {
     constant id = request.cookies[self.cookieName()];
-    return self.find($Data, id) if (waitForWriter == false || id == null);
+    return self.find($Data, id, held = false) if (waitForWriter == false || id == null);
     constant held = try self.locked(keyOf(id));
     defer held.release();
-    return self.find($Data, id);
+    return self.find($Data, id, held = true);
 };
 
 // Waits until no other request is changing the session, then reads it.
@@ -366,7 +452,7 @@ constant lockAs = (
     }
     constant held = try self.locked(keyOf(id));
     // Read once the lock is held, so this sees the last writer's save.
-    constant data = try self.find($Data, id);
+    constant data = try self.find($Data, id, held = true);
     return ok(
         Session({ data, id: (data == null) ? null : SessionId(id), lock: held, sessions: self }),
     );
@@ -393,6 +479,37 @@ export constant update = (
     return session.save(response, change(session.data));
 };
 
+// Changes a session that exists, where no cookie can be sent, such as a
+// WebSocket's event given `socket.request`: waits until no other request
+// is changing it (up to `lockWait`, then `SessionBusy`), reads it,
+// stores what `change` makes of its data, and lets the next one in.
+// When the request carries no session, or one that has ended, it fails
+// with `SessionEnded` and `change` isn't called: a new session needs a
+// cookie, which only a response can send. In an event, a `SessionBusy`
+// passed on with `try` closes the connection with 1011, so `.catch` it
+// there.
+export constant updateExisting = (
+    self: SessionStore<$Data extends Data>,
+    request: Request<$Params>,
+    change: (current: $Data) => $Data,
+): Result<void, Error> => {
+    constant session = try self.lockAs($Data, request);
+    constant current = session.data;
+    constant id = session.id;
+    if (current == null || id == null) {
+        session.release();
+        fail SessionEnded({});
+    }
+    try session.rewrite(id, change(current), Timestamp.now());
+};
+
+// There's no session to change: the request carried none, or one that
+// has ended (signed out, renewed, or past its time).
+export type SessionEnded extends Error = {
+    getter message: string = (self) =>
+        'there is no session to change: the visitor has none, or theirs has ended, and starting one needs a response to send its cookie: start it in a request handler, with `update` or `lock`',
+};
+
 // Stores `data` and gives the lock back. A new session, or one renewed
 // (`renew = true`, at sign-in, so an identifier from before can't follow
 // the visitor in), gets a new identifier: the response comes back with
@@ -409,14 +526,7 @@ export constant save = (
     constant old = self.id;
     if (old != null && renew == false) {
         // The same session: keep when it began, and send no cookie.
-        constant kept = try sessions.backend.load(keyOf(textOf(old)));
-        mutable created = at;
-        if (kept != null && Json.decode(Stored, kept) is before: Stored) {
-            created = before.created;
-        }
-        constant stored = Stored({ created, seen: at, data: Json.from(data) });
-        try sessions.write(keyOf(textOf(old)), stored);
-        self.lock.release();
+        try self.rewrite(old, data, at);
         return ok(response);
     }
     // A new session, or a renewed one: a new identifier and a new start.
@@ -428,6 +538,9 @@ export constant save = (
         try sessions.backend.remove(keyOf(textOf(old)));
     }
     self.lock.release();
+    if (old != null) {
+        sessions.announce(keyOf(textOf(old)));
+    }
     return ok(
         noStore(
             response.setCookie(
@@ -450,7 +563,29 @@ export constant remove = (self: Session<$Data>, response: Response): Result<Resp
         try sessions.backend.remove(keyOf(textOf(old)));
     }
     self.lock.release();
+    if (old != null) {
+        sessions.announce(keyOf(textOf(old)));
+    }
     return ok(noStore(response.removeCookie(sessions.cookieName(), secure = sessions.secure)));
+};
+
+// Stores `data` as the session under `id`, which exists, keeping when
+// it began, and gives the lock back.
+constant rewrite = (
+    self: Session<$Data extends Data>,
+    id: SessionId,
+    data: $Data,
+    at: Timestamp,
+): Result<void, Error> => {
+    constant sessions = self.sessions;
+    constant key = keyOf(textOf(id));
+    constant kept = try sessions.backend.load(key);
+    mutable created = at;
+    if (kept != null && Json.decode(Stored, kept) is before: Stored) {
+        created = before.created;
+    }
+    try sessions.write(key, Stored({ created, seen: at, data: Json.from(data) }));
+    self.lock.release();
 };
 
 // Gives the lock back without saving, so other requests can change the
@@ -486,3 +621,228 @@ constant noStore = (response: Response): Response =>
     (response.headers.has('cache-control'))
         ? response
         : response.setHeader('cache-control', 'no-store');
+
+// ---- connections that last as long as their session ----
+
+// `handler`, for connections that last only as long as the session
+// their handshake carried, given where the connection is accepted:
+// `response.upgrade(request, context.sessions.guard(chat), context)`.
+//
+// Ending the session (`remove`, `save` with `renew`, its `lifetime`
+// running out, or its going from the backend some other way) closes its
+// connections with 3000 (`CloseCode.unauthorized`), reason `session
+// ended`, and `onClose` runs as for any close. That's at once in this
+// process and in the others `endedChannel` reaches; a session removed
+// behind the store's back is found within the hour. While a connection
+// is open its session doesn't go idle, said anything or not, but it
+// still ends at its `lifetime`.
+//
+// A handshake with no session cookie isn't watched. One whose session
+// has already ended is closed as it opens, before `handler`'s `onOpen`
+// runs, so a send there fails: refuse it in the route, with the `read`
+// that says who is connecting. Each event reads the session afresh with
+// `read(socket.request)`, which is `null` once it has ended.
+export constant guard = (
+    self: SessionStore<$Data extends Data>,
+    handler: WebSocketHandler<$Context, $State>,
+): WebSocketHandler<$Context, $State> => {
+    constant opened = handler.onOpen;
+    constant closing = handler.onClose;
+    // Whether stored data is still a `$Data`: what a check needs to know
+    // of the type, kept with the connection.
+    constant fits = (data: Json): boolean => (data.as($Data) is null) == false;
+    constant open = (
+        context: $Context,
+        socket: WebSocket,
+        state: $State,
+    ): Result<$State, Error> => {
+        try self.watch(socket, fits);
+        if (opened is null) {
+            return ok(state);
+        }
+        return opened(context, socket, state);
+    };
+    constant close = (
+        context: $Context,
+        socket: WebSocket,
+        state: $State,
+        closed: Closed,
+    ): Result<void, Error> => {
+        self.timers.cancel(socket.id);
+        if (closing is null) {
+            return ok();
+        }
+        return closing(context, socket, state, closed);
+    };
+    return WebSocketHandler.create(
+        onOpen = open,
+        onTextMessage = handler.onTextMessage,
+        onClose = close,
+    );
+};
+
+// What a guarded connection's check is given: the connection's
+// `socket.id`, since the connection itself belongs to its own runs.
+type Watched<$Data> = {
+    sessions: SessionStore<$Data>,
+    connection: string,
+    key: string,
+    fits: (data: Json) => boolean,
+};
+
+// Puts a connection that opened with a session cookie under watch: in
+// its session's group, which ending the session closes, with this
+// process listening for sessions other processes end, and checked now
+// and from then on.
+constant watch = (
+    self: SessionStore<$Data>,
+    socket: WebSocket,
+    fits: (data: Json) => boolean,
+): Result<void, Error> => {
+    constant id = socket.request.cookies[self.cookieName()] ?? return ok();
+    constant key = keyOf(id);
+    self.connections.add(socket, `session:{key}`);
+    self.connections.add(socket, `connection:{socket.id}`);
+    self.listen();
+    // A backend that can't be reached fails the opening, and the client
+    // tries again.
+    constant next = try self.nextCheck(key, fits, Timestamp.now());
+    if (next == null) {
+        socket.close(CloseCode.unauthorized, 'session ended');
+        return ok();
+    }
+    constant watched = Watched({ sessions: self, connection: socket.id, key, fits });
+    self.timers.set(socket.id, next, watched, check);
+    return ok();
+};
+
+// Subscribes this process to `endedChannel`, the first time it watches a
+// connection; with none, says once that other processes aren't reached.
+constant listen = (self: SessionStore<$Data>): void => {
+    constant ended = self.endedChannel;
+    if (ended is null) {
+        constant told = self.told.get();
+        if (told.thisProcessOnly == false) {
+            self.told.set(Told({ ...told, thisProcessOnly: true }));
+            log(
+                'info',
+                'sessions: connections are closed when a session ends in this process only (give SessionStore.create an endedChannel to reach the others)',
+            );
+        }
+    } else if (ended.subscribed == false) {
+        ended.subscribe(self.connections, closeEnded, recheckAll);
+    }
+};
+
+// A guarded connection's check, when its timer comes: closes it if its
+// session has gone, and otherwise sets the next. A backend that can't be
+// reached keeps the connection open, and it's checked again in 30
+// seconds.
+constant check = (watched: Watched<$Data>): Result<void, Error> => {
+    constant sessions = watched.sessions;
+    constant id = watched.connection;
+    constant own = `connection:{id}`;
+    // Closed while this waited to run: its `onClose` came too late to
+    // cancel this run, so it mustn't set another.
+    return ok() if (sessions.connections.count(own) == 0);
+    constant at = Timestamp.now();
+    constant found = sessions.nextCheck(watched.key, watched.fits, at);
+    if (found is failed: Error) {
+        sessions.unreachable(failed);
+        sessions.timers.set(id, at + Duration.fromSeconds(30), watched, check);
+        return ok();
+    }
+    sessions.reachable();
+    constant next = try found;
+    if (next == null) {
+        sessions.connections.close(own, CloseCode.unauthorized, 'session ended');
+        return ok();
+    }
+    sessions.timers.set(id, next, watched, check);
+    return ok();
+};
+
+// Loads the session under `key` for a connection's check at `at`, records
+// a use if one is due, and says when to check again: the soonest of a
+// tenth of `idle` from now, the end of `lifetime`, and an hour. `null`
+// when it has gone: ended, removed, or no longer what `fits` wants.
+constant nextCheck = (
+    self: SessionStore<$Data>,
+    key: string,
+    fits: (data: Json) => boolean,
+    at: Timestamp,
+): Result<Timestamp | null, Error> => {
+    constant text = try self.backend.load(key);
+    return ok(null) if (text == null);
+    constant stored = Json.decode(Stored, text) ?? return ok(null);
+    return ok(null) if (at >= self.expiry(stored) || fits(stored.data) == false);
+    try self.recordUse(key, stored, at, held = false);
+    mutable next = at + Duration.fromHours(1);
+    constant ends = stored.created + self.lifetime;
+    if (ends < next) {
+        next = ends;
+    }
+    constant idle = self.idle;
+    if (idle != null) {
+        // A second at least, however short `idle` is.
+        constant step = useEvery(idle);
+        constant soon = at + ((step < Duration.fromSeconds(1)) ? Duration.fromSeconds(1) : step);
+        if (soon < next) {
+            next = soon;
+        }
+    }
+    return ok(next);
+};
+
+// A check couldn't reach the backend: said once, until one reaches it.
+constant unreachable = (self: SessionStore<$Data>, error: Error): void => {
+    constant told = self.told.get();
+    if (told.unreachable == false) {
+        self.told.set(Told({ ...told, unreachable: true }));
+        log(
+            'warning',
+            `sessions: couldn't check the sessions of open connections, so they stay open and are checked again every 30 seconds until the store answers: {error.message}`,
+        );
+    }
+};
+
+constant reachable = (self: SessionStore<$Data>): void => {
+    constant told = self.told.get();
+    if (told.unreachable) {
+        self.told.set(Told({ ...told, unreachable: false }));
+        log('info', 'sessions: the sessions of open connections are being checked again');
+    }
+};
+
+// The session under `key` has ended: closes its connections here, and
+// tells the other processes. Telling them may fail without failing the
+// sign-out: theirs close at their next check.
+constant announce = (self: SessionStore<$Data>, key: string): void => {
+    self.connections.close(`session:{key}`, CloseCode.unauthorized, 'session ended');
+    constant ended = self.endedChannel;
+    if (ended != null) {
+        constant sent = ended.publish(key);
+        if (sent is failed: PublishError) {
+            log(
+                'warning',
+                `sessions: a session ended, and its connections in other processes close at their next check, within the hour, since telling them failed: {failed.message}`,
+            );
+        }
+    }
+};
+
+// Another process ended a session: closes its connections here.
+constant closeEnded = (
+    connections: ConnectionGroups,
+    message: ChannelMessage,
+): Result<void, Error> => {
+    connections.close(`session:{message.text}`, CloseCode.unauthorized, 'session ended');
+    return ok();
+};
+
+// Announcements may have been lost: every guarded connection here
+// reconnects, and its handshake reads its session afresh.
+constant recheckAll = (connections: ConnectionGroups, channel: string): Result<void, Error> => {
+    connections.closeAll(CloseCode.tryAgainLater, 'checking sessions again');
+    return ok();
+};

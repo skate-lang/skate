@@ -67,397 +67,407 @@ fn index.carrying (src/index.sk8) params=1 captures=0 frame=43
    60  Move r12, r36
    61  Return r12
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=121
-    ; r0=result r1=db r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=arg4 r7=arg5 r8=arg6 r9=result r10=sessions r11=arg0 r12=arg1 r13=arg2 r14=arg3 r15=arg4 r16=arg5 r17=result r18=fresh r19=heldNew r20=arg0 r21=arg1 r22=arg2 r23=arg3 r24=result r25=made r26=request r27=result r28=first r29=before r30=spread r31=job r32=arg0 r33=arg1 r34=arg2 r35=arg3 r36=result r37=started r38=result r39=other r40=seen r41=spread r42=note r43=arg0 r44=arg1 r45=arg2 r46=arg3 r47=result r48=result r49=second r50=now r51=spread r52=job r53=arg0 r54=arg1 r55=arg2 r56=arg3 r57=result r58=arg0 r59=arg1 r60=arg2 r61=result r62=stored r63=result r64=looked r65=heldLocked r66=heldReleased r67=result r68=renaming r69=renamed r70=spread r71=name r72=arg0 r73=arg1 r74=arg2 r75=arg3 r76=result r77=arg0 r78=arg1 r79=arg2 r80=result r81=written r82=written r83=written r84=written
-    0  LoadConst r85, "sqlite::memory:"     ; 19:38
-    1  Call r85, @skate.sql.Database.configure ; 19:19
-    2  Move r0, r85
-    3  IsFailure r86, r0
-    4  JumpIfFalse r86, -> 8
-    5  LoadConst r87, "settings"            ; 19:66
-    6  PanicWithCause r87, r0               ; 19:60
+fn index.main (src/index.sk8) params=0 captures=0 frame=123
+    ; r0=result r1=db r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=arg4 r7=arg5 r8=arg6 r9=arg7 r10=result r11=sessions r12=arg0 r13=arg1 r14=arg2 r15=arg3 r16=arg4 r17=arg5 r18=result r19=fresh r20=heldNew r21=arg0 r22=arg1 r23=arg2 r24=arg3 r25=result r26=made r27=request r28=result r29=first r30=before r31=spread r32=job r33=arg0 r34=arg1 r35=arg2 r36=arg3 r37=result r38=started r39=result r40=other r41=seen r42=spread r43=note r44=arg0 r45=arg1 r46=arg2 r47=arg3 r48=result r49=result r50=second r51=now r52=spread r53=job r54=arg0 r55=arg1 r56=arg2 r57=arg3 r58=result r59=arg0 r60=arg1 r61=arg2 r62=result r63=stored r64=result r65=looked r66=heldLocked r67=heldReleased r68=result r69=renaming r70=renamed r71=spread r72=name r73=arg0 r74=arg1 r75=arg2 r76=arg3 r77=result r78=arg0 r79=arg1 r80=arg2 r81=result r82=written r83=written r84=written r85=written
+    0  LoadConst r86, "sqlite::memory:"     ; 19:38
+    1  Call r86, @skate.sql.Database.configure ; 19:19
+    2  Move r0, r86
+    3  IsFailure r87, r0
+    4  JumpIfFalse r87, -> 8
+    5  LoadConst r88, "settings"            ; 19:66
+    6  PanicWithCause r88, r0               ; 19:60
     7  Jump -> 9                            ; 19:19
     8  UnwrapOk r1, r0
     9  LoadConst r2, type Visitor           ; 20:45
    10  Move r3, r1                          ; 20:54
-   11  Copy r85, r2                         ; 20:45
-   12  Copy r86, r3                         ; 20:54
-   13  Call r85, @skate.session.SessionStore.create#default.lifetime ; 20:25
-   14  Move r4, r85
-   15  Copy r87, r2                         ; 20:45
-   16  Copy r88, r3                         ; 20:54
-   17  Copy r89, r4                         ; 20:25
-   18  Call r87, @skate.session.SessionStore.create#default.idle
-   19  Move r5, r87
-   20  Copy r90, r2                         ; 20:45
-   21  Copy r91, r3                         ; 20:54
-   22  Copy r92, r4                         ; 20:25
-   23  Copy r93, r5
-   24  Call r90, @skate.session.SessionStore.create#default.cookie
-   25  Move r6, r90
-   26  Copy r94, r2                         ; 20:45
-   27  Copy r95, r3                         ; 20:54
-   28  Copy r96, r4                         ; 20:25
-   29  Copy r97, r5
-   30  Copy r98, r6
-   31  Call r94, @skate.session.SessionStore.create#default.secure
-   32  Move r7, r94
-   33  Copy r99, r2                         ; 20:45
-   34  Copy r100, r3                        ; 20:54
-   35  Copy r101, r4                        ; 20:25
-   36  Copy r102, r5
-   37  Copy r103, r6
-   38  Copy r104, r7
-   39  Call r99, @skate.session.SessionStore.create#default.lockWait
-   40  Move r8, r99
-   41  Move r105, r2                        ; 20:45
-   42  Move r106, r3                        ; 20:54
-   43  Move r107, r4                        ; 20:25
-   44  Move r108, r5
-   45  Move r109, r6
-   46  Move r110, r7
-   47  Move r111, r8
-   48  Call r105, @skate.session.SessionStore.create
-   49  Move r9, r105
-   50  IsFailure r112, r9
-   51  JumpIfFalse r112, -> 55
-   52  LoadConst r113, "create"             ; 20:67
-   53  PanicWithCause r113, r9              ; 20:61
-   54  Jump -> 56                           ; 20:25
-   55  UnwrapOk r10, r9
-   56  Copy r85, r10                        ; 23:22
-   57  LoadConst r11, "GET"                 ; 23:51
-   58  LoadConst r12, "/"                   ; 23:58
-   59  Copy r88, r11                        ; 23:51
-   60  Copy r89, r12                        ; 23:58
-   61  Call r88, @skate.http.Request.create#default.query ; 23:36
-   62  Move r13, r88
-   63  Copy r90, r11                        ; 23:51
-   64  Copy r91, r12                        ; 23:58
-   65  Copy r92, r13                        ; 23:36
-   66  Call r90, @skate.http.Request.create#default.headers
-   67  Move r14, r90
-   68  Copy r93, r11                        ; 23:51
-   69  Copy r94, r12                        ; 23:58
-   70  Copy r95, r13                        ; 23:36
-   71  Copy r96, r14
-   72  Call r93, @skate.http.Request.create#default.body
-   73  Move r15, r93
-   74  Copy r97, r11                        ; 23:51
-   75  Copy r98, r12                        ; 23:58
-   76  Copy r99, r13                        ; 23:36
-   77  Copy r100, r14
-   78  Copy r101, r15
-   79  Call r97, @skate.http.Request.create#default.params
-   80  Move r16, r97
-   81  Move r102, r11                       ; 23:51
-   82  Move r103, r12                       ; 23:58
-   83  Move r104, r13                       ; 23:36
-   84  Move r105, r14
-   85  Move r106, r15
-   86  Move r107, r16
-   87  LoadConst r108, type {}
-   88  Call r102, @skate.http.Request.create
-   89  Move r86, r102
-   90  LoadConst r87, type Visitor          ; 23:22
-   91  Call r85, @skate.session.SessionStore.lock<Visitor>
-   92  Move r17, r85
-   93  IsFailure r109, r17
-   94  JumpIfFalse r109, -> 98
-   95  LoadConst r110, "lock"               ; 23:73
-   96  PanicWithCause r110, r17             ; 23:67
-   97  Jump -> 99                           ; 23:22
-   98  UnwrapOk r18, r17
-   99  Copy r85, r18                        ; 24:24
-  100  Call r85, @skate.session.Session.held
-  101  Move r19, r85
-  102  Move r20, r18                        ; 25:21
-  103  Call r85, @skate.test.createResponse ; 26:9
-  104  Move r21, r85
-  105  LoadConst r86, "Ada"                 ; 27:25
-  106  LoadConst r87, "none"                ; 27:37
-  107  LoadConst r88, "none"                ; 27:51
-  108  MakeRecord r22, Visitor, r86         ; 27:17
-  109  Copy r89, r20                        ; 25:21
-  110  Copy r90, r21                        ; 26:9
-  111  Copy r91, r22                        ; 27:17
-  112  Call r89, @skate.session.save#default.renew ; 25:21
-  113  Move r23, r89
-  114  Move r92, r20
-  115  Move r93, r21                        ; 26:9
-  116  Move r94, r22                        ; 27:17
-  117  Move r95, r23                        ; 25:21
-  118  Call r92, @skate.session.Session.save
-  119  Move r24, r92
-  120  IsFailure r96, r24
-  121  JumpIfFalse r96, -> 125
-  122  LoadConst r97, "save"                ; 29:15
-  123  PanicWithCause r97, r24              ; 29:9
-  124  Jump -> 126                          ; 25:21
-  125  UnwrapOk r25, r24
-  126  Copy r85, r25                        ; 30:33
-  127  Call r85, index.carrying             ; 30:24
-  128  Move r26, r85
-  129  Copy r85, r10                        ; 34:22
-  130  Copy r86, r26                        ; 34:36
-  131  LoadConst r87, type Visitor          ; 34:22
-  132  Call r85, @skate.session.SessionStore.lock<Visitor>
-  133  Move r27, r85
-  134  IsFailure r88, r27
-  135  JumpIfFalse r88, -> 139
-  136  LoadConst r89, "lock"                ; 34:54
-  137  PanicWithCause r89, r27              ; 34:48
-  138  Jump -> 140                          ; 34:22
-  139  UnwrapOk r28, r27
-  140  GetField r29, r28, .data, #0         ; 35:23
-  141  IsNull r85, r29
-  142  JumpIfFalse r85, -> 145
-  143  LoadConst r86, "data"                ; 35:43
-  144  Panic r86                            ; 35:37
-  145  Move r32, r28                        ; 36:24
-  146  Move r33, r25                        ; 36:35
-  147  Copy r30, r29                        ; 36:54
-  148  LoadConst r31, "running"             ; 36:67
-  149  GetField r85, r30, .name, #0         ; 36:49
-  150  Move r86, r31
-  151  GetField r87, r30, .note, #2
-  152  MakeRecord r34, Visitor, r85
-  153  Copy r88, r32                        ; 36:24
-  154  Copy r89, r33                        ; 36:35
-  155  Copy r90, r34                        ; 36:49
-  156  Call r88, @skate.session.save#default.renew ; 36:24
-  157  Move r35, r88
-  158  Move r91, r32
-  159  Move r92, r33                        ; 36:35
-  160  Move r93, r34                        ; 36:49
-  161  Move r94, r35                        ; 36:24
-  162  Call r91, @skate.session.Session.save
-  163  Move r36, r91
-  164  IsFailure r95, r36
-  165  JumpIfFalse r95, -> 169
-  166  LoadConst r96, "save"                ; 36:90
-  167  PanicWithCause r96, r36              ; 36:84
-  168  Jump -> 170                          ; 36:24
-  169  UnwrapOk r37, r36
-  170  Copy r85, r10                        ; 39:22
-  171  Copy r86, r26                        ; 39:36
-  172  LoadConst r87, type Visitor          ; 39:22
-  173  Call r85, @skate.session.SessionStore.lock<Visitor>
-  174  Move r38, r85
-  175  IsFailure r88, r38
-  176  JumpIfFalse r88, -> 180
-  177  LoadConst r89, "lock"                ; 39:54
-  178  PanicWithCause r89, r38              ; 39:48
-  179  Jump -> 181                          ; 39:22
-  180  UnwrapOk r39, r38
-  181  GetField r40, r39, .data, #0         ; 40:21
-  182  IsNull r85, r40
-  183  JumpIfFalse r85, -> 186
-  184  LoadConst r86, "data"                ; 40:41
-  185  Panic r86                            ; 40:35
-  186  Move r43, r39                        ; 41:5
-  187  Call r86, @skate.test.createResponse ; 41:16
-  188  Move r44, r86
-  189  Move r41, r40                        ; 41:47
-  190  LoadConst r42, "from another request" ; 41:59
-  191  GetField r87, r41, .name, #0         ; 41:42
-  192  GetField r88, r41, .job, #1
-  193  Move r89, r42
-  194  MakeRecord r45, Visitor, r87
-  195  Copy r90, r43                        ; 41:5
-  196  Copy r91, r44                        ; 41:16
-  197  Copy r92, r45                        ; 41:42
-  198  Call r90, @skate.session.save#default.renew ; 41:5
-  199  Move r46, r90
-  200  Move r93, r43
-  201  Move r94, r44                        ; 41:16
-  202  Move r95, r45                        ; 41:42
-  203  Move r96, r46                        ; 41:5
-  204  Call r93, @skate.session.Session.save
-  205  Move r47, r93
-  206  IsFailure r97, r47
-  207  JumpIfFalse r97, -> 211
-  208  LoadConst r98, "save"                ; 42:15
-  209  PanicWithCause r98, r47              ; 42:9
-  210  Jump -> 212                          ; 41:5
-  211  UnwrapOk r85, r47
-  212  Copy r85, r10                        ; 46:23
-  213  Copy r86, r26                        ; 46:37
-  214  LoadConst r87, type Visitor          ; 46:23
-  215  Call r85, @skate.session.SessionStore.lock<Visitor>
-  216  Move r48, r85
-  217  IsFailure r88, r48
-  218  JumpIfFalse r88, -> 222
-  219  LoadConst r89, "lock"                ; 46:55
-  220  PanicWithCause r89, r48              ; 46:49
-  221  Jump -> 223                          ; 46:23
-  222  UnwrapOk r49, r48
-  223  GetField r50, r49, .data, #0         ; 47:20
-  224  IsNull r85, r50
-  225  JumpIfFalse r85, -> 228
-  226  LoadConst r86, "data"                ; 47:41
-  227  Panic r86                            ; 47:35
-  228  Move r53, r49                        ; 48:5
-  229  Move r54, r37                        ; 48:17
-  230  Copy r51, r50                        ; 48:39
-  231  LoadConst r52, "done"                ; 48:49
-  232  GetField r86, r51, .name, #0         ; 48:34
-  233  Move r87, r52
-  234  GetField r88, r51, .note, #2
-  235  MakeRecord r55, Visitor, r86
-  236  Copy r89, r53                        ; 48:5
-  237  Copy r90, r54                        ; 48:17
-  238  Copy r91, r55                        ; 48:34
-  239  Call r89, @skate.session.save#default.renew ; 48:5
-  240  Move r56, r89
-  241  Move r92, r53
-  242  Move r93, r54                        ; 48:17
-  243  Move r94, r55                        ; 48:34
-  244  Move r95, r56                        ; 48:5
-  245  Call r92, @skate.session.Session.save
-  246  Move r57, r92
-  247  IsFailure r96, r57
-  248  JumpIfFalse r96, -> 252
-  249  LoadConst r97, "save"                ; 48:69
-  250  PanicWithCause r97, r57              ; 48:63
-  251  Jump -> 253                          ; 48:5
-  252  UnwrapOk r85, r57
-  253  Copy r58, r10                        ; 49:24
-  254  Copy r59, r26                        ; 49:38
-  255  Copy r85, r58                        ; 49:24
-  256  Copy r86, r59                        ; 49:38
-  257  Call r85, @skate.session.read#default.waitForWriter ; 49:24
-  258  Move r60, r85
-  259  Move r87, r58
-  260  Move r88, r59                        ; 49:38
-  261  Move r89, r60                        ; 49:24
-  262  LoadConst r90, type Visitor
-  263  Call r87, @skate.session.SessionStore.read<Visitor>
-  264  Move r61, r87
-  265  IsFailure r91, r61
-  266  JumpIfFalse r91, -> 270
-  267  LoadConst r92, "read"                ; 49:56
-  268  PanicWithCause r92, r61              ; 49:50
-  269  Jump -> 271                          ; 49:24
-  270  UnwrapOk r62, r61
-  271  IsNull r93, r62                      ; 49:23
-  272  JumpIfFalse r93, -> 275
-  273  LoadConst r94, "session"             ; 49:74
-  274  Panic r94                            ; 49:68
-  275  Copy r85, r10                        ; 54:23
-  276  Copy r86, r26                        ; 54:37
-  277  LoadConst r87, type Visitor          ; 54:23
-  278  Call r85, @skate.session.SessionStore.lock<Visitor>
-  279  Move r63, r85
-  280  IsFailure r88, r63
-  281  JumpIfFalse r88, -> 285
-  282  LoadConst r89, "lock"                ; 54:55
-  283  PanicWithCause r89, r63              ; 54:49
-  284  Jump -> 286                          ; 54:23
-  285  UnwrapOk r64, r63
-  286  Copy r85, r64                        ; 55:27
-  287  Call r85, @skate.session.Session.held
-  288  Move r65, r85
-  289  Copy r86, r64                        ; 56:5
-  290  Call r86, @skate.session.Session.release
-  291  Move r85, r86
-  292  Copy r86, r64                        ; 57:5
-  293  Call r86, @skate.session.Session.release
-  294  Move r85, r86
-  295  Move r85, r64                        ; 58:29
-  296  Call r85, @skate.session.Session.held
-  297  Move r66, r85
-  298  Copy r85, r10                        ; 59:25
-  299  Copy r86, r26                        ; 59:39
-  300  LoadConst r87, type Visitor          ; 59:25
-  301  Call r85, @skate.session.SessionStore.lock<Visitor>
-  302  Move r67, r85
-  303  IsFailure r88, r67
-  304  JumpIfFalse r88, -> 308
-  305  LoadConst r89, "lock"                ; 59:57
-  306  PanicWithCause r89, r67              ; 59:51
-  307  Jump -> 309                          ; 59:25
-  308  UnwrapOk r68, r67
-  309  GetField r69, r68, .data, #0         ; 60:24
-  310  IsNull r85, r69
-  311  JumpIfFalse r85, -> 314
-  312  LoadConst r86, "data"                ; 60:47
-  313  Panic r86                            ; 60:41
-  314  Move r72, r68                        ; 61:5
-  315  Call r86, @skate.test.createResponse ; 61:19
-  316  Move r73, r86
-  317  Move r70, r69                        ; 61:50
-  318  LoadConst r71, "Grace"               ; 61:65
-  319  Move r87, r71                        ; 61:45
-  320  GetField r88, r70, .job, #1
-  321  GetField r89, r70, .note, #2
-  322  MakeRecord r74, Visitor, r87
-  323  Copy r90, r72                        ; 61:5
-  324  Copy r91, r73                        ; 61:19
-  325  Copy r92, r74                        ; 61:45
-  326  Call r90, @skate.session.save#default.renew ; 61:5
-  327  Move r75, r90
-  328  Move r93, r72
-  329  Move r94, r73                        ; 61:19
-  330  Move r95, r74                        ; 61:45
-  331  Move r96, r75                        ; 61:5
-  332  Call r93, @skate.session.Session.save
-  333  Move r76, r93
-  334  IsFailure r97, r76
-  335  JumpIfFalse r97, -> 339
-  336  LoadConst r98, "save"                ; 61:86
-  337  PanicWithCause r98, r76              ; 61:80
-  338  Jump -> 340                          ; 61:5
-  339  UnwrapOk r85, r76
-  340  ToText r89, r19, s64                 ; 64:17
-  341  LoadConst r90, " "                   ; 64:15
-  342  ConcatStr r88, r89, r90
-  343  ToText r91, r65, s64                 ; 64:27
-  344  ConcatStr r87, r88, r91              ; 64:15
-  345  LoadConst r92, " "
-  346  ConcatStr r86, r87, r92
-  347  ToText r93, r66, s64                 ; 64:40
-  348  ConcatStr r81, r86, r93              ; 64:15
-  349  LoadConst r96, "first saw "          ; 65:17
-  350  GetField r97, r29, .note, #2         ; 65:29
-  351  ConcatStr r95, r96, r97              ; 65:17
-  352  LoadConst r98, ", second saw "
-  353  ConcatStr r94, r95, r98
-  354  GetField r99, r50, .note, #2         ; 65:55
-  355  ConcatStr r82, r94, r99              ; 65:17
-  356  LoadConst r102, "job: "              ; 66:17
-  357  GetField r103, r62, .job, #1         ; 66:24
-  358  ConcatStr r101, r102, r103           ; 66:17
-  359  LoadConst r104, ", note: "
-  360  ConcatStr r100, r101, r104
-  361  GetField r105, r62, .note, #2        ; 66:44
-  362  ConcatStr r83, r100, r105            ; 66:17
-  363  Move r77, r10                        ; 67:21
-  364  Move r78, r26                        ; 67:35
-  365  Copy r107, r77                       ; 67:21
-  366  Copy r108, r78                       ; 67:35
-  367  Call r107, @skate.session.read#default.waitForWriter ; 67:21
-  368  Move r79, r107
-  369  Move r109, r77
-  370  Move r110, r78                       ; 67:35
-  371  Move r111, r79                       ; 67:21
-  372  LoadConst r112, type Visitor
-  373  Call r109, @skate.session.SessionStore.read<Visitor>
-  374  Move r80, r109
-  375  IsFailure r113, r80
-  376  JumpIfFalse r113, -> 380
-  377  LoadConst r114, "read"               ; 67:53
-  378  PanicWithCause r114, r80             ; 67:47
-  379  Jump -> 381                          ; 67:21
-  380  UnwrapOk r106, r80
-  381  IsNull r115, r106                    ; 67:20
-  382  JumpIfFalse r115, -> 385
-  383  LoadConst r116, "session"            ; 67:71
-  384  Panic r116                           ; 67:65
-  385  GetField r84, r106, .name, #0        ; 67:19
-  386  Move r117, r81                       ; 64:15
-  387  Move r118, r84                       ; 67:19
-  388  Move r119, r82                       ; 65:17
-  389  Move r120, r83                       ; 66:17
-  390  MakeRecord r85, { held: string, released: string, reread: string, stored: string }, r117 ; 63:12
-  391  Return r85
+   11  Copy r86, r2                         ; 20:45
+   12  Copy r87, r3                         ; 20:54
+   13  Call r86, @skate.session.SessionStore.create#default.lifetime ; 20:25
+   14  Move r4, r86
+   15  Copy r88, r2                         ; 20:45
+   16  Copy r89, r3                         ; 20:54
+   17  Copy r90, r4                         ; 20:25
+   18  Call r88, @skate.session.SessionStore.create#default.idle
+   19  Move r5, r88
+   20  Copy r91, r2                         ; 20:45
+   21  Copy r92, r3                         ; 20:54
+   22  Copy r93, r4                         ; 20:25
+   23  Copy r94, r5
+   24  Call r91, @skate.session.SessionStore.create#default.cookie
+   25  Move r6, r91
+   26  Copy r95, r2                         ; 20:45
+   27  Copy r96, r3                         ; 20:54
+   28  Copy r97, r4                         ; 20:25
+   29  Copy r98, r5
+   30  Copy r99, r6
+   31  Call r95, @skate.session.SessionStore.create#default.secure
+   32  Move r7, r95
+   33  Copy r100, r2                        ; 20:45
+   34  Copy r101, r3                        ; 20:54
+   35  Copy r102, r4                        ; 20:25
+   36  Copy r103, r5
+   37  Copy r104, r6
+   38  Copy r105, r7
+   39  Call r100, @skate.session.SessionStore.create#default.lockWait
+   40  Move r8, r100
+   41  Copy r106, r2                        ; 20:45
+   42  Copy r107, r3                        ; 20:54
+   43  Copy r108, r4                        ; 20:25
+   44  Copy r109, r5
+   45  Copy r110, r6
+   46  Copy r111, r7
+   47  Copy r112, r8
+   48  Call r106, @skate.session.SessionStore.create#default.endedChannel
+   49  Move r9, r106
+   50  Move r113, r2                        ; 20:45
+   51  Move r114, r3                        ; 20:54
+   52  Move r115, r4                        ; 20:25
+   53  Move r116, r5
+   54  Move r117, r6
+   55  Move r118, r7
+   56  Move r119, r8
+   57  Move r120, r9
+   58  Call r113, @skate.session.SessionStore.create
+   59  Move r10, r113
+   60  IsFailure r121, r10
+   61  JumpIfFalse r121, -> 65
+   62  LoadConst r122, "create"             ; 20:67
+   63  PanicWithCause r122, r10             ; 20:61
+   64  Jump -> 66                           ; 20:25
+   65  UnwrapOk r11, r10
+   66  Copy r86, r11                        ; 23:22
+   67  LoadConst r12, "GET"                 ; 23:51
+   68  LoadConst r13, "/"                   ; 23:58
+   69  Copy r89, r12                        ; 23:51
+   70  Copy r90, r13                        ; 23:58
+   71  Call r89, @skate.http.Request.create#default.query ; 23:36
+   72  Move r14, r89
+   73  Copy r91, r12                        ; 23:51
+   74  Copy r92, r13                        ; 23:58
+   75  Copy r93, r14                        ; 23:36
+   76  Call r91, @skate.http.Request.create#default.headers
+   77  Move r15, r91
+   78  Copy r94, r12                        ; 23:51
+   79  Copy r95, r13                        ; 23:58
+   80  Copy r96, r14                        ; 23:36
+   81  Copy r97, r15
+   82  Call r94, @skate.http.Request.create#default.body
+   83  Move r16, r94
+   84  Copy r98, r12                        ; 23:51
+   85  Copy r99, r13                        ; 23:58
+   86  Copy r100, r14                       ; 23:36
+   87  Copy r101, r15
+   88  Copy r102, r16
+   89  Call r98, @skate.http.Request.create#default.params
+   90  Move r17, r98
+   91  Move r103, r12                       ; 23:51
+   92  Move r104, r13                       ; 23:58
+   93  Move r105, r14                       ; 23:36
+   94  Move r106, r15
+   95  Move r107, r16
+   96  Move r108, r17
+   97  LoadConst r109, type {}
+   98  Call r103, @skate.http.Request.create
+   99  Move r87, r103
+  100  LoadConst r88, type Visitor          ; 23:22
+  101  Call r86, @skate.session.SessionStore.lock<Visitor>
+  102  Move r18, r86
+  103  IsFailure r110, r18
+  104  JumpIfFalse r110, -> 108
+  105  LoadConst r111, "lock"               ; 23:73
+  106  PanicWithCause r111, r18             ; 23:67
+  107  Jump -> 109                          ; 23:22
+  108  UnwrapOk r19, r18
+  109  Copy r86, r19                        ; 24:24
+  110  Call r86, @skate.session.Session.held
+  111  Move r20, r86
+  112  Move r21, r19                        ; 25:21
+  113  Call r86, @skate.test.createResponse ; 26:9
+  114  Move r22, r86
+  115  LoadConst r87, "Ada"                 ; 27:25
+  116  LoadConst r88, "none"                ; 27:37
+  117  LoadConst r89, "none"                ; 27:51
+  118  MakeRecord r23, Visitor, r87         ; 27:17
+  119  Copy r90, r21                        ; 25:21
+  120  Copy r91, r22                        ; 26:9
+  121  Copy r92, r23                        ; 27:17
+  122  Call r90, @skate.session.save#default.renew ; 25:21
+  123  Move r24, r90
+  124  Move r93, r21
+  125  Move r94, r22                        ; 26:9
+  126  Move r95, r23                        ; 27:17
+  127  Move r96, r24                        ; 25:21
+  128  Call r93, @skate.session.Session.save
+  129  Move r25, r93
+  130  IsFailure r97, r25
+  131  JumpIfFalse r97, -> 135
+  132  LoadConst r98, "save"                ; 29:15
+  133  PanicWithCause r98, r25              ; 29:9
+  134  Jump -> 136                          ; 25:21
+  135  UnwrapOk r26, r25
+  136  Copy r86, r26                        ; 30:33
+  137  Call r86, index.carrying             ; 30:24
+  138  Move r27, r86
+  139  Copy r86, r11                        ; 34:22
+  140  Copy r87, r27                        ; 34:36
+  141  LoadConst r88, type Visitor          ; 34:22
+  142  Call r86, @skate.session.SessionStore.lock<Visitor>
+  143  Move r28, r86
+  144  IsFailure r89, r28
+  145  JumpIfFalse r89, -> 149
+  146  LoadConst r90, "lock"                ; 34:54
+  147  PanicWithCause r90, r28              ; 34:48
+  148  Jump -> 150                          ; 34:22
+  149  UnwrapOk r29, r28
+  150  GetField r30, r29, .data, #0         ; 35:23
+  151  IsNull r86, r30
+  152  JumpIfFalse r86, -> 155
+  153  LoadConst r87, "data"                ; 35:43
+  154  Panic r87                            ; 35:37
+  155  Move r33, r29                        ; 36:24
+  156  Move r34, r26                        ; 36:35
+  157  Copy r31, r30                        ; 36:54
+  158  LoadConst r32, "running"             ; 36:67
+  159  GetField r86, r31, .name, #0         ; 36:49
+  160  Move r87, r32
+  161  GetField r88, r31, .note, #2
+  162  MakeRecord r35, Visitor, r86
+  163  Copy r89, r33                        ; 36:24
+  164  Copy r90, r34                        ; 36:35
+  165  Copy r91, r35                        ; 36:49
+  166  Call r89, @skate.session.save#default.renew ; 36:24
+  167  Move r36, r89
+  168  Move r92, r33
+  169  Move r93, r34                        ; 36:35
+  170  Move r94, r35                        ; 36:49
+  171  Move r95, r36                        ; 36:24
+  172  Call r92, @skate.session.Session.save
+  173  Move r37, r92
+  174  IsFailure r96, r37
+  175  JumpIfFalse r96, -> 179
+  176  LoadConst r97, "save"                ; 36:90
+  177  PanicWithCause r97, r37              ; 36:84
+  178  Jump -> 180                          ; 36:24
+  179  UnwrapOk r38, r37
+  180  Copy r86, r11                        ; 39:22
+  181  Copy r87, r27                        ; 39:36
+  182  LoadConst r88, type Visitor          ; 39:22
+  183  Call r86, @skate.session.SessionStore.lock<Visitor>
+  184  Move r39, r86
+  185  IsFailure r89, r39
+  186  JumpIfFalse r89, -> 190
+  187  LoadConst r90, "lock"                ; 39:54
+  188  PanicWithCause r90, r39              ; 39:48
+  189  Jump -> 191                          ; 39:22
+  190  UnwrapOk r40, r39
+  191  GetField r41, r40, .data, #0         ; 40:21
+  192  IsNull r86, r41
+  193  JumpIfFalse r86, -> 196
+  194  LoadConst r87, "data"                ; 40:41
+  195  Panic r87                            ; 40:35
+  196  Move r44, r40                        ; 41:5
+  197  Call r87, @skate.test.createResponse ; 41:16
+  198  Move r45, r87
+  199  Move r42, r41                        ; 41:47
+  200  LoadConst r43, "from another request" ; 41:59
+  201  GetField r88, r42, .name, #0         ; 41:42
+  202  GetField r89, r42, .job, #1
+  203  Move r90, r43
+  204  MakeRecord r46, Visitor, r88
+  205  Copy r91, r44                        ; 41:5
+  206  Copy r92, r45                        ; 41:16
+  207  Copy r93, r46                        ; 41:42
+  208  Call r91, @skate.session.save#default.renew ; 41:5
+  209  Move r47, r91
+  210  Move r94, r44
+  211  Move r95, r45                        ; 41:16
+  212  Move r96, r46                        ; 41:42
+  213  Move r97, r47                        ; 41:5
+  214  Call r94, @skate.session.Session.save
+  215  Move r48, r94
+  216  IsFailure r98, r48
+  217  JumpIfFalse r98, -> 221
+  218  LoadConst r99, "save"                ; 42:15
+  219  PanicWithCause r99, r48              ; 42:9
+  220  Jump -> 222                          ; 41:5
+  221  UnwrapOk r86, r48
+  222  Copy r86, r11                        ; 46:23
+  223  Copy r87, r27                        ; 46:37
+  224  LoadConst r88, type Visitor          ; 46:23
+  225  Call r86, @skate.session.SessionStore.lock<Visitor>
+  226  Move r49, r86
+  227  IsFailure r89, r49
+  228  JumpIfFalse r89, -> 232
+  229  LoadConst r90, "lock"                ; 46:55
+  230  PanicWithCause r90, r49              ; 46:49
+  231  Jump -> 233                          ; 46:23
+  232  UnwrapOk r50, r49
+  233  GetField r51, r50, .data, #0         ; 47:20
+  234  IsNull r86, r51
+  235  JumpIfFalse r86, -> 238
+  236  LoadConst r87, "data"                ; 47:41
+  237  Panic r87                            ; 47:35
+  238  Move r54, r50                        ; 48:5
+  239  Move r55, r38                        ; 48:17
+  240  Copy r52, r51                        ; 48:39
+  241  LoadConst r53, "done"                ; 48:49
+  242  GetField r87, r52, .name, #0         ; 48:34
+  243  Move r88, r53
+  244  GetField r89, r52, .note, #2
+  245  MakeRecord r56, Visitor, r87
+  246  Copy r90, r54                        ; 48:5
+  247  Copy r91, r55                        ; 48:17
+  248  Copy r92, r56                        ; 48:34
+  249  Call r90, @skate.session.save#default.renew ; 48:5
+  250  Move r57, r90
+  251  Move r93, r54
+  252  Move r94, r55                        ; 48:17
+  253  Move r95, r56                        ; 48:34
+  254  Move r96, r57                        ; 48:5
+  255  Call r93, @skate.session.Session.save
+  256  Move r58, r93
+  257  IsFailure r97, r58
+  258  JumpIfFalse r97, -> 262
+  259  LoadConst r98, "save"                ; 48:69
+  260  PanicWithCause r98, r58              ; 48:63
+  261  Jump -> 263                          ; 48:5
+  262  UnwrapOk r86, r58
+  263  Copy r59, r11                        ; 49:24
+  264  Copy r60, r27                        ; 49:38
+  265  Copy r86, r59                        ; 49:24
+  266  Copy r87, r60                        ; 49:38
+  267  Call r86, @skate.session.read#default.waitForWriter ; 49:24
+  268  Move r61, r86
+  269  Move r88, r59
+  270  Move r89, r60                        ; 49:38
+  271  Move r90, r61                        ; 49:24
+  272  LoadConst r91, type Visitor
+  273  Call r88, @skate.session.SessionStore.read<Visitor>
+  274  Move r62, r88
+  275  IsFailure r92, r62
+  276  JumpIfFalse r92, -> 280
+  277  LoadConst r93, "read"                ; 49:56
+  278  PanicWithCause r93, r62              ; 49:50
+  279  Jump -> 281                          ; 49:24
+  280  UnwrapOk r63, r62
+  281  IsNull r94, r63                      ; 49:23
+  282  JumpIfFalse r94, -> 285
+  283  LoadConst r95, "session"             ; 49:74
+  284  Panic r95                            ; 49:68
+  285  Copy r86, r11                        ; 54:23
+  286  Copy r87, r27                        ; 54:37
+  287  LoadConst r88, type Visitor          ; 54:23
+  288  Call r86, @skate.session.SessionStore.lock<Visitor>
+  289  Move r64, r86
+  290  IsFailure r89, r64
+  291  JumpIfFalse r89, -> 295
+  292  LoadConst r90, "lock"                ; 54:55
+  293  PanicWithCause r90, r64              ; 54:49
+  294  Jump -> 296                          ; 54:23
+  295  UnwrapOk r65, r64
+  296  Copy r86, r65                        ; 55:27
+  297  Call r86, @skate.session.Session.held
+  298  Move r66, r86
+  299  Copy r87, r65                        ; 56:5
+  300  Call r87, @skate.session.Session.release
+  301  Move r86, r87
+  302  Copy r87, r65                        ; 57:5
+  303  Call r87, @skate.session.Session.release
+  304  Move r86, r87
+  305  Move r86, r65                        ; 58:29
+  306  Call r86, @skate.session.Session.held
+  307  Move r67, r86
+  308  Copy r86, r11                        ; 59:25
+  309  Copy r87, r27                        ; 59:39
+  310  LoadConst r88, type Visitor          ; 59:25
+  311  Call r86, @skate.session.SessionStore.lock<Visitor>
+  312  Move r68, r86
+  313  IsFailure r89, r68
+  314  JumpIfFalse r89, -> 318
+  315  LoadConst r90, "lock"                ; 59:57
+  316  PanicWithCause r90, r68              ; 59:51
+  317  Jump -> 319                          ; 59:25
+  318  UnwrapOk r69, r68
+  319  GetField r70, r69, .data, #0         ; 60:24
+  320  IsNull r86, r70
+  321  JumpIfFalse r86, -> 324
+  322  LoadConst r87, "data"                ; 60:47
+  323  Panic r87                            ; 60:41
+  324  Move r73, r69                        ; 61:5
+  325  Call r87, @skate.test.createResponse ; 61:19
+  326  Move r74, r87
+  327  Move r71, r70                        ; 61:50
+  328  LoadConst r72, "Grace"               ; 61:65
+  329  Move r88, r72                        ; 61:45
+  330  GetField r89, r71, .job, #1
+  331  GetField r90, r71, .note, #2
+  332  MakeRecord r75, Visitor, r88
+  333  Copy r91, r73                        ; 61:5
+  334  Copy r92, r74                        ; 61:19
+  335  Copy r93, r75                        ; 61:45
+  336  Call r91, @skate.session.save#default.renew ; 61:5
+  337  Move r76, r91
+  338  Move r94, r73
+  339  Move r95, r74                        ; 61:19
+  340  Move r96, r75                        ; 61:45
+  341  Move r97, r76                        ; 61:5
+  342  Call r94, @skate.session.Session.save
+  343  Move r77, r94
+  344  IsFailure r98, r77
+  345  JumpIfFalse r98, -> 349
+  346  LoadConst r99, "save"                ; 61:86
+  347  PanicWithCause r99, r77              ; 61:80
+  348  Jump -> 350                          ; 61:5
+  349  UnwrapOk r86, r77
+  350  ToText r90, r20, s64                 ; 64:17
+  351  LoadConst r91, " "                   ; 64:15
+  352  ConcatStr r89, r90, r91
+  353  ToText r92, r66, s64                 ; 64:27
+  354  ConcatStr r88, r89, r92              ; 64:15
+  355  LoadConst r93, " "
+  356  ConcatStr r87, r88, r93
+  357  ToText r94, r67, s64                 ; 64:40
+  358  ConcatStr r82, r87, r94              ; 64:15
+  359  LoadConst r97, "first saw "          ; 65:17
+  360  GetField r98, r30, .note, #2         ; 65:29
+  361  ConcatStr r96, r97, r98              ; 65:17
+  362  LoadConst r99, ", second saw "
+  363  ConcatStr r95, r96, r99
+  364  GetField r100, r51, .note, #2        ; 65:55
+  365  ConcatStr r83, r95, r100             ; 65:17
+  366  LoadConst r103, "job: "              ; 66:17
+  367  GetField r104, r63, .job, #1         ; 66:24
+  368  ConcatStr r102, r103, r104           ; 66:17
+  369  LoadConst r105, ", note: "
+  370  ConcatStr r101, r102, r105
+  371  GetField r106, r63, .note, #2        ; 66:44
+  372  ConcatStr r84, r101, r106            ; 66:17
+  373  Move r78, r11                        ; 67:21
+  374  Move r79, r27                        ; 67:35
+  375  Copy r108, r78                       ; 67:21
+  376  Copy r109, r79                       ; 67:35
+  377  Call r108, @skate.session.read#default.waitForWriter ; 67:21
+  378  Move r80, r108
+  379  Move r110, r78
+  380  Move r111, r79                       ; 67:35
+  381  Move r112, r80                       ; 67:21
+  382  LoadConst r113, type Visitor
+  383  Call r110, @skate.session.SessionStore.read<Visitor>
+  384  Move r81, r110
+  385  IsFailure r114, r81
+  386  JumpIfFalse r114, -> 390
+  387  LoadConst r115, "read"               ; 67:53
+  388  PanicWithCause r115, r81             ; 67:47
+  389  Jump -> 391                          ; 67:21
+  390  UnwrapOk r107, r81
+  391  IsNull r116, r107                    ; 67:20
+  392  JumpIfFalse r116, -> 395
+  393  LoadConst r117, "session"            ; 67:71
+  394  Panic r117                           ; 67:65
+  395  GetField r85, r107, .name, #0        ; 67:19
+  396  Move r118, r82                       ; 64:15
+  397  Move r119, r85                       ; 67:19
+  398  Move r120, r83                       ; 65:17
+  399  Move r121, r84                       ; 66:17
+  400  MakeRecord r86, { held: string, released: string, reread: string, stored: string }, r118 ; 63:12
+  401  Return r86

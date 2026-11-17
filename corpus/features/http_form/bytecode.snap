@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`message.decodeForm(Type)`, a urlencoded body read into a record type"
 ---
-global g13 urlencoded = index.urlencoded
+global g15 urlencoded = index.urlencoded
 
 fn index.posted (src/index.sk8) params=2 captures=0 frame=28
     ; r0=body r1=contentType r2=written r3=written r4=written r5=written r6=written
@@ -123,19 +123,19 @@ fn index.read (src/index.sk8) params=2 captures=0 frame=53
 fn index.main (src/index.sk8) params=0 captures=0 frame=25
     ; r0=written r1=written r2=written r3=written r4=written r5=written
     0  LoadConst r7, "name=Ada&message=Hello+there&votes=3&tags[]=a&tags[]=b" ; 52:24
-    1  LoadGlobal r8, g13 urlencoded        ; 52:82
+    1  LoadGlobal r8, g15 urlencoded        ; 52:82
     2  Call r7, index.read                  ; 52:19
     3  Move r0, r7
     4  LoadConst r9, "name=Ada&message=caf%C3%A9&votes=3&tags=solo" ; 54:23
-    5  LoadGlobal r10, g13 urlencoded       ; 54:71
+    5  LoadGlobal r10, g15 urlencoded       ; 54:71
     6  Call r9, index.read                  ; 54:18
     7  Move r1, r9
     8  LoadConst r11, "name=Ada&message=x&votes=lots&tags=a" ; 58:26
-    9  LoadGlobal r12, g13 urlencoded       ; 58:66
+    9  LoadGlobal r12, g15 urlencoded       ; 58:66
    10  Call r11, index.read                 ; 58:21
    11  Move r2, r11
    12  LoadConst r13, "name=Ada&votes=1&tags=a" ; 59:23
-   13  LoadGlobal r14, g13 urlencoded       ; 59:50
+   13  LoadGlobal r14, g15 urlencoded       ; 59:50
    14  Call r13, index.read                 ; 59:18
    15  Move r3, r13
    16  LoadConst r15, "name=Ada&message=x&votes=1&tags=a" ; 62:25
@@ -143,7 +143,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=25
    18  Call r15, index.read                 ; 62:20
    19  Move r4, r15
    20  LoadConst r17, "name=Ada&message=%zz&votes=1&tags=a" ; 65:20
-   21  LoadGlobal r18, g13 urlencoded       ; 65:59
+   21  LoadGlobal r18, g15 urlencoded       ; 65:59
    22  Call r17, index.read                 ; 65:15
    23  Move r5, r17
    24  Move r19, r1                         ; 54:18

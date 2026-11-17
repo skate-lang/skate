@@ -2,10 +2,10 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`@skate.crypto`: digests and HMACs with the algorithm named, constant-time comparison, password hashing, encryption bound to a context, and one-time codes for authenticator apps"
 ---
-global g13 current = index.current
-global g14 fewer = index.fewer
-global g15 key = index.key
-global g16 otherKey = index.otherKey
+global g15 current = index.current
+global g16 fewer = index.fewer
+global g17 key = index.key
+global g18 otherKey = index.otherKey
 
 fn index.jefe (src/index.sk8) params=1 captures=0 frame=9
     ; r0=algorithm
@@ -260,11 +260,11 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
    46  Call r52, @skate.array.string[].join ; 95:24
    47  Move r2, r52
    48  LoadConst r59, "Correct Horse"       ; 103:17
-   49  LoadGlobal r60, g13 current          ; 103:34
+   49  LoadGlobal r60, g15 current          ; 103:34
    50  Call r59, index.checked              ; 103:9
    51  Move r54, r59
    52  LoadConst r61, "correct horse"       ; 104:17
-   53  LoadGlobal r62, g13 current          ; 104:34
+   53  LoadGlobal r62, g15 current          ; 104:34
    54  Call r61, index.checked              ; 104:9
    55  Move r55, r61
    56  LoadConst r63, "Correct Horse"       ; 105:17
@@ -272,7 +272,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
    58  Call r63, index.checked              ; 105:9
    59  Move r56, r63
    60  LoadConst r65, "Correct Horse"       ; 106:17
-   61  LoadGlobal r66, g14 fewer            ; 106:34
+   61  LoadGlobal r66, g16 fewer            ; 106:34
    62  Call r65, index.checked              ; 106:9
    63  Move r57, r65
    64  LoadConst r67, "Correct Horse"       ; 107:17
@@ -287,14 +287,14 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
    73  LoadConst r53, " "                   ; 108:12
    74  Call r52, @skate.array.string[].join ; 102:26
    75  Move r3, r52
-   76  LoadGlobal r52, g15 key              ; 110:23
+   76  LoadGlobal r52, g17 key              ; 110:23
    77  LoadConst r55, "secret"              ; 110:41
    78  CallNative r55, native bytes_from_text, 1 ; 110:35
    79  Move r53, r55
    80  LoadConst r54, "users/1"             ; 110:52
    81  Call r52, @skate.crypto.EncryptionKey.encrypt ; 110:23
    82  Move r4, r52
-   83  LoadGlobal r52, g15 key              ; 111:22
+   83  LoadGlobal r52, g17 key              ; 111:22
    84  LoadConst r55, "secret"              ; 111:40
    85  CallNative r55, native bytes_from_text, 1 ; 111:34
    86  Move r53, r55
@@ -306,24 +306,24 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
    92  LoadConst r6, "the same"             ; 112:46
    93  Jump -> 95                           ; 112:26
    94  LoadConst r6, "different"            ; 112:59
-   95  LoadGlobal r58, g15 key              ; 115:16
+   95  LoadGlobal r58, g17 key              ; 115:16
    96  Copy r59, r4                         ; 115:21
    97  LoadConst r60, "users/2"             ; 115:29
    98  Call r58, index.opened               ; 115:9
    99  Move r54, r58
-  100  LoadGlobal r61, g16 otherKey         ; 116:16
+  100  LoadGlobal r61, g18 otherKey         ; 116:16
   101  Copy r62, r4                         ; 116:26
   102  LoadConst r63, "users/1"             ; 116:34
   103  Call r61, index.opened               ; 116:9
   104  Move r55, r61
-  105  LoadGlobal r64, g15 key              ; 117:16
+  105  LoadGlobal r64, g17 key              ; 117:16
   106  Copy r67, r4                         ; 117:29
   107  Call r67, index.changed              ; 117:21
   108  Move r65, r67
   109  LoadConst r66, "users/1"             ; 117:38
   110  Call r64, index.opened               ; 117:9
   111  Move r56, r64
-  112  LoadGlobal r68, g15 key              ; 118:16
+  112  LoadGlobal r68, g17 key              ; 118:16
   113  Copy r71, r4                         ; 118:21
   114  LoadInt r72, 0                       ; 118:34
   115  Copy r75, r4                         ; 118:37
@@ -485,7 +485,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   271  LoadConst r57, "$bcrypt$x$y$z"       ; 155:45
   272  Call r56, index.checked              ; 155:20
   273  Move r42, r56
-  274  LoadGlobal r62, g15 key              ; 156:29
+  274  LoadGlobal r62, g17 key              ; 156:29
   275  Copy r63, r4                         ; 156:34
   276  LoadConst r64, "users/1"             ; 156:42
   277  Call r62, index.opened               ; 156:22

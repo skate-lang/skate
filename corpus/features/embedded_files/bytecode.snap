@@ -2,8 +2,8 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`embedFile` makes a file part of the program when it's compiled: its path as written, its bytes untouched, and their SHA-256"
 ---
-global g13 one = index.one
-global g14 two = index.two
+global g15 one = index.one
+global g16 two = index.two
 embedded #0 "assets/one.txt": 6 bytes, sha256 b640e840b19d378660b32fb51ae18d67dccb4a8596a29e7bd72c1b2ae5928f41
 embedded #1 "assets/two.txt": 6 bytes, sha256 3baf320cb9f62723f07edb981e6f77803fd3427ac480775f2baa925055fed116
 embedded #2 "assets/raw.bin": 3 bytes, sha256 c933d2fe5a3675b959c287c271739ac2db888cc8c0d68c1c5b58ac5b80f5d735
@@ -18,17 +18,17 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=35
     4  Move r12, r13
     5  Call r12, @skate.bytes.bytes.length
     6  Move r3, r12
-    7  LoadGlobal r15, g13 one              ; 30:18
+    7  LoadGlobal r15, g15 one              ; 30:18
     8  Call r15, @skate.embed.EmbeddedFile.hash
     9  Move r14, r15
    10  Call r14, @skate.bytes.bytes.toHex
    11  Move r4, r14
-   12  LoadGlobal r17, g13 one              ; 31:17
+   12  LoadGlobal r17, g15 one              ; 31:17
    13  Call r17, @skate.embed.EmbeddedFile.contents
    14  Move r16, r17
    15  Call r16, @skate.bytes.bytes.toHex
    16  Move r5, r16
-   17  LoadGlobal r18, g13 one              ; 32:18
+   17  LoadGlobal r18, g15 one              ; 32:18
    18  Call r18, @skate.embed.EmbeddedFile.path
    19  Move r6, r18
    20  Copy r20, r0                         ; 33:18
@@ -44,7 +44,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=35
    30  Copy r24, r1                         ; 35:15
    31  Call r24, @skate.embed.EmbeddedFile.hash
    32  Move r23, r24
-   33  LoadGlobal r26, g13 one              ; 35:29
+   33  LoadGlobal r26, g15 one              ; 35:29
    34  Call r26, @skate.embed.EmbeddedFile.hash
    35  Move r25, r26
    36  Eq r9, r23, r25                      ; 35:15
@@ -52,16 +52,16 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=35
    38  Move r28, r1                         ; 35:41
    39  Call r28, @skate.embed.EmbeddedFile.path
    40  Move r27, r28
-   41  LoadGlobal r30, g13 one              ; 35:55
+   41  LoadGlobal r30, g15 one              ; 35:55
    42  Call r30, @skate.embed.EmbeddedFile.path
    43  Move r29, r30
    44  Eq r9, r27, r29                      ; 35:41
-   45  LoadGlobal r32, g14 two              ; 36:18
+   45  LoadGlobal r32, g16 two              ; 36:18
    46  Call r32, @skate.embed.EmbeddedFile.hash
    47  Move r31, r32
    48  Call r31, @skate.bytes.bytes.toHex
    49  Move r10, r31
-   50  LoadGlobal r34, g14 two              ; 37:17
+   50  LoadGlobal r34, g16 two              ; 37:17
    51  Call r34, @skate.embed.EmbeddedFile.contents
    52  Move r33, r34
    53  Call r33, @skate.bytes.bytes.toHex

@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a stateless signed token (a JWT, HS256) built in plain Skate from the standard library's primitives (`hmac`, `equalInConstantTime`, base64url, `Json`): it reads jwt.io's example token, writes the same one, and refuses another key, a changed payload and another algorithm"
 ---
-global g13 example = index.example
+global g15 example = index.example
 
 fn index.encoded (src/index.sk8) params=1 captures=0 frame=4
     ; r0=data
@@ -316,7 +316,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=51
     9  Move r17, r18
    10  LoadConst r20, "."                   ; 59:22
    11  ConcatStr r16, r17, r20
-   12  LoadGlobal r1, g13 example           ; 59:73
+   12  LoadGlobal r1, g15 example           ; 59:73
    13  LoadConst r2, "."                    ; 59:87
    14  Copy r23, r1                         ; 59:73
    15  Copy r24, r2                         ; 59:87
@@ -351,7 +351,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=51
    44  Move r18, r19
    45  ConcatStr r6, r16, r18               ; 60:28
    46  Copy r18, r0                         ; 62:30
-   47  LoadGlobal r19, g13 example          ; 62:35
+   47  LoadGlobal r19, g15 example          ; 62:35
    48  Call r18, index.verify               ; 62:23
    49  Move r17, r18
    50  Call r17, index.outcome              ; 62:15
@@ -363,7 +363,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=51
    56  MakeRecord r23, Claims, r24          ; 63:36
    57  Call r22, index.sign                 ; 63:19
    58  Move r21, r22
-   59  LoadGlobal r27, g13 example          ; 64:13
+   59  LoadGlobal r27, g15 example          ; 64:13
    60  Eq r20, r21, r27                     ; 63:19
    61  JumpIfFalse r20, -> 64               ; 63:18
    62  LoadConst r12, "same"                ; 65:15
@@ -374,13 +374,13 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=51
    67  Move r31, r32
    68  Call r31, @skate.secret.Secret.of    ; 67:34
    69  Move r29, r31
-   70  LoadGlobal r30, g13 example          ; 67:78
+   70  LoadGlobal r30, g15 example          ; 67:78
    71  Call r29, index.verify               ; 67:27
    72  Move r28, r29
    73  Call r28, index.outcome              ; 67:19
    74  Move r13, r28
    75  Copy r34, r0                         ; 68:33
-   76  LoadGlobal r7, g13 example           ; 68:38
+   76  LoadGlobal r7, g15 example           ; 68:38
    77  LoadConst r8, "eyJzdWIi"             ; 68:54
    78  LoadConst r9, "eyJzdWJp"             ; 68:66
    79  Copy r36, r7                         ; 68:38

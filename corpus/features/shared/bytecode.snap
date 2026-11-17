@@ -2,10 +2,10 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a `Shared` value starts as `initial`; a `set` in one run is what the next run's `get` gives; a run that changes the copy it got changes nobody else's; and two `Shared` values are separate"
 ---
-global g13 flags = index.flags
-global g14 other = index.other
-global g15 seen = index.seen
-global g16 timers = index.timers
+global g15 flags = index.flags
+global g16 other = index.other
+global g17 seen = index.seen
+global g18 timers = index.timers
 
 fn index.describe (src/index.sk8) params=1 captures=0 frame=13
     ; r0=value
@@ -29,9 +29,9 @@ fn index.describe (src/index.sk8) params=1 captures=0 frame=13
 
 fn index.turnOn (src/index.sk8) params=1 captures=0 frame=8
     ; r0=context
-    0  LoadGlobal r2, g13 flags             ; 32:5
+    0  LoadGlobal r2, g15 flags             ; 32:5
     1  LoadBool r4, true                    ; 32:29
-    2  LoadGlobal r7, g13 flags             ; 32:44
+    2  LoadGlobal r7, g15 flags             ; 32:44
     3  Call r7, @skate.process.Shared.get
     4  Move r6, r7
     5  GetField r5, r6, .regions, #1
@@ -44,8 +44,8 @@ fn index.turnOn (src/index.sk8) params=1 captures=0 frame=8
 
 fn index.look (src/index.sk8) params=1 captures=0 frame=6
     ; r0=context
-    0  LoadGlobal r2, g15 seen              ; 38:5
-    1  LoadGlobal r5, g13 flags             ; 38:23
+    0  LoadGlobal r2, g17 seen              ; 38:5
+    1  LoadGlobal r5, g15 flags             ; 38:23
     2  Call r5, @skate.process.Shared.get
     3  Move r4, r5
     4  Call r4, index.describe              ; 38:14
@@ -58,7 +58,7 @@ fn index.look (src/index.sk8) params=1 captures=0 frame=6
 
 fn index.inAnotherRun (src/index.sk8) params=2 captures=0 frame=10
     ; r0=key r1=run
-    0  LoadGlobal r3, g16 timers            ; 44:5
+    0  LoadGlobal r3, g18 timers            ; 44:5
     1  Move r4, r0                          ; 44:16
     2  Call r8, @skate.timestamp.Timestamp.now ; 44:21
     3  Move r5, r8
@@ -76,7 +76,7 @@ fn index.inAnotherRun (src/index.sk8) params=2 captures=0 frame=10
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=14
     ; r0=initial r1=mine r2=written r3=written r4=written r5=written
-    0  LoadGlobal r7, g13 flags             ; 49:33
+    0  LoadGlobal r7, g15 flags             ; 49:33
     1  Call r7, @skate.process.Shared.get
     2  Move r6, r7
     3  Call r6, index.describe              ; 49:24
@@ -85,7 +85,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=14
     6  MakeClosure r8, index.turnOn         ; 50:29
     7  Call r7, index.inAnotherRun          ; 50:5
     8  Move r6, r7
-    9  LoadGlobal r6, g13 flags             ; 52:20
+    9  LoadGlobal r6, g15 flags             ; 52:20
    10  Call r6, @skate.process.Shared.get
    11  Move r1, r6
    12  GetField r7, r1, .regions, #1        ; 53:5
@@ -98,13 +98,13 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=14
    19  Call r7, index.inAnotherRun          ; 54:5
    20  Move r6, r7
    21  Move r2, r0                          ; 55:14
-   22  LoadGlobal r7, g15 seen              ; 55:31
+   22  LoadGlobal r7, g17 seen              ; 55:31
    23  Call r7, @skate.process.Shared.get
    24  Move r3, r7
    25  Move r8, r1                          ; 55:58
    26  Call r8, index.describe              ; 55:49
    27  Move r4, r8
-   28  LoadGlobal r9, g14 other             ; 55:72
+   28  LoadGlobal r9, g16 other             ; 55:72
    29  Call r9, @skate.process.Shared.get
    30  Move r5, r9
    31  Move r10, r2                         ; 55:14

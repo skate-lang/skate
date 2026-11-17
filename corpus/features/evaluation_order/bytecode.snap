@@ -1,15 +1,15 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "expressions are evaluated left to right, in the order written: a record's fields, a constructor's, a spread's overrides, nested records, positional and named arguments, then the defaults left out, array items, a map's entries, template holes, an operator's operands, a method's receiver before its arguments, and a function value before its arguments, a value before its index, and an assignment's index before its value"
+description: "expressions are evaluated left to right, in the order written: a record's fields, a constructor's, a spread's overrides, nested records, positional and named arguments, then the defaults left out, array items, a map's entries, template holes, an operator's operands, a method's receiver before its arguments, a function value before its arguments, a value before its index, and an assignment's index before its value"
 ---
-global g13 log = index.log
+global g15 log = index.log
 
 fn index.mark (src/index.sk8) params=1 captures=0 frame=9
     ; r0=name r1=before
-    0  LoadGlobal r2, g13 log               ; 12:23
+    0  LoadGlobal r2, g15 log               ; 12:23
     1  Call r2, @skate.process.Shared.get
     2  Move r1, r2
-    3  LoadGlobal r3, g13 log               ; 13:5
+    3  LoadGlobal r3, g15 log               ; 13:5
     4  LoadConst r6, ""                     ; 13:24
     5  Eq r5, r1, r6                        ; 13:14
     6  JumpIfFalse r5, -> 9                 ; 13:13
@@ -25,10 +25,10 @@ fn index.mark (src/index.sk8) params=1 captures=0 frame=9
 
 fn index.taken (src/index.sk8) params=0 captures=0 frame=4
     ; r0=ran
-    0  LoadGlobal r1, g13 log               ; 19:20
+    0  LoadGlobal r1, g15 log               ; 19:20
     1  Call r1, @skate.process.Shared.get
     2  Move r0, r1
-    3  LoadGlobal r2, g13 log               ; 20:5
+    3  LoadGlobal r2, g15 log               ; 20:5
     4  LoadConst r3, ""                     ; 20:13
     5  Call r2, @skate.process.Shared.set   ; 20:5
     6  Move r1, r2

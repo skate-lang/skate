@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`decodeJson` and `decodeForm` refuse a body sent with a `content-encoding` (415, saying it's compressed), never decompressing it unseen; `identity` is no compression; the app decompresses by name, with its own limit, and then reads it"
 ---
-global g13 json = index.json
+global g15 json = index.json
 
 fn index.posted (src/index.sk8) params=2 captures=0 frame=24
     ; r0=body r1=headers r2=written r3=written r4=written r5=written r6=written
@@ -32,7 +32,7 @@ fn index.posted (src/index.sk8) params=2 captures=0 frame=24
 
 fn index.gzipped (src/index.sk8) params=1 captures=0 frame=12
     ; r0=headers r1=arg0 r2=arg1 r3=arg2
-    0  LoadGlobal r1, g13 json              ; 29:67
+    0  LoadGlobal r1, g15 json              ; 29:67
     1  LoadConst r2, "gzip"                 ; 29:73
     2  Copy r7, r1                          ; 29:67
     3  Copy r8, r2                          ; 29:73
@@ -171,7 +171,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   102  PanicWithCause r60, r19              ; 62:81
   103  Jump -> 105                          ; 62:25
   104  UnwrapOk r20, r19
-  105  LoadGlobal r47, g13 json             ; 64:9
+  105  LoadGlobal r47, g15 json             ; 64:9
   106  LoadConst r51, "identity"            ; 65:75
   107  LoadConst r52, "application/json"    ; 65:35
   108  MakeRecord r50, { content-encoding: string, content-type: string }, r51 ; 65:17

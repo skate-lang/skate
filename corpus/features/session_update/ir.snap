@@ -45,8 +45,8 @@ fn index.main(): { idle: string, updated: string } {
         let result%0: Result<Database, ConfigurationError> = call @skate.sql.Database.configure("sqlite::memory:")
         if(is_failure(result%0), panic("settings", cause: result%0), unwrap_ok(result%0))
     }
-    let sessions%10: SessionStore<Visitor> = {
-        let result%9: Result<SessionStore<Visitor>, Error> = {
+    let sessions%11: SessionStore<Visitor> = {
+        let result%10: Result<SessionStore<Visitor>, Error> = {
             let arg0%2: Visitor = type Visitor
             let arg1%3: SessionBackend | Database | Redis | null = coerce(db%1 to SessionBackend | Database | Redis | null)
             let arg2%4: Duration = call @skate.session.SessionStore.create#default.lifetime(arg0%2, arg1%3)
@@ -54,91 +54,93 @@ fn index.main(): { idle: string, updated: string } {
             let arg4%6: string = call @skate.session.SessionStore.create#default.cookie(arg0%2, arg1%3, arg2%4, arg3%5)
             let arg5%7: boolean | null = call @skate.session.SessionStore.create#default.secure(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6)
             let arg6%8: Duration = call @skate.session.SessionStore.create#default.lockWait(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7)
-            call @skate.session.SessionStore.create(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7, arg6%8)
+            let arg7%9: Channel | null = call @skate.session.SessionStore.create#default.endedChannel(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7, arg6%8)
+            call @skate.session.SessionStore.create(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7, arg6%8, arg7%9)
         }
-        if(is_failure(result%9), panic("create", cause: result%9), unwrap_ok(result%9))
+        if(is_failure(result%10), panic("create", cause: result%10), unwrap_ok(result%10))
     }
-    let made%18: Response = {
-        let result%17: Result<Response, Error> = call @skate.session.SessionStore.update(sessions%10, {
-            let arg0%11: Method = coerce("GET" to Method)
-            let arg1%12: string = "/"
-            let arg2%13: Query = call @skate.http.Request.create#default.query(arg0%11, arg1%12)
-            let arg3%14: Headers = call @skate.http.Request.create#default.headers(arg0%11, arg1%12, arg2%13)
-            let arg4%15: bytes = call @skate.http.Request.create#default.body(arg0%11, arg1%12, arg2%13, arg3%14)
-            let arg5%16: {} = call @skate.http.Request.create#default.params(arg0%11, arg1%12, arg2%13, arg3%14, arg4%15)
-            call @skate.http.Request.create(arg0%11, arg1%12, arg2%13, arg3%14, arg4%15, arg5%16, type {})
+    let made%19: Response = {
+        let result%18: Result<Response, Error> = call @skate.session.SessionStore.update(sessions%11, {
+            let arg0%12: Method = coerce("GET" to Method)
+            let arg1%13: string = "/"
+            let arg2%14: Query = call @skate.http.Request.create#default.query(arg0%12, arg1%13)
+            let arg3%15: Headers = call @skate.http.Request.create#default.headers(arg0%12, arg1%13, arg2%14)
+            let arg4%16: bytes = call @skate.http.Request.create#default.body(arg0%12, arg1%13, arg2%14, arg3%15)
+            let arg5%17: {} = call @skate.http.Request.create#default.params(arg0%12, arg1%13, arg2%14, arg3%15, arg4%16)
+            call @skate.http.Request.create(arg0%12, arg1%13, arg2%14, arg3%15, arg4%16, arg5%17, type {})
         }, call @skate.test.createResponse(), closure index.main#1 [], type Visitor)
-        if(is_failure(result%17), panic("update", cause: result%17), unwrap_ok(result%17))
+        if(is_failure(result%18), panic("update", cause: result%18), unwrap_ok(result%18))
     }
     {
-        let result%19: Result<Response, Error> = call @skate.session.SessionStore.update(sessions%10, call index.carrying(made%18), call @skate.test.createResponse(), closure index.main#2 [], type Visitor)
-        if(is_failure(result%19), panic("update", cause: result%19), unwrap_ok(result%19))
+        let result%20: Result<Response, Error> = call @skate.session.SessionStore.update(sessions%11, call index.carrying(made%19), call @skate.test.createResponse(), closure index.main#2 [], type Visitor)
+        if(is_failure(result%20), panic("update", cause: result%20), unwrap_ok(result%20))
     }
-    let after%24: string = call index.nameOf({
-        let result%23: Result<Visitor | null, Error> = {
-            let arg0%20: SessionStore<Visitor> = sessions%10
-            let arg1%21: Request = call index.carrying(made%18)
-            let arg2%22: boolean = call @skate.session.read#default.waitForWriter(arg0%20, arg1%21)
-            call @skate.session.SessionStore.read(arg0%20, arg1%21, arg2%22, type Visitor)
+    let after%25: string = call index.nameOf({
+        let result%24: Result<Visitor | null, Error> = {
+            let arg0%21: SessionStore<Visitor> = sessions%11
+            let arg1%22: Request = call index.carrying(made%19)
+            let arg2%23: boolean = call @skate.session.read#default.waitForWriter(arg0%21, arg1%22)
+            call @skate.session.SessionStore.read(arg0%21, arg1%22, arg2%23, type Visitor)
         }
-        if(is_failure(result%23), panic("read", cause: result%23), unwrap_ok(result%23))
+        if(is_failure(result%24), panic("read", cause: result%24), unwrap_ok(result%24))
     })
-    let brief%33: SessionStore<Visitor> = {
-        let result%32: Result<SessionStore<Visitor>, Error> = {
-            let arg0%25: Visitor = type Visitor
-            let arg1%26: SessionBackend | Database | Redis | null = coerce(db%1 to SessionBackend | Database | Redis | null)
-            let arg3%27: Duration | null = coerce(call @skate.timestamp.Duration.fromMilliseconds(600: integer) to Duration | null)
-            let arg2%28: Duration = call @skate.session.SessionStore.create#default.lifetime(arg0%25, arg1%26)
-            let arg4%29: string = call @skate.session.SessionStore.create#default.cookie(arg0%25, arg1%26, arg2%28, arg3%27)
-            let arg5%30: boolean | null = call @skate.session.SessionStore.create#default.secure(arg0%25, arg1%26, arg2%28, arg3%27, arg4%29)
-            let arg6%31: Duration = call @skate.session.SessionStore.create#default.lockWait(arg0%25, arg1%26, arg2%28, arg3%27, arg4%29, arg5%30)
-            call @skate.session.SessionStore.create(arg0%25, arg1%26, arg2%28, arg3%27, arg4%29, arg5%30, arg6%31)
+    let brief%35: SessionStore<Visitor> = {
+        let result%34: Result<SessionStore<Visitor>, Error> = {
+            let arg0%26: Visitor = type Visitor
+            let arg1%27: SessionBackend | Database | Redis | null = coerce(db%1 to SessionBackend | Database | Redis | null)
+            let arg3%28: Duration | null = coerce(call @skate.timestamp.Duration.fromMilliseconds(600: integer) to Duration | null)
+            let arg2%29: Duration = call @skate.session.SessionStore.create#default.lifetime(arg0%26, arg1%27)
+            let arg4%30: string = call @skate.session.SessionStore.create#default.cookie(arg0%26, arg1%27, arg2%29, arg3%28)
+            let arg5%31: boolean | null = call @skate.session.SessionStore.create#default.secure(arg0%26, arg1%27, arg2%29, arg3%28, arg4%30)
+            let arg6%32: Duration = call @skate.session.SessionStore.create#default.lockWait(arg0%26, arg1%27, arg2%29, arg3%28, arg4%30, arg5%31)
+            let arg7%33: Channel | null = call @skate.session.SessionStore.create#default.endedChannel(arg0%26, arg1%27, arg2%29, arg3%28, arg4%30, arg5%31, arg6%32)
+            call @skate.session.SessionStore.create(arg0%26, arg1%27, arg2%29, arg3%28, arg4%30, arg5%31, arg6%32, arg7%33)
         }
-        if(is_failure(result%32), panic("create", cause: result%32), unwrap_ok(result%32))
+        if(is_failure(result%34), panic("create", cause: result%34), unwrap_ok(result%34))
     }
-    let kept%41: Response = {
-        let result%40: Result<Response, Error> = call @skate.session.SessionStore.update(brief%33, {
-            let arg0%34: Method = coerce("GET" to Method)
-            let arg1%35: string = "/"
-            let arg2%36: Query = call @skate.http.Request.create#default.query(arg0%34, arg1%35)
-            let arg3%37: Headers = call @skate.http.Request.create#default.headers(arg0%34, arg1%35, arg2%36)
-            let arg4%38: bytes = call @skate.http.Request.create#default.body(arg0%34, arg1%35, arg2%36, arg3%37)
-            let arg5%39: {} = call @skate.http.Request.create#default.params(arg0%34, arg1%35, arg2%36, arg3%37, arg4%38)
-            call @skate.http.Request.create(arg0%34, arg1%35, arg2%36, arg3%37, arg4%38, arg5%39, type {})
+    let kept%43: Response = {
+        let result%42: Result<Response, Error> = call @skate.session.SessionStore.update(brief%35, {
+            let arg0%36: Method = coerce("GET" to Method)
+            let arg1%37: string = "/"
+            let arg2%38: Query = call @skate.http.Request.create#default.query(arg0%36, arg1%37)
+            let arg3%39: Headers = call @skate.http.Request.create#default.headers(arg0%36, arg1%37, arg2%38)
+            let arg4%40: bytes = call @skate.http.Request.create#default.body(arg0%36, arg1%37, arg2%38, arg3%39)
+            let arg5%41: {} = call @skate.http.Request.create#default.params(arg0%36, arg1%37, arg2%38, arg3%39, arg4%40)
+            call @skate.http.Request.create(arg0%36, arg1%37, arg2%38, arg3%39, arg4%40, arg5%41, type {})
         }, call @skate.test.createResponse(), closure index.main#3 [], type Visitor)
-        if(is_failure(result%40), panic("update", cause: result%40), unwrap_ok(result%40))
+        if(is_failure(result%42), panic("update", cause: result%42), unwrap_ok(result%42))
     }
     call index.wait(call @skate.timestamp.Duration.fromMilliseconds(400: integer))
-    let first%46: string = call index.nameOf({
-        let result%45: Result<Visitor | null, Error> = {
-            let arg0%42: SessionStore<Visitor> = brief%33
-            let arg1%43: Request = call index.carrying(kept%41)
-            let arg2%44: boolean = call @skate.session.read#default.waitForWriter(arg0%42, arg1%43)
-            call @skate.session.SessionStore.read(arg0%42, arg1%43, arg2%44, type Visitor)
+    let first%48: string = call index.nameOf({
+        let result%47: Result<Visitor | null, Error> = {
+            let arg0%44: SessionStore<Visitor> = brief%35
+            let arg1%45: Request = call index.carrying(kept%43)
+            let arg2%46: boolean = call @skate.session.read#default.waitForWriter(arg0%44, arg1%45)
+            call @skate.session.SessionStore.read(arg0%44, arg1%45, arg2%46, type Visitor)
         }
-        if(is_failure(result%45), panic("read", cause: result%45), unwrap_ok(result%45))
+        if(is_failure(result%47), panic("read", cause: result%47), unwrap_ok(result%47))
     })
     call index.wait(call @skate.timestamp.Duration.fromMilliseconds(400: integer))
-    let second%51: string = call index.nameOf({
-        let result%50: Result<Visitor | null, Error> = {
-            let arg0%47: SessionStore<Visitor> = brief%33
-            let arg1%48: Request = call index.carrying(kept%41)
-            let arg2%49: boolean = call @skate.session.read#default.waitForWriter(arg0%47, arg1%48)
-            call @skate.session.SessionStore.read(arg0%47, arg1%48, arg2%49, type Visitor)
+    let second%53: string = call index.nameOf({
+        let result%52: Result<Visitor | null, Error> = {
+            let arg0%49: SessionStore<Visitor> = brief%35
+            let arg1%50: Request = call index.carrying(kept%43)
+            let arg2%51: boolean = call @skate.session.read#default.waitForWriter(arg0%49, arg1%50)
+            call @skate.session.SessionStore.read(arg0%49, arg1%50, arg2%51, type Visitor)
         }
-        if(is_failure(result%50), panic("read", cause: result%50), unwrap_ok(result%50))
+        if(is_failure(result%52), panic("read", cause: result%52), unwrap_ok(result%52))
     })
     call index.wait(call @skate.timestamp.Duration.fromMilliseconds(700: integer))
-    let third%56: string = call index.nameOf({
-        let result%55: Result<Visitor | null, Error> = {
-            let arg0%52: SessionStore<Visitor> = brief%33
-            let arg1%53: Request = call index.carrying(kept%41)
-            let arg2%54: boolean = call @skate.session.read#default.waitForWriter(arg0%52, arg1%53)
-            call @skate.session.SessionStore.read(arg0%52, arg1%53, arg2%54, type Visitor)
+    let third%58: string = call index.nameOf({
+        let result%57: Result<Visitor | null, Error> = {
+            let arg0%54: SessionStore<Visitor> = brief%35
+            let arg1%55: Request = call index.carrying(kept%43)
+            let arg2%56: boolean = call @skate.session.read#default.waitForWriter(arg0%54, arg1%55)
+            call @skate.session.SessionStore.read(arg0%54, arg1%55, arg2%56, type Visitor)
         }
-        if(is_failure(result%55), panic("read", cause: result%55), unwrap_ok(result%55))
+        if(is_failure(result%57), panic("read", cause: result%57), unwrap_ok(result%57))
     })
-    return record { add(add(add(add(add("used: ", first%46), " "), second%51), ", unused: "), third%56), after%24 }
+    return record { add(add(add(add(add("used: ", first%48), " "), second%53), ", unused: "), third%58), after%25 }
 }
 
 fn index.main#1(current%0: Visitor | null): Visitor {

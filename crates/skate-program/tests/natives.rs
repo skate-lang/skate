@@ -19,9 +19,11 @@ fn std_files_check_and_are_formatted() {
 }
 
 /// `@skate.session` is plain Skate over primitives any program can call
-/// (cookies, `Lock`, `Json`, the database), so a session scheme of a
-/// program's own needs nothing the standard library keeps to itself.
-/// A `native` in it would break that promise.
+/// (cookies, `Lock`, `Json`, the database, `ConnectionGroups`, `Timers`,
+/// a `Channel`), so a session scheme of a program's own needs nothing
+/// the standard library keeps to itself. A `native` in it would break
+/// that promise, and so would an import from `@skate.test`: a hook only
+/// a test can call is one a program's own scheme couldn't use.
 #[test]
 fn the_session_library_declares_no_natives() {
     let program = skate_semantics::Program::new();
@@ -41,6 +43,20 @@ fn the_session_library_declares_no_natives() {
         })
         .count();
     assert_eq!(natives, 0, "`@skate.session` must stay plain Skate");
+    let imports: Vec<String> = parse
+        .syntax_node()
+        .descendants()
+        .filter(|node| node.kind() == skate_syntax::SyntaxKind::IMPORT_PATH)
+        .map(|node| node.text().to_string())
+        .collect();
+    assert!(
+        imports.iter().any(|path| path == "@skate.channel"),
+        "the import paths were read: {imports:?}"
+    );
+    assert!(
+        !imports.iter().any(|path| path == "@skate.test"),
+        "`@skate.session` must not import `@skate.test`: {imports:?}"
+    );
 }
 
 #[test]

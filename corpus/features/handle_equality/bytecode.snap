@@ -2,10 +2,10 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`==` on service handles: a handle equals itself wherever it's held, a second `configure` with the same settings is another handle, and handles of two kinds are never equal, in a union, as a `Map`'s keys or a `Set`'s items, or in a constant"
 ---
-global g13 database = index.database
-global g14 cache = index.cache
-global g15 client = index.client
-global g16 services = index.services
+global g15 database = index.database
+global g16 cache = index.cache
+global g17 client = index.client
+global g18 services = index.services
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=61
     ; r0=result r1=again r2=byService r3=entry r4=entry r5=entry
@@ -21,43 +21,43 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=61
     9  MakeRecord r6, {}, r7                ; 39:47
    10  CallNative r6, native map_from_record, 1
    11  Move r2, r6
-   12  LoadGlobal r8, g13 database          ; 40:19
+   12  LoadGlobal r8, g15 database          ; 40:19
    13  LoadConst r9, "database"             ; 40:29
    14  Move r7, r2                          ; 40:5
    15  Call r7, @skate.map.Map.set
    16  Move r2, r8
    17  Move r6, r7
-   18  LoadGlobal r8, g14 cache             ; 41:19
+   18  LoadGlobal r8, g16 cache             ; 41:19
    19  LoadConst r9, "cache"                ; 41:26
    20  Move r7, r2                          ; 41:5
    21  Call r7, @skate.map.Map.set
    22  Move r2, r8
    23  Move r6, r7
-   24  LoadGlobal r8, g15 client            ; 42:19
+   24  LoadGlobal r8, g17 client            ; 42:19
    25  LoadConst r9, "client"               ; 42:27
    26  Move r7, r2                          ; 42:5
    27  Call r7, @skate.map.Map.set
    28  Move r2, r8
    29  Move r6, r7
-   30  LoadGlobal r17, g13 database         ; 44:18
-   31  LoadGlobal r18, g14 cache            ; 44:30
+   30  LoadGlobal r17, g15 database         ; 44:18
+   31  LoadGlobal r18, g16 cache            ; 44:30
    32  Eq r16, r17, r18                     ; 44:18
    33  ToText r15, r16, s64
    34  LoadConst r19, "/"                   ; 44:16
    35  ConcatStr r14, r15, r19
-   36  LoadGlobal r22, g13 database         ; 44:38
-   37  LoadGlobal r23, g15 client           ; 44:50
+   36  LoadGlobal r22, g15 database         ; 44:38
+   37  LoadGlobal r23, g17 client           ; 44:50
    38  Eq r21, r22, r23                     ; 44:38
    39  ToText r20, r21, s64
    40  ConcatStr r13, r14, r20              ; 44:16
    41  LoadConst r24, "/"
    42  ConcatStr r12, r13, r24
-   43  LoadGlobal r27, g14 cache            ; 44:59
-   44  LoadGlobal r28, g15 client           ; 44:68
+   43  LoadGlobal r27, g16 cache            ; 44:59
+   44  LoadGlobal r28, g17 client           ; 44:68
    45  Eq r26, r27, r28                     ; 44:59
    46  ToText r25, r26, s64
    47  ConcatStr r7, r12, r25               ; 44:16
-   48  LoadGlobal r33, g13 database         ; 46:28
+   48  LoadGlobal r33, g15 database         ; 46:28
    49  IndexGet r3, r2, r33                 ; 46:18
    50  IsFailure r34, r3
    51  JumpIfFalse r34, -> 54
@@ -69,7 +69,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=61
    57  LoadConst r32, "none"                ; 46:41
    58  LoadConst r36, "/"                   ; 46:16
    59  ConcatStr r31, r32, r36
-   60  LoadGlobal r38, g14 cache            ; 46:60
+   60  LoadGlobal r38, g16 cache            ; 46:60
    61  IndexGet r4, r2, r38                 ; 46:50
    62  IsFailure r39, r4
    63  JumpIfFalse r39, -> 66
@@ -82,7 +82,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=61
    70  ConcatStr r30, r31, r37              ; 46:16
    71  LoadConst r41, "/"
    72  ConcatStr r29, r30, r41
-   73  LoadGlobal r43, g15 client           ; 46:89
+   73  LoadGlobal r43, g17 client           ; 46:89
    74  IndexGet r5, r2, r43                 ; 46:79
    75  IsFailure r44, r5
    76  JumpIfFalse r44, -> 79
@@ -93,24 +93,24 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=61
    81  JumpIfFalse r45, -> 83
    82  LoadConst r42, "none"                ; 46:100
    83  ConcatStr r8, r29, r42               ; 46:16
-   84  LoadGlobal r48, g13 database         ; 48:20
-   85  LoadGlobal r49, g14 cache            ; 48:30
-   86  LoadGlobal r50, g15 client           ; 48:37
+   84  LoadGlobal r48, g15 database         ; 48:20
+   85  LoadGlobal r49, g16 cache            ; 48:30
+   86  LoadGlobal r50, g17 client           ; 48:37
    87  MakeArray r46, r48, 3                ; 48:19
-   88  LoadGlobal r47, g15 client           ; 48:53
+   88  LoadGlobal r47, g17 client           ; 48:53
    89  Call r46, @skate.array.$Item[].indexOf ; 48:19
    90  Move r9, r46
-   91  LoadGlobal r54, g13 database         ; 49:17
-   92  LoadGlobal r55, g13 database         ; 49:29
+   91  LoadGlobal r54, g15 database         ; 49:17
+   92  LoadGlobal r55, g15 database         ; 49:29
    93  Eq r53, r54, r55                     ; 49:17
    94  ToText r52, r53, s64
    95  LoadConst r56, "/"                   ; 49:15
    96  ConcatStr r51, r52, r56
-   97  LoadGlobal r59, g13 database         ; 49:40
+   97  LoadGlobal r59, g15 database         ; 49:40
    98  Eq r58, r59, r1
    99  ToText r57, r58, s64
   100  ConcatStr r10, r51, r57              ; 49:15
-  101  LoadGlobal r60, g16 services         ; 50:19
+  101  LoadGlobal r60, g18 services         ; 50:19
   102  Call r60, @skate.set.Set.length
   103  Move r11, r60
   104  MakeRecord r6, { kinds: string, named: string, position: integer | null, same: string, services: integer }, r7 ; 43:12
@@ -210,9 +210,9 @@ fn index.client (src/index.sk8) params=0 captures=0 frame=31
    40  Return r7
 
 fn index.services (src/index.sk8) params=0 captures=0 frame=5
-    0  LoadGlobal r2, g13 database          ; 29:26
-    1  LoadGlobal r3, g14 cache             ; 29:36
-    2  LoadGlobal r4, g15 client            ; 29:43
+    0  LoadGlobal r2, g15 database          ; 29:26
+    1  LoadGlobal r3, g16 cache             ; 29:36
+    2  LoadGlobal r4, g17 client            ; 29:43
     3  MakeArray r1, r2, 3                  ; 29:25
     4  CallNative r1, native set_from, 1    ; 29:21
     5  Move r0, r1

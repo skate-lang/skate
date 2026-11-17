@@ -28,8 +28,8 @@ fn index.main(): { held: string, released: string, reread: string, stored: strin
         let result%0: Result<Database, ConfigurationError> = call @skate.sql.Database.configure("sqlite::memory:")
         if(is_failure(result%0), panic("settings", cause: result%0), unwrap_ok(result%0))
     }
-    let sessions%10: SessionStore<Visitor> = {
-        let result%9: Result<SessionStore<Visitor>, Error> = {
+    let sessions%11: SessionStore<Visitor> = {
+        let result%10: Result<SessionStore<Visitor>, Error> = {
             let arg0%2: Visitor = type Visitor
             let arg1%3: SessionBackend | Database | Redis | null = coerce(db%1 to SessionBackend | Database | Redis | null)
             let arg2%4: Duration = call @skate.session.SessionStore.create#default.lifetime(arg0%2, arg1%3)
@@ -37,140 +37,141 @@ fn index.main(): { held: string, released: string, reread: string, stored: strin
             let arg4%6: string = call @skate.session.SessionStore.create#default.cookie(arg0%2, arg1%3, arg2%4, arg3%5)
             let arg5%7: boolean | null = call @skate.session.SessionStore.create#default.secure(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6)
             let arg6%8: Duration = call @skate.session.SessionStore.create#default.lockWait(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7)
-            call @skate.session.SessionStore.create(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7, arg6%8)
+            let arg7%9: Channel | null = call @skate.session.SessionStore.create#default.endedChannel(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7, arg6%8)
+            call @skate.session.SessionStore.create(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7, arg6%8, arg7%9)
         }
-        if(is_failure(result%9), panic("create", cause: result%9), unwrap_ok(result%9))
+        if(is_failure(result%10), panic("create", cause: result%10), unwrap_ok(result%10))
     }
-    let fresh%18: Session<Visitor> = {
-        let result%17: Result<Session<Visitor>, Error> = call @skate.session.SessionStore.lock(sessions%10, {
-            let arg0%11: Method = coerce("GET" to Method)
-            let arg1%12: string = "/"
-            let arg2%13: Query = call @skate.http.Request.create#default.query(arg0%11, arg1%12)
-            let arg3%14: Headers = call @skate.http.Request.create#default.headers(arg0%11, arg1%12, arg2%13)
-            let arg4%15: bytes = call @skate.http.Request.create#default.body(arg0%11, arg1%12, arg2%13, arg3%14)
-            let arg5%16: {} = call @skate.http.Request.create#default.params(arg0%11, arg1%12, arg2%13, arg3%14, arg4%15)
-            call @skate.http.Request.create(arg0%11, arg1%12, arg2%13, arg3%14, arg4%15, arg5%16, type {})
+    let fresh%19: Session<Visitor> = {
+        let result%18: Result<Session<Visitor>, Error> = call @skate.session.SessionStore.lock(sessions%11, {
+            let arg0%12: Method = coerce("GET" to Method)
+            let arg1%13: string = "/"
+            let arg2%14: Query = call @skate.http.Request.create#default.query(arg0%12, arg1%13)
+            let arg3%15: Headers = call @skate.http.Request.create#default.headers(arg0%12, arg1%13, arg2%14)
+            let arg4%16: bytes = call @skate.http.Request.create#default.body(arg0%12, arg1%13, arg2%14, arg3%15)
+            let arg5%17: {} = call @skate.http.Request.create#default.params(arg0%12, arg1%13, arg2%14, arg3%15, arg4%16)
+            call @skate.http.Request.create(arg0%12, arg1%13, arg2%14, arg3%15, arg4%16, arg5%17, type {})
         }, type Visitor)
-        if(is_failure(result%17), panic("lock", cause: result%17), unwrap_ok(result%17))
+        if(is_failure(result%18), panic("lock", cause: result%18), unwrap_ok(result%18))
     }
-    let heldNew%19: boolean = call @skate.session.Session.held(fresh%18)
-    let made%25: Response = {
-        let result%24: Result<Response, Error> = {
-            let arg0%20: Session<Visitor> = fresh%18
-            let arg1%21: Response = call @skate.test.createResponse()
-            let arg2%22: Visitor = Visitor { "Ada", "none", "none" }
-            let arg3%23: boolean = call @skate.session.save#default.renew(arg0%20, arg1%21, arg2%22)
-            call @skate.session.Session.save(arg0%20, arg1%21, arg2%22, arg3%23)
+    let heldNew%20: boolean = call @skate.session.Session.held(fresh%19)
+    let made%26: Response = {
+        let result%25: Result<Response, Error> = {
+            let arg0%21: Session<Visitor> = fresh%19
+            let arg1%22: Response = call @skate.test.createResponse()
+            let arg2%23: Visitor = Visitor { "Ada", "none", "none" }
+            let arg3%24: boolean = call @skate.session.save#default.renew(arg0%21, arg1%22, arg2%23)
+            call @skate.session.Session.save(arg0%21, arg1%22, arg2%23, arg3%24)
         }
-        if(is_failure(result%24), panic("save", cause: result%24), unwrap_ok(result%24))
+        if(is_failure(result%25), panic("save", cause: result%25), unwrap_ok(result%25))
     }
-    let request%26: Request = call index.carrying(made%25)
-    let first%28: Session<Visitor> = {
-        let result%27: Result<Session<Visitor>, Error> = call @skate.session.SessionStore.lock(sessions%10, request%26, type Visitor)
-        if(is_failure(result%27), panic("lock", cause: result%27), unwrap_ok(result%27))
+    let request%27: Request = call index.carrying(made%26)
+    let first%29: Session<Visitor> = {
+        let result%28: Result<Session<Visitor>, Error> = call @skate.session.SessionStore.lock(sessions%11, request%27, type Visitor)
+        if(is_failure(result%28), panic("lock", cause: result%28), unwrap_ok(result%28))
     }
-    let before%29: Visitor = or_else(first%28.data#0, panic("data"))
-    let started%37: Response = {
-        let result%36: Result<Response, Error> = {
-            let arg0%32: Session<Visitor> = first%28
-            let arg1%33: Response = made%25
-            let arg2%34: Visitor = {
-                let spread%30: Visitor = before%29
-                let job%31: string = "running"
-                Visitor { spread%30.name#0, job%31, spread%30.note#2 }
+    let before%30: Visitor = or_else(first%29.data#0, panic("data"))
+    let started%38: Response = {
+        let result%37: Result<Response, Error> = {
+            let arg0%33: Session<Visitor> = first%29
+            let arg1%34: Response = made%26
+            let arg2%35: Visitor = {
+                let spread%31: Visitor = before%30
+                let job%32: string = "running"
+                Visitor { spread%31.name#0, job%32, spread%31.note#2 }
             }
-            let arg3%35: boolean = call @skate.session.save#default.renew(arg0%32, arg1%33, arg2%34)
-            call @skate.session.Session.save(arg0%32, arg1%33, arg2%34, arg3%35)
+            let arg3%36: boolean = call @skate.session.save#default.renew(arg0%33, arg1%34, arg2%35)
+            call @skate.session.Session.save(arg0%33, arg1%34, arg2%35, arg3%36)
         }
-        if(is_failure(result%36), panic("save", cause: result%36), unwrap_ok(result%36))
+        if(is_failure(result%37), panic("save", cause: result%37), unwrap_ok(result%37))
     }
-    let other%39: Session<Visitor> = {
-        let result%38: Result<Session<Visitor>, Error> = call @skate.session.SessionStore.lock(sessions%10, request%26, type Visitor)
-        if(is_failure(result%38), panic("lock", cause: result%38), unwrap_ok(result%38))
+    let other%40: Session<Visitor> = {
+        let result%39: Result<Session<Visitor>, Error> = call @skate.session.SessionStore.lock(sessions%11, request%27, type Visitor)
+        if(is_failure(result%39), panic("lock", cause: result%39), unwrap_ok(result%39))
     }
-    let seen%40: Visitor = or_else(other%39.data#0, panic("data"))
+    let seen%41: Visitor = or_else(other%40.data#0, panic("data"))
     {
-        let result%47: Result<Response, Error> = {
-            let arg0%43: Session<Visitor> = other%39
-            let arg1%44: Response = call @skate.test.createResponse()
-            let arg2%45: Visitor = {
-                let spread%41: Visitor = seen%40
-                let note%42: string = "from another request"
-                Visitor { spread%41.name#0, spread%41.job#1, note%42 }
+        let result%48: Result<Response, Error> = {
+            let arg0%44: Session<Visitor> = other%40
+            let arg1%45: Response = call @skate.test.createResponse()
+            let arg2%46: Visitor = {
+                let spread%42: Visitor = seen%41
+                let note%43: string = "from another request"
+                Visitor { spread%42.name#0, spread%42.job#1, note%43 }
             }
-            let arg3%46: boolean = call @skate.session.save#default.renew(arg0%43, arg1%44, arg2%45)
-            call @skate.session.Session.save(arg0%43, arg1%44, arg2%45, arg3%46)
+            let arg3%47: boolean = call @skate.session.save#default.renew(arg0%44, arg1%45, arg2%46)
+            call @skate.session.Session.save(arg0%44, arg1%45, arg2%46, arg3%47)
         }
-        if(is_failure(result%47), panic("save", cause: result%47), unwrap_ok(result%47))
+        if(is_failure(result%48), panic("save", cause: result%48), unwrap_ok(result%48))
     }
-    let second%49: Session<Visitor> = {
-        let result%48: Result<Session<Visitor>, Error> = call @skate.session.SessionStore.lock(sessions%10, request%26, type Visitor)
-        if(is_failure(result%48), panic("lock", cause: result%48), unwrap_ok(result%48))
+    let second%50: Session<Visitor> = {
+        let result%49: Result<Session<Visitor>, Error> = call @skate.session.SessionStore.lock(sessions%11, request%27, type Visitor)
+        if(is_failure(result%49), panic("lock", cause: result%49), unwrap_ok(result%49))
     }
-    let now%50: Visitor = or_else(second%49.data#0, panic("data"))
+    let now%51: Visitor = or_else(second%50.data#0, panic("data"))
     {
-        let result%57: Result<Response, Error> = {
-            let arg0%53: Session<Visitor> = second%49
-            let arg1%54: Response = started%37
-            let arg2%55: Visitor = {
-                let spread%51: Visitor = now%50
-                let job%52: string = "done"
-                Visitor { spread%51.name#0, job%52, spread%51.note#2 }
+        let result%58: Result<Response, Error> = {
+            let arg0%54: Session<Visitor> = second%50
+            let arg1%55: Response = started%38
+            let arg2%56: Visitor = {
+                let spread%52: Visitor = now%51
+                let job%53: string = "done"
+                Visitor { spread%52.name#0, job%53, spread%52.note#2 }
             }
-            let arg3%56: boolean = call @skate.session.save#default.renew(arg0%53, arg1%54, arg2%55)
-            call @skate.session.Session.save(arg0%53, arg1%54, arg2%55, arg3%56)
+            let arg3%57: boolean = call @skate.session.save#default.renew(arg0%54, arg1%55, arg2%56)
+            call @skate.session.Session.save(arg0%54, arg1%55, arg2%56, arg3%57)
         }
-        if(is_failure(result%57), panic("save", cause: result%57), unwrap_ok(result%57))
+        if(is_failure(result%58), panic("save", cause: result%58), unwrap_ok(result%58))
     }
-    let stored%62: Visitor = or_else({
-        let result%61: Result<Visitor | null, Error> = {
-            let arg0%58: SessionStore<Visitor> = sessions%10
-            let arg1%59: Request = request%26
-            let arg2%60: boolean = call @skate.session.read#default.waitForWriter(arg0%58, arg1%59)
-            call @skate.session.SessionStore.read(arg0%58, arg1%59, arg2%60, type Visitor)
+    let stored%63: Visitor = or_else({
+        let result%62: Result<Visitor | null, Error> = {
+            let arg0%59: SessionStore<Visitor> = sessions%11
+            let arg1%60: Request = request%27
+            let arg2%61: boolean = call @skate.session.read#default.waitForWriter(arg0%59, arg1%60)
+            call @skate.session.SessionStore.read(arg0%59, arg1%60, arg2%61, type Visitor)
         }
-        if(is_failure(result%61), panic("read", cause: result%61), unwrap_ok(result%61))
+        if(is_failure(result%62), panic("read", cause: result%62), unwrap_ok(result%62))
     }, panic("session"))
-    let looked%64: Session<Visitor> = {
-        let result%63: Result<Session<Visitor>, Error> = call @skate.session.SessionStore.lock(sessions%10, request%26, type Visitor)
-        if(is_failure(result%63), panic("lock", cause: result%63), unwrap_ok(result%63))
+    let looked%65: Session<Visitor> = {
+        let result%64: Result<Session<Visitor>, Error> = call @skate.session.SessionStore.lock(sessions%11, request%27, type Visitor)
+        if(is_failure(result%64), panic("lock", cause: result%64), unwrap_ok(result%64))
     }
-    let heldLocked%65: boolean = call @skate.session.Session.held(looked%64)
-    call @skate.session.Session.release(looked%64)
-    call @skate.session.Session.release(looked%64)
-    let heldReleased%66: boolean = call @skate.session.Session.held(looked%64)
-    let renaming%68: Session<Visitor> = {
-        let result%67: Result<Session<Visitor>, Error> = call @skate.session.SessionStore.lock(sessions%10, request%26, type Visitor)
-        if(is_failure(result%67), panic("lock", cause: result%67), unwrap_ok(result%67))
+    let heldLocked%66: boolean = call @skate.session.Session.held(looked%65)
+    call @skate.session.Session.release(looked%65)
+    call @skate.session.Session.release(looked%65)
+    let heldReleased%67: boolean = call @skate.session.Session.held(looked%65)
+    let renaming%69: Session<Visitor> = {
+        let result%68: Result<Session<Visitor>, Error> = call @skate.session.SessionStore.lock(sessions%11, request%27, type Visitor)
+        if(is_failure(result%68), panic("lock", cause: result%68), unwrap_ok(result%68))
     }
-    let renamed%69: Visitor = or_else(renaming%68.data#0, panic("data"))
+    let renamed%70: Visitor = or_else(renaming%69.data#0, panic("data"))
     {
-        let result%76: Result<Response, Error> = {
-            let arg0%72: Session<Visitor> = renaming%68
-            let arg1%73: Response = call @skate.test.createResponse()
-            let arg2%74: Visitor = {
-                let spread%70: Visitor = renamed%69
-                let name%71: string = "Grace"
-                Visitor { name%71, spread%70.job#1, spread%70.note#2 }
+        let result%77: Result<Response, Error> = {
+            let arg0%73: Session<Visitor> = renaming%69
+            let arg1%74: Response = call @skate.test.createResponse()
+            let arg2%75: Visitor = {
+                let spread%71: Visitor = renamed%70
+                let name%72: string = "Grace"
+                Visitor { name%72, spread%71.job#1, spread%71.note#2 }
             }
-            let arg3%75: boolean = call @skate.session.save#default.renew(arg0%72, arg1%73, arg2%74)
-            call @skate.session.Session.save(arg0%72, arg1%73, arg2%74, arg3%75)
+            let arg3%76: boolean = call @skate.session.save#default.renew(arg0%73, arg1%74, arg2%75)
+            call @skate.session.Session.save(arg0%73, arg1%74, arg2%75, arg3%76)
         }
-        if(is_failure(result%76), panic("save", cause: result%76), unwrap_ok(result%76))
+        if(is_failure(result%77), panic("save", cause: result%77), unwrap_ok(result%77))
     }
     return {
-        let written%81: string = add(add(add(add(to_text(heldNew%19), " "), to_text(heldLocked%65)), " "), to_text(heldReleased%66))
-        let written%82: string = add(add(add("first saw ", before%29.note#2), ", second saw "), now%50.note#2)
-        let written%83: string = add(add(add("job: ", stored%62.job#1), ", note: "), stored%62.note#2)
-        let written%84: string = or_else({
-            let result%80: Result<Visitor | null, Error> = {
-                let arg0%77: SessionStore<Visitor> = sessions%10
-                let arg1%78: Request = request%26
-                let arg2%79: boolean = call @skate.session.read#default.waitForWriter(arg0%77, arg1%78)
-                call @skate.session.SessionStore.read(arg0%77, arg1%78, arg2%79, type Visitor)
+        let written%82: string = add(add(add(add(to_text(heldNew%20), " "), to_text(heldLocked%66)), " "), to_text(heldReleased%67))
+        let written%83: string = add(add(add("first saw ", before%30.note#2), ", second saw "), now%51.note#2)
+        let written%84: string = add(add(add("job: ", stored%63.job#1), ", note: "), stored%63.note#2)
+        let written%85: string = or_else({
+            let result%81: Result<Visitor | null, Error> = {
+                let arg0%78: SessionStore<Visitor> = sessions%11
+                let arg1%79: Request = request%27
+                let arg2%80: boolean = call @skate.session.read#default.waitForWriter(arg0%78, arg1%79)
+                call @skate.session.SessionStore.read(arg0%78, arg1%79, arg2%80, type Visitor)
             }
-            if(is_failure(result%80), panic("read", cause: result%80), unwrap_ok(result%80))
+            if(is_failure(result%81), panic("read", cause: result%81), unwrap_ok(result%81))
         }, panic("session")).name#0
-        record { written%81, written%84, written%82, written%83 }
+        record { written%82, written%85, written%83, written%84 }
     }
 }

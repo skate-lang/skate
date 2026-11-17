@@ -2,12 +2,12 @@
 source: crates/skate-conformance/tests/features.rs
 description: "an application, the entrypoint's exported `app`: `Application.create` holds a context built once and the functions the server calls, each given a context first; a test calls them with a context of its own, and one built without `onStart` gets one that returns `ok`"
 ---
-global g13 app = index.app
-global g14 bare = lib.greeting.bare
+global g15 app = index.app
+global g16 bare = lib.greeting.bare
 
 fn index.answer (src/index.sk8) params=2 captures=0 frame=37
     ; r0=context r1=path r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=arg4 r7=arg5 r8=sent r9=result
-    0  LoadGlobal r11, g13 app              ; 21:21
+    0  LoadGlobal r11, g15 app              ; 21:21
     1  GetField r10, r11, .onRequest, #1
     2  Move r12, r0                         ; 21:35
     3  LoadConst r2, "GET"                  ; 21:59
@@ -97,10 +97,10 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=30
     ; r0=mine r1=written r2=written r3=written r4=written r5=written r6=written
     0  LoadConst r7, "hello from the test"  ; 42:41
     1  MakeRecord r0, Context, r7           ; 42:29
-    2  LoadGlobal r9, g13 app               ; 44:15
+    2  LoadGlobal r9, g15 app               ; 44:15
     3  GetField r8, r9, .context, #0
     4  GetField r1, r8, .greeting, #0
-    5  LoadGlobal r12, g13 app              ; 45:21
+    5  LoadGlobal r12, g15 app              ; 45:21
     6  GetField r10, r12, .context, #0
     7  LoadConst r11, "/"                   ; 45:34
     8  Call r10, index.answer               ; 45:14
@@ -109,18 +109,18 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=30
    11  LoadConst r14, "/visitors"           ; 46:28
    12  Call r13, index.answer               ; 46:15
    13  Move r3, r13
-   14  LoadGlobal r15, g13 app              ; 47:26
-   15  LoadGlobal r17, g13 app              ; 47:31
+   14  LoadGlobal r15, g15 app              ; 47:26
+   15  LoadGlobal r17, g15 app              ; 47:31
    16  GetField r16, r17, .context, #0
    17  Call r15, index.started              ; 47:18
    18  Move r4, r15
-   19  LoadGlobal r18, g13 app              ; 48:26
+   19  LoadGlobal r18, g15 app              ; 48:26
    20  LoadConst r20, ""                    ; 48:51
    21  MakeRecord r19, Context, r20         ; 48:39
    22  Call r18, index.started              ; 48:18
    23  Move r5, r18
-   24  LoadGlobal r21, g14 bare             ; 49:30
-   25  LoadGlobal r23, g14 bare             ; 49:36
+   24  LoadGlobal r21, g16 bare             ; 49:30
+   25  LoadGlobal r23, g16 bare             ; 49:36
    26  GetField r22, r23, .context, #0
    27  Call r21, index.started              ; 49:22
    28  Move r6, r21
