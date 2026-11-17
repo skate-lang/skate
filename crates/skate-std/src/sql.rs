@@ -177,7 +177,7 @@ fn location(resource: &Resource) -> &str {
 /// Why a Postgres URL may not be used here, from `skate.toml`: a host
 /// that isn't in `[network] destinations`, a socket or a certificate
 /// that isn't in `[files]`. No disk access and no connection.
-fn postgres_refusal(url: &str) -> Option<String> {
+pub(crate) fn postgres_refusal(url: &str) -> Option<String> {
     use crate::postgres::Endpoint;
     if let Some(root) = crate::postgres::root_certificate(url)
         && let Err(files::Refused(reason)) = files::check(&root, Access::Read)

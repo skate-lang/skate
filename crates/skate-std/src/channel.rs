@@ -21,6 +21,7 @@
 //!   `subscribe` and `publish` panic: a test never reaches a real server
 //!   by accident.
 
+mod listener;
 pub mod serve;
 mod subscriber;
 
@@ -102,18 +103,28 @@ fn limits() -> Limits {
         .unwrap_or_else(|| *PROCESS_LIMITS.lock().unwrap_or_else(|e| e.into_inner()))
 }
 
-/// The Redis server a channel is on, as far as a subscriber connection
-/// is concerned: where it is, who connects, and what verifies it.
+/// The server a channel is on, as far as the connection that listens is
+/// concerned: where it is, who connects, and what verifies it. A Redis
+/// server's subscriber connection, or a Postgres database's listener,
+/// one per database URL.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub(crate) struct ServerKey {
-    pub url: Url,
-    pub root_certificate: Option<String>,
+pub(crate) enum ServerKey {
+    Redis {
+        url: Url,
+        root_certificate: Option<String>,
+    },
+    Postgres {
+        url: String,
+    },
 }
 
 impl ServerKey {
     /// The server as a log line shows it: no password.
     pub(crate) fn shown(&self) -> String {
-        self.url.shown()
+        match self {
+            ServerKey::Redis { url, .. } => url.shown(),
+            ServerKey::Postgres { url } => skate_vm::redact_url(url),
+        }
     }
 }
 
@@ -126,12 +137,24 @@ pub(crate) struct ChannelKey {
     pub pattern: bool,
 }
 
-/// What a `Channel` handle describes: its identity, and the `Redis` it
-/// was made from, whose connection a `publish` goes on.
+/// What a `Channel` handle describes: its identity, and the `Redis` or
+/// `Database` it was made from, whose connection a `publish` goes on.
 struct Description {
     key: Arc<ChannelKey>,
-    redis: u64,
-    settings: Arc<redis::Settings>,
+    server: Server,
+}
+
+/// The handle a channel was configured with: its id (the run's
+/// connection is kept by it) and its settings.
+enum Server {
+    Redis {
+        id: u64,
+        settings: Arc<redis::Settings>,
+    },
+    Postgres {
+        id: u64,
+        url: String,
+    },
 }
 
 fn descriptions() -> &'static Mutex<HashMap<u64, Arc<Description>>> {
@@ -174,6 +197,11 @@ pub fn kept() -> usize {
 /// Postgres's longest identifier, which a channel name is there.
 const POSTGRES_NAME_BYTES: usize = 63;
 
+/// The most a Postgres notification's name and text may hold together:
+/// the payload must be under 8,000 bytes in the default build, and this
+/// leaves the name's room inside that, with some to spare.
+const POSTGRES_NOTIFY_BYTES: usize = 7_900;
+
 /// `Channel.configure(server, name, pattern)`: the description checked,
 /// no I/O.
 fn configure(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
@@ -194,25 +222,41 @@ fn configure(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             "a channel's name is empty: name the channel, such as `'orders'`".to_string(),
         );
     }
-    match server.kind.as_str() {
-        "Redis" => {}
+    let (key, handle) = match server.kind.as_str() {
+        "Redis" => {
+            let Some(settings) = redis::settings_of(server.id) else {
+                return Err(wrong("a `Redis` with no settings"));
+            };
+            let key = ServerKey::Redis {
+                url: settings.url.clone(),
+                root_certificate: settings.root_certificate.clone(),
+            };
+            (
+                key,
+                Server::Redis {
+                    id: server.id,
+                    settings,
+                },
+            )
+        }
         "Database" => {
-            return refused(vm, database_refusal(&server.settings, &name, pattern));
+            if let Some(reason) = database_refusal(&server.settings, &name, pattern) {
+                return refused(vm, reason);
+            }
+            let url = server.settings.clone();
+            (
+                ServerKey::Postgres { url: url.clone() },
+                Server::Postgres { id: server.id, url },
+            )
         }
         _ => {
             return Err(wrong(
                 "a channel's server that isn't a `Redis` or a `Database`",
             ));
         }
-    }
-    let Some(settings) = redis::settings_of(server.id) else {
-        return Err(wrong("a `Redis` with no settings"));
     };
     let key = Arc::new(ChannelKey {
-        server: ServerKey {
-            url: settings.url.clone(),
-            root_certificate: settings.root_certificate.clone(),
-        },
+        server: key,
         name,
         pattern,
     });
@@ -230,8 +274,7 @@ fn configure(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             id,
             Arc::new(Description {
                 key,
-                redis: server.id,
-                settings,
+                server: handle,
             }),
         );
     crate::configured("Channel", id);
@@ -243,23 +286,30 @@ fn configure(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     })))
 }
 
-/// Why a channel on a `Database` can't be made: SQLite has no channels,
-/// Postgres has no patterns, and Postgres's channels aren't built yet.
-/// Each says what to do instead, so the refusal is never silent.
-fn database_refusal(url: &str, name: &str, pattern: bool) -> String {
+/// Why a channel on a `Database` can't be made, if it can't: SQLite has
+/// no channels, Postgres has no patterns, and a Postgres channel's name
+/// is an identifier (63 bytes at most, no NUL). Each says what to do
+/// instead.
+fn database_refusal(url: &str, name: &str, pattern: bool) -> Option<String> {
     if !crate::postgres::is_postgres(url) {
-        return "a SQLite database has no channels, since nothing else can listen to it: put the channel on a `Redis`, `Channel.configure(cache, …)`".to_string();
+        return Some("a SQLite database has no channels, since nothing else can listen to it: put the channel on a `Redis`, `Channel.configure(cache, …)`, or on a Postgres `Database`".to_string());
     }
     if pattern {
-        return "a pattern is Redis's alone: Postgres listens to channels by their exact names, so name the channel, or put it on a `Redis`".to_string();
+        return Some("a pattern is Redis's alone: Postgres listens to channels by their exact names, so name each channel, or put them on a `Redis`".to_string());
     }
     if name.len() > POSTGRES_NAME_BYTES {
-        return format!(
+        return Some(format!(
             "`{name}` is {} bytes, and Postgres names a channel in at most {POSTGRES_NAME_BYTES}: use a shorter name",
             name.len()
+        ));
+    }
+    if name.contains('\0') {
+        return Some(
+            "a Postgres channel's name can't hold a NUL character (`\\0`): leave it out"
+                .to_string(),
         );
     }
-    "channels on a Postgres `Database` aren't built yet: they come in a later version of Skate, and until then put the channel on a `Redis`, `Channel.configure(cache, …)`".to_string()
+    None
 }
 
 /// The description of the `Channel` at argument 0.
@@ -298,7 +348,7 @@ pub(crate) fn over_maximum(name: &str, maximum: usize) -> Trap {
 /// intercepts channels.
 fn no_server(what: &str) -> Trap {
     panic(format!(
-        "`{what}` needs a server to reach, and outside `skate serve` there's none: in a test, call `interceptChannels()` from `@skate.test` first, and a `publish` then runs this test's subscribers at once, with nothing sent to Redis"
+        "`{what}` needs a server to reach, and outside `skate serve` there's none: in a test, call `interceptChannels()` from `@skate.test` first, and a `publish` then runs this test's subscribers at once, with nothing sent to the server"
     ))
 }
 
@@ -331,9 +381,16 @@ fn subscribe(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     if !serve::active() {
         return Err(no_server("subscribe"));
     }
+    // How long `subscribe` waits for the server to have it: a Redis's
+    // `timeout`, or as long as connecting to the database may take.
+    let (settings, wait) = match &description.server {
+        Server::Redis { settings, .. } => (Some(Arc::clone(settings)), settings.timeout),
+        Server::Postgres { url, .. } => (None, crate::postgres::connect_within(url)),
+    };
     serve::subscribe(
         &description.key,
-        &description.settings,
+        settings,
+        wait,
         crate::timers::version(),
         handlers,
         limits.maximum,
@@ -388,6 +445,18 @@ fn publish(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             ),
         ));
     }
+    // Refused before anything is sent, under `interceptChannels` too, so a
+    // test finds what a server would refuse.
+    let bytes = key.name.len() + text.len();
+    if matches!(description.server, Server::Postgres { .. }) && bytes > POSTGRES_NOTIFY_BYTES {
+        return Ok(publish_error(
+            vm,
+            &key.name,
+            format!(
+                "the channel's name and the text are {bytes} bytes together, and a Postgres notification holds at most 7,900: publish an id, and let each process read the rest from the database"
+            ),
+        ));
+    }
     if intercepting() {
         deliver_here(vm, key, &text)?;
         return Ok(Value::Null);
@@ -395,13 +464,22 @@ fn publish(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     if !serve::active() {
         return Err(no_server("publish"));
     }
-    match redis::publish(
-        vm,
-        description.redis,
-        &description.settings,
-        &key.name,
-        &text,
-    )? {
+    let failed = match &description.server {
+        Server::Redis { id, settings } => redis::publish(vm, *id, settings, &key.name, &text)?,
+        Server::Postgres { id, url } => {
+            use crate::postgres::Failed;
+            match crate::postgres::notify(*id, url, vm.deadline(), &key.name, &text) {
+                Ok(()) => None,
+                Err(Failed::Timeout) => return Err(crate::postgres::timeout()),
+                Err(Failed::Connect(reason)) => Some(format!(
+                    "couldn't connect to {}: {reason}",
+                    skate_vm::redact_url(url)
+                )),
+                Err(Failed::Query { reason, .. }) => Some(format!("Postgres refused it: {reason}")),
+            }
+        }
+    };
+    match failed {
         None => Ok(Value::Null),
         Some(reason) => Ok(publish_error(vm, &key.name, reason)),
     }
@@ -452,7 +530,7 @@ pub(crate) fn release_test() {
 fn intercept_channels(_vm: &mut Vm<'_>, _args: Args) -> Result<Value, Trap> {
     if serve::active() {
         return Err(panic(
-            "`interceptChannels` keeps a test's channels off the network, under `skate test`; a server's channels reach Redis",
+            "`interceptChannels` keeps a test's channels off the network, under `skate test`; a server's channels reach their servers",
         ));
     }
     TEST.with(|test| test.borrow_mut().intercepting = true);
@@ -686,7 +764,7 @@ mod tests {
 
     fn key(name: &str, pattern: bool, port: u16) -> ChannelKey {
         ChannelKey {
-            server: ServerKey {
+            server: ServerKey::Redis {
                 url: redis::parse(&format!("redis://127.0.0.1:{port}")).unwrap(),
                 root_certificate: None,
             },
@@ -717,24 +795,45 @@ mod tests {
 
     /// A channel on a `Database` is refused with what to do instead:
     /// SQLite has none, Postgres has no patterns, a Postgres name is 63
-    /// bytes at most (64 is one over), and Postgres's channels say
-    /// they're not built yet rather than accepting and never delivering.
+    /// bytes at most (64 is one over, and 63 passes), and holds no NUL.
+    /// A name that passes all of them is a channel.
     #[test]
     fn a_channel_on_a_database_is_refused_saying_why() {
+        let refused = |url: &str, name: &str, pattern: bool| {
+            database_refusal(url, name, pattern).unwrap_or_default()
+        };
         assert!(
-            database_refusal("sqlite:data.db", "jobs", false)
+            refused("sqlite:data.db", "jobs", false)
                 .starts_with("a SQLite database has no channels")
         );
         assert!(
-            database_refusal("postgres://db/app", "jobs", true)
-                .starts_with("a pattern is Redis's alone")
+            refused("postgres://db/app", "jobs", true).starts_with("a pattern is Redis's alone")
         );
-        assert!(
-            database_refusal("postgres://db/app", &"j".repeat(64), false).contains("is 64 bytes")
+        assert!(refused("postgres://db/app", &"j".repeat(64), false).contains("is 64 bytes"));
+        assert!(refused("postgres://db/app", "a\0b", false).contains("can't hold a NUL character"));
+        assert_eq!(
+            database_refusal("postgres://db/app", &"j".repeat(63), false),
+            None
         );
-        assert!(
-            database_refusal("postgres://db/app", &"j".repeat(63), false)
-                .starts_with("channels on a Postgres `Database` aren't built yet")
-        );
+        assert_eq!(database_refusal("postgres://db/app", "Jobs", false), None);
+    }
+
+    /// A Postgres channel is its database's URL and its name: the same
+    /// name on Redis, or on another database, is another channel, and a
+    /// name in capitals isn't the one in lowercase.
+    #[test]
+    fn a_postgres_channel_is_its_database_and_its_exact_name() {
+        let on = |url: &str, name: &str| ChannelKey {
+            server: ServerKey::Postgres {
+                url: url.to_string(),
+            },
+            name: name.to_string(),
+            pattern: false,
+        };
+        let db = "postgres://db/app";
+        assert!(hears(&on(db, "jobs"), &on(db, "jobs")));
+        assert!(!hears(&on(db, "Jobs"), &on(db, "jobs")));
+        assert!(!hears(&on(db, "jobs"), &on("postgres://db/other", "jobs")));
+        assert!(!hears(&on(db, "jobs"), &key("jobs", false, 1)));
     }
 }

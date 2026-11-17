@@ -24,47 +24,54 @@ use std::time::{Duration, Instant};
 use skate_log::Level;
 use skate_resp::Frame;
 
-use super::serve::{Event, say_overflowed, server};
+use super::serve::{message_arrived, server};
 use super::{ChannelKey, ServerKey};
 use crate::redis::Settings;
 use crate::redis::connection::{self, Connection, Deadline, Unreached};
 
 /// How long a read waits before the thread looks at what's wanted.
-const TICK: Duration = Duration::from_millis(10);
+pub(super) const TICK: Duration = Duration::from_millis(10);
 /// The first pause before reconnecting, doubled each failure...
-const FIRST_BACKOFF: Duration = Duration::from_millis(100);
+pub(super) const FIRST_BACKOFF: Duration = Duration::from_millis(100);
 /// ...up to this.
-const MOST_BACKOFF: Duration = Duration::from_secs(5);
+pub(super) const MOST_BACKOFF: Duration = Duration::from_secs(5);
 /// Quiet this long, the connection is pinged; quiet as long again after
 /// the ping, it's taken to be lost.
-const QUIET: Duration = Duration::from_secs(30);
+pub(super) const QUIET: Duration = Duration::from_secs(30);
 /// What a frame may hold beyond the message's text: the kind, the
 /// channel's name, the pattern.
 const FRAME_SLACK: usize = 64 << 10;
 
-/// One server's subscriber connection, as the rest of the process sees
-/// it.
+/// One server's subscriber connection (or a Postgres database's
+/// listener, [`super::listener`]), as the rest of the process sees it.
 pub(crate) struct Link {
-    server: ServerKey,
+    pub(super) server: ServerKey,
     /// What's wanted may have changed since the thread last looked.
-    dirty: AtomicBool,
+    pub(super) dirty: AtomicBool,
     /// The last attempt to connect failed, and none has worked since: a
     /// `subscribe` doesn't wait for it.
-    unreachable: AtomicBool,
+    pub(super) unreachable: AtomicBool,
 }
 
 impl Link {
     /// The link to `server`, its thread started.
     pub(crate) fn start(server: ServerKey) -> std::io::Result<Arc<Link>> {
+        let postgres = matches!(server, ServerKey::Postgres { .. });
         let link = Arc::new(Link {
             server,
             dirty: AtomicBool::new(true),
             unreachable: AtomicBool::new(false),
         });
         let running = Arc::clone(&link);
-        std::thread::Builder::new()
-            .name("skate-subscriber".into())
-            .spawn(move || run(&running))?;
+        if postgres {
+            std::thread::Builder::new()
+                .name("skate-listener".into())
+                .spawn(move || super::listener::run(&running))?;
+        } else {
+            std::thread::Builder::new()
+                .name("skate-subscriber".into())
+                .spawn(move || run(&running))?;
+        }
         Ok(link)
     }
 
@@ -119,7 +126,7 @@ fn run(link: &Link) {
                 wanted
                     .first()
                     .and_then(|key| state.wanted.get(key))
-                    .map(|w| Arc::clone(&w.settings))
+                    .and_then(|w| w.settings.clone())
             };
             let Some(settings) = settings else { continue };
             match connect(&settings, server.limits.message.max(server.limits.buffer)) {
@@ -187,7 +194,7 @@ fn run(link: &Link) {
 /// Waits `wait`, or until the server stops, or (`touched`) until what's
 /// wanted changes: an idle thread wakes for a new subscription, while
 /// one backing off from a server that's down doesn't.
-fn pause(link: &Link, wait: Duration, touched: bool) {
+pub(super) fn pause(link: &Link, wait: Duration, touched: bool) {
     let Some(server) = server() else { return };
     let state = server.state();
     let _ = server
@@ -360,53 +367,7 @@ fn heard(link: &Link, open: &mut Open, frame: Frame) {
             };
             let key = key(&name, pattern);
             let channel = String::from_utf8_lossy(&channel).into_owned();
-            let limits = server.limits;
-            let text = if payload.len() > limits.message {
-                server.log.line(
-                    Level::Warning,
-                    &format!(
-                        "a message on the channel `{}` wasn't delivered: it's {}, over `subscriptions.message` ({}), so its `onMissed` runs",
-                        key.name,
-                        skate_config::show_size(payload.len() as u64),
-                        skate_config::show_size(limits.message as u64)
-                    ),
-                );
-                None
-            } else {
-                match String::from_utf8(payload) {
-                    Ok(text) => Some(text),
-                    Err(_) => {
-                        server.log.line(
-                            Level::Warning,
-                            &format!(
-                                "a message on the channel `{}` wasn't delivered: it isn't UTF-8 text, so its `onMissed` runs",
-                                key.name
-                            ),
-                        );
-                        None
-                    }
-                }
-            };
-            let mut overflowed = Vec::new();
-            let ready = {
-                let mut state = server.state();
-                match &text {
-                    Some(text) => state.arrived(
-                        &key,
-                        || Event::Message {
-                            channel: channel.clone(),
-                            text: text.clone(),
-                        },
-                        limits,
-                        &mut overflowed,
-                    ),
-                    None => state.arrived(&key, || Event::Missed, limits, &mut overflowed),
-                }
-            };
-            say_overflowed(server, overflowed);
-            for delivery in ready {
-                super::serve::dispatch(delivery);
-            }
+            message_arrived(&key, channel, payload);
         }
         _ => {}
     }

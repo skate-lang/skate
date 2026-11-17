@@ -1,6 +1,6 @@
-// feature: under `interceptChannels`, a publish runs the subscriber to its channel at once and no other's, messages run in the order published with their text exactly, one function subscribed to two channels is told which, subscribing again replaces, `unsubscribe` stops delivery, a failure is logged and the next message runs, `loseMessages` runs `onMissed` alone, a pattern hears the channels it matches and can't be published to, a message over `subscriptions.message` runs `onMissed`, and a channel on a `Database` is refused
+// feature: under `interceptChannels`, a publish runs the subscriber to its channel at once and no other's, messages run in the order published with their text exactly, one function subscribed to two channels is told which, subscribing again replaces, `unsubscribe` stops delivery, a failure is logged and the next message runs, `loseMessages` runs `onMissed` alone, a pattern hears the channels it matches and can't be published to, a message over `subscriptions.message` runs `onMissed`, a channel on a SQLite `Database` is refused, and one on a Postgres `Database` behaves alike, its name taken as written, with Postgres's limits on a name, a pattern and a notification's size checked before anything is sent
 // describes: "Channels"
-// expect: { exact: 'true 13', failed: '[bad,good] error: `onMessage` for the channel `f` failed: bad news', lost: '[1024] [missed m]', missedOnly: '[missed l]', ordered: '[1,2]', pattern: '[orders.created,orders.shipped] publishing to the channel `orders.*` failed: `orders.*` is a pattern, which can be subscribed to but not published to: publish to one of the channels it matches, configured without `pattern`', refused: 'a SQLite database has no channels, since nothing else can listen to it: put the channel on a `Redis`, `Channel.configure(cache, …)` / a channel\'s name is empty: name the channel, such as `\'orders\'`', replaced: '[second]', routed: '[a:1]', same: 'true true', told: '[a,b] [missed a,missed b]', unsubscribed: 'true false []' }
+// expect: { exact: 'true 13', failed: '[bad,good] error: `onMessage` for the channel `f` failed: bad news', lost: '[1024] [missed m]', missedOnly: '[missed l]', ordered: '[1,2]', pattern: '[orders.created,orders.shipped] publishing to the channel `orders.*` failed: `orders.*` is a pattern, which can be subscribed to but not published to: publish to one of the channels it matches, configured without `pattern`', postgres: '[jobs:7,Jobs:8,jobs:missed jobs] true', postgresLimits: 'made / `nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn` is 64 bytes, and Postgres names a channel in at most 63: use a shorter name / a pattern is Redis\'s alone: Postgres listens to channels by their exact names, so name each channel, or put them on a `Redis` / published / publishing to the channel `big` failed: the channel\'s name and the text are 7901 bytes together, and a Postgres notification holds at most 7,900: publish an id, and let each process read the rest from the database', refused: 'a SQLite database has no channels, since nothing else can listen to it: put the channel on a `Redis`, `Channel.configure(cache, …)`, or on a Postgres `Database` / a channel\'s name is empty: name the channel, such as `\'orders\'`', replaced: '[second]', routed: '[a:1]', same: 'true true', told: '[a,b] [missed a,missed b]', unsubscribed: 'true false []' }
 
 // What runs only on a server (Redis's own delivery, a lost connection,
 // a lane that falls behind) is in `crates/skate-serve/tests/channels.rs`;
@@ -16,6 +16,11 @@ import @skate.test [interceptChannels, logged, loseMessages];
 
 constant cache = Redis.configure('redis://127.0.0.1:1') ?? panic('configured');
 constant other = Redis.configure('redis://127.0.0.1:2') ?? panic('configured');
+
+// Nothing connects to it: configuring is no I/O, and every publish here
+// is intercepted.
+constant postgresUrl = 'postgres://app@127.0.0.1:3/app?sslmode=disable';
+constant pg = Database.configure(postgresUrl) ?? panic('configured');
 
 constant empty: string[] = [];
 
@@ -204,6 +209,47 @@ constant reason = (made: Result<Channel, Error>): string => match (made) {
     Channel => 'made',
 };
 
+// A channel on a Postgres `Database` (`LISTEN`/`NOTIFY` on a server)
+// behaves as a Redis one here: a publish runs its subscriber with the
+// text as sent, and `loseMessages` its `onMissed`. Its name is taken as
+// written, so `Jobs` isn't `jobs`, and the same name on Redis is another
+// channel; a second `Database` with the same URL is the same database.
+constant postgres = (): string => {
+    constant table = Shared.create(empty);
+    constant jobs = Channel.configure(pg, 'jobs') ?? panic('configured');
+    constant capitals = Channel.configure(pg, 'Jobs') ?? panic('configured');
+    jobs.subscribe(writer(table, 'jobs:'), text, missed);
+    capitals.subscribe(writer(table, 'Jobs:'), text, missed);
+    jobs.publish('7') ?? panic('published');
+    capitals.publish('8') ?? panic('published');
+    named('jobs').publish('on Redis') ?? panic('published');
+    loseMessages(jobs);
+    constant again = Database.configure(postgresUrl) ?? panic('configured');
+    constant alike = Channel.configure(again, 'jobs') ?? panic('configured');
+    return `{shown(table)} {alike.subscribed}`;
+};
+
+// What became of a publish.
+constant outcome = (result: Result<void, Error>): string => match (result) {
+    Error => result.message,
+    void => 'published',
+};
+
+// Postgres's limits, checked before anything is sent: a name of 63
+// bytes is a channel and 64 isn't, a pattern isn't, and a name and text
+// of 7,900 bytes together are published and 7,901 aren't.
+constant postgresLimits = (): string => {
+    constant longest = ''.padEnd(63, 'n');
+    constant big = Channel.configure(pg, 'big') ?? panic('configured');
+    return [
+        reason(Channel.configure(pg, longest)),
+        reason(Channel.configure(pg, `{longest}n`)),
+        reason(Channel.configure(pg, 'jobs.*', pattern = true)),
+        outcome(big.publish(''.padEnd(7897, 'x'))),
+        outcome(big.publish(''.padEnd(7898, 'x'))),
+    ].join(' / ');
+};
+
 // A SQLite database has no channels, and a name can't be empty.
 constant refused = (): string => {
     constant db = Database.configure('sqlite::memory:') ?? panic('configured');
@@ -223,6 +269,8 @@ export constant main = (): {
     pattern: string,
     lost: string,
     same: string,
+    postgres: string,
+    postgresLimits: string,
     refused: string,
 } => {
     interceptChannels();
@@ -238,6 +286,8 @@ export constant main = (): {
         pattern: pattern(),
         lost: lost(),
         same: same(),
+        postgres: postgres(),
+        postgresLimits: postgresLimits(),
         refused: refused(),
     };
 };

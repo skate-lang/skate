@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "under `interceptChannels`, a publish runs the subscriber to its channel at once and no other's, messages run in the order published with their text exactly, one function subscribed to two channels is told which, subscribing again replaces, `unsubscribe` stops delivery, a failure is logged and the next message runs, `loseMessages` runs `onMissed` alone, a pattern hears the channels it matches and can't be published to, a message over `subscriptions.message` runs `onMissed`, and a channel on a `Database` is refused"
+description: "under `interceptChannels`, a publish runs the subscriber to its channel at once and no other's, messages run in the order published with their text exactly, one function subscribed to two channels is told which, subscribing again replaces, `unsubscribe` stops delivery, a failure is logged and the next message runs, `loseMessages` runs `onMissed` alone, a pattern hears the channels it matches and can't be published to, a message over `subscriptions.message` runs `onMissed`, a channel on a SQLite `Database` is refused, and one on a Postgres `Database` behaves alike, its name taken as written, with Postgres's limits on a name, a pattern and a notification's size checked before anything is sent"
 ---
 SOURCE_FILE
-  COMMENT "// feature: under `interceptChannels`, a publish runs the subscriber to its channel at once and no other's, messages run in the order published with their text exactly, one function subscribed to two channels is told which, subscribing again replaces, `unsubscribe` stops delivery, a failure is logged and the next message runs, `loseMessages` runs `onMissed` alone, a pattern hears the channels it matches and can't be published to, a message over `subscriptions.message` runs `onMissed`, and a channel on a `Database` is refused"
+  COMMENT "// feature: under `interceptChannels`, a publish runs the subscriber to its channel at once and no other's, messages run in the order published with their text exactly, one function subscribed to two channels is told which, subscribing again replaces, `unsubscribe` stops delivery, a failure is logged and the next message runs, `loseMessages` runs `onMissed` alone, a pattern hears the channels it matches and can't be published to, a message over `subscriptions.message` runs `onMissed`, a channel on a SQLite `Database` is refused, and one on a Postgres `Database` behaves alike, its name taken as written, with Postgres's limits on a name, a pattern and a notification's size checked before anything is sent"
   WHITESPACE "\n"
   COMMENT "// describes: \"Channels\""
   WHITESPACE "\n"
-  COMMENT "// expect: { exact: 'true 13', failed: '[bad,good] error: `onMessage` for the channel `f` failed: bad news', lost: '[1024] [missed m]', missedOnly: '[missed l]', ordered: '[1,2]', pattern: '[orders.created,orders.shipped] publishing to the channel `orders.*` failed: `orders.*` is a pattern, which can be subscribed to but not published to: publish to one of the channels it matches, configured without `pattern`', refused: 'a SQLite database has no channels, since nothing else can listen to it: put the channel on a `Redis`, `Channel.configure(cache, …)` / a channel\\'s name is empty: name the channel, such as `\\'orders\\'`', replaced: '[second]', routed: '[a:1]', same: 'true true', told: '[a,b] [missed a,missed b]', unsubscribed: 'true false []' }"
+  COMMENT "// expect: { exact: 'true 13', failed: '[bad,good] error: `onMessage` for the channel `f` failed: bad news', lost: '[1024] [missed m]', missedOnly: '[missed l]', ordered: '[1,2]', pattern: '[orders.created,orders.shipped] publishing to the channel `orders.*` failed: `orders.*` is a pattern, which can be subscribed to but not published to: publish to one of the channels it matches, configured without `pattern`', postgres: '[jobs:7,Jobs:8,jobs:missed jobs] true', postgresLimits: 'made / `nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn` is 64 bytes, and Postgres names a channel in at most 63: use a shorter name / a pattern is Redis\\'s alone: Postgres listens to channels by their exact names, so name each channel, or put them on a `Redis` / published / publishing to the channel `big` failed: the channel\\'s name and the text are 7901 bytes together, and a Postgres notification holds at most 7,900: publish an id, and let each process read the rest from the database', refused: 'a SQLite database has no channels, since nothing else can listen to it: put the channel on a `Redis`, `Channel.configure(cache, …)`, or on a Postgres `Database` / a channel\\'s name is empty: name the channel, such as `\\'orders\\'`', replaced: '[second]', routed: '[a:1]', same: 'true true', told: '[a,b] [missed a,missed b]', unsubscribed: 'true false []' }"
   WHITESPACE "\n\n"
   COMMENT "// What runs only on a server (Redis's own delivery, a lost connection,"
   WHITESPACE "\n"
@@ -196,6 +196,58 @@ SOURCE_FILE
           L_PAREN "("
           LITERAL
             STRING "'redis://127.0.0.1:2'"
+          R_PAREN ")"
+      WHITESPACE " "
+      QUESTION2 "??"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "panic"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            STRING "'configured'"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Nothing connects to it: configuring is no I/O, and every publish here"
+    WHITESPACE "\n"
+    COMMENT "// is intercepted."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "postgresUrl"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LITERAL
+      STRING "'postgres://app@127.0.0.1:3/app?sslmode=disable'"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "pg"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    BIN_EXPR
+      CALL_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "Database"
+          DOT "."
+          NAME_REF
+            IDENT "configure"
+        ARG_LIST
+          L_PAREN "("
+          NAME_REF
+            IDENT "postgresUrl"
           R_PAREN ")"
       WHITESPACE " "
       QUESTION2 "??"
@@ -3621,6 +3673,778 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
+    COMMENT "// A channel on a Postgres `Database` (`LISTEN`/`NOTIFY` on a server)"
+    WHITESPACE "\n"
+    COMMENT "// behaves as a Redis one here: a publish runs its subscriber with the"
+    WHITESPACE "\n"
+    COMMENT "// text as sent, and `loseMessages` its `onMissed`. Its name is taken as"
+    WHITESPACE "\n"
+    COMMENT "// written, so `Jobs` isn't `jobs`, and the same name on Redis is another"
+    WHITESPACE "\n"
+    COMMENT "// channel; a second `Database` with the same URL is the same database."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "postgres"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "table"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "Shared"
+              DOT "."
+              NAME_REF
+                IDENT "create"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "empty"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "jobs"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Channel"
+                DOT "."
+                NAME_REF
+                  IDENT "configure"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "pg"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'jobs'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'configured'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "capitals"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Channel"
+                DOT "."
+                NAME_REF
+                  IDENT "configure"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "pg"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'Jobs'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'configured'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "jobs"
+              DOT "."
+              NAME_REF
+                IDENT "subscribe"
+            ARG_LIST
+              L_PAREN "("
+              CALL_EXPR
+                NAME_REF
+                  IDENT "writer"
+                ARG_LIST
+                  L_PAREN "("
+                  NAME_REF
+                    IDENT "table"
+                  COMMA ","
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'jobs:'"
+                  R_PAREN ")"
+              COMMA ","
+              WHITESPACE " "
+              NAME_REF
+                IDENT "text"
+              COMMA ","
+              WHITESPACE " "
+              NAME_REF
+                IDENT "missed"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "capitals"
+              DOT "."
+              NAME_REF
+                IDENT "subscribe"
+            ARG_LIST
+              L_PAREN "("
+              CALL_EXPR
+                NAME_REF
+                  IDENT "writer"
+                ARG_LIST
+                  L_PAREN "("
+                  NAME_REF
+                    IDENT "table"
+                  COMMA ","
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'Jobs:'"
+                  R_PAREN ")"
+              COMMA ","
+              WHITESPACE " "
+              NAME_REF
+                IDENT "text"
+              COMMA ","
+              WHITESPACE " "
+              NAME_REF
+                IDENT "missed"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "jobs"
+                DOT "."
+                NAME_REF
+                  IDENT "publish"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'7'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'published'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "capitals"
+                DOT "."
+                NAME_REF
+                  IDENT "publish"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'8'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'published'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "named"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'jobs'"
+                    R_PAREN ")"
+                DOT "."
+                NAME_REF
+                  IDENT "publish"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'on Redis'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'published'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            NAME_REF
+              IDENT "loseMessages"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "jobs"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "again"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Database"
+                DOT "."
+                NAME_REF
+                  IDENT "configure"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "postgresUrl"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'configured'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "alike"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Channel"
+                DOT "."
+                NAME_REF
+                  IDENT "configure"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "again"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'jobs'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'configured'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            TEMPLATE_LITERAL
+              TEMPLATE_START "`"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "shown"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "table"
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT " "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "alike"
+                  DOT "."
+                  NAME_REF
+                    IDENT "subscribed"
+                HOLE_END "}"
+              TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// What became of a publish."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "outcome"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "result"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Result"
+              GENERIC_ARG_LIST
+                LT "<"
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "void"
+                COMMA ","
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Error"
+                GT ">"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        NAME_REF
+          IDENT "result"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          TYPE_PAT
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "result"
+            DOT "."
+            NAME_REF
+              IDENT "message"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          TYPE_PAT
+            PATH_TYPE
+              NAME_REF
+                IDENT "void"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          LITERAL
+            STRING "'published'"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Postgres's limits, checked before anything is sent: a name of 63"
+    WHITESPACE "\n"
+    COMMENT "// bytes is a channel and 64 isn't, a pattern isn't, and a name and text"
+    WHITESPACE "\n"
+    COMMENT "// of 7,900 bytes together are published and 7,901 aren't."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "postgresLimits"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "longest"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              LITERAL
+                STRING "''"
+              DOT "."
+              NAME_REF
+                IDENT "padEnd"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                INT_NUMBER "63"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'n'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "big"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Channel"
+                DOT "."
+                NAME_REF
+                  IDENT "configure"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "pg"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'big'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'configured'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                ARRAY_EXPR
+                  L_BRACK "["
+                  WHITESPACE "\n        "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "reason"
+                    ARG_LIST
+                      L_PAREN "("
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "Channel"
+                          DOT "."
+                          NAME_REF
+                            IDENT "configure"
+                        ARG_LIST
+                          L_PAREN "("
+                          NAME_REF
+                            IDENT "pg"
+                          COMMA ","
+                          WHITESPACE " "
+                          NAME_REF
+                            IDENT "longest"
+                          R_PAREN ")"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "reason"
+                    ARG_LIST
+                      L_PAREN "("
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "Channel"
+                          DOT "."
+                          NAME_REF
+                            IDENT "configure"
+                        ARG_LIST
+                          L_PAREN "("
+                          NAME_REF
+                            IDENT "pg"
+                          COMMA ","
+                          WHITESPACE " "
+                          TEMPLATE_LITERAL
+                            TEMPLATE_START "`"
+                            TEMPLATE_HOLE
+                              HOLE_START "{"
+                              NAME_REF
+                                IDENT "longest"
+                              HOLE_END "}"
+                            TEMPLATE_FRAGMENT
+                              TEMPLATE_TEXT "n"
+                            TEMPLATE_END "`"
+                          R_PAREN ")"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "reason"
+                    ARG_LIST
+                      L_PAREN "("
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "Channel"
+                          DOT "."
+                          NAME_REF
+                            IDENT "configure"
+                        ARG_LIST
+                          L_PAREN "("
+                          NAME_REF
+                            IDENT "pg"
+                          COMMA ","
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "'jobs.*'"
+                          COMMA ","
+                          WHITESPACE " "
+                          NAMED_ARG
+                            NAME_REF
+                              IDENT "pattern"
+                            WHITESPACE " "
+                            EQ "="
+                            WHITESPACE " "
+                            LITERAL
+                              TRUE_KW "true"
+                          R_PAREN ")"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "outcome"
+                    ARG_LIST
+                      L_PAREN "("
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "big"
+                          DOT "."
+                          NAME_REF
+                            IDENT "publish"
+                        ARG_LIST
+                          L_PAREN "("
+                          CALL_EXPR
+                            FIELD_EXPR
+                              LITERAL
+                                STRING "''"
+                              DOT "."
+                              NAME_REF
+                                IDENT "padEnd"
+                            ARG_LIST
+                              L_PAREN "("
+                              LITERAL
+                                INT_NUMBER "7897"
+                              COMMA ","
+                              WHITESPACE " "
+                              LITERAL
+                                STRING "'x'"
+                              R_PAREN ")"
+                          R_PAREN ")"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "outcome"
+                    ARG_LIST
+                      L_PAREN "("
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "big"
+                          DOT "."
+                          NAME_REF
+                            IDENT "publish"
+                        ARG_LIST
+                          L_PAREN "("
+                          CALL_EXPR
+                            FIELD_EXPR
+                              LITERAL
+                                STRING "''"
+                              DOT "."
+                              NAME_REF
+                                IDENT "padEnd"
+                            ARG_LIST
+                              L_PAREN "("
+                              LITERAL
+                                INT_NUMBER "7898"
+                              COMMA ","
+                              WHITESPACE " "
+                              LITERAL
+                                STRING "'x'"
+                              R_PAREN ")"
+                          R_PAREN ")"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n    "
+                  R_BRACK "]"
+                DOT "."
+                NAME_REF
+                  IDENT "join"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "' / '"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
     COMMENT "// A SQLite database has no channels, and a name can't be empty."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
@@ -3916,6 +4740,28 @@ SOURCE_FILE
           WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
+              IDENT "postgres"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "postgresLimits"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
               IDENT "refused"
             TYPE_ANNOTATION
               COLON ":"
@@ -4086,6 +4932,32 @@ SOURCE_FILE
                 CALL_EXPR
                   NAME_REF
                     IDENT "same"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "postgres"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "postgres"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "postgresLimits"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "postgresLimits"
                   ARG_LIST
                     L_PAREN "("
                     R_PAREN ")"

@@ -18,11 +18,12 @@
 //! back ([`give_back`]) and is tried again shortly, its messages waiting
 //! in the lane meanwhile.
 //!
-//! **At Redis**, a channel is subscribed once however many versions
-//! want it, so one both versions of a reload want is never dropped
-//! between them; the connection that does it is [`super::subscriber`]'s.
-//! A subscription is *live* once Redis has acknowledged its channel on
-//! the current connection. One that wasn't live as `subscribe` returned,
+//! **At the server**, a channel is subscribed once however many
+//! versions want it, so one both versions of a reload want is never
+//! dropped between them; the connection that does it is
+//! [`super::subscriber`]'s on Redis and [`super::listener`]'s on
+//! Postgres. A subscription is *live* once the server has acknowledged
+//! its channel on the current connection. One that wasn't live as `subscribe` returned,
 //! or whose connection was lost, has its `onMissed` put in its lane when
 //! it becomes live: whatever was published meanwhile is gone.
 
@@ -125,8 +126,9 @@ pub(crate) struct Wanted {
     versions: usize,
     /// Redis has acknowledged it on the current connection.
     live: bool,
-    /// The settings the subscriber connection opens with.
-    pub(crate) settings: Arc<redis::Settings>,
+    /// The settings a Redis subscriber connection opens with (a Postgres
+    /// listener's are the URL in the channel's key).
+    pub(crate) settings: Option<Arc<redis::Settings>>,
 }
 
 #[derive(Default)]
@@ -391,6 +393,60 @@ impl Subscription {
     }
 }
 
+/// A message has come on `key`, with `payload` as the server sent it:
+/// put in each lane subscribed to it, or, when it's over
+/// `subscriptions.message` or isn't UTF-8 text, logged and put there as
+/// a loss. `channel` is the channel it came on, which for a pattern is
+/// the one that matched.
+pub(crate) fn message_arrived(key: &Arc<ChannelKey>, channel: String, payload: Vec<u8>) {
+    let Some(server) = server() else { return };
+    let limits = server.limits;
+    let text = if payload.len() > limits.message {
+        server.log.line(
+            Level::Warning,
+            &format!(
+                "a message on the channel `{}` wasn't delivered: it's {}, over `subscriptions.message` ({}), so its `onMissed` runs",
+                key.name,
+                skate_config::show_size(payload.len() as u64),
+                skate_config::show_size(limits.message as u64)
+            ),
+        );
+        None
+    } else {
+        match String::from_utf8(payload) {
+            Ok(text) => Some(text),
+            Err(_) => {
+                server.log.line(
+                    Level::Warning,
+                    &format!(
+                        "a message on the channel `{}` wasn't delivered: it isn't UTF-8 text, so its `onMissed` runs",
+                        key.name
+                    ),
+                );
+                None
+            }
+        }
+    };
+    let mut overflowed = Vec::new();
+    let ready = {
+        let mut state = server.state();
+        match &text {
+            Some(text) => state.arrived(
+                key,
+                || Event::Message {
+                    channel: channel.clone(),
+                    text: text.clone(),
+                },
+                limits,
+                &mut overflowed,
+            ),
+            None => state.arrived(key, || Event::Missed, limits, &mut overflowed),
+        }
+    };
+    say_overflowed(server, overflowed);
+    server.hand_over(ready);
+}
+
 /// Logs the lanes that overflowed, one line each.
 pub(crate) fn say_overflowed(server: &Server, overflowed: Vec<(String, usize)>) {
     for (name, dropped) in overflowed {
@@ -406,13 +462,14 @@ pub(crate) fn say_overflowed(server: &Server, overflowed: Vec<(String, usize)>) 
 }
 
 /// `channel.subscribe(…)` on a server: records the subscription of
-/// `version` and, for a channel no version wanted yet, asks Redis,
-/// waiting until it acknowledges, the connection can't be had, or
-/// `settings.timeout` (or the run's `deadline`) passes. Not live by
-/// then, its `onMissed` runs once it is.
+/// `version` and, for a channel no version wanted yet, asks the server
+/// (Redis, or Postgres with `LISTEN`), waiting until it acknowledges,
+/// the connection can't be had, or `wait` (or the run's `deadline`)
+/// passes. Not live by then, its `onMissed` runs once it is.
 pub(crate) fn subscribe(
     key: &Arc<ChannelKey>,
-    settings: &Arc<redis::Settings>,
+    settings: Option<Arc<redis::Settings>>,
+    wait: Duration,
     version: u64,
     handlers: Handlers,
     maximum: usize,
@@ -436,7 +493,7 @@ pub(crate) fn subscribe(
     let wanted = state.wanted.entry(Arc::clone(key)).or_insert(Wanted {
         versions: 0,
         live: false,
-        settings: Arc::clone(settings),
+        settings,
     });
     wanted.versions += 1;
     let live = wanted.live;
@@ -471,7 +528,7 @@ pub(crate) fn subscribe(
         return Ok(());
     }
     let now = Instant::now();
-    let mut until = now.checked_add(settings.timeout).unwrap_or(now);
+    let mut until = now.checked_add(wait).unwrap_or(now);
     if let Some(deadline) = deadline {
         until = until.min(deadline);
     }

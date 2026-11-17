@@ -21,6 +21,7 @@ use std::error::Error;
 use std::net::{IpAddr, ToSocketAddrs};
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
 use crate::sql::Column;
@@ -28,10 +29,11 @@ use bytes::BytesMut;
 use rusqlite::types::Value as SqlValue;
 use skate_bytecode::TypeDesc;
 use skate_vm::{Trap, TrapKind, Value};
+use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::runtime::Runtime;
 use tokio_postgres::config::{Host, SslMode};
 use tokio_postgres::types::{FromSql, IsNull, Kind, ToSql, Type, to_sql_checked};
-use tokio_postgres::{CancelToken, Client, Config, Statement};
+use tokio_postgres::{AsyncMessage, CancelToken, Client, Config, Statement};
 use tokio_postgres_rustls::MakeRustlsConnect;
 
 /// Idle connections kept per database.
@@ -375,10 +377,104 @@ fn checkout(url: &str, deadline: Option<Instant>) -> Result<Pg, String> {
     open(url, deadline)
 }
 
-/// Connects, trying each address the host resolves to in turn, and
-/// saying why the first one that answered refused (tokio-postgres would
-/// report only the last address's error, often "Connection refused").
+/// A connection's other half: what reads from the server and writes to
+/// it, driven by whoever holds it. A pooled connection's is spawned on
+/// its runtime and drops what the server sends unasked; a listener's is
+/// polled for the notifications among it.
+pub(crate) trait Messages: Send {
+    fn poll_message(
+        &mut self,
+        cx: &mut Context<'_>,
+    ) -> Poll<Option<Result<AsyncMessage, tokio_postgres::Error>>>;
+}
+
+impl<S, T> Messages for tokio_postgres::Connection<S, T>
+where
+    S: AsyncRead + AsyncWrite + Unpin + Send,
+    T: AsyncRead + AsyncWrite + Unpin + Send,
+{
+    fn poll_message(
+        &mut self,
+        cx: &mut Context<'_>,
+    ) -> Poll<Option<Result<AsyncMessage, tokio_postgres::Error>>> {
+        tokio_postgres::Connection::poll_message(self, cx)
+    }
+}
+
+/// A connection: its runtime, its client, and its other half, which
+/// nothing drives yet.
+pub(crate) struct Opened {
+    pub(crate) runtime: Runtime,
+    pub(crate) client: Client,
+    pub(crate) messages: Box<dyn Messages>,
+    tls: Option<Arc<rustls::ClientConfig>>,
+}
+
+/// Connects, for a run, and drives the connection whenever the run
+/// waits on it.
 fn open(url: &str, deadline: Option<Instant>) -> Result<Pg, String> {
+    let Opened {
+        runtime,
+        client,
+        mut messages,
+        tls,
+    } = connect_to(url, deadline, false)?;
+    // Driven whenever the runtime is: inside a call's `block_on`.
+    runtime.spawn(std::future::poll_fn(move |cx| {
+        loop {
+            match messages.poll_message(cx) {
+                Poll::Ready(Some(Ok(_))) => {}
+                Poll::Ready(_) => return Poll::Ready(()),
+                Poll::Pending => return Poll::Pending,
+            }
+        }
+    }));
+    let cancel = client.cancel_token();
+    Ok(Pg {
+        runtime,
+        client,
+        cancel,
+        tls,
+        statements: HashMap::new(),
+        in_transaction: false,
+        url: url.to_string(),
+        idle_since: Instant::now(),
+    })
+}
+
+/// The connection a server's channels listen on, to the database at
+/// `url`: never a pooled one, whose other half drops notifications. It's
+/// opened as any other is (the URL's TLS rules, its socket checked
+/// against `[files]`), after the check of `skate.toml` that
+/// `Database.configure` makes.
+pub(crate) fn listener(url: &str) -> Result<Opened, String> {
+    if let Some(reason) = crate::sql::postgres_refusal(url) {
+        return Err(reason);
+    }
+    connect_to(url, None, true)
+}
+
+/// How long connecting to `url` may take: its `connect_timeout`, or ten
+/// seconds.
+pub(crate) fn connect_within(url: &str) -> Duration {
+    parse(url)
+        .ok()
+        .and_then(|target| target.config.get_connect_timeout().copied())
+        .unwrap_or(CONNECT_WITHIN)
+}
+
+/// An error and its causes, one line, as a failed query says them.
+pub(crate) fn said(error: &tokio_postgres::Error) -> String {
+    chain(error)
+}
+
+/// Connects to `url` (`listening` for a listener) on a runtime of its
+/// own, within `deadline` (or the URL's `connect_timeout`, or ten
+/// seconds), trying each address the
+/// host resolves to in turn, and saying why the first one that answered
+/// refused (tokio-postgres would report only the last address's error,
+/// often "Connection refused").
+fn connect_to(url: &str, deadline: Option<Instant>, listening: bool) -> Result<Opened, String> {
     let Target { config, tls } = parse(url)?;
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -430,8 +526,7 @@ fn open(url: &str, deadline: Option<Instant>) -> Result<Pg, String> {
                     let connector = MakeRustlsConnect::new((**tls).clone());
                     match tokio::time::timeout(within, one.connect(connector)).await {
                         Ok(Ok((client, connection))) => {
-                            tokio::spawn(connection);
-                            Ok(client)
+                            Ok((client, Box::new(connection) as Box<dyn Messages>))
                         }
                         // A certificate refused is said in plain words, as
                         // Redis's is; anything else is the driver's.
@@ -442,37 +537,27 @@ fn open(url: &str, deadline: Option<Instant>) -> Result<Pg, String> {
                             "sslrootcert",
                         )
                         .unwrap_or_else(|| chain(&e))),
-                        Err(_) => {
-                            Err("connecting took longer than the request may run".to_string())
-                        }
+                        Err(_) => Err(late(listening, within)),
                     }
                 }
                 None => {
                     match tokio::time::timeout(within, one.connect(tokio_postgres::NoTls)).await {
                         Ok(Ok((client, connection))) => {
-                            tokio::spawn(connection);
-                            Ok(client)
+                            Ok((client, Box::new(connection) as Box<dyn Messages>))
                         }
                         Ok(Err(e)) => Err(chain(&e)),
-                        Err(_) => {
-                            Err("connecting took longer than the request may run".to_string())
-                        }
+                        Err(_) => Err(late(listening, within)),
                     }
                 }
             }
         });
         match attempt {
-            Ok(client) => {
-                let cancel = client.cancel_token();
-                return Ok(Pg {
+            Ok((client, messages)) => {
+                return Ok(Opened {
                     runtime,
                     client,
-                    cancel,
+                    messages,
                     tls,
-                    statements: HashMap::new(),
-                    in_transaction: false,
-                    url: url.to_string(),
-                    idle_since: Instant::now(),
                 });
             }
             Err(reason) => reasons.push(reason),
@@ -487,6 +572,19 @@ fn open(url: &str, deadline: Option<Instant>) -> Result<Pg, String> {
         .cloned()
         .unwrap_or_else(|| "no address to connect to".to_string());
     Err(best)
+}
+
+/// Why connecting gave up: a run's time, or (for a listener, which no run
+/// waits on) the `within` it may take.
+fn late(listening: bool, within: Duration) -> String {
+    if listening {
+        format!(
+            "connecting took longer than {}",
+            skate_config::show_duration(within)
+        )
+    } else {
+        "connecting took longer than the request may run".to_string()
+    }
 }
 
 /// `config` for the one socket in `folder`: what a URL can set (its keys
@@ -672,6 +770,27 @@ pub(crate) fn execute(
         let refs: Vec<&(dyn ToSql + Sync)> =
             params.iter().map(|p| p as &(dyn ToSql + Sync)).collect();
         run(pg, deadline, pg.client.execute(&statement, &refs))
+    })
+}
+
+/// `SELECT pg_notify(channel, text)` on the run's connection, so inside
+/// a transaction Postgres sends it at commit, and not at all on
+/// rollback.
+pub(crate) fn notify(
+    id: u64,
+    url: &str,
+    deadline: Option<Instant>,
+    channel: &str,
+    text: &str,
+) -> Result<(), Failed> {
+    with(id, url, deadline, |pg, deadline| {
+        let statement = prepare(pg, deadline, "SELECT pg_notify($1, $2)")?;
+        run(
+            pg,
+            deadline,
+            pg.client.execute(&statement, &[&channel, &text]),
+        )?;
+        Ok(())
     })
 }
 
@@ -1174,6 +1293,19 @@ pub(crate) fn timeout() -> Trap {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A channel's listener is refused a host `skate.toml` doesn't list,
+    /// as `Database.configure` is, before anything connects.
+    #[test]
+    fn a_listener_is_refused_a_host_skate_toml_does_not_list() {
+        let Err(reason) = listener("postgres://app@db.example.com/app") else {
+            panic!("a listener to a host nobody granted");
+        };
+        assert_eq!(
+            reason,
+            "`postgres://db.example.com` isn't in `skate.toml`'s `[network] destinations`, so the program may not connect to it: add `'postgres://db.example.com'` there"
+        );
+    }
 
     fn round_trip(text: &str) -> String {
         let value = rust_decimal::Decimal::from_str(text).unwrap();

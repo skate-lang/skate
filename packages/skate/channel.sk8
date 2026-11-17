@@ -19,9 +19,9 @@ import @skate.redis [Redis];
 import @skate.sql [Database];
 
 // A named channel on a server other processes share: a Redis pub/sub
-// channel. A description, as a `Redis` is: making one sends nothing, so
-// one can be made anywhere, its name computed:
-// ``Channel.configure(cache, `inbox:{user}`)``.
+// channel, or a Postgres `LISTEN`/`NOTIFY` one. A description, as a
+// `Redis` is: making one sends nothing, so one can be made anywhere, its
+// name computed: ``Channel.configure(cache, `inbox:{user}`)``.
 export type Channel = native;
 
 // What arrived, and on which channel: for a pattern, the channel that
@@ -38,9 +38,17 @@ export type PublishError extends Error = {
 };
 
 // The channel `name` on `server`. Does no I/O, and fails only on a
-// description that can't be right: an empty name, or a `Database`
-// (Postgres channels come in a later version of Skate; Redis's work
-// now).
+// description that can't be right: an empty name, a SQLite `Database`
+// (nothing else can listen to it), or on Postgres a pattern or a name
+// over 63 bytes.
+//
+// On a Postgres `Database`, the name is taken as written, capitals and
+// all, so a trigger's `pg_notify('jobs', NEW.id::text)` reaches
+// `Channel.configure(db, 'jobs')` with no Skate on the sending side
+// (`NOTIFY Jobs` in SQL folds the name to `jobs`; `pg_notify` doesn't).
+// Each process listens on one connection of its own per database, which
+// must reach Postgres itself: through PgBouncer in transaction mode it
+// hears nothing, and says nothing either (session mode works).
 //
 // With `pattern`, every channel whose name matches `name` as a Redis
 // glob (`orders.*`, `__keyspace@0__:cart:*`), and `message.channel`
@@ -90,4 +98,13 @@ export property subscribed = (self: Channel): boolean => native;
 // included, on the run's own connection to the server and within its
 // time. Fails when the server can't be reached or the channel is a
 // pattern; nothing is delivered in its place.
+//
+// On Postgres it's `SELECT pg_notify(name, text)` on the run's own
+// connection to the `Database`, so inside `db.beginTransaction()` it's
+// sent when the transaction commits, and not at all if it rolls back.
+// Two identical publishes (same channel, same text) in one transaction
+// arrive once, Postgres's rule; different ones arrive in order. The
+// name and the text together may be 7,900 bytes at most, and more is a
+// `PublishError` before anything is sent: publish an id, and let the
+// handler read the rest from the database.
 export constant publish = (self: Channel, text: string): Result<void, PublishError> => native;

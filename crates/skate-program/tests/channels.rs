@@ -77,14 +77,14 @@ fn without_intercepting_subscribe_and_publish_panic_saying_what_to_call() {
     );
     assert_eq!(
         run("", &subscribing).unwrap_err(),
-        "`subscribe` needs a server to reach, and outside `skate serve` there's none: in a test, call `interceptChannels()` from `@skate.test` first, and a `publish` then runs this test's subscribers at once, with nothing sent to Redis\n    at main (src/index.sk8:16:5)"
+        "`subscribe` needs a server to reach, and outside `skate serve` there's none: in a test, call `interceptChannels()` from `@skate.test` first, and a `publish` then runs this test's subscribers at once, with nothing sent to the server\n    at main (src/index.sk8:16:5)"
     );
     let publishing = format!(
         "{COMMON}\nexport constant main = (): string => {{\n    named('orders').publish('1') ?? panic('published');\n    return 'published';\n}};\n"
     );
     assert_eq!(
         run("", &publishing).unwrap_err(),
-        "`publish` needs a server to reach, and outside `skate serve` there's none: in a test, call `interceptChannels()` from `@skate.test` first, and a `publish` then runs this test's subscribers at once, with nothing sent to Redis\n    at main (src/index.sk8:16:5)"
+        "`publish` needs a server to reach, and outside `skate serve` there's none: in a test, call `interceptChannels()` from `@skate.test` first, and a `publish` then runs this test's subscribers at once, with nothing sent to the server\n    at main (src/index.sk8:16:5)"
     );
 }
 
