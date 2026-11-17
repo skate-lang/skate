@@ -6,10 +6,12 @@
 //! ones in one arrive once; names are taken as written; the size limit;
 //! a listener whose backend is terminated reconnects and runs
 //! `onMissed`; the URL's TLS rules; the release line after a reload;
-//! and the back-office example, end to end. The language side, under
-//! `interceptChannels`, is `corpus/features/channels`, the Redis side is
-//! `channels.rs`, and the back office's own tests (`loseMessages`,
-//! `advanceTime`) run on Postgres from `skate-test`'s `postgres.rs`.
+//! and the back-office and progress-bar examples, end to end, the
+//! second through `@skate.broadcast`. The language side, under
+//! `interceptChannels`, is `corpus/features/channels` (and
+//! `corpus/features/broadcast`), the Redis side is `channels.rs`, and
+//! the examples' own tests (`loseMessages`, `advanceTime`) run on
+//! Postgres from `skate-test`'s `postgres.rs`.
 //!
 //! The server is a throwaway one, shared by the tests (each uses names
 //! of its own): `initdb` into a temporary directory, from the directory
@@ -24,6 +26,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
+
+mod client;
+
+use client::Stream;
 
 // ---- a throwaway Postgres ----
 
@@ -350,9 +356,11 @@ impl Project {
         project
     }
 
-    /// `examples/backoffice`, on the database at `url`.
-    fn back_office(pg: &Postgres, url: &str) -> Project {
-        let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/backoffice");
+    /// `examples/<name>`, on the database at `url`.
+    fn example(pg: &Postgres, url: &str, name: &str) -> Project {
+        let from = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples")
+            .join(name);
         let mut project = Project::new(pg.port, "", "");
         project.database = Some(url.to_string());
         for name in ["index.sk8", "index.test.sk8"] {
@@ -906,8 +914,8 @@ fn the_back_office_runs_in_two_processes() {
     pg.psql(&std::fs::read_to_string(schema).unwrap());
     let url = pg.url("back_office");
     let (a, b) = (
-        Project::back_office(pg, &url),
-        Project::back_office(pg, &url),
+        Project::example(pg, &url, "backoffice"),
+        Project::example(pg, &url, "backoffice"),
     );
     let (a, b) = (a.serve(), b.serve());
     for server in [&a, &b] {
@@ -940,6 +948,53 @@ fn the_back_office_runs_in_two_processes() {
     assert_eq!(worked, ["worked job 1: receipt for order 1"]);
     assert_eq!(pg.psql("SELECT count(*) FROM jobs;"), "0\n");
     assert_eq!(pg.psql("SELECT checkout FROM orders;"), "new\n");
+    a.stop();
+    b.stop();
+}
+
+/// The progress bar of `docs/language.md`'s *Broadcasting*
+/// (`examples/progress`), served by two processes on one database, a
+/// page's stream open on each. An import's three batches are worked by
+/// whichever process takes each, and both pages are sent the same
+/// figures, in the order they were reached: each batch's figure is
+/// published inside its transaction, so Postgres delivers them in the
+/// order the commits happened, and every process forwards each one to
+/// its own streams.
+#[test]
+fn the_progress_bar_runs_in_two_processes() {
+    let Some(pg) = postgres() else { return };
+    let schema = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/progress/schema.sql");
+    pg.psql(&std::fs::read_to_string(schema).unwrap());
+    let url = pg.url("progress");
+    let (a, b) = (
+        Project::example(pg, &url, "progress"),
+        Project::example(pg, &url, "progress"),
+    );
+    let (a, b) = (a.serve(), b.serve());
+    // Queued with nobody told, after both have swept at start: nothing
+    // works it until the notification below.
+    pg.psql(
+        "INSERT INTO imports (total) VALUES (25);
+         INSERT INTO batches (import_id, size) VALUES (1, 10), (1, 10), (1, 5);",
+    );
+    let mut pages = [
+        Stream::open(a.port, "/imports/1/progress"),
+        Stream::open(b.port, "/imports/1/progress"),
+    ];
+    for page in &mut pages {
+        assert_eq!(page.event(), "data: {\"done\":0,\"total\":25}\n\n");
+    }
+    pg.psql("SELECT pg_notify('batch_queued', '');");
+    for page in &mut pages {
+        for done in [10, 20, 25] {
+            assert_eq!(
+                page.event(),
+                format!("data: {{\"done\":{done},\"total\":25}}\n\n")
+            );
+        }
+    }
+    assert_eq!(pg.psql("SELECT count(*) FROM batches;"), "0\n");
+    drop(pages);
     a.stop();
     b.stop();
 }

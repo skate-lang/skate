@@ -252,6 +252,20 @@ fn the_back_office_runs_on_postgres() {
     assert!(report.contains("2 passed"), "{report}");
 }
 
+/// The progress bar of `docs/language.md`'s *Broadcasting* on Postgres,
+/// its channels intercepted: a page's stream is sent where the import
+/// has got to and then each batch, an import is worked when it's posted
+/// and by the sweep when nothing was said, a lost figure ends the
+/// streams, and the page is served. Its five tests all run, and pass.
+/// `skate-serve`'s `postgres_channels.rs` serves it.
+#[test]
+fn the_progress_bar_runs_on_postgres() {
+    let Some(server) = server() else { return };
+    let (report, code) = run("examples/progress", Some(&server.tcp));
+    assert_eq!(code, 0, "{report}");
+    assert!(report.contains("5 passed"), "{report}");
+}
+
 /// A query still running when the run's time is up: the run stops
 /// promptly, and the query is cancelled on the server rather than left
 /// to finish. `skate test` gives each test 30 seconds, so this runs the

@@ -1,0 +1,145 @@
+// The progress bar on a real Postgres, its channels intercepted: a
+// publish runs this test's subscribers at once, `loseMessages` runs
+// their `onMissed`, and `advanceTime` runs the sweep. That a batch
+// worked by one process reaches a page watching another is
+// `skate-serve`'s `postgres_channels.rs`, which serves this.
+
+import @skate.channel [Channel];
+import @skate.http [Headers, Request, Response];
+import @skate.sql [sql];
+import @skate.test [
+    advanceTime,
+    assertEqual,
+    connectEventStream,
+    createResponse,
+    describe,
+    EventStreamClient,
+    interceptChannels,
+    it,
+    loseMessages,
+];
+import @skate.timestamp [Duration];
+import index [app, db];
+
+// `schema.sql`, a statement at a time.
+constant createTables = (): void => {
+    for (constant statement in [
+        sql`DROP TABLE IF EXISTS imports, batches`,
+        sql`CREATE TABLE imports (id bigserial PRIMARY KEY, total integer NOT NULL, done integer NOT NULL DEFAULT 0)`,
+        sql`CREATE TABLE batches (id bigserial PRIMARY KEY, import_id bigint NOT NULL, size integer NOT NULL)`,
+    ]) {
+        db.execute(statement) ?? panic('the schema');
+    }
+};
+
+// Empty tables and an app started as the server starts it.
+constant start = (): void => {
+    interceptChannels();
+    createTables();
+    app.onStart(app.context) ?? panic('onStart');
+};
+
+// An import of 25 rows queued as the app queues one, with nobody told:
+// its id.
+constant queueQuietly = (): integer => {
+    constant created = db.one(integer, sql`INSERT INTO imports (total) VALUES (25) RETURNING id`) ??
+        panic('an import');
+    for (constant size in [10, 10, 5]) {
+        db.execute(sql`INSERT INTO batches (import_id, size) VALUES ({created}, {size})`) ??
+            panic('a batch');
+    }
+    return created;
+};
+
+constant get = (path: string): Response =>
+    app.onRequest(app.context, Request.create('GET', path), createResponse());
+
+// The page's `EventSource`.
+constant watch = (importId: integer): EventStreamClient =>
+    connectEventStream(app, Request.create('GET', `/imports/{importId}/progress`));
+
+constant readText = (sent: Response): string => string(sent.body) ?? panic('the body is text');
+
+constant progressChannel = (): Channel =>
+    Channel.configure(db, 'import_progress') ?? panic('a channel');
+
+describe('the progress bar', () => {
+    it('sends where the import has got to, then each batch as it is worked', () => {
+        start();
+        constant importId = queueQuietly();
+        constant page = watch(importId);
+        assertEqual(page.received(), ['{"done":0,"total":25}']);
+        app.context.batchQueued.publish('') ?? panic('published');
+        assertEqual(
+            page.received(),
+            [
+                '{"done":0,"total":25}',
+                '{"done":10,"total":25}',
+                '{"done":20,"total":25}',
+                '{"done":25,"total":25}',
+            ],
+        );
+    });
+
+    it('works an import as soon as it is posted, and a page opened later starts there', () => {
+        start();
+        constant posted = app.onRequest(
+            app.context,
+            Request.create(
+                'POST',
+                '/imports',
+                headers = Headers({ 'content-type': 'application/json' }),
+                body = bytes('{"total":12}'),
+            ),
+            createResponse(),
+        );
+        assertEqual(posted.status, 201);
+        assertEqual(readText(posted), '{"id":1}');
+        assertEqual(watch(1).received(), ['{"done":12,"total":12}']);
+    });
+
+    it('finds the batches nobody was told about within a minute', () => {
+        start();
+        constant importId = queueQuietly();
+        constant page = watch(importId);
+        advanceTime(Duration.fromSeconds(59));
+        assertEqual(page.received(), ['{"done":0,"total":25}']);
+        advanceTime(Duration.fromSeconds(1));
+        assertEqual(page.received().length, 4);
+        assertEqual(page.received()[3], '{"done":25,"total":25}');
+    });
+
+    it('ends every stream when figures may have been lost, and a new one starts afresh', () => {
+        start();
+        constant importId = queueQuietly();
+        constant page = watch(importId);
+        assertEqual(page.closed, false);
+        loseMessages(progressChannel());
+        assertEqual(page.closed, true);
+        // What the browser does by itself: open it again, and be told
+        // the figure as it stands.
+        app.context.batchQueued.publish('') ??
+            panic('published');
+        assertEqual(watch(importId).received(), ['{"done":25,"total":25}']);
+    });
+
+    it('serves the page, and refuses an import there is none of', () => {
+        start();
+        constant importId = queueQuietly();
+        constant shown = get(`/imports/{importId}`);
+        assertEqual(shown.status, 200);
+        constant text = readText(shown);
+        assertEqual(
+            text.contains(
+                '<progress id="bar" max="25" value="0" data-feed="/imports/1/progress"></progress>',
+            ),
+            true,
+        );
+        assertEqual(
+            text.contains('new EventSource(bar.dataset.feed).onmessage = (event) => {'),
+            true,
+        );
+        assertEqual(get('/imports/2').status, 404);
+        assertEqual(get('/imports/2/progress').status, 404);
+    });
+});
