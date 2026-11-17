@@ -1687,6 +1687,143 @@ export constant app = Application.create(
 ```
 
 
+A chat, two-way and for signed-in visitors only, over WebSockets on Redis: a route that refuses a visitor with no session, a connection whose state is its room and how many lines it has said (never who the visitor is, which is read from the session for every line), `sessions.guard` so the connection lasts as long as the session (*Cookies, locks and sessions*), and every line sent to the room through a `Broadcast` on the same Redis that keeps the sessions, so signing out on one server closes the visitor's connections on all of them. Its tests are `src/index.test.sk8` beside it, on a real Redis with its channels intercepted, and `skate serve`'s own tests serve it two processes at once.
+
+<!-- example: examples/chat/src/index.sk8 -->
+```sk8
+// A chat over WebSockets, for visitors who have said who they are: each
+// line goes to everyone in the room, on every server, through a
+// `Broadcast` on a Redis channel; a connection lasts as long as its
+// visitor's session, which lives on the same Redis, so signing out on
+// one server closes the visitor's connections on all of them
+// (`docs/language.md`, *Broadcasting*).
+//
+// `skate-test`'s Redis test runs `index.test.sk8` against a throwaway
+// `redis-server` that `REDIS_URL` names, and `skate-serve`'s
+// `channels.rs` serves it, two processes at once.
+
+import @skate.broadcast [Broadcast];
+import @skate.channel [Channel];
+import @skate.http [
+    Application,
+    CloseCode,
+    Forbidden,
+    Request,
+    Response,
+    Routes,
+    WebSocket,
+    WebSocketHandler,
+];
+import @skate.process [Environment];
+import @skate.redis [Redis];
+import @skate.session [SessionStore];
+
+// Who a visitor is: what the session holds, read afresh for every line,
+// so a new name shows from the next line on.
+export type Visitor = { name: string };
+
+export type Context = { members: Broadcast, sessions: SessionStore<Visitor> };
+
+// What a connection keeps between its messages: its room, and how many
+// lines it has said. Never who the visitor is: that's the session's.
+type Seat = { room: string, said: integer };
+
+type Settings = { REDIS_URL: string };
+
+constant settings = Environment.decode(Settings, Environment.all()) ?? panic('set REDIS_URL');
+
+constant cache = Redis.configure(settings.REDIS_URL) ?? panic('a Redis URL');
+
+// The most lines one connection may say.
+constant limit = 1000;
+
+constant inRoom = (room: string): string => `room:{room}`;
+
+constant join = (context: Context, socket: WebSocket, seat: Seat): Result<Seat, Error> => {
+    context.members.add(socket, inRoom(seat.room));
+    return ok(seat);
+};
+
+// Once per message, each a run of its own. What it returns is the state
+// the next message sees.
+constant say = (
+    context: Context,
+    socket: WebSocket,
+    seat: Seat,
+    text: string,
+): Result<Seat, Error> => {
+    if (seat.said >= limit) {
+        socket.close(CloseCode.policyViolation, 'too many lines');
+        return ok(seat);
+    }
+    // The name as the session has it now, through the request that
+    // opened the connection. No session any more: nothing is said.
+    constant visitor = try context.sessions.read(socket.request) ?? return ok(seat);
+    try context.members.sendJson(inRoom(seat.room), { from: visitor.name, text });
+    return ok(Seat({ room: seat.room, said: seat.said + 1 }));
+};
+
+constant chat = WebSocketHandler.create(onOpen = join, onTextMessage = say);
+
+// `GET /chat/:room`, sent by `new WebSocket(…)`: an ordinary route. It
+// refuses a visitor with no session, and answers the rest with the
+// upgrade, which checks the handshake and the `Origin`. `guard` wraps
+// the handler so the connection ends when the session does (close code
+// 3000) and keeps the session from going idle meanwhile.
+constant handleChat = (
+    context: Context,
+    request: Request<{ room: string }>,
+    response: Response,
+): Result<Response, Error> => {
+    if (try context.sessions.read(request) == null) {
+        fail Forbidden({ reason: 'say who you are first' });
+    }
+    constant seat = Seat({ room: request.params.room, said: 0 });
+    return response.upgrade(request, context.sessions.guard(chat), context, seat);
+};
+
+type SignIn = { name: string };
+
+// `POST /signin`, with the name: a session of its own, under a new
+// identifier.
+constant handleSignIn = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => {
+    constant form = try request.decodeJson(SignIn);
+    constant session = try context.sessions.lock(request);
+    return session.save(response.setText('signed in'), Visitor({ name: form.name }), renew = true);
+};
+
+// `POST /signout`: the session ends, and with it every connection it
+// opened, on every server.
+constant handleSignOut = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => {
+    constant session = try context.sessions.lock(request);
+    return session.remove(response.setText('signed out'));
+};
+
+constant pages = Routes.create(Context)
+    .add('GET', '/chat/:room', handleChat)
+    .add('POST', '/signin', handleSignIn)
+    .add('POST', '/signout', handleSignOut);
+
+constant respond = (context: Context, request: Request, response: Response): Response =>
+    pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+
+export constant app = Application.create(
+    context = Context({
+        members: Broadcast.create(Channel.configure(cache, 'chat-lines') ?? panic('a channel')),
+        sessions: SessionStore.create(Visitor, cache) ?? panic('a session store'),
+    }),
+    onRequest = respond,
+);
+```
+
 ### Cryptography
 
 <!-- fragment: lines from different places in an app, shown together -->
