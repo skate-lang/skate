@@ -31,9 +31,11 @@ mod regex;
 mod route;
 pub use route::set_trusted_origins;
 mod secret;
+pub mod shared;
 pub mod sql;
 mod string;
 pub mod testing;
+pub mod timers;
 mod timestamp;
 mod tls;
 
@@ -75,6 +77,8 @@ pub fn natives() -> NativeTable {
         .chain(string::NATIVES)
         .chain(timestamp::NATIVES)
         .chain(secret::NATIVES)
+        .chain(shared::NATIVES)
+        .chain(timers::NATIVES)
     {
         table.register(name, *native);
     }
@@ -119,6 +123,7 @@ pub fn end_run(vm: &mut Vm<'_>) {
     sql::forget(&of("Database"));
     redis::forget(&of("Redis"));
     client::forget(&of("HttpClient"));
+    shared::forget(&of("Shared"));
 }
 
 /// Keeps what the process holds for these handles past the end of the
@@ -150,6 +155,7 @@ pub fn retire(resources: &[skate_vm::Resource]) {
     postgres::retire(resources);
     redis::retire(resources);
     client::retire(resources);
+    shared::retire(resources);
 }
 
 /// What the process keeps for the handles configured with one set of

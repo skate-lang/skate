@@ -129,13 +129,27 @@ pub fn load(project: &Project) -> Result<Loaded, LoadError> {
         &development_trusted_origins(project).map_err(LoadError::Io)?,
         true,
     );
-    load_with(
+    let profile = development_profile(project).map_err(LoadError::Io)?;
+    skate_std::timers::set_maximum(profile.timers.maximum, true);
+    skate_std::timers::own_version_here();
+    let loaded = load_with(
         project,
         skate_std::natives(),
         Limits::default(),
         &parameters,
         Tests::Include,
-    )
+    )?;
+    loaded.limit_shared_here(&profile);
+    Ok(loaded)
+}
+
+/// The project's `development` profile, as `skate.toml` gives it.
+pub fn development_profile(project: &Project) -> Result<skate_config::Profile, String> {
+    let config = skate_config::read(&project.root.join(skate_config::FILE_NAME))?.config;
+    config
+        .profile("development")
+        .cloned()
+        .ok_or_else(|| "no `development` profile".to_string())
 }
 
 /// The `development` profile's parameters in the project's `skate.toml`:
@@ -469,6 +483,13 @@ fn app(program: &Program, analysis: &skate_semantics::Analysis) -> Result<u32, N
 }
 
 impl Loaded {
+    /// Checks a `set` of a `Shared` value against `profile`'s `[limits]
+    /// shared`, as one worker would, for the runs of this thread's
+    /// version outside a server: a test's, a corpus case's.
+    pub fn limit_shared_here(&self, profile: &skate_config::Profile) {
+        skate_std::shared::set_budget(skate_std::timers::version(), self.shared_budget(profile, 1));
+    }
+
     /// A top-level function of a file, by the file's import path
     /// (`index`, `lib.users`) and the function's name.
     pub fn function(&self, module: &str, name: &str) -> Option<u32> {
@@ -489,6 +510,9 @@ impl Loaded {
 
     /// A VM over the loaded program, for one request, test file or run.
     pub fn run(&self, limits: Limits) -> Run<'_> {
+        // No run on this thread holds a copy of a `Shared` value from
+        // before its last change now.
+        skate_std::shared::between_runs();
         let mut vm = Vm::session(&self.code, &self.natives, &self.globals, limits);
         vm.set_directory(self.directory.clone());
         vm.set_parameters(&self.parameters);
@@ -560,6 +584,40 @@ impl<'l> Run<'l> {
             }
             Err(mut trap) => {
                 trap.message = format!("the application's `onStart` failed: {}", trap.message);
+                Err(trap)
+            }
+        }
+    }
+
+    /// A timer's function, called as the server calls it when the timer
+    /// `key` falls due: `run` with `context`, both as `set` kept them. A
+    /// failure it returns comes back as a trap, as a panic in it does,
+    /// each saying which timer failed.
+    pub fn on_timer(
+        &mut self,
+        key: &str,
+        run: &FrozenValue,
+        context: &FrozenValue,
+    ) -> Result<(), Trap> {
+        let ran = self.guarded(|vm| {
+            let run = run.thaw();
+            let context = context.thaw();
+            let value = vm.call_closure(&run, vec![context])?;
+            Ok(vm.failure(&value))
+        });
+        match ran {
+            Ok(None) => Ok(()),
+            Ok(Some(failure)) => {
+                let said = failure.message.clone().unwrap_or(failure.rendered.clone());
+                let mut trap = Trap::new(
+                    TrapKind::HandlerFailure,
+                    format!("the timer `{key}` failed: {said}"),
+                );
+                trap.failure = Some(Box::new(failure));
+                Err(trap)
+            }
+            Err(mut trap) => {
+                trap.message = format!("the timer `{key}` failed: {}", trap.message);
                 Err(trap)
             }
         }

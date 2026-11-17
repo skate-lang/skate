@@ -335,7 +335,10 @@ impl Checker<'_> {
             // A profile's parameters arrive typed and nested, as JSON
             // does; environment variables are flat text.
             "@skate.process" if def.name.starts_with("ProfileParameters.") => Boundary::Json,
-            "@skate.process" => Boundary::Environment,
+            // A `Shared` value is kept in memory, frozen, as a top-level
+            // constant is: no format, so any `Data`.
+            "@skate.process" if def.name.starts_with("Environment.") => Boundary::Environment,
+            "@skate.process" => Boundary::Any,
             "@skate.redis" => Boundary::Redis,
             _ => Boundary::Any,
         }

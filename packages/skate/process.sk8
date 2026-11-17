@@ -1,8 +1,10 @@
-// The process: what the operating system handed it.
-// `import @skate.process [Environment, ProfileParameters];`
+// The process: what the operating system handed it, and what it keeps
+// between runs.
+// `import @skate.process [Environment, ProfileParameters, Shared, Timers];`
 
 import @skate.errors [DecodeError, Validator];
 import @skate.json [Json];
+import @skate.timestamp [Timestamp];
 
 // The environment variables, as names to values. A plain `Map`, so
 // every map operation reads it -- `environment['MODE'] ?? 'prod'`,
@@ -50,3 +52,56 @@ export constant ProfileParameters.decode = (
     maxIssues: integer | null = 100,
     rules: Validator<$Parameters> | null = null,
 ): Result<$Parameters, DecodeError> => native;
+
+// Timers of this process, by key: how code runs later. There's no
+// `sleep`, since a run that waited would hold a worker; a timer starts a
+// run of its own when its time comes. A `Timers` value is a namespace,
+// made at the top level, so two libraries can't collide on a key and a
+// test's timers are its own: `constant reminders = Timers.create();`.
+//
+// A timer belongs to the version of the program that set it, and lives
+// until that version is released after a reload; nothing is kept across
+// a restart. What a program always wants, its `onStart` sets.
+export type Timers = native;
+
+export constant Timers.create = (): Timers => native;
+
+// At `at` (at once, if that has passed), `run` is called with `context`,
+// as a run of its own under the usual limits. A timer already set under
+// `key` is replaced. `context` is kept as it is now: a record changed
+// afterwards isn't what `run` gets, and one holding a `Lock` this run
+// holds panics, naming it. Timers of different keys run side by side;
+// one key never runs twice at once, so a `set` made while its function
+// runs takes effect when it ends. A failure is logged with the key, and
+// nothing is set again: a timer that must keep going sets itself first.
+// One more than `[profiles.<name>.timers] maximum` waiting panics.
+export constant set = (
+    self: Timers,
+    key: string,
+    at: Timestamp,
+    context: $Context,
+    run: (context: $Context) => Result<void, Error>,
+): void => native;
+
+// Forgets the timer under `key`. Does nothing if there is none.
+export constant cancel = (self: Timers, key: string): void => native;
+
+// One value the process keeps between runs, which every run can read and
+// any run can replace: settings, flags, a lookup table. Made at the top
+// level, `constant flags = Shared.create(Flags({ beta: false }));`. It's
+// memory, not a store: each process has its own, a restart forgets it,
+// and a reload starts the new version from `initial` for its `onStart`
+// to fill.
+export type Shared<$Value> = native;
+
+export constant Shared.create = (initial: $Value extends Data): Shared<$Value> => native;
+
+// The value as it is now. A run that changes what it got changes its own
+// copy, and nobody else's.
+export constant get = (self: Shared<$Value>): $Value => native;
+
+// Replaces it, whole, for every run that reads it from now on: two runs
+// that `set` at once leave one of the two values. A change that reads
+// the value first takes a `Lock`. Counted under `[limits] shared`, with
+// the top-level constants: a value that would take more panics.
+export constant set = (self: Shared<$Value>, value: $Value): void => native;

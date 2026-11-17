@@ -22,6 +22,11 @@
 //! checked as a file, with standard-library imports supplied below. A
 //! marker that isn't needed is itself a failure, as a stale coverage
 //! waiver is.
+//!
+//! A block that shows a whole file of the repository carries `<!--
+//! example: path -->` instead, and must be that file exactly: the file is
+//! checked and tested where it lives, as the project it belongs to, and
+//! this keeps what the document shows from drifting away from it.
 
 use std::collections::HashSet;
 
@@ -69,6 +74,8 @@ struct Block {
     text: String,
     /// The reason it can't be a file, from its `<!-- fragment: … -->`.
     fragment: Option<String>,
+    /// The file it shows, from its `<!-- example: … -->`.
+    example: Option<String>,
 }
 
 fn blocks() -> Vec<Block> {
@@ -82,16 +89,19 @@ fn blocks() -> Vec<Block> {
             i += 1;
             continue;
         }
-        let fragment = lines[..i]
-            .iter()
-            .rev()
-            .find(|l| !l.trim().is_empty())
-            .and_then(|l| {
-                l.trim()
-                    .strip_prefix("<!-- fragment:")
-                    .and_then(|rest| rest.strip_suffix("-->"))
-                    .map(|reason| reason.trim().to_string())
-            });
+        let marker = |name: &str| {
+            lines[..i]
+                .iter()
+                .rev()
+                .find(|l| !l.trim().is_empty())
+                .and_then(|l| {
+                    l.trim()
+                        .strip_prefix(&format!("<!-- {name}:"))
+                        .and_then(|rest| rest.strip_suffix("-->"))
+                        .map(|said| said.trim().to_string())
+                })
+        };
+        let (fragment, example) = (marker("fragment"), marker("example"));
         let start = i + 1;
         let end = (start..lines.len())
             .find(|&j| lines[j].trim_end() == "```")
@@ -101,6 +111,7 @@ fn blocks() -> Vec<Block> {
             line: start + 1,
             text: lines[start..end].join("\n") + "\n",
             fragment,
+            example,
         });
         i = end + 1;
     }
@@ -182,7 +193,8 @@ fn every_type_an_example_names_exists() {
 
 #[test]
 fn every_whole_file_example_checks() {
-    for block in blocks() {
+    // A file of the repository's own is checked where it lives.
+    for block in blocks().into_iter().filter(|b| b.example.is_none()) {
         let mut program = Program::new();
         let source = format!("{PREAMBLE}\n{}", block.text);
         let file = program.add_file("index", "the example", source);
@@ -213,6 +225,33 @@ fn every_whole_file_example_checks() {
                 problems.join("\n"),
             ),
         }
+    }
+}
+
+/// A block marked as showing a file of the repository shows it exactly,
+/// so the worked example the document teaches is the one its tests run
+/// (`examples/reminders`, in *Timers and shared values*).
+#[test]
+fn every_file_an_example_shows_is_the_file() {
+    let shown: Vec<Block> = blocks()
+        .into_iter()
+        .filter(|b| b.example.is_some())
+        .collect();
+    assert!(!shown.is_empty(), "the reminders example is shown");
+    for block in shown {
+        let path = block.example.as_deref().unwrap_or_default();
+        let file =
+            std::fs::read_to_string(skate_conformance::root().join(path)).unwrap_or_else(|error| {
+                panic!(
+                    "docs/language.md:{} shows {path}, which can't be read: {error}",
+                    block.line
+                )
+            });
+        assert_eq!(
+            block.text, file,
+            "docs/language.md:{} (example {}) should be {path} as it is",
+            block.line, block.number
+        );
     }
 }
 

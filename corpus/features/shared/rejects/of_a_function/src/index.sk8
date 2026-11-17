@@ -1,0 +1,11 @@
+// feature: a `Shared` holds `Data`, which a function isn't: it's kept frozen between runs, as a top-level constant is, and handed to every run as a copy
+// describes: "Timers and shared values"
+// expect: error E0416
+
+import @skate.process [Shared];
+
+constant double = (n: integer): integer => n * 2;
+
+constant rule = Shared.create(double);
+
+export constant main = (): integer => rule.get()(2);

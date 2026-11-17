@@ -1,0 +1,141 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `Shared` value starts as `initial`; a `set` in one run is what the next run's `get` gives; a run that changes the copy it got changes nobody else's; and two `Shared` values are separate"
+---
+global g12 flags = index.flags
+global g13 other = index.other
+global g14 seen = index.seen
+global g15 timers = index.timers
+
+fn index.describe (src/index.sk8) params=1 captures=0 frame=13
+    ; r0=value
+    0  LoadConst r5, "beta "                ; 24:5
+    1  GetField r7, r0, .beta, #0           ; 24:13
+    2  JumpIfFalse r7, -> 5                 ; 24:12
+    3  LoadConst r6, "on"                   ; 24:27
+    4  Jump -> 6                            ; 24:12
+    5  LoadConst r6, "off"                  ; 24:34
+    6  ConcatStr r4, r5, r6                 ; 24:5
+    7  LoadConst r8, ", "
+    8  ConcatStr r3, r4, r8
+    9  GetField r11, r0, .regions, #1       ; 24:43
+   10  Call r11, @skate.array.$Item[].length
+   11  Move r10, r11
+   12  ToText r9, r10, s64
+   13  ConcatStr r2, r3, r9                 ; 24:5
+   14  LoadConst r12, " regions"
+   15  ConcatStr r1, r2, r12
+   16  Return r1
+
+fn index.turnOn (src/index.sk8) params=1 captures=0 frame=8
+    ; r0=context
+    0  LoadGlobal r2, g12 flags             ; 32:5
+    1  LoadBool r4, true                    ; 32:29
+    2  LoadGlobal r7, g12 flags             ; 32:44
+    3  Call r7, @skate.process.Shared.get
+    4  Move r6, r7
+    5  GetField r5, r6, .regions, #1
+    6  MakeRecord r3, Flags, r4             ; 32:21
+    7  Call r2, @skate.process.Shared.set   ; 32:5
+    8  Move r1, r2
+    9  LoadNull r2                          ; 33:12
+   10  MakeOk r1, r2
+   11  Return r1
+
+fn index.look (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=context
+    0  LoadGlobal r2, g14 seen              ; 38:5
+    1  LoadGlobal r5, g12 flags             ; 38:23
+    2  Call r5, @skate.process.Shared.get
+    3  Move r4, r5
+    4  Call r4, index.describe              ; 38:14
+    5  Move r3, r4
+    6  Call r2, @skate.process.Shared.set   ; 38:5
+    7  Move r1, r2
+    8  LoadNull r2                          ; 39:12
+    9  MakeOk r1, r2
+   10  Return r1
+
+fn index.inAnotherRun (src/index.sk8) params=2 captures=0 frame=10
+    ; r0=key r1=run
+    0  LoadGlobal r3, g15 timers            ; 44:5
+    1  Move r4, r0                          ; 44:16
+    2  Call r8, @skate.timestamp.Timestamp.now ; 44:21
+    3  Move r5, r8
+    4  LoadBool r9, false                   ; 44:56
+    5  MakeRecord r6, Nothing, r9           ; 44:46
+    6  Move r7, r1                          ; 44:66
+    7  Call r3, @skate.process.Timers.set   ; 44:5
+    8  Move r2, r3
+    9  LoadInt r4, 0                        ; 45:38
+   10  Call r4, @skate.timestamp.Duration.fromSeconds ; 45:17
+   11  Move r3, r4
+   12  Call r3, @skate.test.advanceTime     ; 45:5
+   13  Move r2, r3
+   14  ReturnNull
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=10
+    ; r0=initial r1=mine
+    0  LoadGlobal r3, g12 flags             ; 49:33
+    1  Call r3, @skate.process.Shared.get
+    2  Move r2, r3
+    3  Call r2, index.describe              ; 49:24
+    4  Move r0, r2
+    5  LoadConst r3, "turn on"              ; 50:18
+    6  MakeClosure r4, index.turnOn         ; 50:29
+    7  Call r3, index.inAnotherRun          ; 50:5
+    8  Move r2, r3
+    9  LoadGlobal r2, g12 flags             ; 52:20
+   10  Call r2, @skate.process.Shared.get
+   11  Move r1, r2
+   12  GetField r3, r1, .regions, #1        ; 53:5
+   13  LoadConst r4, "ap"                   ; 53:23
+   14  Call r3, @skate.array.$Item[].push   ; 53:5
+   15  SetField r1, .regions, #1, r4
+   16  Move r2, r3
+   17  LoadConst r3, "look"                 ; 54:18
+   18  MakeClosure r4, index.look           ; 54:26
+   19  Call r3, index.inAnotherRun          ; 54:5
+   20  Move r2, r3
+   21  Move r3, r0                          ; 55:14
+   22  Move r7, r1                          ; 55:58
+   23  Call r7, index.describe              ; 55:49
+   24  Move r4, r7
+   25  LoadGlobal r8, g13 other             ; 55:72
+   26  Call r8, @skate.process.Shared.get
+   27  Move r5, r8
+   28  LoadGlobal r9, g14 seen              ; 55:31
+   29  Call r9, @skate.process.Shared.get
+   30  Move r6, r9
+   31  MakeRecord r2, { initial: string, mine: string, other: string, theirs: string }, r3 ; 55:12
+   32  Return r2
+
+fn index.flags (src/index.sk8) params=0 captures=0 frame=7
+    0  LoadBool r3, false                   ; 17:46
+    1  LoadConst r5, "eu"                   ; 17:63
+    2  LoadConst r6, "us"                   ; 17:69
+    3  MakeArray r4, r5, 2                  ; 17:62
+    4  MakeRecord r1, Flags, r3             ; 17:38
+    5  LoadConst r2, type Flags             ; 17:18
+    6  Call r1, @skate.process.Shared.create
+    7  Move r0, r1
+    8  Return r0
+
+fn index.other (src/index.sk8) params=0 captures=0 frame=3
+    0  LoadConst r1, "off"                  ; 18:32
+    1  LoadConst r2, type string            ; 18:18
+    2  Call r1, @skate.process.Shared.create
+    3  Move r0, r1
+    4  Return r0
+
+fn index.seen (src/index.sk8) params=0 captures=0 frame=3
+    0  LoadConst r1, "nothing yet"          ; 19:31
+    1  LoadConst r2, type string            ; 19:17
+    2  Call r1, @skate.process.Shared.create
+    3  Move r0, r1
+    4  Return r0
+
+fn index.timers (src/index.sk8) params=0 captures=0 frame=2
+    0  Call r1, @skate.process.Timers.create ; 21:19
+    1  Move r0, r1
+    2  Return r0

@@ -326,6 +326,9 @@ pub fn run_project(config: &Path) -> Result<String, String> {
                 &skate_program::development_trusted_origins(&project)?,
                 true,
             );
+            let profile = skate_program::development_profile(&project)?;
+            skate_std::timers::set_maximum(profile.timers.maximum, true);
+            skate_std::timers::own_version_here();
             let loaded = skate_program::load_with(
                 &project,
                 skate_std::natives(),
@@ -334,6 +337,7 @@ pub fn run_project(config: &Path) -> Result<String, String> {
                 skate_program::Tests::Include,
             )
             .map_err(|error| error.to_string())?;
+            loaded.limit_shared_here(&profile);
             let main = loaded
                 .entry_function("main")
                 .ok_or("no `main` in src/index.sk8")?;

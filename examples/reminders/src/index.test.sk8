@@ -1,0 +1,83 @@
+// Tests for the reminders, under a clock of the test's own:
+// `advanceTime` moves it, running each timer that comes due on the way,
+// so a minute's sweep is tested without waiting a minute. Each test
+// fills its own database, and calls the app's `onStart` itself, as the
+// server does before the first request.
+
+import @skate.http [Headers, Request];
+import @skate.json [Json];
+import @skate.log [log];
+import @skate.sql [sql, Database];
+import @skate.test [advanceTime, assertEqual, createResponse, describe, it, logged];
+import @skate.timestamp [Duration, Timestamp];
+import index [app, Context];
+
+// A private, empty database: connections are released after each `it`.
+constant contextOf = (db: Database): Context => ({ db, log });
+
+constant createContext = (): Context =>
+    contextOf(Database.configure('sqlite::memory:') ?? panic('settings'));
+
+// `POST /reminders`, as the server would send it: the status.
+constant add = (context: Context, message: string, due: Timestamp): integer => {
+    constant body = Json.encode({ message, due });
+    constant response = app.onRequest(
+        context,
+        Request.create(
+            'POST',
+            '/reminders',
+            headers = Headers({ 'content-type': 'application/json' }),
+            body = bytes(body),
+        ),
+        createResponse(),
+    );
+    return response.status;
+};
+
+// What was sent, oldest first: the reminders the log says went.
+constant sent = (): string[] =>
+    logged().filter((entry) => entry.message.startsWith('reminder: ')).map((entry) =>
+        entry.message);
+
+constant minutes = (count: integer): Duration => Duration.fromMinutes(count);
+
+describe('reminders', () => {
+    it('sends one due now as soon as it is added, once', () => {
+        constant context = createContext();
+        advanceTime(minutes(0));
+        app.onStart(context) ?? panic('start');
+        assertEqual(add(context, 'call Ada', Timestamp.now()), 201);
+        assertEqual(sent(), []);
+        // The request set the sweep to now.
+        advanceTime(minutes(0));
+        assertEqual(sent(), ['reminder: call Ada']);
+        // Later sweeps find it sent.
+        advanceTime(minutes(5));
+        assertEqual(sent(), ['reminder: call Ada']);
+    });
+
+    it('sends a later one at the first sweep after it is due', () => {
+        constant context = createContext();
+        advanceTime(minutes(0));
+        app.onStart(context) ?? panic('start');
+        add(context, 'stand up', Timestamp.now() + Duration.fromSeconds(90));
+        advanceTime(minutes(1));
+        assertEqual(sent(), []);
+        advanceTime(minutes(1));
+        assertEqual(sent(), ['reminder: stand up']);
+    });
+
+    it('sends at start what was written before, with no timer set', () => {
+        constant context = createContext();
+        advanceTime(minutes(0));
+        app.onStart(context) ?? panic('start');
+        // A row written by a version that's gone, whose timer went with
+        // it: the next version's `onStart` sweeps, and finds it.
+        context.db.execute(
+            sql`INSERT INTO reminders (message, due) VALUES ('water the plants', {Timestamp.now()})`,
+        ) ??
+            panic('insert');
+        app.onStart(context) ?? panic('start again');
+        assertEqual(sent(), ['reminder: water the plants']);
+    });
+});

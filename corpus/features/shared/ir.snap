@@ -1,0 +1,61 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `Shared` value starts as `initial`; a `set` in one run is what the next run's `get` gives; a run that changes the copy it got changes nobody else's; and two `Shared` values are separate"
+---
+global g12 flags: Shared<Flags> = index.flags
+global g13 other: Shared<string> = index.other
+global g14 seen: Shared<string> = index.seen
+global g15 timers: Timers = index.timers
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, InvalidImage => @skate.image.InvalidImage.message, LockBusy => @skate.lock.LockBusy.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r3 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r4 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r5 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r6 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r7 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+fn index.describe(value%0: Flags): string {
+    return add(add(add(add("beta ", if(value%0.beta#0, "on", "off")), ", "), to_text(call @skate.array.$Item[].length(value%0.regions#1))), " regions")
+}
+
+fn index.turnOn(context%0: Nothing): Result<void, Error> {
+    call @skate.process.Shared.set(g12, Flags { true, call @skate.process.Shared.get(g12).regions#1 })
+    return ok(null)
+}
+
+fn index.look(context%0: Nothing): Result<void, Error> {
+    call @skate.process.Shared.set(g14, call index.describe(call @skate.process.Shared.get(g12)))
+    return ok(null)
+}
+
+fn index.inAnotherRun(key%0: string, run%1: (context: Nothing) => Result<void, Error>): void {
+    call @skate.process.Timers.set(g15, key%0, call @skate.timestamp.Timestamp.now(), Nothing { false }, run%1)
+    call @skate.test.advanceTime(call @skate.timestamp.Duration.fromSeconds(0: integer))
+}
+
+fn index.main(): { initial: string, mine: string, other: string, theirs: string } {
+    let initial%0: string = call index.describe(call @skate.process.Shared.get(g12))
+    call index.inAnotherRun("turn on", index.turnOn)
+    let mutable mine%1: Flags = call @skate.process.Shared.get(g12)
+    call_mutating @skate.array.$Item[].push(mine%1.regions#1, "ap") into mine%1.regions#1
+    call index.inAnotherRun("look", index.look)
+    return record { initial%0, call index.describe(mine%1), call @skate.process.Shared.get(g13), call @skate.process.Shared.get(g14) }
+}
+
+fn index.flags(): Shared<Flags> {
+    return call @skate.process.Shared.create(Flags { false, ["eu", "us"]: string[] }, type Flags)
+}
+
+fn index.other(): Shared<string> {
+    return call @skate.process.Shared.create("off", type string)
+}
+
+fn index.seen(): Shared<string> {
+    return call @skate.process.Shared.create("nothing yet", type string)
+}
+
+fn index.timers(): Timers {
+    return call @skate.process.Timers.create()
+}

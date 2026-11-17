@@ -9,7 +9,9 @@
 //! constant is read on every worker, which is what a long-running server
 //! comes to.
 
-use skate_config::{Profile, Workers};
+use std::collections::HashSet;
+
+use skate_config::{Profile, Workers, show_bytes as show, show_bytes_up as show_up};
 use skate_diagnostics::Diagnostic;
 
 use crate::Loaded;
@@ -66,31 +68,68 @@ impl Loaded {
     /// each keeping its own copy.
     pub fn shared_memory(&self, workers: usize) -> SharedMemory {
         let sizes = self.globals.sizes();
+        // A `Shared` value a constant holds is counted as part of it, at
+        // what it holds now: each worker keeps a copy of that too.
+        let mut counted = HashSet::new();
+        let held: Vec<(u64, u64)> = self
+            .globals
+            .iter()
+            .map(|constant| {
+                constant
+                    .resources()
+                    .iter()
+                    .filter(|r| r.kind == "Shared" && counted.insert(r.id))
+                    .filter_map(|r| skate_std::shared::size(r.id))
+                    .fold((0, 0), |(copy, bytes), size| {
+                        (copy + size.copy, bytes + size.bytes)
+                    })
+            })
+            .collect();
         let mut constants: Vec<ConstantSize> = self
             .code
             .globals
             .iter()
             .zip(sizes.constants.iter().zip(&sizes.bytes))
-            .filter(|(_, (copy, bytes))| **copy + **bytes > 0)
-            .map(|(global, (copy, bytes))| ConstantSize {
-                name: global.name.clone(),
-                file: self
-                    .code
-                    .functions
-                    .get(global.init.0 as usize)
-                    .and_then(|init| self.code.files.get(init.file as usize))
-                    .cloned()
-                    .unwrap_or_default(),
-                copy: *copy as u64,
-                bytes: *bytes as u64,
-            })
+            .zip(&held)
+            .map(
+                |((global, (copy, bytes)), (shared_copy, shared_bytes))| ConstantSize {
+                    name: global.name.clone(),
+                    file: self
+                        .code
+                        .functions
+                        .get(global.init.0 as usize)
+                        .and_then(|init| self.code.files.get(init.file as usize))
+                        .cloned()
+                        .unwrap_or_default(),
+                    copy: *copy as u64 + shared_copy,
+                    bytes: *bytes as u64 + shared_bytes,
+                },
+            )
+            .filter(|c| c.copy + c.bytes > 0)
             .collect();
         constants.sort_by_key(|c| std::cmp::Reverse(c.takes(workers)));
         SharedMemory {
-            per_worker: sizes.constants.iter().map(|&size| size as u64).sum(),
+            per_worker: sizes.constants.iter().map(|&size| size as u64).sum::<u64>()
+                + held.iter().map(|(copy, _)| copy).sum::<u64>(),
             workers,
-            bytes: sizes.bytes.iter().map(|&size| size as u64).sum(),
+            bytes: sizes.bytes.iter().map(|&size| size as u64).sum::<u64>()
+                + held.iter().map(|(_, bytes)| bytes).sum::<u64>(),
             constants,
+        }
+    }
+
+    /// What `[limits] shared` leaves the `Shared` values once the
+    /// constants are counted, with `workers` workers each keeping a
+    /// copy: what a `set` is checked against.
+    pub fn shared_budget(&self, profile: &Profile, workers: usize) -> skate_std::shared::Budget {
+        let sizes = self.globals.sizes();
+        let per_worker: u64 = sizes.constants.iter().map(|&size| size as u64).sum();
+        let bytes: u64 = sizes.bytes.iter().map(|&size| size as u64).sum();
+        skate_std::shared::Budget {
+            limit: profile.limits.shared,
+            workers,
+            constants: per_worker.saturating_mul(workers as u64) + bytes,
+            profile: profile.name.clone(),
         }
     }
 }
@@ -205,33 +244,6 @@ impl SharedMemory {
             ));
         }
         Some(diagnostic)
-    }
-}
-
-/// Bytes for reading, to the nearest: `900B`, `12KB`, `3.1MB`, `26MB`.
-fn show(bytes: u64) -> String {
-    shown(bytes, |n, per| (n + per / 2) / per)
-}
-
-/// [`show`] rounded up, for a total set against a limit: one just over
-/// can't read as equal to it.
-fn show_up(bytes: u64) -> String {
-    shown(bytes, u64::div_ceil)
-}
-
-fn shown(bytes: u64, round: impl Fn(u64, u64) -> u64) -> String {
-    const KB: u64 = 1 << 10;
-    const MB: u64 = 1 << 20;
-    let bytes = bytes.min(u64::MAX / 10);
-    if bytes < KB {
-        format!("{bytes}B")
-    } else if bytes < MB {
-        format!("{}KB", round(bytes, KB))
-    } else if bytes < 10 * MB {
-        let tenths = round(bytes * 10, MB);
-        format!("{}.{}MB", tenths / 10, tenths % 10)
-    } else {
-        format!("{}MB", round(bytes, MB))
     }
 }
 

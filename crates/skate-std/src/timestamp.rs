@@ -50,8 +50,10 @@ fn out_of_range(what: &str, value: i64) -> Trap {
     )
 }
 
+/// The instant now: a test's clock once `advanceTime` has moved it,
+/// the real one otherwise.
 fn now(_vm: &mut Vm<'_>, _args: Args) -> Result<Value, Trap> {
-    Ok(Value::Int(Instant::now().as_microsecond()))
+    Ok(Value::Int(crate::timers::now()))
 }
 
 fn from_seconds(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {

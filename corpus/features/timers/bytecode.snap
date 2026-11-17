@@ -1,0 +1,479 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Timers` set by key run their function with the context they were given, once, at their time, as `advanceTime` moves a test's clock: a `set` under the same key replaces, `cancel` forgets, two due run in time order, one that sets itself again runs as often as the span covers, a past time runs at the next move, the context is kept as it was, two `Timers` keep their keys apart, and a failure is logged with its key and not run again"
+---
+global g12 timers = index.timers
+global g13 others = index.others
+global g14 empty = index.empty
+
+fn index.append (src/index.sk8) params=1 captures=0 frame=5
+    ; r0=note r1=names
+    0  GetField r2, r0, .table, #0          ; 24:21
+    1  Call r2, @skate.process.Shared.get
+    2  Move r1, r2
+    3  GetField r4, r0, .name, #1           ; 25:16
+    4  Move r3, r1                          ; 25:5
+    5  Call r3, @skate.array.$Item[].push
+    6  Move r1, r4
+    7  Move r2, r3
+    8  GetField r3, r0, .table, #0          ; 26:5
+    9  Move r4, r1                          ; 26:20
+   10  Call r3, @skate.process.Shared.set   ; 26:5
+   11  Move r2, r3
+   12  LoadNull r3                          ; 27:12
+   13  MakeOk r2, r3
+   14  Return r2
+
+fn index.appendThenFail (src/index.sk8) params=1 captures=0 frame=7
+    ; r0=note r1=result
+    0  Move r3, r0                          ; 32:16
+    1  Call r3, index.append                ; 32:9
+    2  Move r1, r3
+    3  IsFailure r4, r1                     ; 32:5
+    4  JumpIfFalse r4, -> 9
+    5  Move r6, r1
+    6  AppendTrace r6, site 32:5
+    7  Return r6
+    8  Return r5
+    9  UnwrapOk r2, r1
+   10  LoadConst r5, "the disk is full"     ; 33:32
+   11  MakeRecord r4, SimpleError, r5       ; 33:22
+   12  MakeFailure r3, r4, site 33:5        ; 33:5
+   13  Return r3
+   14  LoadNull r2
+   15  ReturnNull
+
+fn index.shown (src/index.sk8) params=1 captures=0 frame=9
+    ; r0=table
+    0  LoadConst r3, "["                    ; 37:55
+    1  Move r7, r0                          ; 37:58
+    2  Call r7, @skate.process.Shared.get
+    3  Move r5, r7
+    4  LoadConst r6, ","                    ; 37:75
+    5  Call r5, @skate.array.string[].join  ; 37:58
+    6  Move r4, r5
+    7  ConcatStr r2, r3, r4                 ; 37:55
+    8  LoadConst r8, "]"
+    9  ConcatStr r1, r2, r8
+   10  Return r1
+
+fn index.later (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=seconds
+    0  Call r4, @skate.timestamp.Timestamp.now ; 40:51
+    1  Move r2, r4
+    2  Move r5, r0                          ; 40:90
+    3  Call r5, @skate.timestamp.Duration.fromSeconds ; 40:69
+    4  Move r3, r5
+    5  Call r2, @skate.timestamp.@add       ; 40:51
+    6  Move r1, r2
+    7  Return r1
+
+fn index.wait (src/index.sk8) params=1 captures=0 frame=4
+    ; r0=seconds
+    0  Move r3, r0                          ; 42:78
+    1  Call r3, @skate.timestamp.Duration.fromSeconds ; 42:57
+    2  Move r2, r3
+    3  Call r2, @skate.test.advanceTime     ; 42:45
+    4  Move r1, r2
+    5  ReturnNull
+
+fn index.tenSeconds (src/index.sk8) params=0 captures=0 frame=11
+    ; r0=table r1=before
+    0  LoadGlobal r2, g14 empty             ; 46:36
+    1  LoadConst r3, type string[]          ; 46:22
+    2  Call r2, @skate.process.Shared.create
+    3  Move r0, r2
+    4  LoadGlobal r3, g12 timers            ; 47:5
+    5  LoadConst r4, "a"                    ; 47:16
+    6  LoadInt r8, 10                       ; 47:27
+    7  Call r8, index.later                 ; 47:21
+    8  Move r5, r8
+    9  Copy r9, r0                          ; 47:39
+   10  LoadConst r10, "a"                   ; 47:52
+   11  MakeRecord r6, Note, r9              ; 47:37
+   12  MakeClosure r7, index.append         ; 47:60
+   13  Call r3, @skate.process.Timers.set   ; 47:5
+   14  Move r2, r3
+   15  LoadInt r3, 9                        ; 48:10
+   16  Call r3, index.wait                  ; 48:5
+   17  Move r2, r3
+   18  Copy r2, r0                          ; 49:29
+   19  Call r2, index.shown                 ; 49:23
+   20  Move r1, r2
+   21  LoadInt r3, 1                        ; 50:10
+   22  Call r3, index.wait                  ; 50:5
+   23  Move r2, r3
+   24  LoadConst r4, " "                    ; 51:12
+   25  ConcatStr r3, r1, r4
+   26  Move r6, r0                          ; 51:29
+   27  Call r6, index.shown                 ; 51:23
+   28  Move r5, r6
+   29  ConcatStr r2, r3, r5                 ; 51:12
+   30  Return r2
+
+fn index.replaced (src/index.sk8) params=0 captures=0 frame=11
+    ; r0=table r1=before
+    0  LoadGlobal r2, g14 empty             ; 57:36
+    1  LoadConst r3, type string[]          ; 57:22
+    2  Call r2, @skate.process.Shared.create
+    3  Move r0, r2
+    4  LoadGlobal r3, g12 timers            ; 58:5
+    5  LoadConst r4, "k"                    ; 58:16
+    6  LoadInt r8, 10                       ; 58:27
+    7  Call r8, index.later                 ; 58:21
+    8  Move r5, r8
+    9  Copy r9, r0                          ; 58:39
+   10  LoadConst r10, "first"               ; 58:52
+   11  MakeRecord r6, Note, r9              ; 58:37
+   12  MakeClosure r7, index.append         ; 58:64
+   13  Call r3, @skate.process.Timers.set   ; 58:5
+   14  Move r2, r3
+   15  LoadGlobal r3, g12 timers            ; 59:5
+   16  LoadConst r4, "k"                    ; 59:16
+   17  LoadInt r8, 30                       ; 59:27
+   18  Call r8, index.later                 ; 59:21
+   19  Move r5, r8
+   20  Copy r9, r0                          ; 59:39
+   21  LoadConst r10, "second"              ; 59:52
+   22  MakeRecord r6, Note, r9              ; 59:37
+   23  MakeClosure r7, index.append         ; 59:65
+   24  Call r3, @skate.process.Timers.set   ; 59:5
+   25  Move r2, r3
+   26  LoadInt r3, 20                       ; 60:10
+   27  Call r3, index.wait                  ; 60:5
+   28  Move r2, r3
+   29  Copy r2, r0                          ; 61:29
+   30  Call r2, index.shown                 ; 61:23
+   31  Move r1, r2
+   32  LoadInt r3, 10                       ; 62:10
+   33  Call r3, index.wait                  ; 62:5
+   34  Move r2, r3
+   35  LoadConst r4, " "                    ; 63:12
+   36  ConcatStr r3, r1, r4
+   37  Move r6, r0                          ; 63:29
+   38  Call r6, index.shown                 ; 63:23
+   39  Move r5, r6
+   40  ConcatStr r2, r3, r5                 ; 63:12
+   41  Return r2
+
+fn index.cancelled (src/index.sk8) params=0 captures=0 frame=10
+    ; r0=table
+    0  LoadGlobal r1, g14 empty             ; 69:36
+    1  LoadConst r2, type string[]          ; 69:22
+    2  Call r1, @skate.process.Shared.create
+    3  Move r0, r1
+    4  LoadGlobal r2, g12 timers            ; 70:5
+    5  LoadConst r3, "c"                    ; 70:16
+    6  LoadInt r7, 5                        ; 70:27
+    7  Call r7, index.later                 ; 70:21
+    8  Move r4, r7
+    9  Copy r8, r0                          ; 70:38
+   10  LoadConst r9, "c"                    ; 70:51
+   11  MakeRecord r5, Note, r8              ; 70:36
+   12  MakeClosure r6, index.append         ; 70:59
+   13  Call r2, @skate.process.Timers.set   ; 70:5
+   14  Move r1, r2
+   15  LoadGlobal r2, g12 timers            ; 71:5
+   16  LoadConst r3, "c"                    ; 71:19
+   17  Call r2, @skate.process.Timers.cancel ; 71:5
+   18  Move r1, r2
+   19  LoadGlobal r2, g12 timers            ; 72:5
+   20  LoadConst r3, "never set"            ; 72:19
+   21  Call r2, @skate.process.Timers.cancel ; 72:5
+   22  Move r1, r2
+   23  LoadInt r2, 10                       ; 73:10
+   24  Call r2, index.wait                  ; 73:5
+   25  Move r1, r2
+   26  Move r2, r0                          ; 74:18
+   27  Call r2, index.shown                 ; 74:12
+   28  Move r1, r2
+   29  Return r1
+
+fn index.ordered (src/index.sk8) params=0 captures=0 frame=10
+    ; r0=table
+    0  LoadGlobal r1, g14 empty             ; 79:36
+    1  LoadConst r2, type string[]          ; 79:22
+    2  Call r1, @skate.process.Shared.create
+    3  Move r0, r1
+    4  LoadGlobal r2, g12 timers            ; 80:5
+    5  LoadConst r3, "five"                 ; 80:16
+    6  LoadInt r7, 5                        ; 80:30
+    7  Call r7, index.later                 ; 80:24
+    8  Move r4, r7
+    9  Copy r8, r0                          ; 80:41
+   10  LoadConst r9, "5"                    ; 80:54
+   11  MakeRecord r5, Note, r8              ; 80:39
+   12  MakeClosure r6, index.append         ; 80:62
+   13  Call r2, @skate.process.Timers.set   ; 80:5
+   14  Move r1, r2
+   15  LoadGlobal r2, g12 timers            ; 81:5
+   16  LoadConst r3, "three"                ; 81:16
+   17  LoadInt r7, 3                        ; 81:31
+   18  Call r7, index.later                 ; 81:25
+   19  Move r4, r7
+   20  Copy r8, r0                          ; 81:42
+   21  LoadConst r9, "3"                    ; 81:55
+   22  MakeRecord r5, Note, r8              ; 81:40
+   23  MakeClosure r6, index.append         ; 81:63
+   24  Call r2, @skate.process.Timers.set   ; 81:5
+   25  Move r1, r2
+   26  LoadInt r2, 10                       ; 82:10
+   27  Call r2, index.wait                  ; 82:5
+   28  Move r1, r2
+   29  Move r2, r0                          ; 83:18
+   30  Call r2, index.shown                 ; 83:12
+   31  Move r1, r2
+   32  Return r1
+
+fn index.tick (src/index.sk8) params=1 captures=0 frame=9
+    ; r0=context r1=since
+    0  LoadGlobal r3, g12 timers            ; 92:5
+    1  LoadConst r4, "tick"                 ; 92:16
+    2  LoadInt r8, 10                       ; 92:30
+    3  Call r8, index.later                 ; 92:24
+    4  Move r5, r8
+    5  Copy r6, r0                          ; 92:35
+    6  MakeClosure r7, index.tick           ; 92:44
+    7  Call r3, @skate.process.Timers.set   ; 92:5
+    8  Move r2, r3
+    9  Call r5, @skate.timestamp.Timestamp.now ; 93:23
+   10  Move r3, r5
+   11  GetField r4, r0, .started, #1        ; 93:41
+   12  Call r3, @skate.timestamp.@subtract~2 ; 93:23
+   13  Move r2, r3
+   14  Call r2, @skate.timestamp.Duration.toSeconds ; 93:22
+   15  Move r1, r2
+   16  GetField r4, r0, .table, #0          ; 94:33
+   17  ToText r5, r1, s64                   ; 94:54
+   18  MakeRecord r3, Note, r4              ; 94:24
+   19  Call r3, index.append                ; 94:12
+   20  Move r2, r3
+   21  Return r2
+
+fn index.repeating (src/index.sk8) params=0 captures=0 frame=13
+    ; r0=table r1=started
+    0  LoadGlobal r2, g14 empty             ; 99:36
+    1  LoadConst r3, type string[]          ; 99:22
+    2  Call r2, @skate.process.Shared.create
+    3  Move r0, r2
+    4  Call r2, @skate.timestamp.Timestamp.now ; 100:24
+    5  Move r1, r2
+    6  LoadGlobal r3, g12 timers            ; 101:5
+    7  LoadConst r4, "tick"                 ; 101:16
+    8  Copy r8, r1                          ; 101:24
+    9  LoadInt r10, 10                      ; 101:55
+   10  Call r10, @skate.timestamp.Duration.fromSeconds ; 101:34
+   11  Move r9, r10
+   12  Call r8, @skate.timestamp.@add       ; 101:24
+   13  Move r5, r8
+   14  Copy r11, r0                         ; 101:67
+   15  Move r12, r1                         ; 101:74
+   16  MakeRecord r6, Tick, r11             ; 101:65
+   17  MakeClosure r7, index.tick           ; 101:86
+   18  Call r3, @skate.process.Timers.set   ; 101:5
+   19  Move r2, r3
+   20  LoadInt r3, 30                       ; 102:10
+   21  Call r3, index.wait                  ; 102:5
+   22  Move r2, r3
+   23  LoadGlobal r3, g12 timers            ; 103:5
+   24  LoadConst r4, "tick"                 ; 103:19
+   25  Call r3, @skate.process.Timers.cancel ; 103:5
+   26  Move r2, r3
+   27  Move r3, r0                          ; 104:18
+   28  Call r3, index.shown                 ; 104:12
+   29  Move r2, r3
+   30  Return r2
+
+fn index.past (src/index.sk8) params=0 captures=0 frame=11
+    ; r0=table r1=before
+    0  LoadGlobal r2, g14 empty             ; 110:36
+    1  LoadConst r3, type string[]          ; 110:22
+    2  Call r2, @skate.process.Shared.create
+    3  Move r0, r2
+    4  LoadGlobal r3, g12 timers            ; 111:5
+    5  LoadConst r4, "late"                 ; 111:16
+    6  LoadInt r8, -3600                    ; 111:31
+    7  Call r8, index.later                 ; 111:24
+    8  Move r5, r8
+    9  Copy r9, r0                          ; 111:45
+   10  LoadConst r10, "late"                ; 111:58
+   11  MakeRecord r6, Note, r9              ; 111:43
+   12  MakeClosure r7, index.append         ; 111:69
+   13  Call r3, @skate.process.Timers.set   ; 111:5
+   14  Move r2, r3
+   15  Copy r2, r0                          ; 112:29
+   16  Call r2, index.shown                 ; 112:23
+   17  Move r1, r2
+   18  LoadInt r3, 0                        ; 113:10
+   19  Call r3, index.wait                  ; 113:5
+   20  Move r2, r3
+   21  LoadConst r4, " "                    ; 114:12
+   22  ConcatStr r3, r1, r4
+   23  Move r6, r0                          ; 114:29
+   24  Call r6, index.shown                 ; 114:23
+   25  Move r5, r6
+   26  ConcatStr r2, r3, r5                 ; 114:12
+   27  Return r2
+
+fn index.kept (src/index.sk8) params=0 captures=0 frame=9
+    ; r0=table r1=note
+    0  LoadGlobal r2, g14 empty             ; 119:36
+    1  LoadConst r3, type string[]          ; 119:22
+    2  Call r2, @skate.process.Shared.create
+    3  Move r0, r2
+    4  Copy r2, r0                          ; 120:27
+    5  LoadConst r3, "before"               ; 120:40
+    6  MakeRecord r1, Note, r2              ; 120:25
+    7  LoadGlobal r3, g12 timers            ; 121:5
+    8  LoadConst r4, "kept"                 ; 121:16
+    9  LoadInt r8, 1                        ; 121:30
+   10  Call r8, index.later                 ; 121:24
+   11  Move r5, r8
+   12  Copy r6, r1                          ; 121:34
+   13  MakeClosure r7, index.append         ; 121:40
+   14  Call r3, @skate.process.Timers.set   ; 121:5
+   15  Move r2, r3
+   16  LoadConst r2, "after"                ; 122:17
+   17  SetField r1, .name, #1, r2
+   18  LoadInt r3, 1                        ; 123:10
+   19  Call r3, index.wait                  ; 123:5
+   20  Move r2, r3
+   21  Move r3, r0                          ; 124:18
+   22  Call r3, index.shown                 ; 124:12
+   23  Move r2, r3
+   24  Return r2
+
+fn index.separate (src/index.sk8) params=0 captures=0 frame=10
+    ; r0=table
+    0  LoadGlobal r1, g14 empty             ; 129:36
+    1  LoadConst r2, type string[]          ; 129:22
+    2  Call r1, @skate.process.Shared.create
+    3  Move r0, r1
+    4  LoadGlobal r2, g12 timers            ; 130:5
+    5  LoadConst r3, "same"                 ; 130:16
+    6  LoadInt r7, 1                        ; 130:30
+    7  Call r7, index.later                 ; 130:24
+    8  Move r4, r7
+    9  Copy r8, r0                          ; 130:41
+   10  LoadConst r9, "one"                  ; 130:54
+   11  MakeRecord r5, Note, r8              ; 130:39
+   12  MakeClosure r6, index.append         ; 130:64
+   13  Call r2, @skate.process.Timers.set   ; 130:5
+   14  Move r1, r2
+   15  LoadGlobal r2, g13 others            ; 131:5
+   16  LoadConst r3, "same"                 ; 131:16
+   17  LoadInt r7, 1                        ; 131:30
+   18  Call r7, index.later                 ; 131:24
+   19  Move r4, r7
+   20  Copy r8, r0                          ; 131:41
+   21  LoadConst r9, "two"                  ; 131:54
+   22  MakeRecord r5, Note, r8              ; 131:39
+   23  MakeClosure r6, index.append         ; 131:64
+   24  Call r2, @skate.process.Timers.set   ; 131:5
+   25  Move r1, r2
+   26  LoadInt r2, 1                        ; 132:10
+   27  Call r2, index.wait                  ; 132:5
+   28  Move r1, r2
+   29  Move r2, r0                          ; 133:18
+   30  Call r2, index.shown                 ; 133:12
+   31  Move r1, r2
+   32  Return r1
+
+fn index.failed (src/index.sk8) params=0 captures=0 frame=17
+    ; r0=table r1=once r2=entry
+    0  LoadGlobal r3, g14 empty             ; 139:36
+    1  LoadConst r4, type string[]          ; 139:22
+    2  Call r3, @skate.process.Shared.create
+    3  Move r0, r3
+    4  LoadGlobal r4, g12 timers            ; 140:5
+    5  LoadConst r5, "fails"                ; 140:16
+    6  LoadInt r9, 1                        ; 140:31
+    7  Call r9, index.later                 ; 140:25
+    8  Move r6, r9
+    9  Copy r10, r0                         ; 140:42
+   10  LoadConst r11, "fails"               ; 140:55
+   11  MakeRecord r7, Note, r10             ; 140:40
+   12  MakeClosure r8, index.appendThenFail ; 140:67
+   13  Call r4, @skate.process.Timers.set   ; 140:5
+   14  Move r3, r4
+   15  LoadInt r4, 1                        ; 141:10
+   16  Call r4, index.wait                  ; 141:5
+   17  Move r3, r4
+   18  Copy r3, r0                          ; 142:27
+   19  Call r3, index.shown                 ; 142:21
+   20  Move r1, r3
+   21  LoadInt r4, 60                       ; 143:10
+   22  Call r4, index.wait                  ; 143:5
+   23  Move r3, r4
+   24  Call r5, @skate.test.logged          ; 144:22
+   25  Move r3, r5
+   26  MakeClosure r6, index.failed#1       ; 144:36
+   27  Move r4, r6
+   28  Call r3, @skate.array.$Item[].find   ; 144:22
+   29  Move r2, r3
+   30  IsNull r7, r2
+   31  JumpIfFalse r7, -> 34
+   32  LoadConst r8, "logged"               ; 144:80
+   33  Panic r8                             ; 144:74
+   34  LoadConst r9, " "                    ; 145:12
+   35  ConcatStr r8, r1, r9
+   36  Move r11, r0                         ; 145:27
+   37  Call r11, index.shown                ; 145:21
+   38  Move r10, r11
+   39  ConcatStr r7, r8, r10                ; 145:12
+   40  LoadConst r12, " "
+   41  ConcatStr r6, r7, r12
+   42  GetField r14, r2, .level, #0         ; 145:36
+   43  ToText r13, r14, s64
+   44  ConcatStr r5, r6, r13                ; 145:12
+   45  LoadConst r15, ": "
+   46  ConcatStr r4, r5, r15
+   47  GetField r16, r2, .message, #1       ; 145:51
+   48  ConcatStr r3, r4, r16                ; 145:12
+   49  Return r3
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=19
+    0  LoadInt r1, 0                        ; 161:10
+    1  Call r1, index.wait                  ; 161:5
+    2  Move r0, r1
+    3  Call r10, index.cancelled            ; 165:20
+    4  Move r1, r10
+    5  Call r11, index.failed               ; 171:17
+    6  Move r2, r11
+    7  Call r12, index.kept                 ; 169:15
+    8  Move r3, r12
+    9  Call r13, index.ordered              ; 166:18
+   10  Move r4, r13
+   11  Call r14, index.past                 ; 168:15
+   12  Move r5, r14
+   13  Call r15, index.repeating            ; 167:20
+   14  Move r6, r15
+   15  Call r16, index.replaced             ; 164:19
+   16  Move r7, r16
+   17  Call r17, index.separate             ; 170:19
+   18  Move r8, r17
+   19  Call r18, index.tenSeconds           ; 163:21
+   20  Move r9, r18
+   21  MakeRecord r0, { cancelled: string, failed: string, kept: string, ordered: string, past: string, repeating: string, replaced: string, separate: string, tenSeconds: string }, r1 ; 162:12
+   22  Return r0
+
+fn index.timers (src/index.sk8) params=0 captures=0 frame=2
+    0  Call r1, @skate.process.Timers.create ; 14:19
+    1  Move r0, r1
+    2  Return r0
+
+fn index.others (src/index.sk8) params=0 captures=0 frame=2
+    0  Call r1, @skate.process.Timers.create ; 15:19
+    1  Move r0, r1
+    2  Return r0
+
+fn index.empty (src/index.sk8) params=0 captures=0 frame=2
+    0  MakeArray r0, r1, 0                  ; 17:28
+    1  Return r0
+
+fn index.failed#1 (src/index.sk8) params=1 captures=0 frame=4
+    ; r0=entry
+    0  GetField r2, r0, .level, #0          ; 144:47
+    1  LoadConst r3, "error"                ; 144:62
+    2  Eq r1, r2, r3                        ; 144:47
+    3  Return r1

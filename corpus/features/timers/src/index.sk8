@@ -1,0 +1,173 @@
+// feature: `Timers` set by key run their function with the context they were given, once, at their time, as `advanceTime` moves a test's clock: a `set` under the same key replaces, `cancel` forgets, two due run in time order, one that sets itself again runs as often as the span covers, a past time runs at the next move, the context is kept as it was, two `Timers` keep their keys apart, and a failure is logged with its key and not run again
+// describes: "Timers and shared values"
+// expect: { cancelled: '[]', failed: '[fails] [fails] error: the timer `fails` failed: the disk is full', kept: '[before]', ordered: '[3,5]', past: '[] [late]', repeating: '[10,20,30]', replaced: '[] [second]', separate: '[one,two]', tenSeconds: '[] [a]' }
+
+// The cases that stop the run (one timer over `timers.maximum`, a
+// context holding a held `Lock`) are in
+// `crates/skate-program/tests/timers.rs`, beside the ones for `Shared`.
+
+import @skate.errors [SimpleError];
+import @skate.process [Shared, Timers];
+import @skate.test [advanceTime, logged];
+import @skate.timestamp [Duration, Timestamp];
+
+constant timers = Timers.create();
+constant others = Timers.create();
+
+constant empty: string[] = [];
+
+// What a timer here is given: the table it writes to, and what to write.
+type Note = { table: Shared<string[]>, name: string };
+
+// Adds the note's name to its table: what most timers here do.
+constant append = (note: Note): Result<void, Error> => {
+    mutable names = note.table.get();
+    names.push(note.name);
+    note.table.set(names);
+    return ok();
+};
+
+// Writes its name, then fails.
+constant appendThenFail = (note: Note): Result<void, Error> => {
+    try append(note);
+    fail SimpleError({ reason: 'the disk is full' });
+};
+
+// What a table holds, as `[a,b]`.
+constant shown = (table: Shared<string[]>): string => `[{table.get().join(',')}]`;
+
+// `seconds` from the test's clock now.
+constant later = (seconds: integer): Timestamp => Timestamp.now() + Duration.fromSeconds(seconds);
+
+constant wait = (seconds: integer): void => advanceTime(Duration.fromSeconds(seconds));
+
+// Due in 10 s: not run at 9 s, run at 10 s.
+constant tenSeconds = (): string => {
+    constant table = Shared.create(empty);
+    timers.set('a', later(10), Note({ table, name: 'a' }), append);
+    wait(9);
+    constant before = shown(table);
+    wait(1);
+    return `{before} {shown(table)}`;
+};
+
+// Set for 10 s, then for 30 s under the same key: nothing at 20 s, and
+// at 30 s the second, once.
+constant replaced = (): string => {
+    constant table = Shared.create(empty);
+    timers.set('k', later(10), Note({ table, name: 'first' }), append);
+    timers.set('k', later(30), Note({ table, name: 'second' }), append);
+    wait(20);
+    constant before = shown(table);
+    wait(10);
+    return `{before} {shown(table)}`;
+};
+
+// A cancelled timer doesn't run; cancelling a key that isn't set does
+// nothing.
+constant cancelled = (): string => {
+    constant table = Shared.create(empty);
+    timers.set('c', later(5), Note({ table, name: 'c' }), append);
+    timers.cancel('c');
+    timers.cancel('never set');
+    wait(10);
+    return shown(table);
+};
+
+// Set in the other order, run in time order.
+constant ordered = (): string => {
+    constant table = Shared.create(empty);
+    timers.set('five', later(5), Note({ table, name: '5' }), append);
+    timers.set('three', later(3), Note({ table, name: '3' }), append);
+    wait(10);
+    return shown(table);
+};
+
+// What a timer that sets itself again is given.
+type Tick = { table: Shared<string[]>, started: Timestamp };
+
+// Writes how many seconds after the start it runs, then sets itself
+// again 10 s on.
+constant tick = (context: Tick): Result<void, Error> => {
+    timers.set('tick', later(10), context, tick);
+    constant since = (Timestamp.now() - context.started).toSeconds();
+    return append(Note({ table: context.table, name: `{since}` }));
+};
+
+// Every 10 s for 30 s: three runs, each at its own time.
+constant repeating = (): string => {
+    constant table = Shared.create(empty);
+    constant started = Timestamp.now();
+    timers.set('tick', started + Duration.fromSeconds(10), Tick({ table, started }), tick);
+    wait(30);
+    timers.cancel('tick');
+    return shown(table);
+};
+
+// A time that has passed runs at the next move of the clock, not at
+// `set`.
+constant past = (): string => {
+    constant table = Shared.create(empty);
+    timers.set('late', later(-3600), Note({ table, name: 'late' }), append);
+    constant before = shown(table);
+    wait(0);
+    return `{before} {shown(table)}`;
+};
+
+// The context arrives as it was when the timer was set.
+constant kept = (): string => {
+    constant table = Shared.create(empty);
+    mutable note = Note({ table, name: 'before' });
+    timers.set('kept', later(1), note, append);
+    note.name = 'after';
+    wait(1);
+    return shown(table);
+};
+
+// The same key in two `Timers` is two timers.
+constant separate = (): string => {
+    constant table = Shared.create(empty);
+    timers.set('same', later(1), Note({ table, name: 'one' }), append);
+    others.set('same', later(1), Note({ table, name: 'two' }), append);
+    wait(1);
+    return shown(table);
+};
+
+// A timer that fails ran once, is logged with its key, and isn't run
+// again.
+constant failed = (): string => {
+    constant table = Shared.create(empty);
+    timers.set('fails', later(1), Note({ table, name: 'fails' }), appendThenFail);
+    wait(1);
+    constant once = shown(table);
+    wait(60);
+    constant entry = logged().find((entry) => entry.level == 'error') ?? panic('logged');
+    return `{once} {shown(table)} {entry.level}: {entry.message}`;
+};
+
+export constant main = (): {
+    tenSeconds: string,
+    replaced: string,
+    cancelled: string,
+    ordered: string,
+    repeating: string,
+    past: string,
+    kept: string,
+    separate: string,
+    failed: string,
+} => {
+    // The clock moves only when told from here, so each case's times are
+    // exact.
+    wait(0);
+    return {
+        tenSeconds: tenSeconds(),
+        replaced: replaced(),
+        cancelled: cancelled(),
+        ordered: ordered(),
+        repeating: repeating(),
+        past: past(),
+        kept: kept(),
+        separate: separate(),
+        failed: failed(),
+    };
+};

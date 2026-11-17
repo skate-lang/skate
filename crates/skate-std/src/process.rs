@@ -45,12 +45,17 @@ pub fn set_profile(name: &str, thread: bool) {
 }
 
 fn profile_name(_vm: &mut Vm<'_>, _args: Args) -> Result<Value, Trap> {
-    let name = THREAD_PROFILE
+    Ok(Value::str(profile()))
+}
+
+/// The name of the profile the program runs under, for `profileName()`
+/// and for the settings a message names.
+pub(crate) fn profile() -> String {
+    THREAD_PROFILE
         .with(|p| p.borrow().clone())
         .or_else(|| PROFILE.read().unwrap_or_else(|e| e.into_inner()).clone())
         // A host that names none runs as production, the strict default.
-        .unwrap_or_else(|| "production".to_string());
-    Ok(Value::str(name))
+        .unwrap_or_else(|| "production".to_string())
 }
 
 fn environment_all(_vm: &mut Vm<'_>, _args: Args) -> Result<Value, Trap> {

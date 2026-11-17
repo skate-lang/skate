@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a timer's function returns `Result<void, Error>`: nobody receives what it gives back, so one that returns a value is refused"
+---
+error[E0304]: expected `(context: Reminder) => Result<void, Error>`, found `(reminder: Reminder) => Result<integer, Error>`
+   ╭▸ src/index.sk8:15:71
+   │
+15 │     reminders.set('reminder:7', Timestamp.now(), Reminder({ id: 7 }), send);
+   │                                                                       ━━━━ this is `(reminder: Reminder) => Result<integer, Error>`
+   │
+   ├ note: Skate never converts values implicitly: a value is used where its type fits.
+   ╰ help: pass a value of `(context: Reminder) => Result<void, Error>` here

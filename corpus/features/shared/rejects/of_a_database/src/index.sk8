@@ -1,0 +1,12 @@
+// feature: a `Shared` holds `Data`, which a `Database` isn't: a handle is shared by the top-level constant that holds it, with no `Shared` needed
+// describes: "Timers and shared values"
+// expect: error E0416
+
+import @skate.process [Shared];
+import @skate.sql [Database];
+
+constant db = Database.configure('sqlite::memory:') ?? panic('settings');
+
+constant current = Shared.create(db);
+
+export constant main = (): boolean => current.get() == db;

@@ -202,6 +202,16 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.number.integer.compare",
     "@skate.number.integer.parse",
     "@skate.number.integer.quotient",
+    // @skate.process: timers and a shared value are memory of this one
+    // process, kept for the program's own later runs. They reach nothing
+    // outside the program, and what they carry from one run to another
+    // the program put there itself.
+    "@skate.process.Shared.create",
+    "@skate.process.Shared.get",
+    "@skate.process.Shared.set",
+    "@skate.process.Timers.cancel",
+    "@skate.process.Timers.create",
+    "@skate.process.Timers.set",
     // @skate.redis: building a command from a template reaches nothing,
     // and sending one, or taking a lock there, uses a handle the app
     // configured, as a query does.
@@ -266,6 +276,7 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.string.string.toUpperCase",
     "@skate.string.string.trim",
     // @skate.test: the test runner's, observing the program from inside.
+    "@skate.test.advanceTime",
     "@skate.test.assert",
     "@skate.test.assertEqual",
     "@skate.test.createResponse",

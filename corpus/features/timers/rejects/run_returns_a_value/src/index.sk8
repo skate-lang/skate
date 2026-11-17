@@ -1,0 +1,16 @@
+// feature: a timer's function returns `Result<void, Error>`: nobody receives what it gives back, so one that returns a value is refused
+// describes: "Timers and shared values"
+// expect: error E0304
+
+import @skate.process [Timers];
+import @skate.timestamp [Timestamp];
+
+constant reminders = Timers.create();
+
+type Reminder = { id: integer };
+
+constant send = (reminder: Reminder): Result<integer, Error> => ok(reminder.id);
+
+export constant main = (): void => {
+    reminders.set('reminder:7', Timestamp.now(), Reminder({ id: 7 }), send);
+};

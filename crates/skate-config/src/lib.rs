@@ -2451,6 +2451,34 @@ pub fn show_size(bytes: u64) -> String {
     format!("{bytes}B")
 }
 
+/// An amount of memory for reading, to the nearest: `900B`, `12KB`,
+/// `3.1MB`, `26MB`.
+pub fn show_bytes(bytes: u64) -> String {
+    shown(bytes, |n, per| (n + per / 2) / per)
+}
+
+/// [`show_bytes`] rounded up, for a total set against a limit: one just
+/// over can't read as equal to it.
+pub fn show_bytes_up(bytes: u64) -> String {
+    shown(bytes, u64::div_ceil)
+}
+
+fn shown(bytes: u64, round: impl Fn(u64, u64) -> u64) -> String {
+    const KB: u64 = 1 << 10;
+    const MB: u64 = 1 << 20;
+    let bytes = bytes.min(u64::MAX / 10);
+    if bytes < KB {
+        format!("{bytes}B")
+    } else if bytes < MB {
+        format!("{}KB", round(bytes, KB))
+    } else if bytes < 10 * MB {
+        let tenths = round(bytes * 10, MB);
+        format!("{}.{}MB", tenths / 10, tenths % 10)
+    } else {
+        format!("{}MB", round(bytes, MB))
+    }
+}
+
 /// A setting's duration, in the same two forms `Duration.parse` reads
 /// (`'30s'`, `'14d'`, `'1h30m'`, `'PT30S'`). A setting is a length of
 /// time to wait or keep, so it must be more than zero.

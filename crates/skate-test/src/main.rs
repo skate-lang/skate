@@ -105,6 +105,7 @@ fn main() -> ExitCode {
         false,
     );
     skate_std::set_profile(&profile.name, false);
+    skate_std::timers::set_maximum(profile.timers.maximum, false);
     let loaded = match skate_program::load_in(
         &project,
         skate_std::natives(),
@@ -123,6 +124,10 @@ fn main() -> ExitCode {
             return ExitCode::from(exit::FAILURE);
         }
     };
+    // A `Shared` value's `set` is checked against the profile's
+    // `[limits] shared` as one worker's copy: every test's runs are
+    // version 0's, never served.
+    skate_std::shared::set_budget(0, loaded.shared_budget(profile, 1));
     let reports = run_tests(&loaded, LIMITS);
     let failed = reports
         .iter()

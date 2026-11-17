@@ -1,0 +1,156 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Timers` set by key run their function with the context they were given, once, at their time, as `advanceTime` moves a test's clock: a `set` under the same key replaces, `cancel` forgets, two due run in time order, one that sets itself again runs as often as the span covers, a past time runs at the next move, the context is kept as it was, two `Timers` keep their keys apart, and a failure is logged with its key and not run again"
+---
+global g12 timers: Timers = index.timers
+global g13 others: Timers = index.others
+global g14 empty: string[] = index.empty
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, InvalidImage => @skate.image.InvalidImage.message, LockBusy => @skate.lock.LockBusy.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r3 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r4 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r5 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r6 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r7 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+fn index.append(note%0: Note): Result<void, Error> {
+    let mutable names%1: string[] = call @skate.process.Shared.get(note%0.table#0)
+    call_mutating @skate.array.$Item[].push(names%1, note%0.name#1) into names%1
+    call @skate.process.Shared.set(note%0.table#0, names%1)
+    return ok(null)
+}
+
+fn index.appendThenFail(note%0: Note): Result<void, Error> {
+    {
+        let result%1: Result<void, Error> = call index.append(note%0)
+        if is_failure(result%1) {
+            return propagate(result%1) @1661
+        }
+        unwrap_ok(result%1)
+    }
+    {
+        return failure(coerce(SimpleError { "the disk is full" } to Error)) @1683
+        null
+    }
+}
+
+fn index.shown(table%0: Shared<string[]>): string {
+    return add(add("[", call @skate.array.string[].join(call @skate.process.Shared.get(table%0), ",")), "]")
+}
+
+fn index.later(seconds%0: integer): Timestamp {
+    return call @skate.timestamp.@add(call @skate.timestamp.Timestamp.now(), call @skate.timestamp.Duration.fromSeconds(seconds%0))
+}
+
+fn index.wait(seconds%0: integer): void {
+    call @skate.test.advanceTime(call @skate.timestamp.Duration.fromSeconds(seconds%0))
+}
+
+fn index.tenSeconds(): string {
+    let table%0: Shared<string[]> = call @skate.process.Shared.create(g14, type string[])
+    call @skate.process.Timers.set(g12, "a", call index.later(10: integer), Note { table%0, "a" }, coerce(index.append to (context: Note) => Result<void, Error>))
+    call index.wait(9: integer)
+    let before%1: string = call index.shown(table%0)
+    call index.wait(1: integer)
+    return add(add(before%1, " "), call index.shown(table%0))
+}
+
+fn index.replaced(): string {
+    let table%0: Shared<string[]> = call @skate.process.Shared.create(g14, type string[])
+    call @skate.process.Timers.set(g12, "k", call index.later(10: integer), Note { table%0, "first" }, coerce(index.append to (context: Note) => Result<void, Error>))
+    call @skate.process.Timers.set(g12, "k", call index.later(30: integer), Note { table%0, "second" }, coerce(index.append to (context: Note) => Result<void, Error>))
+    call index.wait(20: integer)
+    let before%1: string = call index.shown(table%0)
+    call index.wait(10: integer)
+    return add(add(before%1, " "), call index.shown(table%0))
+}
+
+fn index.cancelled(): string {
+    let table%0: Shared<string[]> = call @skate.process.Shared.create(g14, type string[])
+    call @skate.process.Timers.set(g12, "c", call index.later(5: integer), Note { table%0, "c" }, coerce(index.append to (context: Note) => Result<void, Error>))
+    call @skate.process.Timers.cancel(g12, "c")
+    call @skate.process.Timers.cancel(g12, "never set")
+    call index.wait(10: integer)
+    return call index.shown(table%0)
+}
+
+fn index.ordered(): string {
+    let table%0: Shared<string[]> = call @skate.process.Shared.create(g14, type string[])
+    call @skate.process.Timers.set(g12, "five", call index.later(5: integer), Note { table%0, "5" }, coerce(index.append to (context: Note) => Result<void, Error>))
+    call @skate.process.Timers.set(g12, "three", call index.later(3: integer), Note { table%0, "3" }, coerce(index.append to (context: Note) => Result<void, Error>))
+    call index.wait(10: integer)
+    return call index.shown(table%0)
+}
+
+fn index.tick(context%0: Tick): Result<void, Error> {
+    call @skate.process.Timers.set(g12, "tick", call index.later(10: integer), context%0, index.tick)
+    let since%1: integer = call @skate.timestamp.Duration.toSeconds(call @skate.timestamp.@subtract~2(call @skate.timestamp.Timestamp.now(), context%0.started#1))
+    return call index.append(Note { context%0.table#0, to_text(since%1) })
+}
+
+fn index.repeating(): string {
+    let table%0: Shared<string[]> = call @skate.process.Shared.create(g14, type string[])
+    let started%1: Timestamp = call @skate.timestamp.Timestamp.now()
+    call @skate.process.Timers.set(g12, "tick", call @skate.timestamp.@add(started%1, call @skate.timestamp.Duration.fromSeconds(10: integer)), Tick { table%0, started%1 }, index.tick)
+    call index.wait(30: integer)
+    call @skate.process.Timers.cancel(g12, "tick")
+    return call index.shown(table%0)
+}
+
+fn index.past(): string {
+    let table%0: Shared<string[]> = call @skate.process.Shared.create(g14, type string[])
+    call @skate.process.Timers.set(g12, "late", call index.later(-3600: integer), Note { table%0, "late" }, coerce(index.append to (context: Note) => Result<void, Error>))
+    let before%1: string = call index.shown(table%0)
+    call index.wait(0: integer)
+    return add(add(before%1, " "), call index.shown(table%0))
+}
+
+fn index.kept(): string {
+    let table%0: Shared<string[]> = call @skate.process.Shared.create(g14, type string[])
+    let mutable note%1: Note = Note { table%0, "before" }
+    call @skate.process.Timers.set(g12, "kept", call index.later(1: integer), note%1, coerce(index.append to (context: Note) => Result<void, Error>))
+    note%1.name#1 = "after"
+    call index.wait(1: integer)
+    return call index.shown(table%0)
+}
+
+fn index.separate(): string {
+    let table%0: Shared<string[]> = call @skate.process.Shared.create(g14, type string[])
+    call @skate.process.Timers.set(g12, "same", call index.later(1: integer), Note { table%0, "one" }, coerce(index.append to (context: Note) => Result<void, Error>))
+    call @skate.process.Timers.set(g13, "same", call index.later(1: integer), Note { table%0, "two" }, coerce(index.append to (context: Note) => Result<void, Error>))
+    call index.wait(1: integer)
+    return call index.shown(table%0)
+}
+
+fn index.failed(): string {
+    let table%0: Shared<string[]> = call @skate.process.Shared.create(g14, type string[])
+    call @skate.process.Timers.set(g12, "fails", call index.later(1: integer), Note { table%0, "fails" }, coerce(index.appendThenFail to (context: Note) => Result<void, Error>))
+    call index.wait(1: integer)
+    let once%1: string = call index.shown(table%0)
+    call index.wait(60: integer)
+    let entry%2: LogEntry = or_else(call @skate.array.$Item[].find(call @skate.test.logged(), coerce(closure index.failed#1 [] to (item: LogEntry) => boolean)), panic("logged"))
+    return add(add(add(add(add(add(once%1, " "), call index.shown(table%0)), " "), to_text(entry%2.level#0)), ": "), entry%2.message#1)
+}
+
+fn index.main(): { cancelled: string, failed: string, kept: string, ordered: string, past: string, repeating: string, replaced: string, separate: string, tenSeconds: string } {
+    call index.wait(0: integer)
+    return record { call index.cancelled(), call index.failed(), call index.kept(), call index.ordered(), call index.past(), call index.repeating(), call index.replaced(), call index.separate(), call index.tenSeconds() }
+}
+
+fn index.timers(): Timers {
+    return call @skate.process.Timers.create()
+}
+
+fn index.others(): Timers {
+    return call @skate.process.Timers.create()
+}
+
+fn index.empty(): string[] {
+    return []: string[]
+}
+
+fn index.failed#1(entry%0: LogEntry): boolean {
+    return equal(entry%0.level#0, "error")
+}

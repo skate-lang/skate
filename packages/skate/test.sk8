@@ -2,6 +2,7 @@
 
 import @skate.http [HttpClient, Request, Response];
 import @skate.log [Level];
+import @skate.timestamp [Duration];
 
 export constant describe = (name: string, body: () => void): void => native;
 export constant it = (name: string, body: () => void): void => native;
@@ -39,3 +40,11 @@ export constant intercept = (
 // Every request this test sent through an intercepted client, oldest
 // first, as it was sent: what a test checks a call was made with.
 export constant requested = (): Request[] => native;
+
+// Moves this test's clock forward by `by`, running every timer that
+// comes due on the way, in order, each as a run of its own at its own
+// time: a timer that sets itself again runs as often as the span covers.
+// `Timestamp.now()` follows the test's clock once this is called; a test
+// that never calls it sees the real time. A timer that's due already
+// runs at `advanceTime(Duration.fromSeconds(0))`.
+export constant advanceTime = (by: Duration): void => native;
