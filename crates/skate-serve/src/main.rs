@@ -1261,6 +1261,10 @@ impl Handler for Program {
         self.loaded.globals.enter();
     }
 
+    fn version(&self) -> u64 {
+        self.version
+    }
+
     /// A timer of this version that fell due.
     fn run(&self, work: Box<dyn std::any::Any + Send>) {
         if let Ok(mut fire) = work.downcast::<Fire>()
