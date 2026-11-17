@@ -9,6 +9,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::time::{Duration, Instant};
 
+mod client;
+
+use client::Client;
+
 /// Answers with the request's path.
 const INDEX: &str = "import @skate.http [Application, Request, Response];
 
@@ -403,6 +407,7 @@ fn status_says_whether_the_server_is_running() {
                 "profile": "production",
                 "address": format!("127.0.0.1:{}", project.port),
                 "pidFile": pid_file,
+                "counts": null,
             }
         })
     );
@@ -419,12 +424,13 @@ fn status_says_whether_the_server_is_running() {
     // To the second, written as the server started.
     assert!(since.as_second() >= before.as_second(), "{since} {before}");
     assert!(since <= jiff::Timestamp::now(), "{since}");
-    assert_eq!(
-        rest,
-        format!(
-            "profile        production\naddress        127.0.0.1:{}\npid file       {pid_file}\n",
+    // Then what the server counts, below.
+    assert!(
+        rest.starts_with(&format!(
+            "profile        production\naddress        127.0.0.1:{}\npid file       {pid_file}\nworkers        ",
             project.port
-        )
+        )),
+        "{rest}"
     );
     let (code, stdout, _) = status(&["--format", "json"]);
     assert_eq!(code, Some(0));
@@ -445,6 +451,176 @@ fn status_says_whether_the_server_is_running() {
         )),
         "{stdout}"
     );
+}
+
+/// Puts every WebSocket in the group `room` as it opens, and says
+/// `joined`; `onStart` sets a timer an hour away.
+const ROOM: &str = "import @skate.http [Application, ConnectionGroups, Request, Response, WebSocket, WebSocketHandler];
+import @skate.process [Timers];
+import @skate.timestamp [Duration, Timestamp];
+
+type Context = { groups: ConnectionGroups };
+
+constant timers = Timers.create();
+
+constant remind = (context: {}): Result<void, Error> => ok();
+
+constant join = (context: Context, socket: WebSocket, state: {}): Result<{}, Error> => {
+    context.groups.add(socket, 'room');
+    try socket.sendText('joined');
+    return ok(state);
+};
+
+constant handler = WebSocketHandler.create(onOpen = join);
+
+constant prepare = (context: Context): Result<void, Error> => {
+    timers.set('reminder', Timestamp.now() + Duration.fromSeconds(3600), {}, remind);
+    return ok();
+};
+
+constant respond = (context: Context, request: Request, response: Response): Response =>
+    response.upgrade(request, handler, context).catch((error) => ok(response.answer(error)));
+
+export constant app = Application.create(
+    context = Context({ groups: ConnectionGroups.create() }),
+    onRequest = respond,
+    onStart = prepare,
+);
+";
+
+/// `skate serve status` (`--format json` given as `json`), with its exit
+/// code and standard output.
+fn status_of(project: &Project, json: bool) -> (Option<i32>, String) {
+    let format: &[&str] = if json { &["--format", "json"] } else { &[] };
+    let output = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
+        .arg("status")
+        .args(format)
+        .arg(project.path())
+        .output()
+        .unwrap();
+    (output.status.code(), text(&output.stdout))
+}
+
+/// `status` shows what the server counts, which it rewrites beside its
+/// pid file every five seconds: the workers, the WebSockets open of
+/// `websockets.maximum`, the groups and their members, the timers
+/// waiting and the subscriptions, and when they were counted. Two
+/// connections opened show within a rewrite or two. The file is
+/// replaced whole: a reader that reads it over and over across a rewrite
+/// never finds part of one. A server that was killed leaves its last
+/// counts behind, and `status` doesn't show them as live (decisions:
+/// *WebSockets and pub/sub*, 36).
+#[test]
+fn status_shows_what_the_server_counts() {
+    let project = Project::new(&format!("workers = 2\n\n{DAEMON}"), ROOM);
+    let _cleanup = Cleanup::of(&project);
+    let pid = project.start();
+    let counted = project.file("app.pid.status");
+    let (code, before) = status_of(&project, false);
+    assert_eq!(code, Some(0), "{before}");
+    assert!(
+        before.contains("\nconnections    0 open of 1024 (0 WebSocket)\n"),
+        "{before}"
+    );
+
+    let mut clients = [
+        Client::connect(project.port, "/", ""),
+        Client::connect(project.port, "/", ""),
+    ];
+    for client in &mut clients {
+        assert_eq!(client.read(), "joined");
+    }
+    // Read over and over until a rewrite shows them, each read whole.
+    let started = Instant::now();
+    let mut reads = 0;
+    let file = loop {
+        let text = std::fs::read_to_string(&counted).unwrap();
+        let file: serde_json::Value = serde_json::from_str(&text)
+            .unwrap_or_else(|error| panic!("read part of a file ({error}):\n{text}"));
+        reads += 1;
+        if file["counts"]["connections"]["open"] == 2 {
+            break file;
+        }
+        assert!(
+            started.elapsed() < Duration::from_secs(12),
+            "no rewrite counted the connections:\n{text}"
+        );
+    };
+    assert!(reads > 100, "only {reads} reads");
+    assert_eq!(file["pid"], pid);
+
+    let (code, stdout) = status_of(&project, false);
+    assert_eq!(code, Some(0), "{stdout}");
+    let counts: Vec<&str> = stdout.lines().skip(4).collect();
+    assert_eq!(
+        counts[..5],
+        [
+            "workers        2 (0 busy), 0 requests waiting",
+            "connections    2 open of 1024 (2 WebSocket)",
+            "groups         1 (2 members), 0 connections closed for falling behind since start",
+            "timers         1 waiting",
+            "subscriptions  0",
+        ]
+    );
+    let at = file["counts"]["at"].as_str().unwrap();
+    let counted_line = counts[5];
+    assert!(
+        counted_line.starts_with("counted        ")
+            && counted_line.ends_with(&format!("s ago, at {at}")),
+        "{stdout}"
+    );
+    assert_eq!(counts.len(), 6, "{stdout}");
+
+    let (code, stdout) = status_of(&project, true);
+    assert_eq!(code, Some(0));
+    let document: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(
+        document["server"]["counts"],
+        serde_json::json!({
+            "at": at,
+            "workers": { "running": 2, "busy": 0 },
+            "requestsWaiting": 0,
+            "connections": { "open": 2, "maximum": 1024, "webSockets": 2 },
+            "groups": { "count": 1, "members": 2, "fellBehind": 0 },
+            "timers": 1,
+            "subscriptions": 0,
+            "versions": [
+                { "version": 1, "serving": true, "webSockets": 2, "timers": 1, "subscriptions": 0 }
+            ],
+        })
+    );
+
+    // Killed: the counts stay behind, and aren't shown as live.
+    signal("KILL", pid);
+    eventually("the server to die", || !alive(pid));
+    assert!(counted.exists());
+    let (code, stdout) = status_of(&project, false);
+    assert_eq!(code, Some(3));
+    assert_eq!(stdout.lines().count(), 4, "{stdout}");
+    assert!(!stdout.contains("connections"), "{stdout}");
+    let (code, stdout) = status_of(&project, true);
+    assert_eq!(code, Some(3));
+    let document: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(document["server"]["running"], false);
+    assert_eq!(document["server"]["counts"], serde_json::Value::Null);
+}
+
+/// A server that stops removes its counts with its pid file.
+#[test]
+fn a_stopped_server_removes_its_counts() {
+    let project = Project::new(DAEMON, INDEX);
+    let _cleanup = Cleanup::of(&project);
+    project.start();
+    let counted = project.file("app.pid.status");
+    eventually("the first counts", || counted.exists());
+    let output = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
+        .arg("stop")
+        .arg(project.path())
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", text(&output.stderr));
+    assert!(!counted.exists());
+    assert!(!project.file("app.pid").exists());
 }
 
 /// `stop` sends SIGTERM and waits until the server has gone, and the pid

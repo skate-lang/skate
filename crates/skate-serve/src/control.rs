@@ -220,6 +220,13 @@ fn status(path: &Path, profile: &skate_config::Profile, output: &Output) -> Exit
         Probe::Running { pid, since } => (true, *pid, since.and_then(timestamp)),
         Probe::Missing | Probe::Stale(_) => (false, None, None),
     };
+    // What the server last counted: only a running server's, since a
+    // server that was killed leaves its last counts behind, and only its
+    // own, since a server that has just started may not have replaced
+    // them yet.
+    let counts = pid
+        .and_then(|pid| crate::status::read(&crate::status::path(path)).filter(|f| f.pid == pid))
+        .map(|file| file.counts);
     let address = profile.server.address.to_string();
     match output.format {
         Format::Json => {
@@ -235,6 +242,7 @@ fn status(path: &Path, profile: &skate_config::Profile, output: &Output) -> Exit
                     profile: &profile.name,
                     address: &address,
                     pid_file: path.display().to_string(),
+                    counts: counts.as_ref(),
                 },
             };
             println!(
@@ -263,6 +271,25 @@ fn status(path: &Path, profile: &skate_config::Profile, output: &Output) -> Exit
             println!("{:<14} {}", "profile", profile.name);
             println!("{:<14} {address}", "address");
             println!("{:<14} {}", "pid file", path.display());
+            if running {
+                match &counts {
+                    Some(counts) => {
+                        let age = counts.at.parse::<jiff::Timestamp>().ok().and_then(|at| {
+                            let age = jiff::Timestamp::now().duration_since(at);
+                            std::time::Duration::try_from(age).ok()
+                        });
+                        for (label, text) in crate::status::lines(counts, age) {
+                            println!("{label:<14} {text}");
+                        }
+                    }
+                    None => println!(
+                        "{:<14} none yet: the server counts what it's doing every {}s, into {}",
+                        "counted",
+                        crate::status::EVERY.as_secs(),
+                        crate::status::path(path).display()
+                    ),
+                }
+            }
         }
     }
     ExitCode::from(if running { exit::SUCCESS } else { NOT_RUNNING })
@@ -292,6 +319,9 @@ struct Server<'a> {
     /// As the profile in `skate.toml` writes it now.
     address: &'a str,
     pid_file: String,
+    /// What the server last counted, every five seconds: `null` when it
+    /// isn't running, or hasn't counted yet. Added in 0.3.
+    counts: Option<&'a crate::status::Counts>,
 }
 
 /// An instant as RFC 3339 in UTC, to the second.

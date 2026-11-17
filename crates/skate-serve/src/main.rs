@@ -9,6 +9,8 @@ mod problem;
 mod reload;
 #[cfg(unix)]
 mod rotate;
+#[cfg(unix)]
+mod status;
 
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -587,6 +589,15 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
             "not starting: couldn't write the pid file: {error}"
         ));
     }
+    // The server's counts, beside the pid file, for `skate serve status`.
+    #[cfg(unix)]
+    let counts = profile
+        .daemon
+        .pid_file
+        .as_ref()
+        .map(|written| status::path(&found.daemon_file(&profile, written)));
+    #[cfg(not(unix))]
+    let counts: Option<PathBuf> = None;
     // A server in the background writes to its log file from the start,
     // so a log file it can't open stops it here, in the terminal.
     #[cfg(unix)]
@@ -736,6 +747,7 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
         background,
         grants,
         started,
+        counts,
     );
     // The pid file goes before the last line, so a script waiting for
     // the line finds it gone.
@@ -821,6 +833,7 @@ fn run(
     background: Option<Background>,
     grants: Grants,
     started: reload::Started,
+    counts: Option<PathBuf>,
 ) -> ExitCode {
     let log = Arc::clone(&startup.log);
     let Code {
@@ -966,6 +979,12 @@ fn run(
     #[cfg(unix)]
     let starting = Cell::new(startup.background.take());
     let signals_log = Arc::clone(&log);
+    // Counting starts once the server listens, and stops before the pid
+    // file goes.
+    #[cfg(unix)]
+    let counting: Cell<Option<status::Writer>> = Cell::new(None);
+    #[cfg(unix)]
+    let counted = Arc::clone(&current);
     let served = skate_runtime::serve_on(
         listening,
         settings,
@@ -986,11 +1005,25 @@ fn run(
             );
             }
             #[cfg(unix)]
+            if let Some(path) = counts {
+                match status::Writer::start(path, counted) {
+                    Ok(writer) => counting.set(Some(writer)),
+                    Err(error) => log.line(
+                        Level::Warning,
+                        &format!(
+                            "not counting for `skate serve status`: no thread to count on: {error}"
+                        ),
+                    ),
+                }
+            }
+            #[cfg(unix)]
             if let Some(starting) = starting.take() {
                 starting.ready(&bound.to_string());
             }
         },
     );
+    #[cfg(unix)]
+    drop(counting.take());
     match served {
         Ok(()) => ExitCode::from(exit::SUCCESS),
         Err(error) => {
