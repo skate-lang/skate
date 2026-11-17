@@ -1,0 +1,10 @@
+// feature: a channel written with an empty name can never be made, so the literal is refused where it's written rather than failing at run time
+// describes: "Channels"
+// expect: error E0688
+
+import @skate.channel [Channel];
+import @skate.errors [ConfigurationError];
+import @skate.redis [Redis];
+
+export constant prices = (cache: Redis): Result<Channel, ConfigurationError> =>
+    Channel.configure(cache, '');

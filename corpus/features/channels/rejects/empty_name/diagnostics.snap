@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a channel written with an empty name can never be made, so the literal is refused where it's written rather than failing at run time"
+---
+error[E0688]: a channel's name can't be empty
+   ╭▸ src/index.sk8:10:30
+   │
+10 │     Channel.configure(cache, '');
+   │                              ━━ the channel's name
+   │
+   ├ note: Every process that publishes to a channel or subscribes to it finds it by its name, and an empty one names nothing: it would be refused each time it's configured.
+   ╰ help: name the channel after what its messages say happened, such as `'prices_changed'`

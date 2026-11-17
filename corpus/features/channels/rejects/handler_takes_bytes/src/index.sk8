@@ -1,0 +1,18 @@
+// feature: a channel's message is text, so a function taking `bytes` is refused, and the fix passes it the text's bytes
+// describes: "Channels"
+// expect: error E0304
+
+import @skate.channel [Channel, ChannelMessage];
+import @skate.redis [Redis];
+
+type Prices = { cache: Redis };
+
+constant forget = (prices: Prices, payload: bytes): Result<void, Error> => ok();
+
+constant reload = (prices: Prices, channel: string): Result<void, Error> => ok();
+
+export constant listen = (prices: Prices): Result<void, Error> => {
+    constant changed = try Channel.configure(prices.cache, 'prices_changed');
+    changed.subscribe(prices, forget, reload);
+    return ok();
+};

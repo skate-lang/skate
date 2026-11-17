@@ -1,0 +1,1002 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "under `interceptChannels`, a publish runs the subscriber to its channel at once and no other's, messages run in the order published with their text exactly, one function subscribed to two channels is told which, subscribing again replaces, `unsubscribe` stops delivery, a failure is logged and the next message runs, `loseMessages` runs `onMissed` alone, a pattern hears the channels it matches and can't be published to, a message over `subscriptions.message` runs `onMissed`, and a channel on a `Database` is refused"
+---
+global g12 cache = index.cache
+global g13 other = index.other
+global g14 empty = index.empty
+
+fn index.note (src/index.sk8) params=2 captures=0 frame=7
+    ; r0=into r1=what r2=names
+    0  GetField r3, r0, .table, #0          ; 27:21
+    1  Call r3, @skate.process.Shared.get
+    2  Move r2, r3
+    3  GetField r6, r0, .prefix, #1         ; 28:18
+    4  ConcatStr r5, r6, r1                 ; 28:16
+    5  Move r4, r2                          ; 28:5
+    6  Call r4, @skate.array.$Item[].push
+    7  Move r2, r5
+    8  Move r3, r4
+    9  GetField r4, r0, .table, #0          ; 29:5
+   10  Move r5, r2                          ; 29:20
+   11  Call r4, @skate.process.Shared.set   ; 29:5
+   12  Move r3, r4
+   13  LoadNull r4                          ; 30:12
+   14  MakeOk r3, r4
+   15  Return r3
+
+fn index.text (src/index.sk8) params=2 captures=0 frame=5
+    ; r0=into r1=message
+    0  Move r3, r0                          ; 35:10
+    1  GetField r4, r1, .text, #1           ; 35:16
+    2  Call r3, index.note                  ; 35:5
+    3  Move r2, r3
+    4  Return r2
+
+fn index.which (src/index.sk8) params=2 captures=0 frame=5
+    ; r0=into r1=message
+    0  Move r3, r0                          ; 39:10
+    1  GetField r4, r1, .channel, #0        ; 39:16
+    2  Call r3, index.note                  ; 39:5
+    3  Move r2, r3
+    4  Return r2
+
+fn index.missed (src/index.sk8) params=2 captures=0 frame=6
+    ; r0=into r1=channel
+    0  Move r3, r0                          ; 43:10
+    1  LoadConst r5, "missed "              ; 43:16
+    2  ConcatStr r4, r5, r1
+    3  Call r3, index.note                  ; 43:5
+    4  Move r2, r3
+    5  Return r2
+
+fn index.shown (src/index.sk8) params=1 captures=0 frame=9
+    ; r0=table
+    0  LoadConst r3, "["                    ; 45:55
+    1  Move r7, r0                          ; 45:58
+    2  Call r7, @skate.process.Shared.get
+    3  Move r5, r7
+    4  LoadConst r6, ","                    ; 45:75
+    5  Call r5, @skate.array.string[].join  ; 45:58
+    6  Move r4, r5
+    7  ConcatStr r2, r3, r4                 ; 45:55
+    8  LoadConst r8, "]"
+    9  ConcatStr r1, r2, r8
+   10  Return r1
+
+fn index.named (src/index.sk8) params=1 captures=0 frame=13
+    ; r0=name r1=arg0 r2=arg1 r3=arg2 r4=result
+    0  LoadGlobal r1, g12 cache             ; 47:63
+    1  Move r2, r0                          ; 47:70
+    2  Copy r6, r1                          ; 47:63
+    3  Copy r7, r2                          ; 47:70
+    4  Call r6, @skate.channel.Channel.configure#default.pattern ; 47:45
+    5  Move r3, r6
+    6  Move r8, r1                          ; 47:63
+    7  Move r9, r2                          ; 47:70
+    8  Move r10, r3                         ; 47:45
+    9  Call r8, @skate.channel.Channel.configure
+   10  Move r4, r8
+   11  IsFailure r11, r4
+   12  JumpIfFalse r11, -> 16
+   13  LoadConst r12, "configured"          ; 47:85
+   14  PanicWithCause r12, r4               ; 47:79
+   15  Jump -> 17                           ; 47:45
+   16  UnwrapOk r5, r4
+   17  Return r5
+
+fn index.writer (src/index.sk8) params=2 captures=0 frame=5
+    ; r0=table r1=prefix
+    0  Move r3, r0                          ; 49:82
+    1  Move r4, r1                          ; 49:89
+    2  MakeRecord r2, Seen, r3              ; 49:80
+    3  Return r2
+
+fn index.routed (src/index.sk8) params=0 captures=0 frame=10
+    ; r0=table r1=result
+    0  LoadGlobal r2, g14 empty             ; 53:36
+    1  LoadConst r3, type string[]          ; 53:22
+    2  Call r2, @skate.process.Shared.create
+    3  Move r0, r2
+    4  LoadConst r7, "a"                    ; 54:11
+    5  Call r7, index.named                 ; 54:5
+    6  Move r3, r7
+    7  Copy r8, r0                          ; 54:33
+    8  LoadConst r9, "a:"                   ; 54:40
+    9  Call r8, index.writer                ; 54:26
+   10  Move r4, r8
+   11  MakeClosure r5, index.text           ; 54:47
+   12  MakeClosure r6, index.missed         ; 54:53
+   13  Call r3, @skate.channel.Channel.subscribe ; 54:5
+   14  Move r2, r3
+   15  LoadConst r7, "b"                    ; 55:11
+   16  Call r7, index.named                 ; 55:5
+   17  Move r3, r7
+   18  Copy r8, r0                          ; 55:33
+   19  LoadConst r9, "b:"                   ; 55:40
+   20  Call r8, index.writer                ; 55:26
+   21  Move r4, r8
+   22  MakeClosure r5, index.text           ; 55:47
+   23  MakeClosure r6, index.missed         ; 55:53
+   24  Call r3, @skate.channel.Channel.subscribe ; 55:5
+   25  Move r2, r3
+   26  LoadConst r5, "a"                    ; 56:11
+   27  Call r5, index.named                 ; 56:5
+   28  Move r3, r5
+   29  LoadConst r4, "1"                    ; 56:24
+   30  Call r3, @skate.channel.Channel.publish ; 56:5
+   31  Move r1, r3
+   32  IsFailure r6, r1
+   33  JumpIfFalse r6, -> 37
+   34  LoadConst r7, "published"            ; 56:38
+   35  PanicWithCause r7, r1                ; 56:32
+   36  Jump -> 38                           ; 56:5
+   37  UnwrapOk r2, r1
+   38  Move r3, r0                          ; 57:18
+   39  Call r3, index.shown                 ; 57:12
+   40  Move r2, r3
+   41  Return r2
+
+fn index.ordered (src/index.sk8) params=0 captures=0 frame=14
+    ; r0=table r1=numbers r2=arg0 r3=arg1 r4=result r5=result
+    0  LoadGlobal r6, g14 empty             ; 62:36
+    1  LoadConst r7, type string[]          ; 62:22
+    2  Call r6, @skate.process.Shared.create
+    3  Move r0, r6
+    4  LoadConst r6, "numbers"              ; 63:30
+    5  Call r6, index.named                 ; 63:24
+    6  Move r1, r6
+    7  Copy r7, r1                          ; 64:5
+    8  Copy r2, r0                          ; 64:30
+    9  Copy r11, r2
+   10  Call r11, index.writer#default.prefix ; 64:23
+   11  Move r3, r11
+   12  Move r12, r2                         ; 64:30
+   13  Move r13, r3                         ; 64:23
+   14  Call r12, index.writer
+   15  Move r8, r12
+   16  MakeClosure r9, index.text           ; 64:38
+   17  MakeClosure r10, index.missed        ; 64:44
+   18  Call r7, @skate.channel.Channel.subscribe ; 64:5
+   19  Move r6, r7
+   20  Copy r7, r1                          ; 65:5
+   21  LoadConst r8, "1"                    ; 65:21
+   22  Call r7, @skate.channel.Channel.publish ; 65:5
+   23  Move r4, r7
+   24  IsFailure r9, r4
+   25  JumpIfFalse r9, -> 29
+   26  LoadConst r10, "published"           ; 65:35
+   27  PanicWithCause r10, r4               ; 65:29
+   28  Jump -> 30                           ; 65:5
+   29  UnwrapOk r6, r4
+   30  Move r7, r1                          ; 66:5
+   31  LoadConst r8, "2"                    ; 66:21
+   32  Call r7, @skate.channel.Channel.publish ; 66:5
+   33  Move r5, r7
+   34  IsFailure r9, r5
+   35  JumpIfFalse r9, -> 39
+   36  LoadConst r10, "published"           ; 66:35
+   37  PanicWithCause r10, r5               ; 66:29
+   38  Jump -> 40                           ; 66:5
+   39  UnwrapOk r6, r5
+   40  Move r7, r0                          ; 67:18
+   41  Call r7, index.shown                 ; 67:12
+   42  Move r6, r7
+   43  Return r6
+
+fn index.exact (src/index.sk8) params=0 captures=0 frame=16
+    ; r0=table r1=sent r2=arg0 r3=arg1 r4=result r5=entry r6=got
+    0  LoadGlobal r7, g14 empty             ; 73:36
+    1  LoadConst r8, type string[]          ; 73:22
+    2  Call r7, @skate.process.Shared.create
+    3  Move r0, r7
+    4  LoadConst r1, "a b\n\tc é ✓"      ; 74:21
+    5  LoadConst r12, "exact"               ; 75:11
+    6  Call r12, index.named                ; 75:5
+    7  Move r8, r12
+    8  Copy r2, r0                          ; 75:37
+    9  Copy r13, r2
+   10  Call r13, index.writer#default.prefix ; 75:30
+   11  Move r3, r13
+   12  Move r14, r2                         ; 75:37
+   13  Move r15, r3                         ; 75:30
+   14  Call r14, index.writer
+   15  Move r9, r14
+   16  MakeClosure r10, index.text          ; 75:45
+   17  MakeClosure r11, index.missed        ; 75:51
+   18  Call r8, @skate.channel.Channel.subscribe ; 75:5
+   19  Move r7, r8
+   20  LoadConst r10, "exact"               ; 76:11
+   21  Call r10, index.named                ; 76:5
+   22  Move r8, r10
+   23  Copy r9, r1                          ; 76:28
+   24  Call r8, @skate.channel.Channel.publish ; 76:5
+   25  Move r4, r8
+   26  IsFailure r11, r4
+   27  JumpIfFalse r11, -> 31
+   28  LoadConst r12, "published"           ; 76:43
+   29  PanicWithCause r12, r4               ; 76:37
+   30  Jump -> 32                           ; 76:5
+   31  UnwrapOk r7, r4
+   32  Move r8, r0                          ; 77:20
+   33  Call r8, @skate.process.Shared.get
+   34  Move r7, r8
+   35  LoadInt r9, 0                        ; 77:32
+   36  IndexGet r5, r7, r9                  ; 77:20
+   37  IsFailure r10, r5
+   38  JumpIfFalse r10, -> 41
+   39  LoadNull r6
+   40  Jump -> 42
+   41  UnwrapOk r6, r5
+   42  IsNull r11, r6
+   43  JumpIfFalse r11, -> 46
+   44  LoadConst r12, "received"            ; 77:44
+   45  Panic r12                            ; 77:38
+   46  Eq r10, r6, r1                       ; 78:14
+   47  ToText r9, r10, s64
+   48  LoadConst r11, " "                   ; 78:12
+   49  ConcatStr r8, r9, r11
+   50  Move r14, r6                         ; 78:28
+   51  Call r14, @skate.string.string.byteLength
+   52  Move r13, r14
+   53  ToText r12, r13, s64
+   54  ConcatStr r7, r8, r12                ; 78:12
+   55  Return r7
+
+fn index.told (src/index.sk8) params=0 captures=0 frame=23
+    ; r0=messages r1=losses r2=items r3=index r4=name r5=arg0 r6=arg1 r7=result r8=result r9=items r10=index r11=name r12=arg0 r13=arg1
+    0  LoadGlobal r14, g14 empty            ; 84:39
+    1  LoadConst r15, type string[]         ; 84:25
+    2  Call r14, @skate.process.Shared.create
+    3  Move r0, r14
+    4  LoadGlobal r14, g14 empty            ; 85:37
+    5  LoadConst r15, type string[]         ; 85:23
+    6  Call r14, @skate.process.Shared.create
+    7  Move r1, r14
+    8  LoadConst r14, "a"                   ; 86:28
+    9  LoadConst r15, "b"                   ; 86:33
+   10  MakeArray r2, r14, 2                 ; 86:27
+   11  LoadInt r3, 0                        ; 86:5
+   12  ArrayLen r15, r2
+   13  CmpS64 r14, r3, r15, >=
+   14  JumpIfTrue r14, -> 34
+   15  ArrayElement r4, r2, r3
+   16  LoadInt r14, 1
+   17  AddS64 r3, r3, r14
+   18  Move r19, r4                         ; 87:15
+   19  Call r19, index.named                ; 87:9
+   20  Move r15, r19
+   21  Copy r5, r0                          ; 87:38
+   22  Copy r20, r5
+   23  Call r20, index.writer#default.prefix ; 87:31
+   24  Move r6, r20
+   25  Move r21, r5                         ; 87:38
+   26  Move r22, r6                         ; 87:31
+   27  Call r21, index.writer
+   28  Move r16, r21
+   29  MakeClosure r17, index.which         ; 87:49
+   30  MakeClosure r18, index.missed        ; 87:56
+   31  Call r15, @skate.channel.Channel.subscribe ; 87:9
+   32  Move r14, r15
+   33  Jump -> 12
+   34  LoadConst r17, "a"                   ; 89:11
+   35  Call r17, index.named                ; 89:5
+   36  Move r15, r17
+   37  LoadConst r16, "x"                   ; 89:24
+   38  Call r15, @skate.channel.Channel.publish ; 89:5
+   39  Move r7, r15
+   40  IsFailure r18, r7
+   41  JumpIfFalse r18, -> 45
+   42  LoadConst r19, "published"           ; 89:38
+   43  PanicWithCause r19, r7               ; 89:32
+   44  Jump -> 46                           ; 89:5
+   45  UnwrapOk r14, r7
+   46  LoadConst r17, "b"                   ; 90:11
+   47  Call r17, index.named                ; 90:5
+   48  Move r15, r17
+   49  LoadConst r16, "x"                   ; 90:24
+   50  Call r15, @skate.channel.Channel.publish ; 90:5
+   51  Move r8, r15
+   52  IsFailure r18, r8
+   53  JumpIfFalse r18, -> 57
+   54  LoadConst r19, "published"           ; 90:38
+   55  PanicWithCause r19, r8               ; 90:32
+   56  Jump -> 58                           ; 90:5
+   57  UnwrapOk r14, r8
+   58  LoadConst r14, "a"                   ; 93:28
+   59  LoadConst r15, "b"                   ; 93:33
+   60  MakeArray r9, r14, 2                 ; 93:27
+   61  LoadInt r10, 0                       ; 93:5
+   62  ArrayLen r15, r9
+   63  CmpS64 r14, r10, r15, >=
+   64  JumpIfTrue r14, -> 89
+   65  ArrayElement r11, r9, r10
+   66  LoadInt r14, 1
+   67  AddS64 r10, r10, r14
+   68  Copy r19, r11                        ; 94:15
+   69  Call r19, index.named                ; 94:9
+   70  Move r15, r19
+   71  Copy r12, r1                         ; 94:38
+   72  Copy r20, r12
+   73  Call r20, index.writer#default.prefix ; 94:31
+   74  Move r13, r20
+   75  Move r21, r12                        ; 94:38
+   76  Move r22, r13                        ; 94:31
+   77  Call r21, index.writer
+   78  Move r16, r21
+   79  MakeClosure r17, index.which         ; 94:47
+   80  MakeClosure r18, index.missed        ; 94:54
+   81  Call r15, @skate.channel.Channel.subscribe ; 94:9
+   82  Move r14, r15
+   83  Move r16, r11                        ; 95:28
+   84  Call r16, index.named                ; 95:22
+   85  Move r15, r16
+   86  Call r15, @skate.test.loseMessages   ; 95:9
+   87  Move r14, r15
+   88  Jump -> 62
+   89  Move r17, r0                         ; 97:20
+   90  Call r17, index.shown                ; 97:14
+   91  Move r16, r17
+   92  LoadConst r18, " "                   ; 97:12
+   93  ConcatStr r15, r16, r18
+   94  Move r20, r1                         ; 97:38
+   95  Call r20, index.shown                ; 97:32
+   96  Move r19, r20
+   97  ConcatStr r14, r15, r19              ; 97:12
+   98  Return r14
+
+fn index.replaced (src/index.sk8) params=0 captures=0 frame=11
+    ; r0=table r1=twice r2=result
+    0  LoadGlobal r3, g14 empty             ; 102:36
+    1  LoadConst r4, type string[]          ; 102:22
+    2  Call r3, @skate.process.Shared.create
+    3  Move r0, r3
+    4  LoadConst r3, "twice"                ; 103:28
+    5  Call r3, index.named                 ; 103:22
+    6  Move r1, r3
+    7  Copy r4, r1                          ; 104:5
+    8  Copy r8, r0                          ; 105:16
+    9  LoadConst r9, "first"                ; 105:23
+   10  Call r8, index.writer                ; 105:9
+   11  Move r5, r8
+   12  MakeClosure r10, index.replaced#1    ; 106:9
+   13  Move r6, r10
+   14  MakeClosure r7, index.missed         ; 107:9
+   15  Call r4, @skate.channel.Channel.subscribe ; 104:5
+   16  Move r3, r4
+   17  Copy r4, r1                          ; 109:5
+   18  Copy r8, r0                          ; 110:16
+   19  LoadConst r9, "second"               ; 110:23
+   20  Call r8, index.writer                ; 110:9
+   21  Move r5, r8
+   22  MakeClosure r10, index.replaced#2    ; 111:9
+   23  Move r6, r10
+   24  MakeClosure r7, index.missed         ; 112:9
+   25  Call r4, @skate.channel.Channel.subscribe ; 109:5
+   26  Move r3, r4
+   27  Move r4, r1                          ; 114:5
+   28  LoadConst r5, "x"                    ; 114:19
+   29  Call r4, @skate.channel.Channel.publish ; 114:5
+   30  Move r2, r4
+   31  IsFailure r6, r2
+   32  JumpIfFalse r6, -> 36
+   33  LoadConst r7, "published"            ; 114:33
+   34  PanicWithCause r7, r2                ; 114:27
+   35  Jump -> 37                           ; 114:5
+   36  UnwrapOk r3, r2
+   37  Move r4, r0                          ; 115:18
+   38  Call r4, index.shown                 ; 115:12
+   39  Move r3, r4
+   40  Return r3
+
+fn index.unsubscribed (src/index.sk8) params=0 captures=0 frame=18
+    ; r0=table r1=gone r2=arg0 r3=arg1 r4=before r5=result
+    0  LoadGlobal r6, g14 empty             ; 120:36
+    1  LoadConst r7, type string[]          ; 120:22
+    2  Call r6, @skate.process.Shared.create
+    3  Move r0, r6
+    4  LoadConst r6, "gone"                 ; 121:27
+    5  Call r6, index.named                 ; 121:21
+    6  Move r1, r6
+    7  Copy r7, r1                          ; 122:5
+    8  Copy r2, r0                          ; 122:27
+    9  Copy r11, r2
+   10  Call r11, index.writer#default.prefix ; 122:20
+   11  Move r3, r11
+   12  Move r12, r2                         ; 122:27
+   13  Move r13, r3                         ; 122:20
+   14  Call r12, index.writer
+   15  Move r8, r12
+   16  MakeClosure r9, index.text           ; 122:35
+   17  MakeClosure r10, index.missed        ; 122:41
+   18  Call r7, @skate.channel.Channel.subscribe ; 122:5
+   19  Move r6, r7
+   20  Copy r6, r1                          ; 123:23
+   21  Call r6, @skate.channel.Channel.subscribed
+   22  Move r4, r6
+   23  Copy r7, r1                          ; 124:5
+   24  Call r7, @skate.channel.Channel.unsubscribe
+   25  Move r6, r7
+   26  Copy r7, r1                          ; 125:5
+   27  LoadConst r8, "x"                    ; 125:18
+   28  Call r7, @skate.channel.Channel.publish ; 125:5
+   29  Move r5, r7
+   30  IsFailure r9, r5
+   31  JumpIfFalse r9, -> 35
+   32  LoadConst r10, "published"           ; 125:32
+   33  PanicWithCause r10, r5               ; 125:26
+   34  Jump -> 36                           ; 125:5
+   35  UnwrapOk r6, r5
+   36  ToText r10, r4, s64                  ; 126:14
+   37  LoadConst r11, " "                   ; 126:12
+   38  ConcatStr r9, r10, r11
+   39  Move r14, r1                         ; 126:23
+   40  Call r14, @skate.channel.Channel.subscribed
+   41  Move r13, r14
+   42  ToText r12, r13, s64
+   43  ConcatStr r8, r9, r12                ; 126:12
+   44  LoadConst r15, " "
+   45  ConcatStr r7, r8, r15
+   46  Move r17, r0                         ; 126:47
+   47  Call r17, index.shown                ; 126:41
+   48  Move r16, r17
+   49  ConcatStr r6, r7, r16                ; 126:12
+   50  Return r6
+
+fn index.fussy (src/index.sk8) params=2 captures=0 frame=10
+    ; r0=into r1=message r2=result
+    0  Move r4, r0                          ; 131:14
+    1  GetField r5, r1, .text, #1           ; 131:20
+    2  Call r4, index.note                  ; 131:9
+    3  Move r2, r4
+    4  IsFailure r6, r2                     ; 131:5
+    5  JumpIfFalse r6, -> 10
+    6  Move r8, r2
+    7  AppendTrace r8, site 131:5
+    8  Return r8
+    9  Return r7
+   10  UnwrapOk r3, r2
+   11  GetField r4, r1, .text, #1           ; 132:9
+   12  LoadConst r5, "bad"                  ; 132:25
+   13  Eq r3, r4, r5                        ; 132:9
+   14  JumpIfFalse r3, -> 20
+   15  LoadConst r9, "bad news"             ; 133:36
+   16  MakeRecord r8, SimpleError, r9       ; 133:26
+   17  MakeFailure r7, r8, site 133:9       ; 133:9
+   18  Return r7
+   19  LoadNull r6
+   20  LoadNull r4                          ; 135:12
+   21  MakeOk r3, r4
+   22  Return r3
+
+fn index.failed (src/index.sk8) params=0 captures=0 frame=18
+    ; r0=table r1=f r2=arg0 r3=arg1 r4=result r5=result r6=entry
+    0  LoadGlobal r7, g14 empty             ; 141:36
+    1  LoadConst r8, type string[]          ; 141:22
+    2  Call r7, @skate.process.Shared.create
+    3  Move r0, r7
+    4  LoadConst r7, "f"                    ; 142:24
+    5  Call r7, index.named                 ; 142:18
+    6  Move r1, r7
+    7  Copy r8, r1                          ; 143:5
+    8  Copy r2, r0                          ; 143:24
+    9  Copy r12, r2
+   10  Call r12, index.writer#default.prefix ; 143:17
+   11  Move r3, r12
+   12  Move r13, r2                         ; 143:24
+   13  Move r14, r3                         ; 143:17
+   14  Call r13, index.writer
+   15  Move r9, r13
+   16  MakeClosure r10, index.fussy         ; 143:32
+   17  MakeClosure r11, index.missed        ; 143:39
+   18  Call r8, @skate.channel.Channel.subscribe ; 143:5
+   19  Move r7, r8
+   20  Copy r8, r1                          ; 144:5
+   21  LoadConst r9, "bad"                  ; 144:15
+   22  Call r8, @skate.channel.Channel.publish ; 144:5
+   23  Move r4, r8
+   24  IsFailure r10, r4
+   25  JumpIfFalse r10, -> 29
+   26  LoadConst r11, "published"           ; 144:31
+   27  PanicWithCause r11, r4               ; 144:25
+   28  Jump -> 30                           ; 144:5
+   29  UnwrapOk r7, r4
+   30  Move r8, r1                          ; 145:5
+   31  LoadConst r9, "good"                 ; 145:15
+   32  Call r8, @skate.channel.Channel.publish ; 145:5
+   33  Move r5, r8
+   34  IsFailure r10, r5
+   35  JumpIfFalse r10, -> 39
+   36  LoadConst r11, "published"           ; 145:32
+   37  PanicWithCause r11, r5               ; 145:26
+   38  Jump -> 40                           ; 145:5
+   39  UnwrapOk r7, r5
+   40  Call r9, @skate.test.logged          ; 146:22
+   41  Move r7, r9
+   42  MakeClosure r10, index.failed#1      ; 146:36
+   43  Move r8, r10
+   44  Call r7, @skate.array.$Item[].find   ; 146:22
+   45  Move r6, r7
+   46  IsNull r11, r6
+   47  JumpIfFalse r11, -> 50
+   48  LoadConst r12, "logged"              ; 146:80
+   49  Panic r12                            ; 146:74
+   50  Move r12, r0                         ; 147:20
+   51  Call r12, index.shown                ; 147:14
+   52  Move r11, r12
+   53  LoadConst r13, " "                   ; 147:12
+   54  ConcatStr r10, r11, r13
+   55  GetField r15, r6, .level, #0         ; 147:29
+   56  ToText r14, r15, s64
+   57  ConcatStr r9, r10, r14               ; 147:12
+   58  LoadConst r16, ": "
+   59  ConcatStr r8, r9, r16
+   60  GetField r17, r6, .message, #1       ; 147:44
+   61  ConcatStr r7, r8, r17                ; 147:12
+   62  Return r7
+
+fn index.missedOnly (src/index.sk8) params=0 captures=0 frame=12
+    ; r0=table r1=arg0 r2=arg1
+    0  LoadGlobal r3, g14 empty             ; 152:36
+    1  LoadConst r4, type string[]          ; 152:22
+    2  Call r3, @skate.process.Shared.create
+    3  Move r0, r3
+    4  LoadConst r8, "l"                    ; 153:11
+    5  Call r8, index.named                 ; 153:5
+    6  Move r4, r8
+    7  Copy r1, r0                          ; 153:33
+    8  Copy r9, r1
+    9  Call r9, index.writer#default.prefix ; 153:26
+   10  Move r2, r9
+   11  Move r10, r1                         ; 153:33
+   12  Move r11, r2                         ; 153:26
+   13  Call r10, index.writer
+   14  Move r5, r10
+   15  MakeClosure r6, index.text           ; 153:41
+   16  MakeClosure r7, index.missed         ; 153:47
+   17  Call r4, @skate.channel.Channel.subscribe ; 153:5
+   18  Move r3, r4
+   19  LoadConst r5, "l"                    ; 154:24
+   20  Call r5, index.named                 ; 154:18
+   21  Move r4, r5
+   22  Call r4, @skate.test.loseMessages    ; 154:5
+   23  Move r3, r4
+   24  Move r4, r0                          ; 155:18
+   25  Call r4, index.shown                 ; 155:12
+   26  Move r3, r4
+   27  Return r3
+
+fn index.pattern (src/index.sk8) params=0 captures=0 frame=19
+    ; r0=table r1=result r2=orders r3=arg0 r4=arg1 r5=result r6=result r7=result r8=result r9=matched r10=said
+    0  LoadGlobal r11, g14 empty            ; 161:36
+    1  LoadConst r12, type string[]         ; 161:22
+    2  Call r11, @skate.process.Shared.create
+    3  Move r0, r11
+    4  LoadGlobal r11, g12 cache            ; 162:41
+    5  LoadConst r12, "orders.*"            ; 162:48
+    6  LoadBool r13, true                   ; 162:70
+    7  Call r11, @skate.channel.Channel.configure ; 162:23
+    8  Move r1, r11
+    9  IsFailure r14, r1
+   10  JumpIfFalse r14, -> 14
+   11  LoadConst r15, "configured"          ; 162:85
+   12  PanicWithCause r15, r1               ; 162:79
+   13  Jump -> 15                           ; 162:23
+   14  UnwrapOk r2, r1
+   15  Copy r12, r2                         ; 163:5
+   16  Copy r3, r0                          ; 163:29
+   17  Copy r16, r3
+   18  Call r16, index.writer#default.prefix ; 163:22
+   19  Move r4, r16
+   20  Move r17, r3                         ; 163:29
+   21  Move r18, r4                         ; 163:22
+   22  Call r17, index.writer
+   23  Move r13, r17
+   24  MakeClosure r14, index.which         ; 163:37
+   25  MakeClosure r15, index.missed        ; 163:44
+   26  Call r12, @skate.channel.Channel.subscribe ; 163:5
+   27  Move r11, r12
+   28  LoadConst r14, "orders.created"      ; 164:11
+   29  Call r14, index.named                ; 164:5
+   30  Move r12, r14
+   31  LoadConst r13, "1"                   ; 164:37
+   32  Call r12, @skate.channel.Channel.publish ; 164:5
+   33  Move r5, r12
+   34  IsFailure r15, r5
+   35  JumpIfFalse r15, -> 39
+   36  LoadConst r16, "published"           ; 164:51
+   37  PanicWithCause r16, r5               ; 164:45
+   38  Jump -> 40                           ; 164:5
+   39  UnwrapOk r11, r5
+   40  LoadConst r14, "invoices.created"    ; 165:11
+   41  Call r14, index.named                ; 165:5
+   42  Move r12, r14
+   43  LoadConst r13, "2"                   ; 165:39
+   44  Call r12, @skate.channel.Channel.publish ; 165:5
+   45  Move r6, r12
+   46  IsFailure r15, r6
+   47  JumpIfFalse r15, -> 51
+   48  LoadConst r16, "published"           ; 165:53
+   49  PanicWithCause r16, r6               ; 165:47
+   50  Jump -> 52                           ; 165:5
+   51  UnwrapOk r11, r6
+   52  LoadConst r14, "orders.shipped"      ; 166:11
+   53  Call r14, index.named                ; 166:5
+   54  Move r12, r14
+   55  LoadConst r13, "3"                   ; 166:37
+   56  Call r12, @skate.channel.Channel.publish ; 166:5
+   57  Move r7, r12
+   58  IsFailure r15, r7
+   59  JumpIfFalse r15, -> 63
+   60  LoadConst r16, "published"           ; 166:51
+   61  PanicWithCause r16, r7               ; 166:45
+   62  Jump -> 64                           ; 166:5
+   63  UnwrapOk r11, r7
+   64  Move r11, r2                         ; 167:23
+   65  LoadConst r12, "4"                   ; 167:38
+   66  Call r11, @skate.channel.Channel.publish ; 167:23
+   67  Move r8, r11
+   68  Copy r9, r8                          ; 168:28
+   69  IsFailure r12, r9                    ; 168:21
+   70  LoadBool r11, false
+   71  JumpIfFalse r12, -> 74
+   72  UnwrapFailure r13, r9
+   73  IsTag r11, r13, Error
+   74  JumpIfFalse r11, -> 79
+   75  UnwrapFailure r14, r8                ; 169:18
+   76  CallRequired r14, required message, 1
+   77  Move r10, r14
+   78  Jump -> 88                           ; 168:21
+   79  IsFailure r16, r9
+   80  LoadBool r15, false
+   81  JumpIfTrue r16, -> 84
+   82  UnwrapOk r17, r9
+   83  LoadBool r15, true
+   84  JumpIfFalse r15, -> 87
+   85  LoadConst r10, "published"           ; 170:17
+   86  Jump -> 88                           ; 168:21
+   87  Unreachable
+   88  Move r14, r0                         ; 172:20
+   89  Call r14, index.shown                ; 172:14
+   90  Move r13, r14
+   91  LoadConst r15, " "                   ; 172:12
+   92  ConcatStr r12, r13, r15
+   93  ConcatStr r11, r12, r10
+   94  Return r11
+
+fn index.lost (src/index.sk8) params=0 captures=0 frame=16
+    ; r0=table r1=m r2=arg0 r3=arg1 r4=result r5=fits r6=result
+    0  LoadGlobal r7, g14 empty             ; 178:36
+    1  LoadConst r8, type string[]          ; 178:22
+    2  Call r7, @skate.process.Shared.create
+    3  Move r0, r7
+    4  LoadConst r7, "m"                    ; 179:24
+    5  Call r7, index.named                 ; 179:18
+    6  Move r1, r7
+    7  Copy r8, r1                          ; 180:5
+    8  Copy r2, r0                          ; 181:16
+    9  Copy r12, r2
+   10  Call r12, index.writer#default.prefix ; 181:9
+   11  Move r3, r12
+   12  Move r13, r2                         ; 181:16
+   13  Move r14, r3                         ; 181:9
+   14  Call r13, index.writer
+   15  Move r9, r13
+   16  MakeClosure r15, index.lost#1        ; 182:9
+   17  Move r10, r15
+   18  MakeClosure r11, index.missed        ; 183:9
+   19  Call r8, @skate.channel.Channel.subscribe ; 180:5
+   20  Move r7, r8
+   21  Copy r8, r1                          ; 185:5
+   22  LoadConst r10, ""                    ; 185:15
+   23  LoadInt r11, 1024                    ; 185:25
+   24  LoadConst r12, "x"                   ; 185:31
+   25  Call r10, @skate.string.string.padEnd ; 185:15
+   26  Move r9, r10
+   27  Call r8, @skate.channel.Channel.publish ; 185:5
+   28  Move r4, r8
+   29  IsFailure r13, r4
+   30  JumpIfFalse r13, -> 34
+   31  LoadConst r14, "published"           ; 185:46
+   32  PanicWithCause r14, r4               ; 185:40
+   33  Jump -> 35                           ; 185:5
+   34  UnwrapOk r7, r4
+   35  Copy r7, r0                          ; 186:27
+   36  Call r7, index.shown                 ; 186:21
+   37  Move r5, r7
+   38  Copy r8, r0                          ; 187:5
+   39  LoadGlobal r9, g14 empty             ; 187:15
+   40  Call r8, @skate.process.Shared.set   ; 187:5
+   41  Move r7, r8
+   42  Move r8, r1                          ; 188:5
+   43  LoadConst r10, ""                    ; 188:15
+   44  LoadInt r11, 1025                    ; 188:25
+   45  LoadConst r12, "x"                   ; 188:31
+   46  Call r10, @skate.string.string.padEnd ; 188:15
+   47  Move r9, r10
+   48  Call r8, @skate.channel.Channel.publish ; 188:5
+   49  Move r6, r8
+   50  IsFailure r13, r6
+   51  JumpIfFalse r13, -> 55
+   52  LoadConst r14, "published"           ; 188:46
+   53  PanicWithCause r14, r6               ; 188:40
+   54  Jump -> 56                           ; 188:5
+   55  UnwrapOk r7, r6
+   56  LoadConst r9, " "                    ; 189:12
+   57  ConcatStr r8, r5, r9
+   58  Move r11, r0                         ; 189:27
+   59  Call r11, index.shown                ; 189:21
+   60  Move r10, r11
+   61  ConcatStr r7, r8, r10                ; 189:12
+   62  Return r7
+
+fn index.same (src/index.sk8) params=0 captures=0 frame=20
+    ; r0=table r1=arg0 r2=arg1 r3=arg0 r4=arg1 r5=arg2 r6=result r7=elsewhere
+    0  LoadGlobal r8, g14 empty             ; 195:36
+    1  LoadConst r9, type string[]          ; 195:22
+    2  Call r8, @skate.process.Shared.create
+    3  Move r0, r8
+    4  LoadConst r13, "same"                ; 196:11
+    5  Call r13, index.named                ; 196:5
+    6  Move r9, r13
+    7  Move r1, r0                          ; 196:36
+    8  Copy r14, r1
+    9  Call r14, index.writer#default.prefix ; 196:29
+   10  Move r2, r14
+   11  Move r15, r1                         ; 196:36
+   12  Move r16, r2                         ; 196:29
+   13  Call r15, index.writer
+   14  Move r10, r15
+   15  MakeClosure r11, index.text          ; 196:44
+   16  MakeClosure r12, index.missed        ; 196:50
+   17  Call r9, @skate.channel.Channel.subscribe ; 196:5
+   18  Move r8, r9
+   19  LoadGlobal r3, g13 other             ; 197:44
+   20  LoadConst r4, "same"                 ; 197:51
+   21  Copy r8, r3                          ; 197:44
+   22  Copy r9, r4                          ; 197:51
+   23  Call r8, @skate.channel.Channel.configure#default.pattern ; 197:26
+   24  Move r5, r8
+   25  Move r10, r3                         ; 197:44
+   26  Move r11, r4                         ; 197:51
+   27  Move r12, r5                         ; 197:26
+   28  Call r10, @skate.channel.Channel.configure
+   29  Move r6, r10
+   30  IsFailure r13, r6
+   31  JumpIfFalse r13, -> 35
+   32  LoadConst r14, "configured"          ; 197:68
+   33  PanicWithCause r14, r6               ; 197:62
+   34  Jump -> 36                           ; 197:26
+   35  UnwrapOk r7, r6
+   36  LoadConst r13, "same"                ; 198:20
+   37  Call r13, index.named                ; 198:14
+   38  Move r12, r13
+   39  Call r12, @skate.channel.Channel.subscribed
+   40  Move r11, r12
+   41  ToText r10, r11, s64
+   42  LoadConst r14, " "                   ; 198:12
+   43  ConcatStr r9, r10, r14
+   44  Move r18, r7                         ; 198:41
+   45  Call r18, @skate.channel.Channel.subscribed
+   46  Move r17, r18
+   47  LoadBool r19, false                  ; 198:65
+   48  Eq r16, r17, r19                     ; 198:41
+   49  ToText r15, r16, s64
+   50  ConcatStr r8, r9, r15                ; 198:12
+   51  Return r8
+
+fn index.reason (src/index.sk8) params=1 captures=0 frame=10
+    ; r0=made r1=matched
+    0  Copy r1, r0                          ; 202:68
+    1  IsFailure r4, r1                     ; 202:61
+    2  LoadBool r3, false
+    3  JumpIfFalse r4, -> 6
+    4  UnwrapFailure r5, r1
+    5  IsTag r3, r5, Error
+    6  JumpIfFalse r3, -> 11
+    7  UnwrapFailure r6, r0                 ; 203:14
+    8  CallRequired r6, required message, 1
+    9  Move r2, r6
+   10  Jump -> 20                           ; 202:61
+   11  IsFailure r8, r1
+   12  LoadBool r7, false
+   13  JumpIfTrue r8, -> 16
+   14  UnwrapOk r9, r1
+   15  IsTag r7, r9, Channel
+   16  JumpIfFalse r7, -> 19
+   17  LoadConst r2, "made"                 ; 204:16
+   18  Jump -> 20                           ; 202:61
+   19  Unreachable
+   20  Return r2
+
+fn index.refused (src/index.sk8) params=0 captures=0 frame=26
+    ; r0=result r1=db r2=nameless r3=arg0 r4=arg1 r5=arg2 r6=arg0 r7=arg1 r8=arg2
+    0  LoadConst r9, "sqlite::memory:"      ; 209:38
+    1  Call r9, @skate.sql.Database.configure ; 209:19
+    2  Move r0, r9
+    3  IsFailure r10, r0
+    4  JumpIfFalse r10, -> 8
+    5  LoadConst r11, "configured"          ; 209:66
+    6  PanicWithCause r11, r0               ; 209:60
+    7  Jump -> 9                            ; 209:19
+    8  UnwrapOk r1, r0
+    9  LoadConst r11, ""                    ; 210:26
+   10  MakeArray r9, r11, 1                 ; 210:25
+   11  LoadConst r10, ""                    ; 210:35
+   12  Call r9, @skate.array.string[].join  ; 210:25
+   13  Move r2, r9
+   14  Move r3, r1                          ; 211:39
+   15  LoadConst r4, "jobs"                 ; 211:43
+   16  Copy r13, r3                         ; 211:39
+   17  Copy r14, r4                         ; 211:43
+   18  Call r13, @skate.channel.Channel.configure#default.pattern ; 211:21
+   19  Move r5, r13
+   20  Move r15, r3                         ; 211:39
+   21  Move r16, r4                         ; 211:43
+   22  Move r17, r5                         ; 211:21
+   23  Call r15, @skate.channel.Channel.configure
+   24  Move r12, r15
+   25  Call r12, index.reason               ; 211:14
+   26  Move r11, r12
+   27  LoadConst r18, " / "                 ; 211:12
+   28  ConcatStr r10, r11, r18
+   29  LoadGlobal r6, g12 cache             ; 211:81
+   30  Move r7, r2                          ; 211:88
+   31  Copy r21, r6                         ; 211:81
+   32  Copy r22, r7                         ; 211:88
+   33  Call r21, @skate.channel.Channel.configure#default.pattern ; 211:63
+   34  Move r8, r21
+   35  Move r23, r6                         ; 211:81
+   36  Move r24, r7                         ; 211:88
+   37  Move r25, r8                         ; 211:63
+   38  Call r23, @skate.channel.Channel.configure
+   39  Move r20, r23
+   40  Call r20, index.reason               ; 211:56
+   41  Move r19, r20
+   42  ConcatStr r9, r10, r19               ; 211:12
+   43  Return r9
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=25
+    0  Call r1, @skate.test.interceptChannels ; 228:5
+    1  Move r0, r1
+    2  Call r13, index.exact                ; 232:16
+    3  Move r1, r13
+    4  Call r14, index.failed               ; 236:17
+    5  Move r2, r14
+    6  Call r15, index.lost                 ; 239:15
+    7  Move r3, r15
+    8  Call r16, index.missedOnly           ; 237:21
+    9  Move r4, r16
+   10  Call r17, index.ordered              ; 231:18
+   11  Move r5, r17
+   12  Call r18, index.pattern              ; 238:18
+   13  Move r6, r18
+   14  Call r19, index.refused              ; 241:18
+   15  Move r7, r19
+   16  Call r20, index.replaced             ; 234:19
+   17  Move r8, r20
+   18  Call r21, index.routed               ; 230:17
+   19  Move r9, r21
+   20  Call r22, index.same                 ; 240:15
+   21  Move r10, r22
+   22  Call r23, index.told                 ; 233:15
+   23  Move r11, r23
+   24  Call r24, index.unsubscribed         ; 235:23
+   25  Move r12, r24
+   26  MakeRecord r0, { exact: string, failed: string, lost: string, missedOnly: string, ordered: string, pattern: string, refused: string, replaced: string, routed: string, same: string, told: string, unsubscribed: string }, r1 ; 229:12
+   27  Return r0
+
+fn index.cache (src/index.sk8) params=0 captures=0 frame=24
+    ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=arg4 r5=result
+    0  LoadConst r0, "redis://127.0.0.1:1"  ; 17:34
+    1  Copy r7, r0
+    2  Call r7, @skate.redis.Redis.configure#default.password ; 17:18
+    3  Move r1, r7
+    4  Copy r8, r0                          ; 17:34
+    5  Copy r9, r1                          ; 17:18
+    6  Call r8, @skate.redis.Redis.configure#default.rootCertificate
+    7  Move r2, r8
+    8  Copy r10, r0                         ; 17:34
+    9  Copy r11, r1                         ; 17:18
+   10  Copy r12, r2
+   11  Call r10, @skate.redis.Redis.configure#default.timeout
+   12  Move r3, r10
+   13  Copy r13, r0                         ; 17:34
+   14  Copy r14, r1                         ; 17:18
+   15  Copy r15, r2
+   16  Copy r16, r3
+   17  Call r13, @skate.redis.Redis.configure#default.maxReplyBytes
+   18  Move r4, r13
+   19  Move r17, r0                         ; 17:34
+   20  Move r18, r1                         ; 17:18
+   21  Move r19, r2
+   22  Move r20, r3
+   23  Move r21, r4
+   24  Call r17, @skate.redis.Redis.configure
+   25  Move r5, r17
+   26  IsFailure r22, r5
+   27  JumpIfFalse r22, -> 31
+   28  LoadConst r23, "configured"          ; 17:66
+   29  PanicWithCause r23, r5               ; 17:60
+   30  Jump -> 32                           ; 17:18
+   31  UnwrapOk r6, r5
+   32  Return r6
+
+fn index.other (src/index.sk8) params=0 captures=0 frame=24
+    ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=arg4 r5=result
+    0  LoadConst r0, "redis://127.0.0.1:2"  ; 18:34
+    1  Copy r7, r0
+    2  Call r7, @skate.redis.Redis.configure#default.password ; 18:18
+    3  Move r1, r7
+    4  Copy r8, r0                          ; 18:34
+    5  Copy r9, r1                          ; 18:18
+    6  Call r8, @skate.redis.Redis.configure#default.rootCertificate
+    7  Move r2, r8
+    8  Copy r10, r0                         ; 18:34
+    9  Copy r11, r1                         ; 18:18
+   10  Copy r12, r2
+   11  Call r10, @skate.redis.Redis.configure#default.timeout
+   12  Move r3, r10
+   13  Copy r13, r0                         ; 18:34
+   14  Copy r14, r1                         ; 18:18
+   15  Copy r15, r2
+   16  Copy r16, r3
+   17  Call r13, @skate.redis.Redis.configure#default.maxReplyBytes
+   18  Move r4, r13
+   19  Move r17, r0                         ; 18:34
+   20  Move r18, r1                         ; 18:18
+   21  Move r19, r2
+   22  Move r20, r3
+   23  Move r21, r4
+   24  Call r17, @skate.redis.Redis.configure
+   25  Move r5, r17
+   26  IsFailure r22, r5
+   27  JumpIfFalse r22, -> 31
+   28  LoadConst r23, "configured"          ; 18:66
+   29  PanicWithCause r23, r5               ; 18:60
+   30  Jump -> 32                           ; 18:18
+   31  UnwrapOk r6, r5
+   32  Return r6
+
+fn index.empty (src/index.sk8) params=0 captures=0 frame=2
+    0  MakeArray r0, r1, 0                  ; 20:28
+    1  Return r0
+
+fn index.writer#default.prefix (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=table
+    0  LoadConst r1, ""                     ; 49:62
+    1  Return r1
+
+fn index.replaced#1 (src/index.sk8) params=2 captures=0 frame=5
+    ; r0=into r1=message
+    0  Move r3, r0                          ; 106:55
+    1  LoadConst r4, ""                     ; 106:61
+    2  Call r3, index.note                  ; 106:50
+    3  Move r2, r3
+    4  Return r2
+
+fn index.replaced#2 (src/index.sk8) params=2 captures=0 frame=5
+    ; r0=into r1=message
+    0  Move r3, r0                          ; 111:55
+    1  LoadConst r4, ""                     ; 111:61
+    2  Call r3, index.note                  ; 111:50
+    3  Move r2, r3
+    4  Return r2
+
+fn index.failed#1 (src/index.sk8) params=1 captures=0 frame=4
+    ; r0=entry
+    0  GetField r2, r0, .level, #0          ; 146:47
+    1  LoadConst r3, "error"                ; 146:62
+    2  Eq r1, r2, r3                        ; 146:47
+    3  Return r1
+
+fn index.lost#1 (src/index.sk8) params=2 captures=0 frame=7
+    ; r0=into r1=message
+    0  Move r3, r0                          ; 182:55
+    1  GetField r6, r1, .text, #1           ; 182:63
+    2  Call r6, @skate.string.string.byteLength
+    3  Move r5, r6
+    4  ToText r4, r5, s64                   ; 182:61
+    5  Call r3, index.note                  ; 182:50
+    6  Move r2, r3
+    7  Return r2

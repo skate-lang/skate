@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`onMessage` is given a `ChannelMessage`, the channel it came on with its text, so a function taking only the text is refused, and the fix passes it `message.text`"
+---
+error[E0304]: `onMessage` is given a `ChannelMessage`, not a `string`
+   ╭▸ src/index.sk8:16:31
+   │
+16 │     changed.subscribe(prices, forget, reload);
+   │                               ━━━━━━ `forget` takes a `string` after the context
+   │
+   ╰ note: A `ChannelMessage` holds the message's `text` and the `channel` it came on, which a function subscribed to several channels, or to a pattern, needs.
+help: pass `forget` the message's text
+   ╭╴
+16 -     changed.subscribe(prices, forget, reload);
+16 +     changed.subscribe(prices, (context, message) => forget(context, message.text), reload);
+   ╰╴

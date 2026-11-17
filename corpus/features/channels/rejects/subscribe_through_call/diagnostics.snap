@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`SUBSCRIBE` sent through `call` is refused, and the message says to use `Channel.subscribe`, whose connection is the runtime's own"
+---
+error[E0696]: `SUBSCRIBE` can't be sent as a command: it turns the connection into one that only receives messages
+  ╭▸ src/index.sk8:8:31
+  │
+8 │     cache.call(integer, redis`SUBSCRIBE prices_changed`);
+  │                               ━━━━━━━━━ changes the connection
+  │
+  ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
+  ╰ help: subscribe with `Channel.subscribe` from `@skate.channel` instead: `try Channel.configure(cache, 'news')` describes the channel, and its `subscribe(context, onMessage, onMissed)` runs `onMessage` for each message, as a run of its own

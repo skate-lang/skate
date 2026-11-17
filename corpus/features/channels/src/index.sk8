@@ -1,0 +1,243 @@
+// feature: under `interceptChannels`, a publish runs the subscriber to its channel at once and no other's, messages run in the order published with their text exactly, one function subscribed to two channels is told which, subscribing again replaces, `unsubscribe` stops delivery, a failure is logged and the next message runs, `loseMessages` runs `onMissed` alone, a pattern hears the channels it matches and can't be published to, a message over `subscriptions.message` runs `onMissed`, and a channel on a `Database` is refused
+// describes: "Channels"
+// expect: { exact: 'true 13', failed: '[bad,good] error: `onMessage` for the channel `f` failed: bad news', lost: '[1024] [missed m]', missedOnly: '[missed l]', ordered: '[1,2]', pattern: '[orders.created,orders.shipped] publishing to the channel `orders.*` failed: `orders.*` is a pattern, which can be subscribed to but not published to: publish to one of the channels it matches, configured without `pattern`', refused: 'a SQLite database has no channels, since nothing else can listen to it: put the channel on a `Redis`, `Channel.configure(cache, …)` / a channel\'s name is empty: name the channel, such as `\'orders\'`', replaced: '[second]', routed: '[a:1]', same: 'true true', told: '[a,b] [missed a,missed b]', unsubscribed: 'true false []' }
+
+// What runs only on a server (Redis's own delivery, a lost connection,
+// a lane that falls behind) is in `crates/skate-serve/tests/channels.rs`;
+// the cases that stop the run (no `interceptChannels`, one channel over
+// `subscriptions.maximum`) are in `crates/skate-program/tests/channels.rs`.
+
+import @skate.channel [Channel, ChannelMessage];
+import @skate.errors [SimpleError];
+import @skate.process [Shared];
+import @skate.redis [Redis];
+import @skate.sql [Database];
+import @skate.test [interceptChannels, logged, loseMessages];
+
+constant cache = Redis.configure('redis://127.0.0.1:1') ?? panic('configured');
+constant other = Redis.configure('redis://127.0.0.1:2') ?? panic('configured');
+
+constant empty: string[] = [];
+
+// What a handler here is given: the table it writes to, and a word to
+// write first.
+type Seen = { table: Shared<string[]>, prefix: string };
+
+constant note = (into: Seen, what: string): Result<void, Error> => {
+    mutable names = into.table.get();
+    names.push(`{into.prefix}{what}`);
+    into.table.set(names);
+    return ok();
+};
+
+// Writes the message's text.
+constant text = (into: Seen, message: ChannelMessage): Result<void, Error> =>
+    note(into, message.text);
+
+// Writes the channel it came on.
+constant which = (into: Seen, message: ChannelMessage): Result<void, Error> =>
+    note(into, message.channel);
+
+// Writes that messages were missed, and on which channel.
+constant missed = (into: Seen, channel: string): Result<void, Error> =>
+    note(into, `missed {channel}`);
+
+constant shown = (table: Shared<string[]>): string => `[{table.get().join(',')}]`;
+
+constant named = (name: string): Channel => Channel.configure(cache, name) ?? panic('configured');
+
+constant writer = (table: Shared<string[]>, prefix: string = ''): Seen => Seen({ table, prefix });
+
+// A publish on `a` runs `a`'s subscriber, and `b`'s doesn't hear it.
+constant routed = (): string => {
+    constant table = Shared.create(empty);
+    named('a').subscribe(writer(table, 'a:'), text, missed);
+    named('b').subscribe(writer(table, 'b:'), text, missed);
+    named('a').publish('1') ?? panic('published');
+    return shown(table);
+};
+
+// Two publishes run in the order they were made.
+constant ordered = (): string => {
+    constant table = Shared.create(empty);
+    constant numbers = named('numbers');
+    numbers.subscribe(writer(table), text, missed);
+    numbers.publish('1') ?? panic('published');
+    numbers.publish('2') ?? panic('published');
+    return shown(table);
+};
+
+// The text arrives as it was sent: a space, a newline, a tab and
+// characters of more than one byte.
+constant exact = (): string => {
+    constant table = Shared.create(empty);
+    constant sent = 'a b\n\tc é ✓';
+    named('exact').subscribe(writer(table), text, missed);
+    named('exact').publish(sent) ?? panic('published');
+    constant got = table.get()[0] ?? panic('received');
+    return `{got == sent} {got.byteLength}`;
+};
+
+// One function for two channels is told which one each message and
+// each loss came on.
+constant told = (): string => {
+    constant messages = Shared.create(empty);
+    constant losses = Shared.create(empty);
+    for (constant name in ['a', 'b']) {
+        named(name).subscribe(writer(messages), which, missed);
+    }
+    named('a').publish('x') ?? panic('published');
+    named('b').publish('x') ?? panic('published');
+    // `onMissed` writes to the same table as `which` above, so a second
+    // subscription is made for the losses, replacing the first.
+    for (constant name in ['a', 'b']) {
+        named(name).subscribe(writer(losses), which, missed);
+        loseMessages(named(name));
+    }
+    return `{shown(messages)} {shown(losses)}`;
+};
+
+// Subscribing again replaces: the first handler doesn't run.
+constant replaced = (): string => {
+    constant table = Shared.create(empty);
+    constant twice = named('twice');
+    twice.subscribe(
+        writer(table, 'first'),
+        (into: Seen, message: ChannelMessage) => note(into, ''),
+        missed,
+    );
+    twice.subscribe(
+        writer(table, 'second'),
+        (into: Seen, message: ChannelMessage) => note(into, ''),
+        missed,
+    );
+    twice.publish('x') ?? panic('published');
+    return shown(table);
+};
+
+// After `unsubscribe`, nothing runs, and `subscribed` says so.
+constant unsubscribed = (): string => {
+    constant table = Shared.create(empty);
+    constant gone = named('gone');
+    gone.subscribe(writer(table), text, missed);
+    constant before = gone.subscribed;
+    gone.unsubscribe();
+    gone.publish('x') ?? panic('published');
+    return `{before} {gone.subscribed} {shown(table)}`;
+};
+
+// Writes the text, then fails on `bad`.
+constant fussy = (into: Seen, message: ChannelMessage): Result<void, Error> => {
+    try note(into, message.text);
+    if (message.text == 'bad') {
+        fail SimpleError({ reason: 'bad news' });
+    }
+    return ok();
+};
+
+// A handler that fails is logged with its channel, and the next message
+// still runs.
+constant failed = (): string => {
+    constant table = Shared.create(empty);
+    constant f = named('f');
+    f.subscribe(writer(table), fussy, missed);
+    f.publish('bad') ?? panic('published');
+    f.publish('good') ?? panic('published');
+    constant entry = logged().find((entry) => entry.level == 'error') ?? panic('logged');
+    return `{shown(table)} {entry.level}: {entry.message}`;
+};
+
+// `loseMessages` runs `onMissed` once, and not the handler.
+constant missedOnly = (): string => {
+    constant table = Shared.create(empty);
+    named('l').subscribe(writer(table), text, missed);
+    loseMessages(named('l'));
+    return shown(table);
+};
+
+// A pattern hears the channels it matches, each named in
+// `message.channel`, and not one it doesn't; it can't be published to.
+constant pattern = (): string => {
+    constant table = Shared.create(empty);
+    constant orders = Channel.configure(cache, 'orders.*', pattern = true) ?? panic('configured');
+    orders.subscribe(writer(table), which, missed);
+    named('orders.created').publish('1') ?? panic('published');
+    named('invoices.created').publish('2') ?? panic('published');
+    named('orders.shipped').publish('3') ?? panic('published');
+    constant result = orders.publish('4');
+    constant said = match (result) {
+        Error => result.message,
+        void => 'published',
+    };
+    return `{shown(table)} {said}`;
+};
+
+// A message of `subscriptions.message` (1KB here) is delivered, and one
+// byte more isn't: `onMissed` runs in its place.
+constant lost = (): string => {
+    constant table = Shared.create(empty);
+    constant m = named('m');
+    m.subscribe(
+        writer(table),
+        (into: Seen, message: ChannelMessage) => note(into, `{message.text.byteLength}`),
+        missed,
+    );
+    m.publish(''.padEnd(1024, 'x')) ?? panic('published');
+    constant fits = shown(table);
+    table.set(empty);
+    m.publish(''.padEnd(1025, 'x')) ?? panic('published');
+    return `{fits} {shown(table)}`;
+};
+
+// Two `Channel`s configured alike are one channel; the same name on
+// another server is another.
+constant same = (): string => {
+    constant table = Shared.create(empty);
+    named('same').subscribe(writer(table), text, missed);
+    constant elsewhere = Channel.configure(other, 'same') ?? panic('configured');
+    return `{named('same').subscribed} {elsewhere.subscribed == false}`;
+};
+
+// What a channel that can't be made says.
+constant reason = (made: Result<Channel, Error>): string => match (made) {
+    Error => made.message,
+    Channel => 'made',
+};
+
+// A SQLite database has no channels, and a name can't be empty.
+constant refused = (): string => {
+    constant db = Database.configure('sqlite::memory:') ?? panic('configured');
+    constant nameless = [''].join('');
+    return `{reason(Channel.configure(db, 'jobs'))} / {reason(Channel.configure(cache, nameless))}`;
+};
+
+export constant main = (): {
+    routed: string,
+    ordered: string,
+    exact: string,
+    told: string,
+    replaced: string,
+    unsubscribed: string,
+    failed: string,
+    missedOnly: string,
+    pattern: string,
+    lost: string,
+    same: string,
+    refused: string,
+} => {
+    interceptChannels();
+    return {
+        routed: routed(),
+        ordered: ordered(),
+        exact: exact(),
+        told: told(),
+        replaced: replaced(),
+        unsubscribed: unsubscribed(),
+        failed: failed(),
+        missedOnly: missedOnly(),
+        pattern: pattern(),
+        lost: lost(),
+        same: same(),
+        refused: refused(),
+    };
+};

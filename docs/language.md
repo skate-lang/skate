@@ -650,7 +650,7 @@ A run shares nothing with the next, and Skate code never waits: there's no `slee
   version 1: 2 timers that hadn't fired were dropped (reminder:17, reminder:18)
   ```
 
-  Keys are listed soonest first, ten at most and then how many more; a version that dropped nothing logs no second line. Subscriptions will be counted in the same line, after the keys and a semicolon, once channels exist **(later)**.
+  Keys are listed soonest first, ten at most and then how many more; a version that dropped nothing logs no second line. A version's channel subscriptions are counted and named in the same line, after the keys and a semicolon (*Channels*).
 - **A timer set from a request is memory, and a row is the truth.** A restart forgets every timer, and a reload drops the old version's, so a timer a request set for one reminder would be lost with them. Two rules make it come back: **write the row first, then touch the timer**, so a process that dies between the two still has the row; and **keep one timer that sweeps the table, set in `onStart`, rather than one timer per row**. After a restart, `onStart` sweeps and finds every row still to do; after a reload the new version's does, and a request still running on the old version that adds a row afterwards is caught by the new version's next sweep. A request that adds a row due now sets the sweep's key to now, so it's prompt. A program built this way logs, at a release, only the sweep's own key, which its new version has set again; one that set a timer per reminder sees each one named. The worked example, `examples/reminders` (its `index.test.sk8` moves a test's clock with `advanceTime` to test the sweep):
 
 <!-- example: examples/reminders/src/index.sk8 -->
@@ -893,6 +893,61 @@ destinations = ['rediss://cache.example.com']
 - **`cache.lock(key, wait, queue = 4)` takes a lock on `key` among every process that uses the server**, giving a `Result<Lock, LockBusy | RedisError>`: the same `Lock` as `Lock.acquire`'s (*Cookies, locks and sessions*), given back by `lock.release()` or when the request ends, however it ends. The run takes the key in its own process first, so runs there wait in the order they came, at most `queue` of them, and then sets a Redis key holding 20 random bytes only if it isn't set (`SET key token NX PX lease`), asking again every 10 to 50 ms until `wait` or the request's deadline; between processes there's no order. The lease is the request's remaining time plus five seconds, so Redis frees the key by itself if the process dies, but never while the request still runs. Giving it back deletes the key only if it still holds this request's token, by a script, so a request whose lease ran out can't delete the next holder's. `Duration.fromSeconds(0)` takes it only if it's free. The key is a Redis key: start it with what it's for (`` `lock:payment/{id}` ``). **It holds while that one server stays up and keeps its clock:** after a failover to a replica that hadn't received the key, or a restart without persistence, two requests may each hold it, so a change that must never happen twice should also be conditional in Redis itself. Spreading one lock over several servers (Redlock) isn't offered.
 - **Under `skate test`, a `Redis` connects**, as a `Database` does: it is the app's own store, and the profile's `[network] destinations` still apply.
 - **Other servers:** Skate is tested against Redis 8.10. Servers that speak Redis's protocol, such as Valkey, are expected to work with `redis://`, but nothing is promised for them. Redis is a registered trademark of Redis Ltd. Any rights therein are reserved to Redis Ltd. Any use by Skate is for referential purposes only and does not indicate any sponsorship, endorsement or affiliation between Redis and Skate.
+
+### Channels
+
+```sk8
+import @skate.channel [Channel, ChannelMessage];
+import @skate.process [Shared];
+import @skate.redis [Redis];
+
+type Price = { sku: string, cents: integer };
+
+// Every process keeps the price list in memory, and drops it when any
+// process changes a price.
+type Prices = { db: Database, cache: Redis, list: Shared<Price[]> };
+
+constant noPrices: Price[] = [];
+
+// Reads the list again: what a message and a loss both call for.
+constant reload = (prices: Prices): Result<void, Error> => {
+    prices.list.set(try prices.db.all(Price, sql`SELECT sku, cents FROM prices`));
+    return ok();
+};
+
+constant changed = (prices: Prices, message: ChannelMessage): Result<void, Error> => reload(prices);
+
+// Some changes may not have reached this process: read from the source.
+constant missed = (prices: Prices, channel: string): Result<void, Error> => reload(prices);
+
+// In the app's `onStart`: listen, then fill the list.
+constant listen = (prices: Prices): Result<void, Error> => {
+    constant pricesChanged = try Channel.configure(prices.cache, 'prices_changed');
+    pricesChanged.subscribe(prices, changed, missed);
+    return reload(prices);
+};
+
+// Wherever a price changes: the row first, then the news, with the sku.
+constant setPrice = (prices: Prices, price: Price): Result<void, Error> => {
+    try prices.db.execute(sql`UPDATE prices SET cents = {price.cents} WHERE sku = {price.sku}`);
+    constant pricesChanged = try Channel.configure(prices.cache, 'prices_changed');
+    return pricesChanged.publish(price.sku);
+};
+```
+
+A channel carries a line of text from whoever publishes to every process listening, and runs a function for each message in each of them. `@skate.channel` holds channels on Redis; the runtime keeps the connection that listens, **and each message starts a short, ordinary run**, as a request does, calling the function the program subscribed with, the context first. Nothing in a run waits for a message: there is no `next()` to call, and Skate code never waits for anything.
+
+- **`Channel.configure(server, name, pattern = false)` describes a channel**, as `Redis.configure` describes a server: it does no I/O and fails only with a `ConfigurationError`, for an empty name (a literal `''` is refused when the program is checked, E0688) or a `Database`. A `Channel` can be made anywhere, so its name can be computed: ``Channel.configure(cache, `inbox:{user}`)``. Two configured alike are one channel. **Postgres channels (`LISTEN`/`NOTIFY`) come in a later version**: a Postgres `Database` is accepted by the type and refused with a `ConfigurationError` saying so **(later)**, and a SQLite one has no channels.
+- **`channel.subscribe(context, onMessage, onMissed)`** makes this process run `onMessage(context, message)` for each message on the channel from now on, **one at a time, in the order they arrived**; messages on different channels run side by side. The message is a **`ChannelMessage { channel, text }`**: the text as published, and the channel it came on, so one function can serve several channels with a `match` on `message.channel`. `context` is kept as it is when `subscribe` is called, as a timer's is, and one holding a `Lock` the subscribing run holds panics, naming where it is. Both functions return `Result<void, Error>`. Subscribing again replaces this version's subscription to the channel; **`channel.unsubscribe()`** stops it, and what was waiting in its lane with it; **`channel.subscribed`** says whether this version is subscribed in this process. `subscribe` returns nothing and can't fail: it asks Redis and waits for its answer (at most the `Redis`'s `timeout`), and when Redis can't be reached it goes on trying, and `onMissed` runs once it is.
+- **`onMissed(context, channel)` is required.** It runs whenever messages may have been lost, and means "anything before now may not have reached you: put yourself right from the source": a cache reloads, a page is told to fetch again. It runs when the connection was lost and is back, when this process fell behind (below), when a message was too large or not UTF-8 text, and when a subscription that wasn't live as `subscribe` returned becomes live. A subscriber that truly loses nothing says so where a reader can see it: `(context, channel) => ok()`. Leaving it out is E0401, with that line as the fix.
+- **Delivery is at most once, and every subscribed process runs the handler**: four servers and one publish are four runs, and a message published while nobody listens reaches nobody. So **a subscription handler does what every process must each do; work that must happen once is a job**: drop this process's cached copy, reload its settings, tell its own connections, never send the welcome email. A `publish` that a job is waiting is a wake-up; the table it's in decides who takes it, and a poll is its `onMissed`. A process's own publish reaches it too, in order with everyone else's.
+- **A handler that fails** (an error, a panic, time or memory) is logged at `error` with its channel, under a reference of its own, with the trace: ``(`onMessage` for the channel `prices_changed` failed: …)``. The next message still runs, and nothing is tried again. A handler runs under `[limits] time` as a request does, and holds up every message after it on its channel, so it returns quickly.
+- **`channel.publish(text)`** sends the text to every process subscribed now, with `PUBLISH` on the run's own connection to the server, within its time. It fails with a **`PublishError { channel, reason }`** when the server can't be reached; nothing is delivered in its place. A raw `` cache.call(integer, redis`PUBLISH orders {payload}`) `` still works, and gives the number of subscribers that `publish` drops; `SUBSCRIBE` through `call` is refused (E0696), since its connection would be another request's next.
+- **`pattern = true`** subscribes to every channel whose name matches `name` as a Redis glob (`orders.*`, `__keyspace@0__:cart:*`), and `message.channel` is the one that matched, which is usually the information: a keyspace event's key is in its channel's name. Redis compares every message published on the server, by anyone, with every pattern anyone holds, so keep patterns few. A pattern can be subscribed to, not published to (a `PublishError`), and a channel that one of your patterns also matches delivers each message twice. Redis's own events need its `notify-keyspace-events` setting, and `__keyevent@0__:expired` is a plain channel whose message is the key that expired.
+- **Underneath, each process holds one connection per Redis server for its channels**, opened from the `Redis`'s own settings (URL, TLS, password, `[network] destinations`) and never one of the pooled connections, and **always reads it**, so Redis never sees a slow reader. A channel two versions both want is subscribed once. When the connection is lost, a warning says so, the server reconnects (after 100 ms, doubling to 5 s) and subscribes again, and each channel's `onMissed` runs once Redis has it; a quiet connection is pinged every 30 s, and one that doesn't answer is taken to be lost. Redis Cluster and Sentinel aren't supported, as for `call`.
+- **Falling behind:** each channel's messages wait their turn in a lane held to **`[profiles.<name>.subscriptions] buffer`** (1MB of text). A message that would take it past that drops everything waiting, itself too, puts `onMissed` next, and is logged with the count; messages after it queue as usual. A message over **`message`** (64KB) isn't delivered, and runs `onMissed`; publish an id and let the handler read the rest. **`maximum`** (10,000) is how many channels a process may subscribe to at once, so a loop that subscribes per user and never unsubscribes fails loudly, with a panic naming the setting. All three are read as the server starts, and a declared profile sets them as it sets every setting.
+- **A subscription belongs to the version of the program that made it**, as a timer does (*Timers and shared values*): one made in `onStart` (or by the top level) waits until `onStart` returns `ok`, so a handler never runs before it has, and a failed `onStart` leaves nothing behind. During a reload both versions' handlers run for each message, until the old one is released; then its subscriptions are dropped, named after its timers in the release line (`version 1: 1 subscription was dropped (prices_changed)`). A subscription made from a request is memory: a restart forgets it, and a reload drops it with the old version, so `onStart` makes again, from the rows, what the program always wants. At shutdown the connections close first, nothing more runs, and the messages still waiting are counted in one line.
+- **Testing them:** **`interceptChannels()`** from `@skate.test` keeps a test's channels in the test: for the rest of it, a publish runs this test's subscribers to that channel at once, before `publish` returns, each as a run of its own, and nothing reaches a server. Without it, `subscribe` and `publish` panic, so a test never reaches a real server by accident. **`loseMessages(channel)`** runs the `onMissed` of this test's subscription to `channel`, as a lost connection would, since the function that matters most on a bad day is otherwise the one no test runs. A test subscribes as the program does, by calling `app.onStart(context)` with a context of its own, and each test starts with none.
 
 ### Cryptography
 

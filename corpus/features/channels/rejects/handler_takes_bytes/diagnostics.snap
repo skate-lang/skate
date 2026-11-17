@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a channel's message is text, so a function taking `bytes` is refused, and the fix passes it the text's bytes"
+---
+error[E0304]: `onMessage` is given a `ChannelMessage`, whose message is text, not `bytes`
+   ╭▸ src/index.sk8:16:31
+   │
+16 │     changed.subscribe(prices, forget, reload);
+   │                               ━━━━━━ `forget` takes `bytes` after the context
+   │
+   ╰ note: A channel's message is text: one that isn't UTF-8 is never delivered, and counts as lost.
+help: pass `forget` the text's bytes
+   ╭╴
+16 -     changed.subscribe(prices, forget, reload);
+16 +     changed.subscribe(prices, (context, message) => forget(context, bytes(message.text)), reload);
+   ╰╴

@@ -1,0 +1,102 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`SUBSCRIBE` sent through `call` is refused, and the message says to use `Channel.subscribe`, whose connection is the runtime's own"
+---
+SOURCE_FILE
+  COMMENT "// feature: `SUBSCRIBE` sent through `call` is refused, and the message says to use `Channel.subscribe`, whose connection is the runtime's own"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Channels\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0696"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "redis"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "redis"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Redis"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "listen"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "cache"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Redis"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "integer"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      CALL_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "cache"
+          DOT "."
+          NAME_REF
+            IDENT "call"
+        ARG_LIST
+          L_PAREN "("
+          NAME_REF
+            IDENT "integer"
+          COMMA ","
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            NAME_REF
+              IDENT "redis"
+            TEMPLATE_START "`"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "SUBSCRIBE prices_changed"
+            TEMPLATE_END "`"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"

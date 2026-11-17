@@ -1,0 +1,18 @@
+// feature: `onMessage` is given a `ChannelMessage`, the channel it came on with its text, so a function taking only the text is refused, and the fix passes it `message.text`
+// describes: "Channels"
+// expect: error E0304
+
+import @skate.channel [Channel, ChannelMessage];
+import @skate.redis [Redis];
+
+type Prices = { cache: Redis };
+
+constant forget = (prices: Prices, sku: string): Result<void, Error> => ok();
+
+constant reload = (prices: Prices, channel: string): Result<void, Error> => ok();
+
+export constant listen = (prices: Prices): Result<void, Error> => {
+    constant changed = try Channel.configure(prices.cache, 'prices_changed');
+    changed.subscribe(prices, forget, reload);
+    return ok();
+};
