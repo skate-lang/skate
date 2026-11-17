@@ -5,8 +5,10 @@
 //! channel; patterns; subscribing and unsubscribing from a request; a
 //! server that's down at start or drops the connection, and `onMissed`
 //! after each; falling behind the buffer; a failing handler; a reload's
-//! overlap and the release line; shutdown. The language side, under
-//! `interceptChannels`, is `corpus/features/channels`.
+//! overlap and the release line; shutdown. Then what is built on them:
+//! `@skate.broadcast` across two processes. The language side, under
+//! `interceptChannels`, is `corpus/features/channels` and
+//! `corpus/features/broadcast`.
 //!
 //! Each test starts a throwaway `redis-server` of its own on a free
 //! loopback port (one is stopped and started mid-test, another has its
@@ -23,6 +25,10 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use skate_resp::{Decoder, Frame, Progress};
+
+mod client;
+
+use client::Client as Socket;
 
 // ---- a throwaway Redis ----
 
@@ -1199,4 +1205,114 @@ fn measure_one_lane() {
         total / ROUNDS as u32
     ));
     server.stop();
+}
+
+// ---- what is built on them ----
+
+/// An app with one `Broadcast` on the channel `broadcast`: a WebSocket
+/// on `/socket?group=g` joins `g` as it opens, and `/send?group=g&text=t`
+/// sends `t` to `g`, answering `sent` or the publish's failure.
+fn broadcasting(port: u16) -> String {
+    "import @skate.broadcast [Broadcast];
+import @skate.channel [Channel];
+import @skate.http [Application, Request, Response, WebSocket, WebSocketHandler];
+import @skate.redis [Redis];
+
+type Context = { members: Broadcast };
+
+constant cache = Redis.configure('redis://127.0.0.1:PORT') ?? panic('configured');
+
+constant param = (request: Request, name: string): string => request.url.query.get(name) ?? '';
+
+constant join = (context: Context, socket: WebSocket, state: {}): Result<{}, Error> => {
+    context.members.add(socket, param(socket.request, 'group'));
+    return ok(state);
+};
+
+constant member = WebSocketHandler.create(onOpen = join);
+
+constant respond = (context: Context, request: Request, response: Response): Response => {
+    if (request.url.path == '/socket') {
+        constant upgraded = response.upgrade(request, member, context) ??
+            return response.setText('refused');
+        return upgraded;
+    }
+    constant sent = context.members.sendText(param(request, 'group'), param(request, 'text'));
+    return match (sent) {
+        Error => response.setText(sent.message),
+        void => response.setText('sent'),
+    };
+};
+
+export constant app = Application.create(
+    context = Context({
+        members: Broadcast.create(Channel.configure(cache, 'broadcast') ?? panic('configured')),
+    }),
+    onRequest = respond,
+);
+"
+    .replace("PORT", &port.to_string())
+}
+
+/// Waits until `count` clients are subscribed to `channel`.
+fn wait_for_subscribers(redis: &Redis, channel: &str, count: i64) {
+    let mut client = redis.client();
+    let started = Instant::now();
+    while client.subscribers(channel) != count {
+        assert!(
+            started.elapsed() < WAIT,
+            "{channel} never had {count} subscribers"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// `@skate.broadcast` in two processes on one Redis (*WebSockets and
+/// pub/sub*, decision 31). Neither listens until a connection joins it;
+/// a send made in either reaches a member in both, once, and every
+/// member sees the sends in the one order they were published, whichever
+/// process made each; a member of another group hears none of it. When
+/// the subscriber connections are killed, each process closes its
+/// members with 1013, `missed messages`.
+#[test]
+fn a_broadcast_reaches_the_members_in_every_process() {
+    let Some(bin) = redis_bin() else { return };
+    let redis = Redis::start(&bin);
+    let (a, b) = (
+        Project::new(redis.port, "", &broadcasting(redis.port)),
+        Project::new(redis.port, "", &broadcasting(redis.port)),
+    );
+    let (a, b) = (a.serve(), b.serve());
+    assert_eq!(redis.client().subscribers("broadcast"), 0);
+    let mut in_a = Socket::connect(a.port, "/socket?group=g", "");
+    wait_for_subscribers(&redis, "broadcast", 1);
+    let mut in_b = Socket::connect(b.port, "/socket?group=g", "");
+    let mut elsewhere = Socket::connect(b.port, "/socket?group=h", "");
+    wait_for_subscribers(&redis, "broadcast", 2);
+    for (server, text) in [(&b, "1"), (&a, "2"), (&b, "3")] {
+        assert_eq!(
+            server.get(&format!("/send?group=g&text={text}")),
+            (200, "sent".into()),
+            "{}",
+            server.log()
+        );
+    }
+    for member in [&mut in_a, &mut in_b] {
+        assert_eq!(
+            [member.read(), member.read(), member.read()],
+            ["1", "2", "3"]
+        );
+    }
+    assert_eq!(elsewhere.frame_within(Duration::from_millis(300)), None);
+    let mut client = redis.client();
+    assert!(matches!(
+        client.command(&["CLIENT", "KILL", "TYPE", "pubsub"]),
+        Frame::Integer(2)
+    ));
+    for member in [&mut in_a, &mut in_b, &mut elsewhere] {
+        assert_eq!(member.closed(), (1013, "missed messages".into()));
+    }
+    drop((in_a, in_b, elsewhere));
+    a.stop();
+    b.stop();
 }
