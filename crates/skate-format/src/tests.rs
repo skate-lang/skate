@@ -140,10 +140,10 @@ fn rewrites() {
 /// block (`match`, a template over several lines) stays on the `=>` line.
 #[test]
 fn an_expression_body_breaks_after_the_arrow_first() {
-    let short_parameters = "export constant main = (request: Request, response: Response): Response => respond({ db: guestbook, log }, request, response);\n";
+    let short_parameters = "constant respond = (context: Context, request: Request, response: Response): Response => pages.dispatch(context, request, response);\n";
     assert_eq!(
         fmt(short_parameters),
-        "export constant main = (request: Request, response: Response): Response =>\n    respond({ db: guestbook, log }, request, response);\n"
+        "constant respond = (context: Context, request: Request, response: Response): Response =>\n    pages.dispatch(context, request, response);\n"
     );
     let fits = "constant short = (a: integer): integer => a + 1;\n";
     assert_eq!(fmt(fits), fits);

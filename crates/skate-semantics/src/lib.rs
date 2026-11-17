@@ -449,7 +449,7 @@ fn report_unlowered(
     };
     // Or by what it uses: a top-level value whose own declaration has an
     // error (a route table with a handler the checker couldn't type) has
-    // no type to use, so `main` reading it is poisoned by that error, not
+    // no type to use, so `respond` reading it is poisoned by that error, not
     // by a gap in the compiler. Worked out only for a function nothing
     // else explains, which a program without errors never has.
     let mut uses: Option<HashMap<DefId, Vec<DefId>>> = None;
@@ -698,7 +698,7 @@ mod tests {
     }
 
     /// A misspelt package is one mistake, and gets one error. Its names
-    /// reached a type's parent, `main`'s signature, a call's type
+    /// reached a type's parent, `respond`'s signature, a call's type
     /// argument and a second file's lambdas: each used to add an error
     /// of its own, 18 in the guestbook, most of them false (a lowering
     /// gap, `EmptyField` not being an `Error`).
@@ -718,7 +718,7 @@ mod tests {
                 "};\n",
                 "constant fails = (): Result<string, Error> => failure(Blank({ field: 'name' }));\n",
                 "constant read = (request: Request): Result<Entry, Error> => request.decodeJson(Entry);\n",
-                "export constant main = (request: Request, response: Response): Response => response;\n",
+                "export constant respond = (request: Request, response: Response): Response => response;\n",
             )
             .into(),
         );
@@ -726,7 +726,7 @@ mod tests {
             "lib.other",
             "src/lib/other.sk8",
             concat!(
-                "import index [main];\n",
+                "import index [respond];\n",
                 "constant each = [1, 2].map((n) => n + 1);\n",
             )
             .into(),

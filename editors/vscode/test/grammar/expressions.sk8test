@@ -1,14 +1,14 @@
 // SYNTAX TEST "source.skate" "statements, expressions and operators"
 
-export constant main = (request: Request, output: Output): void => {
-//              ^^^^ entity.name.function.skate
-//                                                         ^^^^ support.type.primitive.skate
-    constant route = routes.match(request) ?? return output.send(Response.notFound());
+export constant respond = (context: Context, request: Request, response: Response): Response => {
+//              ^^^^^^^ entity.name.function.skate
+//                                                                                  ^^^^^^^^ entity.name.type.skate
+    constant route = routes.match(request) ?? return response.setStatus(Status.notFound);
 //                          ^^^^^ entity.name.function.method.skate
 //                                         ^^ keyword.operator.coalescing.skate
 //                                            ^^^^^^ keyword.control.flow.skate
-//                                                          ^^^^ entity.name.function.method.skate
-//                                                               ^^^^^^^^ entity.name.type.skate
+//                                                            ^^^^^^^^^ entity.name.function.method.skate
+//                                                                      ^^^^^^ entity.name.type.skate
     if (request.method == 'POST') {
 //  ^^ keyword.control.conditional.skate
 //              ^^^^^^ variable.other.property.skate
