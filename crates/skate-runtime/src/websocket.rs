@@ -691,7 +691,7 @@ impl Connection {
 
 /// How long a connection was open, roughly: `850ms`, `4s`, `12m31s`,
 /// `3h5m`.
-fn age(age: Duration) -> String {
+pub(crate) fn age(age: Duration) -> String {
     let seconds = age.as_secs();
     match seconds {
         0 => format!("{}ms", age.as_millis()),
@@ -715,7 +715,7 @@ pub fn summary(websockets: &skate_config::WebSocketSettings) -> String {
 }
 
 /// Bytes in whole megabytes, rounded up, or kilobytes under one.
-fn megabytes(bytes: u64) -> String {
+pub(crate) fn megabytes(bytes: u64) -> String {
     if bytes < 1 << 20 {
         format!("{}KB", bytes.div_ceil(1 << 10))
     } else {

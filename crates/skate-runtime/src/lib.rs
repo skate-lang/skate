@@ -17,16 +17,18 @@
 //! handler (the program's version) that will run it, whatever is current
 //! when a worker takes it.
 //!
-//! A response may hand its connection over to be held: a WebSocket. The
-//! I/O threads then hold it, with no worker waiting on it, and each
-//! thing that happens to it (it opened, a message arrived, it closed) is
-//! an [`Event`], queued and run like a request on the handler that
-//! accepted it (decisions: *WebSockets and pub/sub*, 1). After a reload,
-//! [`Current::close_version`] closes the old version's connections with
-//! 1012, spread over [`SPREAD`], each after its event in flight
-//! (decision 18).
+//! A response may hand its connection over to be held: a WebSocket, or
+//! an event stream (server-sent events). The I/O threads then hold it,
+//! with no worker waiting on it, and each thing that happens to it (it
+//! opened, a message arrived, it closed) is an [`Event`], queued and run
+//! like a request on the handler that accepted it (decisions: *WebSockets
+//! and pub/sub*, 1 and 30). After a reload, [`Current::close_version`]
+//! closes the old version's connections, a WebSocket with 1012 and an
+//! event stream by ending it, spread over [`SPREAD`], each after its
+//! event in flight (decision 18).
 
 mod clock;
+pub mod event_stream;
 mod listen;
 mod open_files;
 mod pool;
@@ -42,7 +44,7 @@ use arc_swap::ArcSwap;
 pub use clock::{Clock, ManualClock};
 pub use listen::{Bound, Listening, ServeError, bind, serve, serve_on};
 pub use open_files::{OpenFiles, open_files};
-pub use skate_hub::{ConnectionId, Outbound, Outgoing};
+pub use skate_hub::{ConnectionId, Kind, Outbound, Outgoing};
 use skate_hub::{Hub, RESTART};
 
 /// A request, read in full.
@@ -79,8 +81,10 @@ pub struct Response {
     pub headers: Vec<(String, String)>,
     /// Shared, not copied, where it can be: a program's embedded file.
     pub body: bytes::Bytes,
-    /// The connection to hold once it's answered, for a WebSocket: the
-    /// runtime checks the handshake and answers 101 itself.
+    /// The connection to hold once it's answered: for a WebSocket, the
+    /// runtime checks the handshake and answers 101 itself; for an event
+    /// stream, it answers with this status and headers, and the stream
+    /// as the body.
     pub hold: Option<Hold>,
 }
 
@@ -93,6 +97,8 @@ pub type Held = Arc<dyn Any + Send + Sync>;
 /// A connection a response asks the runtime to hold.
 pub struct Hold {
     pub held: Held,
+    /// A WebSocket, or an event stream.
+    pub kind: Kind,
 }
 
 impl std::fmt::Debug for Hold {
@@ -178,7 +184,10 @@ impl Response {
             status: 101,
             headers: Vec::new(),
             body: bytes::Bytes::new(),
-            hold: Some(Hold { held }),
+            hold: Some(Hold {
+                held,
+                kind: Kind::WebSocket,
+            }),
         }
     }
 
@@ -307,6 +316,8 @@ pub struct Settings {
     pub body: u64,
     /// The WebSocket connections it may hold.
     pub websockets: skate_config::WebSocketSettings,
+    /// The event streams it may hold.
+    pub event_streams: skate_config::EventStreamSettings,
     /// What the connections' timers run on.
     pub clock: Clock,
     /// Where the server's own lines go, beside the app's.
@@ -414,8 +425,13 @@ pub struct Counts {
     pub websockets: BTreeMap<u64, usize>,
     /// `websockets.maximum`.
     pub websockets_maximum: usize,
-    /// Connections closed for falling more than `websockets.buffer`
-    /// behind, since the process started.
+    /// The event streams open, by the version that accepted each.
+    pub event_streams: BTreeMap<u64, usize>,
+    /// `eventStreams.maximum`.
+    pub event_streams_maximum: usize,
+    /// Connections closed for falling more than their buffer
+    /// (`websockets.buffer` or `eventStreams.buffer`) behind, since the
+    /// process started.
     pub fell_behind: u64,
 }
 
@@ -493,8 +509,10 @@ impl Current {
             .as_ref()
             .and_then(|held| held.hub.upgrade());
         if let Some(hub) = hub {
-            counts.websockets = hub.versions();
-            counts.websockets_maximum = hub.maximum();
+            counts.websockets = hub.versions(Kind::WebSocket);
+            counts.websockets_maximum = hub.maximum(Kind::WebSocket);
+            counts.event_streams = hub.versions(Kind::EventStream);
+            counts.event_streams_maximum = hub.maximum(Kind::EventStream);
         }
         counts.fell_behind = skate_hub::fell_behind();
         counts

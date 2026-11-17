@@ -3,8 +3,8 @@
 //!
 //! `status` can't ask the server anything, so the server writes what it
 //! counts beside its pid file, as `<pidFile>.status`, every
-//! [`EVERY`]: the workers and the queue, the WebSockets it holds, the
-//! groups they're in, the timers waiting and the subscriptions, by the
+//! [`EVERY`]: the workers and the queue, the WebSockets and event streams
+//! it holds, the groups they're in, the timers waiting and the subscriptions, by the
 //! version that holds each. The file is written under another name and
 //! renamed over the last, so a reader never sees half of one, and it's
 //! removed when the server stops. A server that's killed leaves it
@@ -77,9 +77,13 @@ pub struct Workers {
 #[serde(rename_all = "camelCase")]
 pub struct Connections {
     pub open: usize,
-    /// How many may be open: `websockets.maximum`.
+    /// How many may be open: `websockets.maximum` and
+    /// `eventStreams.maximum` together.
     pub maximum: usize,
     pub web_sockets: usize,
+    /// Absent from an older server's file, which had none.
+    #[serde(default)]
+    pub event_streams: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -89,8 +93,9 @@ pub struct Groups {
     pub count: usize,
     /// Their members: a connection in two groups counts in each.
     pub members: usize,
-    /// Connections closed 1013 for falling more than `websockets.buffer`
-    /// behind, since the server started.
+    /// Connections closed for falling more than their buffer behind
+    /// (`websockets.buffer`, 1013; `eventStreams.buffer`), since the
+    /// server started.
     pub fell_behind: u64,
 }
 
@@ -101,6 +106,8 @@ pub struct Version {
     /// Whether new requests run on it.
     pub serving: bool,
     pub web_sockets: usize,
+    #[serde(default)]
+    pub event_streams: usize,
     pub timers: usize,
     pub subscriptions: usize,
 }
@@ -115,6 +122,7 @@ fn count(current: &Current) -> Counts {
     let numbers: BTreeSet<u64> = runtime
         .websockets
         .keys()
+        .chain(runtime.event_streams.keys())
         .chain(timers.keys())
         .chain(subscriptions.keys())
         .copied()
@@ -127,11 +135,13 @@ fn count(current: &Current) -> Counts {
             version,
             serving: version == serving,
             web_sockets: of(&runtime.websockets, version).unwrap_or_default(),
+            event_streams: of(&runtime.event_streams, version).unwrap_or_default(),
             timers: of(&timers, version).unwrap_or_default(),
             subscriptions: of(&subscriptions, version).unwrap_or_default(),
         })
         .collect();
     let web_sockets = runtime.websockets.values().sum();
+    let event_streams = runtime.event_streams.values().sum();
     Counts {
         at: now(),
         workers: Workers {
@@ -140,9 +150,10 @@ fn count(current: &Current) -> Counts {
         },
         requests_waiting: runtime.waiting,
         connections: Connections {
-            open: web_sockets,
-            maximum: runtime.websockets_maximum,
+            open: web_sockets + event_streams,
+            maximum: runtime.websockets_maximum + runtime.event_streams_maximum,
             web_sockets,
+            event_streams,
         },
         groups: Groups {
             count: tally.groups,
@@ -270,8 +281,15 @@ pub fn lines(counts: &Counts, age: Option<Duration>) -> Vec<(String, String)> {
         (
             "connections".to_string(),
             format!(
-                "{} open of {} ({} WebSocket)",
-                counts.connections.open, counts.connections.maximum, counts.connections.web_sockets
+                "{} open of {} ({} WebSocket, {})",
+                counts.connections.open,
+                counts.connections.maximum,
+                counts.connections.web_sockets,
+                count_of(
+                    counts.connections.event_streams,
+                    "event stream",
+                    "event streams"
+                ),
             ),
         ),
         (
@@ -300,8 +318,9 @@ pub fn lines(counts: &Counts, age: Option<Duration>) -> Vec<(String, String)> {
         lines.push((
             format!("version {}", version.version),
             format!(
-                "being let go of, with {}, {} and {}",
+                "being let go of, with {}, {}, {} and {}",
                 count_of(version.web_sockets, "WebSocket", "WebSockets"),
+                count_of(version.event_streams, "event stream", "event streams"),
                 count_of(version.timers, "timer", "timers"),
                 count_of(version.subscriptions, "subscription", "subscriptions")
             ),
@@ -330,7 +349,8 @@ mod tests {
             connections: Connections {
                 open: 3412,
                 maximum: 10000,
-                web_sockets: 3412,
+                web_sockets: 3398,
+                event_streams: 14,
             },
             groups: Groups {
                 count: 212,
@@ -343,14 +363,16 @@ mod tests {
         }
     }
 
-    /// The lines as the decision lays them out, with the counts that
-    /// exist: no event streams yet.
+    /// The lines as the decision lays them out, event streams counted
+    /// apart from WebSockets (decisions: *WebSockets and pub/sub*, 30 and
+    /// 36).
     #[test]
     fn the_lines_follow_the_decided_layout() {
         let serving = Version {
             version: 1,
             serving: true,
-            web_sockets: 3412,
+            web_sockets: 3398,
+            event_streams: 14,
             timers: 14,
             subscriptions: 1,
         };
@@ -362,7 +384,7 @@ mod tests {
             shown,
             [
                 "workers        8 (3 busy), 0 requests waiting",
-                "connections    3412 open of 10000 (3412 WebSocket)",
+                "connections    3412 open of 10000 (3398 WebSocket, 14 event streams)",
                 "groups         212 (3398 members), 9 connections closed for falling behind since start",
                 "timers         14 waiting",
                 "subscriptions  1",
@@ -380,13 +402,15 @@ mod tests {
                 version: 1,
                 serving: false,
                 web_sockets: 2,
+                event_streams: 1,
                 timers: 1,
                 subscriptions: 0,
             },
             Version {
                 version: 2,
                 serving: true,
-                web_sockets: 3410,
+                web_sockets: 3396,
+                event_streams: 13,
                 timers: 13,
                 subscriptions: 1,
             },
@@ -396,7 +420,8 @@ mod tests {
             shown[5],
             (
                 "version 1".to_string(),
-                "being let go of, with 2 WebSockets, 1 timer and 0 subscriptions".to_string()
+                "being let go of, with 2 WebSockets, 1 event stream, 1 timer and 0 subscriptions"
+                    .to_string()
             )
         );
         assert_eq!(

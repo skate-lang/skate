@@ -282,7 +282,11 @@ fn open_file_codes(example: &str) -> Vec<String> {
     let file = skate_diagnostics::Files::new().add("skate.toml", example);
     let (config, diagnostics) = skate_config::parse(example, file);
     let production = config.profile("production").expect("production");
-    let files = skate_runtime::open_files(&production.server, &production.websockets);
+    let files = skate_runtime::open_files(
+        &production.server,
+        &production.websockets,
+        &production.event_streams,
+    );
     diagnostics
         .into_iter()
         .chain(files.refusal(limit, "production"))

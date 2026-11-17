@@ -13,6 +13,14 @@
 //! [`Groups`] are named sets of connections, for sending one message to
 //! many with no run per recipient (decision 29): a send appends to each
 //! member's queue on the sender's thread, and the I/O threads write it.
+//!
+//! A connection is a WebSocket or an event stream (server-sent events,
+//! decision 30: a WebSocket with nothing coming in). Both are held, sent
+//! to, grouped, retired and closed alike; each [`Kind`] has its own
+//! maximum, and [`event_stream`] writes a stream's messages in its
+//! format.
+
+pub mod event_stream;
 
 use std::collections::hash_map::RandomState;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
@@ -28,6 +36,13 @@ use tokio::sync::Notify;
 /// Which connection, among those the hub holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ConnectionId(u64);
+
+impl ConnectionId {
+    /// The number it is: what an event stream's `retry:` is spread by.
+    pub fn number(self) -> u64 {
+        self.0
+    }
+}
 
 /// As a program reads it (`socket.id`): a number, unique among the
 /// process's connections while it runs.
@@ -55,16 +70,38 @@ pub fn fell_behind() -> u64 {
     FELL_BEHIND.load(Ordering::Relaxed)
 }
 
-/// The connections open, up to a maximum.
+/// What a held connection is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Kind {
+    WebSocket,
+    /// A `text/event-stream` response kept open: server-sent events.
+    EventStream,
+}
+
+/// The connections open, up to a maximum of each kind.
 pub struct Hub {
-    maximum: usize,
+    /// `websockets.maximum`, then `eventStreams.maximum`.
+    maxima: [usize; 2],
     table: Mutex<Table>,
     /// Rung as each connection leaves the table.
     left: Notify,
 }
 
+impl Kind {
+    fn at(self) -> usize {
+        match self {
+            Kind::WebSocket => 0,
+            Kind::EventStream => 1,
+        }
+    }
+}
+
 struct Table {
     connections: HashMap<ConnectionId, Connection>,
+    /// How many of each kind are open, as [`Kind::at`] numbers them.
+    open: [usize; 2],
+    /// Every kind's ids come from one count, so an id names one
+    /// connection whatever its kind.
     next: u64,
     /// Set at shutdown: no connection is opened from then on.
     stopping: bool,
@@ -82,6 +119,7 @@ pub struct Connection {
     /// The version of the program that accepted it, whose code its events
     /// run on.
     pub version: u64,
+    pub kind: Kind,
 }
 
 /// Why a connection wasn't opened.
@@ -94,11 +132,14 @@ pub enum Refused {
 }
 
 impl Hub {
-    pub fn new(maximum: usize) -> Hub {
+    /// A hub holding up to `websockets` WebSockets and `event_streams`
+    /// event streams at once.
+    pub fn new(websockets: usize, event_streams: usize) -> Hub {
         Hub {
-            maximum,
+            maxima: [websockets, event_streams],
             table: Mutex::new(Table {
                 connections: HashMap::new(),
+                open: [0, 0],
                 next: 1,
                 stopping: false,
                 retired: HashSet::new(),
@@ -107,19 +148,21 @@ impl Hub {
         }
     }
 
-    /// How many may be open at once.
-    pub fn maximum(&self) -> usize {
-        self.maximum
+    /// How many of `kind` may be open at once.
+    pub fn maximum(&self, kind: Kind) -> usize {
+        self.maxima[kind.at()]
     }
 
     fn table(&self) -> MutexGuard<'_, Table> {
         self.table.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Takes a place for a connection, whose queue holds up to `buffer`
-    /// bytes, unless the hub is full or stopping.
+    /// Takes a place for a connection of `kind`, whose queue holds up to
+    /// `buffer` bytes, unless as many of its kind are open as may be, or
+    /// the hub is stopping.
     pub fn open(
         &self,
+        kind: Kind,
         reference: Reference,
         version: u64,
         buffer: u64,
@@ -128,9 +171,10 @@ impl Hub {
         if table.stopping {
             return Err(Refused::Stopping);
         }
-        if table.connections.len() >= self.maximum {
+        if table.open[kind.at()] >= self.maxima[kind.at()] {
             return Err(Refused::Full);
         }
+        table.open[kind.at()] += 1;
         let id = ConnectionId(table.next);
         table.next += 1;
         let outbound = Arc::new(Outbound::new(buffer));
@@ -146,6 +190,7 @@ impl Hub {
                 outbound: Arc::clone(&outbound),
                 reference,
                 version,
+                kind,
             },
         );
         Ok((id, outbound))
@@ -154,7 +199,14 @@ impl Hub {
     /// Gives up a connection's place, once it has ended: anything still
     /// sending to it is told it's closed.
     pub fn remove(&self, id: ConnectionId) {
-        let removed = self.table().connections.remove(&id);
+        let removed = {
+            let mut table = self.table();
+            let removed = table.connections.remove(&id);
+            if let Some(connection) = &removed {
+                table.open[connection.kind.at()] -= 1;
+            }
+            removed
+        };
         if let Some(connection) = removed {
             connection.outbound.end();
             self.left.notify_waiters();
@@ -165,16 +217,19 @@ impl Hub {
         self.table().connections.get(&id).cloned()
     }
 
+    /// How many connections are open, of every kind.
     pub fn count(&self) -> usize {
         self.table().connections.len()
     }
 
-    /// How many connections are open, by the version that accepted
-    /// each.
-    pub fn versions(&self) -> BTreeMap<u64, usize> {
+    /// How many connections of `kind` are open, by the version that
+    /// accepted each.
+    pub fn versions(&self, kind: Kind) -> BTreeMap<u64, usize> {
         let mut versions = BTreeMap::new();
         for connection in self.table().connections.values() {
-            *versions.entry(connection.version).or_default() += 1;
+            if connection.kind == kind {
+                *versions.entry(connection.version).or_default() += 1;
+            }
         }
         versions
     }
@@ -414,6 +469,16 @@ impl Outbound {
     pub fn is_open(&self) -> bool {
         let queue = self.queue();
         !(queue.ended || queue.closing || queue.close.is_some())
+    }
+
+    /// Whether a send took the queue past its limit, closing it: for a
+    /// connection whose writing has stalled, which can't wait to write
+    /// what's queued before it ends.
+    pub fn overflowed(&self) -> bool {
+        self.queue()
+            .close
+            .as_ref()
+            .is_some_and(|close| close.overflowed)
     }
 
     /// Queues `message`, returning at once. One that would take the
@@ -820,13 +885,59 @@ mod tests {
 
     #[test]
     fn a_full_hub_refuses_one_more_and_takes_one_after_a_place_is_given_up() {
-        let hub = Hub::new(2);
-        let (first, _) = hub.open(Reference::new(), 1, 64).unwrap();
-        hub.open(Reference::new(), 1, 64).unwrap();
-        assert_eq!(hub.open(Reference::new(), 1, 64).err(), Some(Refused::Full));
+        let hub = Hub::new(2, 2);
+        let (first, _) = hub.open(Kind::WebSocket, Reference::new(), 1, 64).unwrap();
+        hub.open(Kind::WebSocket, Reference::new(), 1, 64).unwrap();
+        assert_eq!(
+            hub.open(Kind::WebSocket, Reference::new(), 1, 64).err(),
+            Some(Refused::Full)
+        );
         hub.remove(first);
-        assert!(hub.open(Reference::new(), 1, 64).is_ok());
+        assert!(hub.open(Kind::WebSocket, Reference::new(), 1, 64).is_ok());
         assert_eq!(hub.count(), 2);
+    }
+
+    /// Each kind has its own maximum (decisions: *WebSockets and
+    /// pub/sub*, 14 and 30): a hub full of WebSockets still opens an
+    /// event stream, and the other way round; the ids are one count, so
+    /// no two connections share one; and each kind is counted apart.
+    #[test]
+    fn each_kind_has_its_own_maximum_and_one_count_of_ids() {
+        let hub = Hub::new(1, 2);
+        let (socket, _) = hub.open(Kind::WebSocket, Reference::new(), 1, 64).unwrap();
+        assert_eq!(
+            hub.open(Kind::WebSocket, Reference::new(), 1, 64).err(),
+            Some(Refused::Full)
+        );
+        let (first, _) = hub
+            .open(Kind::EventStream, Reference::new(), 1, 64)
+            .unwrap();
+        let (second, _) = hub
+            .open(Kind::EventStream, Reference::new(), 2, 64)
+            .unwrap();
+        assert_eq!(
+            hub.open(Kind::EventStream, Reference::new(), 1, 64).err(),
+            Some(Refused::Full)
+        );
+        assert_eq!(
+            HashSet::from([socket, first, second]).len(),
+            3,
+            "every id is its own"
+        );
+        assert_eq!(hub.versions(Kind::WebSocket), BTreeMap::from([(1, 1)]));
+        assert_eq!(
+            hub.versions(Kind::EventStream),
+            BTreeMap::from([(1, 1), (2, 1)])
+        );
+        assert_eq!(hub.count(), 3);
+        // A stream's place given up is a stream's to take again, not a
+        // socket's.
+        hub.remove(first);
+        assert_eq!(
+            hub.open(Kind::WebSocket, Reference::new(), 1, 64).err(),
+            Some(Refused::Full)
+        );
+        assert!(hub.open(Kind::EventStream, Reference::new(), 1, 64).is_ok());
     }
 
     /// Retiring a version gives its connections, oldest first, and not
@@ -835,16 +946,24 @@ mod tests {
     /// *WebSockets and pub/sub*, 18).
     #[test]
     fn retiring_a_version_gives_its_connections_and_retires_its_late_ones() {
-        let hub = Hub::new(8);
-        let (_, a) = hub.open(Reference::new(), 1, 64).unwrap();
-        let (_, other) = hub.open(Reference::new(), 2, 64).unwrap();
-        let (_, b) = hub.open(Reference::new(), 1, 64).unwrap();
+        let hub = Hub::new(8, 8);
+        let (_, a) = hub.open(Kind::WebSocket, Reference::new(), 1, 64).unwrap();
+        let (_, other) = hub.open(Kind::WebSocket, Reference::new(), 2, 64).unwrap();
+        let (_, stream) = hub
+            .open(Kind::EventStream, Reference::new(), 1, 64)
+            .unwrap();
+        let (_, b) = hub.open(Kind::WebSocket, Reference::new(), 1, 64).unwrap();
         let theirs = hub.retire(1);
-        assert_eq!(theirs.len(), 2);
-        assert!(Arc::ptr_eq(&theirs[0], &a) && Arc::ptr_eq(&theirs[1], &b));
-        assert_eq!(hub.versions(), BTreeMap::from([(1, 2), (2, 1)]));
-        let (_, late) = hub.open(Reference::new(), 1, 64).unwrap();
-        let (_, new) = hub.open(Reference::new(), 2, 64).unwrap();
+        assert_eq!(theirs.len(), 3);
+        // An event stream is retired with the sockets of its version.
+        assert!(Arc::ptr_eq(&theirs[0], &a) && Arc::ptr_eq(&theirs[1], &stream));
+        assert!(Arc::ptr_eq(&theirs[2], &b));
+        assert_eq!(
+            hub.versions(Kind::WebSocket),
+            BTreeMap::from([(1, 2), (2, 1)])
+        );
+        let (_, late) = hub.open(Kind::WebSocket, Reference::new(), 1, 64).unwrap();
+        let (_, new) = hub.open(Kind::WebSocket, Reference::new(), 2, 64).unwrap();
         for outbound in [&late, &new, &other] {
             outbound.between_events();
         }
@@ -879,15 +998,15 @@ mod tests {
 
     #[test]
     fn closing_all_asks_each_to_close_and_opens_no_more() {
-        let hub = Hub::new(8);
-        let (_, a) = hub.open(Reference::new(), 1, 64).unwrap();
-        let (_, b) = hub.open(Reference::new(), 2, 64).unwrap();
+        let hub = Hub::new(8, 8);
+        let (_, a) = hub.open(Kind::WebSocket, Reference::new(), 1, 64).unwrap();
+        let (_, b) = hub.open(Kind::WebSocket, Reference::new(), 2, 64).unwrap();
         assert_eq!(hub.close_all(1001, ""), 2);
         for outbound in [a, b] {
             assert_eq!(outbound.take().close.map(|close| close.code), Some(1001));
         }
         assert_eq!(
-            hub.open(Reference::new(), 1, 64).err(),
+            hub.open(Kind::WebSocket, Reference::new(), 1, 64).err(),
             Some(Refused::Stopping)
         );
     }
@@ -900,7 +1019,9 @@ mod tests {
         assert_eq!(outbound.send(text("abcd")), Ok(()));
         assert_eq!(outbound.send(text("efghij")), Ok(()));
         assert_eq!(outbound.waiting(), 10);
+        assert!(!outbound.overflowed());
         assert_eq!(outbound.send(text("k")), Err(Closed));
+        assert!(outbound.overflowed());
         let taken = outbound.take();
         assert_eq!(taken.messages, []);
         assert_eq!(
@@ -938,6 +1059,8 @@ mod tests {
         let outbound = Outbound::new(64);
         outbound.send(text("bye")).unwrap();
         outbound.close(1000, "done");
+        // Closed, not past its limit.
+        assert!(!outbound.overflowed());
         outbound.close(1001, "");
         assert_eq!(outbound.send(text("late")), Err(Closed));
         let taken = outbound.take();
@@ -954,8 +1077,8 @@ mod tests {
 
     #[test]
     fn an_ended_connection_refuses_sends() {
-        let hub = Hub::new(1);
-        let (id, outbound) = hub.open(Reference::new(), 1, 64).unwrap();
+        let hub = Hub::new(1, 1);
+        let (id, outbound) = hub.open(Kind::WebSocket, Reference::new(), 1, 64).unwrap();
         hub.remove(id);
         assert_eq!(outbound.send(text("x")), Err(Closed));
         assert!(hub.get(id).is_none());
@@ -963,8 +1086,8 @@ mod tests {
 
     #[tokio::test]
     async fn emptied_waits_for_the_last_connection() {
-        let hub = Arc::new(Hub::new(2));
-        let (id, _) = hub.open(Reference::new(), 1, 64).unwrap();
+        let hub = Arc::new(Hub::new(2, 2));
+        let (id, _) = hub.open(Kind::WebSocket, Reference::new(), 1, 64).unwrap();
         let waiting = Arc::clone(&hub);
         let emptied = tokio::spawn(async move { waiting.emptied().await });
         tokio::time::sleep(std::time::Duration::from_millis(20)).await;

@@ -1772,18 +1772,21 @@ fn serve_with_open_files(dir: &Path, limit: u64) -> std::process::Output {
 }
 
 /// The open files the profile needs, at its boundary: one below is
-/// refused (E0735), naming both numbers and the lines that fix it;
-/// exactly enough starts. 100 connections, 16 requests waiting and 2
-/// running, 4 files of each worker's own and 32 of the server's: 158.
+/// refused (E0735), naming the numbers and the lines that fix it;
+/// exactly enough starts. 100 WebSockets and 50 event streams, 16
+/// requests waiting and 2 running, 4 files of each worker's own and 32
+/// of the server's: 208. The check counts both tables: 207 would hold
+/// the WebSockets alone (they'd need 158), and it's refused (decisions:
+/// *WebSockets and pub/sub*, 14 and 30).
 #[test]
 fn refuses_to_start_with_too_few_open_files_and_starts_with_exactly_enough() {
     let dir = tempfile::tempdir().unwrap();
     project(
         dir.path(),
-        "[profiles.production.server]\naddress = '127.0.0.1:0'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\n\n[profiles.production.websockets]\nmaximum = 100\n",
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\n\n[profiles.production.websockets]\nmaximum = 100\n\n[profiles.production.eventStreams]\nmaximum = 50\n",
         INDEX,
     );
-    let output = serve_with_open_files(dir.path(), 157);
+    let output = serve_with_open_files(dir.path(), 207);
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert_eq!(output.status.code(), Some(1), "{stderr}");
     let at = stderr
@@ -1792,13 +1795,15 @@ fn refuses_to_start_with_too_few_open_files_and_starts_with_exactly_enough() {
     let (diagnostic, rest) = stderr[at..].split_once("\n\n").unwrap();
     assert_eq!(
         diagnostic,
-        "error[E0735]: the server needs 158 open files, and this process may open only 157
+        "error[E0735]: the server needs 208 open files, and this process may open only 207
   │
-  ├ note: Each WebSocket connection is an open file, and so is each request's connection: 100 for `websockets.maximum`, 18 for requests (16 waiting, as `server.queue.capacity` allows, and 2 running), 8 for what the workers open themselves (4 each) and 32 for the server's own. The server raises its own limit as far as the system lets it, and 157 is as far as that goes.
-  ├ help: raise the limit where the server is started: `ulimit -n 158` in the shell or script that runs `skate serve`, or `LimitNOFILE=158` in the `[Service]` section of its systemd unit
-  ╰ help: or hold fewer WebSocket connections at once: 99 would fit
+  ├ note: Each WebSocket connection and each event stream is an open file, and so is each request's connection: 100 for `websockets.maximum`, 50 for `eventStreams.maximum`, 18 for requests (16 waiting, as `server.queue.capacity` allows, and 2 running), 8 for what the workers open themselves (4 each) and 32 for the server's own. The server raises its own limit as far as the system lets it, and 207 is as far as that goes.
+  ├ help: raise the limit where the server is started: `ulimit -n 208` in the shell or script that runs `skate serve`, or `LimitNOFILE=208` in the `[Service]` section of its systemd unit
+  ╰ help: or hold fewer connections at once: 149 WebSockets and event streams between them would fit
               [profiles.production.websockets]
-              maximum = 99"
+              maximum = 99
+              [profiles.production.eventStreams]
+              maximum = 50"
     );
     assert!(
         rest.contains("not starting: the process may open too few files for the connections the profile allows"),
@@ -1807,7 +1812,7 @@ fn refuses_to_start_with_too_few_open_files_and_starts_with_exactly_enough() {
 
     let mut child = Command::new("sh")
         .arg("-c")
-        .arg("ulimit -n 158 && exec \"$0\" \"$1\"")
+        .arg("ulimit -n 208 && exec \"$0\" \"$1\"")
         .arg(env!("CARGO_BIN_EXE_skate-serve"))
         .arg(dir.path())
         .stdout(Stdio::null())
@@ -1831,7 +1836,7 @@ fn a_soft_limit_on_open_files_below_the_need_is_raised() {
     let dir = tempfile::tempdir().unwrap();
     project(
         dir.path(),
-        "[profiles.production.server]\naddress = '127.0.0.1:0'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\n\n[profiles.production.websockets]\nmaximum = 100\n",
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\n\n[profiles.production.websockets]\nmaximum = 100\n\n[profiles.production.eventStreams]\nmaximum = 50\n",
         INDEX,
     );
     let mut child = Command::new("sh")
@@ -1862,7 +1867,7 @@ fn a_soft_limit_on_open_files_below_the_need_is_raised() {
         .unwrap_or_else(|| panic!("{log:#?}"));
     assert!(
         raised.starts_with("raised the limit on open files from 150 to ")
-            && raised.ends_with(": the server needs up to 158"),
+            && raised.ends_with(": the server needs up to 208"),
         "{raised}"
     );
     assert!(log.last().unwrap().starts_with("listening on "), "{log:#?}");

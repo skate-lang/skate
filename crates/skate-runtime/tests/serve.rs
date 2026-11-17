@@ -59,6 +59,7 @@ fn server(address: Address, workers: Workers, queue: QueueSettings, pause: Durat
         time: Duration::from_secs(5),
         body: 1024,
         websockets: skate_config::Config::default().profiles[0].websockets,
+        event_streams: skate_config::Config::default().profiles[0].event_streams,
         clock: skate_runtime::Clock::System,
         log: Arc::new(skate_log::Log::stderr(skate_log::Level::Info)),
     };
@@ -348,6 +349,7 @@ fn the_socket_listens_only_once_the_shutdown_future_is_made() {
             time: Duration::from_secs(5),
             body: 1024,
             websockets: skate_config::Config::default().profiles[0].websockets,
+            event_streams: skate_config::Config::default().profiles[0].event_streams,
             clock: skate_runtime::Clock::System,
             log: Arc::new(skate_log::Log::stderr(skate_log::Level::Info)),
         };

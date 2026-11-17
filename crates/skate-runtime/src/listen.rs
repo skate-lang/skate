@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
-use http_body_util::{BodyExt, Full, LengthLimitError, Limited};
+use http_body_util::{BodyExt, Either, Full, LengthLimitError, Limited};
 use hyper::body::Incoming;
 use hyper::server::conn::http1;
 use hyper::service::service_fn;
@@ -21,9 +21,10 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::{TcpListener, UnixListener};
 use tokio::sync::oneshot;
 
+use crate::event_stream::{self, Feed};
 use crate::pool::{Job, Pool, busy};
 use crate::websocket::{self, Accepted, Refusal};
-use skate_hub::{Hub, Refused};
+use skate_hub::{Hub, Kind, Refused};
 use skate_log::{Entry, Level, Reference};
 
 use crate::{Answer, Current, GRACE, Handler, Hold, Request, Response, Settings};
@@ -269,7 +270,10 @@ where
         (listener, shutdown)
     };
     // Before `ready`, so what it starts finds the connections there.
-    let hub = Arc::new(Hub::new(settings.websockets.maximum));
+    let hub = Arc::new(Hub::new(
+        settings.websockets.maximum,
+        settings.event_streams.maximum,
+    ));
     current.attach_hub(&hub, runtime.handle().clone(), &settings);
     ready(&bound);
 
@@ -464,9 +468,14 @@ where
 {
     let server = Arc::clone(server);
     let log = Arc::clone(&server.settings.log);
+    // Rung by an event stream whose client has stopped reading: hyper
+    // owns the socket, and only dropping the connection closes it.
+    let abort = Arc::new(tokio::sync::Notify::new());
+    let aborting = Arc::clone(&abort);
     let service = service_fn(move |request| {
         let server = Arc::clone(&server);
-        async move { Ok::<_, Infallible>(respond(request, server).await) }
+        let abort = Arc::clone(&aborting);
+        async move { Ok::<_, Infallible>(respond(request, server, abort).await) }
     });
     let connection = http1::Builder::new()
         .timer(TokioTimer::new())
@@ -477,14 +486,20 @@ where
     tokio::spawn(async move {
         let _guard = guard;
         tokio::pin!(connection);
+        // `None` when an event stream gave up on its client: the
+        // connection is dropped, closing the socket.
         let ended = tokio::select! {
-            ended = connection.as_mut() => ended,
+            ended = connection.as_mut() => Some(ended),
+            () = abort.notified() => None,
             _ = async { stopping.wait_for(|stopping| *stopping).await.map(|_| ()) } => {
                 connection.as_mut().graceful_shutdown();
-                connection.await
+                tokio::select! {
+                    ended = connection.as_mut() => Some(ended),
+                    () = abort.notified() => None,
+                }
             }
         };
-        if let Err(error) = ended
+        if let Some(Err(error)) = ended
             && let Some((level, message)) = rejection(&error)
         {
             log.write(&Entry::new(level, &message).reference(&Reference::new()));
@@ -559,7 +574,8 @@ fn refused(
 async fn respond(
     mut request: hyper::Request<Incoming>,
     server: Arc<Server>,
-) -> hyper::Response<Full<Bytes>> {
+    abort: Arc<tokio::sync::Notify>,
+) -> hyper::Response<Body> {
     let (pool, settings) = (&server.pool, &server.settings);
     let arrived = Instant::now();
     // Made now, so a request refused before `onRequest` has one in its line.
@@ -656,7 +672,14 @@ async fn respond(
                     arrived,
                     handshake,
                 };
-                accept_websocket(asked, response, hold, handler, upgrade, &server)
+                match hold.kind {
+                    Kind::WebSocket => {
+                        accept_websocket(asked, response, hold, handler, upgrade, &server)
+                    }
+                    Kind::EventStream => {
+                        accept_event_stream(asked, response, hold, handler, &server, abort)
+                    }
+                }
             }
             _ => reply(response),
         },
@@ -695,7 +718,7 @@ fn accept_websocket(
     handler: Arc<Box<dyn Handler>>,
     upgrade: hyper::upgrade::OnUpgrade,
     server: &Arc<Server>,
-) -> hyper::Response<Full<Bytes>> {
+) -> hyper::Response<Body> {
     let settings = &server.settings;
     let Asked {
         line,
@@ -713,6 +736,7 @@ fn accept_websocket(
         }
     };
     let opened = server.hub.open(
+        Kind::WebSocket,
         reference.clone(),
         handler.version(),
         settings.websockets.buffer,
@@ -782,17 +806,110 @@ fn accept_websocket(
     reply(head)
 }
 
-fn reply(response: Response) -> hyper::Response<Full<Bytes>> {
+/// Holds the event stream a handler answered with, if there's room, and
+/// answers with its head and the stream as its body; 503 when
+/// `eventStreams.maximum` are open (decisions: *WebSockets and pub/sub*,
+/// 14 and 30).
+fn accept_event_stream(
+    asked: Asked,
+    response: Response,
+    hold: Hold,
+    handler: Arc<Box<dyn Handler>>,
+    server: &Arc<Server>,
+    abort: Arc<tokio::sync::Notify>,
+) -> hyper::Response<Body> {
+    let settings = &server.settings;
+    let Asked {
+        line,
+        reference,
+        arrived,
+        ..
+    } = asked;
+    let opened = server.hub.open(
+        Kind::EventStream,
+        reference.clone(),
+        handler.version(),
+        settings.event_streams.buffer,
+    );
+    let (id, outbound) = match opened {
+        Ok(opened) => opened,
+        Err(why) => {
+            let reason = match why {
+                Refused::Full => format!(
+                    "eventStreams.maximum ({}) streams are open",
+                    settings.event_streams.maximum
+                ),
+                Refused::Stopping => "the server is shutting down".to_string(),
+            };
+            refused(settings, &line, &reference, arrived, 503, &reason);
+            return reply(busy());
+        }
+    };
+    let mut headers = response.headers;
+    headers.retain(|(name, _)| {
+        name != "content-length"
+            && !event_stream::HEADERS
+                .iter()
+                .any(|(own, _)| name.as_str() == *own)
+    });
+    headers.extend(
+        event_stream::HEADERS
+            .iter()
+            .map(|(name, value)| (name.to_string(), value.to_string())),
+    );
+    if handler.logs_requests() {
+        let message = format!(
+            "{line} {} {}ms",
+            response.status,
+            arrived.elapsed().as_millis()
+        );
+        settings
+            .log
+            .write(&Entry::new(Level::Info, &message).reference(&reference));
+    }
+    let accepted = event_stream::Accepted {
+        id,
+        outbound,
+        reference,
+        line,
+        handler,
+        held: hold.held,
+    };
+    let feed = event_stream::hold(
+        accepted,
+        Arc::clone(&server.pool),
+        Arc::clone(&server.settings),
+        Arc::clone(&server.hub),
+        abort,
+    );
+    let mut builder = hyper::Response::builder().status(response.status);
+    for (name, value) in &headers {
+        builder = builder.header(name, value);
+    }
+    // A head that can't be written ends the stream: its task finds the
+    // body dropped.
+    builder
+        .body(Either::Right(feed))
+        .unwrap_or_else(|_| reply(Response::text(500, "Internal Server Error\n")))
+}
+
+/// A response's body: one written whole, or an event stream's.
+type Body = Either<Full<Bytes>, Feed>;
+
+fn reply(response: Response) -> hyper::Response<Body> {
     let mut builder = hyper::Response::builder().status(response.status);
     for (name, value) in &response.headers {
         builder = builder.header(name, value);
     }
-    builder.body(Full::new(response.body)).unwrap_or_else(|_| {
-        let mut fallback =
-            hyper::Response::new(Full::new(Bytes::from_static(b"Internal Server Error\n")));
-        *fallback.status_mut() = hyper::StatusCode::INTERNAL_SERVER_ERROR;
-        fallback
-    })
+    builder
+        .body(Either::Left(Full::new(response.body)))
+        .unwrap_or_else(|_| {
+            let mut fallback = hyper::Response::new(Either::Left(Full::new(Bytes::from_static(
+                b"Internal Server Error\n",
+            ))));
+            *fallback.status_mut() = hyper::StatusCode::INTERNAL_SERVER_ERROR;
+            fallback
+        })
 }
 
 #[cfg(test)]

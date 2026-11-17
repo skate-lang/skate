@@ -180,6 +180,7 @@ fn server_with(server: ServerSettings, websockets: WebSocketSettings, clock: Clo
         time: Duration::from_secs(5),
         body: 1024,
         websockets,
+        event_streams: skate_config::Config::default().profiles[0].event_streams,
         clock,
         log: Arc::new(skate_log::Log::to(
             Box::new(log.clone()),
