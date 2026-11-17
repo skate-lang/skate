@@ -9,9 +9,15 @@
 //! waiting for the client; a client that falls further behind than the
 //! queue's limit is closed (1013) rather than have messages dropped
 //! (decisions: *WebSockets and pub/sub*, 13).
+//!
+//! [`Groups`] are named sets of connections, for sending one message to
+//! many with no run per recipient (decision 29): a send appends to each
+//! member's queue on the sender's thread, and the I/O threads write it.
 
+use std::collections::hash_map::RandomState;
 use std::collections::{HashMap, VecDeque};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::hash::BuildHasher;
+use std::sync::{Arc, Mutex, MutexGuard, Weak};
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
@@ -297,6 +303,15 @@ pub struct Outbound {
     queue: Mutex<Queue>,
     changed: Notify,
     limit: u64,
+    /// The groups it's in, until it ends: then `None`, and it joins no
+    /// more. Locked after a group's shard, never before.
+    groups: Mutex<Option<Vec<Membership>>>,
+}
+
+/// A group an [`Outbound`] is in.
+struct Membership {
+    groups: Weak<Groups>,
+    name: String,
 }
 
 struct Queue {
@@ -325,11 +340,23 @@ impl Outbound {
             }),
             changed: Notify::new(),
             limit,
+            groups: Mutex::new(Some(Vec::new())),
         }
     }
 
     fn queue(&self) -> MutexGuard<'_, Queue> {
         self.queue.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn groups(&self) -> MutexGuard<'_, Option<Vec<Membership>>> {
+        self.groups.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Whether a send would be queued: it hasn't ended, and no close has
+    /// been asked for.
+    pub fn is_open(&self) -> bool {
+        let queue = self.queue();
+        !(queue.ended || queue.closing || queue.close.is_some())
     }
 
     /// Queues `message`, returning at once. One that would take the
@@ -409,13 +436,172 @@ impl Outbound {
         self.changed.notified().await;
     }
 
-    /// The connection has ended: sending fails from now on.
+    /// The connection has ended: sending fails from now on, and it
+    /// leaves every group it's in.
     pub fn end(&self) {
         let mut queue = self.queue();
         queue.ended = true;
         queue.messages.clear();
         queue.bytes = 0;
         queue.writing = 0;
+        drop(queue);
+        // Taken before any group is locked: a group locks its shard,
+        // then this.
+        let memberships = self.groups().take().unwrap_or_default();
+        let key = member_key(self);
+        for membership in memberships {
+            if let Some(groups) = membership.groups.upgrade() {
+                groups.leave(key, &membership.name);
+            }
+        }
+    }
+}
+
+// ---- groups ----
+
+/// How many locks a [`Groups`] splits its names among, so that sends to
+/// different groups don't wait for one another.
+const SHARDS: usize = 32;
+
+/// A connection's place in a group: its queue's address, which stays
+/// its own while the group holds the queue.
+fn member_key(outbound: &Outbound) -> usize {
+    std::ptr::from_ref(outbound) as usize
+}
+
+/// Named groups of connections (decisions: *WebSockets and pub/sub*,
+/// 29), each a set of the connections' queues. A send appends to every
+/// member's queue, under the group's lock, so every member sees one
+/// order; a member past its queue's limit is closed (1013), as a send to
+/// it alone would close it, and the others still get the message.
+///
+/// A connection leaves its groups when it ends ([`Outbound::end`]); one
+/// asked to close stops counting at once, and is let go of the next time
+/// its group is sent to or counted. The names are split among
+/// [`SHARDS`] locks by their hash, so one lock doesn't serialise every
+/// send.
+pub struct Groups {
+    shards: Vec<Mutex<HashMap<String, Members>>>,
+    hasher: RandomState,
+}
+
+/// A group's members, by [`member_key`].
+type Members = HashMap<usize, Arc<Outbound>>;
+
+impl Groups {
+    pub fn new() -> Arc<Groups> {
+        Arc::new(Groups {
+            shards: (0..SHARDS).map(|_| Mutex::new(HashMap::new())).collect(),
+            hasher: RandomState::new(),
+        })
+    }
+
+    fn shard(&self, name: &str) -> MutexGuard<'_, HashMap<String, Members>> {
+        let at = self.hasher.hash_one(name) as usize % SHARDS;
+        self.shards[at].lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Puts `connection` in the group `name`; once is enough, and one
+    /// that's closing or has ended isn't added.
+    pub fn add(self: &Arc<Self>, connection: &Arc<Outbound>, name: &str) {
+        let mut shard = self.shard(name);
+        let mut memberships = connection.groups();
+        let Some(memberships) = memberships.as_mut() else {
+            return;
+        };
+        if !connection.is_open() {
+            return;
+        }
+        let members = shard.entry(name.to_string()).or_default();
+        if members
+            .insert(member_key(connection), Arc::clone(connection))
+            .is_none()
+        {
+            memberships.push(Membership {
+                groups: Arc::downgrade(self),
+                name: name.to_string(),
+            });
+        }
+    }
+
+    /// Takes `connection` out of the group `name`, if it's in it.
+    pub fn remove(&self, connection: &Arc<Outbound>, name: &str) {
+        let key = member_key(connection);
+        let mut shard = self.shard(name);
+        let removed = shard.get_mut(name).and_then(|members| members.remove(&key));
+        if shard.get(name).is_some_and(HashMap::is_empty) {
+            shard.remove(name);
+        }
+        if removed.is_some()
+            && let Some(memberships) = connection.groups().as_mut()
+        {
+            memberships.retain(|m| !(m.name == name && std::ptr::eq(m.groups.as_ptr(), self)));
+        }
+    }
+
+    /// A connection that has ended leaves the group `name`.
+    fn leave(&self, key: usize, name: &str) {
+        let mut shard = self.shard(name);
+        if let Some(members) = shard.get_mut(name) {
+            members.remove(&key);
+            if members.is_empty() {
+                shard.remove(name);
+            }
+        }
+    }
+
+    /// Queues `message` for every connection in the group `name`, and
+    /// returns how many it was queued for. A member that refuses it (it
+    /// was closing, or this send took it past its limit and closed it)
+    /// is let go of.
+    pub fn send(&self, name: &str, message: &Outgoing) -> usize {
+        let mut shard = self.shard(name);
+        let Some(members) = shard.get_mut(name) else {
+            return 0;
+        };
+        members.retain(|_, member| member.send(message.clone()).is_ok());
+        let sent = members.len();
+        if sent == 0 {
+            shard.remove(name);
+        }
+        sent
+    }
+
+    /// Asks every connection in the group `name` to close with `code`,
+    /// after what was sent to it before; the group is then empty.
+    pub fn close(&self, name: &str, code: u16, reason: &str) {
+        let members = self.shard(name).remove(name).unwrap_or_default();
+        for member in members.into_values() {
+            member.close(code, reason);
+        }
+    }
+
+    /// Asks every connection in any of the groups to close with `code`;
+    /// every group is then empty.
+    pub fn close_all(&self, code: u16, reason: &str) {
+        for shard in &self.shards {
+            let taken = std::mem::take(&mut *shard.lock().unwrap_or_else(|e| e.into_inner()));
+            for members in taken.into_values() {
+                for member in members.into_values() {
+                    member.close(code, reason);
+                }
+            }
+        }
+    }
+
+    /// How many connections are in the group `name` and open: one asked
+    /// to close no longer counts.
+    pub fn count(&self, name: &str) -> usize {
+        let mut shard = self.shard(name);
+        let Some(members) = shard.get_mut(name) else {
+            return 0;
+        };
+        members.retain(|_, member| member.is_open());
+        let count = members.len();
+        if count == 0 {
+            shard.remove(name);
+        }
+        count
     }
 }
 
@@ -623,5 +809,179 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
+    }
+
+    // ---- groups (decisions: *WebSockets and pub/sub*, 29) ----
+
+    fn connection() -> Arc<Outbound> {
+        Arc::new(Outbound::new(64))
+    }
+
+    /// The texts waiting for `outbound`, taken.
+    fn texts(outbound: &Outbound) -> Vec<String> {
+        let taken = outbound.take();
+        outbound.written();
+        taken
+            .messages
+            .into_iter()
+            .map(|message| match message {
+                Outgoing::Text(text) => text.to_string(),
+                Outgoing::Binary(_) => "binary".to_string(),
+            })
+            .collect()
+    }
+
+    /// Two members of `a` get its message and the member of `b`
+    /// nothing: same-size sets with different members.
+    #[test]
+    fn a_send_reaches_the_groups_members_and_no_one_else() {
+        let groups = Groups::new();
+        let (one, two, three) = (connection(), connection(), connection());
+        groups.add(&one, "a");
+        groups.add(&two, "a");
+        groups.add(&three, "b");
+        groups.add(&one, "b");
+        groups.remove(&one, "b");
+        assert_eq!(groups.send("a", &text("to a")), 2);
+        assert_eq!(texts(&one), ["to a"]);
+        assert_eq!(texts(&two), ["to a"]);
+        assert_eq!(texts(&three), Vec::<String>::new());
+    }
+
+    #[test]
+    fn adding_twice_is_one_membership_and_removing_takes_it_out() {
+        let groups = Groups::new();
+        let one = connection();
+        groups.add(&one, "a");
+        groups.add(&one, "a");
+        assert_eq!(groups.count("a"), 1);
+        assert_eq!(groups.send("a", &text("once")), 1);
+        assert_eq!(texts(&one), ["once"]);
+        groups.remove(&one, "a");
+        assert_eq!(groups.count("a"), 0);
+        assert_eq!(groups.send("a", &text("gone")), 0);
+        assert_eq!(texts(&one), Vec::<String>::new());
+        // Removing what isn't there does nothing.
+        groups.remove(&one, "a");
+        groups.remove(&one, "never");
+    }
+
+    /// An ended connection leaves every group it was in, and one asked to
+    /// close stops counting at once.
+    #[test]
+    fn a_connection_leaves_its_groups_as_it_closes() {
+        let groups = Groups::new();
+        let (one, two) = (connection(), connection());
+        for name in ["a", "b"] {
+            groups.add(&one, name);
+            groups.add(&two, name);
+        }
+        one.end();
+        assert_eq!((groups.count("a"), groups.count("b")), (1, 1));
+        assert_eq!(groups.send("a", &text("after")), 1);
+        assert_eq!(texts(&two), ["after"]);
+        two.close(1000, "");
+        assert_eq!((groups.count("a"), groups.count("b")), (0, 0));
+        // Neither joins again.
+        groups.add(&one, "a");
+        groups.add(&two, "a");
+        assert_eq!(groups.count("a"), 0);
+    }
+
+    /// A member past its queue's limit is closed 1013 by the send that
+    /// took it there, and the others still get the message.
+    #[test]
+    fn a_member_past_its_limit_is_closed_and_the_others_get_the_message() {
+        let groups = Groups::new();
+        let slow = Arc::new(Outbound::new(10));
+        let quick = Arc::new(Outbound::new(10));
+        groups.add(&slow, "a");
+        groups.add(&quick, "a");
+        assert_eq!(groups.send("a", &text("123456")), 2);
+        assert_eq!(texts(&quick), ["123456"]);
+        assert_eq!(groups.send("a", &text("7890ab")), 1);
+        assert_eq!(texts(&quick), ["7890ab"]);
+        let taken = slow.take();
+        assert_eq!(taken.messages, []);
+        assert_eq!(taken.close.map(|close| close.code), Some(OVERFLOW));
+        assert_eq!(groups.count("a"), 1);
+    }
+
+    /// `close` closes the group's members with its code and reason, after
+    /// what was sent before, and no one else; `close_all` closes every
+    /// member of every group.
+    #[test]
+    fn closing_a_group_closes_its_members_only() {
+        let groups = Groups::new();
+        let (one, two, three) = (connection(), connection(), connection());
+        groups.add(&one, "a");
+        groups.add(&two, "a");
+        groups.add(&three, "b");
+        groups.send("a", &text("last"));
+        groups.close("a", 4000, "gone");
+        assert_eq!(groups.count("a"), 0);
+        for member in [&one, &two] {
+            let taken = member.take();
+            assert_eq!(taken.messages, [text("last")]);
+            assert_eq!(
+                taken.close,
+                Some(Close {
+                    code: 4000,
+                    reason: "gone".into(),
+                    overflowed: false
+                })
+            );
+        }
+        assert!(three.is_open());
+        assert_eq!(groups.count("b"), 1);
+        groups.close_all(1013, "");
+        assert_eq!(three.take().close.map(|close| close.code), Some(1013));
+        assert_eq!(groups.count("b"), 0);
+    }
+
+    /// Two `Groups` share no names, and one that's gone doesn't trouble
+    /// a member that ends after it.
+    #[test]
+    fn two_groups_values_are_apart() {
+        let (mine, theirs) = (Groups::new(), Groups::new());
+        let (one, two) = (connection(), connection());
+        mine.add(&one, "a");
+        theirs.add(&two, "a");
+        assert_eq!(mine.send("a", &text("mine")), 1);
+        assert_eq!(texts(&one), ["mine"]);
+        assert_eq!(texts(&two), Vec::<String>::new());
+        drop(theirs);
+        two.end();
+        one.end();
+        assert_eq!(mine.count("a"), 0);
+    }
+
+    /// Senders on several threads at once: every member gets every
+    /// message, all in one order.
+    #[test]
+    fn every_member_sees_one_order() {
+        let groups = Groups::new();
+        let members: Vec<Arc<Outbound>> =
+            (0..3).map(|_| Arc::new(Outbound::new(1 << 20))).collect();
+        for member in &members {
+            groups.add(member, "a");
+        }
+        let senders: Vec<_> = (0..4)
+            .map(|thread| {
+                let groups = Arc::clone(&groups);
+                std::thread::spawn(move || {
+                    for i in 0..200 {
+                        groups.send("a", &text(&format!("{thread}:{i}")));
+                    }
+                })
+            })
+            .collect();
+        for sender in senders {
+            sender.join().unwrap();
+        }
+        let seen: Vec<Vec<String>> = members.iter().map(|m| texts(m)).collect();
+        assert_eq!(seen[0].len(), 800);
+        assert_eq!(seen[0], seen[1]);
+        assert_eq!(seen[0], seen[2]);
     }
 }
