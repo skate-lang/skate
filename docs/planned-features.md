@@ -55,9 +55,10 @@ language as currently designed; this file lists what comes after it.
   holds a function, and the server calls it after `onRequest` returns, so a
   large body needs no second signature for `onRequest`. Waits for
   `@skate.io`.
-- **Long-lived connections and background jobs.** WebSockets and
-  server-sent events on top of streamed responses, and jobs run by a worker
-  from a database-backed queue.
+- **Long-lived connections and background jobs.** Server-sent events
+  beside WebSockets (which are built: `docs/language.md` §12), binary
+  WebSocket messages, and jobs run by a worker from a database-backed
+  queue.
 - **Worked examples** of what isn't the language's job: a test database
   (tests build their own `Database.configure('sqlite::memory:')` and
   context).
