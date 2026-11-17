@@ -1,0 +1,12 @@
+[project]
+skate = '0.3'
+
+# The ended-sessions channel's server. Nothing connects to it: every
+# publish is intercepted.
+[network]
+destinations = ['redis://127.0.0.1:1']
+
+# Few enough that a check left behind by every connection that closed
+# would run out, which is how the case shows that closing cancels it.
+[profiles.development.timers]
+maximum = 6

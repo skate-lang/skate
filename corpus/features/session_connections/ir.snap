@@ -1,0 +1,843 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "sessions on WebSocket connections: `read(socket.request)` reads the session live in every event; `updateExisting` changes an existing session from an event (a later request reads the change), fails with `SessionEnded` when there's none without calling `change`, and with `SessionBusy` when another holds the lock; `guard(handler)` closes a session's connections with 3000 when it's removed, renewed or deleted behind the store's back, at its lifetime's end and not before, and when another process announces its end, keeps an open connection's session from going idle with a use recorded once a minute, keeps a connection through a backend outage with one warning, cancels its timer when it closes, closes every guarded connection 1013 when announcements were lost, and leaves a connection with no cookie alone; a read that records a use doesn't undo a writer's change made meanwhile"
+---
+global g15 db: Database = index.db
+global g16 noTimes: Timestamp[] = index.noTimes
+global g17 noRace: Racing | null = index.noRace
+global g18 backend: Recording = index.backend
+global g19 cache: Redis = index.cache
+global g20 ended: Channel = index.ended
+global g21 sessions: SessionStore<Visitor> = index.sessions
+global g22 empty: string[] = index.empty
+global g23 chat: WebSocketHandler<Context, {}> = index.chat
+global g24 pages: Routes<Context> = index.pages
+global g25 notes: Shared<string[]> = index.notes
+global g26 app: Application<Context> = index.app
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, UpgradeRequired => @skate.http.UpgradeRequired.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, UpgradeRequired => @skate.http.UpgradeRequired.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, WebSocketClosed => @skate.http.WebSocketClosed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidImage => @skate.image.InvalidImage.message, LockBusy => @skate.lock.LockBusy.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r3 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load, Recording => index.Recording.load
+dispatch r4 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock, Recording => index.Recording.lock
+dispatch r5 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired, Recording => index.Recording.removeExpired
+dispatch r6 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove, Recording => index.Recording.remove
+dispatch r7 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save, Recording => index.Recording.save
+
+fn index.Recording.load(self%0: Recording, key%1: string): Result<string | null, Error> {
+    call @skate.process.Shared.set(self%0.loads#2, add(call @skate.process.Shared.get(self%0.loads#2), 1: integer))
+    if call @skate.process.Shared.get(self%0.down#1) {
+        {
+            return failure(coerce(SimpleError { "the session store is down" } to Error)) @4085
+            null
+        }
+    }
+    let text%3: string | null = {
+        let result%2: Result<string | null, Error> = call @skate.session.DatabaseBackend.load(self%0.inner#0, key%1)
+        if is_failure(result%2) {
+            return propagate(result%2) @4170
+        }
+        unwrap_ok(result%2)
+    }
+    let racing%4: Racing | null = call @skate.process.Shared.get(self%0.racing#4)
+    if and(not_equal(text%3, null), not_equal(racing%4, null)) {
+        call @skate.process.Shared.set(self%0.racing#4, coerce(null to Racing | null))
+        let changed%9: string = {
+            let arg0%5: string = downcast(text%3 to string)
+            let arg1%6: string = add(add("\"name\":\"", downcast(racing%4 to Racing).from#0), "\"")
+            let arg2%7: string = add(add("\"name\":\"", downcast(racing%4 to Racing).to#1), "\"")
+            let arg3%8: integer | null = call @skate.string.replace#default.limit(arg0%5, arg1%6, arg2%7)
+            call @skate.string.string.replace(arg0%5, arg1%6, arg2%7, arg3%8)
+        }
+        {
+            let result%10: Result<void, Error> = call @skate.session.DatabaseBackend.save(self%0.inner#0, key%1, changed%9, call @skate.timestamp.@add(call @skate.timestamp.Timestamp.now(), call @skate.timestamp.Duration.fromHours(1: integer)))
+            if is_failure(result%10) {
+                return propagate(result%10) @4532
+            }
+            unwrap_ok(result%10)
+        }
+    }
+    return ok(text%3)
+}
+
+fn index.Recording.save(self%0: Recording, key%1: string, text%2: string, expires%3: Timestamp): Result<void, Error> {
+    let saved%9: Saved = {
+        let result%8: Result<Saved, DecodeError | InvalidJson> = {
+            let arg0%4: Saved = type Saved
+            let arg1%5: string = text%2
+            let arg2%6: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%4, arg1%5)
+            let arg3%7: Validator<Saved> | null = call @skate.json.Json.decode#default.rules(arg0%4, arg1%5, arg2%6)
+            call @skate.json.Json.decode(arg0%4, arg1%5, arg2%6, arg3%7)
+        }
+        if(is_failure(result%8), panic("a stored session", cause: result%8), unwrap_ok(result%8))
+    }
+    let mutable times%10: Timestamp[] = call @skate.process.Shared.get(self%0.seen#3)
+    call_mutating @skate.array.$Item[].push(times%10, saved%9.seen#1) into times%10
+    call @skate.process.Shared.set(self%0.seen#3, times%10)
+    return call @skate.session.DatabaseBackend.save(self%0.inner#0, key%1, text%2, expires%3)
+}
+
+fn index.Recording.remove(self%0: Recording, key%1: string): Result<void, Error> {
+    return call @skate.session.DatabaseBackend.remove(self%0.inner#0, key%1)
+}
+
+fn index.Recording.removeExpired(self%0: Recording, at%1: Timestamp): Result<void, Error> {
+    return call @skate.session.DatabaseBackend.removeExpired(self%0.inner#0, at%1)
+}
+
+fn index.Recording.lock(self%0: Recording, key%1: string, wait%2: Duration): Result<Lock, Error> {
+    return call @skate.session.DatabaseBackend.lock(self%0.inner#0, key%1, wait%2)
+}
+
+fn index.note(context%0: Context, line%1: string): void {
+    let mutable lines%2: string[] = call @skate.process.Shared.get(context%0.notes#1)
+    call_mutating @skate.array.$Item[].push(lines%2, line%1) into lines%2
+    call @skate.process.Shared.set(context%0.notes#1, lines%2)
+}
+
+fn index.tagOf(socket%0: WebSocket): string {
+    return or_else(call @skate.http.Query.get(call @skate.http.WebSocket.request(socket%0).url#3.query#5, "tag"), "")
+}
+
+fn index.opened(context%0: Context, socket%1: WebSocket, state%2: {}): Result<{}, Error> {
+    call index.note(context%0, add("open ", call index.tagOf(socket%1)))
+    return ok(state%2)
+}
+
+fn index.outcome(result%0: Result<void, Error>): string {
+    if {
+        let tested%1: Result<void, Error> = result%0
+        test(tested%1 is SessionEnded)
+    } {
+        return "ended"
+    }
+    if {
+        let tested%2: Result<void, Error> = result%0
+        test(tested%2 is SessionBusy)
+    } {
+        return "busy"
+    }
+    if {
+        let tested%3: Result<void, Error> = result%0
+        and(test(tested%3 is Error), {
+            let failed%4: Error = downcast(tested%3 to Error)
+            true
+        })
+    } {
+        return call_required r2(failed%4)
+    }
+    return "renamed"
+}
+
+fn index.said(context%0: Context, socket%1: WebSocket, state%2: {}, text%3: string): Result<{}, Error> {
+    let parts%4: string[] = call @skate.string.string.split(text%3, ":", coerce(2: integer to integer | null))
+    let verb%6: string = or_else({
+        let entry%5: Result<string, IndexOutOfRange> = get(parts%4, 0: integer)
+        if(is_failure(entry%5), coerce(null to string | null), coerce(unwrap_ok(entry%5) to string | null))
+    }, "")
+    let name%8: string = or_else({
+        let entry%7: Result<string, IndexOutOfRange> = get(parts%4, 1: integer)
+        if(is_failure(entry%7), coerce(null to string | null), coerce(unwrap_ok(entry%7) to string | null))
+    }, "")
+    if equal(verb%6, "who") {
+        let visitor%13: Visitor | null = {
+            let result%12: Result<Visitor | null, Error> = {
+                let arg0%9: SessionStore<Visitor> = context%0.sessions#0
+                let arg1%10: Request = call @skate.http.WebSocket.request(socket%1)
+                let arg2%11: boolean = call @skate.session.read#default.waitForWriter(arg0%9, arg1%10)
+                call @skate.session.SessionStore.read(arg0%9, arg1%10, arg2%11, type Visitor)
+            }
+            if is_failure(result%12) {
+                return propagate(result%12) @7508
+            }
+            unwrap_ok(result%12)
+        }
+        {
+            let result%15: Result<void, WebSocketClosed> = call @skate.http.WebSocket.sendText(socket%1, or_else({
+                let value%14: Visitor | null = visitor%13
+                if(test(value%14 is null), coerce(null to string | null), coerce(downcast(value%14 to Visitor).name#0 to string | null))
+            }, "nobody"))
+            if is_failure(result%15) {
+                return propagate(result%15) @7559
+            }
+            unwrap_ok(result%15)
+        }
+    } else {
+        if equal(verb%6, "rename") {
+            let result%16: Result<void, Error> = call @skate.session.SessionStore.updateExisting(context%0.sessions#0, call @skate.http.WebSocket.request(socket%1), coerce(closure index.said#1 [context%0, name%8] to (current: Visitor) => Visitor), type Visitor)
+            {
+                let result%17: Result<void, WebSocketClosed> = call @skate.http.WebSocket.sendText(socket%1, call index.outcome(result%16))
+                if is_failure(result%17) {
+                    return propagate(result%17) @7845
+                }
+                unwrap_ok(result%17)
+            }
+        } else {
+            if equal(verb%6, "insist") {
+                {
+                    let result%18: Result<void, Error> = call @skate.session.SessionStore.updateExisting(context%0.sessions#0, call @skate.http.WebSocket.request(socket%1), coerce(closure index.said#2 [name%8] to (current: Visitor) => Visitor), type Visitor)
+                    if is_failure(result%18) {
+                        return propagate(result%18) @7926
+                    }
+                    unwrap_ok(result%18)
+                }
+                {
+                    let result%19: Result<void, WebSocketClosed> = call @skate.http.WebSocket.sendText(socket%1, "renamed")
+                    if is_failure(result%19) {
+                        return propagate(result%19) @8019
+                    }
+                    unwrap_ok(result%19)
+                }
+            }
+        }
+    }
+    return ok(state%2)
+}
+
+fn index.gone(context%0: Context, socket%1: WebSocket, state%2: {}, closed%3: Closed): Result<void, Error> {
+    call index.note(context%0, add(add(add(add(add("close ", call index.tagOf(socket%1)), " "), to_text(closed%3.code#0)), " "), closed%3.reason#1))
+    return ok(null)
+}
+
+fn index.join(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
+    return coerce({
+        let arg0%3: Response = response%2
+        let arg1%4: Request = request%1
+        let arg2%5: WebSocketHandler<Context, {}> = call @skate.session.SessionStore.guard(context%0.sessions#0, g23, type Visitor)
+        let arg3%6: Context = context%0
+        let arg4%7: {} = call @skate.http.upgrade#default.state(arg0%3, arg1%4, arg2%5, arg3%6)
+        let arg5%8: string[] = call @skate.http.upgrade#default.protocols(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7)
+        call @skate.http.Response.upgrade(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, arg5%8)
+    } to Result<Response, Error>)
+}
+
+fn index.signingIn(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
+    let session%4: Session<Visitor> = {
+        let result%3: Result<Session<Visitor>, Error> = call @skate.session.SessionStore.lock(context%0.sessions#0, request%1, type Visitor)
+        if is_failure(result%3) {
+            return propagate(result%3) @8766
+        }
+        unwrap_ok(result%3)
+    }
+    return call @skate.session.Session.save(session%4, call @skate.http.$M extends Message.setText(response%2, "in"), Visitor { or_else(call @skate.http.Query.get(request%1.url#3.query#5, "name"), "") }, true)
+}
+
+fn index.signingOut(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
+    let session%4: Session<Visitor> = {
+        let result%3: Result<Session<Visitor>, Error> = call @skate.session.SessionStore.lock(context%0.sessions#0, request%1, type Visitor)
+        if is_failure(result%3) {
+            return propagate(result%3) @9103
+        }
+        unwrap_ok(result%3)
+    }
+    return call @skate.session.Session.remove(session%4, call @skate.http.$M extends Message.setText(response%2, "out"))
+}
+
+fn index.renaming(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
+    let name%3: string = or_else(call @skate.http.Query.get(request%1.url#3.query#5, "name"), "")
+    return call @skate.session.SessionStore.update(context%0.sessions#0, request%1, call @skate.http.$M extends Message.setText(response%2, "renamed"), closure index.renaming#1 [name%3], type Visitor)
+}
+
+fn index.answering(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
+    let visitor%7: Visitor | null = {
+        let result%6: Result<Visitor | null, Error> = {
+            let arg0%3: SessionStore<Visitor> = context%0.sessions#0
+            let arg1%4: Request = request%1
+            let arg2%5: boolean = call @skate.session.read#default.waitForWriter(arg0%3, arg1%4)
+            call @skate.session.SessionStore.read(arg0%3, arg1%4, arg2%5, type Visitor)
+        }
+        if is_failure(result%6) {
+            return propagate(result%6) @9661
+        }
+        unwrap_ok(result%6)
+    }
+    return ok(call @skate.http.$M extends Message.setText(response%2, or_else({
+        let value%8: Visitor | null = visitor%7
+        if(test(value%8 is null), coerce(null to string | null), coerce(downcast(value%8 to Visitor).name#0 to string | null))
+    }, "nobody")))
+}
+
+fn index.respond(context%0: Context, request%1: Request, response%2: Response): Response {
+    return {
+        let result%3: Result<Response, Error> = call @skate.http.Routes.dispatch(g24, context%0, request%1, response%2)
+        if(is_failure(result%3), call_value closure index.respond#1 [response%2](unwrap_failure(result%3)), unwrap_ok(result%3))
+    }
+}
+
+fn index.asking(method%0: Method, path%1: string, cookie%2: string): Request {
+    return if(equal(cookie%2, ""), {
+        let arg0%3: Method = method%0
+        let arg1%4: string = path%1
+        let arg2%5: Query = call @skate.http.Request.create#default.query(arg0%3, arg1%4)
+        let arg3%6: Headers = call @skate.http.Request.create#default.headers(arg0%3, arg1%4, arg2%5)
+        let arg4%7: bytes = call @skate.http.Request.create#default.body(arg0%3, arg1%4, arg2%5, arg3%6)
+        let arg5%8: {} = call @skate.http.Request.create#default.params(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7)
+        call @skate.http.Request.create(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, arg5%8, type {})
+    }, {
+        let arg0%9: Method = method%0
+        let arg1%10: string = path%1
+        let arg3%11: Headers = call @skate.http.Headers.from(map_from_record(record { cookie%2 }))
+        let arg2%12: Query = call @skate.http.Request.create#default.query(arg0%9, arg1%10)
+        let arg4%13: bytes = call @skate.http.Request.create#default.body(arg0%9, arg1%10, arg2%12, arg3%11)
+        let arg5%14: {} = call @skate.http.Request.create#default.params(arg0%9, arg1%10, arg2%12, arg3%11, arg4%13)
+        call @skate.http.Request.create(arg0%9, arg1%10, arg2%12, arg3%11, arg4%13, arg5%14, type {})
+    })
+}
+
+fn index.ask(method%0: Method, path%1: string, cookie%2: string): Response {
+    return call_value g26.onRequest#1(g26.context#0, call index.asking(method%0, path%1, cookie%2), call @skate.test.createResponse())
+}
+
+fn index.cookieOf(response%0: Response): string {
+    return or_else({
+        let entry%4: Result<string, IndexOutOfRange> = get({
+            let arg0%1: string = or_else(call @skate.http.Headers.get(response%0.headers#0, "set-cookie"), "")
+            let arg1%2: string = ";"
+            let arg2%3: integer | null = call @skate.string.split#default.limit(arg0%1, arg1%2)
+            call @skate.string.string.split(arg0%1, arg1%2, arg2%3)
+        }, 0: integer)
+        if(is_failure(entry%4), coerce(null to string | null), coerce(unwrap_ok(entry%4) to string | null))
+    }, "")
+}
+
+fn index.signedIn(name%0: string, cookie%1: string): string {
+    return call index.cookieOf(call index.ask(coerce("POST" to Method), add("/signin?name=", name%0), cookie%1))
+}
+
+fn index.whoIs(cookie%0: string): string {
+    return {
+        let result%1: Result<string, InvalidUtf8> = text_from_bytes(call index.ask(coerce("GET" to Method), "/whoami", cookie%0).body#1)
+        if(is_failure(result%1), panic("text", cause: result%1), unwrap_ok(result%1))
+    }
+}
+
+fn index.keyFor(cookie%0: string): string {
+    return call @skate.bytes.bytes.toHex(call @skate.crypto.hash(bytes_from_text(or_else({
+        let entry%4: Result<string, IndexOutOfRange> = get({
+            let arg0%1: string = cookie%0
+            let arg1%2: string = "="
+            let arg2%3: integer | null = call @skate.string.split#default.limit(arg0%1, arg1%2)
+            call @skate.string.string.split(arg0%1, arg1%2, arg2%3)
+        }, 1: integer)
+        if(is_failure(entry%4), coerce(null to string | null), coerce(unwrap_ok(entry%4) to string | null))
+    }, "")), coerce("sha512" to Digest)))
+}
+
+fn index.connect(tag%0: string, cookie%1: string): WebSocketClient {
+    return call @skate.test.connectWebSocket(g26, call index.asking(coerce("GET" to Method), add("/socket?tag=", tag%0), cookie%1))
+}
+
+fn index.heard(client%0: WebSocketClient): string {
+    return add(add("[", call @skate.array.string[].join(call @skate.test.WebSocketClient.received(client%0), " | ")), "]")
+}
+
+fn index.howClosed(client%0: WebSocketClient): string {
+    let how%1: Closed | null = call @skate.test.WebSocketClient.closed(client%0)
+    return if({
+        let tested%2: Closed | null = how%1
+        test(tested%2 is null)
+    }, "open", add(add(add(to_text(downcast(how%1 to Closed).code#0), " ("), downcast(how%1 to Closed).reason#1), ")"))
+}
+
+fn index.written(): string {
+    let lines%0: string = call @skate.array.string[].join(call @skate.process.Shared.get(g25), " | ")
+    call @skate.process.Shared.set(g25, g22)
+    return lines%0
+}
+
+fn index.pass(span%0: Duration): void {
+    call @skate.test.advanceTime(span%0)
+}
+
+fn index.warnings(): integer {
+    return call @skate.array.$Item[].length(call @skate.array.$Item[].filter(call @skate.test.logged(), coerce(closure index.warnings#1 [] to (item: LogEntry) => boolean)))
+}
+
+fn index.live(): string {
+    let ann%2: string = {
+        let arg0%0: string = "Ann"
+        let arg1%1: string = call index.signedIn#default.cookie(arg0%0)
+        call index.signedIn(arg0%0, arg1%1)
+    }
+    let socket%3: WebSocketClient = call index.connect("live", ann%2)
+    call @skate.test.WebSocketClient.sendText(socket%3, "who")
+    call index.ask(coerce("POST" to Method), "/rename?name=Anne", ann%2)
+    call @skate.test.WebSocketClient.sendText(socket%3, "who")
+    let result%4: string = call index.heard(socket%3)
+    {
+        let arg0%5: WebSocketClient = socket%3
+        let arg1%6: integer = call @skate.test.close#default.code(arg0%5)
+        let arg2%7: string = call @skate.test.close#default.reason(arg0%5, arg1%6)
+        call @skate.test.WebSocketClient.close(arg0%5, arg1%6, arg2%7)
+    }
+    call index.written()
+    return result%4
+}
+
+fn index.updated(): string {
+    let bea%2: string = {
+        let arg0%0: string = "Bea"
+        let arg1%1: string = call index.signedIn#default.cookie(arg0%0)
+        call index.signedIn(arg0%0, arg1%1)
+    }
+    let socket%3: WebSocketClient = call index.connect("updated", bea%2)
+    call @skate.test.WebSocketClient.sendText(socket%3, "rename:Beatrice")
+    let name%4: string = call index.whoIs(bea%2)
+    let stranger%5: WebSocketClient = call index.connect("stranger", "")
+    call @skate.test.WebSocketClient.sendText(stranger%5, "rename:Nobody")
+    {
+        let arg0%6: WebSocketClient = socket%3
+        let arg1%7: integer = call @skate.test.close#default.code(arg0%6)
+        let arg2%8: string = call @skate.test.close#default.reason(arg0%6, arg1%7)
+        call @skate.test.WebSocketClient.close(arg0%6, arg1%7, arg2%8)
+    }
+    {
+        let arg0%9: WebSocketClient = stranger%5
+        let arg1%10: integer = call @skate.test.close#default.code(arg0%9)
+        let arg2%11: string = call @skate.test.close#default.reason(arg0%9, arg1%10)
+        call @skate.test.WebSocketClient.close(arg0%9, arg1%10, arg2%11)
+    }
+    let changes%15: string[] = call @skate.array.$Item[].filter({
+        let arg0%12: string = call index.written()
+        let arg1%13: string = " | "
+        let arg2%14: integer | null = call @skate.string.split#default.limit(arg0%12, arg1%13)
+        call @skate.string.string.split(arg0%12, arg1%13, arg2%14)
+    }, coerce(closure index.updated#1 [] to (item: string) => boolean))
+    return add(add(add(add(add(add(call index.heard(socket%3), " "), name%4), " "), call index.heard(stranger%5)), " | "), call @skate.array.string[].join(changes%15, " | "))
+}
+
+fn index.busy(): string {
+    let cy%2: string = {
+        let arg0%0: string = "Cy"
+        let arg1%1: string = call index.signedIn#default.cookie(arg0%0)
+        call index.signedIn(arg0%0, arg1%1)
+    }
+    let socket%3: WebSocketClient = call index.connect("busy", cy%2)
+    let holder%5: Session<Visitor> = {
+        let result%4: Result<Session<Visitor>, Error> = call @skate.session.SessionStore.lock(g21, call index.asking(coerce("GET" to Method), "/", cy%2), type Visitor)
+        if(is_failure(result%4), panic("locked", cause: result%4), unwrap_ok(result%4))
+    }
+    call @skate.test.WebSocketClient.sendText(socket%3, "rename:Cyrus")
+    call @skate.test.WebSocketClient.sendText(socket%3, "insist:Cyrus")
+    let code%7: integer = or_else({
+        let value%6: Closed | null = call @skate.test.WebSocketClient.closed(socket%3)
+        if(test(value%6 is null), coerce(null to integer | null), coerce(downcast(value%6 to Closed).code#0 to integer | null))
+    }, 0: integer)
+    call @skate.session.Session.release(holder%5)
+    let failed%8: LogEntry = or_else(call @skate.array.$Item[].find(call @skate.test.logged(), coerce(closure index.busy#1 [] to (item: LogEntry) => boolean)), panic("logged"))
+    call index.written()
+    return add(add(add(add(add(add(add(add(call index.heard(socket%3), " "), to_text(code%7)), " "), call index.whoIs(cy%2)), " | "), to_text(failed%8.level#0)), ": "), failed%8.message#1)
+}
+
+fn index.signOut(): string {
+    let dan%2: string = {
+        let arg0%0: string = "Dan"
+        let arg1%1: string = call index.signedIn#default.cookie(arg0%0)
+        call index.signedIn(arg0%0, arg1%1)
+    }
+    let eve%5: string = {
+        let arg0%3: string = "Eve"
+        let arg1%4: string = call index.signedIn#default.cookie(arg0%3)
+        call index.signedIn(arg0%3, arg1%4)
+    }
+    let d1%6: WebSocketClient = call index.connect("d1", dan%2)
+    let d2%7: WebSocketClient = call index.connect("d2", dan%2)
+    let e1%8: WebSocketClient = call index.connect("e1", eve%5)
+    let opening%9: string = call index.written()
+    call index.ask(coerce("POST" to Method), "/signout", dan%2)
+    let shut%10: string = add(add(add("d1 ", call index.howClosed(d1%6)), " | d2 "), call index.howClosed(d2%7))
+    call @skate.test.WebSocketClient.sendText(e1%8, "who")
+    let still%11: string = add(add(add("e1 ", call index.howClosed(e1%8)), " "), call index.heard(e1%8))
+    let closing%12: string = call index.written()
+    {
+        let arg0%13: WebSocketClient = e1%8
+        let arg1%14: integer = call @skate.test.close#default.code(arg0%13)
+        let arg2%15: string = call @skate.test.close#default.reason(arg0%13, arg1%14)
+        call @skate.test.WebSocketClient.close(arg0%13, arg1%14, arg2%15)
+    }
+    call index.written()
+    return add(add(add(add(add(add(opening%9, " | "), shut%10), " | "), still%11), " | "), closing%12)
+}
+
+fn index.renewed(): string {
+    let fay%2: string = {
+        let arg0%0: string = "Fay"
+        let arg1%1: string = call index.signedIn#default.cookie(arg0%0)
+        call index.signedIn(arg0%0, arg1%1)
+    }
+    let old%3: WebSocketClient = call index.connect("old", fay%2)
+    let again%4: string = call index.signedIn("Fay", fay%2)
+    let oldState%5: string = call index.howClosed(old%3)
+    let fresh%6: WebSocketClient = call index.connect("new", again%4)
+    call @skate.test.WebSocketClient.sendText(fresh%6, "who")
+    let result%7: string = add(add(add(add(add("old ", oldState%5), " | new "), call index.howClosed(fresh%6)), " "), call index.heard(fresh%6))
+    {
+        let arg0%8: WebSocketClient = fresh%6
+        let arg1%9: integer = call @skate.test.close#default.code(arg0%8)
+        let arg2%10: string = call @skate.test.close#default.reason(arg0%8, arg1%9)
+        call @skate.test.WebSocketClient.close(arg0%8, arg1%9, arg2%10)
+    }
+    call index.written()
+    return result%7
+}
+
+fn index.anonymous(): string {
+    let stranger%0: WebSocketClient = call index.connect("stranger", "")
+    call @skate.test.WebSocketClient.sendText(stranger%0, "who")
+    let strangerSeen%1: string = add(add(call index.heard(stranger%0), " "), call index.howClosed(stranger%0))
+    let gus%4: string = {
+        let arg0%2: string = "Gus"
+        let arg1%3: string = call index.signedIn#default.cookie(arg0%2)
+        call index.signedIn(arg0%2, arg1%3)
+    }
+    call index.ask(coerce("POST" to Method), "/signout", gus%4)
+    call index.written()
+    let stale%5: WebSocketClient = call index.connect("stale", gus%4)
+    let result%6: string = add(add(add(add(strangerSeen%1, " | stale "), call index.howClosed(stale%5)), " | "), call index.written())
+    {
+        let arg0%7: WebSocketClient = stranger%0
+        let arg1%8: integer = call @skate.test.close#default.code(arg0%7)
+        let arg2%9: string = call @skate.test.close#default.reason(arg0%7, arg1%8)
+        call @skate.test.WebSocketClient.close(arg0%7, arg1%8, arg2%9)
+    }
+    call index.written()
+    return result%6
+}
+
+fn index.keptAlive(): string {
+    let hal%2: string = {
+        let arg0%0: string = "Hal"
+        let arg1%1: string = call index.signedIn#default.cookie(arg0%0)
+        call index.signedIn(arg0%0, arg1%1)
+    }
+    let start%3: Timestamp = call @skate.timestamp.Timestamp.now()
+    let socket%4: WebSocketClient = call index.connect("alive", hal%2)
+    call @skate.process.Shared.set(g18.seen#3, g16)
+    call index.pass(call @skate.timestamp.Duration.fromSeconds(30: integer))
+    call index.whoIs(hal%2)
+    call index.pass(call @skate.timestamp.Duration.fromSeconds(1770: integer))
+    let at30%5: string = call index.whoIs(hal%2)
+    let mutable last%6: Timestamp = start%3
+    let mutable gaps%7: string[] = []: string[]
+    let items%8: Timestamp[] = call @skate.process.Shared.get(g18.seen#3)
+    let mutable index%9: integer = 0: integer
+    loop {
+        if greater_equal(index%9, length(items%8)) {
+            break
+        }
+        let time%10: Timestamp = element(items%8, index%9)
+        index%9 = add(index%9, 1: integer)
+        let gap%11: string = add(to_text(call @skate.timestamp.Duration.toSeconds(call @skate.timestamp.@subtract~2(time%10, last%6))), "s")
+        if equal(call @skate.array.$Item[].has(gaps%7, gap%11), false) {
+            call_mutating @skate.array.$Item[].push(gaps%7, gap%11) into gaps%7
+        }
+        last%6 = time%10
+    }
+    let uses%12: string = add(add(add(to_text(call @skate.array.$Item[].length(call @skate.process.Shared.get(g18.seen#3))), " uses, "), call @skate.array.string[].join(gaps%7, " or ")), " apart")
+    call index.pass(call @skate.timestamp.Duration.fromMinutes(29: integer))
+    let at59%13: string = call index.howClosed(socket%4)
+    call index.pass(call @skate.timestamp.Duration.fromMinutes(1: integer))
+    let at60%14: string = call index.howClosed(socket%4)
+    call index.written()
+    return add(add(add(add(add(add(add(add(at30%5, " at 30m | "), uses%12), " | "), at59%13), " at 59m, "), at60%14), " at 60m | "), call index.whoIs(hal%2))
+}
+
+fn index.deleted(): string {
+    let ivy%2: string = {
+        let arg0%0: string = "Ivy"
+        let arg1%1: string = call index.signedIn#default.cookie(arg0%0)
+        call index.signedIn(arg0%0, arg1%1)
+    }
+    let socket%3: WebSocketClient = call index.connect("deleted", ivy%2)
+    call index.pass(call @skate.timestamp.Duration.fromSeconds(10: integer))
+    {
+        let result%4: Result<Executed, DatabaseError> = call @skate.sql.Database.execute(g15, sql("DELETE FROM skate_sessions"))
+        if(is_failure(result%4), panic("deleted", cause: result%4), unwrap_ok(result%4))
+    }
+    call index.pass(call @skate.timestamp.Duration.fromSeconds(49: integer))
+    let before%5: string = call index.howClosed(socket%3)
+    call index.pass(call @skate.timestamp.Duration.fromSeconds(1: integer))
+    call index.written()
+    return add(add(add(before%5, " at 59s, "), call index.howClosed(socket%3)), " at 60s")
+}
+
+fn index.outage(): string {
+    let jo%2: string = {
+        let arg0%0: string = "Jo"
+        let arg1%1: string = call index.signedIn#default.cookie(arg0%0)
+        call index.signedIn(arg0%0, arg1%1)
+    }
+    let socket%3: WebSocketClient = call index.connect("outage", jo%2)
+    let before%4: integer = call index.warnings()
+    call @skate.process.Shared.set(g18.down#1, true)
+    call index.pass(call @skate.timestamp.Duration.fromMinutes(1: integer))
+    let first%5: string = add(add(add(call index.howClosed(socket%3), ", "), to_text(subtract(call index.warnings(), before%4))), " warning")
+    call index.pass(call @skate.timestamp.Duration.fromSeconds(30: integer))
+    let second%6: string = add(add(add(call index.howClosed(socket%3), ", "), to_text(subtract(call index.warnings(), before%4))), " warning")
+    call @skate.process.Shared.set(g18.down#1, false)
+    call @skate.process.Shared.set(g18.seen#3, g16)
+    call index.pass(call @skate.timestamp.Duration.fromSeconds(30: integer))
+    let used%7: string = if(equal(call @skate.array.$Item[].length(call @skate.process.Shared.get(g18.seen#3)), 1: integer), "used", "not used")
+    call @skate.process.Shared.set(g18.down#1, true)
+    call index.pass(call @skate.timestamp.Duration.fromMinutes(1: integer))
+    let third%8: string = add(add(add(call index.howClosed(socket%3), ", "), to_text(subtract(call index.warnings(), before%4))), " warnings")
+    call @skate.process.Shared.set(g18.down#1, false)
+    let warned%9: LogEntry = or_else(call @skate.array.$Item[].find(call @skate.test.logged(), coerce(closure index.outage#1 [] to (item: LogEntry) => boolean)), panic("warned"))
+    {
+        let arg0%10: WebSocketClient = socket%3
+        let arg1%11: integer = call @skate.test.close#default.code(arg0%10)
+        let arg2%12: string = call @skate.test.close#default.reason(arg0%10, arg1%11)
+        call @skate.test.WebSocketClient.close(arg0%10, arg1%11, arg2%12)
+    }
+    call index.written()
+    return add(add(add(add(add(add(add(add(add(add(first%5, " | "), second%6), " | "), used%7), " | "), third%8), " | "), to_text(warned%9.level#0)), ": "), warned%9.message#1)
+}
+
+fn index.cancelled(): string {
+    let kit%2: string = {
+        let arg0%0: string = "Kit"
+        let arg1%1: string = call index.signedIn#default.cookie(arg0%0)
+        call index.signedIn(arg0%0, arg1%1)
+    }
+    let mutable codes%3: string[] = []: string[]
+    let items%4: integer[] = [1: integer, 2: integer, 3: integer, 4: integer, 5: integer, 6: integer, 7: integer, 8: integer]: integer[]
+    let mutable index%5: integer = 0: integer
+    loop {
+        if greater_equal(index%5, length(items%4)) {
+            break
+        }
+        let n%6: integer = element(items%4, index%5)
+        index%5 = add(index%5, 1: integer)
+        let socket%7: WebSocketClient = call index.connect(add("cancel", to_text(n%6)), kit%2)
+        {
+            let arg0%8: WebSocketClient = socket%7
+            let arg1%9: integer = call @skate.test.close#default.code(arg0%8)
+            let arg2%10: string = call @skate.test.close#default.reason(arg0%8, arg1%9)
+            call @skate.test.WebSocketClient.close(arg0%8, arg1%9, arg2%10)
+        }
+        call_mutating @skate.array.$Item[].push(codes%3, to_text(or_else({
+            let value%11: Closed | null = call @skate.test.WebSocketClient.closed(socket%7)
+            if(test(value%11 is null), coerce(null to integer | null), coerce(downcast(value%11 to Closed).code#0 to integer | null))
+        }, 0: integer))) into codes%3
+    }
+    call @skate.process.Shared.set(g18.loads#2, 0: integer)
+    call index.pass(call @skate.timestamp.Duration.fromHours(2: integer))
+    call index.written()
+    return add(add(call @skate.array.string[].join(codes%3, " "), " | loads "), to_text(call @skate.process.Shared.get(g18.loads#2)))
+}
+
+fn index.otherProcess(): string {
+    let kim%2: string = {
+        let arg0%0: string = "Kim"
+        let arg1%1: string = call index.signedIn#default.cookie(arg0%0)
+        call index.signedIn(arg0%0, arg1%1)
+    }
+    let lee%5: string = {
+        let arg0%3: string = "Lee"
+        let arg1%4: string = call index.signedIn#default.cookie(arg0%3)
+        call index.signedIn(arg0%3, arg1%4)
+    }
+    let k%6: WebSocketClient = call index.connect("kim", kim%2)
+    let l%7: WebSocketClient = call index.connect("lee", lee%5)
+    let stranger%8: WebSocketClient = call index.connect("stranger", "")
+    {
+        let result%9: Result<void, PublishError> = call @skate.channel.Channel.publish(g20, call index.keyFor(kim%2))
+        if(is_failure(result%9), panic("published", cause: result%9), unwrap_ok(result%9))
+    }
+    let told%10: string = add(add(add(add(add("kim ", call index.howClosed(k%6)), ", lee "), call index.howClosed(l%7)), ", anon "), call index.howClosed(stranger%8))
+    call @skate.test.loseMessages(g20)
+    let lost%11: string = add(add(add("lee ", call index.howClosed(l%7)), ", anon "), call index.howClosed(stranger%8))
+    {
+        let arg0%12: WebSocketClient = stranger%8
+        let arg1%13: integer = call @skate.test.close#default.code(arg0%12)
+        let arg2%14: string = call @skate.test.close#default.reason(arg0%12, arg1%13)
+        call @skate.test.WebSocketClient.close(arg0%12, arg1%13, arg2%14)
+    }
+    call index.written()
+    return add(add(told%10, " | "), lost%11)
+}
+
+fn index.race(): string {
+    let mo%2: string = {
+        let arg0%0: string = "Mo"
+        let arg1%1: string = call index.signedIn#default.cookie(arg0%0)
+        call index.signedIn(arg0%0, arg1%1)
+    }
+    let start%3: Timestamp = call @skate.timestamp.Timestamp.now()
+    call index.pass(call @skate.timestamp.Duration.fromSeconds(30: integer))
+    let holder%5: Session<Visitor> = {
+        let result%4: Result<Session<Visitor>, Error> = call @skate.session.SessionStore.lock(g21, call index.asking(coerce("GET" to Method), "/", mo%2), type Visitor)
+        if(is_failure(result%4), panic("locked", cause: result%4), unwrap_ok(result%4))
+    }
+    call index.pass(call @skate.timestamp.Duration.fromSeconds(90: integer))
+    call @skate.process.Shared.set(g18.racing#4, coerce(Racing { "Mo", "Mona" } to Racing | null))
+    let during%6: string = call index.whoIs(mo%2)
+    call @skate.session.Session.release(holder%5)
+    let after%7: string = call index.whoIs(mo%2)
+    let text%9: string | null = {
+        let result%8: Result<string | null, Error> = call @skate.session.DatabaseBackend.load(g18.inner#0, call index.keyFor(mo%2))
+        if(is_failure(result%8), panic("loaded", cause: result%8), unwrap_ok(result%8))
+    }
+    let saved%15: Saved = {
+        let result%14: Result<Saved, DecodeError | InvalidJson> = {
+            let arg0%10: Saved = type Saved
+            let arg1%11: string = or_else(text%9, "")
+            let arg2%12: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%10, arg1%11)
+            let arg3%13: Validator<Saved> | null = call @skate.json.Json.decode#default.rules(arg0%10, arg1%11, arg2%12)
+            call @skate.json.Json.decode(arg0%10, arg1%11, arg2%12, arg3%13)
+        }
+        if(is_failure(result%14), panic("decoded", cause: result%14), unwrap_ok(result%14))
+    }
+    return add(add(add(add(add(during%6, " "), after%7), " | seen "), to_text(call @skate.timestamp.Duration.toSeconds(call @skate.timestamp.@subtract~2(saved%15.seen#1, start%3)))), "s")
+}
+
+fn index.main(): { anonymous: string, busy: string, cancelled: string, deleted: string, keptAlive: string, live: string, otherProcess: string, outage: string, race: string, renewed: string, signOut: string, updated: string } {
+    call @skate.test.interceptChannels()
+    call @skate.test.advanceTime(call @skate.timestamp.Duration.fromSeconds(0: integer))
+    let liveSeen%0: string = call index.live()
+    let updatedSeen%1: string = call index.updated()
+    let busySeen%2: string = call index.busy()
+    let signOutSeen%3: string = call index.signOut()
+    let renewedSeen%4: string = call index.renewed()
+    let anonymousSeen%5: string = call index.anonymous()
+    let keptAliveSeen%6: string = call index.keptAlive()
+    let deletedSeen%7: string = call index.deleted()
+    let outageSeen%8: string = call index.outage()
+    let cancelledSeen%9: string = call index.cancelled()
+    let otherProcessSeen%10: string = call index.otherProcess()
+    let raceSeen%11: string = call index.race()
+    return record { anonymousSeen%5, busySeen%2, cancelledSeen%9, deletedSeen%7, keptAliveSeen%6, liveSeen%0, otherProcessSeen%10, outageSeen%8, raceSeen%11, renewedSeen%4, signOutSeen%3, updatedSeen%1 }
+}
+
+fn index.db(): Database {
+    return {
+        let result%0: Result<Database, ConfigurationError> = call @skate.sql.Database.configure("sqlite::memory:")
+        if(is_failure(result%0), panic("configured", cause: result%0), unwrap_ok(result%0))
+    }
+}
+
+fn index.noTimes(): Timestamp[] {
+    return []: Timestamp[]
+}
+
+fn index.noRace(): Racing | null {
+    return coerce(null to Racing | null)
+}
+
+fn index.backend(): Recording {
+    return Recording { DatabaseBackend { g15 }, call @skate.process.Shared.create(false, type boolean), call @skate.process.Shared.create(0: integer, type integer), call @skate.process.Shared.create(g16, type Timestamp[]), call @skate.process.Shared.create(g17, type Racing | null) }
+}
+
+fn index.cache(): Redis {
+    return {
+        let result%5: Result<Redis, ConfigurationError> = {
+            let arg0%0: string = "redis://127.0.0.1:1"
+            let arg1%1: Secret<string> | null = call @skate.redis.Redis.configure#default.password(arg0%0)
+            let arg2%2: string | null = call @skate.redis.Redis.configure#default.rootCertificate(arg0%0, arg1%1)
+            let arg3%3: Duration = call @skate.redis.Redis.configure#default.timeout(arg0%0, arg1%1, arg2%2)
+            let arg4%4: integer = call @skate.redis.Redis.configure#default.maxReplyBytes(arg0%0, arg1%1, arg2%2, arg3%3)
+            call @skate.redis.Redis.configure(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4)
+        }
+        if(is_failure(result%5), panic("configured", cause: result%5), unwrap_ok(result%5))
+    }
+}
+
+fn index.ended(): Channel {
+    return {
+        let result%3: Result<Channel, ConfigurationError> = {
+            let arg0%0: Database | Redis = coerce(g19 to Database | Redis)
+            let arg1%1: string = "session-ended"
+            let arg2%2: boolean = call @skate.channel.Channel.configure#default.pattern(arg0%0, arg1%1)
+            call @skate.channel.Channel.configure(arg0%0, arg1%1, arg2%2)
+        }
+        if(is_failure(result%3), panic("configured", cause: result%3), unwrap_ok(result%3))
+    }
+}
+
+fn index.sessions(): SessionStore<Visitor> {
+    return {
+        let result%8: Result<SessionStore<Visitor>, Error> = {
+            let arg0%0: Visitor = type Visitor
+            let arg1%1: SessionBackend | Database | Redis | null = coerce(g18 to SessionBackend | Database | Redis | null)
+            let arg2%2: Duration = call @skate.timestamp.Duration.fromHours(1: integer)
+            let arg3%3: Duration | null = coerce(call @skate.timestamp.Duration.fromMinutes(10: integer) to Duration | null)
+            let arg6%4: Duration = call @skate.timestamp.Duration.fromSeconds(0: integer)
+            let arg7%5: Channel | null = coerce(g20 to Channel | null)
+            let arg4%6: string = call @skate.session.SessionStore.create#default.cookie(arg0%0, arg1%1, arg2%2, arg3%3)
+            let arg5%7: boolean | null = call @skate.session.SessionStore.create#default.secure(arg0%0, arg1%1, arg2%2, arg3%3, arg4%6)
+            call @skate.session.SessionStore.create(arg0%0, arg1%1, arg2%2, arg3%3, arg4%6, arg5%7, arg6%4, arg7%5)
+        }
+        if(is_failure(result%8), panic("created", cause: result%8), unwrap_ok(result%8))
+    }
+}
+
+fn index.empty(): string[] {
+    return []: string[]
+}
+
+fn index.said#1(visitor%0: Visitor): Visitor captures [context%1: Context, name%2: string] {
+    call index.note(context%1, add("change saw ", visitor%0.name#0))
+    return Visitor { name%2 }
+}
+
+fn index.said#2(visitor%0: Visitor): Visitor captures [name%1: string] {
+    return Visitor { name%1 }
+}
+
+fn index.chat(): WebSocketHandler<Context, {}> {
+    return call @skate.http.WebSocketHandler.create(coerce(index.opened to ((context: Context, socket: WebSocket, state: {}) => Result<{}, Error>) | null), coerce(index.said to ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null), coerce(index.gone to ((context: Context, socket: WebSocket, state: {}, closed: Closed) => Result<void, Error>) | null))
+}
+
+fn index.renaming#1(current%0: Visitor | null): Visitor captures [name%1: string] {
+    return Visitor { name%1 }
+}
+
+fn index.pages(): Routes<Context> {
+    return call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add({
+        let arg0%0: Context = type Context
+        let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
+        call @skate.http.Routes.create(arg0%0, arg1%1)
+    }, coerce("GET" to Method), "/socket", index.join, type {}), coerce("POST" to Method), "/signin", index.signingIn, type {}), coerce("POST" to Method), "/signout", index.signingOut, type {}), coerce("POST" to Method), "/rename", index.renaming, type {}), coerce("GET" to Method), "/whoami", index.answering, type {})
+}
+
+fn index.respond#1(error%0: Error): Response captures [response%1: Response] {
+    return {
+        let arg0%2: Response = response%1
+        let arg1%3: Error = error%0
+        let arg2%4: 'json' | 'text' = call @skate.http.answer#default.format(arg0%2, arg1%3)
+        call @skate.http.Response.answer(arg0%2, arg1%3, arg2%4)
+    }
+}
+
+fn index.notes(): Shared<string[]> {
+    return call @skate.process.Shared.create(g22, type string[])
+}
+
+fn index.app(): Application<Context> {
+    return {
+        let arg0%0: Context = Context { g21, g25 }
+        let arg1%1: (context: Context, request: Request, response: Response) => Response = index.respond
+        let arg2%2: (context: Context) => Result<void, Error> = call @skate.http.Application.create#default.onStart(arg0%0, arg1%1)
+        call @skate.http.Application.create(arg0%0, arg1%1, arg2%2)
+    }
+}
+
+fn index.warnings#1(entry%0: LogEntry): boolean {
+    return and(equal(entry%0.level#0, "warning"), call @skate.string.string.startsWith(entry%0.message#1, "sessions:"))
+}
+
+fn index.signedIn#default.cookie(name%0: string): string {
+    return ""
+}
+
+fn index.updated#1(line%0: string): boolean {
+    return call @skate.string.string.startsWith(line%0, "change")
+}
+
+fn index.busy#1(entry%0: LogEntry): boolean {
+    return call @skate.string.string.contains(entry%0.message#1, "`onTextMessage` failed")
+}
+
+fn index.outage#1(entry%0: LogEntry): boolean {
+    return call @skate.string.string.startsWith(entry%0.message#1, "sessions: couldn")
+}

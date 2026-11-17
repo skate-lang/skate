@@ -1,0 +1,13 @@
+// feature: `updateExisting`'s change is given a session that exists, never `null`, so a change written for `update`, which starts a session when there's none, has a fallback that can't run
+// describes: "Cookies, locks and sessions"
+// expect: error E0317
+
+import @skate.http [WebSocket];
+import @skate.session [SessionStore];
+
+type Visitor = { name: string };
+
+constant sessions = SessionStore.create(Visitor) ?? panic('created');
+
+export constant rename = (socket: WebSocket, name: string): Result<void, Error> =>
+    sessions.updateExisting(socket.request, (current) => current ?? Visitor({ name }));

@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`updateExisting`'s change is given a session that exists, never `null`, so a change written for `update`, which starts a session when there's none, has a fallback that can't run"
+---
+error[E0317]: `??` needs a value that can be `null`, found `Visitor`
+   ╭▸ src/index.sk8:13:58
+   │
+13 │     sessions.updateExisting(socket.request, (current) => current ?? Visitor({ name }));
+   │                                                          ━━━━━━━ this is `Visitor`, never `null`
+   │
+   ├ note: `a ?? b` gives `b` when `a` is `null` (or a failed `Result`); a value that's never `null` makes the right side unreachable.
+   ╰ help: remove `??` and the fallback

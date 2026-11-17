@@ -1,0 +1,586 @@
+// feature: sessions on WebSocket connections: `read(socket.request)` reads the session live in every event; `updateExisting` changes an existing session from an event (a later request reads the change), fails with `SessionEnded` when there's none without calling `change`, and with `SessionBusy` when another holds the lock; `guard(handler)` closes a session's connections with 3000 when it's removed, renewed or deleted behind the store's back, at its lifetime's end and not before, and when another process announces its end, keeps an open connection's session from going idle with a use recorded once a minute, keeps a connection through a backend outage with one warning, cancels its timer when it closes, closes every guarded connection 1013 when announcements were lost, and leaves a connection with no cookie alone; a read that records a use doesn't undo a writer's change made meanwhile
+// describes: "Cookies, locks and sessions" "WebSockets"
+// expect: { anonymous: '[nobody] open | stale 3000 (session ended) | open stale | close stale 3000 session ended', busy: '[busy] 1011 Cy | error: the WebSocket\'s `onTextMessage` failed: another request is still changing this session; try again', cancelled: '1000 1000 1000 1000 1000 1000 1000 1000 | loads 0', deleted: 'open at 59s, 3000 (session ended) at 60s', keptAlive: 'Hal at 30m | 30 uses, 60s apart | open at 59m, 3000 (session ended) at 60m | nobody', live: '[Ann | Anne]', otherProcess: 'kim 3000 (session ended), lee open, anon open | lee 1013 (checking sessions again), anon open', outage: 'open, 1 warning | open, 1 warning | used | open, 2 warnings | warning: sessions: couldn\'t check the sessions of open connections, so they stay open and are checked again every 30 seconds until the store answers: the session store is down', race: 'Mo Mona | seen 120s', renewed: 'old 3000 (session ended) | new open [Fay]', signOut: 'open d1 | open d2 | open e1 | d1 3000 (session ended) | d2 3000 (session ended) | e1 open [Eve] | close d1 3000 session ended | close d2 3000 session ended', updated: '[renamed] Beatrice [ended] | change saw Bea' }
+
+// Decisions: *WebSockets and pub/sub*, 5, 6, 8, 9 and 32 (as rebuilt:
+// `guard` in plain Skate, `endedChannel`). The same over a real server,
+// two processes on one Redis, and the read race as concurrent requests,
+// are in `crates/skate-serve/tests/session_connections.rs`.
+//
+// The store keeps its sessions in a backend of the case's own over an
+// in-memory database, which writes down each `seen` it saves, counts
+// its loads, can be made to fail, and can play a writer whose save lands
+// while a read is in flight. The test's clock is held still from the
+// start (`advanceTime` of nothing), so every time here is exact.
+
+import @skate.channel [Channel];
+import @skate.crypto [hash];
+import @skate.errors [SimpleError];
+import @skate.http [
+    Application,
+    Closed,
+    Headers,
+    Method,
+    Request,
+    Response,
+    Routes,
+    WebSocket,
+    WebSocketHandler,
+];
+import @skate.json [Json];
+import @skate.lock [Lock];
+import @skate.process [Shared];
+import @skate.redis [Redis];
+import @skate.session [DatabaseBackend, SessionBackend, SessionBusy, SessionEnded, SessionStore];
+import @skate.sql [sql, Database];
+import @skate.test [
+    advanceTime,
+    connectWebSocket,
+    createResponse,
+    interceptChannels,
+    logged,
+    loseMessages,
+    WebSocketClient,
+];
+import @skate.timestamp [Duration, Timestamp];
+
+type Visitor = { name: string };
+
+// A writer's change, to land in the middle of the next `load`.
+type Racing = { from: string, to: string };
+
+// What is saved: the store's own record, read here for its `seen`.
+type Saved = { created: Timestamp, seen: Timestamp, data: Json };
+
+type Recording extends SessionBackend = {
+    inner: DatabaseBackend,
+    down: Shared<boolean>,
+    loads: Shared<integer>,
+    seen: Shared<Timestamp[]>,
+    racing: Shared<Racing | null>,
+};
+
+export constant load = (self: Recording, key: string): Result<string | null, Error> => {
+    self.loads.set(self.loads.get() + 1);
+    if (self.down.get()) {
+        fail SimpleError({ reason: 'the session store is down' });
+    }
+    constant text = try self.inner.load(key);
+    constant racing = self.racing.get();
+    if (text != null && racing != null) {
+        // Another request, holding the session's lock, saves its change
+        // just after this load read the session.
+        self.racing.set(null);
+        constant changed = text.replace(`"name":"{racing.from}"`, `"name":"{racing.to}"`);
+        try self.inner.save(key, changed, Timestamp.now() + Duration.fromHours(1));
+    }
+    return ok(text);
+};
+
+export constant save = (
+    self: Recording,
+    key: string,
+    text: string,
+    expires: Timestamp,
+): Result<void, Error> => {
+    constant saved = Json.decode(Saved, text) ?? panic('a stored session');
+    mutable times = self.seen.get();
+    times.push(saved.seen);
+    self.seen.set(times);
+    return self.inner.save(key, text, expires);
+};
+
+export constant remove = (self: Recording, key: string): Result<void, Error> =>
+    self.inner.remove(key);
+
+export constant removeExpired = (self: Recording, at: Timestamp): Result<void, Error> =>
+    self.inner.removeExpired(at);
+
+export constant lock = (self: Recording, key: string, wait: Duration): Result<Lock, Error> =>
+    self.inner.lock(key, wait);
+
+constant db = Database.configure('sqlite::memory:') ?? panic('configured');
+constant noTimes: Timestamp[] = [];
+constant noRace: Racing | null = null;
+constant backend = Recording({
+    inner: DatabaseBackend({ db }),
+    down: Shared.create(false),
+    loads: Shared.create(0),
+    seen: Shared.create(noTimes),
+    racing: Shared.create(noRace),
+});
+
+// Nothing connects to it: every publish here is intercepted.
+constant cache = Redis.configure('redis://127.0.0.1:1') ?? panic('configured');
+constant ended = Channel.configure(cache, 'session-ended') ?? panic('configured');
+
+// No wait for the lock, so contention shows at once.
+constant sessions = SessionStore.create(
+    Visitor,
+    backend,
+    lifetime = Duration.fromHours(1),
+    idle = Duration.fromMinutes(10),
+    lockWait = Duration.fromSeconds(0),
+    endedChannel = ended,
+) ??
+    panic('created');
+
+constant empty: string[] = [];
+
+type Context = { sessions: SessionStore<Visitor>, notes: Shared<string[]> };
+
+constant note = (context: Context, line: string): void => {
+    mutable lines = context.notes.get();
+    lines.push(line);
+    context.notes.set(lines);
+};
+
+constant tagOf = (socket: WebSocket): string => socket.request.url.query.get('tag') ?? '';
+
+constant opened = (context: Context, socket: WebSocket, state: {}): Result<{}, Error> => {
+    note(context, `open {tagOf(socket)}`);
+    return ok(state);
+};
+
+// How an `updateExisting` came out.
+constant outcome = (result: Result<void, Error>): string => {
+    if (result is SessionEnded) {
+        return 'ended';
+    }
+    if (result is SessionBusy) {
+        return 'busy';
+    }
+    if (result is failed: Error) {
+        return failed.message;
+    }
+    return 'renamed';
+};
+
+// `who` answers with the session's name, read now; `rename:N` changes it
+// and says how that went; `insist:N` changes it and fails the event if
+// it can't.
+constant said = (
+    context: Context,
+    socket: WebSocket,
+    state: {},
+    text: string,
+): Result<{}, Error> => {
+    constant parts = text.split(':', 2);
+    constant verb = parts[0] ?? '';
+    constant name = parts[1] ?? '';
+    if (verb == 'who') {
+        constant visitor = try context.sessions.read(socket.request);
+        try socket.sendText(visitor?.name ?? 'nobody');
+    } else if (verb == 'rename') {
+        constant result = context.sessions.updateExisting(socket.request, (visitor) => {
+            note(context, `change saw {visitor.name}`);
+            return Visitor({ name });
+        });
+        try socket.sendText(outcome(result));
+    } else if (verb == 'insist') {
+        try context.sessions.updateExisting(socket.request, (visitor) => Visitor({ name }));
+        try socket.sendText('renamed');
+    }
+    return ok(state);
+};
+
+constant gone = (
+    context: Context,
+    socket: WebSocket,
+    state: {},
+    closed: Closed,
+): Result<void, Error> => {
+    note(context, `close {tagOf(socket)} {closed.code} {closed.reason}`);
+    return ok();
+};
+
+constant chat = WebSocketHandler.create(onOpen = opened, onTextMessage = said, onClose = gone);
+
+constant join = (context: Context, request: Request, response: Response): Result<Response, Error> =>
+    response.upgrade(request, context.sessions.guard(chat), context);
+
+// Signs in as `name`, under a new identifier.
+constant signingIn = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => {
+    constant session = try context.sessions.lock(request);
+    return session.save(
+        response.setText('in'),
+        Visitor({ name: request.url.query.get('name') ?? '' }),
+        renew = true,
+    );
+};
+
+constant signingOut = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => {
+    constant session = try context.sessions.lock(request);
+    return session.remove(response.setText('out'));
+};
+
+constant renaming = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => {
+    constant name = request.url.query.get('name') ?? '';
+    return context.sessions.update(
+        request,
+        response.setText('renamed'),
+        (current) => Visitor({ name }),
+    );
+};
+
+constant answering = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => {
+    constant visitor = try context.sessions.read(request);
+    return ok(response.setText(visitor?.name ?? 'nobody'));
+};
+
+constant pages = Routes.create(Context)
+    .add('GET', '/socket', join)
+    .add('POST', '/signin', signingIn)
+    .add('POST', '/signout', signingOut)
+    .add('POST', '/rename', renaming)
+    .add('GET', '/whoami', answering);
+
+constant respond = (context: Context, request: Request, response: Response): Response =>
+    pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+
+constant notes = Shared.create(empty);
+
+export constant app = Application.create(
+    context = Context({ sessions, notes }),
+    onRequest = respond,
+);
+
+// ---- driving it ----
+
+// A request carrying `cookie` (`''` for none).
+constant asking = (method: Method, path: string, cookie: string): Request =>
+    (cookie == '')
+        ? Request.create(method, path)
+        : Request.create(method, path, headers = Headers({ cookie }));
+
+constant ask = (method: Method, path: string, cookie: string): Response =>
+    app.onRequest(app.context, asking(method, path, cookie), createResponse());
+
+// The `name=value` a response's cookie sets.
+constant cookieOf = (response: Response): string =>
+    ((response.headers.get('set-cookie') ?? '').split(';'))[0] ?? '';
+
+constant signedIn = (name: string, cookie: string = ''): string =>
+    cookieOf(ask('POST', `/signin?name={name}`, cookie));
+
+constant whoIs = (cookie: string): string =>
+    string(ask('GET', '/whoami', cookie).body) ?? panic('text');
+
+// A store's key for a cookie: the SHA-512 of its identifier, in hex.
+constant keyFor = (cookie: string): string =>
+    hash(bytes((cookie.split('='))[1] ?? ''), 'sha512').toHex();
+
+constant connect = (tag: string, cookie: string): WebSocketClient =>
+    connectWebSocket(app, asking('GET', `/socket?tag={tag}`, cookie));
+
+constant heard = (client: WebSocketClient): string => `[{client.received().join(' | ')}]`;
+
+// How a client closed, or `open`.
+constant howClosed = (client: WebSocketClient): string => {
+    constant how = client.closed;
+    return (how is null) ? 'open' : `{how.code} ({how.reason})`;
+};
+
+// What the connections wrote down since the last call.
+constant written = (): string => {
+    constant lines = notes.get().join(' | ');
+    notes.set(empty);
+    return lines;
+};
+
+constant pass = (span: Duration): void => advanceTime(span);
+
+constant warnings = (): integer =>
+    logged().filter((entry) =>
+        entry.level == 'warning' && entry.message.startsWith('sessions:')).length;
+
+// ---- the cases, one after another ----
+
+// A name changed by a request is the name the next message sees: the
+// session is read, not copied into the connection.
+constant live = (): string => {
+    constant ann = signedIn('Ann');
+    constant socket = connect('live', ann);
+    socket.sendText('who');
+    ask('POST', '/rename?name=Anne', ann);
+    socket.sendText('who');
+    constant result = heard(socket);
+    socket.close();
+    written();
+    return result;
+};
+
+// A change made in an event is what a later request reads; with no
+// session there's nothing to change, and `change` isn't called.
+constant updated = (): string => {
+    constant bea = signedIn('Bea');
+    constant socket = connect('updated', bea);
+    socket.sendText('rename:Beatrice');
+    constant name = whoIs(bea);
+    constant stranger = connect('stranger', '');
+    stranger.sendText('rename:Nobody');
+    socket.close();
+    stranger.close();
+    constant changes = written().split(' | ').filter((line) => line.startsWith('change'));
+    return `{heard(socket)} {name} {heard(stranger)} | {changes.join(' | ')}`;
+};
+
+// While a request holds the session's lock, a change from an event is
+// `SessionBusy`: caught, it's answered; passed on, it closes the
+// connection 1011. The session is unchanged.
+constant busy = (): string => {
+    constant cy = signedIn('Cy');
+    constant socket = connect('busy', cy);
+    constant holder = sessions.lock(asking('GET', '/', cy)) ?? panic('locked');
+    socket.sendText('rename:Cyrus');
+    socket.sendText('insist:Cyrus');
+    constant code = socket.closed?.code ?? 0;
+    holder.release();
+    constant failed = logged().find((entry) => entry.message.contains('`onTextMessage` failed')) ??
+        panic('logged');
+    written();
+    return `{heard(socket)} {code} {whoIs(cy)} | {failed.level}: {failed.message}`;
+};
+
+// Signing out closes that visitor's two connections with 3000, running
+// the app's `onClose` for each, and leaves another visitor's open.
+constant signOut = (): string => {
+    constant dan = signedIn('Dan');
+    constant eve = signedIn('Eve');
+    constant d1 = connect('d1', dan);
+    constant d2 = connect('d2', dan);
+    constant e1 = connect('e1', eve);
+    constant opening = written();
+    ask('POST', '/signout', dan);
+    constant shut = `d1 {howClosed(d1)} | d2 {howClosed(d2)}`;
+    e1.sendText('who');
+    constant still = `e1 {howClosed(e1)} {heard(e1)}`;
+    constant closing = written();
+    e1.close();
+    written();
+    return `{opening} | {shut} | {still} | {closing}`;
+};
+
+// Signing in again renews the identifier: a connection under the old
+// one closes, and one opened with the new cookie stays.
+constant renewed = (): string => {
+    constant fay = signedIn('Fay');
+    constant old = connect('old', fay);
+    constant again = signedIn('Fay', fay);
+    constant oldState = howClosed(old);
+    constant fresh = connect('new', again);
+    fresh.sendText('who');
+    constant result = `old {oldState} | new {howClosed(fresh)} {heard(fresh)}`;
+    fresh.close();
+    written();
+    return result;
+};
+
+// No cookie: nothing to watch, and no session to read. A cookie for a
+// session that has ended: closed 3000 as it opens, the app's `onOpen`
+// and `onClose` running around it.
+constant anonymous = (): string => {
+    constant stranger = connect('stranger', '');
+    stranger.sendText('who');
+    constant strangerSeen = `{heard(stranger)} {howClosed(stranger)}`;
+    constant gus = signedIn('Gus');
+    ask('POST', '/signout', gus);
+    written();
+    constant stale = connect('stale', gus);
+    constant result = `{strangerSeen} | stale {howClosed(stale)} | {written()}`;
+    stranger.close();
+    written();
+    return result;
+};
+
+// Open and silent, a connection keeps its session from going idle (ten
+// minutes): read at 30 minutes, it's there. A use is recorded once a
+// minute, by the check, and not by a read between checks. The lifetime
+// (an hour) still ends it: open at 59 minutes, closed at 60.
+constant keptAlive = (): string => {
+    constant hal = signedIn('Hal');
+    constant start = Timestamp.now();
+    constant socket = connect('alive', hal);
+    backend.seen.set(noTimes);
+    pass(Duration.fromSeconds(30));
+    whoIs(hal);
+    pass(Duration.fromSeconds(1770));
+    constant at30 = whoIs(hal);
+    mutable last = start;
+    mutable gaps: string[] = [];
+    for (constant time in backend.seen.get()) {
+        constant gap = `{(time - last).toSeconds()}s`;
+        if (gaps.has(gap) == false) {
+            gaps.push(gap);
+        }
+        last = time;
+    }
+    constant uses = `{backend.seen.get().length} uses, {gaps.join(' or ')} apart`;
+    pass(Duration.fromMinutes(29));
+    constant at59 = howClosed(socket);
+    pass(Duration.fromMinutes(1));
+    constant at60 = howClosed(socket);
+    written();
+    return `{at30} at 30m | {uses} | {at59} at 59m, {at60} at 60m | {whoIs(hal)}`;
+};
+
+// Removed behind the store's back: the connection closes at its next
+// check, a minute after it opened, and not before.
+constant deleted = (): string => {
+    constant ivy = signedIn('Ivy');
+    constant socket = connect('deleted', ivy);
+    pass(Duration.fromSeconds(10));
+    db.execute(sql`DELETE FROM skate_sessions`) ?? panic('deleted');
+    pass(Duration.fromSeconds(49));
+    constant before = howClosed(socket);
+    pass(Duration.fromSeconds(1));
+    written();
+    return `{before} at 59s, {howClosed(socket)} at 60s`;
+};
+
+// The backend down for two checks: the connection stays, with one
+// warning; back, the next check, 30 s on, records a use; down again
+// later, a second warning.
+constant outage = (): string => {
+    constant jo = signedIn('Jo');
+    constant socket = connect('outage', jo);
+    constant before = warnings();
+    backend.down.set(true);
+    pass(Duration.fromMinutes(1));
+    constant first = `{howClosed(socket)}, {warnings() - before} warning`;
+    pass(Duration.fromSeconds(30));
+    constant second = `{howClosed(socket)}, {warnings() - before} warning`;
+    backend.down.set(false);
+    backend.seen.set(noTimes);
+    pass(Duration.fromSeconds(30));
+    constant used = (backend.seen.get().length == 1) ? 'used' : 'not used';
+    backend.down.set(true);
+    pass(Duration.fromMinutes(1));
+    constant third = `{howClosed(socket)}, {warnings() - before} warnings`;
+    backend.down.set(false);
+    constant warned = logged().find((entry) => entry.message.startsWith('sessions: couldn')) ??
+        panic('warned');
+    socket.close();
+    written();
+    return `{first} | {second} | {used} | {third} | {warned.level}: {warned.message}`;
+};
+
+// Closing a connection cancels its check: eight opened and closed in
+// turn leave no timer behind (`timers.maximum` is 6 here, so the
+// seventh left over would fail its `onOpen`), and the clock moved two
+// hours on loads nothing.
+constant cancelled = (): string => {
+    constant kit = signedIn('Kit');
+    mutable codes: string[] = [];
+    for (constant n in [1, 2, 3, 4, 5, 6, 7, 8]) {
+        constant socket = connect(`cancel{n}`, kit);
+        socket.close();
+        codes.push(`{socket.closed?.code ?? 0}`);
+    }
+    backend.loads.set(0);
+    pass(Duration.fromHours(2));
+    written();
+    return `{codes.join(' ')} | loads {backend.loads.get()}`;
+};
+
+// Another process ended Kim's session and said so on the channel: her
+// connection closes and Lee's stays. Messages lost on the channel: every
+// guarded connection closes 1013 to reconnect, and one with no session
+// stays.
+constant otherProcess = (): string => {
+    constant kim = signedIn('Kim');
+    constant lee = signedIn('Lee');
+    constant k = connect('kim', kim);
+    constant l = connect('lee', lee);
+    constant stranger = connect('stranger', '');
+    ended.publish(keyFor(kim)) ?? panic('published');
+    constant told = `kim {howClosed(k)}, lee {howClosed(l)}, anon {howClosed(stranger)}`;
+    loseMessages(ended);
+    constant lost = `lee {howClosed(l)}, anon {howClosed(stranger)}`;
+    stranger.close();
+    written();
+    return `{told} | {lost}`;
+};
+
+// A read that records a use while another request holds the lock and
+// saves its change mid-read: the read's view is from before the change,
+// and the change stays (the old read-then-save would put `Mo` back).
+// The use it skipped is recorded by the next read.
+constant race = (): string => {
+    constant mo = signedIn('Mo');
+    constant start = Timestamp.now();
+    // The writer takes the lock before a use is due, so taking it records
+    // none; a minute and a half later one is.
+    pass(Duration.fromSeconds(30));
+    constant holder = sessions.lock(asking('GET', '/', mo)) ?? panic('locked');
+    pass(Duration.fromSeconds(90));
+    backend.racing.set(Racing({ from: 'Mo', to: 'Mona' }));
+    constant during = whoIs(mo);
+    holder.release();
+    constant after = whoIs(mo);
+    constant text = backend.inner.load(keyFor(mo)) ?? panic('loaded');
+    constant saved = Json.decode(Saved, text ?? '') ?? panic('decoded');
+    return `{during} {after} | seen {(saved.seen - start).toSeconds()}s`;
+};
+
+export constant main = (): {
+    anonymous: string,
+    busy: string,
+    cancelled: string,
+    deleted: string,
+    keptAlive: string,
+    live: string,
+    otherProcess: string,
+    outage: string,
+    race: string,
+    renewed: string,
+    signOut: string,
+    updated: string,
+} => {
+    interceptChannels();
+    // The test's clock, held still from here: times are exact.
+    advanceTime(Duration.fromSeconds(0));
+    // One after another, in this order: each closes what it opened.
+    constant liveSeen = live();
+    constant updatedSeen = updated();
+    constant busySeen = busy();
+    constant signOutSeen = signOut();
+    constant renewedSeen = renewed();
+    constant anonymousSeen = anonymous();
+    constant keptAliveSeen = keptAlive();
+    constant deletedSeen = deleted();
+    constant outageSeen = outage();
+    constant cancelledSeen = cancelled();
+    constant otherProcessSeen = otherProcess();
+    constant raceSeen = race();
+    return {
+        anonymous: anonymousSeen,
+        busy: busySeen,
+        cancelled: cancelledSeen,
+        deleted: deletedSeen,
+        keptAlive: keptAliveSeen,
+        live: liveSeen,
+        otherProcess: otherProcessSeen,
+        outage: outageSeen,
+        race: raceSeen,
+        renewed: renewedSeen,
+        signOut: signOutSeen,
+        updated: updatedSeen,
+    };
+};

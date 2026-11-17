@@ -1,0 +1,13 @@
+// feature: `updateExisting` takes the request and the change, and no response: it changes a session that exists, which needs no cookie sent
+// describes: "Cookies, locks and sessions"
+// expect: error E0401
+
+import @skate.http [Request, Response];
+import @skate.session [SessionStore];
+
+type Visitor = { name: string };
+
+constant sessions = SessionStore.create(Visitor) ?? panic('created');
+
+export constant rename = (request: Request, response: Response): Result<void, Error> =>
+    sessions.updateExisting(request, response, (current) => Visitor({ name: 'Ann' }));

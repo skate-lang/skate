@@ -1,0 +1,17 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`updateExisting` takes the request and the change, and no response: it changes a session that exists, which needs no cookie sent"
+---
+error[E0401]: `updateExisting` takes 2 arguments, but 3 were given
+    ╭▸ src/index.sk8:13:48
+    │
+ 13 │     sessions.updateExisting(request, response, (current) => Visitor({ name: 'Ann' }));
+    │                                                ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3 given
+    │
+    ⸬  <@skate.session>:491:17
+    │
+491 │ export constant updateExisting = (
+    │                 ────────────── declared here
+    │
+    ├ note: `updateExisting` takes `(request: Request<$Params>, change: (current: $Data) => $Data)`.
+    ╰ help: remove the extra argument: `sessions.updateExisting(request, change)`
