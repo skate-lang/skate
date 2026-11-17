@@ -257,6 +257,9 @@ fn the_back_office_runs_on_postgres() {
 /// tests itself, with a limit short enough to wait for.
 #[test]
 fn a_query_is_cancelled_when_the_run_runs_out_of_time() {
+    // What the query sleeps for: far longer than the limit, so a run
+    // that waited for it is told from one that didn't by any clock.
+    const SLEEP: Duration = Duration::from_secs(60);
     let Some(server) = server() else { return };
     let dir = tempfile::tempdir().expect("a temporary project");
     std::fs::create_dir(dir.path().join("src")).expect("src/");
@@ -278,7 +281,7 @@ import @skate.test [it, assertEqual];
 constant db = Database.configure('{url}') ?? panic('url');
 
 it('sleeps past the limit', () => {{
-    constant slept = db.one(string, sql`SELECT pg_sleep(30)::text`) ?? panic('sleep');
+    constant slept = db.one(string, sql`SELECT pg_sleep({sleep})::text`) ?? panic('sleep');
 }});
 
 it('finds the sleep gone', () => {{
@@ -289,7 +292,8 @@ it('finds the sleep gone', () => {{
     assertEqual(running, 0);
 }});
 "#,
-        url = server.tcp
+        url = server.tcp,
+        sleep = SLEEP.as_secs()
     );
     std::fs::write(dir.path().join("src/index.test.sk8"), source).expect("the test file");
     let project =
@@ -320,8 +324,12 @@ it('finds the sleep gone', () => {{
     assert_eq!(slept.kind, skate_vm::TrapKind::Timeout, "{}", slept.message);
     assert!(tests[1].failure.is_none(), "{:?}", tests[1].failure);
     // 300 ms for the sleep and its cancel (at most 250 ms more), then
-    // the second test: far from the sleep's 30 seconds.
-    assert!(took < Duration::from_secs(5), "the tests took {took:?}");
+    // the second test, which a busy machine can stretch to seconds; a
+    // run that waited for the query would take the whole sleep.
+    assert!(
+        took < SLEEP / 2,
+        "the tests took {took:?}, as if they waited for the {SLEEP:?} sleep"
+    );
 }
 
 /// A handler that configures its own `Database` in every request, with
