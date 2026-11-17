@@ -15,8 +15,9 @@
 //! member's queue on the sender's thread, and the I/O threads write it.
 
 use std::collections::hash_map::RandomState;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::hash::BuildHasher;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 
 use base64::Engine;
@@ -40,6 +41,20 @@ impl std::fmt::Display for ConnectionId {
 /// later).
 pub const OVERFLOW: u16 = 1013;
 
+/// The close code for a connection of a version a reload replaced
+/// (service restart): the client reconnects, to the new version.
+pub const RESTART: u16 = 1012;
+
+/// How many connections have been closed for falling behind since the
+/// process started, for `skate serve status`.
+static FELL_BEHIND: AtomicU64 = AtomicU64::new(0);
+
+/// How many connections have been closed with [`OVERFLOW`] for falling
+/// more than their queue's limit behind, since the process started.
+pub fn fell_behind() -> u64 {
+    FELL_BEHIND.load(Ordering::Relaxed)
+}
+
 /// The connections open, up to a maximum.
 pub struct Hub {
     maximum: usize,
@@ -53,6 +68,9 @@ struct Table {
     next: u64,
     /// Set at shutdown: no connection is opened from then on.
     stopping: bool,
+    /// The versions a reload has replaced: a connection one of them
+    /// accepts from now on is closed as soon as it has opened.
+    retired: HashSet<u64>,
 }
 
 /// An open connection, as the hub knows it.
@@ -83,6 +101,7 @@ impl Hub {
                 connections: HashMap::new(),
                 next: 1,
                 stopping: false,
+                retired: HashSet::new(),
             }),
             left: Notify::new(),
         }
@@ -115,6 +134,12 @@ impl Hub {
         let id = ConnectionId(table.next);
         table.next += 1;
         let outbound = Arc::new(Outbound::new(buffer));
+        if table.retired.contains(&version) {
+            // A handshake that was running on the old version as the
+            // reload replaced it: closed as soon as it's open, rather
+            // than kept on a version that's going.
+            outbound.retire(RESTART, "");
+        }
         table.connections.insert(
             id,
             Connection {
@@ -142,6 +167,33 @@ impl Hub {
 
     pub fn count(&self) -> usize {
         self.table().connections.len()
+    }
+
+    /// How many connections are open, by the version that accepted
+    /// each.
+    pub fn versions(&self) -> BTreeMap<u64, usize> {
+        let mut versions = BTreeMap::new();
+        for connection in self.table().connections.values() {
+            *versions.entry(connection.version).or_default() += 1;
+        }
+        versions
+    }
+
+    /// Version `version` has been replaced by a reload: returns the
+    /// connections it accepted, oldest first, for the caller to
+    /// [`retire`](Outbound::retire), and any it accepts from now on (a
+    /// handshake that was already running on it) is retired as it opens.
+    pub fn retire(&self, version: u64) -> Vec<Arc<Outbound>> {
+        let mut table = self.table();
+        table.retired.insert(version);
+        let mut theirs: Vec<(ConnectionId, Arc<Outbound>)> = table
+            .connections
+            .iter()
+            .filter(|(_, connection)| connection.version == version)
+            .map(|(id, connection)| (*id, Arc::clone(&connection.outbound)))
+            .collect();
+        theirs.sort_by_key(|(id, _)| id.0);
+        theirs.into_iter().map(|(_, outbound)| outbound).collect()
     }
 
     /// Opens no more connections, and asks each open one to close with
@@ -321,6 +373,9 @@ struct Queue {
     /// Bytes taken but not yet written.
     writing: u64,
     close: Option<Close>,
+    /// A close to make once the connection is between events: see
+    /// [`Outbound::retire`].
+    retire: Option<Close>,
     /// The close was taken, and nothing more will be.
     closing: bool,
     ended: bool,
@@ -335,6 +390,7 @@ impl Outbound {
                 bytes: 0,
                 writing: 0,
                 close: None,
+                retire: None,
                 closing: false,
                 ended: false,
             }),
@@ -377,6 +433,7 @@ impl Outbound {
                 overflowed: true,
             });
             drop(queue);
+            FELL_BEHIND.fetch_add(1, Ordering::Relaxed);
             self.changed.notify_one();
             return Err(Closed);
         }
@@ -401,6 +458,37 @@ impl Outbound {
         });
         drop(queue);
         self.changed.notify_one();
+    }
+
+    /// Asks for the connection to close with `code` once the event it's
+    /// running, if any, has ended, and what was sent before has gone:
+    /// for a reload, which closes the old version's connections between
+    /// their events (decisions: *WebSockets and pub/sub*, 18). Sending
+    /// goes on until then, so the event in flight can still answer. A
+    /// close asked for already wins.
+    pub fn retire(&self, code: u16, reason: &str) {
+        let mut queue = self.queue();
+        if queue.ended || queue.closing || queue.close.is_some() || queue.retire.is_some() {
+            return;
+        }
+        queue.retire = Some(Close {
+            code,
+            reason: reason.to_string(),
+            overflowed: false,
+        });
+        drop(queue);
+        self.changed.notify_one();
+    }
+
+    /// The connection is between events: a close [`retire`]
+    /// (Outbound::retire) asked for is due, and the next
+    /// [`take`](Outbound::take) takes it.
+    pub fn between_events(&self) {
+        let mut queue = self.queue();
+        if queue.ended || queue.closing || queue.close.is_some() {
+            return;
+        }
+        queue.close = queue.retire.take();
     }
 
     /// Takes everything queued to write, and the close after it if one
@@ -603,6 +691,34 @@ impl Groups {
         }
         count
     }
+
+    /// How many groups have a member, and how many members they have
+    /// between them (a connection in two groups counts in each), for
+    /// `skate serve status`. One shard locked at a time, so the figures
+    /// are a moment's, not one instant's.
+    pub fn tally(&self) -> Tally {
+        let mut tally = Tally::default();
+        for shard in &self.shards {
+            let shard = shard.lock().unwrap_or_else(|e| e.into_inner());
+            tally.groups += shard.len();
+            tally.members += shard.values().map(HashMap::len).sum::<usize>();
+        }
+        tally
+    }
+}
+
+/// What [`Groups::tally`] counts.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Tally {
+    pub groups: usize,
+    pub members: usize,
+}
+
+impl std::ops::AddAssign for Tally {
+    fn add_assign(&mut self, other: Tally) {
+        self.groups += other.groups;
+        self.members += other.members;
+    }
 }
 
 #[cfg(test)]
@@ -710,6 +826,54 @@ mod tests {
         hub.remove(first);
         assert!(hub.open(Reference::new(), 1, 64).is_ok());
         assert_eq!(hub.count(), 2);
+    }
+
+    /// Retiring a version gives its connections, oldest first, and not
+    /// another version's; one it accepts afterwards is retired as it
+    /// opens, and one another version accepts isn't (decisions:
+    /// *WebSockets and pub/sub*, 18).
+    #[test]
+    fn retiring_a_version_gives_its_connections_and_retires_its_late_ones() {
+        let hub = Hub::new(8);
+        let (_, a) = hub.open(Reference::new(), 1, 64).unwrap();
+        let (_, other) = hub.open(Reference::new(), 2, 64).unwrap();
+        let (_, b) = hub.open(Reference::new(), 1, 64).unwrap();
+        let theirs = hub.retire(1);
+        assert_eq!(theirs.len(), 2);
+        assert!(Arc::ptr_eq(&theirs[0], &a) && Arc::ptr_eq(&theirs[1], &b));
+        assert_eq!(hub.versions(), BTreeMap::from([(1, 2), (2, 1)]));
+        let (_, late) = hub.open(Reference::new(), 1, 64).unwrap();
+        let (_, new) = hub.open(Reference::new(), 2, 64).unwrap();
+        for outbound in [&late, &new, &other] {
+            outbound.between_events();
+        }
+        assert_eq!(late.take().close.map(|close| close.code), Some(RESTART));
+        assert_eq!(new.take().close, None);
+        assert_eq!(other.take().close, None);
+    }
+
+    /// A retired connection still sends until it's between events (the
+    /// event in flight can answer), and only then takes its close, after
+    /// what was sent; a close asked for meanwhile wins.
+    #[test]
+    fn a_retired_connection_closes_between_events_after_what_it_sent() {
+        let outbound = Outbound::new(64);
+        outbound.retire(RESTART, "");
+        assert!(outbound.is_open());
+        outbound.send(text("answer")).unwrap();
+        assert_eq!(outbound.take().close, None);
+        outbound.send(text("later")).unwrap();
+        outbound.between_events();
+        assert!(outbound.send(text("too late")).is_err());
+        let taken = outbound.take();
+        assert_eq!(taken.messages, [text("later")]);
+        assert_eq!(taken.close.map(|close| close.code), Some(RESTART));
+
+        let shutdown = Outbound::new(64);
+        shutdown.retire(RESTART, "");
+        shutdown.close(1001, "");
+        shutdown.between_events();
+        assert_eq!(shutdown.take().close.map(|close| close.code), Some(1001));
     }
 
     #[test]
@@ -899,12 +1063,43 @@ mod tests {
         groups.add(&quick, "a");
         assert_eq!(groups.send("a", &text("123456")), 2);
         assert_eq!(texts(&quick), ["123456"]);
+        // Other tests may close some too: this one adds at least one.
+        let before = fell_behind();
         assert_eq!(groups.send("a", &text("7890ab")), 1);
+        assert!(fell_behind() > before);
         assert_eq!(texts(&quick), ["7890ab"]);
         let taken = slow.take();
         assert_eq!(taken.messages, []);
         assert_eq!(taken.close.map(|close| close.code), Some(OVERFLOW));
         assert_eq!(groups.count("a"), 1);
+    }
+
+    /// A tally counts the groups with a member and their memberships: a
+    /// connection in two groups counts in each, and a group whose last
+    /// member left isn't counted.
+    #[test]
+    fn a_tally_counts_groups_and_their_members() {
+        let groups = Groups::new();
+        let (one, two) = (connection(), connection());
+        groups.add(&one, "a");
+        groups.add(&two, "a");
+        groups.add(&one, "b");
+        groups.add(&two, "c");
+        assert_eq!(
+            groups.tally(),
+            Tally {
+                groups: 3,
+                members: 4
+            }
+        );
+        groups.remove(&two, "c");
+        assert_eq!(
+            groups.tally(),
+            Tally {
+                groups: 2,
+                members: 3
+            }
+        );
     }
 
     /// `close` closes the group's members with its code and reason, after
