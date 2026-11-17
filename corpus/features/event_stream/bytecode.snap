@@ -1174,46 +1174,52 @@ fn index.streamed#1 (src/index.sk8) params=3 captures=2 frame=13
    10  MakeOk r5, r6                        ; 157:5
    11  Return r5
 
-fn index.pages#1 (src/index.sk8) params=3 captures=0 frame=34
-    ; r0=context r1=request r2=response r3=arg0 r4=arg1 r5=arg2 r6=arg0 r7=arg1 r8=arg2 r9=arg3 r10=arg4 r11=arg5
-    0  Move r6, r2                          ; 224:13
-    1  Move r7, r1                          ; 224:30
+fn index.pages#1 (src/index.sk8) params=3 captures=0 frame=39
+    ; r0=context r1=request r2=response r3=arg0 r4=arg1 r5=arg2 r6=arg3 r7=arg0 r8=arg1 r9=arg2 r10=arg3 r11=arg4 r12=arg5
+    0  Move r7, r2                          ; 224:13
+    1  Move r8, r1                          ; 224:30
     2  MakeClosure r3, index.joinSocket     ; 224:72
-    3  Copy r13, r3
-    4  Call r13, @skate.http.WebSocketHandler.create#default.onTextMessage ; 224:39
-    5  Move r4, r13
-    6  Copy r14, r3                         ; 224:72
-    7  Copy r15, r4                         ; 224:39
-    8  Call r14, @skate.http.WebSocketHandler.create#default.onClose
-    9  Move r5, r14
-   10  Move r16, r3                         ; 224:72
-   11  Move r17, r4                         ; 224:39
-   12  Move r18, r5
-   13  Call r16, @skate.http.WebSocketHandler.create
-   14  Move r8, r16
-   15  Move r9, r0                          ; 224:85
-   16  Copy r19, r6                         ; 224:13
-   17  Copy r20, r7                         ; 224:30
-   18  Copy r21, r8                         ; 224:39
-   19  Copy r22, r9                         ; 224:85
-   20  Call r19, @skate.http.upgrade#default.state ; 224:13
-   21  Move r10, r19
-   22  Copy r23, r6
-   23  Copy r24, r7                         ; 224:30
-   24  Copy r25, r8                         ; 224:39
-   25  Copy r26, r9                         ; 224:85
-   26  Copy r27, r10                        ; 224:13
-   27  Call r23, @skate.http.upgrade#default.protocols
-   28  Move r11, r23
-   29  Move r28, r6
-   30  Move r29, r7                         ; 224:30
-   31  Move r30, r8                         ; 224:39
-   32  Move r31, r9                         ; 224:85
-   33  Move r32, r10                        ; 224:13
-   34  Move r33, r11
-   35  Call r28, @skate.http.Response.upgrade
-   36  Move r12, r28
-   37  Return r12
+    3  Copy r14, r3
+    4  Call r14, @skate.http.WebSocketHandler.create#default.onTextMessage ; 224:39
+    5  Move r4, r14
+    6  Copy r15, r3                         ; 224:72
+    7  Copy r16, r4                         ; 224:39
+    8  Call r15, @skate.http.WebSocketHandler.create#default.onBinaryMessage
+    9  Move r5, r15
+   10  Copy r17, r3                         ; 224:72
+   11  Copy r18, r4                         ; 224:39
+   12  Copy r19, r5
+   13  Call r17, @skate.http.WebSocketHandler.create#default.onClose
+   14  Move r6, r17
+   15  Move r20, r3                         ; 224:72
+   16  Move r21, r4                         ; 224:39
+   17  Move r22, r5
+   18  Move r23, r6
+   19  Call r20, @skate.http.WebSocketHandler.create
+   20  Move r9, r20
+   21  Move r10, r0                         ; 224:85
+   22  Copy r24, r7                         ; 224:13
+   23  Copy r25, r8                         ; 224:30
+   24  Copy r26, r9                         ; 224:39
+   25  Copy r27, r10                        ; 224:85
+   26  Call r24, @skate.http.upgrade#default.state ; 224:13
+   27  Move r11, r24
+   28  Copy r28, r7
+   29  Copy r29, r8                         ; 224:30
+   30  Copy r30, r9                         ; 224:39
+   31  Copy r31, r10                        ; 224:85
+   32  Copy r32, r11                        ; 224:13
+   33  Call r28, @skate.http.upgrade#default.protocols
+   34  Move r12, r28
+   35  Move r33, r7
+   36  Move r34, r8                         ; 224:30
+   37  Move r35, r9                         ; 224:39
+   38  Move r36, r10                        ; 224:85
+   39  Move r37, r11                        ; 224:13
+   40  Move r38, r12
+   41  Call r33, @skate.http.Response.upgrade
+   42  Move r13, r33
+   43  Return r13
 
 fn index.pages (src/index.sk8) params=0 captures=0 frame=136
     ; r0=arg0 r1=arg1 r2=arg0 r3=arg1 r4=arg0 r5=arg1 r6=arg0 r7=arg1 r8=arg0 r9=arg1
