@@ -1,5 +1,5 @@
 //! A WebSocket client written frame by frame, for the tests that speak
-//! to a real server: `websocket.rs`, and the reloads in `reload.rs`. It
+//! to a real server: `websocket.rs`, and the counts in `daemon.rs`. It
 //! sends what a browser would, masked, and reads what the server sends
 //! as it arrives, so a case can tell which frame came first and when.
 

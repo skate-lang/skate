@@ -6,7 +6,10 @@
 //! 1011 for a failure or a state over `websockets.state` and 1003 for a
 //! message it has no function for; one connection's events wait for one
 //! another while another connection's don't. The same app under a test's
-//! client, with no server, is `corpus/features/websocket`.
+//! client, with no server, is `corpus/features/websocket`. Then what a
+//! reload and a shutdown do to the connections, and the log's lines for
+//! each (decision 18, and the logging section), with the reload
+//! harness's ways (`reload.rs`).
 
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
@@ -16,7 +19,7 @@ use std::time::{Duration, Instant};
 
 mod client;
 
-use client::{ACCEPT, BINARY, Client, ask, handshake};
+use client::{ACCEPT, BINARY, CLOSE, Client, ask, handshake};
 
 /// The corpus's app, as it's served.
 fn corpus_app() -> String {
@@ -61,6 +64,11 @@ impl Project {
         self.dir.path().join(name)
     }
 
+    /// Writes `src/index.sk8` again, for a reload.
+    fn write(&self, index: &str) {
+        std::fs::write(self.file("src/index.sk8"), index).unwrap();
+    }
+
     /// `skate serve` in the foreground, once it's listening.
     fn serve(&self) -> Server {
         let mut child = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
@@ -97,6 +105,20 @@ struct Server {
 impl Server {
     fn log(&self) -> String {
         self.log.lock().unwrap().clone()
+    }
+
+    fn pid(&self) -> u32 {
+        self.child.id()
+    }
+
+    /// Sends SIGTERM and waits for a clean exit; returns the log.
+    fn stop(mut self) -> String {
+        signal("TERM", self.child.id());
+        let exit = self.child.wait().unwrap();
+        std::thread::sleep(Duration::from_millis(50));
+        let log = self.log();
+        assert!(exit.success(), "{log}");
+        log
     }
 
     /// The log's messages, at every level.
@@ -150,6 +172,31 @@ const WAIT: Duration = Duration::from_secs(20);
 fn free_port() -> u16 {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     listener.local_addr().unwrap().port()
+}
+
+fn signal(name: &str, pid: u32) {
+    let status = Command::new("kill")
+        .args([&format!("-{name}"), &pid.to_string()])
+        .status()
+        .unwrap();
+    assert!(status.success());
+}
+
+/// Waits up to [`WAIT`] for `done`.
+fn eventually(what: &str, mut done: impl FnMut() -> bool) {
+    let started = Instant::now();
+    while !done() {
+        assert!(started.elapsed() < WAIT, "timed out waiting: {what}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// The messages of `log`'s lines at `level`.
+fn at(log: &str, level: &str) -> Vec<String> {
+    log.lines()
+        .filter(|line| line.get(25..32).map(str::trim_end) == Some(level))
+        .map(|line| line.get(46..).unwrap_or_default().to_string())
+        .collect()
 }
 
 /// The corpus's app, served with `websockets.state` at 1KB as the case
@@ -351,4 +398,336 @@ fn events_per_second_through_eight_workers() {
         "{events} events in {:?}: {rate:.0} a second",
         started.elapsed()
     );
+}
+
+// ---- WebSockets across a reload, a shutdown, and in the log ----
+//
+// The connections' own cases (frames, limits, the 1012 spread under a
+// clock the test moves) are in `crates/skate-runtime/tests/websocket.rs`;
+// the reload harness's other cases are `reload.rs` here; status's counts
+// are in `daemon.rs`.
+
+/// Accepts a WebSocket on any path. Its functions log which code they
+/// are, `old` or `new`: `onOpen` says `welcome`, each message is
+/// answered with the code's name (after three seconds for `wait`),
+/// and `onClose` logs the code it closed with. `onStart` sets a timer an
+/// hour away, named for the code, which a released version drops.
+fn chat(code: &str) -> String {
+    format!(
+        "import @skate.http [Application, Closed, Request, Response, WebSocket, WebSocketHandler];
+import @skate.log [log];
+import @skate.process [Timers];
+import @skate.timestamp [Duration, Timestamp];
+
+constant timers = Timers.create();
+
+constant remind = (context: {{}}): Result<void, Error> => ok();
+
+constant opened = (context: {{}}, socket: WebSocket, state: {{}}): Result<{{}}, Error> => {{
+    log('info', 'opened on the {code} code');
+    try socket.sendText('welcome');
+    return ok(state);
+}};
+
+constant answer = (context: {{}}, socket: WebSocket, state: {{}}, text: string): Result<{{}}, Error> => {{
+    if (text == 'wait') {{
+        constant until = Timestamp.now() + Duration.fromSeconds(3);
+        while (Timestamp.now() < until) {{}}
+    }}
+    try socket.sendText(`{code}: {{text}}`);
+    return ok(state);
+}};
+
+constant goodbye = (context: {{}}, socket: WebSocket, state: {{}}, closed: Closed): Result<void, Error> => {{
+    log('info', `goodbye {{closed.code}} from the {code} code`);
+    return ok();
+}};
+
+constant handler = WebSocketHandler.create(onOpen = opened, onTextMessage = answer, onClose = goodbye);
+
+constant prepare = (context: {{}}): Result<void, Error> => {{
+    timers.set('{code}-reminder', Timestamp.now() + Duration.fromSeconds(3600), {{}}, remind);
+    return ok();
+}};
+
+constant respond = (context: {{}}, request: Request, response: Response): Response =>
+    response.upgrade(request, handler, context).catch((error) => ok(response.answer(error)));
+
+export constant app = Application.create(context = {{}}, onRequest = respond, onStart = prepare);
+"
+    )
+}
+
+/// A WebSocket on `server`'s `path`, once `onOpen` has said `welcome`.
+fn open(project: &Project, path: &str) -> Client {
+    let mut client = Client::connect(project.port, path, "");
+    assert_eq!(client.read(), "welcome");
+    client
+}
+
+/// Waits for `client`'s close, answers it as a browser does, and gives
+/// its code and when it came.
+fn closed_at(mut client: Client) -> (u16, Instant) {
+    let frame = client
+        .frame_within(Duration::from_secs(10))
+        .expect("a close within ten seconds");
+    let when = Instant::now();
+    assert_eq!(frame.opcode, CLOSE, "{frame:?}");
+    let code = u16::from_be_bytes([frame.payload[0], frame.payload[1]]);
+    client.close(code, "");
+    (code, when)
+}
+
+/// A reload with two WebSockets open closes both with 1012, spread
+/// evenly over the window (here `shutdown_timeout`, 2s, shorter than ten
+/// seconds): the second a second after the first, not both at once and
+/// not two seconds apart. Each `onClose` runs on the old code; a
+/// handshake made after the reload, while the second is still open, runs
+/// the new code; the reload line counts the connections, and the line
+/// saying version 1 has gone comes after both closes, followed by the
+/// timer it drops (decisions: *WebSockets and pub/sub*, 18; *Serving:
+/// startup & reload*).
+#[test]
+fn a_reload_closes_the_old_versions_websockets_1012_spread_out() {
+    let project = Project::new("shutdown_timeout = '2s'\n", &chat("old"));
+    let server = project.serve();
+    let mut first = open(&project, "/first");
+    first.text("hi");
+    assert_eq!(first.read(), "old: hi");
+    let second = open(&project, "/second");
+    let waiting = [first, second].map(|client| std::thread::spawn(move || closed_at(client)));
+
+    project.write(&chat("new"));
+    signal("HUP", server.pid());
+    server.wait_for("reloaded: version 2 ");
+    let mut new = open(&project, "/third");
+    new.text("hi");
+    assert_eq!(new.read(), "new: hi");
+    let answered = Instant::now();
+    let [(first, at_first), (second, at_second)] = waiting.map(|thread| thread.join().unwrap());
+    assert_eq!((first, second), (1012, 1012));
+    assert!(
+        answered < at_second,
+        "the second closed before the new one answered"
+    );
+    let apart = at_second - at_first;
+    assert!(
+        apart >= Duration::from_millis(800) && apart <= Duration::from_millis(1500),
+        "closed {apart:?} apart"
+    );
+
+    server.wait_for("version 1: 1 timer that hadn't fired was dropped (old-reminder)");
+    let log = server.log();
+    let info = at(&log, "info");
+    let reloaded = info
+        .iter()
+        .find(|m| m.starts_with("reloaded: version 2 (code "))
+        .unwrap_or_else(|| panic!("{log}"));
+    let code = &reloaded["reloaded: version 2 (code ".len()..][..12];
+    assert_eq!(
+        *reloaded,
+        format!(
+            "reloaded: version 2 (code {code}) serves new requests, and requests already running finish on version 1; closing 2 connections of version 1 over 2s (code 1012); changed: the code"
+        )
+    );
+    let goodbyes: Vec<usize> = info
+        .iter()
+        .enumerate()
+        .filter(|(_, m)| m.starts_with("goodbye "))
+        .map(|(i, _)| i)
+        .collect();
+    let said: Vec<&str> = goodbyes
+        .iter()
+        .map(|&i| info[i].split(" (src/").next().unwrap())
+        .collect();
+    assert_eq!(
+        said,
+        [
+            "goodbye 1012 from the old code",
+            "goodbye 1012 from the old code"
+        ]
+    );
+    let released = info
+        .iter()
+        .position(|m| m.starts_with("version 1 has finished its last request"))
+        .unwrap_or_else(|| panic!("{log}"));
+    assert!(released > goodbyes[1], "{log}");
+    assert_eq!(
+        info[released + 1],
+        "version 1: 1 timer that hadn't fired was dropped (old-reminder)"
+    );
+    drop(new);
+    server.stop();
+}
+
+/// A reload that fails closes nothing: the connection keeps working on
+/// the old code, and nothing says it's closing.
+#[test]
+fn a_failed_reload_closes_no_websocket() {
+    let project = Project::new("", &chat("old"));
+    let server = project.serve();
+    let mut client = open(&project, "/");
+    project.write(&format!(
+        "export constant count: integer = 'three';\n{}",
+        chat("new")
+    ));
+    signal("HUP", server.pid());
+    server.wait_for("reload failed, so version 1 keeps serving");
+    client.text("still here");
+    assert_eq!(client.read(), "old: still here");
+    assert_eq!(client.frame_within(Duration::from_millis(500)), None);
+    let log = server.log();
+    assert!(!log.contains("closing"), "{log}");
+    assert!(!log.contains("goodbye"), "{log}");
+    client.close(1000, "");
+    server.stop();
+}
+
+/// A reload closes a connection running an event only once the event
+/// has ended: what it sends arrives before the 1012, though the reload
+/// had asked for the close while it ran.
+#[test]
+fn a_reload_lets_a_websockets_event_in_flight_finish_first() {
+    let project = Project::new("", &chat("old"));
+    let server = project.serve();
+    let mut client = open(&project, "/");
+    client.text("wait");
+    std::thread::sleep(Duration::from_millis(200));
+    signal("HUP", server.pid());
+    server.wait_for("reloaded: version 2 ");
+    assert_eq!(client.read(), "old: wait");
+    assert_eq!(closed_at(client).0, 1012);
+    server.wait_for("goodbye 1012 from the old code");
+    server.stop();
+}
+
+/// SIGTERM sends each WebSocket 1001, and each one's `onClose` runs
+/// before the server stops (decisions: *WebSockets and pub/sub*, 18).
+#[test]
+fn shutdown_closes_each_websocket_1001_and_runs_its_on_close() {
+    let project = Project::new("", &chat("old"));
+    let server = project.serve();
+    let clients = [open(&project, "/a"), open(&project, "/b")];
+    let waiting = clients.map(|client| std::thread::spawn(move || closed_at(client).0));
+    let log = server.stop();
+    let codes = waiting.map(|thread| thread.join().unwrap());
+    assert_eq!(codes, [1001, 1001]);
+    let goodbyes: Vec<String> = at(&log, "info")
+        .into_iter()
+        .filter(|m| m.starts_with("goodbye "))
+        .map(|m| m.split(" (src/").next().unwrap().to_string())
+        .collect();
+    assert_eq!(
+        goodbyes,
+        [
+            "goodbye 1001 from the old code",
+            "goodbye 1001 from the old code"
+        ]
+    );
+}
+
+/// Each line as (level, reference, message), with each duration in a
+/// server line written `T`: `GET / 101 Tms`, `after T:`.
+fn entries(log: &str) -> Vec<(String, String, String)> {
+    log.lines()
+        .filter_map(|line| {
+            let level = line.get(25..32)?.trim_end().to_string();
+            let reference = line.get(33..45)?.to_string();
+            let mut message = line.get(46..)?.to_string();
+            if let Some((before, after)) = message.split_once(" after ")
+                && let Some((_, rest)) = after.split_once(':')
+            {
+                message = format!("{before} after T:{rest}");
+            }
+            if let Some(head) = message.strip_suffix("ms")
+                && let Some((before, number)) = head.rsplit_once(' ')
+                && number.bytes().all(|b| b.is_ascii_digit())
+            {
+                message = format!("{before} Tms");
+            }
+            if let Some((said, _)) = message.split_once(" (src/") {
+                message = said.to_string();
+            }
+            Some((level, reference, message))
+        })
+        .collect()
+}
+
+/// With `log.requests` on, every line of one connection carries the
+/// handshake's reference, from the handshake to its end, and another
+/// connection's lines carry another: the 101, `onOpen`'s line, `onClose`'s
+/// and the end line counting the messages each way (2 received, 3 sent,
+/// not 3 and 2). A message over `websockets.message` is closed 1009 with
+/// a warning naming the setting, whatever `log.requests` says
+/// (decisions: *WebSockets and pub/sub*, logging).
+#[test]
+fn each_websockets_lines_carry_its_one_reference() {
+    let project = Project::new(
+        "\n[profiles.production.log]\nrequests = true\n\n[profiles.production.websockets]\nmessage = '1KB'\n",
+        &chat("old"),
+    );
+    let server = project.serve();
+    let mut talker = open(&project, "/talk");
+    for text in ["one", "two"] {
+        talker.text(text);
+        assert_eq!(talker.read(), format!("old: {text}"));
+    }
+    talker.close(1000, "done");
+    assert_eq!(closed_at(talker).0, 1000);
+    server.wait_for("GET /talk closed 1000");
+    let mut big = open(&project, "/big");
+    big.text(&"x".repeat(1025));
+    assert_eq!(closed_at(big).0, 1009);
+    server.wait_for("GET /big closed 1009 after ");
+    eventually("the end of /big", || {
+        server.log().matches("GET /big closed 1009").count() == 2
+    });
+    let log = server.stop();
+
+    let entries = entries(&log);
+    let of = |path: &str| -> (String, Vec<(String, String)>) {
+        let reference = entries
+            .iter()
+            .find(|(_, _, m)| m.starts_with(&format!("GET {path} 101")))
+            .unwrap_or_else(|| panic!("no handshake for {path}:\n{log}"))
+            .1
+            .clone();
+        let lines = entries
+            .iter()
+            .filter(|(_, r, _)| *r == reference)
+            .map(|(level, _, message)| (level.clone(), message.clone()))
+            .collect();
+        (reference, lines)
+    };
+    let pairs = |lines: &[(&str, &str)]| -> Vec<(String, String)> {
+        lines
+            .iter()
+            .map(|(l, m)| (l.to_string(), m.to_string()))
+            .collect()
+    };
+    let (talking, lines) = of("/talk");
+    assert_eq!(
+        lines,
+        pairs(&[
+            ("info", "GET /talk 101 Tms"),
+            ("info", "opened on the old code"),
+            ("info", "goodbye 1000 from the old code"),
+            ("info", "GET /talk closed 1000 after T: 2 received, 3 sent"),
+        ])
+    );
+    let (bigs, lines) = of("/big");
+    assert_eq!(
+        lines,
+        pairs(&[
+            ("info", "GET /big 101 Tms"),
+            ("info", "opened on the old code"),
+            (
+                "warning",
+                "GET /big closed 1009 after T: a message was over websockets.message (1KB)"
+            ),
+            ("info", "goodbye 1009 from the old code"),
+            ("info", "GET /big closed 1009 after T: 0 received, 1 sent"),
+        ])
+    );
+    assert_ne!(talking, bigs);
 }
