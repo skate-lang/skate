@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "sessions on WebSocket connections: `read(socket.request)` reads the session live in every event; `updateExisting` changes an existing session from an event (a later request reads the change), fails with `SessionEnded` when there's none without calling `change`, and with `SessionBusy` when another holds the lock; `guard(handler)` closes a session's connections with 3000 when it's removed, renewed or deleted behind the store's back, at its lifetime's end and not before, and when another process announces its end, keeps an open connection's session from going idle with a use recorded once a minute, keeps a connection through a backend outage with one warning, cancels its timer when it closes, closes every guarded connection 1013 when announcements were lost, and leaves a connection with no cookie alone; a read that records a use doesn't undo a writer's change made meanwhile"
+description: "sessions on WebSocket connections: `read(socket.request)` reads the session live in every event; `updateExisting` changes an existing session from an event (a later request reads the change), fails with `SessionEnded` when there's none without calling `change`, and with `SessionBusy` when another holds the lock; `guard(handler)` closes a session's connections with 3000 when it's removed, renewed or deleted behind the store's back, at its lifetime's end and not before, and when another process announces its end, keeps an open connection's session from going idle with a use recorded once a minute, keeps a connection through a backend outage with one warning, cancels its timer when it closes, closes every guarded connection 1013 when announcements were lost, and leaves a connection with no cookie alone; `guardStream` does the same for an event stream, which ends rather than closing with a code; a read that records a use doesn't undo a writer's change made meanwhile"
 ---
 SOURCE_FILE
-  COMMENT "// feature: sessions on WebSocket connections: `read(socket.request)` reads the session live in every event; `updateExisting` changes an existing session from an event (a later request reads the change), fails with `SessionEnded` when there's none without calling `change`, and with `SessionBusy` when another holds the lock; `guard(handler)` closes a session's connections with 3000 when it's removed, renewed or deleted behind the store's back, at its lifetime's end and not before, and when another process announces its end, keeps an open connection's session from going idle with a use recorded once a minute, keeps a connection through a backend outage with one warning, cancels its timer when it closes, closes every guarded connection 1013 when announcements were lost, and leaves a connection with no cookie alone; a read that records a use doesn't undo a writer's change made meanwhile"
+  COMMENT "// feature: sessions on WebSocket connections: `read(socket.request)` reads the session live in every event; `updateExisting` changes an existing session from an event (a later request reads the change), fails with `SessionEnded` when there's none without calling `change`, and with `SessionBusy` when another holds the lock; `guard(handler)` closes a session's connections with 3000 when it's removed, renewed or deleted behind the store's back, at its lifetime's end and not before, and when another process announces its end, keeps an open connection's session from going idle with a use recorded once a minute, keeps a connection through a backend outage with one warning, cancels its timer when it closes, closes every guarded connection 1013 when announcements were lost, and leaves a connection with no cookie alone; `guardStream` does the same for an event stream, which ends rather than closing with a code; a read that records a use doesn't undo a writer's change made meanwhile"
   WHITESPACE "\n"
-  COMMENT "// describes: \"Cookies, locks and sessions\" \"WebSockets\""
+  COMMENT "// describes: \"Cookies, locks and sessions\" \"WebSockets\" \"Event streams\""
   WHITESPACE "\n"
-  COMMENT "// expect: { anonymous: '[nobody] open | stale 3000 (session ended) | open stale | close stale 3000 session ended', busy: '[busy] 1011 Cy | error: the WebSocket\\'s `onTextMessage` failed: another request is still changing this session; try again', cancelled: '1000 1000 1000 1000 1000 1000 1000 1000 | loads 0', deleted: 'open at 59s, 3000 (session ended) at 60s', keptAlive: 'Hal at 30m | 30 uses, 60s apart | open at 59m, 3000 (session ended) at 60m | nobody', live: '[Ann | Anne]', otherProcess: 'kim 3000 (session ended), lee open, anon open | lee 1013 (checking sessions again), anon open', outage: 'open, 1 warning | open, 1 warning | used | open, 2 warnings | warning: sessions: couldn\\'t check the sessions of open connections, so they stay open and are checked again every 30 seconds until the store answers: the session store is down', race: 'Mo Mona | seen 120s', renewed: 'old 3000 (session ended) | new open [Fay]', signOut: 'open d1 | open d2 | open e1 | d1 3000 (session ended) | d2 3000 (session ended) | e1 open [Eve] | close d1 3000 session ended | close d2 3000 session ended', updated: '[renamed] Beatrice [ended] | change saw Bea' }"
+  COMMENT "// expect: { anonymous: '[nobody] open | stale 3000 (session ended) | open stale | close stale 3000 session ended', busy: '[busy] 1011 Cy | error: the WebSocket\\'s `onTextMessage` failed: another request is still changing this session; try again', cancelled: '1000 1000 1000 1000 1000 1000 1000 1000 | loads 0', deleted: 'open at 59s, 3000 (session ended) at 60s', keptAlive: 'Hal at 30m | 30 uses, 60s apart | open at 59m, 3000 (session ended) at 60m | nobody', live: '[Ann | Anne]', otherProcess: 'kim 3000 (session ended), lee open, anon open | lee 1013 (checking sessions again), anon open', outage: 'open, 1 warning | open, 1 warning | used | open, 2 warnings | warning: sessions: couldn\\'t check the sessions of open connections, so they stay open and are checked again every 30 seconds until the store answers: the session store is down', race: 'Mo Mona | seen 120s', renewed: 'old 3000 (session ended) | new open [Fay]', signOut: 'open d1 | open d2 | open e1 | d1 3000 (session ended) | d2 3000 (session ended) | e1 open [Eve] | close d1 3000 session ended | close d2 3000 session ended', streams: '[Nia] [Oto] | nia ended, oto open | end nia | Pia open at 30m, open at 59m, ended at 60m | stale ended', updated: '[renamed] Beatrice [ended] | change saw Bea' }"
   WHITESPACE "\n\n"
   COMMENT "// Decisions: *WebSockets and pub/sub*, 5, 6, 8, 9 and 32 (as rebuilt:"
   WHITESPACE "\n"
@@ -104,6 +104,16 @@ SOURCE_FILE
       IMPORT_ITEM
         NAME_REF
           IDENT "Closed"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "EventStream"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "EventStreamHandler"
       COMMA ","
       WHITESPACE "\n    "
       IMPORT_ITEM
@@ -297,12 +307,22 @@ SOURCE_FILE
       WHITESPACE "\n    "
       IMPORT_ITEM
         NAME_REF
+          IDENT "connectEventStream"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
           IDENT "connectWebSocket"
       COMMA ","
       WHITESPACE "\n    "
       IMPORT_ITEM
         NAME_REF
           IDENT "createResponse"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "EventStreamClient"
       COMMA ","
       WHITESPACE "\n    "
       IMPORT_ITEM
@@ -3137,6 +3157,444 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
+    COMMENT "// A stream says whose session it opened with, and notes its end."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "streamOpened"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "context"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Context"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "stream"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "EventStream"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "state"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            RECORD_TYPE
+              L_CURLY "{"
+              R_CURLY "}"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            RECORD_TYPE
+              L_CURLY "{"
+              R_CURLY "}"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "visitor"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          PREFIX_EXPR
+            TRY_KW "try"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "context"
+                  DOT "."
+                  NAME_REF
+                    IDENT "sessions"
+                DOT "."
+                NAME_REF
+                  IDENT "read"
+              ARG_LIST
+                L_PAREN "("
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "stream"
+                  DOT "."
+                  NAME_REF
+                    IDENT "request"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          PREFIX_EXPR
+            TRY_KW "try"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "stream"
+                DOT "."
+                NAME_REF
+                  IDENT "sendText"
+              ARG_LIST
+                L_PAREN "("
+                BIN_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "visitor"
+                    QUESTION_DOT "?."
+                    NAME_REF
+                      IDENT "name"
+                  WHITESPACE " "
+                  QUESTION2 "??"
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'nobody'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "ok"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "state"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "streamEnded"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "context"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Context"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "stream"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "EventStream"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "state"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            RECORD_TYPE
+              L_CURLY "{"
+              R_CURLY "}"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "void"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            NAME_REF
+              IDENT "note"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "context"
+              COMMA ","
+              WHITESPACE " "
+              TEMPLATE_LITERAL
+                TEMPLATE_START "`"
+                TEMPLATE_FRAGMENT
+                  TEMPLATE_TEXT "end "
+                TEMPLATE_HOLE
+                  HOLE_START "{"
+                  BIN_EXPR
+                    CALL_EXPR
+                      FIELD_EXPR
+                        FIELD_EXPR
+                          FIELD_EXPR
+                            FIELD_EXPR
+                              NAME_REF
+                                IDENT "stream"
+                              DOT "."
+                              NAME_REF
+                                IDENT "request"
+                            DOT "."
+                            NAME_REF
+                              IDENT "url"
+                          DOT "."
+                          NAME_REF
+                            IDENT "query"
+                        DOT "."
+                        NAME_REF
+                          IDENT "get"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'tag'"
+                        R_PAREN ")"
+                    WHITESPACE " "
+                    QUESTION2 "??"
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "''"
+                  HOLE_END "}"
+                TEMPLATE_END "`"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "ok"
+              ARG_LIST
+                L_PAREN "("
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "feed"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        NAME_REF
+          IDENT "EventStreamHandler"
+        DOT "."
+        NAME_REF
+          IDENT "create"
+      ARG_LIST
+        L_PAREN "("
+        NAMED_ARG
+          NAME_REF
+            IDENT "onOpen"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          NAME_REF
+            IDENT "streamOpened"
+        COMMA ","
+        WHITESPACE " "
+        NAMED_ARG
+          NAME_REF
+            IDENT "onClose"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          NAME_REF
+            IDENT "streamEnded"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "follow"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "context"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Context"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "request"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Request"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "response"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Response"
+        COMMA ","
+        WHITESPACE "\n"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "Response"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      CALL_EXPR
+        NAME_REF
+          IDENT "ok"
+        ARG_LIST
+          L_PAREN "("
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "response"
+              DOT "."
+              NAME_REF
+                IDENT "setEventStream"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "request"
+              COMMA ","
+              WHITESPACE " "
+              CALL_EXPR
+                FIELD_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "context"
+                    DOT "."
+                    NAME_REF
+                      IDENT "sessions"
+                  DOT "."
+                  NAME_REF
+                    IDENT "guardStream"
+                ARG_LIST
+                  L_PAREN "("
+                  NAME_REF
+                    IDENT "feed"
+                  R_PAREN ")"
+              COMMA ","
+              WHITESPACE " "
+              NAME_REF
+                IDENT "context"
+              R_PAREN ")"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
     COMMENT "// Signs in as `name`, under a new identifier."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
@@ -3803,15 +4261,34 @@ SOURCE_FILE
                       FIELD_EXPR
                         CALL_EXPR
                           FIELD_EXPR
-                            NAME_REF
-                              IDENT "Routes"
+                            CALL_EXPR
+                              FIELD_EXPR
+                                NAME_REF
+                                  IDENT "Routes"
+                                DOT "."
+                                NAME_REF
+                                  IDENT "create"
+                              ARG_LIST
+                                L_PAREN "("
+                                NAME_REF
+                                  IDENT "Context"
+                                R_PAREN ")"
+                            WHITESPACE "\n    "
                             DOT "."
                             NAME_REF
-                              IDENT "create"
+                              IDENT "add"
                           ARG_LIST
                             L_PAREN "("
+                            LITERAL
+                              STRING "'GET'"
+                            COMMA ","
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'/socket'"
+                            COMMA ","
+                            WHITESPACE " "
                             NAME_REF
-                              IDENT "Context"
+                              IDENT "join"
                             R_PAREN ")"
                         WHITESPACE "\n    "
                         DOT "."
@@ -3820,15 +4297,15 @@ SOURCE_FILE
                       ARG_LIST
                         L_PAREN "("
                         LITERAL
-                          STRING "'GET'"
+                          STRING "'POST'"
                         COMMA ","
                         WHITESPACE " "
                         LITERAL
-                          STRING "'/socket'"
+                          STRING "'/signin'"
                         COMMA ","
                         WHITESPACE " "
                         NAME_REF
-                          IDENT "join"
+                          IDENT "signingIn"
                         R_PAREN ")"
                     WHITESPACE "\n    "
                     DOT "."
@@ -3841,11 +4318,11 @@ SOURCE_FILE
                     COMMA ","
                     WHITESPACE " "
                     LITERAL
-                      STRING "'/signin'"
+                      STRING "'/signout'"
                     COMMA ","
                     WHITESPACE " "
                     NAME_REF
-                      IDENT "signingIn"
+                      IDENT "signingOut"
                     R_PAREN ")"
                 WHITESPACE "\n    "
                 DOT "."
@@ -3858,11 +4335,11 @@ SOURCE_FILE
                 COMMA ","
                 WHITESPACE " "
                 LITERAL
-                  STRING "'/signout'"
+                  STRING "'/rename'"
                 COMMA ","
                 WHITESPACE " "
                 NAME_REF
-                  IDENT "signingOut"
+                  IDENT "renaming"
                 R_PAREN ")"
             WHITESPACE "\n    "
             DOT "."
@@ -3871,15 +4348,15 @@ SOURCE_FILE
           ARG_LIST
             L_PAREN "("
             LITERAL
-              STRING "'POST'"
+              STRING "'GET'"
             COMMA ","
             WHITESPACE " "
             LITERAL
-              STRING "'/rename'"
+              STRING "'/whoami'"
             COMMA ","
             WHITESPACE " "
             NAME_REF
-              IDENT "renaming"
+              IDENT "answering"
             R_PAREN ")"
         WHITESPACE "\n    "
         DOT "."
@@ -3892,11 +4369,11 @@ SOURCE_FILE
         COMMA ","
         WHITESPACE " "
         LITERAL
-          STRING "'/whoami'"
+          STRING "'/feed'"
         COMMA ","
         WHITESPACE " "
         NAME_REF
-          IDENT "answering"
+          IDENT "follow"
         R_PAREN ")"
     SEMICOLON ";"
   WHITESPACE "\n\n"
@@ -9138,6 +9615,699 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
+    COMMENT "// An event stream wrapped by `guardStream`: signing out ends it and not"
+    WHITESPACE "\n"
+    COMMENT "// another visitor's, its `onClose` running; open and silent it keeps"
+    WHITESPACE "\n"
+    COMMENT "// its session from going idle, and ends at the lifetime's end, not"
+    WHITESPACE "\n"
+    COMMENT "// before; a cookie for a session that has ended ends it as it opens."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "streams"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "open"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          LAMBDA_EXPR
+            PARAM_LIST
+              L_PAREN "("
+              PARAM
+                IDENT_PAT
+                  NAME
+                    IDENT "tag"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "string"
+              COMMA ","
+              WHITESPACE " "
+              PARAM
+                IDENT_PAT
+                  NAME
+                    IDENT "cookie"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "string"
+              R_PAREN ")"
+            RET_TYPE
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "EventStreamClient"
+            WHITESPACE " "
+            FAT_ARROW "=>"
+            WHITESPACE "\n        "
+            CALL_EXPR
+              NAME_REF
+                IDENT "connectEventStream"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "app"
+                COMMA ","
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "asking"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'GET'"
+                    COMMA ","
+                    WHITESPACE " "
+                    TEMPLATE_LITERAL
+                      TEMPLATE_START "`"
+                      TEMPLATE_FRAGMENT
+                        TEMPLATE_TEXT "/feed?tag="
+                      TEMPLATE_HOLE
+                        HOLE_START "{"
+                        NAME_REF
+                          IDENT "tag"
+                        HOLE_END "}"
+                      TEMPLATE_END "`"
+                    COMMA ","
+                    WHITESPACE " "
+                    NAME_REF
+                      IDENT "cookie"
+                    R_PAREN ")"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "streamState"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          LAMBDA_EXPR
+            PARAM_LIST
+              L_PAREN "("
+              PARAM
+                IDENT_PAT
+                  NAME
+                    IDENT "client"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "EventStreamClient"
+              R_PAREN ")"
+            RET_TYPE
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+            WHITESPACE " "
+            FAT_ARROW "=>"
+            WHITESPACE "\n        "
+            TERNARY_EXPR
+              PAREN_EXPR
+                L_PAREN "("
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "client"
+                  DOT "."
+                  NAME_REF
+                    IDENT "closed"
+                R_PAREN ")"
+              WHITESPACE " "
+              QUESTION "?"
+              WHITESPACE " "
+              LITERAL
+                STRING "'ended'"
+              WHITESPACE " "
+              COLON ":"
+              WHITESPACE " "
+              LITERAL
+                STRING "'open'"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "nia"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "signedIn"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'Nia'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "oto"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "signedIn"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'Oto'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "n"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "open"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'nia'"
+              COMMA ","
+              WHITESPACE " "
+              NAME_REF
+                IDENT "nia"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "o"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "open"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'oto'"
+              COMMA ","
+              WHITESPACE " "
+              NAME_REF
+                IDENT "oto"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "first"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "["
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              CALL_EXPR
+                FIELD_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "n"
+                      DOT "."
+                      NAME_REF
+                        IDENT "received"
+                    ARG_LIST
+                      L_PAREN "("
+                      R_PAREN ")"
+                  DOT "."
+                  NAME_REF
+                    IDENT "join"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "' | '"
+                  R_PAREN ")"
+              HOLE_END "}"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "] ["
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              CALL_EXPR
+                FIELD_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "o"
+                      DOT "."
+                      NAME_REF
+                        IDENT "received"
+                    ARG_LIST
+                      L_PAREN "("
+                      R_PAREN ")"
+                  DOT "."
+                  NAME_REF
+                    IDENT "join"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "' | '"
+                  R_PAREN ")"
+              HOLE_END "}"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "]"
+            TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            NAME_REF
+              IDENT "ask"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'POST'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'/signout'"
+              COMMA ","
+              WHITESPACE " "
+              NAME_REF
+                IDENT "nia"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "out"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "nia "
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              CALL_EXPR
+                NAME_REF
+                  IDENT "streamState"
+                ARG_LIST
+                  L_PAREN "("
+                  NAME_REF
+                    IDENT "n"
+                  R_PAREN ")"
+              HOLE_END "}"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT ", oto "
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              CALL_EXPR
+                NAME_REF
+                  IDENT "streamState"
+                ARG_LIST
+                  L_PAREN "("
+                  NAME_REF
+                    IDENT "o"
+                  R_PAREN ")"
+              HOLE_END "}"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT " | "
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              CALL_EXPR
+                NAME_REF
+                  IDENT "written"
+                ARG_LIST
+                  L_PAREN "("
+                  R_PAREN ")"
+              HOLE_END "}"
+            TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "o"
+              DOT "."
+              NAME_REF
+                IDENT "close"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            NAME_REF
+              IDENT "written"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "pia"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "signedIn"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'Pia'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "p"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "open"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'pia'"
+              COMMA ","
+              WHITESPACE " "
+              NAME_REF
+                IDENT "pia"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            NAME_REF
+              IDENT "pass"
+            ARG_LIST
+              L_PAREN "("
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "Duration"
+                  DOT "."
+                  NAME_REF
+                    IDENT "fromMinutes"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    INT_NUMBER "30"
+                  R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "at30"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              CALL_EXPR
+                NAME_REF
+                  IDENT "whoIs"
+                ARG_LIST
+                  L_PAREN "("
+                  NAME_REF
+                    IDENT "pia"
+                  R_PAREN ")"
+              HOLE_END "}"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT " "
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              CALL_EXPR
+                NAME_REF
+                  IDENT "streamState"
+                ARG_LIST
+                  L_PAREN "("
+                  NAME_REF
+                    IDENT "p"
+                  R_PAREN ")"
+              HOLE_END "}"
+            TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            NAME_REF
+              IDENT "pass"
+            ARG_LIST
+              L_PAREN "("
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "Duration"
+                  DOT "."
+                  NAME_REF
+                    IDENT "fromMinutes"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    INT_NUMBER "29"
+                  R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "at59"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "streamState"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "p"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            NAME_REF
+              IDENT "pass"
+            ARG_LIST
+              L_PAREN "("
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "Duration"
+                  DOT "."
+                  NAME_REF
+                    IDENT "fromMinutes"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    INT_NUMBER "1"
+                  R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "at60"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "streamState"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "p"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "stale"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "open"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'stale'"
+              COMMA ","
+              WHITESPACE " "
+              NAME_REF
+                IDENT "nia"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "staleEnded"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "streamState"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "stale"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            NAME_REF
+              IDENT "written"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            TEMPLATE_LITERAL
+              TEMPLATE_START "`"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                NAME_REF
+                  IDENT "first"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT " | "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                NAME_REF
+                  IDENT "out"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT " | "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                NAME_REF
+                  IDENT "at30"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT " at 30m, "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                NAME_REF
+                  IDENT "at59"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT " at 59m, "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                NAME_REF
+                  IDENT "at60"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT " at 60m | stale "
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                NAME_REF
+                  IDENT "staleEnded"
+                HOLE_END "}"
+              TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
     EXPORT_KW "export"
     WHITESPACE " "
     CONSTANT_KW "constant"
@@ -9271,6 +10441,17 @@ SOURCE_FILE
           RECORD_TYPE_FIELD
             NAME
               IDENT "signOut"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "streams"
             TYPE_ANNOTATION
               COLON ":"
               WHITESPACE " "
@@ -9535,6 +10716,23 @@ SOURCE_FILE
               R_PAREN ")"
           SEMICOLON ";"
         WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "streamsSeen"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "streams"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
         EXPR_STMT
           RETURN_EXPR
             RETURN_KW "return"
@@ -9639,6 +10837,15 @@ SOURCE_FILE
                 WHITESPACE " "
                 NAME_REF
                   IDENT "signOutSeen"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "streams"
+                COLON ":"
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "streamsSeen"
               COMMA ","
               WHITESPACE "\n        "
               OBJECT_FIELD

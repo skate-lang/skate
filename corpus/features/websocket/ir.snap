@@ -2,16 +2,16 @@
 source: crates/skate-conformance/tests/features.rs
 description: "WebSockets: a `GET` handler accepts one with `response.upgrade`, checking the handshake's `Origin` against the site and `[http] trustedOrigins` and choosing a subprotocol; the handler's `onOpen`, `onTextMessage`, `onBinaryMessage` and `onClose` run one at a time as runs of their own, each given the state the last returned; `sendText`, `sendJson` and `sendBytes` arrive in order, bytes exactly as sent (`00 ff 80`, which isn't UTF-8, and none at all), `close` sends its code and reason, a failure or a state over `websockets.state` closes 1011 and is logged, a message of a kind with no function for it closes 1003 while the other kind had worked, a message of exactly `websockets.message` passes and one byte more closes 1009, a send after `close` is a `WebSocketClosed`, and `socket.request` and `socket.id` are each connection's own, all driven by `connectWebSocket` with no server"
 ---
-global g13 empty: string[] = index.empty
-global g14 notText: bytes = index.notText
-global g15 counter: WebSocketHandler<Context, Count> = index.counter
-global g16 pages: Routes<Context> = index.pages
-global g17 notes: Shared<string[]> = index.notes
-global g18 app: Application<Context> = index.app
+global g15 empty: string[] = index.empty
+global g16 notText: bytes = index.notText
+global g17 counter: WebSocketHandler<Context, Count> = index.counter
+global g18 pages: Routes<Context> = index.pages
+global g19 notes: Shared<string[]> = index.notes
+global g20 app: Application<Context> = index.app
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, UpgradeRequired => @skate.http.UpgradeRequired.message, SessionBusy => @skate.session.SessionBusy.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, UpgradeRequired => @skate.http.UpgradeRequired.status, SessionBusy => @skate.session.SessionBusy.status
-dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, WebSocketClosed => @skate.http.WebSocketClosed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, EventStreamClosed => @skate.http.EventStreamClosed.message, InvalidImage => @skate.image.InvalidImage.message, LockBusy => @skate.lock.LockBusy.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, WebSocketClosed => @skate.http.WebSocketClosed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, EventStreamClosed => @skate.http.EventStreamClosed.message, InvalidImage => @skate.image.InvalidImage.message, LockBusy => @skate.lock.LockBusy.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
 dispatch r3 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
 dispatch r4 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
 dispatch r5 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
@@ -109,7 +109,7 @@ fn index.closing(context%0: Context, socket%1: WebSocket, state%2: {}, text%3: s
         if(test(matched%5 is WebSocketClosed), add("refused: ", call @skate.http.WebSocketClosed.message(downcast(sent%4 to WebSocketClosed))), if(test(matched%5 is void), "sent", unreachable))
     }
     call index.note(context%0, said%6)
-    let sentBytes%7: Result<void, WebSocketClosed> = call @skate.http.WebSocket.sendBytes(socket%1, g14)
+    let sentBytes%7: Result<void, WebSocketClosed> = call @skate.http.WebSocket.sendBytes(socket%1, g16)
     let saidBytes%9: string = {
         let matched%8: Result<void, WebSocketClosed> = sentBytes%7
         if(test(matched%8 is WebSocketClosed), "bytes refused", if(test(matched%8 is void), "bytes sent", unreachable))
@@ -253,13 +253,13 @@ fn index.upgraded(handler%0: WebSocketHandler<Context, $State>, state%1: $State)
 
 fn index.respond(context%0: Context, request%1: Request, response%2: Response): Response {
     return {
-        let result%3: Result<Response, Error> = call @skate.http.Routes.dispatch(g16, context%0, request%1, response%2)
+        let result%3: Result<Response, Error> = call @skate.http.Routes.dispatch(g18, context%0, request%1, response%2)
         if(is_failure(result%3), call_value closure index.respond#1 [response%2](unwrap_failure(result%3)), unwrap_ok(result%3))
     }
 }
 
 fn index.connect(path%0: string, headers%1: Headers): WebSocketClient {
-    return call @skate.test.connectWebSocket(g18, {
+    return call @skate.test.connectWebSocket(g20, {
         let arg0%2: Method = coerce("GET" to Method)
         let arg1%3: string = path%0
         let arg3%4: Headers = headers%1
@@ -271,8 +271,8 @@ fn index.connect(path%0: string, headers%1: Headers): WebSocketClient {
 }
 
 fn index.written(): string {
-    let lines%0: string = call @skate.array.string[].join(call @skate.process.Shared.get(g17), " | ")
-    call @skate.process.Shared.set(g17, g13)
+    let lines%0: string = call @skate.array.string[].join(call @skate.process.Shared.get(g19), " | ")
+    call @skate.process.Shared.set(g19, g15)
     return lines%0
 }
 
@@ -481,7 +481,7 @@ fn index.wrapped(): string {
         call index.connect(arg0%0, arg1%1)
     }
     call @skate.test.WebSocketClient.sendText(client%2, "a")
-    call @skate.test.WebSocketClient.sendBytes(client%2, g14)
+    call @skate.test.WebSocketClient.sendBytes(client%2, g16)
     call index.written()
     return add(add(call index.all(client%2), " | "), call index.allBytes(client%2))
 }
@@ -492,7 +492,7 @@ fn index.echoed(): string {
         let arg1%1: Headers = call index.connect#default.headers(arg0%0)
         call index.connect(arg0%0, arg1%1)
     }
-    call @skate.test.WebSocketClient.sendBytes(client%2, g14)
+    call @skate.test.WebSocketClient.sendBytes(client%2, g16)
     call @skate.test.WebSocketClient.sendBytes(client%2, bytes_from_text(""))
     let echoes%3: string = call index.allBytes(client%2)
     call @skate.test.WebSocketClient.sendText(client%2, "hi")
@@ -526,7 +526,7 @@ fn index.unhandled(): string {
     }
     call @skate.test.WebSocketClient.sendText(client%2, "a")
     let closedBefore%3: integer = call index.code(client%2)
-    call @skate.test.WebSocketClient.sendBytes(client%2, g14)
+    call @skate.test.WebSocketClient.sendBytes(client%2, g16)
     let entry%4: LogEntry = or_else(call @skate.array.$Item[].find(call @skate.test.logged(), coerce(closure index.unhandled#1 [] to (item: LogEntry) => boolean)), panic("logged"))
     let named%5: string = if(call @skate.string.string.contains(entry%4.message#1, "has no `onBinaryMessage`"), "naming onBinaryMessage", entry%4.message#1)
     call index.written()
@@ -664,7 +664,7 @@ fn index.pages(): Routes<Context> {
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
         call @skate.http.Routes.create(arg0%0, arg1%1)
-    }, coerce("GET" to Method), "/count", call index.upgraded(g15, Count { 0: integer }), type {}), coerce("GET" to Method), "/pair", call index.upgraded({
+    }, coerce("GET" to Method), "/count", call index.upgraded(g17, Count { 0: integer }), type {}), coerce("GET" to Method), "/pair", call index.upgraded({
         let arg1%2: ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null = coerce(index.pair to ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null)
         let arg0%3: ((context: Context, socket: WebSocket, state: {}) => Result<{}, Error>) | null = call @skate.http.WebSocketHandler.create#default.onOpen()
         let arg2%4: ((context: Context, socket: WebSocket, state: {}, data: bytes) => Result<{}, Error>) | null = call @skate.http.WebSocketHandler.create#default.onBinaryMessage(arg0%3, arg1%2)
@@ -731,12 +731,12 @@ fn index.respond#1(error%0: Error): Response captures [response%1: Response] {
 }
 
 fn index.notes(): Shared<string[]> {
-    return call @skate.process.Shared.create(g13, type string[])
+    return call @skate.process.Shared.create(g15, type string[])
 }
 
 fn index.app(): Application<Context> {
     return {
-        let arg0%0: Context = Context { g17 }
+        let arg0%0: Context = Context { g19 }
         let arg1%1: (context: Context, request: Request, response: Response) => Response = index.respond
         let arg2%2: (context: Context) => Result<void, Error> = call @skate.http.Application.create#default.onStart(arg0%0, arg1%1)
         call @skate.http.Application.create(arg0%0, arg1%1, arg2%2)

@@ -2,16 +2,16 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`Image.parse` reads a picture upright with its metadata gone, `resize` fits it to a box with `'cover'` or `'inside'` without enlarging unless asked, `toJpeg` and `toPng` write it, and bad input is an `InvalidImage`"
 ---
-global g13 rotated: bytes = index.rotated
-global g14 alpha: bytes = index.alpha
-global g15 wideFile: bytes = index.wideFile
-global g16 bomb: bytes = index.bomb
-global g17 truncated: bytes = index.truncated
-global g18 heic: bytes = index.heic
+global g15 rotated: bytes = index.rotated
+global g16 alpha: bytes = index.alpha
+global g17 wideFile: bytes = index.wideFile
+global g18 bomb: bytes = index.bomb
+global g19 truncated: bytes = index.truncated
+global g20 heic: bytes = index.heic
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, UpgradeRequired => @skate.http.UpgradeRequired.message, SessionBusy => @skate.session.SessionBusy.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, UpgradeRequired => @skate.http.UpgradeRequired.status, SessionBusy => @skate.session.SessionBusy.status
-dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, WebSocketClosed => @skate.http.WebSocketClosed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, EventStreamClosed => @skate.http.EventStreamClosed.message, InvalidImage => @skate.image.InvalidImage.message, LockBusy => @skate.lock.LockBusy.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, WebSocketClosed => @skate.http.WebSocketClosed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, EventStreamClosed => @skate.http.EventStreamClosed.message, InvalidImage => @skate.image.InvalidImage.message, LockBusy => @skate.lock.LockBusy.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
 dispatch r3 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
 dispatch r4 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
 dispatch r5 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
@@ -51,9 +51,9 @@ fn index.problem(data%0: bytes, maxPixels%1: integer): string {
 }
 
 fn index.main(): { bomb: string, cover: string, coverSmall: string, damaged: string, enlarged: string, flattened: string, heic: string, inside: string, jpeg: string, limit: string, noExif: boolean, notEnlarged: string, png: string, reparsed: string, transparent: boolean, upright: string } {
-    let upright%0: Image = call index.read(g13)
-    let wide%1: Image = call index.read(g15)
-    let seeThrough%2: Image = call index.read(g14)
+    let upright%0: Image = call index.read(g15)
+    let wide%1: Image = call index.read(g17)
+    let seeThrough%2: Image = call index.read(g16)
     let rewritten%5: bytes = {
         let arg0%3: Image = upright%0
         let arg1%4: integer = call @skate.image.toJpeg#default.quality(arg0%3)
@@ -61,7 +61,7 @@ fn index.main(): { bomb: string, cover: string, coverSmall: string, damaged: str
     }
     let heicReason%10: string = {
         let matched%8: Result<Image, InvalidImage> = {
-            let arg0%6: bytes = g18
+            let arg0%6: bytes = g20
             let arg1%7: integer = call @skate.image.Image.parse#default.maxPixels(arg0%6)
             call @skate.image.Image.parse(arg0%6, arg1%7)
         }
@@ -71,7 +71,7 @@ fn index.main(): { bomb: string, cover: string, coverSmall: string, damaged: str
         }, if(test(matched%8 is not null), "read", unreachable))
     }
     let fits%12: Image = {
-        let result%11: Result<Image, InvalidImage> = call @skate.image.Image.parse(g15, 800: integer)
+        let result%11: Result<Image, InvalidImage> = call @skate.image.Image.parse(g17, 800: integer)
         if(is_failure(result%11), panic("fits", cause: result%11), unwrap_ok(result%11))
     }
     return {
@@ -138,13 +138,13 @@ fn index.main(): { bomb: string, cover: string, coverSmall: string, damaged: str
         }, 0: integer, 3: integer))
         let written%58: string = call @skate.bytes.bytes.toHex(call @skate.bytes.bytes.slice(call @skate.image.Image.toPng(wide%1), 0: integer, 4: integer))
         let written%59: string = {
-            let arg0%43: bytes = g16
+            let arg0%43: bytes = g18
             let arg1%44: integer = call index.problem#default.maxPixels(arg0%43)
             call index.problem(arg0%43, arg1%44)
         }
-        let written%60: string = add(add(call index.problem(g15, 799: integer), " "), call index.size(fits%12))
+        let written%60: string = add(add(call index.problem(g17, 799: integer), " "), call index.size(fits%12))
         let written%61: string = {
-            let arg0%45: bytes = g17
+            let arg0%45: bytes = g19
             let arg1%46: integer = call index.problem#default.maxPixels(arg0%45)
             call index.problem(arg0%45, arg1%46)
         }

@@ -1,0 +1,13 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`guardStream` wraps an event stream's handler; a WebSocket's is wrapped by `guard`, since the two handlers are two types and Skate has no overloading"
+---
+error[E0304]: expected `EventStreamHandler<{}, {}>`, found `WebSocketHandler<{}, {}>`
+   ╭▸ src/index.sk8:15:45
+   │
+15 │ export constant chat = sessions.guardStream(WebSocketHandler.create(onTextMessage = say));
+   │                                             ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ this is `WebSocketHandler<{}, {}>`
+   │
+   ├ note: Its field `onOpen` is `((context: {}, socket: WebSocket, state: {}) => Result<{}, Error>) | null`, where `((context: {}, stream: EventStream, state: {}) => Result<{}, Error>) | null` is expected.
+   ├ note: `WebSocketHandler<{}, {}>` and `EventStreamHandler<{}, {}>` are separate types, even if their fields match: a named type says what a value is, not only what it holds.
+   ╰ help: make one with `EventStreamHandler.create(…)`

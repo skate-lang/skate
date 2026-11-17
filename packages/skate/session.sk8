@@ -27,9 +27,10 @@
 //   `socket.request`.
 // - `sessions.guard(handler)` wraps a `WebSocketHandler` so each
 //   connection lasts only as long as the session its handshake carried,
-//   and keeps that session from going idle while it's open. It's built
-//   on `ConnectionGroups`, `Timers` and a `Channel`, as a scheme of your
-//   own could be.
+//   and keeps that session from going idle while it's open;
+//   `sessions.guardStream(handler)` does the same for an event stream's
+//   `EventStreamHandler`. They're built on `ConnectionGroups`, `Timers`
+//   and a `Channel`, as a scheme of your own could be.
 
 import @skate.channel [Channel, ChannelMessage, PublishError];
 import @skate.crypto [hash];
@@ -38,6 +39,8 @@ import @skate.http [
     Closed,
     CloseCode,
     ConnectionGroups,
+    EventStream,
+    EventStreamHandler,
     HttpError,
     Request,
     Response,
@@ -648,15 +651,13 @@ export constant guard = (
 ): WebSocketHandler<$Context, $State> => {
     constant opened = handler.onOpen;
     constant closing = handler.onClose;
-    // Whether stored data is still a `$Data`: what a check needs to know
-    // of the type, kept with the connection.
-    constant fits = (data: Json): boolean => (data.as($Data) is null) == false;
+    constant fits = self.fitting($Data);
     constant open = (
         context: $Context,
         socket: WebSocket,
         state: $State,
     ): Result<$State, Error> => {
-        try self.watch(socket, fits);
+        try self.watch(socket, socket.request, socket.id, fits);
         if (opened is null) {
             return ok(state);
         }
@@ -677,12 +678,60 @@ export constant guard = (
     return WebSocketHandler.create(
         onOpen = open,
         onTextMessage = handler.onTextMessage,
+        onBinaryMessage = handler.onBinaryMessage,
         onClose = close,
     );
 };
 
-// What a guarded connection's check is given: the connection's
-// `socket.id`, since the connection itself belongs to its own runs.
+// `handler`, for event streams that last only as long as the session
+// their request carried, as `guard` does for a WebSocket, given where
+// the stream is answered: `response.setEventStream(request,
+// context.sessions.guardStream(feed), context)`. Ending the session ends
+// the stream (a stream has no close code; the page's `EventSource`
+// reconnects, and its request is refused or unwatched like any other),
+// and an open stream keeps its session from going idle, but not past
+// its `lifetime`.
+export constant guardStream = (
+    self: SessionStore<$Data extends Data>,
+    handler: EventStreamHandler<$Context, $State>,
+): EventStreamHandler<$Context, $State> => {
+    constant opened = handler.onOpen;
+    constant closing = handler.onClose;
+    constant fits = self.fitting($Data);
+    constant open = (
+        context: $Context,
+        stream: EventStream,
+        state: $State,
+    ): Result<$State, Error> => {
+        try self.watch(stream, stream.request, stream.id, fits);
+        if (opened is null) {
+            return ok(state);
+        }
+        return opened(context, stream, state);
+    };
+    constant close = (
+        context: $Context,
+        stream: EventStream,
+        state: $State,
+    ): Result<void, Error> => {
+        self.timers.cancel(stream.id);
+        if (closing is null) {
+            return ok();
+        }
+        return closing(context, stream, state);
+    };
+    return EventStreamHandler.create(onOpen = open, onClose = close);
+};
+
+// Whether stored data is still a `$Data`: what a check needs to know of
+// the type, kept with the connection.
+constant fitting = (
+    self: SessionStore<$Data>,
+    $Data: type extends Data,
+): (data: Json) => boolean => (data: Json): boolean => (data.as($Data) is null) == false;
+
+// What a guarded connection's check is given: the connection's id,
+// since the connection itself belongs to its own runs.
 type Watched<$Data> = {
     sessions: SessionStore<$Data>,
     connection: string,
@@ -690,29 +739,32 @@ type Watched<$Data> = {
     fits: (data: Json) => boolean,
 };
 
-// Puts a connection that opened with a session cookie under watch: in
-// its session's group, which ending the session closes, with this
-// process listening for sessions other processes end, and checked now
-// and from then on.
+// Puts a connection (a WebSocket or an event stream, opened by
+// `request`, `id` its `id`) under watch if the request carried a
+// session cookie: in its session's group, which ending the session
+// closes, with this process listening for sessions other processes
+// end, and checked now and from then on.
 constant watch = (
     self: SessionStore<$Data>,
-    socket: WebSocket,
+    connection: WebSocket | EventStream,
+    request: Request,
+    id: string,
     fits: (data: Json) => boolean,
 ): Result<void, Error> => {
-    constant id = socket.request.cookies[self.cookieName()] ?? return ok();
-    constant key = keyOf(id);
-    self.connections.add(socket, `session:{key}`);
-    self.connections.add(socket, `connection:{socket.id}`);
+    constant cookie = request.cookies[self.cookieName()] ?? return ok();
+    constant key = keyOf(cookie);
+    constant own = `connection:{id}`;
+    self.connections.add(connection, `session:{key}`);
+    self.connections.add(connection, own);
     self.listen();
     // A backend that can't be reached fails the opening, and the client
     // tries again.
     constant next = try self.nextCheck(key, fits, Timestamp.now());
     if (next == null) {
-        socket.close(CloseCode.unauthorized, 'session ended');
+        self.connections.close(own, CloseCode.unauthorized, 'session ended');
         return ok();
     }
-    constant watched = Watched({ sessions: self, connection: socket.id, key, fits });
-    self.timers.set(socket.id, next, watched, check);
+    self.timers.set(id, next, Watched({ sessions: self, connection: id, key, fits }), check);
     return ok();
 };
 

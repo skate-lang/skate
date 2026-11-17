@@ -1,0 +1,15 @@
+// feature: `guardStream` wraps an event stream's handler; a WebSocket's is wrapped by `guard`, since the two handlers are two types and Skate has no overloading
+// describes: "Cookies, locks and sessions"
+// expect: error E0304
+
+import @skate.http [WebSocket, WebSocketHandler];
+import @skate.session [SessionStore];
+
+type Visitor = { name: string };
+
+constant sessions = SessionStore.create(Visitor) ?? panic('created');
+
+constant say = (context: {}, socket: WebSocket, state: {}, text: string): Result<{}, Error> =>
+    ok(state);
+
+export constant chat = sessions.guardStream(WebSocketHandler.create(onTextMessage = say));

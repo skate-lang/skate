@@ -2,17 +2,17 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`ConnectionGroups` put connections in named groups and send to each group with no run per member: a send reaches exactly the group's members, the sender included, once however often it was added, in order; `remove` and closing take a connection out, and `count` counts open connections, not calls; two `ConnectionGroups` keep the same name apart; a name is any text, spaces and newlines included, up to 255 bytes; `sendJson` writes JSON; a member past `websockets.buffer` is closed 1013 while the other gets the message; a request handler with no connection sends too; `close` closes one group's members with its code and reason, running their `onClose`, and `closeAll` the rest; sending to an empty group does nothing"
 ---
-global g13 empty: string[] = index.empty
-global g14 member: WebSocketHandler<Context, {}> = index.member
-global g15 pages: Routes<Context> = index.pages
-global g16 groups: ConnectionGroups = index.groups
-global g17 others: ConnectionGroups = index.others
-global g18 notes: Shared<string[]> = index.notes
-global g19 app: Application<Context> = index.app
+global g15 empty: string[] = index.empty
+global g16 member: WebSocketHandler<Context, {}> = index.member
+global g17 pages: Routes<Context> = index.pages
+global g18 groups: ConnectionGroups = index.groups
+global g19 others: ConnectionGroups = index.others
+global g20 notes: Shared<string[]> = index.notes
+global g21 app: Application<Context> = index.app
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, UpgradeRequired => @skate.http.UpgradeRequired.message, SessionBusy => @skate.session.SessionBusy.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, UpgradeRequired => @skate.http.UpgradeRequired.status, SessionBusy => @skate.session.SessionBusy.status
-dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, WebSocketClosed => @skate.http.WebSocketClosed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, EventStreamClosed => @skate.http.EventStreamClosed.message, InvalidImage => @skate.image.InvalidImage.message, LockBusy => @skate.lock.LockBusy.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, WebSocketClosed => @skate.http.WebSocketClosed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, EventStreamClosed => @skate.http.EventStreamClosed.message, InvalidImage => @skate.image.InvalidImage.message, LockBusy => @skate.lock.LockBusy.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
 dispatch r3 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
 dispatch r4 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
 dispatch r5 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
@@ -70,7 +70,7 @@ fn index.open(context%0: Context, request%1: Request, response%2: Response): Res
     return coerce({
         let arg0%3: Response = response%2
         let arg1%4: Request = request%1
-        let arg2%5: WebSocketHandler<Context, {}> = g14
+        let arg2%5: WebSocketHandler<Context, {}> = g16
         let arg3%6: Context = context%0
         let arg4%7: {} = call @skate.http.upgrade#default.state(arg0%3, arg1%4, arg2%5, arg3%6)
         let arg5%8: string[] = call @skate.http.upgrade#default.protocols(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7)
@@ -86,13 +86,13 @@ fn index.announce(context%0: Context, request%1: Request, response%2: Response):
 
 fn index.respond(context%0: Context, request%1: Request, response%2: Response): Response {
     return {
-        let result%3: Result<Response, Error> = call @skate.http.Routes.dispatch(g15, context%0, request%1, response%2)
+        let result%3: Result<Response, Error> = call @skate.http.Routes.dispatch(g17, context%0, request%1, response%2)
         if(is_failure(result%3), call_value closure index.respond#1 [response%2](unwrap_failure(result%3)), unwrap_ok(result%3))
     }
 }
 
 fn index.connect(name%0: string): WebSocketClient {
-    return call @skate.test.connectWebSocket(g19, {
+    return call @skate.test.connectWebSocket(g21, {
         let arg0%1: Method = coerce("GET" to Method)
         let arg1%2: string = add("/socket?name=", name%0)
         let arg2%3: Query = call @skate.http.Request.create#default.query(arg0%1, arg1%2)
@@ -104,8 +104,8 @@ fn index.connect(name%0: string): WebSocketClient {
 }
 
 fn index.written(): string {
-    let lines%0: string = call @skate.array.string[].join(call @skate.process.Shared.get(g18), " | ")
-    call @skate.process.Shared.set(g18, g13)
+    let lines%0: string = call @skate.array.string[].join(call @skate.process.Shared.get(g20), " | ")
+    call @skate.process.Shared.set(g20, g15)
     return lines%0
 }
 
@@ -128,8 +128,8 @@ fn index.members(): string {
     call @skate.test.WebSocketClient.sendText(bob%1, "join|a")
     call @skate.test.WebSocketClient.sendText(bob%1, "join|b")
     call @skate.test.WebSocketClient.sendText(cat%2, "join|b")
-    call @skate.http.ConnectionGroups.sendText(g16, "a", "to a")
-    call @skate.http.ConnectionGroups.sendText(g16, "b", "to b")
+    call @skate.http.ConnectionGroups.sendText(g18, "a", "to a")
+    call @skate.http.ConnectionGroups.sendText(g18, "b", "to b")
     return add(add(add(add(call index.seen(ann%0), " "), call index.seen(bob%1)), " "), call index.seen(cat%2))
 }
 
@@ -146,10 +146,10 @@ fn index.removed(): string {
     let fay%0: WebSocketClient = call index.connect("fay")
     call @skate.test.WebSocketClient.sendText(fay%0, "join|r")
     call @skate.test.WebSocketClient.sendText(fay%0, "join|r")
-    let once%1: integer = call @skate.http.ConnectionGroups.count(g16, "r")
-    call @skate.http.ConnectionGroups.sendText(g16, "r", "one")
+    let once%1: integer = call @skate.http.ConnectionGroups.count(g18, "r")
+    call @skate.http.ConnectionGroups.sendText(g18, "r", "one")
     call @skate.test.WebSocketClient.sendText(fay%0, "leave|r")
-    call @skate.http.ConnectionGroups.sendText(g16, "r", "two")
+    call @skate.http.ConnectionGroups.sendText(g18, "r", "two")
     return add(add(to_text(once%1), " "), call index.seen(fay%0))
 }
 
@@ -164,8 +164,8 @@ fn index.gone(): string {
         let arg2%4: string = call @skate.test.close#default.reason(arg0%2, arg1%3)
         call @skate.test.WebSocketClient.close(arg0%2, arg1%3, arg2%4)
     }
-    call @skate.http.ConnectionGroups.sendText(g16, "c", "after")
-    return add(add(add(add(call index.seen(hal%1), " "), to_text(call @skate.http.ConnectionGroups.count(g16, "c"))), " | "), call index.written())
+    call @skate.http.ConnectionGroups.sendText(g18, "c", "after")
+    return add(add(add(add(call index.seen(hal%1), " "), to_text(call @skate.http.ConnectionGroups.count(g18, "c"))), " | "), call index.written())
 }
 
 fn index.separate(): string {
@@ -173,8 +173,8 @@ fn index.separate(): string {
     let jan%1: WebSocketClient = call index.connect("jan")
     call @skate.test.WebSocketClient.sendText(ida%0, "join|x")
     call @skate.test.WebSocketClient.sendText(jan%1, "elsewhere|x")
-    call @skate.http.ConnectionGroups.sendText(g16, "x", "mine")
-    call @skate.http.ConnectionGroups.sendText(g17, "x", "theirs")
+    call @skate.http.ConnectionGroups.sendText(g18, "x", "mine")
+    call @skate.http.ConnectionGroups.sendText(g19, "x", "theirs")
     return add(add(call index.seen(ida%0), " "), call index.seen(jan%1))
 }
 
@@ -183,27 +183,27 @@ fn index.order(): string {
     let lee%1: WebSocketClient = call index.connect("lee")
     call @skate.test.WebSocketClient.sendText(kim%0, "join|o")
     call @skate.test.WebSocketClient.sendText(lee%1, "join|o")
-    call @skate.http.ConnectionGroups.sendText(g16, "o", "first")
-    call @skate.http.ConnectionGroups.sendText(g16, "o", "second")
+    call @skate.http.ConnectionGroups.sendText(g18, "o", "first")
+    call @skate.http.ConnectionGroups.sendText(g18, "o", "second")
     return add(add(call index.seen(kim%0), " "), call index.seen(lee%1))
 }
 
 fn index.counts(): string {
-    let unused%0: integer = call @skate.http.ConnectionGroups.count(g16, "unused")
+    let unused%0: integer = call @skate.http.ConnectionGroups.count(g18, "unused")
     let mia%1: WebSocketClient = call index.connect("mia")
     let ned%2: WebSocketClient = call index.connect("ned")
     call @skate.test.WebSocketClient.sendText(mia%1, "join|n")
     call @skate.test.WebSocketClient.sendText(mia%1, "join|n")
-    let once%3: integer = call @skate.http.ConnectionGroups.count(g16, "n")
+    let once%3: integer = call @skate.http.ConnectionGroups.count(g18, "n")
     call @skate.test.WebSocketClient.sendText(ned%2, "join|n")
-    let both%4: integer = call @skate.http.ConnectionGroups.count(g16, "n")
+    let both%4: integer = call @skate.http.ConnectionGroups.count(g18, "n")
     {
         let arg0%5: WebSocketClient = mia%1
         let arg1%6: integer = call @skate.test.close#default.code(arg0%5)
         let arg2%7: string = call @skate.test.close#default.reason(arg0%5, arg1%6)
         call @skate.test.WebSocketClient.close(arg0%5, arg1%6, arg2%7)
     }
-    return add(add(add(add(add(add(add(add(to_text(unused%0), " "), to_text(once%3)), " "), to_text(both%4)), " "), to_text(call @skate.http.ConnectionGroups.count(g16, "n"))), " | "), call index.written())
+    return add(add(add(add(add(add(add(add(to_text(unused%0), " "), to_text(once%3)), " "), to_text(both%4)), " "), to_text(call @skate.http.ConnectionGroups.count(g18, "n"))), " | "), call index.written())
 }
 
 fn index.names(): string {
@@ -212,10 +212,10 @@ fn index.names(): string {
     call @skate.test.WebSocketClient.sendText(oli%0, "join|a b\nc")
     call @skate.test.WebSocketClient.sendText(oli%0, add("join|", long%1))
     call @skate.test.WebSocketClient.sendText(oli%0, "join|json")
-    call @skate.http.ConnectionGroups.sendText(g16, "a b", "partial")
-    call @skate.http.ConnectionGroups.sendText(g16, "a b\nc", "spaced")
-    call @skate.http.ConnectionGroups.sendText(g16, long%1, "255")
-    call @skate.http.ConnectionGroups.sendJson(g16, "json", record { 3: integer }, type { done: integer })
+    call @skate.http.ConnectionGroups.sendText(g18, "a b", "partial")
+    call @skate.http.ConnectionGroups.sendText(g18, "a b\nc", "spaced")
+    call @skate.http.ConnectionGroups.sendText(g18, long%1, "255")
+    call @skate.http.ConnectionGroups.sendJson(g18, "json", record { 3: integer }, type { done: integer })
     return call index.seen(oli%0)
 }
 
@@ -224,18 +224,18 @@ fn index.slow(): string {
     let quinn%1: WebSocketClient = call index.connect("quinn")
     call @skate.test.WebSocketClient.sendText(pat%0, "join|s")
     call @skate.test.WebSocketClient.sendText(quinn%1, "join|s")
-    call @skate.http.ConnectionGroups.sendText(g16, "s", call @skate.string.string.padEnd("", 30: integer, "a"))
+    call @skate.http.ConnectionGroups.sendText(g18, "s", call @skate.string.string.padEnd("", 30: integer, "a"))
     call @skate.test.WebSocketClient.received(quinn%1)
-    call @skate.http.ConnectionGroups.sendText(g16, "s", call @skate.string.string.padEnd("", 30: integer, "b"))
+    call @skate.http.ConnectionGroups.sendText(g18, "s", call @skate.string.string.padEnd("", 30: integer, "b"))
     let closedCode%2: integer = call index.code(pat%0)
     let warned%3: LogEntry = or_else(call @skate.array.$Item[].find(call @skate.test.logged(), coerce(closure index.slow#1 [] to (item: LogEntry) => boolean)), panic("logged"))
-    return add(add(add(add(add(add(add(add(add(add(add(add(to_text(closedCode%2), " "), call index.seen(pat%0)), " "), call index.seen(quinn%1)), " "), to_text(call @skate.http.ConnectionGroups.count(g16, "s"))), " | "), call index.written()), " | "), to_text(warned%3.level#0)), ": "), warned%3.message#1)
+    return add(add(add(add(add(add(add(add(add(add(add(add(to_text(closedCode%2), " "), call index.seen(pat%0)), " "), call index.seen(quinn%1)), " "), to_text(call @skate.http.ConnectionGroups.count(g18, "s"))), " | "), call index.written()), " | "), to_text(warned%3.level#0)), ": "), warned%3.message#1)
 }
 
 fn index.announced(): string {
     let rae%0: WebSocketClient = call index.connect("rae")
     call @skate.test.WebSocketClient.sendText(rae%0, "join|news")
-    let response%7: Response = call_value g19.onRequest#1(g19.context#0, {
+    let response%7: Response = call_value g21.onRequest#1(g21.context#0, {
         let arg0%1: Method = coerce("POST" to Method)
         let arg1%2: string = "/announce?group=news&text=hello"
         let arg2%3: Query = call @skate.http.Request.create#default.query(arg0%1, arg1%2)
@@ -256,9 +256,9 @@ fn index.closing(): string {
     call @skate.test.WebSocketClient.sendText(tia%1, "join|shut")
     call @skate.test.WebSocketClient.sendText(uma%2, "join|stay")
     call @skate.test.WebSocketClient.sendText(vic%3, "join|policy")
-    call @skate.http.ConnectionGroups.close(g16, "shut", 4000: integer, "gone")
+    call @skate.http.ConnectionGroups.close(g18, "shut", 4000: integer, "gone")
     {
-        let arg0%4: ConnectionGroups = g16
+        let arg0%4: ConnectionGroups = g18
         let arg1%5: string = "policy"
         let arg2%6: integer = call @skate.http.close#default.code(arg0%4, arg1%5)
         let arg3%7: string = call @skate.http.close#default.reason(arg0%4, arg1%5, arg2%6)
@@ -272,25 +272,25 @@ fn index.closing(): string {
     }, "open", "closed")
     let closedLines%12: string = call index.written()
     {
-        let arg0%13: ConnectionGroups = g16
+        let arg0%13: ConnectionGroups = g18
         let arg1%14: integer = 1013: integer
         let arg2%15: string = call @skate.http.closeAll#default.reason(arg0%13, arg1%14)
         call @skate.http.ConnectionGroups.closeAll(arg0%13, arg1%14, arg2%15)
     }
-    return add(add(add(add(add(add(add(add(add(add(shut%9, " "), still%11), " | "), closedLines%12), " | "), to_text(call @skate.http.ConnectionGroups.count(g16, "shut"))), " | "), to_text(call index.code(uma%2))), " "), call index.written())
+    return add(add(add(add(add(add(add(add(add(add(shut%9, " "), still%11), " | "), closedLines%12), " | "), to_text(call @skate.http.ConnectionGroups.count(g18, "shut"))), " | "), to_text(call index.code(uma%2))), " "), call index.written())
 }
 
 fn index.nobody(): string {
-    call @skate.http.ConnectionGroups.sendText(g16, "nobody", "hello")
-    call @skate.http.ConnectionGroups.sendJson(g16, "nobody", record { 1: integer }, type { done: integer })
+    call @skate.http.ConnectionGroups.sendText(g18, "nobody", "hello")
+    call @skate.http.ConnectionGroups.sendJson(g18, "nobody", record { 1: integer }, type { done: integer })
     {
-        let arg0%0: ConnectionGroups = g16
+        let arg0%0: ConnectionGroups = g18
         let arg1%1: string = "nobody"
         let arg2%2: integer = 4000: integer
         let arg3%3: string = call @skate.http.close#default.reason(arg0%0, arg1%1, arg2%2)
         call @skate.http.ConnectionGroups.close(arg0%0, arg1%1, arg2%2, arg3%3)
     }
-    return add("fine ", to_text(call @skate.http.ConnectionGroups.count(g16, "nobody")))
+    return add("fine ", to_text(call @skate.http.ConnectionGroups.count(g18, "nobody")))
 }
 
 fn index.main(): { closing: string, counted: string, empty: string, gone: string, members: string, names: string, order: string, own: string, removed: string, request: string, separate: string, slow: string } {
@@ -349,12 +349,12 @@ fn index.others(): ConnectionGroups {
 }
 
 fn index.notes(): Shared<string[]> {
-    return call @skate.process.Shared.create(g13, type string[])
+    return call @skate.process.Shared.create(g15, type string[])
 }
 
 fn index.app(): Application<Context> {
     return {
-        let arg0%0: Context = Context { g16, g17, g18 }
+        let arg0%0: Context = Context { g18, g19, g20 }
         let arg1%1: (context: Context, request: Request, response: Response) => Response = index.respond
         let arg2%2: (context: Context) => Result<void, Error> = call @skate.http.Application.create#default.onStart(arg0%0, arg1%1)
         call @skate.http.Application.create(arg0%0, arg1%1, arg2%2)
