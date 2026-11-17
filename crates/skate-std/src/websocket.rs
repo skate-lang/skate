@@ -503,6 +503,10 @@ pub fn event(
     });
     let mut args = vec![kept.context.thaw(), socket, kept.state.thaw()];
     let closing = matches!(happened, Happened::Closed { .. });
+    // A message is the run's to pay for, like a value it made: one the
+    // connection's `websockets.message` allows can still be over the
+    // run's `[limits] memory`.
+    let before = skate_vm::heap::used();
     match happened {
         Happened::Text(text) => args.push(Value::str(text)),
         Happened::Binary(data) => args.push(Value::bytes(data)),
@@ -515,6 +519,7 @@ pub fn event(
         )),
         Happened::Opened => {}
     }
+    vm.charge_next_run(skate_vm::heap::used().wrapping_sub(before));
     let called = if separate {
         vm.call_value_as_run(&callee, args)
     } else {

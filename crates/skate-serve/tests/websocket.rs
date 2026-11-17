@@ -851,3 +851,29 @@ fn each_websockets_lines_carry_its_one_reference() {
     );
     assert_ne!(talking, bigs);
 }
+
+/// The bytes of a binary message are a value of the run it's given to,
+/// counted against `[limits] memory` like any other: with 1MB, a message
+/// of 300,000 bytes is measured and sent back, and one of 2,000,000 (well
+/// under `websockets.message`) fails its run, logged naming the limit,
+/// and closes 1011 (decisions: *WebSockets and pub/sub*, 1).
+#[test]
+fn a_binary_message_counts_against_the_runs_memory() {
+    let project = Project::new(
+        "\n[profiles.production.limits]\nmemory = '1MB'\n\n[profiles.production.websockets]\nmessage = '4MB'\nbuffer = '4MB'\n",
+        &corpus_app(),
+    );
+    let server = project.serve();
+    let mut client = server.connect("/measure", "");
+    let fits = vec![0xff; 300_000];
+    client.send(BINARY, &fits);
+    assert_eq!(client.read(), "300000");
+    assert_eq!(client.read_bytes(), fits);
+    client.send(BINARY, &vec![0xff; 2_000_000]);
+    assert_eq!(client.closed(), (1011, String::new()));
+    let line = server.wait_for("GET /measure: ");
+    assert!(
+        line.contains("`onBinaryMessage` failed: stopped when its values took more than 1 MB, the memory limit for a run"),
+        "{line}"
+    );
+}

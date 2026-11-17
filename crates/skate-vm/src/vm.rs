@@ -156,6 +156,9 @@ pub struct Vm<'c> {
     deadline: Option<Instant>,
     /// The thread's count of value bytes when the run started.
     baseline: usize,
+    /// Bytes of values made for the next run before it starts, which
+    /// it's charged for as though it had made them ([`Vm::charge_next_run`]).
+    precharged: usize,
     /// Calls and backward jumps left until the clock is read.
     countdown: u32,
     /// State the program's host keeps for its natives (a test runner's
@@ -262,6 +265,7 @@ impl<'c> Vm<'c> {
             runs: 0,
             deadline: None,
             baseline: 0,
+            precharged: 0,
             countdown: CLOCK_EVERY,
             host: None,
             blocked: Vec::new(),
@@ -288,13 +292,21 @@ impl<'c> Vm<'c> {
     fn in_run<T>(&mut self, f: impl FnOnce(&mut Self) -> Result<T, Trap>) -> Result<T, Trap> {
         if self.runs == 0 {
             self.deadline = self.limits.time.map(|time| Instant::now() + time);
-            self.baseline = heap::used();
+            self.baseline = heap::used().wrapping_sub(std::mem::take(&mut self.precharged));
             self.countdown = CLOCK_EVERY;
         }
         self.runs += 1;
         let result = f(self);
         self.runs -= 1;
         result
+    }
+
+    /// Counts `bytes` of values already made against the next run's
+    /// memory, as though the run had made them: what a host builds to
+    /// hand a run (a WebSocket message) is the run's like any value it
+    /// makes, though it was made before the run's count began.
+    pub fn charge_next_run(&mut self, bytes: usize) {
+        self.precharged = bytes;
     }
 
     /// Stops a native's long loop when the run is out of time or
@@ -472,7 +484,7 @@ impl<'c> Vm<'c> {
     pub fn call_value_as_run(&mut self, callee: &Value, args: Vec<Value>) -> Result<Value, Trap> {
         let saved = (self.deadline, self.baseline, self.countdown);
         self.deadline = self.limits.time.map(|time| Instant::now() + time);
-        self.baseline = heap::used();
+        self.baseline = heap::used().wrapping_sub(std::mem::take(&mut self.precharged));
         self.countdown = CLOCK_EVERY;
         let result = self.call_value(callee, args);
         (self.deadline, self.baseline, self.countdown) = saved;
