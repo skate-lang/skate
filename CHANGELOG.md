@@ -49,8 +49,28 @@ do for you.
 - **SIGHUP reloads a server in the foreground instead of stopping it.**
   Stop one with SIGTERM (or Ctrl-C). Under systemd, `ExecReload=/bin/kill
   -HUP $MAINPID` makes `systemctl reload` reload it.
+- **A profile you declare sets `[profiles.<name>.timers] maximum`**
+  (E0705), as it sets every other setting: `maximum = 100000` is the
+  built-in profiles' value. It's read as the server starts, so a reload
+  that changes it is refused.
 
 ### Other changes
+
+- **`Timers` and `Shared` in `@skate.process`**: how code runs later,
+  and one value the process keeps between runs. `timers.set(key, at,
+  context, run)` calls `run(context)` at `at` as a run of its own, once;
+  setting a key again replaces its timer and `cancel(key)` forgets it.
+  `Shared.create(initial)` holds one `Data` value that `get` reads and
+  `set` replaces for every run on every worker, counted under `[limits]
+  shared`. Both belong to the version that made them: a reload's old
+  version keeps running its timers until it's released, and the log
+  then names the ones it dropped (`version 1: 2 timers that hadn't fired
+  were dropped (reminder:17, reminder:18)`); the new version starts its
+  `Shared` values from `initial`. What a version always wants, its
+  `onStart` sets. `advanceTime(by)` in `@skate.test` moves a test's
+  clock, running the timers that come due, and `Timestamp.now()` follows
+  it. `examples/reminders` is the pattern for a timer a request asks
+  for: a row is the truth, and one timer sweeps the table.
 
 - **`skate init <directory>` starts a project**: a web app (an HTML
   page, a JSON endpoint, a stylesheet and their tests), or with

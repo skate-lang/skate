@@ -11,10 +11,11 @@ mod reload;
 mod rotate;
 
 use std::cell::Cell;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::Duration;
 
 use clap::{Parser, Subcommand};
@@ -23,7 +24,9 @@ use skate_config::{DaemonNeed, Profile};
 use skate_diagnostics::{Diagnostic, Files};
 use skate_log::{Entry, Level, Log};
 use skate_program::{LoadError, Loaded};
-use skate_runtime::{Current, Handler, Listening, Reply, Request, Response, ServeError, Settings};
+use skate_runtime::{
+    Current, Handler, Listening, Reply, Request, Response, ServeError, Settings, Task,
+};
 use skate_semantics::Project;
 use skate_vm::Limits;
 
@@ -54,8 +57,8 @@ static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 /// old. A reload that fails, or that changes a setting the server reads
 /// only as it starts (`server.address`, `server.workers`,
 /// `server.queue`, `server.shutdown_timeout`, `limits.time`,
-/// `limits.body`, `workingDirectory`, the `[daemon]` files), leaves the
-/// old version serving, and the log says why.
+/// `limits.body`, `timers.maximum`, `workingDirectory`, the `[daemon]`
+/// files), leaves the old version serving, and the log says why.
 /// SIGTERM or Ctrl-C stops the server, letting running requests finish
 /// for up to the profile's `shutdown_timeout`. SIGUSR1 opens `logFile`
 /// again, after log rotation has moved it away. With `rotateLog` under
@@ -499,8 +502,10 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
     if !args.daemonize && profile.daemon.rotation.is_some() {
         log.line(Level::Info, FOREGROUND_ROTATION);
     }
-    let grants = Grants::of(&read.config, &profile, &directory);
+    let grants = Grants::of(&read.config, &profile, &directory, 1);
     grants.apply_to_process();
+    // Read as the server starts, as the workers are.
+    skate_std::timers::set_maximum(profile.timers.maximum, false);
     // Worked out here, where relative paths start from where the server
     // was started, as a reload's own reading of `skate.toml` does.
     let fixed = reload::fixed(&profile, &found.directory);
@@ -796,6 +801,17 @@ fn run(
         natives,
         app,
     } = code;
+    // The program's timers fall due by the clock from here, each run on
+    // the version that set it; the first version's top level and
+    // `onStart` may set some.
+    let versions = Versions::new();
+    let dispatching = Arc::clone(&versions);
+    if let Err(error) = skate_std::timers::serve(Box::new(move |due| dispatching.dispatch(due))) {
+        listening.close();
+        return startup.say(&format!(
+            "not starting: no thread to keep the program's timers on: {error}"
+        ));
+    }
     let loaded = match skate_program::load_compiled(
         compiled,
         program,
@@ -813,7 +829,11 @@ fn run(
     // What the workers will keep between requests, once, before any
     // request can be the one that finds there isn't room.
     match loaded.check_shared(&profile) {
-        Ok(shared) => log.line(Level::Info, &shared.summary(profile.limits.shared)),
+        Ok(shared) => {
+            log.line(Level::Info, &shared.summary(profile.limits.shared));
+            let workers = profile.server.workers.maximum();
+            skate_std::shared::set_budget(1, loaded.shared_budget(&profile, workers));
+        }
         Err(refusal) => {
             let mut refusal = *refusal;
             if let Some(file) = built {
@@ -848,6 +868,10 @@ fn run(
     );
     let code = started.code.clone();
     let current = Current::new(Box::new(handler));
+    versions.serve_on(&current);
+    versions.serving(1, &current.handler());
+    // `onStart` returned `ok`: what it registered goes live.
+    skate_std::timers::go_live(1);
     // A server in the background rotates its log, if the profile says
     // to, or once a reload does.
     let rotator = background.as_ref().and_then(|background| {
@@ -873,6 +897,7 @@ fn run(
         directory,
         started,
         rotator,
+        versions,
     );
     let workers = match profile.server.workers {
         skate_config::Workers::Fixed(count) => format!("{count} workers"),
@@ -995,6 +1020,12 @@ fn signals(
             }
         }
         log.line(Level::Info, "shutting down");
+        // Nothing falls due from here: what was waiting is said once.
+        for (version, dropped) in skate_std::timers::stop() {
+            if let Some(line) = dropped.line(version) {
+                log.line(Level::Info, &line);
+            }
+        }
     }
 }
 
@@ -1200,6 +1231,111 @@ impl Handler for Program {
     fn settle(&self) {
         self.loaded.globals.enter();
     }
+
+    /// A timer of this version that fell due.
+    fn run(&self, work: Box<dyn std::any::Any + Send>) {
+        if let Ok(mut fire) = work.downcast::<Fire>()
+            && let Some(due) = fire.0.take()
+        {
+            self.fire(due);
+        }
+    }
+}
+
+impl Program {
+    /// Runs a timer that fell due, as a run of its own under the request
+    /// limits, on this version (decisions: *WebSockets and pub/sub*, 19
+    /// and 27). A failure is logged with the timer's key, under the run's
+    /// own reference, and nothing is set again. One set again or
+    /// cancelled while it waited for a worker doesn't run.
+    fn fire(&self, due: skate_std::timers::Due) {
+        if !skate_std::timers::begin(&due) {
+            skate_std::timers::finished(&due);
+            return;
+        }
+        if GRANTED.get() != self.version {
+            self.grants.apply_here();
+            GRANTED.set(self.version);
+        }
+        let reference = skate_log::Reference::new();
+        let ran = {
+            let mut run = self.loaded.run(self.limits);
+            run.vm_mut().set_logging(skate_vm::Logging::To {
+                log: Arc::clone(&self.log),
+                reference: Some(reference.clone()),
+            });
+            run.on_timer(&due.key, &due.run, &due.context)
+        };
+        // After the run has given back its locks and connections, so the
+        // key's next run finds them free.
+        skate_std::timers::finished(&due);
+        if let Err(trap) = ran {
+            let (first, detail) = problem::lines(&trap);
+            self.log.write(
+                &Entry::new(Level::Error, &first)
+                    .reference(&reference)
+                    .detail(&detail),
+            );
+        }
+    }
+}
+
+/// A timer that fell due, on its way to a worker. One dropped before it
+/// ran (the queue was full, or its version was being let go of) is
+/// handed back, to fall due again shortly.
+struct Fire(Option<skate_std::timers::Due>);
+
+impl Drop for Fire {
+    fn drop(&mut self) {
+        if let Some(due) = self.0.take() {
+            skate_std::timers::give_back(due);
+        }
+    }
+}
+
+/// The versions a server serves, by number, for a timer to run on the
+/// one that set it: each from when it starts serving until it's let go
+/// of.
+pub(crate) struct Versions {
+    current: OnceLock<Arc<Current>>,
+    served: Mutex<HashMap<u64, Weak<Box<dyn Handler>>>>,
+}
+
+impl Versions {
+    fn new() -> Arc<Versions> {
+        Arc::new(Versions {
+            current: OnceLock::new(),
+            served: Mutex::new(HashMap::new()),
+        })
+    }
+
+    /// Where tasks are queued: the server's requests' queue.
+    fn serve_on(&self, current: &Arc<Current>) {
+        let _ = self.current.set(Arc::clone(current));
+    }
+
+    /// Version `number` serves from now on, on `handler`.
+    pub(crate) fn serving(&self, number: u64, handler: &Arc<Box<dyn Handler>>) {
+        let mut served = self.served.lock().unwrap_or_else(|e| e.into_inner());
+        served.retain(|_, version| version.strong_count() > 0);
+        served.insert(number, Arc::downgrade(handler));
+    }
+
+    /// Queues a timer that fell due, to run on its version.
+    fn dispatch(&self, due: skate_std::timers::Due) {
+        let handler = self
+            .served
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&due.version)
+            .and_then(Weak::upgrade);
+        let fire = Fire(Some(due));
+        let (Some(current), Some(handler)) = (self.current.get(), handler) else {
+            return;
+        };
+        // A task the queue can't take drops, and hands its timer back.
+        let _ = current.submit(Task::new(handler, Box::new(fire)));
+    }
 }
 
 /// The old version of a reload, once its last request has ended: the
@@ -1212,6 +1348,8 @@ impl Drop for Program {
             return;
         }
         skate_std::retire(&self.loaded.globals.resources());
+        let dropped = skate_std::timers::drop_version(self.version);
+        skate_std::shared::drop_version(self.version);
         self.log.line(
             Level::Info,
             &format!(
@@ -1219,12 +1357,18 @@ impl Drop for Program {
                 self.version
             ),
         );
+        // What it had registered goes with it, and the log says what, so
+        // a program that registers from requests sees what a reload
+        // forgets (decisions: *Application value*, 11).
+        if let Some(line) = dropped.line(self.version) {
+            self.log.line(Level::Info, &line);
+        }
     }
 }
 
 /// What the natives may reach under a profile: where they may connect,
-/// the origins `checkOrigin` trusts, the files they may open, and the
-/// profile's name. Each version of a reloaded server has its own, which
+/// the origins `checkOrigin` trusts, the files they may open, the
+/// profile's name, and the version their registrations belong to. Each version of a reloaded server has its own, which
 /// a worker takes up for its thread with its first request of that
 /// version.
 struct Grants {
@@ -1232,15 +1376,24 @@ struct Grants {
     trusted_origins: Vec<skate_config::Destination>,
     files: skate_std::Files,
     profile: String,
+    /// The version's number: what its runs register (a timer) belongs
+    /// to it.
+    version: u64,
 }
 
 impl Grants {
-    fn of(config: &skate_config::Config, profile: &Profile, directory: &Path) -> Grants {
+    fn of(
+        config: &skate_config::Config,
+        profile: &Profile,
+        directory: &Path,
+        version: u64,
+    ) -> Grants {
         Grants {
             destinations: profile.destinations.clone(),
             trusted_origins: profile.trusted_origins.clone(),
             files: skate_std::Files::of_profile(config, profile, directory),
             profile: profile.name.clone(),
+            version,
         }
     }
 
@@ -1259,6 +1412,7 @@ impl Grants {
         skate_std::set_trusted_origins(&self.trusted_origins, thread);
         skate_std::set_files(self.files.clone(), thread);
         skate_std::set_profile(&self.profile, thread);
+        skate_std::timers::set_version(self.version, thread);
     }
 }
 

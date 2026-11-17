@@ -30,14 +30,16 @@ use skate_program::{Compiled, LoadError};
 use skate_runtime::Current;
 use skate_semantics::Project;
 
-use crate::{Grants, LOADING, Program, Source, find, problem, start};
+use crate::{Grants, LOADING, Program, Source, Versions, find, problem, start};
 
 /// The settings a running server can't change, each as `skate.toml`
 /// names it under the profile and with its value shown, from what the
 /// server has read: the address it listens on, the workers and the
 /// queue it made, the limits its I/O threads apply before a request
 /// reaches a worker, the folder it changed to and the files it holds.
-/// A reload that changes any is refused; `skate serve reload` reads the
+/// The most timers that may wait is read at start too, so a limit can't
+/// fall below what's waiting. A reload that changes any is refused;
+/// `skate serve reload` reads the
 /// list the server recorded as it started, to say so before sending.
 /// `directory` is where relative paths start when the profile doesn't
 /// say, as for [`Profile::working_directory`].
@@ -81,6 +83,7 @@ pub(crate) fn fixed(profile: &Profile, directory: &Path) -> Vec<(String, String)
             "workingDirectory".into(),
             profile.working_directory(directory).display().to_string(),
         ),
+        ("timers.maximum".into(), profile.timers.maximum.to_string()),
         ("daemon.pidFile".into(), file(&profile.daemon.pid_file)),
         ("daemon.logFile".into(), file(&profile.daemon.log_file)),
     ]
@@ -168,6 +171,14 @@ fn same_parameter(a: &Parameter, b: &Parameter) -> bool {
     }
 }
 
+/// Lets go of what version `number` registered while it loaded (its
+/// top level, its `onStart`), when it won't serve: quietly, since it
+/// never ran.
+fn forget(number: u64) {
+    skate_std::timers::drop_version(number);
+    skate_std::shared::drop_version(number);
+}
+
 /// Diagnostics as log lines, without colour.
 pub(crate) fn lines(diagnostics: &[Diagnostic], files: &Files) -> Vec<String> {
     skate_diagnostics::render_human(diagnostics, files, false)
@@ -252,6 +263,8 @@ pub(crate) struct Reloader {
     /// The log's rotation, in the background: told of each version's
     /// `rotateLog` and `keepLogs`.
     rotator: Option<crate::rotate::Rotator>,
+    /// The versions serving, for their timers to run on.
+    versions: Arc<Versions>,
 }
 
 /// The first version, as the server started it.
@@ -297,6 +310,7 @@ impl Reloader {
         directory: PathBuf,
         started: Started,
         rotator: Option<crate::rotate::Rotator>,
+        versions: Arc<Versions>,
     ) -> Arc<Reloader> {
         Arc::new(Reloader {
             current,
@@ -314,6 +328,7 @@ impl Reloader {
             profile: profile.name,
             pending: Mutex::new(Pending::default()),
             rotator,
+            versions,
         })
     }
 
@@ -446,7 +461,7 @@ impl Reloader {
         }
         // What the natives may reach, for this thread's top level: the
         // workers take them up with the version's first request on each.
-        let grants = Grants::of(&read.config, &profile, &self.directory);
+        let grants = Grants::of(&read.config, &profile, &self.directory, number);
         grants.apply_here();
         let natives = skate_std::natives();
         let (compiled, program, app) =
@@ -472,22 +487,30 @@ impl Reloader {
             &profile.parameters,
             self.directory.clone(),
         )
-        .map_err(|error| match error {
-            LoadError::Trap(trap) => {
-                let (first, detail) = problem::lines(&trap);
-                Failure {
-                    refused: false,
-                    message: format!("computing the top-level values stopped: {first}"),
-                    detail,
+        .map_err(|error| {
+            forget(number);
+            match error {
+                LoadError::Trap(trap) => {
+                    let (first, detail) = problem::lines(&trap);
+                    Failure {
+                        refused: false,
+                        message: format!("computing the top-level values stopped: {first}"),
+                        detail,
+                    }
                 }
+                error => Failure::failed(format!("the project couldn't be loaded: {error}")),
             }
-            error => Failure::failed(format!("the project couldn't be loaded: {error}")),
         })?;
         let shared = match loaded.check_shared(&profile) {
-            Ok(shared) => shared.summary(profile.limits.shared),
+            Ok(shared) => {
+                let workers = profile.server.workers.maximum();
+                skate_std::shared::set_budget(number, loaded.shared_budget(&profile, workers));
+                shared.summary(profile.limits.shared)
+            }
             Err(refusal) => {
                 // Its handles go with it: nothing will use them.
                 skate_std::retire(&loaded.globals.resources());
+                forget(number);
                 let mut refusal = *refusal;
                 if self.built() {
                     refusal = refusal.help(format!(
@@ -506,6 +529,8 @@ impl Reloader {
         // request reaches it.
         if let Err(trap) = start(&loaded, app, &profile, &self.log) {
             skate_std::retire(&loaded.globals.resources());
+            // A failed `onStart` leaves nothing behind.
+            forget(number);
             let (first, detail) = problem::lines(&trap);
             return Err(Failure {
                 refused: false,
@@ -565,6 +590,10 @@ impl Reloader {
         }
         serving.replaced.store(true, Ordering::SeqCst);
         let old = self.current.replace(Box::new(program));
+        // Its `onStart` returned `ok`: what it registered goes live, and
+        // both versions' timers run until the old one is let go of.
+        self.versions.serving(number, &self.current.handler());
+        skate_std::timers::go_live(number);
         self.log.line(
             Level::Info,
             &format!(
@@ -649,6 +678,12 @@ mod tests {
             (
                 "[profiles.production.limits]\nbody = '1MB'\n",
                 "limits.body: '8MB' → '1MB'".to_string(),
+            ),
+            // The most that may wait is a limit set as the server starts,
+            // as the workers are (decisions: *WebSockets and pub/sub*, 27).
+            (
+                "[profiles.production.timers]\nmaximum = 10\n",
+                "timers.maximum: 100000 → 10".to_string(),
             ),
             (
                 "[profiles.production]\nworkingDirectory = 'data'\n",
