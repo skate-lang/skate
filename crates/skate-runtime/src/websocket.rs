@@ -11,7 +11,14 @@
 //! closes for itself with 1002 (a frame the protocol forbids), 1007 (text
 //! that isn't UTF-8), 1009 (over `websockets.message`), 1011 (a failed
 //! event) and 1013 (past `websockets.buffer`, or no room in the queue),
-//! and 1001 when it shuts down. `permessage-deflate` is never offered.
+//! 1012 once a reload has replaced the version that accepted it (after
+//! its event in flight), and 1001 when it shuts down. `permessage-deflate`
+//! is never offered.
+//!
+//! Each close the server chose for a reason the app can't see is logged
+//! as it's made, and, when the handler logs every request, the
+//! connection's end too, with how many messages went each way (decisions:
+//! *WebSockets and pub/sub*, logging). Never a message's text.
 
 use std::io::{self, Read, Write};
 use std::sync::Arc;
@@ -173,6 +180,10 @@ struct Connection {
     /// The server has closed its side, after a failure's close.
     shut: bool,
     started: Instant,
+    /// Messages handed to the handler, and messages written to the
+    /// client, for the connection's last line.
+    received: u64,
+    sent: u64,
 }
 
 /// Holds an accepted connection until it ends, then gives up its place
@@ -210,6 +221,8 @@ pub(crate) async fn hold<S>(
         busy: false,
         shut: false,
         started: Instant::now(),
+        received: 0,
+        sent: 0,
         settings,
     };
     let (reader, writer) = tokio::io::split(io);
@@ -311,6 +324,19 @@ impl Connection {
         if let Some(pending) = self.submit(EventKind::Closed { code, reason }).await {
             let _ = tokio::time::timeout_at(pending.patience, pending.reply).await;
         }
+        // After `onClose`, so the connection's story ends with it.
+        if self.accepted.handler.logs_requests() {
+            let message = format!(
+                "{} closed {code} after {}: {} received, {} sent",
+                self.accepted.line,
+                age(self.started.elapsed()),
+                self.received,
+                self.sent
+            );
+            self.settings
+                .log
+                .write(&Entry::new(Level::Info, &message).reference(&self.accepted.reference));
+        }
     }
 
     /// Whether to read more from the socket: only once what was read has
@@ -330,6 +356,12 @@ impl Connection {
             self.wire.incoming.shrink_to(want);
             self.wire.incoming.reserve_exact(want);
             self.wire.read = 0;
+        }
+        if self.phase == Phase::Open && self.pending.is_none() {
+            // Between events: a close a reload asked for is due now,
+            // before another message is framed for the handler.
+            self.accepted.outbound.between_events();
+            self.take();
         }
         let event = match self.phase {
             Phase::Open if self.pending.is_none() => self.frames(),
@@ -362,9 +394,11 @@ impl Connection {
         loop {
             match self.ws.read(&mut self.wire) {
                 Ok(Message::Text(text)) if self.phase == Phase::Open => {
+                    self.received += 1;
                     return Some(EventKind::Text(text.as_str().to_string()));
                 }
                 Ok(Message::Binary(data)) if self.phase == Phase::Open => {
+                    self.received += 1;
                     return Some(EventKind::Binary(data.to_vec()));
                 }
                 // A message after the server's close isn't the handler's,
@@ -495,6 +529,7 @@ impl Connection {
         let taken = self.accepted.outbound.take();
         if !taken.messages.is_empty() {
             self.taking = true;
+            self.sent += taken.messages.len() as u64;
         }
         for message in taken.messages {
             let message = match message {
@@ -570,7 +605,18 @@ impl Connection {
             reply: sender,
             abandoned: Arc::clone(&abandoned),
         };
-        let wait = self.settings.server.queue.wait;
+        // `onClose` runs for every connection whose `onOpen` did, so its
+        // event waits for room as long as a shutdown would let it: at
+        // shutdown or a reload, every connection's arrives at once.
+        let wait = if closing {
+            self.settings
+                .server
+                .queue
+                .wait
+                .max(self.settings.server.shutdown_timeout)
+        } else {
+            self.settings.server.queue.wait
+        };
         let started = Instant::now();
         loop {
             match self.pool.submit_event(job) {

@@ -133,6 +133,16 @@ impl Pool {
         self.sender().is_none()
     }
 
+    /// The workers running, how many are busy, and how much work waits
+    /// for one, for [`Counts`](crate::Counts).
+    pub fn tally(&self) -> (usize, usize, usize) {
+        (
+            self.alive.load(Ordering::SeqCst),
+            self.busy.load(Ordering::SeqCst),
+            self.receiver.len(),
+        )
+    }
+
     /// Queues a task, or gives it back when the queue is full or closed.
     pub fn submit_task(self: &Arc<Self>, task: Task) -> Result<(), Task> {
         let Some(sender) = self.sender() else {

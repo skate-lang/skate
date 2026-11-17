@@ -21,7 +21,10 @@
 //! I/O threads then hold it, with no worker waiting on it, and each
 //! thing that happens to it (it opened, a message arrived, it closed) is
 //! an [`Event`], queued and run like a request on the handler that
-//! accepted it (decisions: *WebSockets and pub/sub*, 1).
+//! accepted it (decisions: *WebSockets and pub/sub*, 1). After a reload,
+//! [`Current::close_version`] closes the old version's connections with
+//! 1012, spread over [`SPREAD`], each after its event in flight
+//! (decision 18).
 
 mod clock;
 mod listen;
@@ -30,6 +33,7 @@ mod pool;
 pub mod websocket;
 
 use std::any::Any;
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
@@ -39,6 +43,7 @@ pub use clock::{Clock, ManualClock};
 pub use listen::{Bound, Listening, ServeError, bind, serve, serve_on};
 pub use open_files::{OpenFiles, open_files};
 pub use skate_hub::{ConnectionId, Outbound, Outgoing};
+use skate_hub::{Hub, RESTART};
 
 /// A request, read in full.
 #[derive(Debug, Clone)]
@@ -206,6 +211,14 @@ pub trait Handler: Send + Sync + 'static {
         0
     }
 
+    /// Whether every request gets a log entry once it's answered, and
+    /// so every connection this handler holds two: its handshake, `GET
+    /// /chat 101 2ms`, and its end, `GET /chat closed 1000 after 12m31s:
+    /// 48 received, 310 sent` (the profile's `log.requests`).
+    fn logs_requests(&self) -> bool {
+        false
+    }
+
     /// Called on each worker thread once this handler has replaced
     /// another, between that thread's requests: the thread lets go of
     /// what it keeps for the old handler, which an idle worker would
@@ -304,6 +317,14 @@ pub struct Settings {
 /// doesn't return) before its worker is replaced.
 pub const GRACE: Duration = Duration::from_secs(5);
 
+/// How long a reload takes to close the old version's connections, one
+/// after another at even intervals, unless `shutdown_timeout` is
+/// shorter: every client reconnects on 1012, and ten thousand
+/// handshakes in one instant would overflow the queue into 503s, where
+/// over ten seconds they're a thousand a second (decisions: *WebSockets
+/// and pub/sub*, 18).
+pub const SPREAD: Duration = Duration::from_secs(10);
+
 /// The handler requests run on, replaceable while serving: a worker
 /// takes the current one when it starts a request, so a request runs on
 /// one program from start to end, and the old handler is dropped once
@@ -316,6 +337,83 @@ pub struct Current {
     /// Where tasks go: the pool once it's started, and until then a list
     /// it takes them from as it starts.
     tasks: Mutex<Tasks>,
+    /// The connections the server holds, once it serves.
+    connections: Mutex<Option<Connections>>,
+}
+
+/// What [`Current`] reaches the server's connections through.
+struct Connections {
+    hub: Weak<Hub>,
+    io: tokio::runtime::Handle,
+    clock: Clock,
+    /// [`SPREAD`], or `shutdown_timeout` if that's shorter.
+    spread: Duration,
+}
+
+/// A replaced version's connections, to close with 1012 one after
+/// another, spread evenly: see [`Current::close_version`]. Nothing is
+/// closed until it's [`start`](Closing::start)ed, so the caller can say
+/// first how many there are.
+#[must_use = "a version's connections close only once `start` is called"]
+pub struct Closing {
+    connections: Vec<Arc<Outbound>>,
+    over: Duration,
+    on: Option<(tokio::runtime::Handle, Clock)>,
+}
+
+impl Closing {
+    /// How many connections it closes.
+    pub fn count(&self) -> usize {
+        self.connections.len()
+    }
+
+    /// How long it takes: of `n` connections, the first is closed at
+    /// once and each of the others `over / n` after the one before, so
+    /// two are five seconds apart over ten.
+    pub fn over(&self) -> Duration {
+        self.over
+    }
+
+    /// Starts closing them, on the server's I/O threads: each is closed
+    /// once the event it's running has ended, and its `onClose` runs on
+    /// the version that accepted it.
+    pub fn start(self) {
+        let Closing {
+            connections,
+            over,
+            on,
+        } = self;
+        let Some((io, clock)) = on else { return };
+        if connections.is_empty() {
+            return;
+        }
+        io.spawn(async move {
+            let begun = clock.now();
+            let n = connections.len() as u128;
+            for (i, connection) in connections.into_iter().enumerate() {
+                let offset = over.as_nanos() * i as u128 / n;
+                let offset = Duration::from_nanos(u64::try_from(offset).unwrap_or(u64::MAX));
+                clock.sleep_until(begun + offset).await;
+                connection.retire(RESTART, "");
+            }
+        });
+    }
+}
+
+/// What the server is doing, counted at one moment: for `skate serve
+/// status`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Counts {
+    /// The worker threads running.
+    pub workers: usize,
+    /// Of those, the ones running something.
+    pub busy: usize,
+    /// Requests, events and tasks waiting in the queue for a worker.
+    pub waiting: usize,
+    /// The WebSocket connections open, by the version that accepted each.
+    pub websockets: BTreeMap<u64, usize>,
+    /// `websockets.maximum`.
+    pub websockets_maximum: usize,
 }
 
 #[derive(Default)]
@@ -330,7 +428,72 @@ impl Current {
             handler: ArcSwap::from_pointee(handler),
             bells: Mutex::new(Vec::new()),
             tasks: Mutex::new(Tasks::default()),
+            connections: Mutex::new(None),
         })
+    }
+
+    /// The server serves: its connections are reached through `hub`, and
+    /// the timers that close them run on `io`.
+    fn attach_hub(&self, hub: &Arc<Hub>, io: tokio::runtime::Handle, settings: &Settings) {
+        *self.connections.lock().unwrap_or_else(|e| e.into_inner()) = Some(Connections {
+            hub: Arc::downgrade(hub),
+            io,
+            clock: settings.clock.clone(),
+            spread: SPREAD.min(settings.server.shutdown_timeout),
+        });
+    }
+
+    /// Version `version` has been replaced: its WebSocket connections
+    /// are to be closed with 1012 (service restart), so each client
+    /// reconnects to the version serving now. Returns them, to
+    /// [`start`](Closing::start) closing once the caller has said how
+    /// many there are. A connection the version accepts from now on (a
+    /// handshake it was already running) is closed as soon as it's open.
+    pub fn close_version(&self, version: u64) -> Closing {
+        let held = self.connections.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(held) = held.as_ref() else {
+            return Closing {
+                connections: Vec::new(),
+                over: Duration::ZERO,
+                on: None,
+            };
+        };
+        let connections = held
+            .hub
+            .upgrade()
+            .map(|hub| hub.retire(version))
+            .unwrap_or_default();
+        Closing {
+            connections,
+            over: held.spread,
+            on: Some((held.io.clone(), held.clock.clone())),
+        }
+    }
+
+    /// What the server is doing now: all zero until it serves.
+    pub fn counts(&self) -> Counts {
+        let mut counts = Counts::default();
+        let pool = self
+            .tasks
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .pool
+            .as_ref()
+            .and_then(Weak::upgrade);
+        if let Some(pool) = pool {
+            (counts.workers, counts.busy, counts.waiting) = pool.tally();
+        }
+        let hub = self
+            .connections
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .and_then(|held| held.hub.upgrade());
+        if let Some(hub) = hub {
+            counts.websockets = hub.versions();
+            counts.websockets_maximum = hub.maximum();
+        }
+        counts
     }
 
     /// The handler requests start on now, for a task that must run on

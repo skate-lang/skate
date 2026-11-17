@@ -1297,13 +1297,18 @@ impl Handler for Program {
                 } else {
                     None
                 };
+                // A connection to hold gets its line from the runtime,
+                // once it holds it: it may yet refuse the handshake.
+                let held = hold.is_some();
                 reply.send(Response {
                     status,
                     headers: answer.headers,
                     body: answer.body,
                     hold,
                 });
-                self.answered(&request, status);
+                if !held {
+                    self.answered(&request, status);
+                }
                 return;
             }
         };
@@ -1334,6 +1339,10 @@ impl Handler for Program {
 
     fn version(&self) -> u64 {
         self.version
+    }
+
+    fn logs_requests(&self) -> bool {
+        self.requests
     }
 
     /// An event of a WebSocket this version accepted: its handler's

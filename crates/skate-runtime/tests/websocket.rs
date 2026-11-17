@@ -19,12 +19,28 @@ use skate_runtime::{
 };
 
 /// Accepts a WebSocket on `/ws` and echoes each message, prefixed with
-/// its own name when it has one; answers anything else with 200. Each
-/// connection keeps a count of the messages it has echoed, and every
-/// event is written down with the count it was given.
+/// its own name when it has one (`twice` is echoed twice); answers
+/// anything else with 200. Each connection keeps a count of the messages
+/// it has echoed, and every event is written down with the count it was
+/// given, after the name of the handler that ran it.
 struct Echo {
     name: &'static str,
     events: Arc<Mutex<Vec<String>>>,
+    version: u64,
+    /// Whether it logs every request, and so each connection's ends.
+    logs: bool,
+}
+
+impl Echo {
+    /// Version `version`, named `name`, writing to `running`'s events.
+    fn on(running: &Running, name: &'static str, version: u64, logs: bool) -> Box<Echo> {
+        Box::new(Echo {
+            name,
+            events: Arc::clone(&running.events),
+            version,
+            logs,
+        })
+    }
 }
 
 impl Handler for Echo {
@@ -44,7 +60,10 @@ impl Handler for Echo {
             EventKind::Binary(data) => format!("binary {data:?} #{count}"),
             EventKind::Closed { code, reason } => format!("closed {code} {reason:?} #{count}"),
         };
-        self.events.lock().unwrap().push(line);
+        self.events
+            .lock()
+            .unwrap()
+            .push(format!("{}{line}", self.name));
         let outgoing = match event.kind {
             // Fails: the reply is dropped unsent.
             EventKind::Text(text) if text == "fail" => return,
@@ -56,6 +75,10 @@ impl Handler for Echo {
                 event.outbound.close(4000, "asked");
                 None
             }
+            EventKind::Text(text) if text == "twice" => {
+                let _ = event.outbound.send(Outgoing::Text(text.clone().into()));
+                Some(Outgoing::Text(text.into()))
+            }
             EventKind::Text(text) => Some(Outgoing::Text(format!("{}{text}", self.name).into())),
             EventKind::Binary(data) => Some(Outgoing::Binary(data)),
             _ => None,
@@ -65,6 +88,14 @@ impl Handler for Echo {
             None => 0,
         };
         reply.send(Outcome::Continue(Arc::new(count + echoed)));
+    }
+
+    fn version(&self) -> u64 {
+        self.version
+    }
+
+    fn logs_requests(&self) -> bool {
+        self.logs
     }
 }
 
@@ -161,6 +192,8 @@ fn server_with(server: ServerSettings, websockets: WebSocketSettings, clock: Clo
     let current = Current::new(Box::new(Echo {
         name: "",
         events: Arc::clone(&events),
+        version: 1,
+        logs: false,
     }));
     let serving = Arc::clone(&current);
     let thread = std::thread::spawn(move || {
@@ -687,10 +720,9 @@ fn a_failed_event_closes_1011_and_closed_gets_the_last_good_value() {
 fn a_connections_events_run_on_the_handler_that_accepted_it() {
     let running = plain(websockets());
     let mut old = Client::connect(&running);
-    running.current.replace(Box::new(Echo {
-        name: "new: ",
-        events: Arc::clone(&running.events),
-    }));
+    running
+        .current
+        .replace(Echo::on(&running, "new: ", 2, false));
     old.text("hi");
     assert_eq!(old.frame(), text_frame("hi"));
     let mut new = Client::connect(&running);
@@ -953,5 +985,174 @@ fn plain_requests_are_answered_beside_a_held_connection() {
     assert_eq!(body, "plain");
     client.text("and this");
     assert_eq!(client.frame(), text_frame("and this"));
+    running.stop();
+}
+
+/// A reload closes the old version's connections with 1012, spread
+/// evenly over ten seconds under a clock the test moves: of two, the
+/// first at once and the second five seconds later (not both at once,
+/// and not ten seconds apart), each one's `Closed` event run on the old
+/// version; a connection the new version accepted stays open
+/// (decisions: *WebSockets and pub/sub*, 18).
+#[test]
+fn a_reload_closes_the_old_versions_connections_1012_spread_over_ten_seconds() {
+    let clock = ManualClock::new();
+    let running = server(
+        websockets(),
+        Clock::Manual(Arc::clone(&clock)),
+        Duration::from_secs(30),
+    );
+    let mut first = Client::connect(&running);
+    let mut second = Client::connect(&running);
+    running.wait_for_events(2);
+    running
+        .current
+        .replace(Echo::on(&running, "new: ", 2, false));
+    let mut new = Client::connect(&running);
+    let closing = running.current.close_version(1);
+    assert_eq!(closing.count(), 2);
+    assert_eq!(closing.over(), Duration::from_secs(10));
+    closing.start();
+    assert_eq!(first.close_frame(), (1012, String::new()));
+    first.close(1012, "");
+    eventually("the first's `Closed` event", || {
+        running.events().iter().any(|e| e.starts_with("closed"))
+    });
+    let (five, tick) = (Duration::from_secs(5), Duration::from_millis(1));
+    assert!(clock.wait_for_timer(five));
+    clock.advance(five - tick);
+    assert!(second.quiet_for(Duration::from_millis(150)));
+    clock.advance(tick);
+    assert_eq!(second.close_frame(), (1012, String::new()));
+    second.close(1012, "");
+    new.text("hi");
+    assert_eq!(new.frame(), text_frame("new: hi"));
+    let closed = || -> Vec<String> {
+        running
+            .events()
+            .into_iter()
+            .filter(|e| e.contains("closed"))
+            .collect()
+    };
+    eventually("both `Closed` events", || closed().len() == 2);
+    assert_eq!(closed(), ["closed 1012 \"\" #0", "closed 1012 \"\" #0"]);
+    running.stop();
+}
+
+/// The spread is `shutdown_timeout` when that's shorter than ten
+/// seconds, so a reload's closes are done before a shutdown would give
+/// up on them.
+#[test]
+fn a_shutdown_timeout_under_ten_seconds_is_the_spread() {
+    let running = server(websockets(), Clock::System, Duration::from_secs(4));
+    let _client = Client::connect(&running);
+    running.wait_for_events(1);
+    running
+        .current
+        .replace(Echo::on(&running, "new: ", 2, false));
+    let closing = running.current.close_version(1);
+    assert_eq!(
+        (closing.count(), closing.over()),
+        (1, Duration::from_secs(4))
+    );
+    running.stop();
+}
+
+/// A connection running an event as the reload closes it finishes the
+/// event first: what the event sends arrives, then the 1012.
+#[test]
+fn a_reload_closes_a_connection_after_its_event_in_flight() {
+    let running = plain(websockets());
+    let mut client = Client::connect(&running);
+    running.wait_for_events(1);
+    client.text("sleep");
+    eventually("the event running", || {
+        running
+            .events()
+            .iter()
+            .any(|event| event.starts_with("text \"sleep\""))
+    });
+    running
+        .current
+        .replace(Echo::on(&running, "new: ", 2, false));
+    running.current.close_version(1).start();
+    assert_eq!(client.frame(), text_frame("sleep"));
+    assert_eq!(client.close_frame(), (1012, String::new()));
+    client.close(1012, "");
+    running.stop();
+}
+
+/// A log's lines as (reference, message), each duration in
+/// milliseconds written `Nms`.
+fn lines(log: &str) -> Vec<(String, String)> {
+    log.lines()
+        .map(|line| {
+            let reference = line.get(33..45).unwrap_or_default().to_string();
+            let mut message = String::new();
+            let mut digits = String::new();
+            for c in line.get(46..).unwrap_or_default().chars() {
+                if c.is_ascii_digit() {
+                    digits.push(c);
+                    continue;
+                }
+                if c == 'm' && !digits.is_empty() {
+                    message.push('N');
+                } else {
+                    message.push_str(&digits);
+                }
+                digits.clear();
+                message.push(c);
+            }
+            message.push_str(&digits);
+            (reference, message)
+        })
+        .collect()
+}
+
+/// With every request logged, a connection gets two lines, both under
+/// its handshake's reference: the handshake, as any request's, and its
+/// end, with how many messages went each way (2 received, 3 sent, told
+/// apart from 3 and 2). Another connection's reference is its own
+/// (decisions: *WebSockets and pub/sub*, logging).
+#[test]
+fn a_connection_logs_its_handshake_and_its_end_under_one_reference() {
+    let running = plain(websockets());
+    running.current.replace(Echo::on(&running, "", 1, true));
+    let mut client = Client::connect(&running);
+    client.text("one");
+    assert_eq!(client.frame(), text_frame("one"));
+    client.text("twice");
+    assert_eq!(
+        [client.frame(), client.frame()],
+        [text_frame("twice"), text_frame("twice")]
+    );
+    client.close(1000, "");
+    assert_eq!(client.close_frame().0, 1000);
+    let mut other = Client::connect(&running);
+    other.close(4000, "");
+    assert_eq!(other.close_frame().0, 4000);
+    let log = running.log.clone();
+    eventually("two connections' last lines", || {
+        log.text().matches(" closed ").count() == 2
+    });
+    let lines = lines(&log.text());
+    let ours: Vec<&(String, String)> = lines
+        .iter()
+        .filter(|(_, message)| message.starts_with("GET /ws"))
+        .collect();
+    let messages: Vec<&str> = ours.iter().map(|(_, m)| m.as_str()).collect();
+    assert_eq!(
+        messages,
+        [
+            "GET /ws 101 Nms",
+            "GET /ws closed 1000 after Nms: 2 received, 3 sent",
+            "GET /ws 101 Nms",
+            "GET /ws closed 4000 after Nms: 0 received, 0 sent",
+        ]
+    );
+    assert_eq!(ours[0].0, ours[1].0);
+    assert_eq!(ours[2].0, ours[3].0);
+    assert_ne!(ours[0].0, ours[2].0);
+    assert!(ours[0].0.bytes().all(|b| b.is_ascii_hexdigit()), "{ours:?}");
     running.stop();
 }

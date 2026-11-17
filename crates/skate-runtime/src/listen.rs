@@ -237,8 +237,12 @@ where
         .enable_all()
         .build()
         .map_err(ServeError::Start)?;
-    let pool = Pool::start(&settings.server, current, Arc::clone(&settings.log))
-        .map_err(ServeError::Start)?;
+    let pool = Pool::start(
+        &settings.server,
+        Arc::clone(&current),
+        Arc::clone(&settings.log),
+    )
+    .map_err(ServeError::Start)?;
     let settings = Arc::new(settings);
     let Listening { socket, bound } = listening;
     let (listener, shutdown) = {
@@ -269,6 +273,7 @@ where
     let timeout = settings.server.shutdown_timeout;
     let log = Arc::clone(&settings.log);
     let hub = Arc::new(Hub::new(settings.websockets.maximum));
+    current.attach_hub(&hub, runtime.handle().clone(), &settings);
     let server = Arc::new(Server {
         pool: Arc::clone(&pool),
         settings,
@@ -745,6 +750,14 @@ fn accept_websocket(
             websocket::accept_key(&key),
         ),
     ]);
+    // The handshake's line, as any request's: the connection's last
+    // says how it ended.
+    if handler.logs_requests() {
+        let message = format!("{line} 101 {}ms", arrived.elapsed().as_millis());
+        settings
+            .log
+            .write(&Entry::new(Level::Info, &message).reference(&reference));
+    }
     let accepted = Accepted {
         id,
         outbound,
