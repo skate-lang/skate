@@ -153,6 +153,53 @@ fn runs_requests_concurrently() {
     running.stop();
 }
 
+/// Keep-alive: a second request on the same connection is answered on
+/// it, after the first, and the connection stays open between them.
+#[test]
+fn a_connection_carries_one_request_after_another() {
+    let running = server(
+        local(),
+        Workers::Fixed(1),
+        queue(4, Duration::from_secs(5)),
+        Duration::ZERO,
+    );
+    let Bound::Tcp(address) = &running.bound else {
+        unreachable!()
+    };
+    let mut stream = std::net::TcpStream::connect(address).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    let mut answers = Vec::new();
+    for target in ["/first", "/second"] {
+        write!(stream, "GET {target} HTTP/1.1\r\nHost: t\r\n\r\n").unwrap();
+        answers.push(read_response(&mut stream));
+    }
+    assert_eq!(answers, ["GET /first ", "GET /second "]);
+    running.stop();
+}
+
+/// Reads one response with a `content-length` from `stream`, leaving the
+/// connection open, and returns its body.
+fn read_response(stream: &mut std::net::TcpStream) -> String {
+    let mut head = Vec::new();
+    let mut byte = [0];
+    while !head.ends_with(b"\r\n\r\n") {
+        stream.read_exact(&mut byte).unwrap();
+        head.push(byte[0]);
+    }
+    let head = String::from_utf8(head).unwrap();
+    let length: usize = head
+        .lines()
+        .find_map(|line| line.strip_prefix("content-length: "))
+        .unwrap()
+        .parse()
+        .unwrap();
+    let mut body = vec![0; length];
+    stream.read_exact(&mut body).unwrap();
+    String::from_utf8(body).unwrap()
+}
+
 #[test]
 fn a_full_queue_answers_503_at_once() {
     let running = server(
