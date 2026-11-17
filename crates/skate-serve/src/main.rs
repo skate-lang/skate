@@ -855,6 +855,10 @@ fn run(
             log.line(Level::Info, &shared.summary(profile.limits.shared));
             let workers = profile.server.workers.maximum();
             skate_std::shared::set_budget(1, loaded.shared_budget(&profile, workers));
+            log.line(
+                Level::Info,
+                &skate_runtime::websocket::summary(&profile.websockets),
+            );
         }
         Err(refusal) => {
             let mut refusal = *refusal;

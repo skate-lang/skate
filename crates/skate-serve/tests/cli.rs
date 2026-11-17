@@ -1731,6 +1731,30 @@ fn the_startup_log_says_what_the_constants_take() {
     );
 }
 
+/// The startup log gives what the WebSocket connections it may hold
+/// could take, at most and idle (decisions: *WebSockets and pub/sub*,
+/// 14): `maximum × (about 6KB + state + buffer)`, and `maximum × 6KB`.
+#[test]
+fn the_startup_log_says_what_the_connections_could_take() {
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n\n[profiles.production.websockets]\nmaximum = 100\nbuffer = '1MB'\n",
+        INDEX,
+    );
+    let server = start(dir.path());
+    let log = server.stop();
+    let line = lines(&log)
+        .into_iter()
+        .find(|line| line.message.starts_with("websockets: "))
+        .unwrap_or_else(|| panic!("{log}"));
+    assert_eq!(line.level, "info");
+    assert_eq!(
+        line.message,
+        "websockets: up to 100, at most 103MB (600KB when idle)"
+    );
+}
+
 /// `skate serve` under a limit on open files set with `ulimit -n`,
 /// which no process can raise past.
 fn serve_with_open_files(dir: &Path, limit: u64) -> std::process::Output {
