@@ -1002,19 +1002,221 @@ constant setPrice = (prices: Prices, price: Price): Result<void, Error> => {
 };
 ```
 
-A channel carries a line of text from whoever publishes to every process listening, and runs a function for each message in each of them. `@skate.channel` holds channels on Redis; the runtime keeps the connection that listens, **and each message starts a short, ordinary run**, as a request does, calling the function the program subscribed with, the context first. Nothing in a run waits for a message: there is no `next()` to call, and Skate code never waits for anything.
+A channel carries a line of text from whoever publishes to every process listening, and runs a function for each message in each of them. `@skate.channel` holds channels on Redis and on Postgres (`LISTEN`/`NOTIFY`, *On Postgres* below); the runtime keeps the connection that listens, **and each message starts a short, ordinary run**, as a request does, calling the function the program subscribed with, the context first. Nothing in a run waits for a message: there is no `next()` to call, and Skate code never waits for anything.
 
-- **`Channel.configure(server, name, pattern = false)` describes a channel**, as `Redis.configure` describes a server: it does no I/O and fails only with a `ConfigurationError`, for an empty name (a literal `''` is refused when the program is checked, E0688) or a `Database`. A `Channel` can be made anywhere, so its name can be computed: ``Channel.configure(cache, `inbox:{user}`)``. Two configured alike are one channel. **Postgres channels (`LISTEN`/`NOTIFY`) come in a later version**: a Postgres `Database` is accepted by the type and refused with a `ConfigurationError` saying so **(later)**, and a SQLite one has no channels.
-- **`channel.subscribe(context, onMessage, onMissed)`** makes this process run `onMessage(context, message)` for each message on the channel from now on, **one at a time, in the order they arrived**; messages on different channels run side by side. The message is a **`ChannelMessage { channel, text }`**: the text as published, and the channel it came on, so one function can serve several channels with a `match` on `message.channel`. `context` is kept as it is when `subscribe` is called, as a timer's is, and one holding a `Lock` the subscribing run holds panics, naming where it is. Both functions return `Result<void, Error>`. Subscribing again replaces this version's subscription to the channel; **`channel.unsubscribe()`** stops it, and what was waiting in its lane with it; **`channel.subscribed`** says whether this version is subscribed in this process. `subscribe` returns nothing and can't fail: it asks Redis and waits for its answer (at most the `Redis`'s `timeout`), and when Redis can't be reached it goes on trying, and `onMissed` runs once it is.
+- **`Channel.configure(server, name, pattern = false)` describes a channel**, as `Redis.configure` describes a server: it does no I/O and fails only with a `ConfigurationError`, for an empty name (a literal `''` is refused when the program is checked, E0688), a SQLite `Database` (nothing else can listen to one), or on Postgres a pattern or a name over 63 bytes. A `Channel` can be made anywhere, so its name can be computed: ``Channel.configure(cache, `inbox:{user}`)``. Two configured alike are one channel: on Postgres, the same database URL and the same name. Refusing `pattern = true` on a `Database` when the program is checked, where the server's type is known, comes later **(later)**.
+- **`channel.subscribe(context, onMessage, onMissed)`** makes this process run `onMessage(context, message)` for each message on the channel from now on, **one at a time, in the order they arrived**; messages on different channels run side by side. The message is a **`ChannelMessage { channel, text }`**: the text as published, and the channel it came on, so one function can serve several channels with a `match` on `message.channel`. `context` is kept as it is when `subscribe` is called, as a timer's is, and one holding a `Lock` the subscribing run holds panics, naming where it is. Both functions return `Result<void, Error>`. Subscribing again replaces this version's subscription to the channel; **`channel.unsubscribe()`** stops it, and what was waiting in its lane with it; **`channel.subscribed`** says whether this version is subscribed in this process. `subscribe` returns nothing and can't fail: it asks the server and waits for its answer (at most the `Redis`'s `timeout`, or as long as connecting to the database may take), and when the server can't be reached it goes on trying, and `onMissed` runs once it is.
 - **`onMissed(context, channel)` is required.** It runs whenever messages may have been lost, and means "anything before now may not have reached you: put yourself right from the source": a cache reloads, a page is told to fetch again. It runs when the connection was lost and is back, when this process fell behind (below), when a message was too large or not UTF-8 text, and when a subscription that wasn't live as `subscribe` returned becomes live. A subscriber that truly loses nothing says so where a reader can see it: `(context, channel) => ok()`. Leaving it out is E0401, with that line as the fix.
 - **Delivery is at most once, and every subscribed process runs the handler**: four servers and one publish are four runs, and a message published while nobody listens reaches nobody. So **a subscription handler does what every process must each do; work that must happen once is a job**: drop this process's cached copy, reload its settings, tell its own connections, never send the welcome email. A `publish` that a job is waiting is a wake-up; the table it's in decides who takes it, and a poll is its `onMissed`. A process's own publish reaches it too, in order with everyone else's.
 - **A handler that fails** (an error, a panic, time or memory) is logged at `error` with its channel, under a reference of its own, with the trace: ``(`onMessage` for the channel `prices_changed` failed: …)``. The next message still runs, and nothing is tried again. A handler runs under `[limits] time` as a request does, and holds up every message after it on its channel, so it returns quickly.
-- **`channel.publish(text)`** sends the text to every process subscribed now, with `PUBLISH` on the run's own connection to the server, within its time. It fails with a **`PublishError { channel, reason }`** when the server can't be reached; nothing is delivered in its place. A raw `` cache.call(integer, redis`PUBLISH orders {payload}`) `` still works, and gives the number of subscribers that `publish` drops; `SUBSCRIBE` through `call` is refused (E0696), since its connection would be another request's next.
+- **`channel.publish(text)`** sends the text to every process subscribed now, with `PUBLISH` (or Postgres's `pg_notify`) on the run's own connection to the server, within its time. It fails with a **`PublishError { channel, reason }`** when the server can't be reached; nothing is delivered in its place. A raw `` cache.call(integer, redis`PUBLISH orders {payload}`) `` still works, and gives the number of subscribers that `publish` drops; `SUBSCRIBE` through `call` is refused (E0696), since its connection would be another request's next.
 - **`pattern = true`** subscribes to every channel whose name matches `name` as a Redis glob (`orders.*`, `__keyspace@0__:cart:*`), and `message.channel` is the one that matched, which is usually the information: a keyspace event's key is in its channel's name. Redis compares every message published on the server, by anyone, with every pattern anyone holds, so keep patterns few. A pattern can be subscribed to, not published to (a `PublishError`), and a channel that one of your patterns also matches delivers each message twice. Redis's own events need its `notify-keyspace-events` setting, and `__keyevent@0__:expired` is a plain channel whose message is the key that expired.
-- **Underneath, each process holds one connection per Redis server for its channels**, opened from the `Redis`'s own settings (URL, TLS, password, `[network] destinations`) and never one of the pooled connections, and **always reads it**, so Redis never sees a slow reader. A channel two versions both want is subscribed once. When the connection is lost, a warning says so, the server reconnects and subscribes again, and each channel's `onMissed` runs once Redis has it. Redis Cluster and Sentinel aren't supported, as for `call`.
+- **Underneath, each process holds one connection per Redis server (or Postgres database) for its channels**, opened from the `Redis`'s own settings (URL, TLS, password, `[network] destinations`) and never one of the pooled connections, and **always reads it**, so Redis never sees a slow reader. A channel two versions both want is subscribed once. When the connection is lost, a warning says so (`the subscriber connection to redis://cache.internal was lost: …`, or `the listening connection to postgres://…` on Postgres), the server reconnects after 100 ms, doubling to 5 s, and subscribes again, and each channel's `onMissed` runs once the server has it. Redis Cluster and Sentinel aren't supported, as for `call`.
 - **Falling behind:** each channel's messages wait their turn in a lane held to **`[profiles.<name>.subscriptions] buffer`** (1MB of text). A message that would take it past that drops everything waiting, itself too, puts `onMissed` next, and is logged with the count; messages after it queue as usual. A message over **`message`** (64KB) isn't delivered, and runs `onMissed`; publish an id and let the handler read the rest. **`maximum`** (10,000) is how many channels a process may subscribe to at once, so a loop that subscribes per user and never unsubscribes fails loudly, with a panic naming the setting. All three are read as the server starts, and a declared profile sets them as it sets every setting.
 - **A subscription belongs to the version of the program that made it**, as a timer does (*Timers and shared values*): one made in `onStart` (or by the top level) waits until `onStart` returns `ok`, so a handler never runs before it has, and a failed `onStart` leaves nothing behind. During a reload both versions' handlers run for each message, until the old one is released; then its subscriptions are dropped, named after its timers in the release line (`version 1: 1 subscription was dropped (prices_changed)`). A subscription made from a request is memory: a restart forgets it, and a reload drops it with the old version, so `onStart` makes again, from the rows, what the program always wants. At shutdown the connections close first, nothing more runs, and the messages still waiting are counted in one line.
 - **Testing them:** **`interceptChannels()`** from `@skate.test` keeps a test's channels in the test: for the rest of it, a publish runs this test's subscribers to that channel at once, before `publish` returns, each as a run of its own, and nothing reaches a server. Without it, `subscribe` and `publish` panic, so a test never reaches a real server by accident. **`loseMessages(channel)`** runs the `onMissed` of this test's subscription to `channel`, as a lost connection would, since the function that matters most on a bad day is otherwise the one no test runs. A test subscribes as the program does, by calling `app.onStart(context)` with a context of its own, and each test starts with none.
+
+#### On Postgres
+
+An app already on Postgres gets channels with no other service to run: `Channel.configure(db, 'jobs')` on a Postgres `Database` is a `LISTEN`/`NOTIFY` channel, and the database itself can publish to it, from a trigger, a migration or a hand-typed `NOTIFY`.
+
+```sql
+-- Tells every listener when the flags change: the app's own writes, a
+-- migration and a hand-typed UPDATE all count.
+CREATE FUNCTION tell_flags_changed() RETURNS trigger AS $$
+BEGIN PERFORM pg_notify('flags_changed', ''); RETURN NULL; END $$ LANGUAGE plpgsql;
+CREATE TRIGGER flags_changed AFTER INSERT OR UPDATE OR DELETE ON flags
+    FOR EACH STATEMENT EXECUTE FUNCTION tell_flags_changed();
+```
+
+- **The name is taken as written**: each process runs `LISTEN "flags_changed"` with the name quoted, so `Jobs` and `jobs` are two channels, and a trigger's `pg_notify('Jobs', …)` reaches `Channel.configure(db, 'Jobs')`. SQL's own `NOTIFY Jobs` folds an unquoted name to `jobs`, as Postgres folds every identifier; `pg_notify` takes it as written. A name is at most 63 bytes, Postgres's longest identifier, and there are no patterns: a program names each channel it listens to.
+- **`publish` is `SELECT pg_notify(name, text)` on the run's own connection to the `Database`**, so inside `db.beginTransaction()` the notification is sent when the transaction commits, and not at all if it rolls back: a row and the news of it go together or not at all. Two identical publishes (the same channel and text) in one transaction arrive once, Postgres's rule; different ones arrive in the order published, and transactions in the order they committed. The name and the text together may be 7,900 bytes at most (Postgres takes under 8,000), and more is a `PublishError` before anything is sent: publish an id, and let the handler read the rest from the database.
+- **Each process listens on one connection of its own per database** (per URL), opened as any connection from that `Database` is (its TLS rules, `[network] destinations`, `[files]` for a socket) and never one of the pooled ones. It's always read, since a listener that stops holds back the notification queue of the whole Postgres server, and it never opens a transaction, inside which a session hears nothing. **It must reach Postgres itself**: through PgBouncer in transaction mode it hears nothing, and says nothing either; session mode works, as does a direct connection beside the pooled ones. And since a listener must always be read, a query that runs `LISTEN` (or `UNLISTEN`) itself is a `QueryError`: the run's connection goes back to the pool when it ends, where nothing reads it. `NOTIFY` in SQL is a query like any other.
+- **What it costs**: a commit that sent a notification takes a lock that serialises such commits across the whole server, so throughput is bounded by commits. Delivery is at most once, as on Redis: a notification sent while nobody listens reaches nobody. So the table is the truth: `onMissed` covers a dropped connection, and a timer that polls covers a notification sent while nobody listened.
+
+| | Redis | Postgres |
+|---|---|---|
+| Another service to run | Yes | No, for an app already on Postgres |
+| Message size | `subscriptions.message` (64KB) | Name and text 7,900 bytes |
+| Throughput | Hundreds of thousands a second | Bounded by commits: a server-wide lock on each that notified |
+| With the app's transaction | No: sent at once | Yes: sent at commit, dropped on rollback |
+| Sent by the database itself (a trigger) | No | Yes |
+| Patterns | Yes | No |
+| Behind a pooler | Fine | Needs a direct or session-mode connection |
+| Connections per process | One more per Redis server | One more per database |
+
+A back office on Postgres, served by every process: feature flags each process keeps in memory, read again whenever the trigger above says the table changed, and a queue of jobs worked as soon as one is queued, with a sweep every minute for any whose news was lost. A job is told to every process, and the table's `SKIP LOCKED` decides which one works it; that's the line between the two kinds of work: a subscription handler does what every process must each do, and a job is done once. It's tested on a real Postgres, its channels intercepted, by `src/index.test.sk8` beside it, and served two processes at once by `skate serve`'s own tests.
+
+<!-- example: corpus/postgres/back_office/src/index.sk8 -->
+```sk8
+// A back office on Postgres, with no other service to run: feature
+// flags every process keeps in memory, read again whenever a trigger
+// says the table changed, and a queue of jobs worked as soon as one is
+// queued, with a sweep every minute for any whose news was lost
+// (`docs/language.md`, *Channels*). Its tables are `schema.sql`.
+//
+// `skate-test`'s Postgres test runs `index.test.sk8` on a throwaway
+// database that `DATABASE_URL` names, and `skate-serve`'s
+// `postgres_channels.rs` serves it, two processes at once.
+
+import @skate.channel [Channel, ChannelMessage];
+import @skate.http [Application, Request, Response, Status];
+import @skate.log [log];
+import @skate.process [Environment, Shared, Timers];
+import @skate.sql [sql, Database];
+import @skate.timestamp [Duration, Timestamp];
+
+export type Flags = { newCheckout: boolean, banner: string | null };
+
+export type Context = {
+    db: Database,
+    // The flags as this process last read them: every run in the
+    // process reads them without a query.
+    flags: Shared<Flags>,
+    timers: Timers,
+    // Two Postgres channels: a trigger publishes on the first, a request
+    // that queues a job on the second.
+    flagsChanged: Channel,
+    jobQueued: Channel,
+};
+
+type Settings = { DATABASE_URL: string };
+
+constant settings = Environment.decode(Settings, Environment.all()) ?? panic('set DATABASE_URL');
+
+export constant db = Database.configure(settings.DATABASE_URL) ?? panic('a Postgres URL');
+
+// A context on `db`, its flags not read yet. Naming a channel does no
+// I/O.
+export constant contextOn = (database: Database): Context => Context({
+    db: database,
+    flags: Shared.create(Flags({ newCheckout: false, banner: null })),
+    timers: Timers.create(),
+    flagsChanged: Channel.configure(database, 'flags_changed') ?? panic('a channel'),
+    jobQueued: Channel.configure(database, 'job_queued') ?? panic('a channel'),
+});
+
+// Reads the flags into this process's copy.
+constant loadFlags = (context: Context): Result<void, Error> => {
+    constant read = try context.db.one(
+        Flags,
+        sql`SELECT new_checkout AS "newCheckout", banner FROM flags`,
+    );
+    context.flags.set(read);
+    return ok();
+};
+
+type Job = { id: integer, kind: string, orderId: integer };
+
+constant perform = (context: Context, job: Job): Result<void, Error> => {
+    log('info', `worked job {job.id}: {job.kind} for order {job.orderId}`);
+    return ok();
+};
+
+// Takes one queued job, if there is one, and does it. `SKIP LOCKED`
+// keeps two processes from taking the same one, so every process can be
+// told about every job.
+constant workOne = (context: Context): Result<boolean, Error> => {
+    try context.db.beginTransaction();
+    defer context.db.rollback();
+    constant job = try context.db.oneOrNull(
+        Job,
+        sql`DELETE FROM jobs
+            WHERE id = (SELECT id FROM jobs ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1)
+            RETURNING id, kind, order_id AS "orderId"`,
+    ) ??
+        return ok(false);
+    try perform(context, job);
+    try context.db.commit();
+    return ok(true);
+};
+
+// Works the queue, up to ten jobs a run. It runs when a job is queued,
+// when news of one may have been lost, and every minute regardless: a
+// notification reaches whoever is listening at most once, so the table
+// is the truth, and this timer is what makes sure it's read.
+export constant sweep = (context: Context): Result<void, Error> => {
+    // Set first, so a failure below doesn't end the sweeping.
+    context.timers.set('sweep-jobs', Timestamp.now() + Duration.fromMinutes(1), context, sweep);
+    mutable done = 0;
+    mutable more = true;
+    while (more && done < 10) {
+        more = try workOne(context);
+        done += 1;
+    }
+    if (more) {
+        context.timers.set('sweep-jobs', Timestamp.now(), context, sweep);
+    }
+    return ok();
+};
+
+// On every notification, and whenever one may have been missed (the
+// connection dropped; this process fell behind), read the flags again,
+// or work the queue.
+constant onFlagsChanged = (context: Context, message: ChannelMessage): Result<void, Error> =>
+    loadFlags(context);
+
+constant onFlagsMissed = (context: Context, channel: string): Result<void, Error> =>
+    loadFlags(context);
+
+constant onJobQueued = (context: Context, message: ChannelMessage): Result<void, Error> =>
+    sweep(context);
+
+constant onJobsMissed = (context: Context, channel: string): Result<void, Error> => sweep(context);
+
+// Subscribes first, then reads: a change made in between is a message
+// waiting for `onStart` to return, never one missed.
+constant start = (context: Context): Result<void, Error> => {
+    context.flagsChanged.subscribe(context, onFlagsChanged, onFlagsMissed);
+    context.jobQueued.subscribe(context, onJobQueued, onJobsMissed);
+    try loadFlags(context);
+    // Whatever was queued while nobody was listening.
+    return sweep(context);
+};
+
+type NewOrder = { item: string };
+
+// Reads the flags from memory, and queues a job by a row and a
+// notification in one transaction: Postgres sends the notification when
+// the transaction commits, and not at all if it rolls back.
+constant placeOrder = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => {
+    constant order = try request.decodeJson(NewOrder);
+    constant checkout = (context.flags.get().newCheckout) ? 'new' : 'classic';
+    try context.db.beginTransaction();
+    defer context.db.rollback();
+    constant placed = try context.db.one(
+        type { id: integer },
+        sql`INSERT INTO orders (item, checkout) VALUES ({order.item}, {checkout}) RETURNING id`,
+    );
+    try context.db.execute(sql`INSERT INTO jobs (kind, order_id) VALUES ('receipt', {placed.id})`);
+    try context.jobQueued.publish('');
+    try context.db.commit();
+    return ok(response.setStatus(Status.created).setJson(placed));
+};
+
+constant respond = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => {
+    if (request.url.path == '/orders') {
+        return placeOrder(context, request, response);
+    }
+    return ok(response.setJson(context.flags.get()));
+};
+
+export constant app = Application.create(
+    context = contextOn(db),
+    onRequest = (context: Context, request: Request, response: Response) =>
+        respond(context, request, response) ?? panic('the request failed'),
+    onStart = start,
+);
+```
+
 
 ### Cryptography
 

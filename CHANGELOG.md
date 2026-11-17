@@ -95,8 +95,24 @@ do for you.
   dropped (`version 1: 1 subscription was dropped (prices_changed)`).
   `interceptChannels()` in `@skate.test` keeps a test's publishes in
   the test, running its subscribers at once, and `loseMessages(channel)`
-  runs `onMissed`. Postgres channels come later: a Postgres `Database`
-  is refused with a `ConfigurationError` that says so.
+  runs `onMissed`.
+- **Channels on Postgres**: `Channel.configure(db, 'jobs')` on a
+  Postgres `Database` is a `LISTEN`/`NOTIFY` channel, so an app already
+  on Postgres gets pub/sub with no Redis to run, and a trigger's
+  `pg_notify('jobs', NEW.id::text)` reaches it with no Skate on the
+  sending side. The name is taken as written (`LISTEN "jobs"`), 63
+  bytes at most, with no patterns. `publish` is `pg_notify` on the
+  run's own connection, so inside a transaction it's sent at commit and
+  not at all on rollback; a name and text over 7,900 bytes together is
+  a `PublishError` before anything is sent. Each process listens on
+  one connection of its own per database, which must reach Postgres
+  itself: through PgBouncer in transaction mode it hears nothing. A lost
+  connection is a warning (`the listening connection to … was lost`), a
+  reconnect, and `onMissed` for its channels, as on Redis. A SQLite
+  `Database` is still refused, the message now naming Postgres too.
+  A query that runs `LISTEN` itself is now a `QueryError` on Postgres:
+  its connection would go back to the pool still listening, where
+  nothing reads it; subscribe to the channel instead.
 - **A Redis command in a request no longer fails with the memory limit
   when the request had let go of values older than its run**: the room
   a native asks for before it allocates was counted as none.
