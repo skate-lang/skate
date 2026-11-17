@@ -1,0 +1,175 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "expressions are evaluated left to right, in the order written: a record's fields, a constructor's, a spread's overrides, nested records, positional and named arguments, then the defaults left out, array items, a map's entries, template holes, an operator's operands, a method's receiver before its arguments, and a function value before its arguments, a value before its index, and an assignment's index before its value"
+---
+global g13 log: Shared<string> = index.log
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, UpgradeRequired => @skate.http.UpgradeRequired.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, UpgradeRequired => @skate.http.UpgradeRequired.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, WebSocketClosed => @skate.http.WebSocketClosed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidImage => @skate.image.InvalidImage.message, LockBusy => @skate.lock.LockBusy.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r3 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r4 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r5 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r6 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r7 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+fn index.mark(name%0: string): string {
+    let before%1: string = call @skate.process.Shared.get(g13)
+    call @skate.process.Shared.set(g13, if(equal(before%1, ""), name%0, add(add(before%1, " "), name%0)))
+    return name%0
+}
+
+fn index.taken(): string {
+    let ran%0: string = call @skate.process.Shared.get(g13)
+    call @skate.process.Shared.set(g13, "")
+    return ran%0
+}
+
+fn index.at(name%0: string, index%1: integer): integer {
+    call index.mark(name%0)
+    return index%1
+}
+
+fn index.pair(a%0: string, b%1: string): string {
+    return add(a%0, b%1)
+}
+
+fn index.three(a%0: string, b%1: string, c%2: string): string {
+    return add(add(a%0, b%1), c%2)
+}
+
+fn index.Box.open(self%0: Box, with%1: string): string {
+    return add(self%0.label#0, with%1)
+}
+
+fn index.boxed(): Box {
+    return Box { call index.mark("receiver") }
+}
+
+fn index.items(): string[] {
+    call index.mark("items")
+    return ["first", "second"]: string[]
+}
+
+fn index.pick(): (text: string) => string {
+    call index.mark("pick")
+    return closure index.pick#1 []
+}
+
+fn index.main(): { arguments: string, array: string, assignment: string, callee: string, constructor: string, defaults: string, holes: string, index: string, map: string, method: string, named: string, nested: string, operands: string, record: string, spread: string, values: string } {
+    let record%2: { first: string, second: string } = {
+        let written%0: string = call index.mark("second")
+        let written%1: string = call index.mark("first")
+        record { written%1, written%0 }
+    }
+    let fromRecord%3: string = call index.taken()
+    let point%6: Point = {
+        let written%4: string = call index.mark("y")
+        let written%5: string = call index.mark("x")
+        Point { written%5, written%4 }
+    }
+    let fromConstructor%7: string = call index.taken()
+    let spread%11: { a: string, b: string } = {
+        let spread%8: { a: string, b: string } = record { call index.mark("base"), "" }
+        let b%9: string = call index.mark("b")
+        let a%10: string = call index.mark("a")
+        record { a%10, b%9 }
+    }
+    let fromSpread%12: string = call index.taken()
+    let nested%17: { last: string, outer: { a: string, b: string } } = {
+        let written%15: { a: string, b: string } = {
+            let written%13: string = call index.mark("outer.b")
+            let written%14: string = call index.mark("outer.a")
+            record { written%14, written%13 }
+        }
+        let written%16: string = call index.mark("last")
+        record { written%16, written%15 }
+    }
+    let fromNested%18: string = call index.taken()
+    let positional%19: string = call index.pair(call index.mark("one"), call index.mark("two"))
+    let fromArguments%20: string = call index.taken()
+    let named%23: string = {
+        let written%21: string = call index.mark("b")
+        let written%22: string = call index.mark("a")
+        call index.pair(written%22, written%21)
+    }
+    let fromNamed%24: string = call index.taken()
+    let defaulted%28: string = {
+        let arg2%25: string = call index.mark("c")
+        let arg0%26: string = call index.mark("a")
+        let arg1%27: string = call index.three#default.b(arg0%26)
+        call index.three(arg0%26, arg1%27, arg2%25)
+    }
+    let fromDefaults%29: string = call index.taken()
+    let array%30: string[] = [call index.mark("x"), call index.mark("y")]: string[]
+    let fromArray%31: string = call index.taken()
+    let map%34: Map<string, string> = map_from_record({
+        let written%32: string = call index.mark("second")
+        let written%33: string = call index.mark("first")
+        record { written%33, written%32 }
+    })
+    let fromMap%35: string = call index.taken()
+    let holes%36: string = add(call index.mark("p"), call index.mark("q"))
+    let fromHoles%37: string = call index.taken()
+    let operands%38: string = add(call index.mark("left"), call index.mark("right"))
+    let fromOperands%39: string = call index.taken()
+    let opened%40: string = call index.Box.open(call index.boxed(), call index.mark("argument"))
+    let fromMethod%41: string = call index.taken()
+    let called%42: string = call_value call index.pick()(call index.mark("arg"))
+    let fromCallee%43: string = call index.taken()
+    let indexed%45: string = or_else({
+        let entry%44: Result<string, IndexOutOfRange> = get(call index.items(), call index.at("index", 1: integer))
+        if(is_failure(entry%44), coerce(null to string | null), coerce(unwrap_ok(entry%44) to string | null))
+    }, "")
+    let fromIndex%46: string = call index.taken()
+    let mutable stack%47: string[] = ["bottom", "top"]: string[]
+    let popped%50: { a: string, b: string[] } = {
+        let written%48: string[] = stack%47
+        let written%49: string = or_else(call_mutating @skate.array.$Item[].pop(stack%47) into stack%47, "")
+        record { written%49, written%48 }
+    }
+    let mutable slots%51: string[] = ["", ""]: string[]
+    slots%51[call index.at("index", 1: integer)] = call index.mark("value")
+    let fromAssignment%52: string = call index.taken()
+    let values%56: string = call @skate.array.string[].join([record%2.first#0, point%6.x#0, spread%11.a#0, nested%17.last#0, positional%19, named%23, defaulted%28, or_else({
+        let entry%53: Result<string, IndexOutOfRange> = get(array%30, 0: integer)
+        if(is_failure(entry%53), coerce(null to string | null), coerce(unwrap_ok(entry%53) to string | null))
+    }, ""), or_else({
+        let entry%54: Result<string, MissingKey> = get(map%34, "first")
+        if(is_failure(entry%54), coerce(null to string | null), coerce(unwrap_ok(entry%54) to string | null))
+    }, ""), holes%36, operands%38, opened%40, called%42, indexed%45, or_else({
+        let entry%55: Result<string, IndexOutOfRange> = get(slots%51, 1: integer)
+        if(is_failure(entry%55), coerce(null to string | null), coerce(unwrap_ok(entry%55) to string | null))
+    }, ""), add(popped%50.a#0, to_text(call @skate.array.$Item[].length(popped%50.b#1)))]: string[], "/")
+    return {
+        let written%57: string = fromRecord%3
+        let written%58: string = fromConstructor%7
+        let written%59: string = fromSpread%12
+        let written%60: string = fromNested%18
+        let written%61: string = fromArguments%20
+        let written%62: string = fromNamed%24
+        let written%63: string = fromDefaults%29
+        let written%64: string = fromArray%31
+        let written%65: string = fromMap%35
+        let written%66: string = fromHoles%37
+        let written%67: string = fromOperands%39
+        let written%68: string = fromMethod%41
+        let written%69: string = fromCallee%43
+        let written%70: string = fromIndex%46
+        let written%71: string = fromAssignment%52
+        let written%72: string = values%56
+        record { written%61, written%64, written%71, written%69, written%58, written%63, written%66, written%70, written%65, written%68, written%62, written%60, written%67, written%57, written%59, written%72 }
+    }
+}
+
+fn index.log(): Shared<string> {
+    return call @skate.process.Shared.create("", type string)
+}
+
+fn index.pick#1(text%0: string): string {
+    return text%0
+}
+
+fn index.three#default.b(a%0: string): string {
+    return call index.mark(add("b=", a%0))
+}

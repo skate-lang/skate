@@ -222,6 +222,12 @@ do for you.
   as one union (`Database | Redis`) could compare equal with `==`, and
   be taken for one key in a `Map` or one item in a `Set`, when each was
   the first of its kind a program configured.
+- A record literal's fields, and a call's named arguments, are evaluated
+  in the order they're written. They ran in the order of the field
+  names and of the parameters, so in `{ second: log('second'), first:
+  log('first') }` the call written second ran first. A parameter's
+  default now runs after every argument written. Everything else was
+  already evaluated left to right.
 
 ## 0.2 (2026-11-16)
 
