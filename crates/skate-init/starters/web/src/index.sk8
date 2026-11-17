@@ -6,7 +6,7 @@
 
 import @skate.embed [embedFile];
 import @skate.html [html, Html, Page];
-import @skate.http [Request, Response, Routes];
+import @skate.http [Application, Request, Response, Routes];
 import @skate.log [log, Log];
 
 // What every handler is given. Add what yours need, such as a
@@ -58,12 +58,13 @@ constant routes = Routes.create(Context)
     .add('GET', '/greetings/:name', handleGreeting)
     .addFile('/site.css', embedFile('assets/site.css'));
 
-// The server calls `main` once per request and sends what it returns.
-export constant main = (request: Request, response: Response): Response =>
-    respond({ log }, request, response);
+// What the server serves: the entrypoint's exported `app`. Its context
+// is built once, as the program loads; the server calls `respond` with
+// it once per request and sends what it returns.
+export constant app = Application.create(context = Context({ log }), onRequest = respond);
 
 // The response to `request`. A failure becomes a response here: no
 // route for the path is a 404, and anything unexpected a 500, logged.
-export constant respond = (context: Context, request: Request, response: Response): Response =>
+constant respond = (context: Context, request: Request, response: Response): Response =>
     routes.dispatch(context, request, response).catch((error) =>
         ok(response.answer(error, 'text')));

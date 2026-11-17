@@ -7,7 +7,8 @@ global g12 routes: ((request: Request) => integer)[] = index.routes
 global g13 items: { hidden: boolean }[] = index.items
 global g14 greeting: string = index.greeting
 global g15 title: Html = index.title
-global g16 internal: integer = lib.users.internal
+global g16 app: Application<{}> = index.app
+global g17 internal: integer = lib.users.internal
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
@@ -18,12 +19,12 @@ dispatch r5 SessionBackend.removeExpired: DatabaseBackend => @skate.session.Data
 dispatch r6 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
 dispatch r7 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
 
-fn index.main(request%0: Request, response%1: Response): Response {
-    let user%2: User = or_else(call lib.users.findUser(request%0.url#3.path#3), {
-        return call @skate.http.Response.setStatus(response%1, g4)
+fn index.respond(context%0: {}, request%1: Request, response%2: Response): Response {
+    let user%3: User = or_else(call lib.users.findUser(request%1.url#3.path#3), {
+        return call @skate.http.Response.setStatus(response%2, g4)
         null
     })
-    return call @skate.http.Response.setStatus(response%1, call index.page(user%2))
+    return call @skate.http.Response.setStatus(response%2, call index.page(user%3))
 }
 
 fn index.home(request%0: Request): integer {
@@ -113,6 +114,15 @@ fn index.greeting(): string {
 
 fn index.title(): Html {
     return add(add("<h1>", escape(g14 @text)), "</h1>")
+}
+
+fn index.app(): Application<{}> {
+    return {
+        let arg0%0: {} = record {  }
+        let arg1%1: (context: {}, request: Request, response: Response) => Response = index.respond
+        let arg2%2: (context: {}) => Result<void, Error> = call @skate.http.Application.create#default.onStart(arg0%0, arg1%1)
+        call @skate.http.Application.create(arg0%0, arg1%1, arg2%2)
+    }
 }
 
 fn lib.users.internal(): integer {

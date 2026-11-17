@@ -1,4 +1,4 @@
-import @skate.http [Request, Response, Status];
+import @skate.http [Application, Request, Response, Status];
 import @skate.html [html];
 import lib.users [User, findUser as lookUp];
 
@@ -6,7 +6,7 @@ import lib.users [User, findUser as lookUp];
 // dependency, so this isn't a cycle.
 constant routes = [home, about];
 
-export constant main = (request: Request, response: Response): Response => {
+constant respond = (context: {}, request: Request, response: Response): Response => {
     constant user = lookUp(request.url.path) ?? return response.setStatus(Status.notFound);
     return response.setStatus(page(user));
 };
@@ -43,3 +43,5 @@ constant items: { hidden: boolean }[] = [];
 
 type Admin extends User = { name: string };
 type Guest extends User = { visits: integer };
+
+export constant app = Application.create(context = {}, onRequest = respond);

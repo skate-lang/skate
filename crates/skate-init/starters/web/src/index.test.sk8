@@ -1,13 +1,13 @@
-// Tests call `respond` with a request they build and a context of
-// their own, so no server or network is involved.
+// Tests call the app's `onRequest` with a request they build and a
+// context of their own, so no server or network is involved.
 
 import @skate.http [Request, Response];
 import @skate.log [log];
 import @skate.test [describe, it, assert, assertEqual, createResponse];
-import index [respond];
+import index [app, Context];
 
 constant get = (path: string): Response =>
-    respond({ log }, Request.create('GET', path), createResponse());
+    app.onRequest(Context({ log }), Request.create('GET', path), createResponse());
 
 // A body is `bytes`; these are text the handler wrote.
 constant readText = (sent: Response): string => string(sent.body) ?? panic('the body is text');

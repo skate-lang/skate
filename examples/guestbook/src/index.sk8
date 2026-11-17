@@ -19,7 +19,7 @@
 // (`Error`, `Result` and `ok` are built in).
 import @skate.embed [embedFile];
 import @skate.errors [Validator];
-import @skate.http [NotFound, Request, Response, Route, Routes, Status];
+import @skate.http [Application, NotFound, Request, Response, Route, Routes, Status];
 import @skate.html [html, Html, Page];
 import @skate.log [log, Log];
 import @skate.session [SessionStore];
@@ -37,8 +37,9 @@ constant db = try Database.configure('sqlite:guestbook.sqlite');
 
 // Record types. Their fields are the columns a query reads and the
 // members a JSON body has: the type is the schema. Only what
-// another file needs is exported: `main` and `respond` for the server
-// and the tests, and `Context` and `Visitor` for the tests to build their own.
+// another file needs is exported: `app` for the server and the tests,
+// `respond` for the tests, and `Context` and `Visitor` for the tests to
+// build their own.
 type Entry = { id: integer, title: string, body: string };
 // `name` may be left out (`null`): a visitor needn't say who they are.
 type NewEntry = { title: string, body: string, name: string | null };
@@ -90,17 +91,21 @@ constant pages = Routes.create(Context)
 // links to it: `entryRoute.fill({ id: 7 })` is `'/entries/7'`.
 constant entryRoute = Route.create('/entries/:id', type { id: integer });
 
-// The server calls `main` once per request, handing it the request and
-// a seed response that carries the project's defaults, and sends back
-// whatever `main` returns. Exactly one response per request is
-// therefore a matter of the type, not of the paths through the code.
+// What the server serves: the entrypoint's exported `app`. Its context
+// is built once, as the program loads, and the server calls `respond`
+// with it once per request, handing it the request and a seed response
+// that carries the project's defaults, and sends back whatever it
+// returns. Exactly one response per request is therefore a matter of
+// the type, not of the paths through the code.
 //
 // `log` is `@skate.log`'s, an ordinary function: its entries go to the
 // server's log on standard error, each with the request's reference and
 // the line that wrote it, and the profile in `skate.toml` says which
 // levels are kept (production drops `'debug'`).
-export constant main = (request: Request, response: Response): Response =>
-    respond({ db, log, sessions }, request, response);
+export constant app = Application.create(
+    context = Context({ db, log, sessions }),
+    onRequest = respond,
+);
 
 // The response to `request`.
 //

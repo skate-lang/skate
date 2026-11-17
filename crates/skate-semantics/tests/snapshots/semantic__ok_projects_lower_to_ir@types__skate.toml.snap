@@ -10,6 +10,7 @@ global g15 names: string[] = index.names
 global g16 empty: string[] = index.empty
 global g17 greeting: string = index.greeting
 global g18 origin: Point = lib.shapes.origin
+global g19 app: Application<{}> = index.app
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
@@ -96,9 +97,9 @@ fn index.local(count%0: integer): integer {
     return row%1.id#0
 }
 
-fn index.main(request%0: Request, response%1: Response): Response {
-    let user%2: User = call index.drafts()
-    return response%1
+fn index.respond(context%0: {}, request%1: Request, response%2: Response): Response {
+    let user%3: User = call index.drafts()
+    return response%2
 }
 
 fn lib.shapes.distance(a%0: Point, b%1: Point): float {
@@ -149,4 +150,13 @@ fn index.summary#2(n%0: integer): integer {
 
 fn lib.shapes.origin(): Point {
     return Point { 0.0: float, 0.0: float }
+}
+
+fn index.app(): Application<{}> {
+    return {
+        let arg0%0: {} = record {  }
+        let arg1%1: (context: {}, request: Request, response: Response) => Response = index.respond
+        let arg2%2: (context: {}) => Result<void, Error> = call @skate.http.Application.create#default.onStart(arg0%0, arg1%1)
+        call @skate.http.Application.create(arg0%0, arg1%1, arg2%2)
+    }
 }

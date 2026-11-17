@@ -4,7 +4,7 @@
 // the compiler. `semantic.rs`'s `a_handler_without_types_is_one_mistake`
 // pins the codes and the fix.
 
-import @skate.http [Request, Response, Routes];
+import @skate.http [Application, Request, Response, Routes];
 
 type Context = { name: string };
 
@@ -24,7 +24,7 @@ constant handleAbout = (context, request, response) => ok(response.setText('abou
 
 constant about = Routes.create(Context).add('GET', '/about', handleAbout);
 
-export constant main = (request: Request, response: Response): Response =>
+constant respond = (context: {}, request: Request, response: Response): Response =>
     pages.dispatch({ name: 'home' }, request, response).catch((error) =>
         ok(response.answer(error, 'text')));
 
@@ -37,3 +37,5 @@ export constant serveAbout = (request: Request, response: Response): Response =>
 constant apply = (handle: (value: $Input) => integer): integer => 0;
 
 constant run = (): integer => apply((value) => 1);
+
+export constant app = Application.create(context = {}, onRequest = respond);

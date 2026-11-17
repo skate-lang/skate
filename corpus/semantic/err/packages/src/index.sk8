@@ -1,8 +1,10 @@
-import @skate.http [Request, Response];
+import @skate.http [Application, Request, Response];
 import std.sql [sql];
 import @skate.mail [send];
 import @acme.billing [Invoice];
 import @skate [x];
 import lib.@x [y];
 
-export constant main = (request: Request, response: Response): Response => response;
+constant respond = (context: {}, request: Request, response: Response): Response => response;
+
+export constant app = Application.create(context = {}, onRequest = respond);

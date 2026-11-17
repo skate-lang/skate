@@ -1,3 +1,5 @@
-import @skate.http [Request, Response];
+import @skate.http [Application, Request, Response];
 
-export constant main = (request: Request, response: Response): Response => response;
+constant respond = (context: {}, request: Request, response: Response): Response => response;
+
+export constant app = Application.create(context = {}, onRequest = respond);

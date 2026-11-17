@@ -7,29 +7,30 @@ global g12 routes = index.routes
 global g13 items = index.items
 global g14 greeting = index.greeting
 global g15 title = index.title
-global g16 internal = lib.users.internal
+global g16 app = index.app
+global g17 internal = lib.users.internal
 
-fn index.main (src/index.sk8) params=2 captures=0 frame=9
-    ; r0=request r1=response r2=user
-    0  GetField r4, r0, .url, #3            ; 10:28
-    1  GetField r3, r4, .path, #3
-    2  Call r3, lib.users.findUser          ; 10:21
-    3  Move r2, r3
-    4  IsNull r5, r2
-    5  JumpIfFalse r5, -> 12
-    6  Move r7, r1                          ; 10:56
-    7  LoadGlobal r8, g4 Status.notFound    ; 10:75
-    8  Call r7, @skate.http.Response.setStatus ; 10:56
-    9  Move r6, r7
-   10  Return r6                            ; 10:49
-   11  LoadNull r2
-   12  Move r4, r1                          ; 11:12
-   13  Move r6, r2                          ; 11:36
-   14  Call r6, index.page                  ; 11:31
-   15  Move r5, r6
-   16  Call r4, @skate.http.Response.setStatus ; 11:12
-   17  Move r3, r4
-   18  Return r3
+fn index.respond (src/index.sk8) params=3 captures=0 frame=10
+    ; r0=context r1=request r2=response r3=user
+    0  GetField r5, r1, .url, #3            ; 10:28
+    1  GetField r4, r5, .path, #3
+    2  Call r4, lib.users.findUser          ; 10:21
+    3  Move r3, r4
+    4  IsNull r6, r3
+    5  JumpIfFalse r6, -> 12
+    6  Move r8, r2                          ; 10:56
+    7  LoadGlobal r9, g4 Status.notFound    ; 10:75
+    8  Call r8, @skate.http.Response.setStatus ; 10:56
+    9  Move r7, r8
+   10  Return r7                            ; 10:49
+   11  LoadNull r3
+   12  Move r5, r2                          ; 11:12
+   13  Move r7, r3                          ; 11:36
+   14  Call r7, index.page                  ; 11:31
+   15  Move r6, r7
+   16  Call r5, @skate.http.Response.setStatus ; 11:12
+   17  Move r4, r5
+   18  Return r4
 
 fn index.home (src/index.sk8) params=1 captures=0 frame=3
     ; r0=request
@@ -163,6 +164,21 @@ fn index.title (src/index.sk8) params=0 captures=0 frame=6
     4  LoadConst r5, "</h1>"
     5  ConcatStr r0, r1, r5
     6  Return r0
+
+fn index.app (src/index.sk8) params=0 captures=0 frame=10
+    ; r0=arg0 r1=arg1 r2=arg2
+    0  MakeRecord r0, {}, r4                ; 47:52
+    1  MakeClosure r1, index.respond        ; 47:68
+    2  Copy r5, r0                          ; 47:52
+    3  Copy r6, r1                          ; 47:68
+    4  Call r5, @skate.http.Application.create#default.onStart ; 47:23
+    5  Move r2, r5
+    6  Move r7, r0                          ; 47:52
+    7  Move r8, r1                          ; 47:68
+    8  Move r9, r2                          ; 47:23
+    9  Call r7, @skate.http.Application.create
+   10  Move r3, r7
+   11  Return r3
 
 fn lib.users.internal (src/lib/users.sk8) params=0 captures=0 frame=1
     0  LoadInt r0, 1                        ; 9:21

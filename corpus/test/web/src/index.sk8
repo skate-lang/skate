@@ -1,14 +1,17 @@
-// A small web app: `main` routes by path and returns one response,
-// derived from the seed response the server hands it.
+// A small web app: its `onRequest` routes by path and returns one
+// response, derived from the seed response the server hands it.
 
-import @skate.http [Request, Response, Status];
+import @skate.http [Application, Request, Response, Status];
 import @skate.html [html];
 
 type User = { id: integer, name: string, balance: decimal };
 
 constant grace = User({ id: 2, name: 'Grace', balance: 0.00 });
 
-export constant main = (
+export constant app = Application.create(context = {}, onRequest = respond);
+
+constant respond = (
+    context: {},
     request: Request,
     response: Response,
 ): Response => match (request.url.path) {

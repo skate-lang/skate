@@ -13,7 +13,7 @@ import @skate.log [log];
 import @skate.session [SessionStore];
 import @skate.sql [Database];
 import @skate.test [describe, it, assert, assertEqual, logged, createResponse];
-import index [main, respond, Context, Visitor];
+import index [app, respond, Context, Visitor];
 
 // A private, empty database. Connections are released after each `it`,
 // so every test starts with an empty in-memory database. `?? panic(…)`
@@ -29,7 +29,7 @@ constant contextOf = (
 
 // `Request.create(method, url)` builds the request the server would,
 // taking the URL apart into a path and a query, and `createResponse()`
-// the seed response the server hands `main`. `cookie` is what a browser
+// the seed response the server hands `respond`. `cookie` is what a browser
 // sends back: see `cookieOf`.
 constant get = (db: Database, path: string, cookie: string = ''): Response =>
     respond(
@@ -329,10 +329,15 @@ describe('the page\'s files', () => {
     });
 });
 
-// `main` returns its response, so a test reads the returned value
-// rather than asking a mock what was sent.
-describe('main', () => {
+// The app's `onRequest` returns its response, so a test reads the
+// returned value rather than asking a mock what was sent.
+describe('the app', () => {
     it('sends 404 for an unknown page', () => {
-        assertEqual(main(Request.create('GET', '/missing'), createResponse()).status, 404);
+        constant sent = app.onRequest(
+            app.context,
+            Request.create('GET', '/missing'),
+            createResponse(),
+        );
+        assertEqual(sent.status, 404);
     });
 });

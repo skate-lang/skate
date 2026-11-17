@@ -1,12 +1,13 @@
 import @skate.http [Request, Response];
 import @skate.test [describe, it, assertEqual, createResponse];
-import index [main];
+import index [app];
 
 // The harness builds the request and the seed response, so a test
-// reaches them the way the server does.
-constant get = (url: string): Response => main(Request.create('GET', url), createResponse());
+// calls the app the way the server does.
+constant get = (url: string): Response =>
+    app.onRequest(app.context, Request.create('GET', url), createResponse());
 
-describe('main', () => {
+describe('the app', () => {
     it('greets with an escaped name', () => {
         constant page = get('/?name=<b>');
         assertEqual(page.status, 200);

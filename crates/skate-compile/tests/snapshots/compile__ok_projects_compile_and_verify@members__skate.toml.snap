@@ -4,6 +4,7 @@ expression: "skate_bytecode::disassemble_files(&code, &keep)"
 input_file: corpus/semantic/ok/members/skate.toml
 ---
 global g12 Circle.zero = lib.shapes.Circle.zero
+global g13 app = index.app
 
 fn index.total (src/index.sk8) params=2 captures=0 frame=11
     ; r0=shapes r1=first r2=one r3=named r4=unit r5=zero r6=made
@@ -102,22 +103,22 @@ fn index.ticked (src/index.sk8) params=0 captures=0 frame=4
     4  GetField r0, r1, .tick, #0
     5  Return r0
 
-fn index.main (src/index.sk8) params=2 captures=0 frame=9
-    ; r0=request r1=response r2=c r3=s r4=sum
-    0  LoadConst r5, "c"                    ; 50:33
-    1  LoadConst r6, 2.0                    ; 50:46
-    2  MakeRecord r2, Circle, r5            ; 50:25
-    3  LoadConst r5, "s"                    ; 51:33
-    4  LoadConst r6, 2.0                    ; 51:44
-    5  MakeRecord r3, Square, r5            ; 51:25
-    6  Copy r7, r2                          ; 52:27
-    7  Move r8, r3                          ; 52:30
-    8  MakeArray r5, r7, 2                  ; 52:26
-    9  Move r6, r2                          ; 52:34
-   10  Call r5, index.total                 ; 52:20
-   11  Move r4, r5
-   12  Move r5, r1                          ; 53:12
-   13  Return r5
+fn index.respond (src/index.sk8) params=3 captures=0 frame=10
+    ; r0=context r1=request r2=response r3=c r4=s r5=sum
+    0  LoadConst r6, "c"                    ; 50:33
+    1  LoadConst r7, 2.0                    ; 50:46
+    2  MakeRecord r3, Circle, r6            ; 50:25
+    3  LoadConst r6, "s"                    ; 51:33
+    4  LoadConst r7, 2.0                    ; 51:44
+    5  MakeRecord r4, Square, r6            ; 51:25
+    6  Copy r8, r3                          ; 52:27
+    7  Move r9, r4                          ; 52:30
+    8  MakeArray r6, r8, 2                  ; 52:26
+    9  Move r7, r3                          ; 52:34
+   10  Call r6, index.total                 ; 52:20
+   11  Move r5, r6
+   12  Move r6, r2                          ; 53:12
+   13  Return r6
 
 fn lib.shapes.Circle.area (src/lib/shapes.sk8) params=1 captures=0 frame=6
     ; r0=self
@@ -179,3 +180,18 @@ fn index.local#2 (src/index.sk8) params=1 captures=0 frame=4
     1  LoadInt r3, 2                        ; 29:57
     2  MulS64 r1, r2, r3                    ; 29:47
     3  Return r1
+
+fn index.app (src/index.sk8) params=0 captures=0 frame=10
+    ; r0=arg0 r1=arg1 r2=arg2
+    0  MakeRecord r0, {}, r4                ; 56:52
+    1  MakeClosure r1, index.respond        ; 56:68
+    2  Copy r5, r0                          ; 56:52
+    3  Copy r6, r1                          ; 56:68
+    4  Call r5, @skate.http.Application.create#default.onStart ; 56:23
+    5  Move r2, r5
+    6  Move r7, r0                          ; 56:52
+    7  Move r8, r1                          ; 56:68
+    8  Move r9, r2                          ; 56:23
+    9  Call r7, @skate.http.Application.create
+   10  Move r3, r7
+   11  Return r3

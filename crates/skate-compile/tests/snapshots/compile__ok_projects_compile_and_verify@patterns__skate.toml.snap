@@ -3,6 +3,8 @@ source: crates/skate-compile/tests/compile.rs
 expression: "skate_bytecode::disassemble_files(&code, &keep)"
 input_file: corpus/semantic/ok/patterns/skate.toml
 ---
+global g12 app = index.app
+
 fn index.route (src/index.sk8) params=1 captures=0 frame=8
     ; r0=path r1=matched
     0  Move r1, r0                          ; 13:52
@@ -174,14 +176,29 @@ fn index.statements (src/index.sk8) params=1 captures=0 frame=6
    10  Move r3, r1                          ; 74:12
    11  Return r3
 
-fn index.main (src/index.sk8) params=2 captures=0 frame=6
-    ; r0=request r1=response r2=code
-    0  GetField r4, r0, .url, #3            ; 78:27
-    1  GetField r3, r4, .path, #3
-    2  Call r3, index.route                 ; 78:21
-    3  Move r2, r3
-    4  Move r4, r1                          ; 79:12
-    5  Move r5, r2                          ; 79:31
-    6  Call r4, @skate.http.Response.setStatus ; 79:12
-    7  Move r3, r4
-    8  Return r3
+fn index.respond (src/index.sk8) params=3 captures=0 frame=7
+    ; r0=context r1=request r2=response r3=code
+    0  GetField r5, r1, .url, #3            ; 78:27
+    1  GetField r4, r5, .path, #3
+    2  Call r4, index.route                 ; 78:21
+    3  Move r3, r4
+    4  Move r5, r2                          ; 79:12
+    5  Move r6, r3                          ; 79:31
+    6  Call r5, @skate.http.Response.setStatus ; 79:12
+    7  Move r4, r5
+    8  Return r4
+
+fn index.app (src/index.sk8) params=0 captures=0 frame=10
+    ; r0=arg0 r1=arg1 r2=arg2
+    0  MakeRecord r0, {}, r4                ; 82:52
+    1  MakeClosure r1, index.respond        ; 82:68
+    2  Copy r5, r0                          ; 82:52
+    3  Copy r6, r1                          ; 82:68
+    4  Call r5, @skate.http.Application.create#default.onStart ; 82:23
+    5  Move r2, r5
+    6  Move r7, r0                          ; 82:52
+    7  Move r8, r1                          ; 82:68
+    8  Move r9, r2                          ; 82:23
+    9  Call r7, @skate.http.Application.create
+   10  Move r3, r7
+   11  Return r3

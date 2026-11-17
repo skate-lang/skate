@@ -2,7 +2,7 @@
 // hold data built at load (a section's items, a page's text), and a
 // request for the one that holds nothing: `GET /status`, answered `ok`.
 
-import @skate.http [Request, Response, Routes];
+import @skate.http [Application, Request, Response, Routes];
 
 type Context = {};
 
@@ -98,5 +98,7 @@ constant pages = Routes.create(Context)
     .add('GET', '/garden/:id', detail(garden))
     .add('GET', '/help', page(text('Help', 4000)));
 
-export constant main = (request: Request, response: Response): Response =>
+export constant app = Application.create(context = {}, onRequest = respond);
+
+constant respond = (context: {}, request: Request, response: Response): Response =>
     pages.dispatch({}, request, response).catch((error) => ok(response.answer(error)));

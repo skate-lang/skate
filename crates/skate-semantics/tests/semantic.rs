@@ -266,7 +266,7 @@ fn err_projects_report_their_mistakes() {
 }
 
 /// A handler left without types is reported where it is, once, and the
-/// fix says what to write. `main` only uses the route table, so it can't
+/// fix says what to write. `respond` only uses the route table, so it can't
 /// be compiled either, but that's the handler's error: it used to get an
 /// E0800 as well, calling the mistake a bug in the compiler and asking
 /// for the program to be reported. A handler declared on its own leaves
@@ -285,7 +285,7 @@ fn a_handler_without_types_is_one_mistake() {
         .filter(|f| f.poisoned && !program.info(f.file).is_std)
         .map(|f| f.name.as_str())
         .collect();
-    for uses_a_table in ["main", "serveAbout"] {
+    for uses_a_table in ["respond", "serveAbout"] {
         assert!(
             poisoned.contains(&uses_a_table),
             "`{uses_a_table}` has to be uncompilable, or no E0800 proves nothing: {poisoned:?}"
@@ -670,7 +670,7 @@ fn go_to_definition_and_references() {
         .unwrap()
         .id;
     let text = &program.files.get(index).text;
-    // `findUser(` in main resolves to its declaration in lib/users.sk8.
+    // `findUser(` in `respond` resolves to its declaration in lib/users.sk8.
     let use_at = text.find("lookUp(request").unwrap();
     let (file, range) = analysis.definition_at(index, use_at).unwrap();
     assert_eq!(program.info(file).module, "lib.users");
@@ -684,7 +684,7 @@ fn go_to_definition_and_references() {
         .iter()
         .map(|d| d.name.as_str())
         .collect();
-    assert_eq!(names[..3], ["routes", "main", "home"]);
+    assert_eq!(names[..3], ["routes", "respond", "home"]);
 }
 
 /// A file whose own code hasn't changed renders the same IR after the

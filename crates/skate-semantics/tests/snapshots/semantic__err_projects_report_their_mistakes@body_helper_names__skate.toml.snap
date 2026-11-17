@@ -4,16 +4,16 @@ expression: "render_human(&analysis.diagnostics, &program.files, false)"
 input_file: corpus/semantic/err/body_helper_names/skate.toml
 ---
 error[E0325]: `Response` has no `json`: it's `setJson`
-  ╭▸ src/index.sk8:7:85
+  ╭▸ src/index.sk8:7:94
   │
-7 │ export constant main = (request: Request, response: Response): Response => response.json({ id: 1 });
-  │                                                                                     ━━━━ use `setJson`
+7 │ constant respond = (context: {}, request: Request, response: Response): Response => response.json({ id: 1 });
+  │                                                                                              ━━━━ use `setJson`
   │
   ╰ note: The helpers that give a response its body start with `set`, as `setStatus` and `setHeader` do: each gives back a copy with that part replaced.
 help: write `response.setJson({ id: 1 })` (`skate check --write` can apply this)
   ╭╴
-7 - export constant main = (request: Request, response: Response): Response => response.json({ id: 1 });
-7 + export constant main = (request: Request, response: Response): Response => response.setJson({ id: 1 });
+7 - constant respond = (context: {}, request: Request, response: Response): Response => response.json({ id: 1 });
+7 + constant respond = (context: {}, request: Request, response: Response): Response => response.setJson({ id: 1 });
   ╰╴
 
 error[E0325]: `Response` has no `html`: it's `setHtml`

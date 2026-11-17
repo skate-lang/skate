@@ -1,7 +1,7 @@
 // The products scenario: every product, read into a typed record, in a
 // table on one HTML page.
 
-import @skate.http [Request, Response];
+import @skate.http [Application, Request, Response];
 import @skate.html [html, Html];
 import @skate.sql [sql, Database];
 
@@ -18,7 +18,9 @@ type Product = {
     addedOn: string,
 };
 
-export constant main = (request: Request, response: Response): Response => {
+export constant app = Application.create(context = {}, onRequest = respond);
+
+constant respond = (context: {}, request: Request, response: Response): Response => {
     constant all = products.all(
         Product,
         sql`SELECT id, name, category, description, price, added_on AS addedOn FROM products ORDER BY id`,

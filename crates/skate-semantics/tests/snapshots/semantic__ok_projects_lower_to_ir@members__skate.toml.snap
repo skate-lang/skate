@@ -4,6 +4,7 @@ expression: ir
 input_file: corpus/semantic/ok/members/skate.toml
 ---
 global g12 Circle.zero: float = lib.shapes.Circle.zero
+global g13 app: Application<{}> = index.app
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
@@ -64,11 +65,11 @@ fn index.ticked(): integer {
     return call index.Timestamp.next(call index.Timestamp.first()).tick#0
 }
 
-fn index.main(request%0: Request, response%1: Response): Response {
-    let c%2: Circle = Circle { "c", 2.0: float }
-    let s%3: Square = Square { "s", 2.0: float }
-    let sum%4: float = call index.total([coerce(c%2 to Shape), coerce(s%3 to Shape)]: Shape[], coerce(c%2 to Shape))
-    return response%1
+fn index.respond(context%0: {}, request%1: Request, response%2: Response): Response {
+    let c%3: Circle = Circle { "c", 2.0: float }
+    let s%4: Square = Square { "s", 2.0: float }
+    let sum%5: float = call index.total([coerce(c%3 to Shape), coerce(s%4 to Shape)]: Shape[], coerce(c%3 to Shape))
+    return response%2
 }
 
 fn lib.shapes.Circle.area(self%0: Circle): float {
@@ -109,4 +110,13 @@ fn index.local#1(id%0: integer): Row {
 
 fn index.local#2(self%0: Row): integer {
     return multiply(self%0.id#0, 2: integer)
+}
+
+fn index.app(): Application<{}> {
+    return {
+        let arg0%0: {} = record {  }
+        let arg1%1: (context: {}, request: Request, response: Response) => Response = index.respond
+        let arg2%2: (context: {}) => Result<void, Error> = call @skate.http.Application.create#default.onStart(arg0%0, arg1%1)
+        call @skate.http.Application.create(arg0%0, arg1%1, arg2%2)
+    }
 }

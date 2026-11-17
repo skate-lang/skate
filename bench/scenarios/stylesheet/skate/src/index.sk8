@@ -2,7 +2,7 @@
 // its `ETag`, or `304` to a request that already holds it.
 
 import @skate.embed [embedFile];
-import @skate.http [Request, Response, Routes];
+import @skate.http [Application, Request, Response, Routes];
 
 type Context = {};
 
@@ -10,5 +10,7 @@ type Context = {};
 // writes the file there.
 constant pages = Routes.create(Context).addFile('/site.css', embedFile('assets/site.css'));
 
-export constant main = (request: Request, response: Response): Response =>
+export constant app = Application.create(context = {}, onRequest = respond);
+
+constant respond = (context: {}, request: Request, response: Response): Response =>
     pages.dispatch({}, request, response).catch((error) => ok(response.answer(error)));
