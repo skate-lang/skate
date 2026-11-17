@@ -238,6 +238,19 @@ fn what_only_postgres_has_works_on_postgres() {
     assert_eq!(code, 0, "{report}");
 }
 
+/// The back office of `docs/language.md`'s *Channels* on Postgres, its
+/// channels intercepted: flags read again when told and when news was
+/// lost, a job worked when it's queued, when its news was lost, and by
+/// the sweep when nothing was said. Its two tests both run, and pass.
+/// `skate-serve`'s `postgres_channels.rs` serves it.
+#[test]
+fn the_back_office_runs_on_postgres() {
+    let Some(server) = server() else { return };
+    let (report, code) = run("postgres/back_office", Some(&server.tcp));
+    assert_eq!(code, 0, "{report}");
+    assert!(report.contains("2 passed"), "{report}");
+}
+
 /// A query still running when the run's time is up: the run stops
 /// promptly, and the query is cancelled on the server rather than left
 /// to finish. `skate test` gives each test 30 seconds, so this runs the

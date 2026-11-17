@@ -1,0 +1,77 @@
+// The back office on a real Postgres, its channels intercepted: a
+// publish runs this test's subscribers at once, `loseMessages` runs
+// their `onMissed`, and `advanceTime` runs the sweep. That a trigger's
+// notification reaches every process, and an order's job is worked at
+// once, is `skate-serve`'s `postgres_channels.rs`, which serves this.
+
+import @skate.sql [sql, Database];
+import @skate.test [advanceTime, assertEqual, describe, interceptChannels, it, loseMessages];
+import @skate.timestamp [Duration];
+import index [app, contextOn, db, Context];
+
+// `schema.sql`, a statement at a time.
+constant createTables = (): void => {
+    for (constant statement in [
+        sql`DROP TABLE IF EXISTS flags, orders, jobs`,
+        sql`DROP FUNCTION IF EXISTS tell_flags_changed`,
+        sql`CREATE TABLE flags (new_checkout boolean NOT NULL, banner text)`,
+        sql`INSERT INTO flags VALUES (false, NULL)`,
+        sql`CREATE TABLE orders (id bigserial PRIMARY KEY, item text NOT NULL, checkout text NOT NULL)`,
+        sql`CREATE TABLE jobs (id bigserial PRIMARY KEY, kind text NOT NULL, order_id bigint NOT NULL)`,
+        sql`CREATE FUNCTION tell_flags_changed() RETURNS trigger AS $$
+            BEGIN PERFORM pg_notify('flags_changed', ''); RETURN NULL; END $$ LANGUAGE plpgsql`,
+        sql`CREATE TRIGGER flags_changed AFTER INSERT OR UPDATE OR DELETE ON flags
+            FOR EACH STATEMENT EXECUTE FUNCTION tell_flags_changed()`,
+    ]) {
+        db.execute(statement) ?? panic('the schema');
+    }
+};
+
+// A fresh context, started as the server starts it.
+constant started = (): Context => {
+    interceptChannels();
+    createTables();
+    constant context = contextOn(db);
+    app.onStart(context) ?? panic('onStart');
+    return context;
+};
+
+constant queue = (orderId: integer): void => {
+    db.execute(sql`INSERT INTO jobs (kind, order_id) VALUES ('receipt', {orderId})`) ??
+        panic('queued');
+};
+
+constant waiting = (): integer =>
+    db.one(integer, sql`SELECT count(*) FROM jobs`) ?? panic('counted');
+
+describe('the back office', () => {
+    it('reads the flags again when told they changed, or that news was lost', () => {
+        constant context = started();
+        db.execute(sql`UPDATE flags SET banner = 'Sale'`) ?? panic('updated');
+        // Nobody has said so yet: the trigger's notification went to a
+        // Postgres nothing here listens to.
+        assertEqual(context.flags.get().banner, null);
+        context.flagsChanged.publish('') ?? panic('published');
+        assertEqual(context.flags.get().banner, 'Sale');
+        db.execute(sql`UPDATE flags SET banner = 'Later', new_checkout = true`) ?? panic('updated');
+        loseMessages(context.flagsChanged);
+        assertEqual(context.flags.get().banner, 'Later');
+        assertEqual(context.flags.get().newCheckout, true);
+    });
+
+    it('works a job when it is queued, and the ones it never heard about', () => {
+        constant context = started();
+        queue(7);
+        context.jobQueued.publish('') ?? panic('published');
+        assertEqual(waiting(), 0);
+        // Queued, and the notification lost.
+        queue(8);
+        loseMessages(context.jobQueued);
+        assertEqual(waiting(), 0);
+        // Queued, and nothing said at all: it waits for the sweep.
+        queue(9);
+        assertEqual(waiting(), 1);
+        advanceTime(Duration.fromMinutes(1));
+        assertEqual(waiting(), 0);
+    });
+});
