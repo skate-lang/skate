@@ -419,16 +419,24 @@ fn a_member_that_doesnt_read_is_closed_1013_and_the_other_gets_every_message() {
 }
 
 /// Each version of the program has its own groups: after a reload, the
-/// new version's send reaches the connection it accepted and not the one
-/// the old version accepted, still open, though both joined `all`
-/// (decisions: *WebSockets and pub/sub*, 18 and 29).
+/// new version's send reaches the connection it accepted and not one the
+/// old version accepted that's still open, though both joined `all`
+/// (decisions: *WebSockets and pub/sub*, 18 and 29). The reload closes
+/// the old version's two 1012, five seconds apart: the first at once,
+/// and the second, the one watched, only later.
 #[test]
 fn each_version_sends_to_its_own_groups() {
     let project = Project::new("workers = 2\n");
     let server = project.serve();
+    let mut first = server.join();
     let mut old = server.join();
     server.signal("HUP");
     server.wait_for("reloaded: version 2 ");
+    let (opcode, payload) = first.frame();
+    assert_eq!(
+        (opcode, u16::from_be_bytes([payload[0], payload[1]])),
+        (CLOSE, 1012)
+    );
     let mut new = server.join();
     let (_, members) = answer(server.post("/announce?text=two"));
     assert_eq!(members, "1");
