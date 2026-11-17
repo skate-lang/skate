@@ -295,7 +295,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 kind: Kind::Size,
                 default: Some("'16KB'"),
                 development: None,
-                doc: "The largest state a connection's handler may keep between messages.\nOver it, the connection is closed with 1011 (internal error).",
+                doc: "The largest state a connection's handler may keep between messages,\nonce handlers are written in Skate. Over it, the connection is closed\nwith 1011 (internal error).",
             },
             Setting {
                 name: "buffer",

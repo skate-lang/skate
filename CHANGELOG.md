@@ -53,6 +53,18 @@ do for you.
   (E0705), as it sets every other setting: `maximum = 100000` is the
   built-in profiles' value. It's read as the server starts, so a reload
   that changes it is refused.
+- **A profile you declare sets `[profiles.<name>.websockets]`** as it
+  sets the rest (E0705 lists the five settings with production's
+  defaults to copy): `maximum = 1024`, `message = '64KB'`,
+  `state = '16KB'`, `buffer = '256KB'`, `ping = '30s'`.
+- **`skate serve` checks it may open the files the profile needs**
+  before it starts: `websockets.maximum`, the requests waiting and
+  running, four for each worker and 32 for the server. It raises its own
+  limit as far as the system lets it, and refuses to start (E0735) when
+  that's still too few, giving the `ulimit -n` or systemd
+  `LimitNOFILE=` line to write, or the `maximum` that would fit. With
+  the defaults and 8 workers that's 1,352, over the 1,024 many Linux
+  systems give a process by default.
 
 ### Other changes
 
@@ -71,7 +83,19 @@ do for you.
   clock, running the timers that come due, and `Timestamp.now()` follows
   it. `examples/reminders` is the pattern for a timer a request asks
   for: a row is the truth, and one timer sweeps the table.
-
+- **The server can hold WebSocket connections**, on its own threads
+  with no worker waiting on them (the Skate side, accepting one and
+  handling its messages, comes next). `[profiles.<name>.websockets]`
+  limits them: how many are open at once (one more handshake is
+  answered 503), the largest message (over it: 1009, as the fragment
+  that passes it arrives), the largest state, what may wait to be sent
+  to a slow client (past it: 1013) and the ping interval. All five are
+  read only as the server starts, so a reload that changes one is
+  refused. The startup log says what they could take: `websockets: up
+  to 1024, at most 278MB (6MB when idle)`; `skate check` on a `.sk8r`
+  lists them per profile. On shutdown each connection is sent 1001 and
+  given until `shutdown_timeout` to answer, and the warning about what
+  was left open now counts it.
 - **`skate init <directory>` starts a project**: a web app (an HTML
   page, a JSON endpoint, a stylesheet and their tests), or with
   `--kind library --name @scope.name` a library. What it writes passes
