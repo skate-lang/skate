@@ -3772,6 +3772,121 @@ pub(crate) fn hook_context(
     }
 }
 
+/// E0401: a channel's `subscribe` without `onMissed`. `close` is where
+/// the arguments' `)` is, for the fix that adds one doing nothing;
+/// `after` when an argument comes before it.
+pub(crate) fn no_on_missed(
+    file: FileId,
+    at: Range<usize>,
+    close: Option<usize>,
+    after: bool,
+    context: &str,
+    channel: &str,
+) -> Diagnostic {
+    let written = format!("({context}, {channel}) => ok()");
+    let diagnostic = Diagnostic::error(
+        "E0401",
+        "`subscribe` needs `onMissed`, the function that runs when messages may have been lost",
+    )
+    .primary(span(file, at), "needs `onMissed`")
+    .note("The one thing a subscriber can't work out for itself is that it missed messages: a connection dropped, or it fell behind. So `onMissed` is never left out, and one that truly loses nothing says so where a reader can see it. A cache would drop what it holds instead, and a page would reload from the source.");
+    match close {
+        Some(close) => diagnostic.suggest(
+            "say nothing is lost, or write what puts this subscriber right",
+            [Edit::insert(
+                span(file, close..close),
+                if after {
+                    format!(", {written}")
+                } else {
+                    written
+                },
+            )],
+            Applicability::NeedsReview,
+        ),
+        None => diagnostic.help(format!("pass `onMissed` last, such as `{written}`")),
+    }
+}
+
+/// E0688: `Channel.configure` given `''` as the channel's name.
+pub(crate) fn empty_channel_name(file: FileId, at: Range<usize>) -> Diagnostic {
+    Diagnostic::error("E0688", "a channel's name can't be empty")
+        .primary(span(file, at), "the channel's name")
+        .note("Every process that publishes to a channel or subscribes to it finds it by its name, and an empty one names nothing: it would be refused each time it's configured.")
+        .help("name the channel after what its messages say happened, such as `'prices_changed'`")
+}
+
+/// What a function given as a channel's `onMessage` takes where the
+/// `ChannelMessage` goes.
+pub(crate) enum Received {
+    Text,
+    Bytes,
+}
+
+/// E0304: the `onMessage` given to a channel's `subscribe` takes the
+/// message's text, or bytes, rather than the `ChannelMessage` it's given.
+/// The fix hands it what it takes from the message.
+pub(crate) fn subscriber_message(
+    file: FileId,
+    at: Range<usize>,
+    function: &str,
+    takes: Received,
+    context: &str,
+    message: &str,
+) -> Diagnostic {
+    let (headline, label, note, passed, what) = match takes {
+        Received::Text => (
+            "`onMessage` is given a `ChannelMessage`, not a `string`",
+            format!("`{function}` takes a `string` after the context"),
+            "A `ChannelMessage` holds the message's `text` and the `channel` it came on, which a function subscribed to several channels, or to a pattern, needs.",
+            format!("{message}.text"),
+            "the message's text",
+        ),
+        Received::Bytes => (
+            "`onMessage` is given a `ChannelMessage`, whose message is text, not `bytes`",
+            format!("`{function}` takes `bytes` after the context"),
+            "A channel's message is text: one that isn't UTF-8 is never delivered, and counts as lost.",
+            format!("bytes({message}.text)"),
+            "the text's bytes",
+        ),
+    };
+    Diagnostic::error("E0304", headline)
+        .primary(span(file, at.clone()), label)
+        .note(note)
+        .suggest(
+            format!("pass `{function}` {what}"),
+            [Edit::replace(
+                span(file, at),
+                format!("({context}, {message}) => {function}({context}, {passed})"),
+            )],
+            Applicability::NeedsReview,
+        )
+}
+
+/// E0304: the `onMissed` given to a channel's `subscribe` takes only the
+/// context, where the channel's name comes after it.
+pub(crate) fn subscriber_missed(
+    file: FileId,
+    at: Range<usize>,
+    function: &str,
+    context: &str,
+    channel: &str,
+) -> Diagnostic {
+    Diagnostic::error("E0304", "`onMissed` is given the channel's name after the context")
+        .primary(
+            span(file, at.clone()),
+            format!("`{function}` takes only the context"),
+        )
+        .note("`onMissed` is told which channel may have lost messages, so one function can put several channels right.")
+        .suggest(
+            format!("take the name and leave it unused, if `{function}` puts everything right"),
+            [Edit::replace(
+                span(file, at),
+                format!("({context}, {channel}) => {function}({context})"),
+            )],
+            Applicability::NeedsReview,
+        )
+}
+
 /// E0710: the `onRequest` given to `Application.create` returns a
 /// `Result`. `names` are the function's parameters, for the lambda that
 /// answers its failure.

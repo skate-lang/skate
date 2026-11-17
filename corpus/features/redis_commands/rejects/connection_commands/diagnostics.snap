@@ -9,7 +9,7 @@ error[E0696]: `SUBSCRIBE` can't be sent as a command: it turns the connection in
    │           ━━━━━━━━━ changes the connection
    │
    ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
-   ╰ help: subscribing isn't built yet; publishing is a command like any other: `PUBLISH {channel} {message}`
+   ╰ help: subscribe with `Channel.subscribe` from `@skate.channel` instead: `try Channel.configure(cache, 'news')` describes the channel, and its `subscribe(context, onMessage, onMissed)` runs `onMessage` for each message, as a run of its own
 
 error[E0696]: `psubscribe` can't be sent as a command: it turns the connection into one that only receives messages
    ╭▸ src/index.sk8:12:11
@@ -18,7 +18,7 @@ error[E0696]: `psubscribe` can't be sent as a command: it turns the connection i
    │           ━━━━━━━━━━ changes the connection
    │
    ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
-   ╰ help: subscribing isn't built yet; publishing is a command like any other: `PUBLISH {channel} {message}`
+   ╰ help: subscribe with `Channel.subscribe` from `@skate.channel` instead: `try Channel.configure(cache, 'news')` describes the channel, and its `subscribe(context, onMessage, onMissed)` runs `onMessage` for each message, as a run of its own
 
 error[E0696]: `MULTI` can't be sent as a command: a transaction spans several commands, and a connection that's left inside one would run the next request's commands in it
    ╭▸ src/index.sk8:13:11

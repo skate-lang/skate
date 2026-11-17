@@ -116,7 +116,7 @@ fn connection_command(name: &str) -> Option<(&'static str, &'static str)> {
         "SUBSCRIBE" | "PSUBSCRIBE" | "SSUBSCRIBE" | "UNSUBSCRIBE" | "PUNSUBSCRIBE"
         | "SUNSUBSCRIBE" => (
             "it turns the connection into one that only receives messages",
-            "subscribing isn't built yet; publishing is a command like any other: `PUBLISH {channel} {message}`",
+            "subscribe with `Channel.subscribe` from `@skate.channel` instead: `try Channel.configure(cache, 'news')` describes the channel, and its `subscribe(context, onMessage, onMissed)` runs `onMessage` for each message, as a run of its own",
         ),
         "MONITOR" => (
             "it turns the connection into one that only receives the server's log of commands",

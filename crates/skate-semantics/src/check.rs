@@ -2181,6 +2181,10 @@ impl Checker<'_> {
             self.analysis.diagnostics.push(diagnostic);
             return;
         }
+        if let Some(diagnostic) = self.subscriber_mismatch(node, found, expected) {
+            self.analysis.diagnostics.push(diagnostic);
+            return;
+        }
         let file = self.file();
         let at = trimmed_range(node);
         let types = &self.sig.types;
@@ -2334,6 +2338,110 @@ impl Checker<'_> {
             ));
         }
         None
+    }
+
+    /// A function given to a channel's `subscribe` as its `onMessage` or
+    /// `onMissed` that takes what the function was probably written for
+    /// rather than what it's given (decisions: *WebSockets and pub/sub*,
+    /// 22): the message's text alone, or its bytes, where a
+    /// `ChannelMessage` comes; the context alone where the channel's name
+    /// comes too. Each is fixed by a lambda that hands the function what
+    /// it takes.
+    fn subscriber_mismatch(
+        &mut self,
+        node: &SyntaxNode,
+        found: TypeId,
+        expected: TypeId,
+    ) -> Option<skate_diagnostics::Diagnostic> {
+        let param = match self.frames.last()?.expecting.clone()? {
+            (
+                ty,
+                Origin::Argument {
+                    function,
+                    param,
+                    std: true,
+                    ..
+                },
+            ) if ty == expected
+                && (function == "subscribe" || function.ends_with(".subscribe"))
+                && (param == "onMessage" || param == "onMissed") =>
+            {
+                param
+            }
+            _ => return None,
+        };
+        let TypeKind::Function(wanted) = self.sig.types.kind(expected).clone() else {
+            return None;
+        };
+        let TypeKind::Function(given) = self.sig.types.kind(found).clone() else {
+            return None;
+        };
+        if wanted.params.len() != 2
+            || given.params.is_empty()
+            || !self.sig.types.fits(wanted.params[0].ty, given.params[0].ty)
+            || !self.sig.types.fits(given.ret, wanted.ret)
+        {
+            return None;
+        }
+        let text = node.text().to_string();
+        let function = text.trim();
+        let named = !function.is_empty()
+            && function
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.');
+        if !named {
+            return None;
+        }
+        let file = self.file();
+        let at = trimmed_range(node);
+        let context = self.unused_name(&["context", "given", "held"]);
+        match (param.as_str(), given.params.len()) {
+            ("onMessage", 2) => {
+                let takes = given.params[1].ty;
+                let (string, bytes) = (self.sig.types.string, self.sig.types.bytes);
+                let shape = if takes == string {
+                    errors::Received::Text
+                } else if takes == bytes {
+                    errors::Received::Bytes
+                } else {
+                    return None;
+                };
+                let message = self.unused_name(&["message", "arrived", "received"]);
+                Some(errors::subscriber_message(
+                    file, at, function, shape, &context, &message,
+                ))
+            }
+            ("onMissed", 1) => {
+                let channel = self.unused_name(&["channel", "lost", "silent"]);
+                Some(errors::subscriber_missed(
+                    file, at, function, &context, &channel,
+                ))
+            }
+            _ => None,
+        }
+    }
+
+    /// The first of `names` that neither a local in scope nor a top-level
+    /// declaration of this file has taken: a suggested lambda's parameter
+    /// can't shadow one.
+    fn unused_name(&self, names: &[&'static str]) -> String {
+        let file = self.file();
+        names
+            .iter()
+            .find(|name| {
+                let local = self
+                    .frames
+                    .iter()
+                    .any(|frame| frame.locals.iter().any(|local| local.name == **name));
+                let top = self
+                    .analysis
+                    .defs_named(name)
+                    .any(|(_, def)| def.file == file);
+                !local && !top
+            })
+            .copied()
+            .unwrap_or(names[names.len() - 1])
+            .to_string()
     }
 
     /// Where `expected` comes from, when the value being checked is
@@ -4925,6 +5033,25 @@ impl Checker<'_> {
                 range: trimmed_range(literal),
             });
         }
+        // A channel named `''` is refused every time it's configured, so
+        // a literal one is refused here (decisions: *WebSockets and
+        // pub/sub*, 22).
+        if name == "Channel.configure"
+            && self.program.info(callee_def.file).module == "@skate.channel"
+            && let Some(literal) = args.get(1).map(|arg| {
+                if arg.kind() == NAMED_ARG {
+                    arg.children().last().unwrap_or_else(|| arg.clone())
+                } else {
+                    arg.clone()
+                }
+            })
+            && literal.kind() == LITERAL
+            && string_value(literal.text().to_string().trim()).is_some_and(|text| text.is_empty())
+        {
+            self.analysis
+                .diagnostics
+                .push(errors::empty_channel_name(file, trimmed_range(&literal)));
+        }
         if name == "HttpClient.configure"
             && self.program.info(callee_def.file).is_std
             && !self.program.info(file).is_std
@@ -5066,7 +5193,33 @@ impl Checker<'_> {
             })
             .map(|i| i - offset)
             .collect();
-        if !missing.is_empty() {
+        // A channel's `subscribe` without `onMissed`: the fix writes the
+        // one that does nothing, where a reader can see the choice
+        // (decisions: *WebSockets and pub/sub*, 24).
+        let missed_left_out = name == "subscribe"
+            && self.program.info(callee_def.file).module == "@skate.channel"
+            && missing
+                .iter()
+                .all(|&i| function.params[i + offset].name == "onMissed");
+        if !missing.is_empty() && missed_left_out {
+            let close = node
+                .children()
+                .find(|c| c.kind() == ARG_LIST)
+                .and_then(|list| list.last_token())
+                .filter(|token| token.text() == ")")
+                .map(|token| usize::from(token.text_range().start()));
+            let context = self.unused_name(&["context", "given", "held"]);
+            let channel = self.unused_name(&["channel", "lost", "silent"]);
+            self.analysis.diagnostics.push(errors::no_on_missed(
+                file,
+                trimmed_range(node),
+                close,
+                !args.is_empty(),
+                &context,
+                &channel,
+            ));
+            ok = false;
+        } else if !missing.is_empty() {
             self.analysis.diagnostics.push(errors::arity(
                 file,
                 trimmed_range(node),
