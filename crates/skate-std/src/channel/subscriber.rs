@@ -166,7 +166,7 @@ fn run(link: &Link) {
             }
             continue;
         };
-        let result = step(link, current, wanted);
+        let result = step(link, current);
         if let Err(reason) = result {
             open = None;
             let channels = server.state().lost(&link.server);
@@ -223,10 +223,15 @@ fn connect(settings: &Settings, limit: usize) -> Result<Connection, String> {
 }
 
 /// One look at the open connection: what's wanted sent, then one read.
-fn step(link: &Link, open: &mut Open, wanted: Vec<Arc<ChannelKey>>) -> Result<(), String> {
+fn step(link: &Link, open: &mut Open) -> Result<(), String> {
     let timeout = Duration::from_secs(5);
-    if link.dirty.swap(false, Ordering::SeqCst) {
-        let wanted: HashSet<Arc<ChannelKey>> = wanted.into_iter().collect();
+    // Read after the flag is cleared, so a change made meanwhile sets it
+    // again rather than being missed.
+    if link.dirty.swap(false, Ordering::SeqCst)
+        && let Some(server) = server()
+    {
+        let wanted: HashSet<Arc<ChannelKey>> =
+            server.state().wanted_on(&link.server).into_iter().collect();
         let mut out = Vec::new();
         for (pattern, verb) in [(false, &b"SUBSCRIBE"[..]), (true, &b"PSUBSCRIBE"[..])] {
             let more: Vec<&Arc<ChannelKey>> = wanted
