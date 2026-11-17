@@ -588,8 +588,13 @@ export constant answer = (
 
 // `answer`, given the response to start from.
 constant answerWith = (self: Response, failed: Error, format: 'text' | 'json'): Response => {
+    // A request that should have been a WebSocket handshake is told what
+    // one needs (RFC 6455 §4.4).
+    constant answering = (failed is UpgradeRequired)
+        ? self.setHeader('upgrade', 'websocket').setHeader('sec-websocket-version', '13')
+        : self;
     if (failed is refused: HttpError) {
-        return self.setText(refused.message).setStatus(refused.status) if (format == 'text');
+        return answering.setText(refused.message).setStatus(refused.status) if (format == 'text');
         constant title = reasonPhrase(refused.status);
         constant detail = refused.message;
         constant status = refused.status;
@@ -598,20 +603,22 @@ constant answerWith = (self: Response, failed: Error, format: 'text' | 'json'): 
         if (failed is query: InvalidQuery) {
             constant errors = query.issues.map((issue) =>
                 ProblemParameter({ parameter: issue.path, detail: issue.reason }));
-            return self.setJson(QueryProblem({ title, status, detail, errors })).asProblem(status);
+            return answering.setJson(
+                QueryProblem({ title, status, detail, errors }),
+            ).asProblem(status);
         }
         if (failed is invalid: DecodeError) {
             constant errors = invalid.issues.map((issue) =>
                 ProblemIssue({ pointer: issue.path, detail: issue.reason }));
-            return self.setJson(
+            return answering.setJson(
                 InvalidProblem({ title, status, detail, errors }),
             ).asProblem(status);
         }
-        return self.setJson(Problem({ title, status, detail })).asProblem(status);
+        return answering.setJson(Problem({ title, status, detail })).asProblem(status);
     }
     log('error', failed.message);
-    return self.setStatus(Status.internalServerError) if (format == 'text');
-    return self.setJson(
+    return answering.setStatus(Status.internalServerError) if (format == 'text');
+    return answering.setJson(
         ServerProblem({ title: 'Internal Server Error', status: Status.internalServerError }),
     ).asProblem(Status.internalServerError);
 };
@@ -817,18 +824,24 @@ export constant checkOrigin = (self: Request<$Params>): Result<void, Forbidden> 
         if (site == 'same-origin' || site == 'none') {
             return ok();
         }
-        return crossOrigin(self, `sec-fetch-site: {site}`);
+        return crossOrigin(self, 'request', `sec-fetch-site: {site}`);
     }
-    if (origin == null) {
+    if (origin == null || isOwnOrigin(self, origin)) {
         return ok();
     }
-    // `https://example.com:8443` against `host: example.com:8443`.
+    return crossOrigin(self, 'request', `origin: {origin}`);
+};
+
+// Whether `origin` is one `request` may come from: listed in `[http]
+// trustedOrigins`, or naming the request's own `host`, compared without
+// case: `https://example.com:8443` against `host: example.com:8443`.
+constant isOwnOrigin = (request: Request<$Params>, origin: string): boolean => {
+    if (trustedOrigins().has(origin.toLowerCase())) {
+        return true;
+    }
     constant host = origin.split('://', limit = 2)[1];
-    constant sent = self.headers.get('host');
-    if (host != null && sent != null && host.toLowerCase() == sent.toLowerCase()) {
-        return ok();
-    }
-    return crossOrigin(self, `origin: {origin}`);
+    constant sent = request.headers.get('host');
+    return host != null && sent != null && host.toLowerCase() == sent.toLowerCase();
 };
 
 // `[http] trustedOrigins` for the profile running, each as a browser
@@ -836,12 +849,15 @@ export constant checkOrigin = (self: Request<$Params>): Result<void, Forbidden> 
 // when it's the scheme's own.
 constant trustedOrigins = (): string[] => native;
 
-constant crossOrigin = (request: Request<$Params>, header: string): Result<void, Forbidden> => {
-    log(
-        'warning',
-        `refused a cross-origin request: {request.method} {request.url.path} ({header})`,
-    );
-    fail Forbidden({ reason: 'this request came from another site' });
+// Refuses `request`, a `what` another site's page sent, logging the
+// header that said so.
+constant crossOrigin = (
+    request: Request<$Params>,
+    what: string,
+    header: string,
+): Result<void, Forbidden> => {
+    log('warning', `refused a cross-origin {what}: {request.method} {request.url.path} ({header})`);
+    fail Forbidden({ reason: `this {what} came from another site` });
 };
 
 // Sending requests to other services.
@@ -914,6 +930,201 @@ export constant decodeJson = (
     $Body: type extends Data,
     maxIssues: integer | null = 100,
 ): Result<$Body, InvalidJson | DecodeError> => native;
+
+// WebSockets (RFC 6455): a connection a `GET` handler accepts with
+// `response.upgrade(…)`, which the server then holds on its own threads,
+// with no worker waiting on it. Each thing that happens to it (it
+// opened, a message arrived, it closed) is a short run of its own,
+// calling one of its handler's functions with the context and the state
+// the connection keeps; the state that function returns is the one the
+// next is given. One connection's runs happen one at a time, in order;
+// different connections' run side by side.
+
+// An open connection, as a handler's function is given it.
+export type WebSocket = native;
+
+// Queues `text` as one message and returns at once: it never waits for
+// the client. Fails only when the connection is closed or closing. A
+// client that falls more than `websockets.buffer` behind is closed with
+// 1013 (try again later) rather than sent less.
+export constant sendText = (self: WebSocket, text: string): Result<void, WebSocketClosed> => native;
+
+// `value` written as JSON, as `setJson` writes a body, and sent as text.
+export constant sendJson = (
+    self: WebSocket,
+    value: $Value extends Data,
+): Result<void, WebSocketClosed> => native;
+
+// Closes the connection with `code` and `reason` once the messages
+// already sent have gone, and its handler's `onClose` runs then. A
+// second call does nothing. A code that can't be sent (1004, 1005, 1006,
+// 1015, 1016 to 2999, or outside 1000 to 4999) or a reason over 123
+// bytes of UTF-8 is a mistake in the program: an error when it's
+// written as a literal, and a panic otherwise.
+export constant close = (
+    self: WebSocket,
+    code: integer = CloseCode.normal,
+    reason: string = '',
+): void => native;
+
+// The subprotocol `upgrade` chose from the client's offer, or `null`.
+export property protocol = (self: WebSocket): string | null => native;
+
+// The request that opened the connection, as the `GET` handler saw it:
+// its method, URL, headers and cookies. What a session is read from:
+// `context.sessions.read(socket.request)`.
+export property request = (self: WebSocket): Request => native;
+
+// Text unique among this process's open connections, the same in every
+// run of one: what a timer or a presence record is keyed by. It means
+// nothing to a client.
+export property id = (self: WebSocket): string => native;
+
+// How a connection ended, as `onClose` is told: the code and reason the
+// client sent, or the server's when it closed first. 1005 is a close
+// that carried no code, and 1006 a connection that dropped without one.
+export type Closed = { code: integer, reason: string };
+
+// Sending on a connection that is closed or closing.
+export type WebSocketClosed extends Error = {
+    getter message: string = (self) => 'the WebSocket connection is closed',
+};
+
+// A request `upgrade` can't accept: not a WebSocket handshake, or one
+// offering only subprotocols the server doesn't speak. `answer` sends
+// it as a 426, with the headers a handshake needs.
+export type UpgradeRequired extends HttpError = {
+    reason: string,
+    getter message: string = (self) => self.reason,
+    getter status: integer = (self) => Status.upgradeRequired,
+};
+
+// The codes a WebSocket closes with: plain `integer`s with names, as
+// `Status` gives HTTP's. A program's own go from 4000 to 4999.
+export type CloseCode = integer;
+
+export constant CloseCode.normal = 1000;
+export constant CloseCode.goingAway = 1001;
+export constant CloseCode.unsupportedData = 1003;
+// Only ever read in `onClose`: the client's close carried no code.
+export constant CloseCode.noStatus = 1005;
+// Only ever read in `onClose`: the connection dropped without a close.
+export constant CloseCode.abnormal = 1006;
+export constant CloseCode.policyViolation = 1008;
+export constant CloseCode.messageTooBig = 1009;
+export constant CloseCode.internalError = 1011;
+export constant CloseCode.serviceRestart = 1012;
+export constant CloseCode.tryAgainLater = 1013;
+// The session that opened the connection ended.
+export constant CloseCode.unauthorized = 3000;
+
+// What a connection does when something happens to it: a plain record
+// of functions, so a library can wrap one in its own. Each is given the
+// context, the connection and the state, and returns the next state;
+// `onClose` returns nothing, since nothing follows it. One left `null`
+// does nothing, except that a message of a kind with no function closes
+// the connection with 1003 (unsupported data).
+export type WebSocketHandler<$Context, $State> = {
+    onOpen: ((context: $Context, socket: WebSocket, state: $State) => Result<$State, Error>) | null,
+    onTextMessage: ((
+        context: $Context,
+        socket: WebSocket,
+        state: $State,
+        text: string,
+    ) => Result<$State, Error>)
+        | null,
+    onClose: ((
+        context: $Context,
+        socket: WebSocket,
+        state: $State,
+        closed: Closed,
+    ) => Result<void, Error>)
+        | null,
+};
+
+// A handler from the functions it has. Each is optional, so a
+// connection the server only pushes to needs only `onOpen`.
+//
+// `onOpen` runs once the client has its 101, before the first message.
+// `onTextMessage` runs for each text message, given its text, already
+// checked to be UTF-8 (text that isn't closes the connection with 1007).
+// `onClose` runs once for every connection whose `onOpen` ran, however
+// it ended, with the last state a function returned; it doesn't run if
+// the process is killed, so what it tidies must also expire on its own.
+//
+// A function that fails (an error, a panic, the time or memory limit),
+// or returns a state over `websockets.state`, is logged, and the
+// connection is closed with 1011 (internal error); `onClose` still runs.
+export constant WebSocketHandler.create = (
+    onOpen: ((context: $Context, socket: WebSocket, state: $State) => Result<$State, Error>)
+        | null = null,
+    onTextMessage: ((
+        context: $Context,
+        socket: WebSocket,
+        state: $State,
+        text: string,
+    ) => Result<$State, Error>)
+        | null = null,
+    onClose: ((
+        context: $Context,
+        socket: WebSocket,
+        state: $State,
+        closed: Closed,
+    ) => Result<void, Error>)
+        | null = null,
+): WebSocketHandler<$Context, $State> => WebSocketHandler({ onOpen, onTextMessage, onClose });
+
+// Accepts a WebSocket: a 101 response that hands the connection to
+// `handler` once it's sent, with `context` and the first `state` (the
+// empty record when there's nothing to keep). It's returned from a `GET`
+// handler like any response; refusing a connection is that handler
+// failing.
+//
+// It fails with `UpgradeRequired` (426) when `request` isn't a WebSocket
+// handshake, and with `Forbidden` (403) when another site's page sent it:
+// a handshake carries the visitor's cookies, so its `Origin` is always
+// checked (`checkOrigin` passes every `GET`). An `Origin` in `[http]
+// trustedOrigins` passes; otherwise its host must be the request's
+// `host`; a request with no `Origin` isn't from a browser, and passes. A
+// refusal is logged as a warning.
+//
+// `protocols` are the subprotocols the server speaks, best first: the
+// first of them the client offered is chosen, and `socket.protocol` says
+// which. A client that offered only others is refused with
+// `UpgradeRequired`.
+//
+// `context`, `state` and `request` are kept with the connection, frozen,
+// for every run of it. A context holding something only this run can
+// use (a `Lock` it holds) panics, naming where it is.
+export constant upgrade = (
+    self: Response,
+    request: Request<$Params>,
+    handler: WebSocketHandler<$Context, $State extends Data>,
+    context: $Context,
+    state: $State = {},
+    protocols: string[] = [],
+): Result<Response, UpgradeRequired | Forbidden> => {
+    try checkHandshake(request);
+    constant origin = request.headers.get('origin');
+    if (origin != null && isOwnOrigin(request, origin) == false) {
+        try crossOrigin(request, 'WebSocket', `origin: {origin}`);
+    }
+    return accept(self, request, handler, context, state, protocols);
+};
+
+// `UpgradeRequired`, saying what's missing, unless `request` is a
+// WebSocket handshake.
+constant checkHandshake = (request: Request<$Params>): Result<void, UpgradeRequired> => native;
+
+// The 101, once the handshake and its origin have passed.
+constant accept = (
+    response: Response,
+    request: Request<$Params>,
+    handler: WebSocketHandler<$Context, $State>,
+    context: $Context,
+    state: $State,
+    protocols: string[],
+): Result<Response, UpgradeRequired> => native;
 
 // What `skate serve` serves: the entrypoint's exported constant named
 // `app`, built with `Application.create`. It holds the context every

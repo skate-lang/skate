@@ -1,0 +1,349 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a connection's state is `Data`, kept frozen between its runs and measured against `websockets.state`, which a function isn't"
+---
+SOURCE_FILE
+  COMMENT "// feature: a connection's state is `Data`, kept frozen between its runs and measured against `websockets.state`, which a function isn't"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"WebSockets\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0416"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "http"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Request"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Response"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "WebSocket"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "WebSocketHandler"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Rule"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "apply"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          FUNCTION_TYPE
+            PARAM_LIST
+              L_PAREN "("
+              PARAM
+                IDENT_PAT
+                  NAME
+                    IDENT "n"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "integer"
+              R_PAREN ")"
+            WHITESPACE " "
+            FAT_ARROW "=>"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "integer"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "step"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "context"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            RECORD_TYPE
+              L_CURLY "{"
+              R_CURLY "}"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "socket"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "WebSocket"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "state"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Rule"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "text"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "Rule"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      CALL_EXPR
+        NAME_REF
+          IDENT "ok"
+        ARG_LIST
+          L_PAREN "("
+          NAME_REF
+            IDENT "state"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "double"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "n"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "integer"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BIN_EXPR
+        NAME_REF
+          IDENT "n"
+        WHITESPACE " "
+        STAR "*"
+        WHITESPACE " "
+        LITERAL
+          INT_NUMBER "2"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "respond"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "context"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            RECORD_TYPE
+              L_CURLY "{"
+              R_CURLY "}"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "request"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Request"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "response"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Response"
+        COMMA ","
+        WHITESPACE "\n"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "Response"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      CALL_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "response"
+          DOT "."
+          NAME_REF
+            IDENT "upgrade"
+        ARG_LIST
+          L_PAREN "("
+          WHITESPACE "\n        "
+          NAME_REF
+            IDENT "request"
+          COMMA ","
+          WHITESPACE "\n        "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "WebSocketHandler"
+              DOT "."
+              NAME_REF
+                IDENT "create"
+            ARG_LIST
+              L_PAREN "("
+              NAMED_ARG
+                NAME_REF
+                  IDENT "onTextMessage"
+                WHITESPACE " "
+                EQ "="
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "step"
+              R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n        "
+          NAME_REF
+            IDENT "context"
+          COMMA ","
+          WHITESPACE "\n        "
+          CALL_EXPR
+            NAME_REF
+              IDENT "Rule"
+            ARG_LIST
+              L_PAREN "("
+              OBJECT_EXPR
+                L_CURLY "{"
+                WHITESPACE " "
+                OBJECT_FIELD
+                  NAME_REF
+                    IDENT "apply"
+                  COLON ":"
+                  WHITESPACE " "
+                  NAME_REF
+                    IDENT "double"
+                WHITESPACE " "
+                R_CURLY "}"
+              R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"

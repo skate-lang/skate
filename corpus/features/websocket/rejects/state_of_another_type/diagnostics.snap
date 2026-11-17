@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`upgrade`'s state is the handler's own state type, the one its functions are given and return"
+---
+error[E0304]: expected `Count`, found `string`
+   ╭▸ src/index.sk8:21:88
+   │
+21 │     response.upgrade(request, WebSocketHandler.create(onTextMessage = count), context, 'none yet');
+   │                                                                                        ━━━━━━━━━━ this is `string`
+   │
+   ├ note: Skate never converts values implicitly: a value is used where its type fits.
+   ╰ help: pass a `Count` here

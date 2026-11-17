@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`cache.pipeline(Type, commands)` sends several commands in one write and reads their replies, in order, as an array or a record by position, and `atomic = true` runs them with no other client's command between; a record without a field per command is refused before anything is sent, and a server that isn't there is a `ConnectError`"
 ---
-global g12 nowhere = index.nowhere
+global g13 nowhere = index.nowhere
 
 fn index.said (src/index.sk8) params=1 captures=0 frame=7
     ; r0=result r1=result
@@ -120,13 +120,13 @@ fn index.uncounted (src/index.sk8) params=2 captures=0 frame=18
    24  Return r8
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=30
-    0  LoadGlobal r5, g12 nowhere           ; 60:26
+    0  LoadGlobal r5, g13 nowhere           ; 60:26
     1  LoadConst r6, "ann"                  ; 60:35
     2  Call r5, index.counted               ; 60:18
     3  Move r4, r5
     4  Call r4, index.said                  ; 60:13
     5  Move r1, r4
-    6  LoadGlobal r8, g12 nowhere           ; 61:25
+    6  LoadGlobal r8, g13 nowhere           ; 61:25
     7  LoadConst r10, "queue:a"             ; 61:35
     8  LoadConst r11, "queue:b"             ; 61:46
     9  MakeArray r9, r10, 2                 ; 61:34
@@ -134,7 +134,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=30
    11  Move r7, r8
    12  Call r7, index.said                  ; 61:12
    13  Move r2, r7
-   14  LoadGlobal r13, g12 nowhere          ; 62:27
+   14  LoadGlobal r13, g13 nowhere          ; 62:27
    15  LoadConst r20, "INCR"                ; 62:37
    16  LoadConst r21, "a"
    17  MakeArray r18, r20, 2

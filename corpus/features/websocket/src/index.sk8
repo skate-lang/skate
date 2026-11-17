@@ -1,0 +1,445 @@
+// feature: WebSockets: a `GET` handler accepts one with `response.upgrade`, checking the handshake's `Origin` against the site and `[http] trustedOrigins` and choosing a subprotocol; the handler's `onOpen`, `onTextMessage` and `onClose` run one at a time as runs of their own, each given the state the last returned; `sendText` and `sendJson` arrive in order, `close` sends its code and reason, a failure or a state over `websockets.state` closes 1011 and is logged, a text message with no `onTextMessage` closes 1003, a send after `close` is a `WebSocketClosed`, and `socket.request` and `socket.id` are each connection's own, all driven by `connectWebSocket` with no server
+// describes: "WebSockets"
+// expect: { away: 'open | close 1001 (away) after 1', big: '1011 close 1011 keeping 5, naming websockets.state', counted: 'ready | a 1 | b 2 | c 3', failed: '1011 open | close 1011 () after 1 | error: the WebSocket\'s `onTextMessage` failed: the disk is full', json: '{"seen":1,"text":"say \\"hi\\""}', late: '4000 41 123 refused: the WebSocket connection is closed', normal: 'open | close 1000 () after 3', order: 'a | b', origins: '101 101 403 101 403', protocols: 'v2 v2 426 13 none', push: 'welcome 1003', who: '/who ann Ann | /who bob Bob | same | apart | ann closed | bob closed', wrapped: 'hello | ready | a 1' }
+
+// Decisions: *WebSockets and pub/sub*, 1 to 5, 11, 12 and 15, with the
+// `on*` names, and *Application value* (a connection is tested through
+// the app). The cases that stop the run (a reason of 124 bytes, a
+// context holding a held `Lock`) and the exact edge of `websockets.state`
+// are in `crates/skate-program/tests/websocket.rs`; a real server's are
+// in `crates/skate-serve/tests/websocket.rs`.
+
+import @skate.errors [SimpleError];
+import @skate.http [
+    Application,
+    Closed,
+    Headers,
+    Request,
+    Response,
+    Routes,
+    WebSocket,
+    WebSocketClosed,
+    WebSocketHandler,
+];
+import @skate.process [Shared];
+import @skate.test [connectWebSocket, logged, WebSocketClient];
+
+constant empty: string[] = [];
+
+// What every connection's functions are given: where they write down
+// what happened, for `main` to read.
+type Context = { notes: Shared<string[]> };
+
+constant note = (context: Context, line: string): void => {
+    mutable lines = context.notes.get();
+    lines.push(line);
+    context.notes.set(lines);
+};
+
+type Count = { seen: integer };
+
+// Says it's ready and writes down that it opened.
+constant countOpen = (context: Context, socket: WebSocket, state: Count): Result<Count, Error> => {
+    try socket.sendText('ready');
+    note(context, 'open');
+    return ok(state);
+};
+
+// Answers each message with how many have come, counting in the state.
+constant count = (
+    context: Context,
+    socket: WebSocket,
+    state: Count,
+    text: string,
+): Result<Count, Error> => {
+    constant seen = state.seen + 1;
+    try socket.sendText(`{text} {seen}`);
+    return ok(Count({ seen }));
+};
+
+// Writes down how it closed, and the count it closed with.
+constant countClose = (
+    context: Context,
+    socket: WebSocket,
+    state: Count,
+    closed: Closed,
+): Result<void, Error> => {
+    note(context, `close {closed.code} ({closed.reason}) after {state.seen}`);
+    return ok();
+};
+
+constant counter = WebSocketHandler.create(
+    onOpen = countOpen,
+    onTextMessage = count,
+    onClose = countClose,
+);
+
+// Two messages for each one.
+constant pair = (
+    context: Context,
+    socket: WebSocket,
+    state: {},
+    text: string,
+): Result<{}, Error> => {
+    try socket.sendText('a');
+    try socket.sendText('b');
+    return ok(state);
+};
+
+// Counts, but fails on `fail`.
+constant failing = (
+    context: Context,
+    socket: WebSocket,
+    state: Count,
+    text: string,
+): Result<Count, Error> => {
+    if (text == 'fail') {
+        fail SimpleError({ reason: 'the disk is full' });
+    }
+    return ok(Count({ seen: state.seen + 1 }));
+};
+
+type Kept = { kept: string };
+
+// Keeps the last message whole.
+constant keep = (
+    context: Context,
+    socket: WebSocket,
+    state: Kept,
+    text: string,
+): Result<Kept, Error> => ok(Kept({ kept: text }));
+
+constant keepClose = (
+    context: Context,
+    socket: WebSocket,
+    state: Kept,
+    closed: Closed,
+): Result<void, Error> => {
+    note(context, `close {closed.code} keeping {state.kept.length}`);
+    return ok();
+};
+
+// Only pushes: there's nothing to say to it.
+constant welcome = (context: Context, socket: WebSocket, state: {}): Result<{}, Error> => {
+    try socket.sendText('welcome');
+    return ok(state);
+};
+
+// Closes with a reason of 41 `€`s, 123 bytes, and then tries to send.
+constant closing = (
+    context: Context,
+    socket: WebSocket,
+    state: {},
+    text: string,
+): Result<{}, Error> => {
+    socket.close(4000, ''.padEnd(41, '€'));
+    constant sent = socket.sendText('after');
+    constant said = match (sent) {
+        WebSocketClosed => `refused: {sent.message}`,
+        void => 'sent',
+    };
+    note(context, said);
+    return ok(state);
+};
+
+// Says which subprotocol it was opened with.
+constant sayProtocol = (context: Context, socket: WebSocket, state: {}): Result<{}, Error> => {
+    try socket.sendText(socket.protocol ?? 'none');
+    return ok(state);
+};
+
+// Says what its handshake asked, then which connection this is.
+constant whoAsks = (
+    context: Context,
+    socket: WebSocket,
+    state: {},
+    text: string,
+): Result<{}, Error> => {
+    constant asked = socket.request;
+    constant name = asked.url.query.get('name') ?? '';
+    try socket.sendText(`{asked.url.path} {name} {asked.headers.get('x-name') ?? ''}`);
+    try socket.sendText(socket.id);
+    return ok(state);
+};
+
+constant whoCloses = (
+    context: Context,
+    socket: WebSocket,
+    state: {},
+    closed: Closed,
+): Result<void, Error> => {
+    note(context, `{socket.request.url.query.get('name') ?? ''} closed`);
+    return ok();
+};
+
+constant echoJson = (
+    context: Context,
+    socket: WebSocket,
+    state: {},
+    text: string,
+): Result<{}, Error> => {
+    try socket.sendJson({ text, seen: 1 });
+    return ok(state);
+};
+
+// A handler a library might make of another: it greets, then does what
+// the one it wraps does when it opens.
+constant greeted = (inner: WebSocketHandler<Context, Count>): WebSocketHandler<Context, Count> => {
+    constant open = inner.onOpen;
+    constant greet = (context: Context, socket: WebSocket, state: Count): Result<Count, Error> => {
+        try socket.sendText('hello');
+        if (open is null) {
+            return ok(state);
+        }
+        return open(context, socket, state);
+    };
+    return WebSocketHandler.create(
+        onOpen = greet,
+        onTextMessage = inner.onTextMessage,
+        onClose = inner.onClose,
+    );
+};
+
+constant upgraded = (
+    handler: WebSocketHandler<Context, $State extends Data>,
+    state: $State,
+): (
+    context: Context,
+    request: Request,
+    response: Response,
+) => Result<
+    Response,
+    Error,
+> => (context: Context, request: Request, response: Response): Result<Response, Error> =>
+    response.upgrade(request, handler, context, state);
+
+constant pages = Routes.create(Context)
+    .add('GET', '/count', upgraded(counter, Count({ seen: 0 })))
+    .add('GET', '/pair', upgraded(WebSocketHandler.create(onTextMessage = pair), {}))
+    .add(
+        'GET',
+        '/fails',
+        upgraded(
+            WebSocketHandler.create(
+                onOpen = countOpen,
+                onTextMessage = failing,
+                onClose = countClose,
+            ),
+            Count({ seen: 0 }),
+        ),
+    )
+    .add(
+        'GET',
+        '/big',
+        upgraded(
+            WebSocketHandler.create(onTextMessage = keep, onClose = keepClose),
+            Kept({ kept: '' }),
+        ),
+    )
+    .add('GET', '/push', upgraded(WebSocketHandler.create(onOpen = welcome), {}))
+    .add(
+        'GET',
+        '/late',
+        (context: Context, request: Request, response: Response): Result<Response, Error> =>
+            response.upgrade(request, WebSocketHandler.create(onTextMessage = closing), context),
+    )
+    .add(
+        'GET',
+        '/protocols',
+        (context: Context, request: Request, response: Response): Result<Response, Error> =>
+            response.upgrade(
+                request,
+                WebSocketHandler.create(onOpen = sayProtocol),
+                context,
+                protocols = ['v2', 'v1'],
+            ),
+    )
+    .add(
+        'GET',
+        '/who',
+        upgraded(WebSocketHandler.create(onTextMessage = whoAsks, onClose = whoCloses), {}),
+    )
+    .add('GET', '/json', upgraded(WebSocketHandler.create(onTextMessage = echoJson), {}))
+    .add('GET', '/wrapped', upgraded(greeted(counter), Count({ seen: 0 })));
+
+constant respond = (context: Context, request: Request, response: Response): Response =>
+    pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+
+constant notes = Shared.create(empty);
+
+export constant app = Application.create(context = Context({ notes }), onRequest = respond);
+
+constant connect = (path: string, headers: Headers = Headers({})): WebSocketClient =>
+    connectWebSocket(app, Request.create('GET', path, headers = headers));
+
+// What the functions wrote down since the last call.
+constant written = (): string => {
+    constant lines = notes.get().join(' | ');
+    notes.set(empty);
+    return lines;
+};
+
+constant all = (client: WebSocketClient): string => client.received().join(' | ');
+
+constant code = (client: WebSocketClient): integer => client.closed?.code ?? 0;
+
+constant counted = (): string => {
+    constant client = connect('/count');
+    client.sendText('a');
+    client.sendText('b');
+    client.sendText('c');
+    written();
+    return all(client);
+};
+
+// `onClose` once, with the last state, told the client's code.
+constant normal = (): string => {
+    constant client = connect('/count');
+    client.sendText('a');
+    client.sendText('b');
+    client.sendText('c');
+    client.close();
+    client.close();
+    return written();
+};
+
+constant away = (): string => {
+    constant client = connect('/count');
+    client.sendText('a');
+    client.close(1001, 'away');
+    return written();
+};
+
+constant order = (): string => {
+    constant client = connect('/pair');
+    client.sendText('go');
+    return all(client);
+};
+
+constant failed = (): string => {
+    constant client = connect('/fails');
+    client.sendText('one');
+    client.sendText('fail');
+    constant entry = logged().find((entry) => entry.level == 'error') ?? panic('logged');
+    return `{code(client)} {written()} | {entry.level}: {entry.message}`;
+};
+
+constant big = (): string => {
+    constant client = connect('/big');
+    client.sendText('short');
+    client.sendText(''.padEnd(2000, 'x'));
+    constant entry = logged().find((entry) => entry.message.contains('state')) ?? panic('logged');
+    constant named = (entry.message.contains('`websockets.state` allows (1KB)'))
+        ? 'naming websockets.state'
+        : entry.message;
+    return `{code(client)} {written()}, {named}`;
+};
+
+constant push = (): string => {
+    constant client = connect('/push');
+    client.sendText('hi');
+    return `{all(client)} {code(client)}`;
+};
+
+constant late = (): string => {
+    constant client = connect('/late');
+    client.sendText('close');
+    constant reason = client.closed?.reason ?? '';
+    return `{code(client)} {reason.length} {reason.byteLength} {written()}`;
+};
+
+constant status = (headers: Headers): string => `{connect('/count', headers).response.status}`;
+
+constant origins = (): string => {
+    constant statuses = [
+        status(Headers({})),
+        status(Headers({ host: 'app.example.com', origin: 'https://APP.example.com' })),
+        status(Headers({ host: 'app.example.com', origin: 'https://evil.example' })),
+        status(Headers({ host: 'app.example.com', origin: 'https://chat.example.com' })),
+        status(Headers({ host: 'app.example.com', origin: 'http://chat.example.com' })),
+    ];
+    written();
+    return statuses.join(' ');
+};
+
+constant protocols = (): string => {
+    constant chosen = connect('/protocols', Headers({ 'sec-websocket-protocol': 'v1, v2' }));
+    constant refused = connect('/protocols', Headers({ 'sec-websocket-protocol': 'v3' }));
+    constant none = connect('/protocols');
+    constant header = chosen.response.headers.get('sec-websocket-protocol') ?? '';
+    constant version = refused.response.headers.get('sec-websocket-version') ?? '';
+    return `{all(chosen)} {header} {refused.response.status} {version} {all(none)}`;
+};
+
+constant who = (): string => {
+    constant ann = connect('/who?name=ann', Headers({ 'x-name': 'Ann' }));
+    constant bob = connect('/who?name=bob', Headers({ 'x-name': 'Bob' }));
+    ann.sendText('1');
+    bob.sendText('1');
+    ann.sendText('2');
+    ann.close();
+    bob.close();
+    constant a = ann.received();
+    constant b = bob.received();
+    constant kept = (a[1] == a[3]) ? 'same' : 'changed';
+    constant apart = (a[1] == b[1]) ? 'shared' : 'apart';
+    return `{a[2] ?? ''} | {b[0] ?? ''} | {kept} | {apart} | {written()}`;
+};
+
+constant json = (): string => {
+    constant client = connect('/json');
+    client.sendText('say "hi"');
+    return all(client);
+};
+
+constant wrapped = (): string => {
+    constant client = connect('/wrapped');
+    client.sendText('a');
+    return all(client);
+};
+
+export constant main = (): {
+    away: string,
+    big: string,
+    counted: string,
+    failed: string,
+    json: string,
+    late: string,
+    normal: string,
+    order: string,
+    origins: string,
+    protocols: string,
+    push: string,
+    who: string,
+    wrapped: string,
+} => {
+    // One after another, in this order: each reads what the last left.
+    constant countedSeen = counted();
+    constant normalSeen = normal();
+    constant awaySeen = away();
+    constant orderSeen = order();
+    constant failedSeen = failed();
+    constant bigSeen = big();
+    constant pushSeen = push();
+    constant lateSeen = late();
+    constant originsSeen = origins();
+    constant protocolsSeen = protocols();
+    constant whoSeen = who();
+    constant jsonSeen = json();
+    constant wrappedSeen = wrapped();
+    return {
+        away: awaySeen,
+        big: bigSeen,
+        counted: countedSeen,
+        failed: failedSeen,
+        json: jsonSeen,
+        late: lateSeen,
+        normal: normalSeen,
+        order: orderSeen,
+        origins: originsSeen,
+        protocols: protocolsSeen,
+        push: pushSeen,
+        who: whoSeen,
+        wrapped: wrappedSeen,
+    };
+};

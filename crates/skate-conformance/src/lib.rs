@@ -328,6 +328,7 @@ pub fn run_project(config: &Path) -> Result<String, String> {
             );
             let profile = skate_program::development_profile(&project)?;
             skate_std::timers::set_maximum(profile.timers.maximum, true);
+            skate_std::websocket::set_settings(profile.websockets, true);
             skate_std::timers::own_version_here();
             let loaded = skate_program::load_with(
                 &project,

@@ -1,0 +1,21 @@
+// feature: `upgrade`'s state is the handler's own state type, the one its functions are given and return
+// describes: "WebSockets"
+// expect: error E0304
+
+import @skate.http [Request, Response, WebSocket, WebSocketHandler];
+
+type Count = { seen: integer };
+
+constant count = (
+    context: {},
+    socket: WebSocket,
+    state: Count,
+    text: string,
+): Result<Count, Error> => ok(Count({ seen: state.seen + 1 }));
+
+export constant respond = (
+    context: {},
+    request: Request,
+    response: Response,
+): Result<Response, Error> =>
+    response.upgrade(request, WebSocketHandler.create(onTextMessage = count), context, 'none yet');

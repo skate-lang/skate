@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a connection's state is `Data`, which a `Database` isn't: a handle belongs in the context, which every run of the connection is given"
+---
+error[E0416]: `upgrade` only works with plain data, and `Held` isn't plain data
+   ╭▸ src/index.sk8:20:5
+   │
+20 │     response.upgrade(request, WebSocketHandler.create(onTextMessage = step), context, Held({ db }));
+   │     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ `Held` is used here
+   │
+   ├ note: Plain data is what can be written out as text and read back: numbers, strings, booleans, `null`, and arrays, unions and records of those, and for JSON a `Map` with `string` keys. `Held.db` is a `Database`, which is built into Skate and has no fields of its own, so there's nothing to write.
+   ╰ help: use a type with only plain data in its fields, such as one with just the fields of `Held` you want to store

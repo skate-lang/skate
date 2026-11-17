@@ -2,8 +2,8 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`Routes`'s `dispatch` refuses a cross-origin request that changes something with 403, logging a warning: `GET` passes, `Sec-Fetch-Site` must say `same-origin` or `none`, without it `Origin`'s host must be `host` (port included), a request with neither header passes, `[http] trustedOrigins` (and a profile's additions) pass; `checkOrigin = false` turns it off and `request.checkOrigin()` checks by hand"
 ---
-global g12 pages = index.pages
-global g13 api = index.api
+global g13 pages = index.pages
+global g14 api = index.api
 
 fn index.handleEntries (src/index.sk8) params=3 captures=0 frame=7
     ; r0=context r1=request r2=response
@@ -80,14 +80,14 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=105
     2  MakeRecord r10, { origin: string, sec-fetch-site: string }, r11 ; 49:25
     3  CallNative r10, native map_from_record, 1 ; 49:21
     4  Move r0, r10
-    5  LoadGlobal r10, g12 pages            ; 51:33
+    5  LoadGlobal r10, g13 pages            ; 51:33
     6  LoadConst r12, "POST"                ; 51:45
     7  Copy r13, r0                         ; 51:53
     8  Call r12, index.sent                 ; 51:40
     9  Move r11, r12
    10  Call r10, index.status               ; 51:26
    11  Move r1, r10
-   12  LoadGlobal r10, g12 pages            ; 53:9
+   12  LoadGlobal r10, g13 pages            ; 53:9
    13  LoadConst r12, "DELETE"              ; 54:14
    14  LoadConst r15, "shop.example.com"    ; 54:77
    15  LoadConst r16, "https://shop.example.com:8443" ; 54:38
@@ -102,7 +102,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=105
    24  Move r3, r10
    25  Call r10, @skate.test.createResponse ; 57:25
    26  Move r4, r10
-   27  LoadGlobal r10, g12 pages            ; 58:24
+   27  LoadGlobal r10, g13 pages            ; 58:24
    28  MakeRecord r11, Context, r14         ; 58:39
    29  LoadConst r15, "POST"                ; 58:48
    30  Copy r16, r0                         ; 58:56
@@ -164,14 +164,14 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=105
    86  Jump -> 88                           ; 62:17
    87  Unreachable
    88  Move r13, r1                         ; 66:9
-   89  LoadGlobal r45, g12 pages            ; 67:30
+   89  LoadGlobal r45, g13 pages            ; 67:30
    90  LoadConst r47, "GET"                 ; 67:42
    91  Copy r48, r0                         ; 67:49
    92  Call r47, index.sent                 ; 67:37
    93  Move r46, r47
    94  Call r45, index.status               ; 67:23
    95  Move r14, r45
-   96  LoadGlobal r49, g12 pages            ; 69:13
+   96  LoadGlobal r49, g13 pages            ; 69:13
    97  LoadConst r51, "POST"                ; 71:17
    98  LoadConst r54, "shop.example.com:8443" ; 72:70
    99  LoadConst r55, "https://shop.example.com:8443" ; 72:31
@@ -190,7 +190,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=105
   112  LoadConst r57, "|"                   ; 75:78
   113  Call r56, @skate.array.string[].join ; 75:17
   114  Move r16, r56
-  115  LoadGlobal r61, g12 pages            ; 76:25
+  115  LoadGlobal r61, g13 pages            ; 76:25
   116  LoadConst r63, "POST"                ; 76:37
   117  MakeRecord r65, {}, r66              ; 76:45
   118  CallNative r65, native map_from_record, 1
@@ -199,7 +199,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=105
   121  Move r62, r63
   122  Call r61, index.status               ; 76:18
   123  Move r17, r61
-  124  LoadGlobal r67, g12 pages            ; 77:22
+  124  LoadGlobal r67, g13 pages            ; 77:22
   125  LoadConst r69, "POST"                ; 77:34
   126  LoadConst r72, "none"                ; 77:66
   127  MakeRecord r71, { sec-fetch-site: string }, r72 ; 77:46
@@ -210,7 +210,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=105
   132  Call r67, index.status               ; 77:15
   133  Move r18, r67
   134  Move r19, r2                         ; 78:9
-  135  LoadGlobal r73, g12 pages            ; 80:13
+  135  LoadGlobal r73, g13 pages            ; 80:13
   136  LoadConst r75, "POST"                ; 81:18
   137  LoadConst r78, "http://localhost:5173" ; 81:40
   138  LoadConst r79, "cross-site"          ; 81:83
@@ -221,7 +221,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=105
   143  Move r74, r75
   144  Call r73, index.status               ; 79:25
   145  Move r20, r73
-  146  LoadGlobal r80, g12 pages            ; 84:13
+  146  LoadGlobal r80, g13 pages            ; 84:13
   147  LoadConst r82, "POST"                ; 86:17
   148  LoadConst r85, "https://shop.example.com" ; 87:31
   149  LoadConst r86, "same-origin"         ; 87:77
@@ -232,7 +232,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=105
   154  Move r81, r82
   155  Call r80, index.status               ; 83:21
   156  Move r21, r80
-  157  LoadGlobal r87, g12 pages            ; 91:13
+  157  LoadGlobal r87, g13 pages            ; 91:13
   158  LoadConst r89, "POST"                ; 93:17
   159  LoadConst r92, "https://other.example.com" ; 94:31
   160  LoadConst r93, "cross-site"          ; 94:78
@@ -243,7 +243,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=105
   165  Move r88, r89
   166  Call r87, index.status               ; 90:18
   167  Move r22, r87
-  168  LoadGlobal r94, g12 pages            ; 98:13
+  168  LoadGlobal r94, g13 pages            ; 98:13
   169  LoadConst r96, "POST"                ; 100:17
   170  LoadConst r99, "https://admin.example.com" ; 101:31
   171  LoadConst r100, "cross-site"         ; 101:78
@@ -254,7 +254,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=105
   176  Move r95, r96
   177  Call r94, index.status               ; 97:18
   178  Move r23, r94
-  179  LoadGlobal r101, g13 api             ; 104:27
+  179  LoadGlobal r101, g14 api             ; 104:27
   180  LoadConst r103, "POST"               ; 104:37
   181  Move r104, r0                        ; 104:45
   182  Call r103, index.sent                ; 104:32

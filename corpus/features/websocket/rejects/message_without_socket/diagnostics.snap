@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`onTextMessage` is given the context, the socket, the state and the text, in that order: one that leaves out the socket doesn't fit"
+---
+error[E0304]: expected `((context: $Context, socket: WebSocket, state: $State, text: string) => Result<$State, Error>) | null`, found `(context: {}, state: Count, text: string) => Result<Count, Error>`
+   ╭▸ src/index.sk8:12:67
+   │
+12 │ export constant handler = WebSocketHandler.create(onTextMessage = count);
+   │                                                                   ━━━━━ this is `(context: {}, state: Count, text: string) => Result<Count, Error>`
+   │
+   ├ note: It takes 3 parameters where 4 are expected.
+   ╰ help: pass a value of `((context: $Context, socket: WebSocket, state: $State, text: string) => Result<$State, Error>) | null` here

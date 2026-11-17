@@ -2,11 +2,11 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`routes.addFile(path, file, contentType = null)` serves an embedded file at a fixed path for `GET` and `HEAD`, typed from its extension, with an `ETag` from its contents, `no-cache`, `nosniff`, and `304` for a request already holding that version"
 ---
-global g12 site = index.site
-global g13 next = index.next
-global g14 pages = index.pages
-global g15 siteTag = index.siteTag
-global g16 nextTag = index.nextTag
+global g13 site = index.site
+global g14 next = index.next
+global g15 pages = index.pages
+global g16 siteTag = index.siteTag
+global g17 nextTag = index.nextTag
 embedded #0 "assets/site.css": 20 bytes, sha256 eac0e790573fb6424e6008c9f3a1bdf262add6bb2460a001bb89549fb1ddf482
 embedded #1 "assets/next.css": 20 bytes, sha256 b286bef54a96031c3b9d1036a8851f18529ef2fb857ea13ad2338ff932156f34
 embedded #2 "assets/LOGO.PNG": 4 bytes, sha256 e1dd52c4fded473678d49aa9270d577e5a8fb064b45824dc1dd200427ec3cb52
@@ -59,7 +59,7 @@ fn index.send (src/index.sk8) params=3 captures=0 frame=34
    42  Move r10, r15
    43  Call r13, @skate.test.createResponse ; 33:25
    44  Move r11, r13
-   45  LoadGlobal r14, g14 pages            ; 34:12
+   45  LoadGlobal r14, g15 pages            ; 34:12
    46  LoadConst r18, "test"                ; 34:35
    47  MakeRecord r15, Context, r18         ; 34:27
    48  Move r16, r10                        ; 34:45
@@ -109,7 +109,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=159
    10  Move r3, r25
    11  LoadConst r23, "GET"                 ; 56:29
    12  LoadConst r24, "/css/site.css"       ; 56:36
-   13  LoadGlobal r25, g15 siteTag          ; 56:53
+   13  LoadGlobal r25, g16 siteTag          ; 56:53
    14  Call r23, index.send                 ; 56:24
    15  Move r4, r23
    16  LoadConst r37, "GET"                 ; 63:24
@@ -148,7 +148,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=159
    49  LoadConst r54, "GET"                 ; 62:24
    50  LoadConst r55, "/css/site.css"       ; 62:31
    51  LoadConst r57, "\"0123\", "          ; 62:48
-   52  LoadGlobal r58, g15 siteTag          ; 62:58
+   52  LoadGlobal r58, g16 siteTag          ; 62:58
    53  ConcatStr r56, r57, r58              ; 62:48
    54  Call r54, index.send                 ; 62:19
    55  Move r53, r54
@@ -197,7 +197,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=159
    98  ConcatStr r28, r59, r88
    99  LoadConst r90, "GET"                 ; 64:31
   100  LoadConst r91, "/css/site.css"       ; 64:38
-  101  LoadGlobal r92, g16 nextTag          ; 64:55
+  101  LoadGlobal r92, g17 nextTag          ; 64:55
   102  Call r90, index.send                 ; 64:26
   103  Move r89, r90
   104  Call r89, index.shown                ; 64:20
@@ -304,7 +304,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=159
   205  LoadConst r154, "GET"                ; 61:22
   206  LoadConst r155, "/css/site.css"      ; 61:29
   207  LoadConst r157, "W/"                 ; 61:46
-  208  LoadGlobal r158, g15 siteTag         ; 61:50
+  208  LoadGlobal r158, g16 siteTag         ; 61:50
   209  ConcatStr r156, r157, r158           ; 61:46
   210  Call r154, index.send                ; 61:17
   211  Move r153, r154
@@ -332,7 +332,7 @@ fn index.pages (src/index.sk8) params=0 captures=0 frame=47
     6  Call r24, @skate.http.Routes.create
     7  Move r2, r24
     8  LoadConst r3, "/css/site.css"        ; 17:14
-    9  LoadGlobal r4, g12 site              ; 17:31
+    9  LoadGlobal r4, g13 site              ; 17:31
    10  Copy r26, r2                         ; 16:18
    11  Copy r27, r3                         ; 17:14
    12  Copy r28, r4                         ; 17:31
@@ -345,7 +345,7 @@ fn index.pages (src/index.sk8) params=0 captures=0 frame=47
    19  Call r29, @skate.http.Routes.addFile
    20  Move r6, r29
    21  LoadConst r7, "/css/next.css"        ; 18:14
-   22  LoadGlobal r8, g13 next              ; 18:31
+   22  LoadGlobal r8, g14 next              ; 18:31
    23  Copy r33, r6                         ; 16:18
    24  Copy r34, r7                         ; 18:14
    25  Copy r35, r8                         ; 18:31
@@ -358,7 +358,7 @@ fn index.pages (src/index.sk8) params=0 captures=0 frame=47
    32  Call r36, @skate.http.Routes.addFile
    33  Move r19, r36
    34  LoadConst r20, "/plain.css"          ; 19:14
-   35  LoadGlobal r21, g12 site             ; 19:28
+   35  LoadGlobal r21, g13 site             ; 19:28
    36  LoadConst r22, "text/plain; charset=utf-8" ; 19:34
    37  Call r19, @skate.http.Routes.addFile ; 16:18
    38  Move r10, r19

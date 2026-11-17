@@ -577,7 +577,7 @@ fn percent_decode(text: &str, plus_is_space: bool) -> String {
 }
 
 /// The pairs a `Headers` or `Query` value holds, in order.
-fn multi_map_pairs(value: &Value) -> Vec<(String, String)> {
+pub(crate) fn multi_map_pairs(value: &Value) -> Vec<(String, String)> {
     let Value::Map(by_name) = value else {
         return Vec::new();
     };
@@ -593,7 +593,7 @@ fn multi_map_pairs(value: &Value) -> Vec<(String, String)> {
 }
 
 /// A message's headers as name/value pairs, in the order they are held.
-fn headers_of(vm: &Vm<'_>, message: &Value) -> Vec<(String, String)> {
+pub(crate) fn headers_of(vm: &Vm<'_>, message: &Value) -> Vec<(String, String)> {
     multi_map_pairs(&vm.field(message, "headers"))
 }
 

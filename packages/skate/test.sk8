@@ -1,6 +1,6 @@
 // Writing tests in `*.test.sk8` files.
 
-import @skate.http [HttpClient, Request, Response];
+import @skate.http [Application, Closed, CloseCode, HttpClient, Request, Response];
 import @skate.log [Level];
 import @skate.timestamp [Duration];
 
@@ -48,3 +48,39 @@ export constant requested = (): Request[] => native;
 // that never calls it sees the real time. A timer that's due already
 // runs at `advanceTime(Duration.fromSeconds(0))`.
 export constant advanceTime = (by: Duration): void => native;
+
+// A WebSocket connection to `application`, with no network and no
+// server: `request` is sent to its `onRequest` as a handshake (the
+// handshake's headers are added; give it `origin` and `host` to test
+// what `upgrade` checks), and if it upgrades, the connection opens and
+// its handler's `onOpen` has run when this returns. Each `sendText` runs
+// the handler's function there and then, as a run of its own, so what
+// it sent is in `received()` on the next line. The profile's
+// `[websockets]` limits apply, and close it with the codes the server
+// uses. A failure in a function is logged, as the server logs it.
+export constant connectWebSocket = (
+    application: Application<$Context>,
+    request: Request,
+): WebSocketClient => native;
+
+export type WebSocketClient = native;
+
+// What the app answered the handshake with: the 101, or the refusal.
+export property response = (self: WebSocketClient): Response => native;
+
+// Sends `text` as a message from the client.
+export constant sendText = (self: WebSocketClient, text: string): void => native;
+
+// Every message the server sent so far, oldest first.
+export constant received = (self: WebSocketClient): string[] => native;
+
+// Closes the connection from the client's side, and the handler's
+// `onClose` is told `code` and `reason`. Closing again does nothing.
+export constant close = (
+    self: WebSocketClient,
+    code: integer = CloseCode.normal,
+    reason: string = '',
+): void => native;
+
+// How the connection closed, by either side, or `null` while it's open.
+export property closed = (self: WebSocketClient): Closed | null => native;

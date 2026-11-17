@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`` redis`…` `` commands: words split at spaces and line breaks, a hole one argument whatever it holds (a space or a line break in it included), a hole inside a word joined into it, an array one argument per item, quotes for literal text with spaces, a spliced command, and the text form with `?` for each value"
 ---
-global g12 expiry = index.expiry
+global g13 expiry = index.expiry
 
 fn index.binary (src/index.sk8) params=0 captures=0 frame=22
     ; r0=result r1=body r2=big
@@ -36,7 +36,7 @@ fn index.binary (src/index.sk8) params=0 captures=0 frame=22
    27  LoadConst r18, "id:?"
    28  Call r17, @skate.redis.words
    29  Move r8, r17
-   30  LoadGlobal r9, g12 expiry            ; 22:55
+   30  LoadGlobal r9, g13 expiry            ; 22:55
    31  MakeArray r4, r5, 5                  ; 22:12
    32  Call r4, @skate.redis.joined
    33  Move r3, r4
@@ -248,7 +248,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=158
   201  LoadConst r154, type string          ; 58:20
   202  Call r153, @skate.redis.argument
   203  Move r146, r153
-  204  LoadGlobal r147, g12 expiry          ; 58:43
+  204  LoadGlobal r147, g13 expiry          ; 58:43
   205  LoadConst r157, "NX"                 ; 58:20
   206  MakeArray r155, r157, 1
   207  LoadConst r156, "NX"

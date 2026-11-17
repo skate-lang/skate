@@ -1,0 +1,20 @@
+// feature: a connection's state is `Data`, which a `Database` isn't: a handle belongs in the context, which every run of the connection is given
+// describes: "WebSockets"
+// expect: error E0416
+
+import @skate.http [Request, Response, WebSocket, WebSocketHandler];
+import @skate.sql [Database];
+
+type Held = { db: Database };
+
+constant step = (context: {}, socket: WebSocket, state: Held, text: string): Result<Held, Error> =>
+    ok(state);
+
+constant db = Database.configure('sqlite::memory:') ?? panic('settings');
+
+export constant respond = (
+    context: {},
+    request: Request,
+    response: Response,
+): Result<Response, Error> =>
+    response.upgrade(request, WebSocketHandler.create(onTextMessage = step), context, Held({ db }));

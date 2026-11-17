@@ -38,6 +38,7 @@ pub mod testing;
 pub mod timers;
 mod timestamp;
 mod tls;
+pub mod websocket;
 
 /// Whether `text` is an instant as a decoder reads one into a `Timestamp`
 /// (RFC 3339, or a database's own form): for checking a value before it
@@ -79,6 +80,7 @@ pub fn natives() -> NativeTable {
         .chain(secret::NATIVES)
         .chain(shared::NATIVES)
         .chain(timers::NATIVES)
+        .chain(websocket::NATIVES)
     {
         table.register(name, *native);
     }
@@ -124,6 +126,7 @@ pub fn end_run(vm: &mut Vm<'_>) {
     redis::forget(&of("Redis"));
     client::forget(&of("HttpClient"));
     shared::forget(&of("Shared"));
+    websocket::forget_upgrades();
 }
 
 /// Keeps what the process holds for these handles past the end of the

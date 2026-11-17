@@ -2,10 +2,10 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`compress` writes gzip and zstd that read back, smaller at `'smallest'` than at `'fastest'`; `decompress` reads what the `gzip` and `zstd` commands wrote, every member, under an exact `maxBytes`, and names damaged input in a `DecompressError`"
 ---
-global g12 helloGzip = index.helloGzip
-global g13 helloZstd = index.helloZstd
-global g14 twoMembers = index.twoMembers
-global g15 zeros = index.zeros
+global g13 helloGzip = index.helloGzip
+global g14 helloZstd = index.helloZstd
+global g15 twoMembers = index.twoMembers
+global g16 zeros = index.zeros
 
 fn index.fromHex (src/index.sk8) params=1 captures=0 frame=6
     ; r0=text r1=result
@@ -220,17 +220,17 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=144
     ; r0=data r1=hello r2=arg0 r3=arg1 r4=arg2 r5=arg0 r6=arg1 r7=arg2 r8=arg0 r9=arg1 r10=arg2 r11=arg0 r12=arg1 r13=arg2 r14=result r15=arg0 r16=arg1 r17=arg2 r18=arg0 r19=arg1 r20=arg2 r21=arg0 r22=arg1 r23=arg2 r24=arg0 r25=arg1 r26=arg2 r27=arg0 r28=arg1 r29=arg2 r30=arg0 r31=arg1 r32=arg2
     0  Call r33, index.sample               ; 93:21
     1  Move r0, r33
-    2  LoadGlobal r33, g12 helloGzip        ; 94:30
+    2  LoadGlobal r33, g13 helloGzip        ; 94:30
     3  Call r33, index.fromHex              ; 94:22
     4  Move r1, r33
-    5  LoadGlobal r52, g15 zeros            ; 102:31
+    5  LoadGlobal r52, g16 zeros            ; 102:31
     6  Call r52, index.fromHex              ; 102:23
     7  Move r49, r52
     8  LoadConst r50, "zstd"                ; 102:39
     9  LoadInt r51, 1000                    ; 102:47
    10  Call r49, index.problem              ; 102:15
    11  Move r34, r49
-   12  LoadGlobal r54, g15 zeros            ; 103:39
+   12  LoadGlobal r54, g16 zeros            ; 103:39
    13  Call r54, index.fromHex              ; 103:31
    14  Move r11, r54
    15  LoadConst r12, "zstd"                ; 103:47
@@ -320,7 +320,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=144
    99  Call r97, @skate.bytes.bytes.length
   100  Move r96, r97
   101  CmpS64 r40, r91, r96, <              ; 107:17
-  102  LoadGlobal r101, g14 twoMembers      ; 98:34
+  102  LoadGlobal r101, g15 twoMembers      ; 98:34
   103  Call r101, index.fromHex             ; 98:26
   104  Move r8, r101
   105  LoadConst r9, "gzip"                 ; 98:47
@@ -349,7 +349,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=144
   128  Move r114, r4                        ; 96:19
   129  Call r112, index.outcome
   130  Move r43, r112
-  131  LoadGlobal r115, g13 helloZstd       ; 97:35
+  131  LoadGlobal r115, g14 helloZstd       ; 97:35
   132  Call r115, index.fromHex             ; 97:27
   133  Move r5, r115
   134  LoadConst r6, "zstd"                 ; 97:47
@@ -365,7 +365,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=144
   144  Copy r121, r0                        ; 106:32
   145  Call r121, index.roundTrips          ; 106:21
   146  Move r45, r121
-  147  LoadGlobal r123, g12 helloGzip       ; 112:35
+  147  LoadGlobal r123, g13 helloGzip       ; 112:35
   148  LoadConst r124, "6a756e6b"           ; 112:47
   149  ConcatStr r122, r123, r124           ; 112:35
   150  Call r122, index.fromHex             ; 112:27

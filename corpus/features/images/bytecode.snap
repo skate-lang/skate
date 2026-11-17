@@ -2,12 +2,12 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`Image.parse` reads a picture upright with its metadata gone, `resize` fits it to a box with `'cover'` or `'inside'` without enlarging unless asked, `toJpeg` and `toPng` write it, and bad input is an `InvalidImage`"
 ---
-global g12 rotated = index.rotated
-global g13 alpha = index.alpha
-global g14 wideFile = index.wideFile
-global g15 bomb = index.bomb
-global g16 truncated = index.truncated
-global g17 heic = index.heic
+global g13 rotated = index.rotated
+global g14 alpha = index.alpha
+global g15 wideFile = index.wideFile
+global g16 bomb = index.bomb
+global g17 truncated = index.truncated
+global g18 heic = index.heic
 embedded #0 "assets/rotated-exif6.jpg": 663 bytes, sha256 4d25cf55e060cea964b64efaf952f1630adc6f4f8b7c56edc7fd1cbb740af201
 embedded #1 "assets/alpha.png": 102 bytes, sha256 944a5edf0fa1d009069bd4336c7eccced9ba26c7101ff4c589fc9f2ac283ed66
 embedded #2 "assets/wide.png": 188 bytes, sha256 fed1768a50169415015108c6e44ffe1772fd1cbdb3a2ef0ac20f2f9922464bb7
@@ -76,13 +76,13 @@ fn index.problem (src/index.sk8) params=2 captures=0 frame=13
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=158
     ; r0=upright r1=wide r2=seeThrough r3=arg0 r4=arg1 r5=rewritten r6=arg0 r7=arg1 r8=matched r9=failed r10=heicReason r11=result r12=fits r13=arg0 r14=arg1 r15=result r16=arg0 r17=arg1 r18=arg2 r19=arg3 r20=arg4 r21=arg0 r22=arg1 r23=arg2 r24=arg3 r25=arg4 r26=arg0 r27=arg1 r28=arg2 r29=arg3 r30=arg4 r31=arg0 r32=arg1 r33=arg2 r34=arg3 r35=arg4 r36=arg0 r37=arg1 r38=arg0 r39=arg1 r40=result r41=arg0 r42=arg1 r43=arg0 r44=arg1 r45=arg0 r46=arg1
-    0  LoadGlobal r47, g12 rotated          ; 62:29
+    0  LoadGlobal r47, g13 rotated          ; 62:29
     1  Call r47, index.read                 ; 62:24
     2  Move r0, r47
-    3  LoadGlobal r47, g14 wideFile         ; 63:26
+    3  LoadGlobal r47, g15 wideFile         ; 63:26
     4  Call r47, index.read                 ; 63:21
     5  Move r1, r47
-    6  LoadGlobal r47, g13 alpha            ; 64:32
+    6  LoadGlobal r47, g14 alpha            ; 64:32
     7  Call r47, index.read                 ; 64:27
     8  Move r2, r47
     9  Copy r3, r0                          ; 67:26
@@ -93,7 +93,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=158
    14  Move r49, r4
    15  Call r48, @skate.image.Image.toJpeg
    16  Move r5, r48
-   17  LoadGlobal r6, g17 heic              ; 68:46
+   17  LoadGlobal r6, g18 heic              ; 68:46
    18  Copy r47, r6
    19  Call r47, @skate.image.Image.parse#default.maxPixels ; 68:34
    20  Move r7, r47
@@ -131,7 +131,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=158
    52  LoadConst r10, "read"                ; 70:18
    53  Jump -> 55                           ; 68:27
    54  Unreachable
-   55  LoadGlobal r47, g14 wideFile         ; 72:33
+   55  LoadGlobal r47, g15 wideFile         ; 72:33
    56  LoadInt r48, 800                     ; 72:55
    57  Call r47, @skate.image.Image.parse   ; 72:21
    58  Move r11, r47
@@ -141,7 +141,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=158
    62  PanicWithCause r50, r11              ; 72:63
    63  Jump -> 65                           ; 72:21
    64  UnwrapOk r12, r11
-   65  LoadGlobal r43, g15 bomb             ; 87:23
+   65  LoadGlobal r43, g16 bomb             ; 87:23
    66  Copy r64, r43
    67  Call r64, index.problem#default.maxPixels ; 87:15
    68  Move r44, r64
@@ -187,7 +187,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=158
   108  Move r77, r82
   109  Call r77, index.size                 ; 81:21
   110  Move r50, r77
-  111  LoadGlobal r45, g16 truncated        ; 89:26
+  111  LoadGlobal r45, g17 truncated        ; 89:26
   112  Copy r87, r45
   113  Call r87, index.problem#default.maxPixels ; 89:18
   114  Move r46, r87
@@ -262,7 +262,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=158
   183  Move r116, r117
   184  Call r116, @skate.bytes.bytes.toHex
   185  Move r56, r116
-  186  LoadGlobal r125, g14 wideFile        ; 88:26
+  186  LoadGlobal r125, g15 wideFile        ; 88:26
   187  LoadInt r126, 799                    ; 88:48
   188  Call r125, index.problem             ; 88:18
   189  Move r124, r125

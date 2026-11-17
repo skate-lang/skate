@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`cache.lock(key, wait)` takes a `Lock` on a Redis server, and `RedisBackend({ redis })` keeps sessions there, also chosen by passing a `Redis` as `SessionStore.create`'s `backend`; with no server, the lock is a `ConnectError` and is given back in this process, `removeExpired` does nothing and needs no server, and a session that can't be read or locked is a 500, not `SessionBusy`'s 429"
 ---
-global g12 nowhere = index.nowhere
+global g13 nowhere = index.nowhere
 
 fn index.took (src/index.sk8) params=1 captures=0 frame=13
     ; r0=result r1=tested r2=tested r3=failed r4=tested r5=failed
@@ -142,7 +142,7 @@ fn index.answered (src/index.sk8) params=1 captures=0 frame=33
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=78
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=locked r5=arg0 r6=arg1 r7=arg2 r8=arg3 r9=again r10=backend r11=tested r12=expired r13=arg0 r14=arg1 r15=arg2 r16=arg3 r17=arg4 r18=arg5 r19=arg6 r20=result r21=sessions r22=arg0 r23=arg1 r24=arg2 r25=arg3 r26=arg4 r27=arg5 r28=returning r29=changed r30=arg0 r31=arg1 r32=arg2 r33=read r34=arg0 r35=arg1 r36=arg2 r37=arg3 r38=arg4 r39=arg5 r40=arg6 r41=result r42=stored r43=arg0 r44=arg1 r45=arg2 r46=arg3 r47=arg4 r48=arg5 r49=first
-    0  LoadGlobal r0, g12 nowhere           ; 62:28
+    0  LoadGlobal r0, g13 nowhere           ; 62:28
     1  LoadConst r1, "jobs/nightly"         ; 62:41
     2  LoadInt r51, 0                       ; 62:78
     3  Call r51, @skate.timestamp.Duration.fromSeconds ; 62:57
@@ -160,7 +160,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=78
    15  Move r50, r55
    16  Call r50, index.took                 ; 62:23
    17  Move r4, r50
-   18  LoadGlobal r5, g12 nowhere           ; 63:27
+   18  LoadGlobal r5, g13 nowhere           ; 63:27
    19  LoadConst r6, "jobs/nightly"         ; 63:40
    20  LoadInt r51, 0                       ; 63:77
    21  Call r51, @skate.timestamp.Duration.fromSeconds ; 63:56
@@ -178,7 +178,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=78
    33  Move r50, r55
    34  Call r50, index.took                 ; 63:22
    35  Move r9, r50
-   36  LoadGlobal r50, g12 nowhere          ; 67:46
+   36  LoadGlobal r50, g13 nowhere          ; 67:46
    37  MakeRecord r10, RedisBackend, r50    ; 67:37
    38  Copy r51, r10                        ; 68:25
    39  Call r53, @skate.timestamp.Timestamp.now ; 68:47
@@ -195,7 +195,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=78
    50  Jump -> 52                           ; 68:24
    51  LoadConst r12, "nothing to do"       ; 70:11
    52  LoadConst r13, type Visitor          ; 73:45
-   53  LoadGlobal r14, g12 nowhere          ; 73:54
+   53  LoadGlobal r14, g13 nowhere          ; 73:54
    54  Copy r50, r13                        ; 73:45
    55  Copy r51, r14                        ; 73:54
    56  Call r50, @skate.session.SessionStore.create#default.lifetime ; 73:25

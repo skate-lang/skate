@@ -29,7 +29,7 @@ fn index.main(): { form: string, json: string, kept: string, method: string } {
         let arg5%13: {} = call @skate.http.Request.create#default.params(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12)
         call @skate.http.Request.create(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12, arg5%13, type {})
     }, record { 7: integer, null }, type { id: integer, note: null })
-    let made%15: Response = call @skate.http.$M extends Message.setText(call @skate.http.Response.setStatus(call @skate.test.createResponse(), g12), "made")
+    let made%15: Response = call @skate.http.$M extends Message.setText(call @skate.http.Response.setStatus(call @skate.test.createResponse(), g13), "made")
     return record { call index.shown(formed%7), call index.shown(json%14), add(add(add(add(to_text(made%15.status#2), " "), or_else(call @skate.http.Headers.get(made%15.headers#0, "content-type"), "")), " "), {
         let result%16: Result<string, InvalidUtf8> = text_from_bytes(made%15.body#1)
         if(is_failure(result%16), panic("text", cause: result%16), unwrap_ok(result%16))

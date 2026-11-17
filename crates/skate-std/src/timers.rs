@@ -794,7 +794,7 @@ pub(crate) fn keep(
 }
 
 /// What only the run holding it can use.
-enum Held {
+pub(crate) enum Held {
     Lock,
     Iterator,
     Handle,
@@ -802,7 +802,7 @@ enum Held {
 
 /// Where in `value` (written from `root`) something is that only the run
 /// holding it can use, and what it is.
-fn held_by_run(vm: &Vm<'_>, value: &Value, root: &str) -> Option<(String, Held)> {
+pub(crate) fn held_by_run(vm: &Vm<'_>, value: &Value, root: &str) -> Option<(String, Held)> {
     let code = vm.code();
     let mut pending: Vec<(&Value, String)> = vec![(value, root.to_string())];
     while let Some((value, path)) = pending.pop() {

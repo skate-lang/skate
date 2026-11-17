@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`message.decodeForm(Type)`, a urlencoded body read into a record type"
 ---
-global g12 urlencoded = index.urlencoded
+global g13 urlencoded = index.urlencoded
 
 fn index.posted (src/index.sk8) params=2 captures=0 frame=23
     ; r0=body r1=contentType
@@ -117,11 +117,11 @@ fn index.read (src/index.sk8) params=2 captures=0 frame=53
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=19
     0  LoadConst r7, "name=Ada&message=caf%C3%A9&votes=3&tags=solo" ; 54:23
-    1  LoadGlobal r8, g12 urlencoded        ; 54:71
+    1  LoadGlobal r8, g13 urlencoded        ; 54:71
     2  Call r7, index.read                  ; 54:18
     3  Move r1, r7
     4  LoadConst r9, "name=Ada&votes=1&tags=a" ; 59:23
-    5  LoadGlobal r10, g12 urlencoded       ; 59:50
+    5  LoadGlobal r10, g13 urlencoded       ; 59:50
     6  Call r9, index.read                  ; 59:18
     7  Move r2, r9
     8  LoadConst r11, "name=Ada&message=x&votes=1&tags=a" ; 62:25
@@ -129,15 +129,15 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=19
    10  Call r11, index.read                 ; 62:20
    11  Move r3, r11
    12  LoadConst r13, "name=Ada&message=x&votes=lots&tags=a" ; 58:26
-   13  LoadGlobal r14, g12 urlencoded       ; 58:66
+   13  LoadGlobal r14, g13 urlencoded       ; 58:66
    14  Call r13, index.read                 ; 58:21
    15  Move r4, r13
    16  LoadConst r15, "name=Ada&message=Hello+there&votes=3&tags[]=a&tags[]=b" ; 52:24
-   17  LoadGlobal r16, g12 urlencoded       ; 52:82
+   17  LoadGlobal r16, g13 urlencoded       ; 52:82
    18  Call r15, index.read                 ; 52:19
    19  Move r5, r15
    20  LoadConst r17, "name=Ada&message=%zz&votes=1&tags=a" ; 65:20
-   21  LoadGlobal r18, g12 urlencoded       ; 65:59
+   21  LoadGlobal r18, g13 urlencoded       ; 65:59
    22  Call r17, index.read                 ; 65:15
    23  Move r6, r17
    24  MakeRecord r0, { escaped: string, missing: string, multipart: string, notANumber: string, repeated: string, torn: string }, r1 ; 49:12

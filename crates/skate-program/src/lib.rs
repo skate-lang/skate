@@ -131,6 +131,7 @@ pub fn load(project: &Project) -> Result<Loaded, LoadError> {
     );
     let profile = development_profile(project).map_err(LoadError::Io)?;
     skate_std::timers::set_maximum(profile.timers.maximum, true);
+    skate_std::websocket::set_settings(profile.websockets, true);
     skate_std::timers::own_version_here();
     let loaded = load_with(
         project,
@@ -621,6 +622,20 @@ impl<'l> Run<'l> {
                 Err(trap)
             }
         }
+    }
+
+    /// An event of a WebSocket connection, run as the server runs it:
+    /// the handler's function for `happened`, with what the connection
+    /// kept, as the whole of this run. A failure, or a state over
+    /// `websockets.state`, comes back as a trap saying which function.
+    pub fn on_event(
+        &mut self,
+        kept: &skate_std::websocket::Kept,
+        happened: skate_std::websocket::Happened,
+        outbound: &std::sync::Arc<skate_std::websocket::Outbound>,
+        id: &str,
+    ) -> Result<skate_std::websocket::Ran, Trap> {
+        self.guarded(|vm| skate_std::websocket::event(vm, kept, happened, outbound, id, false))
     }
 
     /// Runs `f` on the VM, unless a bug has already stopped this run; a

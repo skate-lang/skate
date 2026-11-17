@@ -2,14 +2,14 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`compress` writes gzip and zstd that read back, smaller at `'smallest'` than at `'fastest'`; `decompress` reads what the `gzip` and `zstd` commands wrote, every member, under an exact `maxBytes`, and names damaged input in a `DecompressError`"
 ---
-global g12 helloGzip: string = index.helloGzip
-global g13 helloZstd: string = index.helloZstd
-global g14 twoMembers: string = index.twoMembers
-global g15 zeros: string = index.zeros
+global g13 helloGzip: string = index.helloGzip
+global g14 helloZstd: string = index.helloZstd
+global g15 twoMembers: string = index.twoMembers
+global g16 zeros: string = index.zeros
 
-dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
-dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
-dispatch r2 Error.message: DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, InvalidImage => @skate.image.InvalidImage.message, LockBusy => @skate.lock.LockBusy.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, UpgradeRequired => @skate.http.UpgradeRequired.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, UpgradeRequired => @skate.http.UpgradeRequired.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, WebSocketClosed => @skate.http.WebSocketClosed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidImage => @skate.image.InvalidImage.message, LockBusy => @skate.lock.LockBusy.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
 dispatch r3 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
 dispatch r4 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
 dispatch r5 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
@@ -112,10 +112,10 @@ fn index.roundTrips(data%0: bytes): boolean {
 
 fn index.main(): { bomb: string, bombFits: integer, cutShort: string, empty: string, exact: string, gzipHeader: string, levels: boolean, members: string, oneOver: string, readGzip: string, readZstd: string, roundTrips: boolean, trailing: string, wrongFormat: string, zstdHeader: string } {
     let data%0: bytes = call index.sample()
-    let hello%1: bytes = call index.fromHex(g12)
-    return record { call index.problem(call index.fromHex(g15), coerce("zstd" to CompressionFormat), 1000: integer), call @skate.bytes.bytes.length({
+    let hello%1: bytes = call index.fromHex(g13)
+    return record { call index.problem(call index.fromHex(g16), coerce("zstd" to CompressionFormat), 1000: integer), call @skate.bytes.bytes.length({
         let result%14: Result<bytes, DecompressError> = {
-            let arg0%11: bytes = call index.fromHex(g15)
+            let arg0%11: bytes = call index.fromHex(g16)
             let arg1%12: CompressionFormat = coerce("zstd" to CompressionFormat)
             let arg2%13: integer = call @skate.compression.decompress#default.maxBytes(arg0%11, arg1%12)
             call @skate.compression.decompress(arg0%11, arg1%12, arg2%13)
@@ -137,7 +137,7 @@ fn index.main(): { bomb: string, bombFits: integer, cutShort: string, empty: str
         let arg2%17: CompressionLevel = call @skate.compression.compress#default.level(arg0%15, arg1%16)
         call @skate.compression.compress(arg0%15, arg1%16, arg2%17)
     }, 0: integer, 3: integer)), less(call @skate.bytes.bytes.length(call @skate.compression.compress(data%0, coerce("zstd" to CompressionFormat), coerce("smallest" to CompressionLevel))), call @skate.bytes.bytes.length(call @skate.compression.compress(data%0, coerce("zstd" to CompressionFormat), coerce("fastest" to CompressionLevel)))), {
-        let arg0%8: bytes = call index.fromHex(g14)
+        let arg0%8: bytes = call index.fromHex(g15)
         let arg1%9: CompressionFormat = coerce("gzip" to CompressionFormat)
         let arg2%10: integer = call index.outcome#default.maxBytes(arg0%8, arg1%9)
         call index.outcome(arg0%8, arg1%9, arg2%10)
@@ -147,12 +147,12 @@ fn index.main(): { bomb: string, bombFits: integer, cutShort: string, empty: str
         let arg2%4: integer = call index.outcome#default.maxBytes(arg0%2, arg1%3)
         call index.outcome(arg0%2, arg1%3, arg2%4)
     }, {
-        let arg0%5: bytes = call index.fromHex(g13)
+        let arg0%5: bytes = call index.fromHex(g14)
         let arg1%6: CompressionFormat = coerce("zstd" to CompressionFormat)
         let arg2%7: integer = call index.outcome#default.maxBytes(arg0%5, arg1%6)
         call index.outcome(arg0%5, arg1%6, arg2%7)
     }, call index.roundTrips(data%0), {
-        let arg0%30: bytes = call index.fromHex(add(g12, "6a756e6b"))
+        let arg0%30: bytes = call index.fromHex(add(g13, "6a756e6b"))
         let arg1%31: CompressionFormat = coerce("gzip" to CompressionFormat)
         let arg2%32: integer = call index.outcome#default.maxBytes(arg0%30, arg1%31)
         call index.outcome(arg0%30, arg1%31, arg2%32)
