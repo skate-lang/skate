@@ -18,9 +18,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD as BASE64;
 use skate_hub::{ConnectionId, Hub, Outbound, Outgoing};
+pub use skate_hub::{Refusal, accept_key, handshake};
 use skate_log::{Entry, Level, Reference};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::oneshot;
@@ -32,9 +31,6 @@ use tungstenite::protocol::{Role, WebSocketConfig, WebSocketContext};
 
 use crate::pool::{EventJob, Pool};
 use crate::{Event, EventKind, GRACE, Handler, Held, Outcome, Response, Settings};
-
-/// The RFC's GUID, which the accept key is made with.
-const GUID: &str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
 /// How long a close the server sends waits for the client's.
 pub const CLOSE_WAIT: Duration = Duration::from_secs(5);
@@ -54,83 +50,6 @@ const IDLE_BUFFER: usize = 512;
 /// at 4.1 KB of resident memory a connection, 5,000 of them idle on
 /// macOS, rounded up for what the system keeps for each socket.
 pub const IDLE: u64 = 6 << 10;
-
-/// The `Sec-WebSocket-Accept` for a client's `Sec-WebSocket-Key`: the
-/// SHA-1 of the key and the RFC's GUID, in base64.
-pub fn accept_key(key: &str) -> String {
-    let digest = aws_lc_rs::digest::digest(
-        &aws_lc_rs::digest::SHA1_FOR_LEGACY_USE_ONLY,
-        format!("{key}{GUID}").as_bytes(),
-    );
-    BASE64.encode(digest.as_ref())
-}
-
-/// Why a request isn't an opening handshake.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Refusal {
-    /// Not a `GET`.
-    Method,
-    /// No `Upgrade: websocket`.
-    Upgrade,
-    /// `Connection` doesn't list `upgrade`.
-    Connection,
-    /// No `Sec-WebSocket-Version: 13`.
-    Version,
-    /// No `Sec-WebSocket-Key`, or one that isn't 16 bytes in base64.
-    Key,
-}
-
-impl Refusal {
-    /// What the log says was missing.
-    fn reason(self) -> &'static str {
-        match self {
-            Refusal::Method => "a WebSocket handshake is a GET",
-            Refusal::Upgrade => "it has no `Upgrade: websocket`",
-            Refusal::Connection => "its `Connection` doesn't list `upgrade`",
-            Refusal::Version => "it has no `Sec-WebSocket-Version: 13`",
-            Refusal::Key => "its `Sec-WebSocket-Key` isn't 16 bytes in base64",
-        }
-    }
-}
-
-/// Checks that a request opens a WebSocket (RFC 6455 §4.2.1), returning
-/// its key: a `GET` with `Upgrade: websocket`, a `Connection` that lists
-/// `upgrade`, `Sec-WebSocket-Version: 13`, and a `Sec-WebSocket-Key` of
-/// 16 bytes in base64. Header names are lower case, as they arrive.
-pub fn handshake(method: &str, headers: &[(String, String)]) -> Result<String, Refusal> {
-    fn values<'a>(
-        headers: &'a [(String, String)],
-        name: &'a str,
-    ) -> impl Iterator<Item = &'a str> + 'a {
-        headers
-            .iter()
-            .filter(move |(n, _)| n == name)
-            .map(|(_, value)| value.as_str())
-    }
-    let header = |name: &'static str| values(headers, name);
-    let lists = |name: &'static str, token: &str| {
-        header(name)
-            .flat_map(|value| value.split(','))
-            .any(|item| item.trim().eq_ignore_ascii_case(token))
-    };
-    if method != "GET" {
-        return Err(Refusal::Method);
-    }
-    if !lists("upgrade", "websocket") {
-        return Err(Refusal::Upgrade);
-    }
-    if !lists("connection", "upgrade") {
-        return Err(Refusal::Connection);
-    }
-    if !header("sec-websocket-version").any(|v| v.trim() == "13") {
-        return Err(Refusal::Version);
-    }
-    let key = header("sec-websocket-key").next().map(str::trim);
-    match key {
-        Some(key) if BASE64.decode(key).is_ok_and(|bytes| bytes.len() == 16) => Ok(key.to_string()),
-        _ => Err(Refusal::Key),
-    }
-}
 
 /// The answer to a request a handler meant to hold that isn't a
 /// handshake the server can accept.
@@ -758,94 +677,6 @@ fn megabytes(bytes: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// RFC 6455 §1.3's sample handshake.
-    #[test]
-    fn the_accept_key_is_the_rfcs_for_its_sample_key() {
-        assert_eq!(
-            accept_key("dGhlIHNhbXBsZSBub25jZQ=="),
-            "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
-        );
-    }
-
-    fn headers(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
-        pairs
-            .iter()
-            .map(|(n, v)| (n.to_string(), v.to_string()))
-            .collect()
-    }
-
-    const GOOD: &[(&str, &str)] = &[
-        ("upgrade", "websocket"),
-        ("connection", "keep-alive, Upgrade"),
-        ("sec-websocket-version", "13"),
-        ("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ=="),
-    ];
-
-    /// A handshake as a browser sends it passes, whatever the case of
-    /// its tokens and wherever `upgrade` is in `Connection`; each thing
-    /// it needs, missing or wrong, is named.
-    #[test]
-    fn a_handshake_needs_each_of_its_headers() {
-        assert_eq!(
-            handshake("GET", &headers(GOOD)),
-            Ok("dGhlIHNhbXBsZSBub25jZQ==".into())
-        );
-        let shouting = headers(&[
-            ("upgrade", "WebSocket"),
-            ("connection", "UPGRADE"),
-            ("sec-websocket-version", "13"),
-            ("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ=="),
-        ]);
-        assert!(handshake("GET", &shouting).is_ok());
-        assert_eq!(handshake("POST", &headers(GOOD)), Err(Refusal::Method));
-        let without = |name: &str| {
-            headers(
-                &GOOD
-                    .iter()
-                    .copied()
-                    .filter(|(n, _)| *n != name)
-                    .collect::<Vec<_>>(),
-            )
-        };
-        let with = |name: &str, value: &str| {
-            let mut all = without(name);
-            all.push((name.to_string(), value.to_string()));
-            all
-        };
-        assert_eq!(handshake("GET", &without("upgrade")), Err(Refusal::Upgrade));
-        assert_eq!(
-            handshake("GET", &with("upgrade", "h2c")),
-            Err(Refusal::Upgrade)
-        );
-        assert_eq!(
-            handshake("GET", &with("connection", "keep-alive")),
-            Err(Refusal::Connection)
-        );
-        assert_eq!(
-            handshake("GET", &with("sec-websocket-version", "12")),
-            Err(Refusal::Version)
-        );
-        assert_eq!(
-            handshake("GET", &without("sec-websocket-key")),
-            Err(Refusal::Key)
-        );
-        // 15 bytes and 17 bytes, in base64.
-        for key in ["AAAAAAAAAAAAAAAAAAAA", "AAAAAAAAAAAAAAAAAAAAAAA="] {
-            assert_eq!(
-                handshake("GET", &with("sec-websocket-key", key)),
-                Err(Refusal::Key),
-                "{key}"
-            );
-        }
-        assert_eq!(
-            handshake(
-                "GET",
-                &with("sec-websocket-key", "not base64 at all!!!!!!!")
-            ),
-            Err(Refusal::Key)
-        );
-    }
 
     /// decisions: *WebSockets and pub/sub*, 14: `maximum × (≈6 KB +
     /// state + buffer)`, and `maximum × 6 KB` idle.
