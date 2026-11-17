@@ -68,12 +68,32 @@ struct Redis {
 }
 
 impl Redis {
+    /// A server on a free port. A port free when it's picked can be
+    /// taken before Redis binds it, by a server another test starts,
+    /// and then Redis stops at once: another port is tried.
     fn start(bin: &Path) -> Redis {
-        Redis::on(bin, free_port())
+        let mut taken = Vec::new();
+        for _ in 0..5 {
+            match Redis::try_on(bin, free_port()) {
+                Ok(redis) => return redis,
+                Err(log) => taken.push(log),
+            }
+        }
+        panic!(
+            "Redis found each port it was given taken:\n{}",
+            taken.join("\n")
+        );
     }
 
     /// A server on `port`, which nothing else may be listening on.
     fn on(bin: &Path, port: u16) -> Redis {
+        Redis::try_on(bin, port)
+            .unwrap_or_else(|log| panic!("Redis found port {port} taken:\n{log}"))
+    }
+
+    /// A server on `port`, or, when something else was listening there
+    /// first, its log.
+    fn try_on(bin: &Path, port: u16) -> Result<Redis, String> {
         static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let dir =
@@ -111,12 +131,15 @@ rm -rf "$dir"
         loop {
             let log = std::fs::read_to_string(redis.dir.join("log")).unwrap_or_default();
             if log.contains("Ready to accept connections") {
-                break;
+                return Ok(redis);
             }
-            assert!(Instant::now() < deadline, "Redis didn't start:\n{log}");
+            if log.contains("Address already in use") {
+                return Err(log);
+            }
+            let err = std::fs::read_to_string(redis.dir.join("err")).unwrap_or_default();
+            assert!(Instant::now() < deadline, "Redis didn't start:\n{log}{err}");
             std::thread::sleep(Duration::from_millis(20));
         }
-        redis
     }
 
     fn client(&self) -> Client {
