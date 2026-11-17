@@ -113,14 +113,15 @@ impl Project {
 
     /// `skate serve` in the foreground, once it's listening.
     fn foreground(&self) -> Foreground {
-        self.foreground_of(self.path())
+        self.foreground_of(self.path(), &[])
     }
 
-    /// [`foreground`](Project::foreground) for `target`: the project, or
-    /// a `.sk8r`.
-    fn foreground_of(&self, target: &Path) -> Foreground {
+    /// [`foreground`](Project::foreground) for `target`, the project or
+    /// a `.sk8r`, with environment variables set.
+    fn foreground_of(&self, target: &Path, env: &[(&str, &str)]) -> Foreground {
         let mut child = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
             .arg(target)
+            .envs(env.iter().copied())
             .current_dir(std::env::temp_dir())
             // Not the harness's own: a server that outlived its test
             // would hold it open.
@@ -949,7 +950,7 @@ fn a_compiled_file_is_read_again() {
     let project = Project::new("", &answering("one"));
     let _cleanup = Cleanup::of(&project);
     let built = build(&project);
-    let server = project.foreground_of(&built);
+    let server = project.foreground_of(&built, &[]);
     assert_eq!(project.get("/"), (200, "one".into()));
     project.write(&answering("two"));
     build(&project);
@@ -1018,13 +1019,76 @@ fn alive(pid: u32) -> bool {
         .success()
 }
 
-/// The process's resident memory, in bytes.
-fn resident(pid: u32) -> u64 {
+/// The memory the process holds now, in bytes. On macOS that's its
+/// physical footprint rather than its resident size: pages the
+/// allocator has freed stay resident until the system wants them, so
+/// resident memory only climbs, to the most the process has needed at
+/// once, and a busy machine makes that more.
+fn holding(pid: u32) -> u64 {
+    if cfg!(target_os = "macos") {
+        let output = Command::new("footprint")
+            .args(["-f", "bytes", "--noCategories"])
+            .arg(pid.to_string())
+            .output()
+            .unwrap();
+        let out = text(&output.stdout);
+        return out
+            .lines()
+            .find_map(|line| line.trim().strip_prefix("phys_footprint: "))
+            .and_then(|bytes| bytes.strip_suffix(" B"))
+            .and_then(|bytes| bytes.parse().ok())
+            .unwrap_or_else(|| panic!("no footprint:\n{out}{}", text(&output.stderr)));
+    }
     let output = Command::new("ps")
         .args(["-o", "rss=", "-p", &pid.to_string()])
         .output()
         .unwrap();
     text(&output.stdout).trim().parse::<u64>().unwrap() * 1024
+}
+
+/// What the process holds once it has settled: the least [`holding`]
+/// reads, once half a second has passed without a reading a megabyte
+/// below the least before it. What a replaced version let go of leaves
+/// in steps, as each worker drops its copies and the allocator hands
+/// the pages back, and more slowly on a busy machine, so a reading
+/// taken just after the version has gone is anywhere from what the
+/// server keeps to three times it; the requests in flight move it by a
+/// few pages either way.
+fn settled(pid: u32) -> u64 {
+    let started = Instant::now();
+    let mut least = holding(pid);
+    let mut since = Instant::now();
+    while since.elapsed() < Duration::from_millis(500) && started.elapsed() < WAIT {
+        std::thread::sleep(Duration::from_millis(100));
+        let now = holding(pid);
+        if now + (1 << 20) < least {
+            since = Instant::now();
+        }
+        least = least.min(now);
+    }
+    least
+}
+
+/// The median of the slopes between every two of `points` (Theil and
+/// Sen's estimate): how much `y` grows with each step of `x`, which a
+/// few points far off the line can't move.
+fn slope(points: &[(f64, f64)]) -> f64 {
+    let mut slopes: Vec<f64> = points
+        .iter()
+        .enumerate()
+        .flat_map(|(i, &(x1, y1))| {
+            points[i + 1..]
+                .iter()
+                .map(move |&(x2, y2)| (y2 - y1) / (x2 - x1))
+        })
+        .collect();
+    slopes.sort_by(f64::total_cmp);
+    let middle = slopes.len() / 2;
+    if slopes.len() % 2 == 0 {
+        (slopes[middle - 1] + slopes[middle]) / 2.0
+    } else {
+        slopes[middle]
+    }
 }
 
 /// The process's threads.
@@ -1107,14 +1171,20 @@ fn constants_over_the_shared_limit_keep_the_old_version_serving() {
 }
 
 /// Many reloads while requests keep coming leave nothing behind: every
-/// replaced version says it has gone, and the server's threads and
-/// memory after the last reload are what they were after the first few,
-/// though each version's constants take megabytes on every worker.
+/// replaced version says it has gone, the server's threads after the
+/// last reload are what they were after the first few, and the memory
+/// it holds once it has settled doesn't grow from one version to the
+/// next, though each version's constants take megabytes on every
+/// worker. The memory is judged by its trend across the reloads, which
+/// one reading far off can't move, rather than by two readings.
 #[test]
 fn many_reloads_under_load_leave_nothing_behind() {
     let project = Project::new("workers = 4\n", &large(1));
     let _cleanup = Cleanup::of(&project);
-    let server = project.foreground();
+    // The server's allocator hands freed pages back to the system at
+    // once, rather than keeping them a while for reuse, so what the
+    // server holds is what it hasn't let go of.
+    let server = project.foreground_of(project.path(), &[("MIMALLOC_PURGE_DELAY", "0")]);
     let pid = server.pid();
     let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let load: Vec<_> = (0..4)
@@ -1133,14 +1203,24 @@ fn many_reloads_under_load_leave_nothing_behind() {
         })
         .collect();
     const RELOADS: usize = 20;
-    let mut early = (0, 0);
+    // The first few versions are left out of the trend: the allocator
+    // and the workers are still growing to what the server needs.
+    const SETTLED: usize = 6;
+    let mut held = Vec::new();
+    let mut early = 0;
     for version in 2..=RELOADS + 1 {
         project.write(&large(version));
         signal("HUP", pid);
         server.wait_for(&format!("reloaded: version {version} "));
-        if version == 6 {
-            std::thread::sleep(Duration::from_millis(300));
-            early = (resident(pid), threads(pid));
+        server.wait_for(&format!(
+            "version {} has finished its last request",
+            version - 1
+        ));
+        if version >= SETTLED {
+            held.push((version as f64, settled(pid) as f64));
+        }
+        if version == SETTLED {
+            early = threads(pid);
         }
     }
     stop.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -1149,8 +1229,6 @@ fn many_reloads_under_load_leave_nothing_behind() {
     }
     assert_eq!(project.get("/"), (200, format!("{} 200000", RELOADS + 1)));
     // Every replaced version has gone.
-    server.wait_for(&format!("version {RELOADS} has finished its last request"));
-    std::thread::sleep(Duration::from_millis(300));
     let log = server.log();
     let gone = messages(&log)
         .iter()
@@ -1161,20 +1239,23 @@ fn many_reloads_under_load_leave_nothing_behind() {
         })
         .count();
     assert_eq!(gone, RELOADS, "{log}");
-    let late = (resident(pid), threads(pid));
-    // Fifteen more versions, each 3 MB on each of 4 workers: kept, they
-    // would add 180 MB.
+    // Measured: a version whose constants stayed on the workers adds
+    // 13 MB, its copies on 4 workers, and one kept whole once it has
+    // gone adds 19 MB, while what the server holds settles to within a
+    // megabyte from one version to the next. The bound is half of one
+    // worker's copy.
+    const MB: f64 = 1024.0 * 1024.0;
+    let growth = slope(&held);
     assert!(
-        late.0 < early.0 + 60 * 1024 * 1024,
-        "resident memory grew from {} to {} bytes",
-        early.0,
-        late.0
+        growth < 1.5 * MB,
+        "the memory the server holds grew by {:.1} MB with each reload: {}",
+        growth / MB,
+        held.iter()
+            .map(|(version, bytes)| format!("version {version}: {:.0} MB", bytes / MB))
+            .collect::<Vec<_>>()
+            .join(", ")
     );
-    assert!(
-        late.1 <= early.1 + 2,
-        "threads grew from {} to {}",
-        early.1,
-        late.1
-    );
+    let late = threads(pid);
+    assert!(late <= early + 2, "threads grew from {early} to {late}");
     server.stop();
 }
