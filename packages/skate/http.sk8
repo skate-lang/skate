@@ -955,9 +955,9 @@ export constant sendJson = (
     value: $Value extends Data,
 ): Result<void, WebSocketClosed> => native;
 
-// Queues `data` as one binary message, as `sendText` queues text, and
-// counted against `websockets.buffer` the same way. A connection can
-// send both kinds, in any order.
+// Queues `data` as one binary message, byte for byte, and returns at
+// once, as `sendText` does with text and under the same
+// `websockets.buffer`. A connection can send both kinds, in any order.
 export constant sendBytes = (self: WebSocket, data: bytes): Result<void, WebSocketClosed> => native;
 
 // Closes the connection with `code` and `reason` once the messages
