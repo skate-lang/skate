@@ -1396,7 +1396,7 @@ impl Handler for Program {
         let happened = match event.kind {
             EventKind::Opened => skate_std::websocket::Happened::Opened,
             EventKind::Text(text) => skate_std::websocket::Happened::Text(text),
-            EventKind::Binary(_) => skate_std::websocket::Happened::Binary,
+            EventKind::Binary(data) => skate_std::websocket::Happened::Binary(data),
             EventKind::Closed { code, reason } => {
                 skate_std::websocket::Happened::Closed { code, reason }
             }

@@ -955,6 +955,11 @@ export constant sendJson = (
     value: $Value extends Data,
 ): Result<void, WebSocketClosed> => native;
 
+// Queues `data` as one binary message, as `sendText` queues text, and
+// counted against `websockets.buffer` the same way. A connection can
+// send both kinds, in any order.
+export constant sendBytes = (self: WebSocket, data: bytes): Result<void, WebSocketClosed> => native;
+
 // Closes the connection with `code` and `reason` once the messages
 // already sent have gone, and its handler's `onClose` runs then. A
 // second call does nothing. A code that can't be sent (1004, 1005, 1006,
@@ -1033,6 +1038,13 @@ export type WebSocketHandler<$Context, $State> = {
         text: string,
     ) => Result<$State, Error>)
         | null,
+    onBinaryMessage: ((
+        context: $Context,
+        socket: WebSocket,
+        state: $State,
+        data: bytes,
+    ) => Result<$State, Error>)
+        | null,
     onClose: ((
         context: $Context,
         socket: WebSocket,
@@ -1048,6 +1060,10 @@ export type WebSocketHandler<$Context, $State> = {
 // `onOpen` runs once the client has its 101, before the first message.
 // `onTextMessage` runs for each text message, given its text, already
 // checked to be UTF-8 (text that isn't closes the connection with 1007).
+// `onBinaryMessage` runs for each binary message, given its bytes as
+// they came, joined into one if they came in pieces. A connection can
+// carry both kinds: each goes to its own function, in the order they
+// arrived, with the state passed from one to the next.
 // `onClose` runs once for every connection whose `onOpen` ran, however
 // it ended, with the last state a function returned; it doesn't run if
 // the process is killed, so what it tidies must also expire on its own.
@@ -1065,6 +1081,13 @@ export constant WebSocketHandler.create = (
         text: string,
     ) => Result<$State, Error>)
         | null = null,
+    onBinaryMessage: ((
+        context: $Context,
+        socket: WebSocket,
+        state: $State,
+        data: bytes,
+    ) => Result<$State, Error>)
+        | null = null,
     onClose: ((
         context: $Context,
         socket: WebSocket,
@@ -1072,7 +1095,8 @@ export constant WebSocketHandler.create = (
         closed: Closed,
     ) => Result<void, Error>)
         | null = null,
-): WebSocketHandler<$Context, $State> => WebSocketHandler({ onOpen, onTextMessage, onClose });
+): WebSocketHandler<$Context, $State> =>
+    WebSocketHandler({ onOpen, onTextMessage, onBinaryMessage, onClose });
 
 // Accepts a WebSocket: a 101 response that hands the connection to
 // `handler` once it's sent, with `context` and the first `state` (the

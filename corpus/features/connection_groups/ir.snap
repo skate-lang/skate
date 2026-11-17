@@ -316,9 +316,10 @@ fn index.empty(): string[] {
 fn index.member(): WebSocketHandler<Context, {}> {
     return {
         let arg1%0: ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null = coerce(index.obey to ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null)
-        let arg2%1: ((context: Context, socket: WebSocket, state: {}, closed: Closed) => Result<void, Error>) | null = coerce(index.goodbye to ((context: Context, socket: WebSocket, state: {}, closed: Closed) => Result<void, Error>) | null)
+        let arg3%1: ((context: Context, socket: WebSocket, state: {}, closed: Closed) => Result<void, Error>) | null = coerce(index.goodbye to ((context: Context, socket: WebSocket, state: {}, closed: Closed) => Result<void, Error>) | null)
         let arg0%2: ((context: Context, socket: WebSocket, state: {}) => Result<{}, Error>) | null = call @skate.http.WebSocketHandler.create#default.onOpen()
-        call @skate.http.WebSocketHandler.create(arg0%2, arg1%0, arg2%1)
+        let arg2%3: ((context: Context, socket: WebSocket, state: {}, data: bytes) => Result<{}, Error>) | null = call @skate.http.WebSocketHandler.create#default.onBinaryMessage(arg0%2, arg1%0)
+        call @skate.http.WebSocketHandler.create(arg0%2, arg1%0, arg2%3, arg3%1)
     }
 }
 

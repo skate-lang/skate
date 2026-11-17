@@ -1,13 +1,15 @@
-// feature: WebSockets: a `GET` handler accepts one with `response.upgrade`, checking the handshake's `Origin` against the site and `[http] trustedOrigins` and choosing a subprotocol; the handler's `onOpen`, `onTextMessage` and `onClose` run one at a time as runs of their own, each given the state the last returned; `sendText` and `sendJson` arrive in order, `close` sends its code and reason, a failure or a state over `websockets.state` closes 1011 and is logged, a text message with no `onTextMessage` closes 1003, a send after `close` is a `WebSocketClosed`, and `socket.request` and `socket.id` are each connection's own, all driven by `connectWebSocket` with no server
+// feature: WebSockets: a `GET` handler accepts one with `response.upgrade`, checking the handshake's `Origin` against the site and `[http] trustedOrigins` and choosing a subprotocol; the handler's `onOpen`, `onTextMessage`, `onBinaryMessage` and `onClose` run one at a time as runs of their own, each given the state the last returned; `sendText`, `sendJson` and `sendBytes` arrive in order, bytes exactly as sent (`00 ff 80`, which isn't UTF-8, and none at all), `close` sends its code and reason, a failure or a state over `websockets.state` closes 1011 and is logged, a message of a kind with no function for it closes 1003 while the other kind had worked, a message of exactly `websockets.message` passes and one byte more closes 1009, a send after `close` is a `WebSocketClosed`, and `socket.request` and `socket.id` are each connection's own, all driven by `connectWebSocket` with no server
 // describes: "WebSockets"
-// expect: { away: 'open | close 1001 (away) after 1', big: '1011 close 1011 keeping 5, naming websockets.state', counted: 'ready | a 1 | b 2 | c 3', failed: '1011 open | close 1011 () after 1 | error: the WebSocket\'s `onTextMessage` failed: the disk is full', json: '{"seen":1,"text":"say \\"hi\\""}', late: '4000 41 123 refused: the WebSocket connection is closed', normal: 'open | close 1000 () after 3', order: 'a | b', origins: '101 101 403 101 403', protocols: 'v2 v2 426 13 none', push: 'welcome 1003', who: '/who ann Ann | /who bob Bob | same | apart | ann closed | bob closed', wrapped: 'hello | ready | a 1' }
+// expect: { away: 'open | close 1001 (away) after 1', big: '1011 close 1011 keeping 5, naming websockets.state', counted: 'ready | a 1 | b 2 | c 3', echoed: '[00ff80] [] 1003', failed: '1011 open | close 1011 () after 1 | error: the WebSocket\'s `onTextMessage` failed: the disk is full', json: '{"seen":1,"text":"say \\"hi\\""}', late: '4000 41 123 refused: the WebSocket connection is closed | bytes refused', limit: '4096 same 0 | 1009', mixed: 'text a 1 | bytes 01 2 | text b 3 | bytes 0203 4 / [01] [0203]', normal: 'open | close 1000 () after 3', order: 'a | b', origins: '101 101 403 101 403', protocols: 'v2 v2 426 13 none', push: 'welcome 1003', unhandled: 'ready | a 1 open then 1003, naming onBinaryMessage', who: '/who ann Ann | /who bob Bob | same | apart | ann closed | bob closed', wrapped: 'hello | ready | a 1 | [ff80]' }
 
-// Decisions: *WebSockets and pub/sub*, 1 to 5, 11, 12 and 15, with the
-// `on*` names, and *Application value* (a connection is tested through
-// the app). The cases that stop the run (a reason of 124 bytes, a
-// context holding a held `Lock`) and the exact edge of `websockets.state`
-// are in `crates/skate-program/tests/websocket.rs`; a real server's are
-// in `crates/skate-serve/tests/websocket.rs`.
+// Decisions: *WebSockets and pub/sub*, 1 to 5, 11 (binary messages too:
+// `onBinaryMessage` and `sendBytes`), 12, 14 (`websockets.message`) and
+// 15, with the `on*` names, and *Application value* (a connection is
+// tested through the app). The cases that stop the run (a reason of 124
+// bytes, a context holding a held `Lock`) and the exact edge of
+// `websockets.state` are in `crates/skate-program/tests/websocket.rs`; a
+// real server's, among them every byte value and a binary message in
+// pieces, are in `crates/skate-serve/tests/websocket.rs`.
 
 import @skate.errors [SimpleError];
 import @skate.http [
@@ -25,6 +27,11 @@ import @skate.process [Shared];
 import @skate.test [connectWebSocket, logged, WebSocketClient];
 
 constant empty: string[] = [];
+
+// Three bytes that aren't UTF-8: a NUL, a byte UTF-8 never uses, and a
+// continuation with nothing before it. A text path would replace or
+// refuse them.
+constant notText = bytes.fromHex('00ff80') ?? panic('hex');
 
 // What every connection's functions are given: where they write down
 // what happened, for `main` to read.
@@ -139,6 +146,61 @@ constant closing = (
         void => 'sent',
     };
     note(context, said);
+    constant sentBytes = socket.sendBytes(notText);
+    constant saidBytes = match (sentBytes) {
+        WebSocketClosed => 'bytes refused',
+        void => 'bytes sent',
+    };
+    note(context, saidBytes);
+    return ok(state);
+};
+
+// Sends back the bytes it was given, as they came.
+constant echoBytes = (
+    context: Context,
+    socket: WebSocket,
+    state: {},
+    data: bytes,
+): Result<{}, Error> => {
+    try socket.sendBytes(data);
+    return ok(state);
+};
+
+// Says which function each message reached, with the count the state
+// carries across both kinds; bytes are also sent back.
+constant tellText = (
+    context: Context,
+    socket: WebSocket,
+    state: Count,
+    text: string,
+): Result<Count, Error> => {
+    constant seen = state.seen + 1;
+    try socket.sendText(`text {text} {seen}`);
+    return ok(Count({ seen }));
+};
+
+constant tellBytes = (
+    context: Context,
+    socket: WebSocket,
+    state: Count,
+    data: bytes,
+): Result<Count, Error> => {
+    constant seen = state.seen + 1;
+    try socket.sendText(`bytes {data.toHex()} {seen}`);
+    try socket.sendBytes(data);
+    return ok(Count({ seen }));
+};
+
+// Answers bytes with how many there were, the length kept as a check
+// that the whole message arrived.
+constant measure = (
+    context: Context,
+    socket: WebSocket,
+    state: {},
+    data: bytes,
+): Result<{}, Error> => {
+    try socket.sendText(`{data.length}`);
+    try socket.sendBytes(data);
     return ok(state);
 };
 
@@ -196,8 +258,20 @@ constant greeted = (inner: WebSocketHandler<Context, Count>): WebSocketHandler<C
     return WebSocketHandler.create(
         onOpen = greet,
         onTextMessage = inner.onTextMessage,
+        onBinaryMessage = inner.onBinaryMessage,
         onClose = inner.onClose,
     );
+};
+
+// Sends back the bytes it was given, less the first.
+constant dropFirst = (
+    context: Context,
+    socket: WebSocket,
+    state: Count,
+    data: bytes,
+): Result<Count, Error> => {
+    try socket.sendBytes(data.slice(1));
+    return ok(state);
 };
 
 constant upgraded = (
@@ -260,7 +334,31 @@ constant pages = Routes.create(Context)
         upgraded(WebSocketHandler.create(onTextMessage = whoAsks, onClose = whoCloses), {}),
     )
     .add('GET', '/json', upgraded(WebSocketHandler.create(onTextMessage = echoJson), {}))
-    .add('GET', '/wrapped', upgraded(greeted(counter), Count({ seen: 0 })));
+    .add(
+        'GET',
+        '/wrapped',
+        upgraded(
+            greeted(
+                WebSocketHandler.create(
+                    onOpen = countOpen,
+                    onTextMessage = count,
+                    onBinaryMessage = dropFirst,
+                    onClose = countClose,
+                ),
+            ),
+            Count({ seen: 0 }),
+        ),
+    )
+    .add('GET', '/bytes', upgraded(WebSocketHandler.create(onBinaryMessage = echoBytes), {}))
+    .add(
+        'GET',
+        '/mixed',
+        upgraded(
+            WebSocketHandler.create(onTextMessage = tellText, onBinaryMessage = tellBytes),
+            Count({ seen: 0 }),
+        ),
+    )
+    .add('GET', '/measure', upgraded(WebSocketHandler.create(onBinaryMessage = measure), {}));
 
 constant respond = (context: Context, request: Request, response: Response): Response =>
     pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
@@ -280,6 +378,11 @@ constant written = (): string => {
 };
 
 constant all = (client: WebSocketClient): string => client.received().join(' | ');
+
+// Each binary message received, in hex, in brackets so that an empty one
+// shows: `[00ff80] []`.
+constant allBytes = (client: WebSocketClient): string =>
+    client.receivedBytes().map((data) => `[{data.toHex()}]`).join(' ');
 
 constant code = (client: WebSocketClient): integer => client.closed?.code ?? 0;
 
@@ -395,21 +498,79 @@ constant json = (): string => {
 constant wrapped = (): string => {
     constant client = connect('/wrapped');
     client.sendText('a');
-    return all(client);
+    client.sendBytes(notText);
+    written();
+    return `{all(client)} | {allBytes(client)}`;
+};
+
+// `00 ff 80` and then no bytes at all come back exactly, each its own
+// message; then text, which this handler has no function for.
+constant echoed = (): string => {
+    constant client = connect('/bytes');
+    client.sendBytes(notText);
+    client.sendBytes(bytes(''));
+    constant echoes = allBytes(client);
+    client.sendText('hi');
+    return `{echoes} {code(client)}`;
+};
+
+// Each kind reaches its own function, in the order sent, the state
+// counting across both.
+constant mixed = (): string => {
+    constant client = connect('/mixed');
+    client.sendText('a');
+    client.sendBytes(bytes.fromHex('01') ?? panic('hex'));
+    client.sendText('b');
+    client.sendBytes(bytes.fromHex('0203') ?? panic('hex'));
+    return `{all(client)} / {allBytes(client)}`;
+};
+
+// Text works, and then binary, which this handler has no function for,
+// closes 1003 with a warning naming the function to add.
+constant unhandled = (): string => {
+    constant client = connect('/count');
+    client.sendText('a');
+    constant closedBefore = code(client);
+    client.sendBytes(notText);
+    constant entry = logged().find((entry) => entry.message.contains('a binary message arrived')) ??
+        panic('logged');
+    constant named = (entry.message.contains('has no `onBinaryMessage`'))
+        ? 'naming onBinaryMessage'
+        : entry.message;
+    written();
+    constant before = (closedBefore == 0) ? 'open' : 'closed';
+    return `{all(client)} {before} then {code(client)}, {named}`;
+};
+
+// `websockets.message` is 4KB here: a binary message of exactly 4096
+// bytes arrives whole, and one of 4097 closes 1009.
+constant limit = (): string => {
+    constant client = connect('/measure');
+    constant fits = bytes.random(4096);
+    client.sendBytes(fits);
+    constant echo = client.receivedBytes()[0] ?? panic('an echo');
+    constant same = (echo == fits) ? 'same' : 'changed';
+    constant open = code(client);
+    client.sendBytes(bytes.random(4097));
+    return `{all(client)} {same} {open} | {code(client)}`;
 };
 
 export constant main = (): {
     away: string,
     big: string,
     counted: string,
+    echoed: string,
     failed: string,
     json: string,
     late: string,
+    limit: string,
+    mixed: string,
     normal: string,
     order: string,
     origins: string,
     protocols: string,
     push: string,
+    unhandled: string,
     who: string,
     wrapped: string,
 } => {
@@ -427,18 +588,26 @@ export constant main = (): {
     constant whoSeen = who();
     constant jsonSeen = json();
     constant wrappedSeen = wrapped();
+    constant echoedSeen = echoed();
+    constant mixedSeen = mixed();
+    constant unhandledSeen = unhandled();
+    constant limitSeen = limit();
     return {
         away: awaySeen,
         big: bigSeen,
         counted: countedSeen,
+        echoed: echoedSeen,
         failed: failedSeen,
         json: jsonSeen,
         late: lateSeen,
+        limit: limitSeen,
+        mixed: mixedSeen,
         normal: normalSeen,
         order: orderSeen,
         origins: originsSeen,
         protocols: protocolsSeen,
         push: pushSeen,
+        unhandled: unhandledSeen,
         who: whoSeen,
         wrapped: wrappedSeen,
     };

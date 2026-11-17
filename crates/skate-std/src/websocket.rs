@@ -26,7 +26,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use skate_config::{WebSocketSettings, show_bytes_up, show_size};
 use skate_log::Level;
-use skate_vm::{Args, FrozenValue, Trap, TrapKind, Value, Vm};
+use skate_vm::{Args, Blob, FrozenValue, Trap, TrapKind, Value, Vm};
 
 pub use skate_hub::Outbound;
 use skate_hub::Outgoing;
@@ -40,6 +40,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.accept", accept),
     ("@skate.http.WebSocket.sendText", send_text),
     ("@skate.http.WebSocket.sendJson", send_json),
+    ("@skate.http.WebSocket.sendBytes", send_bytes),
     ("@skate.http.WebSocket.close", close),
     ("@skate.http.WebSocket.protocol", protocol),
     ("@skate.http.WebSocket.request", request),
@@ -47,7 +48,12 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.test.connectWebSocket", connect),
     ("@skate.test.WebSocketClient.response", client_response),
     ("@skate.test.WebSocketClient.sendText", client_send_text),
+    ("@skate.test.WebSocketClient.sendBytes", client_send_bytes),
     ("@skate.test.WebSocketClient.received", client_received),
+    (
+        "@skate.test.WebSocketClient.receivedBytes",
+        client_received_bytes,
+    ),
     ("@skate.test.WebSocketClient.close", client_close),
     ("@skate.test.WebSocketClient.closed", client_closed),
 ];
@@ -335,6 +341,27 @@ fn send_json(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(sent(vm, &outbound, Outgoing::Text(text.into())))
 }
 
+/// `socket.sendBytes(data)`: one binary message. Bytes the program holds
+/// frozen (a constant, an embedded file) are shared with the queue, not
+/// copied.
+fn send_bytes(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let outbound = with_socket(vm, args, |s| Arc::clone(&s.outbound))?;
+    let data = shared_bytes(vm.arg(args, 1))?;
+    Ok(sent(vm, &outbound, Outgoing::Binary(data)))
+}
+
+/// What a `bytes` value holds, to queue: its own buffer when it's
+/// frozen, a copy when it's the run's.
+fn shared_bytes(value: &Value) -> Result<Arc<[u8]>, Trap> {
+    let Value::Bytes(data) = value else {
+        return Err(wrong("`sendBytes` given something other than `bytes`"));
+    };
+    Ok(match &***data {
+        Blob::Frozen(data) => Arc::clone(data),
+        Blob::Own(data) => Arc::from(data.as_slice()),
+    })
+}
+
 /// Why `code` can't go in a close frame (RFC 6455 §7.4), if it can't.
 /// The checker refuses the same codes written as literals.
 pub fn unsendable(code: i64) -> Option<&'static str> {
@@ -399,8 +426,7 @@ pub enum Happened {
     /// The client has its 101.
     Opened,
     Text(String),
-    /// A binary message, which no handler takes yet.
-    Binary,
+    Binary(Vec<u8>),
     Closed {
         code: u16,
         reason: String,
@@ -413,7 +439,7 @@ impl Happened {
         match self {
             Happened::Opened => "onOpen",
             Happened::Text(_) => "onTextMessage",
-            Happened::Binary => "onBinaryMessage",
+            Happened::Binary(_) => "onBinaryMessage",
             Happened::Closed { .. } => "onClose",
         }
     }
@@ -429,15 +455,18 @@ pub enum Ran {
     Unhandled(&'static str),
 }
 
-/// Why the connection closed 1003, for the log: `GET /chat: a text
-/// message arrived, and its handler has no `onTextMessage``.
+/// Why the connection closed 1003, for the log: `GET /chat closed 1003:
+/// a text message arrived, and its handler has no `onTextMessage``.
 pub fn unhandled_line(kept: &Kept, what: &str) -> String {
     let function = if what == "a binary message" {
-        "binary messages aren't handled yet".to_string()
+        "onBinaryMessage"
     } else {
-        "its handler has no `onTextMessage`".to_string()
+        "onTextMessage"
     };
-    format!("{} closed 1003: {what} arrived, and {function}", kept.line)
+    format!(
+        "{} closed 1003: {what} arrived, and its handler has no `{function}`",
+        kept.line
+    )
 }
 
 /// Runs `happened` on a connection: the handler's function for it, with
@@ -457,14 +486,12 @@ pub fn event(
     separate: bool,
 ) -> Result<Ran, Trap> {
     let function = happened.function();
-    if happened == Happened::Binary {
-        return Ok(Ran::Unhandled("a binary message"));
-    }
     let handler = kept.handler.thaw();
     let callee = vm.field(&handler, function);
     if matches!(callee, Value::Null) {
         return Ok(match happened {
             Happened::Text(_) => Ran::Unhandled("a text message"),
+            Happened::Binary(_) => Ran::Unhandled("a binary message"),
             _ => Ran::Continue(kept.clone()),
         });
     }
@@ -478,6 +505,7 @@ pub fn event(
     let closing = matches!(happened, Happened::Closed { .. });
     match happened {
         Happened::Text(text) => args.push(Value::str(text)),
+        Happened::Binary(data) => args.push(Value::bytes(data)),
         Happened::Closed { code, reason } => args.push(vm.std_record(
             "Closed",
             &[
@@ -485,7 +513,7 @@ pub fn event(
                 ("reason", Value::str(reason)),
             ],
         )),
-        Happened::Opened | Happened::Binary => {}
+        Happened::Opened => {}
     }
     let called = if separate {
         vm.call_value_as_run(&callee, args)
@@ -529,8 +557,10 @@ struct Client {
     response: Value,
     /// The connection, once the app upgraded.
     open: Option<Open>,
-    /// Every message the server sent, oldest first.
+    /// Every text message the server sent, oldest first.
     received: Vec<String>,
+    /// Every binary message the server sent, oldest first.
+    received_bytes: Vec<Arc<[u8]>>,
     /// How it closed, once it has.
     closed: Option<(u16, String)>,
 }
@@ -589,6 +619,7 @@ fn connect(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             id: format!("test-{number}"),
         }),
         received: Vec::new(),
+        received_bytes: Vec::new(),
         closed: None,
     });
     if with_client_value(&client, |c| c.open.is_some())? {
@@ -660,14 +691,14 @@ fn deliver(vm: &mut Vm<'_>, client: &Value) -> Result<(), Trap> {
     };
     let taken = outbound.take();
     outbound.written();
-    let texts = taken
-        .messages
-        .into_iter()
-        .filter_map(|message| match message {
-            Outgoing::Text(text) => Some(String::from(&*text)),
-            Outgoing::Binary(_) => None,
-        });
-    with_client_value(client, |c| c.received.extend(texts))?;
+    with_client_value(client, |c| {
+        for message in taken.messages {
+            match message {
+                Outgoing::Text(text) => c.received.push(String::from(&*text)),
+                Outgoing::Binary(data) => c.received_bytes.push(data),
+            }
+        }
+    })?;
     if let Some(close) = taken.close {
         if close.overflowed {
             vm.log(
@@ -742,15 +773,37 @@ fn client_response(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 }
 
 /// `client.sendText(text)`: the handler's `onTextMessage` runs on it,
-/// there and then; one over `websockets.message` closes with 1009.
+/// there and then.
 fn client_send_text(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let client = vm.arg(args, 0).clone();
     let text = vm.arg(args, 1).as_str().to_string();
-    deliver(vm, &client)?;
-    sendable(vm, &client, "send on")?;
+    client_send(vm, &client, Happened::Text(text))
+}
+
+/// `client.sendBytes(data)`: the handler's `onBinaryMessage` runs on it,
+/// there and then.
+fn client_send_bytes(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let client = vm.arg(args, 0).clone();
+    let Value::Bytes(data) = vm.arg(args, 1) else {
+        return Err(wrong("`sendBytes` given something other than `bytes`"));
+    };
+    let data = data.to_vec();
+    client_send(vm, &client, Happened::Binary(data))
+}
+
+/// A message from the client, of either kind; one over
+/// `websockets.message` closes with 1009, as the server does.
+fn client_send(vm: &mut Vm<'_>, client: &Value, happened: Happened) -> Result<Value, Trap> {
+    deliver(vm, client)?;
+    sendable(vm, client, "send on")?;
     let limit = settings().message;
-    if text.len() as u64 > limit {
-        let line = with_client_value(&client, |c| {
+    let size = match &happened {
+        Happened::Text(text) => text.len(),
+        Happened::Binary(data) => data.len(),
+        Happened::Opened | Happened::Closed { .. } => 0,
+    };
+    if size as u64 > limit {
+        let line = with_client_value(client, |c| {
             c.open
                 .as_ref()
                 .map(|o| o.kept.line.clone())
@@ -763,10 +816,10 @@ fn client_send_text(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
                 show_size(limit)
             ),
         );
-        end(vm, &client, 1009, "message too big".to_string())?;
+        end(vm, client, 1009, "message too big".to_string())?;
         return Ok(Value::Null);
     }
-    happen(vm, &client, Happened::Text(text))?;
+    happen(vm, client, happened)?;
     Ok(Value::Null)
 }
 
@@ -775,6 +828,19 @@ fn client_received(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     deliver(vm, &client)?;
     with_client(vm, args, |c| {
         Value::array(c.received.iter().map(|t| Value::str(t.clone())).collect())
+    })
+}
+
+fn client_received_bytes(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let client = vm.arg(args, 0).clone();
+    deliver(vm, &client)?;
+    with_client(vm, args, |c| {
+        Value::array(
+            c.received_bytes
+                .iter()
+                .map(|data| Value::bytes(data.to_vec()))
+                .collect(),
+        )
     })
 }
 

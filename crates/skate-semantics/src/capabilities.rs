@@ -179,6 +179,7 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.http.WebSocket.id",
     "@skate.http.WebSocket.protocol",
     "@skate.http.WebSocket.request",
+    "@skate.http.WebSocket.sendBytes",
     "@skate.http.WebSocket.sendJson",
     "@skate.http.WebSocket.sendText",
     // Groups of those connections: memory of this one process, holding
@@ -322,7 +323,9 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.test.WebSocketClient.close",
     "@skate.test.WebSocketClient.closed",
     "@skate.test.WebSocketClient.received",
+    "@skate.test.WebSocketClient.receivedBytes",
     "@skate.test.WebSocketClient.response",
+    "@skate.test.WebSocketClient.sendBytes",
     "@skate.test.WebSocketClient.sendText",
     // @skate.timestamp
     "@skate.timestamp.@compare",
