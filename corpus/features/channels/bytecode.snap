@@ -2,9 +2,9 @@
 source: crates/skate-conformance/tests/features.rs
 description: "under `interceptChannels`, a publish runs the subscriber to its channel at once and no other's, messages run in the order published with their text exactly, one function subscribed to two channels is told which, subscribing again replaces, `unsubscribe` stops delivery, a failure is logged and the next message runs, `loseMessages` runs `onMissed` alone, a pattern hears the channels it matches and can't be published to, a message over `subscriptions.message` runs `onMissed`, and a channel on a `Database` is refused"
 ---
-global g12 cache = index.cache
-global g13 other = index.other
-global g14 empty = index.empty
+global g13 cache = index.cache
+global g14 other = index.other
+global g15 empty = index.empty
 
 fn index.note (src/index.sk8) params=2 captures=0 frame=7
     ; r0=into r1=what r2=names
@@ -66,7 +66,7 @@ fn index.shown (src/index.sk8) params=1 captures=0 frame=9
 
 fn index.named (src/index.sk8) params=1 captures=0 frame=13
     ; r0=name r1=arg0 r2=arg1 r3=arg2 r4=result
-    0  LoadGlobal r1, g12 cache             ; 47:63
+    0  LoadGlobal r1, g13 cache             ; 47:63
     1  Move r2, r0                          ; 47:70
     2  Copy r6, r1                          ; 47:63
     3  Copy r7, r2                          ; 47:70
@@ -94,7 +94,7 @@ fn index.writer (src/index.sk8) params=2 captures=0 frame=5
 
 fn index.routed (src/index.sk8) params=0 captures=0 frame=10
     ; r0=table r1=result
-    0  LoadGlobal r2, g14 empty             ; 53:36
+    0  LoadGlobal r2, g15 empty             ; 53:36
     1  LoadConst r3, type string[]          ; 53:22
     2  Call r2, @skate.process.Shared.create
     3  Move r0, r2
@@ -139,7 +139,7 @@ fn index.routed (src/index.sk8) params=0 captures=0 frame=10
 
 fn index.ordered (src/index.sk8) params=0 captures=0 frame=14
     ; r0=table r1=numbers r2=arg0 r3=arg1 r4=result r5=result
-    0  LoadGlobal r6, g14 empty             ; 62:36
+    0  LoadGlobal r6, g15 empty             ; 62:36
     1  LoadConst r7, type string[]          ; 62:22
     2  Call r6, @skate.process.Shared.create
     3  Move r0, r6
@@ -186,7 +186,7 @@ fn index.ordered (src/index.sk8) params=0 captures=0 frame=14
 
 fn index.exact (src/index.sk8) params=0 captures=0 frame=16
     ; r0=table r1=sent r2=arg0 r3=arg1 r4=result r5=entry r6=got
-    0  LoadGlobal r7, g14 empty             ; 73:36
+    0  LoadGlobal r7, g15 empty             ; 73:36
     1  LoadConst r8, type string[]          ; 73:22
     2  Call r7, @skate.process.Shared.create
     3  Move r0, r7
@@ -245,11 +245,11 @@ fn index.exact (src/index.sk8) params=0 captures=0 frame=16
 
 fn index.told (src/index.sk8) params=0 captures=0 frame=23
     ; r0=messages r1=losses r2=items r3=index r4=name r5=arg0 r6=arg1 r7=result r8=result r9=items r10=index r11=name r12=arg0 r13=arg1
-    0  LoadGlobal r14, g14 empty            ; 84:39
+    0  LoadGlobal r14, g15 empty            ; 84:39
     1  LoadConst r15, type string[]         ; 84:25
     2  Call r14, @skate.process.Shared.create
     3  Move r0, r14
-    4  LoadGlobal r14, g14 empty            ; 85:37
+    4  LoadGlobal r14, g15 empty            ; 85:37
     5  LoadConst r15, type string[]         ; 85:23
     6  Call r14, @skate.process.Shared.create
     7  Move r1, r14
@@ -347,7 +347,7 @@ fn index.told (src/index.sk8) params=0 captures=0 frame=23
 
 fn index.replaced (src/index.sk8) params=0 captures=0 frame=11
     ; r0=table r1=twice r2=result
-    0  LoadGlobal r3, g14 empty             ; 102:36
+    0  LoadGlobal r3, g15 empty             ; 102:36
     1  LoadConst r4, type string[]          ; 102:22
     2  Call r3, @skate.process.Shared.create
     3  Move r0, r3
@@ -391,7 +391,7 @@ fn index.replaced (src/index.sk8) params=0 captures=0 frame=11
 
 fn index.unsubscribed (src/index.sk8) params=0 captures=0 frame=18
     ; r0=table r1=gone r2=arg0 r3=arg1 r4=before r5=result
-    0  LoadGlobal r6, g14 empty             ; 120:36
+    0  LoadGlobal r6, g15 empty             ; 120:36
     1  LoadConst r7, type string[]          ; 120:22
     2  Call r6, @skate.process.Shared.create
     3  Move r0, r6
@@ -471,7 +471,7 @@ fn index.fussy (src/index.sk8) params=2 captures=0 frame=10
 
 fn index.failed (src/index.sk8) params=0 captures=0 frame=18
     ; r0=table r1=f r2=arg0 r3=arg1 r4=result r5=result r6=entry
-    0  LoadGlobal r7, g14 empty             ; 141:36
+    0  LoadGlobal r7, g15 empty             ; 141:36
     1  LoadConst r8, type string[]          ; 141:22
     2  Call r7, @skate.process.Shared.create
     3  Move r0, r7
@@ -537,7 +537,7 @@ fn index.failed (src/index.sk8) params=0 captures=0 frame=18
 
 fn index.missedOnly (src/index.sk8) params=0 captures=0 frame=12
     ; r0=table r1=arg0 r2=arg1
-    0  LoadGlobal r3, g14 empty             ; 152:36
+    0  LoadGlobal r3, g15 empty             ; 152:36
     1  LoadConst r4, type string[]          ; 152:22
     2  Call r3, @skate.process.Shared.create
     3  Move r0, r3
@@ -568,11 +568,11 @@ fn index.missedOnly (src/index.sk8) params=0 captures=0 frame=12
 
 fn index.pattern (src/index.sk8) params=0 captures=0 frame=19
     ; r0=table r1=result r2=orders r3=arg0 r4=arg1 r5=result r6=result r7=result r8=result r9=matched r10=said
-    0  LoadGlobal r11, g14 empty            ; 161:36
+    0  LoadGlobal r11, g15 empty            ; 161:36
     1  LoadConst r12, type string[]         ; 161:22
     2  Call r11, @skate.process.Shared.create
     3  Move r0, r11
-    4  LoadGlobal r11, g12 cache            ; 162:41
+    4  LoadGlobal r11, g13 cache            ; 162:41
     5  LoadConst r12, "orders.*"            ; 162:48
     6  LoadBool r13, true                   ; 162:70
     7  Call r11, @skate.channel.Channel.configure ; 162:23
@@ -666,7 +666,7 @@ fn index.pattern (src/index.sk8) params=0 captures=0 frame=19
 
 fn index.lost (src/index.sk8) params=0 captures=0 frame=16
     ; r0=table r1=m r2=arg0 r3=arg1 r4=result r5=fits r6=result
-    0  LoadGlobal r7, g14 empty             ; 178:36
+    0  LoadGlobal r7, g15 empty             ; 178:36
     1  LoadConst r8, type string[]          ; 178:22
     2  Call r7, @skate.process.Shared.create
     3  Move r0, r7
@@ -705,7 +705,7 @@ fn index.lost (src/index.sk8) params=0 captures=0 frame=16
    36  Call r7, index.shown                 ; 186:21
    37  Move r5, r7
    38  Copy r8, r0                          ; 187:5
-   39  LoadGlobal r9, g14 empty             ; 187:15
+   39  LoadGlobal r9, g15 empty             ; 187:15
    40  Call r8, @skate.process.Shared.set   ; 187:5
    41  Move r7, r8
    42  Move r8, r1                          ; 188:5
@@ -732,7 +732,7 @@ fn index.lost (src/index.sk8) params=0 captures=0 frame=16
 
 fn index.same (src/index.sk8) params=0 captures=0 frame=20
     ; r0=table r1=arg0 r2=arg1 r3=arg0 r4=arg1 r5=arg2 r6=result r7=elsewhere
-    0  LoadGlobal r8, g14 empty             ; 195:36
+    0  LoadGlobal r8, g15 empty             ; 195:36
     1  LoadConst r9, type string[]          ; 195:22
     2  Call r8, @skate.process.Shared.create
     3  Move r0, r8
@@ -751,7 +751,7 @@ fn index.same (src/index.sk8) params=0 captures=0 frame=20
    16  MakeClosure r12, index.missed        ; 196:50
    17  Call r9, @skate.channel.Channel.subscribe ; 196:5
    18  Move r8, r9
-   19  LoadGlobal r3, g13 other             ; 197:44
+   19  LoadGlobal r3, g14 other             ; 197:44
    20  LoadConst r4, "same"                 ; 197:51
    21  Copy r8, r3                          ; 197:44
    22  Copy r9, r4                          ; 197:51
@@ -840,7 +840,7 @@ fn index.refused (src/index.sk8) params=0 captures=0 frame=26
    26  Move r11, r12
    27  LoadConst r18, " / "                 ; 211:12
    28  ConcatStr r10, r11, r18
-   29  LoadGlobal r6, g12 cache             ; 211:81
+   29  LoadGlobal r6, g13 cache             ; 211:81
    30  Move r7, r2                          ; 211:88
    31  Copy r21, r6                         ; 211:81
    32  Copy r22, r7                         ; 211:88
