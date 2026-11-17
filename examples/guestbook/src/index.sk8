@@ -23,7 +23,7 @@ import @skate.http [Application, NotFound, Request, Response, Route, Routes, Sta
 import @skate.html [html, Html, Page];
 import @skate.log [log, Log];
 import @skate.session [SessionStore];
-import @skate.sql [sql, Database, DatabaseError];
+import @skate.sql [sql, Database];
 
 // A top-level constant is computed once, when the server loads the
 // program, and shared by every request. `Database.configure` only
@@ -38,8 +38,7 @@ constant db = try Database.configure('sqlite:guestbook.sqlite');
 // Record types. Their fields are the columns a query reads and the
 // members a JSON body has: the type is the schema. Only what
 // another file needs is exported: `app` for the server and the tests,
-// `respond` for the tests, and `Context` and `Visitor` for the tests to
-// build their own.
+// and `Context` and `Visitor` for the tests to build their own.
 type Entry = { id: integer, title: string, body: string };
 // `name` may be left out (`null`): a visitor needn't say who they are.
 type NewEntry = { title: string, body: string, name: string | null };
@@ -55,7 +54,8 @@ export type Visitor = { name: string };
 // localhost.
 constant sessions = try SessionStore.create(Visitor);
 
-// What every handler is given: the database, the log and the sessions. Passing them
+// What every function the server calls is given: the database, the log
+// and the sessions. Passing them
 // in, rather than having handlers reach for top-level constants, puts
 // what a handler uses in its signature, and lets a test pass its own:
 // a private in-memory database, or a `Log` that writes nothing.
@@ -92,11 +92,14 @@ constant pages = Routes.create(Context)
 constant entryRoute = Route.create('/entries/:id', type { id: integer });
 
 // What the server serves: the entrypoint's exported `app`. Its context
-// is built once, as the program loads, and the server calls `respond`
-// with it once per request, handing it the request and a seed response
-// that carries the project's defaults, and sends back whatever it
-// returns. Exactly one response per request is therefore a matter of
-// the type, not of the paths through the code.
+// is built once, as the program loads, and handed first to every
+// function the server calls. The server calls `prepare` once, when this
+// version of the program begins serving, and `respond` once per request,
+// handing it the request and a seed response that carries the project's
+// defaults, and sends back whatever it returns. Exactly one response per
+// request is therefore a matter of the type, not of the paths through
+// the code. A test calls them the same way, with a context of its own:
+// `app.onStart(mine)` and `app.onRequest(mine, request, response)`.
 //
 // `log` is `@skate.log`'s, an ordinary function: its entries go to the
 // server's log on standard error, each with the request's reference and
@@ -105,7 +108,22 @@ constant entryRoute = Route.create('/entries/:id', type { id: integer });
 export constant app = Application.create(
     context = Context({ db, log, sessions }),
     onRequest = respond,
+    onStart = prepare,
 );
+
+// Creates the table the first time, before the first request. If it
+// can't, the program doesn't start (or, on a reload, the version already
+// serving carries on), and `skate serve` says why. `sql` templates never
+// put values into the SQL text: a hole `{…}` is always a bound parameter.
+constant prepare = (context: Context): Result<void, Error> => {
+    try context.db.execute(
+        sql`CREATE TABLE IF NOT EXISTS entries (
+            id INTEGER PRIMARY KEY,
+            title TEXT NOT NULL,
+            body TEXT NOT NULL
+        )`,
+    );
+};
 
 // The response to `request`.
 //
@@ -115,7 +133,7 @@ export constant app = Application.create(
 // as a status code, so the handlers say `Result<Response, Error>`: any
 // error at all. A function whose caller handles each failure differently
 // names them instead, as a union: `Result<User, NotFound | Disabled>`.
-export constant respond = (context: Context, request: Request, response: Response): Response => {
+constant respond = (context: Context, request: Request, response: Response): Response => {
     // `dispatch` runs the handler of the route that takes the request,
     // or fails with a `NotFound` (no page at that path, or `/entries/abc`,
     // whose `abc` isn't an `integer`) or a `MethodNotAllowed` (a page
@@ -133,18 +151,6 @@ export constant respond = (context: Context, request: Request, response: Respons
         ok(response.answer(error, (request.bodyFormat == 'json') ? 'json' : 'text')));
 };
 
-// Creates the table the first time. `sql` templates never put values
-// into the SQL text: a hole `{…}` is always a bound parameter.
-constant setUp = (database: Database): Result<void, DatabaseError> => {
-    try database.execute(
-        sql`CREATE TABLE IF NOT EXISTS entries (
-            id INTEGER PRIMARY KEY,
-            title TEXT NOT NULL,
-            body TEXT NOT NULL
-        )`,
-    );
-};
-
 // `GET /`: every entry, read into `Entry` records. A column that didn't
 // fit its field would be a `DecodeError`; nothing is half-filled.
 //
@@ -157,7 +163,6 @@ constant handleHome = (
     request: Request,
     response: Response,
 ): Result<Response, Error> => {
-    try setUp(context.db);
     constant entries = try context.db.all(
         Entry,
         sql`SELECT id, title, body FROM entries ORDER BY id DESC`,
@@ -182,7 +187,6 @@ constant handleEntry = (
     request: Request<{ id: integer }>,
     response: Response,
 ): Result<Response, Error> => {
-    try setUp(context.db);
     constant entry = try context.db.oneOrNull(
         Entry,
         sql`SELECT id, title, body FROM entries WHERE id = {request.params.id}`,
@@ -211,7 +215,6 @@ constant handleSigning = (
     constant entry = (fromForm)
         ? try request.decodeForm(NewEntry, rules = entryRules)
         : try request.decodeJson(NewEntry, rules = entryRules);
-    try setUp(context.db);
     // `RETURNING` gives back the row as stored, with its new `id`; `one`
     // fails unless the query returns exactly one row.
     constant signed = try context.db.one(

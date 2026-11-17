@@ -2,44 +2,53 @@
 // every `*.test.sk8` file; top-level `describe` and `it` calls declare
 // the tests, and only test files may have top-level calls.
 //
-// The tests call `respond` directly with requests the harness builds, so
-// no server or network is involved, and with a context of their own: a
-// private database, and `@skate.log`'s `log`, whose entries `skate test`
-// keeps for `logged()` and shows under a test that fails.
+// The tests call the app's `onStart` and `onRequest` as the server
+// does, with requests the harness builds, so no server or network is
+// involved, and with a context of their own: a private database, and
+// `@skate.log`'s `log`, whose entries `skate test` keeps for `logged()`
+// and shows under a test that fails.
 
 import @skate.http [Headers, Request, Response];
 import @skate.json [Json];
 import @skate.log [log];
 import @skate.session [SessionStore];
-import @skate.sql [Database];
+import @skate.sql [sql, Database];
 import @skate.test [describe, it, assert, assertEqual, logged, createResponse];
-import index [app, respond, Context, Visitor];
+import index [app, Context, Visitor];
 
 // A private, empty database. Connections are released after each `it`,
 // so every test starts with an empty in-memory database. `?? panic(…)`
 // unwraps the `Result`: the test stops if the settings were wrong.
-constant createDatabase = (): Database =>
+constant createEmptyDatabase = (): Database =>
     Database.configure('sqlite::memory:') ?? panic('settings');
 
-// The handlers' context: sessions are kept in the same private
-// database as the entries.
+// The context the server's functions are given: sessions are kept in
+// the same private database as the entries.
 constant contextOf = (
     db: Database,
 ): Context => ({ db, log, sessions: SessionStore.create(Visitor, db) ?? panic('settings') });
 
+// A private database as the server leaves its own before the first
+// request: the app's `onStart` has run on it once, and made the table.
+constant createDatabase = (): Database => {
+    constant db = createEmptyDatabase();
+    app.onStart(contextOf(db)) ?? panic('start');
+    return db;
+};
+
 // `Request.create(method, url)` builds the request the server would,
 // taking the URL apart into a path and a query, and `createResponse()`
-// the seed response the server hands `respond`. `cookie` is what a browser
-// sends back: see `cookieOf`.
+// the seed response the server hands `onRequest`. `cookie` is what a
+// browser sends back: see `cookieOf`.
 constant get = (db: Database, path: string, cookie: string = ''): Response =>
-    respond(
+    app.onRequest(
         contextOf(db),
         Request.create('GET', path, headers = Headers({ cookie })),
         createResponse(),
     );
 
 constant post = (db: Database, body: string): Response =>
-    respond(
+    app.onRequest(
         contextOf(db),
         Request.create(
             'POST',
@@ -57,7 +66,7 @@ constant postForm = (
     contentType: string = 'application/x-www-form-urlencoded',
     cookie: string = '',
 ): Response =>
-    respond(
+    app.onRequest(
         contextOf(db),
         Request.create(
             'POST',
@@ -304,7 +313,7 @@ describe('the page\'s files', () => {
     it('answers 304 to a browser that has the stylesheet already', () => {
         constant tag = get(createDatabase(), '/bootstrap.min.css').headers.get('etag') ??
             panic('an etag');
-        constant again = respond(
+        constant again = app.onRequest(
             contextOf(createDatabase()),
             Request.create(
                 'GET',
@@ -316,7 +325,7 @@ describe('the page\'s files', () => {
         assertEqual(again.status, 304);
         assertEqual(again.body.length, 0);
         // Another version's tag is no match.
-        constant other = respond(
+        constant other = app.onRequest(
             contextOf(createDatabase()),
             Request.create(
                 'GET',
@@ -339,5 +348,37 @@ describe('the app', () => {
             createResponse(),
         );
         assertEqual(sent.status, 404);
+    });
+    // The table is made once, by `onStart`, before the first request:
+    // a request on a database `onStart` never ran on finds no table.
+    it('makes the table when it starts, before any request', () => {
+        constant db = createEmptyDatabase();
+        constant tables = (): string[] => {
+            constant found = db.all(
+                type { name: string },
+                sql`SELECT name FROM sqlite_master WHERE type = 'table'`,
+            ) ??
+                panic('the tables');
+            return found.map((table) => table.name);
+        };
+        assertEqual(tables(), []);
+        app.onStart(contextOf(db)) ?? panic('start');
+        assertEqual(tables(), ['entries']);
+    });
+    it('makes no table for a request', () => {
+        constant db = createEmptyDatabase();
+        assertEqual(get(db, '/').status, 500);
+        assertEqual(post(db, '{"title": "Hello", "body": "First!"}').status, 500);
+        constant errors = logged();
+        assertEqual(errors.map((entry) => entry.level), ['error', 'error']);
+        assert(errors.every((entry) => entry.message.contains('no such table: entries')));
+    });
+    // Starting again finds the table there and keeps its rows, as a
+    // reload or a second process does.
+    it('starts again over a table it made before', () => {
+        constant db = createDatabase();
+        post(db, '{"title": "Hello", "body": "First!"}');
+        app.onStart(contextOf(db)) ?? panic('start again');
+        assert(readText(get(db, '/entries/1')).contains('<p>First!</p>'));
     });
 });
