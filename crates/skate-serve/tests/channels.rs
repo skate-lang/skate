@@ -1,0 +1,1087 @@
+//! Channels in a real server, on a real Redis (decisions: *WebSockets
+//! and pub/sub*, 22 to 26; *Application value*, 9 to 11;
+//! `docs/language.md` §12, "Channels"): a message published by anyone
+//! runs the handler in every subscribed process, in order, one lane per
+//! channel; patterns; subscribing and unsubscribing from a request; a
+//! server that's down at start or drops the connection, and `onMissed`
+//! after each; falling behind the buffer; a failing handler; a reload's
+//! overlap and the release line; shutdown. The language side, under
+//! `interceptChannels`, is `corpus/features/channels`.
+//!
+//! Each test starts a throwaway `redis-server` of its own on a free
+//! loopback port (one is stopped and started mid-test, another has its
+//! clients killed), from the directory `SKATE_TEST_REDIS_BIN` names or
+//! `PATH`. Without one the tests are skipped *loudly*, and
+//! `SKATE_TEST_REDIS=required` makes that a failure, as for the Redis
+//! client's tests in `skate-test`.
+
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use skate_resp::{Decoder, Frame, Progress};
+
+// ---- a throwaway Redis ----
+
+/// Straight to the terminal: the test harness captures `eprintln!`, and
+/// a skip nobody sees is how a feature goes untested.
+fn shout(text: &str) {
+    let _ = std::io::stderr().write_all(text.as_bytes());
+}
+
+fn bin_dir() -> Option<PathBuf> {
+    let has = |dir: &Path| dir.join("redis-server").is_file();
+    if let Some(dir) = std::env::var_os("SKATE_TEST_REDIS_BIN").map(PathBuf::from) {
+        return has(&dir).then_some(dir);
+    }
+    std::env::split_paths(&std::env::var_os("PATH")?).find(|dir| has(dir))
+}
+
+/// The directory holding `redis-server`, or `None` after saying loudly
+/// that the test is skipped.
+fn redis_bin() -> Option<PathBuf> {
+    let found = bin_dir();
+    if found.is_none() {
+        let required = std::env::var("SKATE_TEST_REDIS").is_ok_and(|v| v == "required");
+        let banner = "\n\n==============================================================\n  \
+             CHANNEL TESTS SKIPPED: no `redis-server` found.\n  \
+             Looked in $SKATE_TEST_REDIS_BIN and $PATH. These tests start\n  \
+             servers of their own, so $SKATE_TEST_REDIS_URL isn't enough.\n  \
+             Channels are NOT being tested against Redis by this run.\n\
+             ==============================================================\n\n";
+        assert!(!required, "SKATE_TEST_REDIS=required:{banner}");
+        shout(banner);
+    }
+    found
+}
+
+/// A `redis-server` on a loopback port, stopped (and its directory
+/// removed) when this is dropped, or when the test process ends however
+/// it ends: the shell that runs it waits on this process's pipe.
+struct Redis {
+    port: u16,
+    supervisor: Child,
+    dir: PathBuf,
+}
+
+impl Redis {
+    fn start(bin: &Path) -> Redis {
+        Redis::on(bin, free_port())
+    }
+
+    /// A server on `port`, which nothing else may be listening on.
+    fn on(bin: &Path, port: u16) -> Redis {
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir =
+            std::env::temp_dir().join(format!("skate-channels-{}-{n}-{port}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let script = r#"
+bin="$1"; dir="$2"; port="$3"
+"$bin/redis-server" --port "$port" --bind 127.0.0.1 --save "" --appendonly no --dir "$dir" --logfile "$dir/log" 2>"$dir/err" &
+redis=$!
+trap '' INT TERM HUP
+read _ || true
+kill "$redis" 2>/dev/null
+wait "$redis" 2>/dev/null
+rm -rf "$dir"
+"#;
+        let supervisor = Command::new("/bin/sh")
+            .arg("-c")
+            .arg(script)
+            .arg("sh")
+            .arg(bin)
+            .arg(&dir)
+            .arg(port.to_string())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let redis = Redis {
+            port,
+            supervisor,
+            dir,
+        };
+        let deadline = Instant::now() + Duration::from_secs(30);
+        loop {
+            let log = std::fs::read_to_string(redis.dir.join("log")).unwrap_or_default();
+            if log.contains("Ready to accept connections") {
+                break;
+            }
+            assert!(Instant::now() < deadline, "Redis didn't start:\n{log}");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        redis
+    }
+
+    fn client(&self) -> Client {
+        Client::to(self.port)
+    }
+}
+
+impl Drop for Redis {
+    fn drop(&mut self) {
+        drop(self.supervisor.stdin.take());
+        let _ = self.supervisor.wait();
+    }
+}
+
+/// A plain Redis connection, for what the test does from outside the
+/// program: publishing as another service would, and asking the server
+/// what it holds.
+struct Client {
+    stream: TcpStream,
+    decoder: Decoder,
+    pending: Vec<u8>,
+}
+
+impl Client {
+    fn to(port: u16) -> Client {
+        let stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(10)))
+            .unwrap();
+        Client {
+            stream,
+            decoder: Decoder::new(16 << 20),
+            pending: Vec::new(),
+        }
+    }
+
+    fn call(&mut self, arguments: &[&[u8]]) -> Frame {
+        let mut out = Vec::new();
+        skate_resp::encode(arguments, &mut out);
+        self.stream.write_all(&out).unwrap();
+        loop {
+            if !self.pending.is_empty() {
+                let input = std::mem::take(&mut self.pending);
+                match self.decoder.decode(&input, |_| Ok::<(), ()>(())).unwrap() {
+                    Progress::Frame { frame, consumed } => {
+                        self.pending = input[consumed..].to_vec();
+                        return frame;
+                    }
+                    Progress::NeedMore => {}
+                }
+            }
+            let mut chunk = [0; 4096];
+            let n = self.stream.read(&mut chunk).unwrap();
+            assert!(n > 0, "Redis closed the test's connection");
+            self.pending.extend_from_slice(&chunk[..n]);
+        }
+    }
+
+    fn command(&mut self, words: &[&str]) -> Frame {
+        let arguments: Vec<&[u8]> = words.iter().map(|w| w.as_bytes()).collect();
+        self.call(&arguments)
+    }
+
+    fn publish(&mut self, channel: &str, text: &[u8]) {
+        self.call(&[b"PUBLISH", channel.as_bytes(), text]);
+    }
+
+    /// `PUBSUB NUMSUB channel`: how many clients are subscribed to it.
+    fn subscribers(&mut self, channel: &str) -> i64 {
+        match self.command(&["PUBSUB", "NUMSUB", channel]) {
+            Frame::Array(items) => match items.get(1) {
+                Some(Frame::Integer(n)) => *n,
+                other => panic!("{other:?}"),
+            },
+            Frame::Map(pairs) => match pairs.first() {
+                Some((_, Frame::Integer(n))) => *n,
+                other => panic!("{other:?}"),
+            },
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// `PUBSUB NUMPAT`: how many patterns are subscribed to.
+    fn patterns(&mut self) -> i64 {
+        match self.command(&["PUBSUB", "NUMPAT"]) {
+            Frame::Integer(n) => n,
+            other => panic!("{other:?}"),
+        }
+    }
+}
+
+// ---- the app ----
+
+/// The app the tests serve, on the Redis at `port`: `label` names its
+/// version, and `on_start` is Skate run in `onStart` (with `context` in
+/// scope), usually subscriptions.
+///
+/// Its handler logs `heard TEXT on CHANNEL by LABEL`; a message `fail`
+/// fails, and `sleep:N` holds its lane N milliseconds first. Its
+/// `onMissed` logs `missed CHANNEL by LABEL`.
+///
+/// - `/subscribe?name=n` (`&pattern=1` for a pattern), `/unsubscribe`,
+///   `/subscribed` and `/publish?name=n&text=t` do as they say.
+/// - `/slow?s=3` holds a worker on this version for three seconds.
+fn app(label: &str, port: u16, on_start: &str) -> String {
+    "import @skate.channel [Channel, ChannelMessage];
+import @skate.errors [SimpleError];
+import @skate.http [Application, Request, Response];
+import @skate.log [log];
+import @skate.redis [Redis];
+import @skate.timestamp [Duration, Timestamp];
+
+type Context = { label: string, cache: Redis };
+
+constant cache = Redis.configure('redis://127.0.0.1:PORT') ?? panic('configured');
+
+constant pause = (span: Duration): void => {
+    constant until = Timestamp.now() + span;
+    while (Timestamp.now() < until) {}
+};
+
+constant heard = (context: Context, message: ChannelMessage): Result<void, Error> => {
+    if (message.text == 'fail') {
+        fail SimpleError({ reason: 'the disk is full' });
+    }
+    if (message.text.startsWith('sleep:')) {
+        pause(Duration.fromMilliseconds(integer.parse(message.text.replace('sleep:', '')) ?? panic('a number')));
+    }
+    log('info', `heard {message.text} on {message.channel} by {context.label}`);
+    return ok();
+};
+
+constant missed = (context: Context, channel: string): Result<void, Error> => {
+    log('info', `missed {channel} by {context.label}`);
+    return ok();
+};
+
+constant configured = (context: Context, name: string, pattern: boolean = false): Channel =>
+    Channel.configure(context.cache, name, pattern = pattern) ?? panic('configured');
+
+constant prepare = (context: Context): Result<void, Error> => {
+ON_START
+    return ok();
+};
+
+constant param = (request: Request, name: string): string => request.url.query.get(name) ?? '';
+
+constant respond = (context: Context, request: Request, response: Response): Response => {
+    if (request.url.path == '/slow') {
+        pause(Duration.fromSeconds(integer.parse(param(request, 's')) ?? panic('a number')));
+        return response.setText(context.label);
+    }
+    constant named = configured(context, param(request, 'name'), pattern = param(request, 'pattern') == '1');
+    if (request.url.path == '/subscribe') {
+        named.subscribe(context, heard, missed);
+        return response.setText('subscribed');
+    }
+    if (request.url.path == '/unsubscribe') {
+        named.unsubscribe();
+        return response.setText('unsubscribed');
+    }
+    if (request.url.path == '/subscribed') {
+        return response.setText(`{named.subscribed}`);
+    }
+    constant result = named.publish(param(request, 'text'));
+    return match (result) {
+        Error => response.setText(result.message),
+        void => response.setText('published'),
+    };
+};
+
+export constant app = Application.create(
+    context = Context({ label: 'LABEL', cache }),
+    onRequest = respond,
+    onStart = prepare,
+);
+"
+    .replace("PORT", &port.to_string())
+    .replace("LABEL", label)
+    .replace("ON_START", on_start)
+}
+
+/// `onStart`'s line subscribing to `name`.
+fn subscribing(name: &str) -> String {
+    format!("    configured(context, '{name}').subscribe(context, heard, missed);\n")
+}
+
+/// A project in a new temporary directory, listening on a free port.
+struct Project {
+    dir: tempfile::TempDir,
+    port: u16,
+}
+
+impl Project {
+    /// `config` is the rest of `skate.toml`, after the address and the
+    /// Redis destination: lines before any heading are the server's.
+    fn new(redis: u16, config: &str, index: &str) -> Project {
+        let project = Project {
+            dir: tempfile::tempdir().unwrap(),
+            port: free_port(),
+        };
+        std::fs::create_dir_all(project.dir.path().join("src")).unwrap();
+        std::fs::write(
+            project.dir.path().join("skate.toml"),
+            format!(
+                "[project]\nskate = '{}'\n\n[network]\ndestinations = ['redis://127.0.0.1:{redis}']\n\n[profiles.production.server]\naddress = '127.0.0.1:{}'\n{config}",
+                skate_config::toolchain(),
+                project.port
+            ),
+        )
+        .unwrap();
+        project.write(index);
+        project
+    }
+
+    fn write(&self, index: &str) {
+        std::fs::write(self.dir.path().join("src/index.sk8"), index).unwrap();
+    }
+
+    /// `skate serve` in the foreground, once it's listening.
+    fn serve(&self) -> Server {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
+            .arg(self.dir.path())
+            .current_dir(std::env::temp_dir())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let lines = BufReader::new(child.stderr.take().unwrap()).lines();
+        let log = Arc::new(Mutex::new(String::new()));
+        let server = Server {
+            child,
+            log: Arc::clone(&log),
+            port: self.port,
+        };
+        std::thread::spawn(move || {
+            for line in lines.map_while(Result::ok) {
+                log.lock().unwrap().push_str(&format!("{line}\n"));
+            }
+        });
+        server.wait_for("listening on ");
+        server
+    }
+}
+
+/// A server in the foreground, its log read as it's written.
+struct Server {
+    child: Child,
+    log: Arc<Mutex<String>>,
+    port: u16,
+}
+
+impl Server {
+    fn log(&self) -> String {
+        self.log.lock().unwrap().clone()
+    }
+
+    /// The log's messages, at every level, without where the program
+    /// logged them from.
+    fn messages(&self) -> Vec<String> {
+        messages(&self.log())
+    }
+
+    /// Waits for a line whose message starts with `start`, and gives it.
+    fn wait_for(&self, start: &str) -> String {
+        let started = Instant::now();
+        loop {
+            if let Some(found) = self.messages().into_iter().find(|m| m.starts_with(start)) {
+                return found;
+            }
+            assert!(
+                started.elapsed() < WAIT,
+                "timed out waiting for a line starting {start:?}:\n{}",
+                self.log()
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    /// Waits until `count` lines start with `start`, and gives them all.
+    fn wait_for_count(&self, start: &str, count: usize) -> Vec<String> {
+        let started = Instant::now();
+        loop {
+            let found = self.lines(start);
+            if found.len() >= count {
+                return found;
+            }
+            assert!(
+                started.elapsed() < WAIT,
+                "timed out waiting for {count} lines starting {start:?}:\n{}",
+                self.log()
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    /// The lines whose message starts with `start`.
+    fn lines(&self, start: &str) -> Vec<String> {
+        self.messages()
+            .into_iter()
+            .filter(|m| m.starts_with(start))
+            .collect()
+    }
+
+    fn get(&self, target: &str) -> (u16, String) {
+        get(self.port, target)
+    }
+
+    fn signal(&self, name: &str) {
+        let status = Command::new("kill")
+            .args([&format!("-{name}"), &self.child.id().to_string()])
+            .status()
+            .unwrap();
+        assert!(status.success());
+    }
+
+    /// Sends SIGTERM and waits for a clean exit; returns the log.
+    fn stop(mut self) -> String {
+        self.signal("TERM");
+        let exit = self.child.wait().unwrap();
+        std::thread::sleep(Duration::from_millis(50));
+        let log = self.log();
+        assert!(exit.success(), "{log}");
+        log
+    }
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// How long to wait for what a server does: a reload compiles the
+/// project, which a debug build takes its time over.
+const WAIT: Duration = Duration::from_secs(20);
+
+/// Each line's message: everything from column 47, after the time, the
+/// level and the reference, which have fixed widths; without the
+/// ` (src/index.sk8:N)` a program's own line ends with.
+fn messages(log: &str) -> Vec<String> {
+    log.lines()
+        .map(|line| {
+            let message = line.get(46..).unwrap_or_default();
+            match message.rsplit_once(" (src/index.sk8:") {
+                Some((said, _)) => said.to_string(),
+                None => message.to_string(),
+            }
+        })
+        .collect()
+}
+
+/// The level of the line whose message is `message`.
+fn level_of(log: &str, message: &str) -> Option<String> {
+    log.lines()
+        .find(|line| line.get(46..).is_some_and(|m| m.starts_with(message)))
+        .and_then(|line| line.get(25..32))
+        .map(|level| level.trim_end().to_string())
+}
+
+fn get(port: u16, target: &str) -> (u16, String) {
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    write!(
+        stream,
+        "GET {target} HTTP/1.1\r\nHost: test\r\nConnection: close\r\n\r\n"
+    )
+    .unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).unwrap();
+    let status = response[9..12].parse().unwrap();
+    (
+        status,
+        response.split_once("\r\n\r\n").unwrap().1.to_string(),
+    )
+}
+
+fn free_port() -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.local_addr().unwrap().port()
+}
+
+/// Gives a lane time to run what it would have run, before asserting it
+/// didn't.
+fn settle() {
+    std::thread::sleep(Duration::from_millis(300));
+}
+
+// ---- the tests ----
+
+/// A `PUBLISH` from outside the program runs the handler subscribed in
+/// `onStart`: the program reacts to a publisher it knows nothing of,
+/// with the text exactly as sent.
+#[test]
+fn a_publish_from_outside_runs_the_handler() {
+    let Some(bin) = redis_bin() else { return };
+    let redis = Redis::start(&bin);
+    let project = Project::new(
+        redis.port,
+        "",
+        &app("one", redis.port, &subscribing("news")),
+    );
+    let server = project.serve();
+    let mut client = redis.client();
+    assert_eq!(client.subscribers("news"), 1);
+    client.publish("news", "hello there".as_bytes());
+    assert_eq!(
+        server.wait_for("heard "),
+        "heard hello there on news by one"
+    );
+    // Subscribed from the start, so nothing was missed.
+    assert!(server.lines("missed ").is_empty(), "{}", server.log());
+    server.stop();
+}
+
+/// A handler doesn't run before `onStart` has returned: a message
+/// published from `onStart` itself, after subscribing, waits for it.
+#[test]
+fn a_handler_runs_only_after_on_start_returns() {
+    let Some(bin) = redis_bin() else { return };
+    let redis = Redis::start(&bin);
+    let on_start = "    constant news = configured(context, 'news');
+    news.subscribe(context, heard, missed);
+    try news.publish('early');
+    // Long enough for Redis to have delivered it to this process.
+    pause(Duration.fromMilliseconds(300));
+    log('info', 'onStart returning');
+";
+    let project = Project::new(redis.port, "", &app("one", redis.port, on_start));
+    let server = project.serve();
+    server.wait_for("heard early ");
+    let said = server.messages();
+    let returning = said.iter().position(|m| m == "onStart returning");
+    let heard = said.iter().position(|m| m.starts_with("heard early "));
+    assert!(returning.is_some() && returning < heard, "{}", server.log());
+    server.stop();
+}
+
+/// Two processes on one Redis: a publish in A runs the handler in A and
+/// in B, once each; and 100 numbered messages arrive as 1 to 100, in
+/// order, in both (the nearest wrong answer is a pool running a
+/// channel's messages side by side, out of order).
+#[test]
+fn two_processes_each_run_every_message_in_order() {
+    let Some(bin) = redis_bin() else { return };
+    let redis = Redis::start(&bin);
+    let a = Project::new(
+        redis.port,
+        "workers = 4\n",
+        &app("a", redis.port, &subscribing("news")),
+    );
+    let b = Project::new(
+        redis.port,
+        "workers = 4\n",
+        &app("b", redis.port, &subscribing("news")),
+    );
+    let (a, b) = (a.serve(), b.serve());
+    assert_eq!(
+        a.get("/publish?name=news&text=hello"),
+        (200, "published".into()),
+        "{}",
+        a.log()
+    );
+    a.wait_for("heard hello on news by a");
+    b.wait_for("heard hello on news by b");
+    settle();
+    assert_eq!(a.lines("heard hello").len(), 1, "{}", a.log());
+    assert_eq!(b.lines("heard hello").len(), 1, "{}", b.log());
+    let mut client = redis.client();
+    for n in 1..=100 {
+        client.publish("news", n.to_string().as_bytes());
+    }
+    let expected: Vec<String> = (1..=100)
+        .map(|n| format!("heard {n} on news by "))
+        .collect();
+    for server in [&a, &b] {
+        let heard: Vec<String> = server
+            .wait_for_count("heard ", 101)
+            .into_iter()
+            .skip(1)
+            .map(|line| line.trim_end_matches(['a', 'b']).to_string())
+            .collect();
+        assert_eq!(heard, expected, "{}", server.log());
+    }
+    a.stop();
+    b.stop();
+}
+
+/// One channel is one lane: a handler that takes 500 ms on the first
+/// message holds up the second on its channel, but not a message on
+/// another channel, which runs meanwhile.
+#[test]
+fn a_slow_handler_holds_up_its_own_channel_only() {
+    let Some(bin) = redis_bin() else { return };
+    let redis = Redis::start(&bin);
+    let on_start = format!("{}{}", subscribing("a"), subscribing("b"));
+    let project = Project::new(
+        redis.port,
+        "workers = 4\n",
+        &app("one", redis.port, &on_start),
+    );
+    let server = project.serve();
+    let mut client = redis.client();
+    client.publish("a", b"sleep:500");
+    client.publish("a", b"second");
+    std::thread::sleep(Duration::from_millis(100));
+    client.publish("b", b"other");
+    server.wait_for("heard second ");
+    let said = server.messages();
+    let at = |start: &str| said.iter().position(|m| m.starts_with(start)).unwrap();
+    assert!(
+        at("heard other on b") < at("heard sleep:500 on a"),
+        "{}",
+        server.log()
+    );
+    assert!(
+        at("heard sleep:500 on a") < at("heard second on a"),
+        "{}",
+        server.log()
+    );
+    server.stop();
+}
+
+/// A pattern hears `orders.created` and `orders.shipped`, each named in
+/// `message.channel`, and not `invoices.created`; it can't be published
+/// to; Redis counts it as one pattern while it's subscribed and none
+/// after `unsubscribe`. A keyspace event is a plain channel: a key set
+/// to expire in 100 ms arrives on `__keyevent@0__:expired` with the key
+/// as the text.
+#[test]
+fn a_pattern_hears_the_channels_it_matches() {
+    let Some(bin) = redis_bin() else { return };
+    let redis = Redis::start(&bin);
+    let mut client = redis.client();
+    client.command(&["CONFIG", "SET", "notify-keyspace-events", "Ex"]);
+    let on_start =
+        "    configured(context, 'orders.*', pattern = true).subscribe(context, heard, missed);
+    configured(context, '__keyevent@0__:expired').subscribe(context, heard, missed);
+";
+    let project = Project::new(redis.port, "", &app("one", redis.port, on_start));
+    let server = project.serve();
+    assert_eq!(client.patterns(), 1);
+    client.publish("orders.created", b"1");
+    client.publish("invoices.created", b"2");
+    client.publish("orders.shipped", b"3");
+    let heard = server.wait_for_count("heard ", 2);
+    settle();
+    assert_eq!(
+        server.lines("heard "),
+        [
+            "heard 1 on orders.created by one",
+            "heard 3 on orders.shipped by one"
+        ],
+        "{heard:?}"
+    );
+    assert_eq!(
+        server.get("/publish?name=orders.*&pattern=1&text=4"),
+        (
+            200,
+            "publishing to the channel `orders.*` failed: `orders.*` is a pattern, which can be subscribed to but not published to: publish to one of the channels it matches, configured without `pattern`".into()
+        )
+    );
+    client.command(&["SET", "cart:42", "x", "PX", "100"]);
+    server.wait_for("heard cart:42 on __keyevent@0__:expired by one");
+    assert_eq!(
+        server.get("/unsubscribe?name=orders.*&pattern=1"),
+        (200, "unsubscribed".into())
+    );
+    // Redis is told between reads of the connection.
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while client.patterns() != 0 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(client.patterns(), 0);
+    server.stop();
+}
+
+/// A subscription made from a request is at Redis when the request
+/// ends; a message published then is handled, and after the request that
+/// unsubscribes, the channel is gone at Redis and a message published
+/// to it isn't.
+#[test]
+fn subscribing_and_unsubscribing_from_a_request() {
+    let Some(bin) = redis_bin() else { return };
+    let redis = Redis::start(&bin);
+    let project = Project::new(redis.port, "", &app("one", redis.port, ""));
+    let server = project.serve();
+    let mut client = redis.client();
+    assert_eq!(client.subscribers("live"), 0);
+    assert_eq!(server.get("/subscribed?name=live"), (200, "false".into()));
+    assert_eq!(
+        server.get("/subscribe?name=live"),
+        (200, "subscribed".into())
+    );
+    assert_eq!(client.subscribers("live"), 1);
+    assert_eq!(server.get("/subscribed?name=live"), (200, "true".into()));
+    client.publish("live", b"between");
+    server.wait_for("heard between on live by one");
+    assert_eq!(
+        server.get("/unsubscribe?name=live"),
+        (200, "unsubscribed".into())
+    );
+    assert_eq!(server.get("/subscribed?name=live"), (200, "false".into()));
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while client.subscribers("live") != 0 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(client.subscribers("live"), 0);
+    client.publish("live", b"after");
+    settle();
+    assert!(server.lines("heard after").is_empty(), "{}", server.log());
+    // Subscribed when Redis answered at once, so nothing was missed.
+    assert!(server.lines("missed ").is_empty(), "{}", server.log());
+    server.stop();
+}
+
+/// Redis not running as `onStart` subscribes: the server starts anyway,
+/// says once that it can't reach Redis, and when Redis is up the
+/// subscription becomes live, `onMissed` runs, and a publish is handled.
+#[test]
+fn a_redis_that_is_down_at_start_is_waited_for() {
+    let Some(bin) = redis_bin() else { return };
+    let port = free_port();
+    let project = Project::new(port, "", &app("one", port, &subscribing("news")));
+    let server = project.serve();
+    let warning = server.wait_for(&format!(
+        "the subscriber connection to redis://127.0.0.1:{port} couldn't be opened: "
+    ));
+    assert!(
+        warning.ends_with("; trying again, and each channel's `onMissed` runs once it's open"),
+        "{warning}"
+    );
+    assert_eq!(
+        level_of(&server.log(), "the subscriber connection").as_deref(),
+        Some("warning")
+    );
+    let redis = Redis::on(&bin, port);
+    server.wait_for("missed news by one");
+    server.wait_for(&format!(
+        "the subscriber connection to redis://127.0.0.1:{port} is back"
+    ));
+    let mut client = redis.client();
+    assert_eq!(client.subscribers("news"), 1);
+    client.publish("news", b"up");
+    server.wait_for("heard up on news by one");
+    // Said once for the outage, however many tries it took.
+    assert_eq!(
+        server.lines("the subscriber connection to").len(),
+        2,
+        "{}",
+        server.log()
+    );
+    assert_eq!(server.lines("missed ").len(), 1, "{}", server.log());
+    server.stop();
+}
+
+/// `CLIENT KILL` on the subscriber connection: a warning, a reconnect,
+/// `onMissed` once for each of its channels, and a publish afterwards is
+/// handled.
+#[test]
+fn a_killed_connection_reconnects_and_runs_on_missed() {
+    let Some(bin) = redis_bin() else { return };
+    let redis = Redis::start(&bin);
+    let on_start = format!("{}{}", subscribing("news"), subscribing("prices"));
+    let project = Project::new(redis.port, "", &app("one", redis.port, &on_start));
+    let server = project.serve();
+    let mut client = redis.client();
+    assert!(matches!(
+        client.command(&["CLIENT", "KILL", "TYPE", "pubsub"]),
+        Frame::Integer(1)
+    ));
+    let lost = server.wait_for(&format!(
+        "the subscriber connection to redis://127.0.0.1:{} was lost: ",
+        redis.port
+    ));
+    assert!(
+        lost.ends_with(
+            "; reconnecting, and the `onMissed` of each of its 2 channels runs once it's back"
+        ),
+        "{lost}"
+    );
+    assert_eq!(
+        level_of(&server.log(), "the subscriber connection").as_deref(),
+        Some("warning")
+    );
+    server.wait_for("missed news by one");
+    server.wait_for("missed prices by one");
+    client.publish("news", b"again");
+    server.wait_for("heard again on news by one");
+    settle();
+    let mut missed = server.lines("missed ");
+    missed.sort();
+    assert_eq!(missed, ["missed news by one", "missed prices by one"]);
+    server.stop();
+}
+
+/// Falling behind: with `buffer = '1KB'`, eight messages of 128 bytes
+/// waiting behind a slow one (1,024 bytes, exactly the buffer) are all
+/// delivered; nine are dropped, the ninth with them, `onMissed` runs
+/// once, after which the next message runs, and the log counts them. A
+/// message over `message` and one that isn't UTF-8 aren't delivered, and
+/// each runs `onMissed`.
+#[test]
+fn falling_behind_the_buffer_drops_what_waits_and_runs_on_missed() {
+    let Some(bin) = redis_bin() else { return };
+    let redis = Redis::start(&bin);
+    let project = Project::new(
+        redis.port,
+        "\n[profiles.production.subscriptions]\nbuffer = '1KB'\nmessage = '1KB'\n",
+        &app("one", redis.port, &subscribing("news")),
+    );
+    let server = project.serve();
+    let mut client = redis.client();
+    let text = |n: usize| format!("{n:x<128}");
+    client.publish("news", b"sleep:500");
+    for n in 1..=8 {
+        client.publish("news", text(n).as_bytes());
+    }
+    server.wait_for_count("heard ", 9);
+    settle();
+    assert!(server.lines("missed ").is_empty(), "{}", server.log());
+
+    client.publish("news", b"sleep:500");
+    for n in 11..=19 {
+        client.publish("news", text(n).as_bytes());
+    }
+    client.publish("news", b"after");
+    server.wait_for("heard after on news by one");
+    let said = server.messages();
+    let at = |start: &str| said.iter().position(|m| m.starts_with(start));
+    assert_eq!(
+        server.lines("the channel `news` fell behind"),
+        [
+            "the channel `news` fell behind: 9 messages waiting past `subscriptions.buffer` (1KB) were dropped, and its `onMissed` runs next"
+        ]
+    );
+    assert!(
+        at("heard 11").is_none() && at("heard 19").is_none(),
+        "{}",
+        server.log()
+    );
+    assert!(
+        at("missed news by one") < at("heard after"),
+        "{}",
+        server.log()
+    );
+    assert_eq!(server.lines("missed ").len(), 1, "{}", server.log());
+
+    client.publish("news", "y".repeat(1025).as_bytes());
+    server.wait_for_count("missed ", 2);
+    assert_eq!(
+        server.lines("a message on the channel `news` wasn't delivered"),
+        [
+            "a message on the channel `news` wasn't delivered: it's 1025B, over `subscriptions.message` (1KB), so its `onMissed` runs"
+        ]
+    );
+    client.publish("news", &[b'o', b'k', 0xff]);
+    server.wait_for_count("missed ", 3);
+    assert!(
+        server.log().contains(
+            "a message on the channel `news` wasn't delivered: it isn't UTF-8 text, so its `onMissed` runs"
+        ),
+        "{}",
+        server.log()
+    );
+    // Exactly the limit is delivered.
+    client.publish("news", "z".repeat(1024).as_bytes());
+    server.wait_for("heard zzz");
+    server.stop();
+}
+
+/// A handler that fails is logged at `error` with its channel under a
+/// reference of its own, with where it failed, and the next message
+/// still runs; the failed one isn't run again.
+#[test]
+fn a_failing_handler_is_logged_and_the_next_message_runs() {
+    let Some(bin) = redis_bin() else { return };
+    let redis = Redis::start(&bin);
+    let project = Project::new(
+        redis.port,
+        "",
+        &app("one", redis.port, &subscribing("news")),
+    );
+    let server = project.serve();
+    let mut client = redis.client();
+    client.publish("news", b"fail");
+    client.publish("news", b"next");
+    server.wait_for("heard next on news by one");
+    settle();
+    let log = server.log();
+    let failed: Vec<&str> = log
+        .lines()
+        .filter(|line| {
+            line.get(46..)
+                .is_some_and(|m| m.starts_with("`onMessage` for"))
+        })
+        .collect();
+    assert_eq!(failed.len(), 1, "{log}");
+    assert_eq!(
+        failed[0].get(46..),
+        Some("`onMessage` for the channel `news` failed: the disk is full"),
+        "{log}"
+    );
+    assert_eq!(failed[0].get(25..32).map(str::trim_end), Some("error"));
+    let reference = failed[0].get(33..45).unwrap_or_default();
+    assert!(
+        reference.len() == 12 && reference.bytes().all(|b| b.is_ascii_hexdigit()),
+        "{log}"
+    );
+    assert!(
+        log.lines()
+            .any(|l| l.contains(reference) && l.contains("failed at heard (src/index.sk8:")),
+        "{log}"
+    );
+    server.stop();
+}
+
+/// A reload: a channel both versions subscribe to stays subscribed at
+/// Redis throughout; while the old version is held by a request, each
+/// version's handler runs for a message, on its own code; once it's
+/// released, its subscription is named in the line after the release
+/// line, and only the new version's runs.
+#[test]
+fn a_reload_runs_both_versions_until_the_old_one_is_released() {
+    let Some(bin) = redis_bin() else { return };
+    let redis = Redis::start(&bin);
+    let project = Project::new(
+        redis.port,
+        "workers = 4\n",
+        &app("one", redis.port, &subscribing("news")),
+    );
+    let server = project.serve();
+    let mut client = redis.client();
+    let port = server.port;
+    let slow = std::thread::spawn(move || get(port, "/slow?s=4"));
+    std::thread::sleep(Duration::from_millis(200));
+    project.write(&app("two", redis.port, &subscribing("news")));
+    server.signal("HUP");
+    server.wait_for("reloaded: version 2 ");
+    assert_eq!(client.subscribers("news"), 1);
+    client.publish("news", b"during");
+    server.wait_for("heard during on news by one");
+    server.wait_for("heard during on news by two");
+    assert_eq!(slow.join().unwrap(), (200, "one".into()));
+    server.wait_for("version 1 has finished its last request");
+    server.wait_for("version 1: ");
+    let said = server.messages();
+    let released = said
+        .iter()
+        .position(|m| m.starts_with("version 1 has finished"))
+        .unwrap();
+    assert_eq!(
+        said[released + 1],
+        "version 1: 1 subscription was dropped (news)",
+        "{}",
+        server.log()
+    );
+    assert_eq!(client.subscribers("news"), 1);
+    client.publish("news", b"after");
+    server.wait_for("heard after on news by two");
+    settle();
+    assert!(
+        server.lines("heard after on news by one").is_empty(),
+        "{}",
+        server.log()
+    );
+    // Never unsubscribed in between, so never missed anything.
+    assert!(server.lines("missed ").is_empty(), "{}", server.log());
+    server.stop();
+}
+
+/// A reload whose `onStart` subscribes and then fails leaves nothing:
+/// the channel only it wanted is never left subscribed at Redis.
+#[test]
+fn a_failed_on_start_leaves_no_subscription() {
+    let Some(bin) = redis_bin() else { return };
+    let redis = Redis::start(&bin);
+    let project = Project::new(
+        redis.port,
+        "",
+        &app("one", redis.port, &subscribing("news")),
+    );
+    let server = project.serve();
+    let failing = format!(
+        "{}    if (context.label == 'two') {{\n        fail SimpleError({{ reason: 'not today' }});\n    }}\n",
+        subscribing("only")
+    );
+    project.write(&app("two", redis.port, &failing));
+    server.signal("HUP");
+    server.wait_for("reload failed, so version 1 keeps serving: ");
+    let mut client = redis.client();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while client.subscribers("only") != 0 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(client.subscribers("only"), 0);
+    client.publish("only", b"nobody");
+    client.publish("news", b"still");
+    server.wait_for("heard still on news by one");
+    settle();
+    assert!(server.lines("heard nobody").is_empty(), "{}", server.log());
+    server.stop();
+}
+
+/// At shutdown the connection closes first and nothing more runs: the
+/// message running finishes, the ones waiting are counted in one line,
+/// and the process exits well inside `shutdown_timeout`.
+#[test]
+fn shutdown_drops_what_waits_and_says_how_many() {
+    let Some(bin) = redis_bin() else { return };
+    let redis = Redis::start(&bin);
+    let project = Project::new(
+        redis.port,
+        "",
+        &app("one", redis.port, &subscribing("news")),
+    );
+    let server = project.serve();
+    let mut client = redis.client();
+    client.publish("news", b"sleep:800");
+    for n in 1..=5 {
+        client.publish("news", n.to_string().as_bytes());
+    }
+    std::thread::sleep(Duration::from_millis(200));
+    let started = Instant::now();
+    let log = server.stop();
+    assert!(started.elapsed() < Duration::from_secs(10), "{log}");
+    let said = messages(&log);
+    let down = said.iter().position(|m| m == "shutting down").unwrap();
+    let after: Vec<&String> = said[down..].iter().collect();
+    assert!(
+        after
+            .iter()
+            .any(|m| *m == "version 1: 1 subscription was dropped (news)"),
+        "{log}"
+    );
+    assert!(
+        after
+            .iter()
+            .any(|m| *m == "5 channel messages that were waiting were dropped"),
+        "{log}"
+    );
+    assert!(!log.contains("heard 1 on news"), "{log}");
+}
+
+/// One channel more than `subscriptions.maximum` is a panic in the run
+/// that subscribes, naming the setting; the ones before it stay.
+#[test]
+fn one_channel_over_the_maximum_panics_naming_the_setting() {
+    let Some(bin) = redis_bin() else { return };
+    let redis = Redis::start(&bin);
+    let project = Project::new(
+        redis.port,
+        "\n[profiles.production.subscriptions]\nmaximum = 1\n",
+        &app("one", redis.port, &subscribing("news")),
+    );
+    let server = project.serve();
+    assert_eq!(server.get("/subscribe?name=more").0, 500);
+    let log = server.log();
+    assert!(
+        log.contains("GET /subscribe 500 ") && log.contains(": subscribing to `more` would be one more channel than `subscriptions.maximum` lets this process hold (1): "),
+        "{log}"
+    );
+    let mut client = redis.client();
+    assert_eq!(client.subscribers("more"), 0);
+    client.publish("news", b"kept");
+    server.wait_for("heard kept on news by one");
+    server.stop();
+}

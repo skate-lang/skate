@@ -201,6 +201,7 @@ fn same_parameter(a: &Parameter, b: &Parameter) -> bool {
 /// never ran.
 fn forget(number: u64) {
     skate_std::timers::drop_version(number);
+    skate_std::channel::serve::drop_version(number);
     skate_std::shared::drop_version(number);
 }
 
@@ -616,9 +617,12 @@ impl Reloader {
         serving.replaced.store(true, Ordering::SeqCst);
         let old = self.current.replace(Box::new(program));
         // Its `onStart` returned `ok`: what it registered goes live, and
-        // both versions' timers run until the old one is let go of.
+        // both versions' timers and subscriptions run until the old one
+        // is let go of.
         self.versions.serving(number, &self.current.handler());
         skate_std::timers::go_live(number);
+        skate_std::channel::serve::serving(number);
+        skate_std::channel::serve::go_live(number);
         self.log.line(
             Level::Info,
             &format!(

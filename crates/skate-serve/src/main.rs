@@ -530,6 +530,10 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
     // Read as the server starts, as the workers are.
     skate_std::timers::set_maximum(profile.timers.maximum, false);
     skate_std::websocket::set_settings(profile.websockets, false);
+    skate_std::channel::set_limits(
+        skate_std::channel::Limits::of(&profile.subscriptions),
+        false,
+    );
     // Worked out here, where relative paths start from where the server
     // was started, as a reload's own reading of `skate.toml` does.
     let fixed = reload::fixed(&profile, &found.directory);
@@ -836,6 +840,19 @@ fn run(
             "not starting: no thread to keep the program's timers on: {error}"
         ));
     }
+    // Its channels' messages likewise, each run on the version that
+    // subscribed, once that version's `onStart` has returned.
+    let delivering = Arc::clone(&versions);
+    if let Err(error) = skate_std::channel::serve::serve(
+        Box::new(move |delivery| delivering.deliver(delivery)),
+        Arc::clone(&log),
+        skate_std::channel::Limits::of(&profile.subscriptions),
+    ) {
+        listening.close();
+        return startup.say(&format!(
+            "not starting: no thread to hand the program's channel messages over on: {error}"
+        ));
+    }
     let loaded = match skate_program::load_compiled(
         compiled,
         program,
@@ -900,6 +917,8 @@ fn run(
     versions.serving(1, &current.handler());
     // `onStart` returned `ok`: what it registered goes live.
     skate_std::timers::go_live(1);
+    skate_std::channel::serve::serving(1);
+    skate_std::channel::serve::go_live(1);
     // A server in the background rotates its log, if the profile says
     // to, or once a reload does.
     let rotator = background.as_ref().and_then(|background| {
@@ -1050,11 +1069,38 @@ fn signals(
             }
         }
         log.line(Level::Info, "shutting down");
-        // Nothing falls due from here: what was waiting is said once.
-        for (version, dropped) in skate_std::timers::stop() {
+        // The channels' connections close first, then nothing falls due:
+        // what each version had registered is said once, and the
+        // messages that were waiting their turn are counted.
+        let channels = skate_std::channel::serve::stop();
+        let mut dropped: std::collections::BTreeMap<u64, skate_std::timers::Dropped> =
+            skate_std::timers::stop().into_iter().collect();
+        for (version, subscriptions) in channels.subscriptions {
+            dropped.entry(version).or_default().subscriptions = subscriptions;
+        }
+        for (version, dropped) in dropped {
             if let Some(line) = dropped.line(version) {
                 log.line(Level::Info, &line);
             }
+        }
+        if channels.discarded > 0 {
+            log.line(
+                Level::Info,
+                &format!(
+                    "{} channel {} waiting {} dropped",
+                    channels.discarded,
+                    if channels.discarded == 1 {
+                        "message that was"
+                    } else {
+                        "messages that were"
+                    },
+                    if channels.discarded == 1 {
+                        "was"
+                    } else {
+                        "were"
+                    }
+                ),
+            );
         }
     }
 }
@@ -1349,12 +1395,22 @@ impl Handler for Program {
         }
     }
 
-    /// A timer of this version that fell due.
+    /// A timer of this version that fell due, or a turn of one of its
+    /// channels' lanes.
     fn run(&self, work: Box<dyn std::any::Any + Send>) {
-        if let Ok(mut fire) = work.downcast::<Fire>()
-            && let Some(due) = fire.0.take()
+        let work = match work.downcast::<Fire>() {
+            Ok(mut fire) => {
+                if let Some(due) = fire.0.take() {
+                    self.fire(due);
+                }
+                return;
+            }
+            Err(work) => work,
+        };
+        if let Ok(mut deliver) = work.downcast::<Deliver>()
+            && let Some(delivery) = deliver.0.take()
         {
-            self.fire(due);
+            self.deliver(delivery);
         }
     }
 }
@@ -1393,6 +1449,57 @@ impl Program {
                     .reference(&reference)
                     .detail(&detail),
             );
+        }
+    }
+}
+
+impl Program {
+    /// Runs one turn of a channel's lane on this version: a message for
+    /// `onMessage`, or `onMissed`, as a run of its own under the request
+    /// limits (decisions: *WebSockets and pub/sub*, 22 to 25). A failure
+    /// is logged with the channel, under the run's own reference, and the
+    /// lane's next turn runs all the same; nothing is tried again.
+    fn deliver(&self, delivery: skate_std::channel::serve::Delivery) {
+        let Some(item) = skate_std::channel::serve::take(&delivery) else {
+            skate_std::channel::serve::finished(&delivery);
+            return;
+        };
+        if GRANTED.get() != self.version {
+            self.grants.apply_here();
+            GRANTED.set(self.version);
+        }
+        let reference = skate_log::Reference::new();
+        let ran = {
+            let mut run = self.loaded.run(self.limits);
+            run.vm_mut().set_logging(skate_vm::Logging::To {
+                log: Arc::clone(&self.log),
+                reference: Some(reference.clone()),
+            });
+            run.on_channel(&item)
+        };
+        // After the run has given back its locks and connections, so the
+        // lane's next turn finds them free.
+        skate_std::channel::serve::finished(&delivery);
+        if let Err(trap) = ran {
+            let (first, detail) = problem::lines(&trap);
+            self.log.write(
+                &Entry::new(Level::Error, &first)
+                    .reference(&reference)
+                    .detail(&detail),
+            );
+        }
+    }
+}
+
+/// A turn of a channel's lane, on its way to a worker. One dropped
+/// before it ran (the queue was full, or its version was being let go
+/// of) is handed back, its messages waiting in the lane meanwhile.
+struct Deliver(Option<skate_std::channel::serve::Delivery>);
+
+impl Drop for Deliver {
+    fn drop(&mut self) {
+        if let Some(delivery) = self.0.take() {
+            skate_std::channel::serve::give_back(delivery);
         }
     }
 }
@@ -1438,14 +1545,29 @@ impl Versions {
         served.insert(number, Arc::downgrade(handler));
     }
 
-    /// Queues a timer that fell due, to run on its version.
-    fn dispatch(&self, due: skate_std::timers::Due) {
-        let handler = self
-            .served
+    /// The handler of version `number`, while it's served.
+    fn handler(&self, number: u64) -> Option<Arc<Box<dyn Handler>>> {
+        self.served
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .get(&due.version)
-            .and_then(Weak::upgrade);
+            .get(&number)
+            .and_then(Weak::upgrade)
+    }
+
+    /// Queues a turn of a channel's lane, to run on its version.
+    fn deliver(&self, delivery: skate_std::channel::serve::Delivery) {
+        let handler = self.handler(delivery.version);
+        let deliver = Deliver(Some(delivery));
+        let (Some(current), Some(handler)) = (self.current.get(), handler) else {
+            return;
+        };
+        // A task the queue can't take drops, and hands its turn back.
+        let _ = current.submit(Task::new(handler, Box::new(deliver)));
+    }
+
+    /// Queues a timer that fell due, to run on its version.
+    fn dispatch(&self, due: skate_std::timers::Due) {
+        let handler = self.handler(due.version);
         let fire = Fire(Some(due));
         let (Some(current), Some(handler)) = (self.current.get(), handler) else {
             return;
@@ -1465,7 +1587,8 @@ impl Drop for Program {
             return;
         }
         skate_std::retire(&self.loaded.globals.resources());
-        let dropped = skate_std::timers::drop_version(self.version);
+        let mut dropped = skate_std::timers::drop_version(self.version);
+        dropped.subscriptions = skate_std::channel::serve::drop_version(self.version);
         skate_std::shared::drop_version(self.version);
         self.log.line(
             Level::Info,
