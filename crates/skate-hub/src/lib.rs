@@ -22,6 +22,14 @@ use tokio::sync::Notify;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ConnectionId(u64);
 
+/// As a program reads it (`socket.id`): a number, unique among the
+/// process's connections while it runs.
+impl std::fmt::Display for ConnectionId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
 /// The close code for a client that fell too far behind (try again
 /// later).
 pub const OVERFLOW: u16 = 1013;

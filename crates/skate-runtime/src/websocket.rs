@@ -305,6 +305,9 @@ impl Connection {
             self.held = held;
         }
         let (code, reason) = self.ended.take().unwrap_or((1006, String::new()));
+        // Nothing reaches the client from here: a send in the handler's
+        // `onClose` fails, rather than queueing what's never written.
+        self.accepted.outbound.end();
         if let Some(pending) = self.submit(EventKind::Closed { code, reason }).await {
             let _ = tokio::time::timeout_at(pending.patience, pending.reply).await;
         }

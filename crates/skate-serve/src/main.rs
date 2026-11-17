@@ -25,7 +25,8 @@ use skate_diagnostics::{Diagnostic, Files};
 use skate_log::{Entry, Level, Log};
 use skate_program::{LoadError, Loaded};
 use skate_runtime::{
-    Current, Handler, Listening, Reply, Request, Response, ServeError, Settings, Task,
+    Current, Event, EventKind, EventReply, Handler, Hold, Listening, Outcome, Reply, Request,
+    Response, ServeError, Settings, Task,
 };
 use skate_semantics::Project;
 use skate_vm::Limits;
@@ -528,6 +529,7 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
     grants.apply_to_process();
     // Read as the server starts, as the workers are.
     skate_std::timers::set_maximum(profile.timers.maximum, false);
+    skate_std::websocket::set_settings(profile.websockets, false);
     // Worked out here, where relative paths start from where the server
     // was started, as a reload's own reading of `skate.toml` does.
     let fixed = reload::fixed(&profile, &found.directory);
@@ -1226,11 +1228,34 @@ impl Handler for Program {
             Ok(value) => {
                 let answer = skate_std::http::sent(run.vm(), value);
                 let status = answer.status;
+                // A 101 is a WebSocket `upgrade` accepted, and the
+                // connection is held with what it kept.
+                let hold = if status == 101 {
+                    match skate_std::websocket::take_upgrade(&answer.headers) {
+                        Some(kept) => Some(Hold {
+                            held: Arc::new(kept),
+                        }),
+                        None => {
+                            let message = format!(
+                                "{} 500 {}ms: `onRequest` answered 101 Switching Protocols without `upgrade`: a WebSocket is accepted with `response.upgrade(request, handler, context)`",
+                                request.line(),
+                                request.arrived.elapsed().as_millis()
+                            );
+                            self.log.write(
+                                &Entry::new(Level::Error, &message).reference(&request.reference),
+                            );
+                            reply.send(Response::text(500, "Internal Server Error\n"));
+                            return;
+                        }
+                    }
+                } else {
+                    None
+                };
                 reply.send(Response {
                     status,
                     headers: answer.headers,
                     body: answer.body,
-                    hold: None,
+                    hold,
                 });
                 self.answered(&request, status);
                 return;
@@ -1263,6 +1288,65 @@ impl Handler for Program {
 
     fn version(&self) -> u64 {
         self.version
+    }
+
+    /// An event of a WebSocket this version accepted: its handler's
+    /// function runs as a run of its own under the request limits, its
+    /// log entries under the handshake's reference (decisions:
+    /// *WebSockets and pub/sub*, 1 and 4). A failure is logged with its
+    /// trace, and the runtime closes the connection with 1011; a message
+    /// of a kind the handler has no function for closes it with 1003.
+    fn event(&self, event: Event, mut reply: EventReply) {
+        let Some(kept) = event.held.downcast_ref::<skate_std::websocket::Kept>() else {
+            reply.send(Outcome::Failed);
+            return;
+        };
+        if GRANTED.get() != self.version {
+            self.grants.apply_here();
+            GRANTED.set(self.version);
+        }
+        let happened = match event.kind {
+            EventKind::Opened => skate_std::websocket::Happened::Opened,
+            EventKind::Text(text) => skate_std::websocket::Happened::Text(text),
+            EventKind::Binary(_) => skate_std::websocket::Happened::Binary,
+            EventKind::Closed { code, reason } => {
+                skate_std::websocket::Happened::Closed { code, reason }
+            }
+        };
+        let ran = {
+            let mut run = self.loaded.run(self.limits);
+            run.vm_mut().set_logging(skate_vm::Logging::To {
+                log: Arc::clone(&self.log),
+                reference: Some(event.reference.clone()),
+            });
+            run.on_event(
+                kept,
+                happened,
+                &event.outbound,
+                &event.connection.to_string(),
+            )
+        };
+        match ran {
+            Ok(skate_std::websocket::Ran::Continue(kept)) => {
+                reply.send(Outcome::Continue(Arc::new(kept)));
+            }
+            Ok(skate_std::websocket::Ran::Unhandled(what)) => {
+                let line = skate_std::websocket::unhandled_line(kept, what);
+                self.log
+                    .write(&Entry::new(Level::Warning, &line).reference(&event.reference));
+                event.outbound.close(1003, "");
+                reply.send(Outcome::Continue(Arc::clone(&event.held)));
+            }
+            Err(trap) => {
+                let (first, detail) = problem::lines(&trap);
+                self.log.write(
+                    &Entry::new(Level::Error, &format!("{}: {first}", kept.line))
+                        .reference(&event.reference)
+                        .detail(&detail),
+                );
+                reply.send(Outcome::Failed);
+            }
+        }
     }
 
     /// A timer of this version that fell due.
