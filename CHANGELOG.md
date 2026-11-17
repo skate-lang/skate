@@ -83,9 +83,27 @@ do for you.
   clock, running the timers that come due, and `Timestamp.now()` follows
   it. `examples/reminders` is the pattern for a timer a request asks
   for: a row is the truth, and one timer sweeps the table.
+- **WebSockets in `@skate.http`.** A `GET` handler accepts one by
+  returning `response.upgrade(request, handler, context, state)`, which
+  checks the handshake and always its `Origin` (against the request's
+  own host and `[http] trustedOrigins`; refused with `Forbidden`), and
+  picks a subprotocol from `protocols`. The handler is a plain record
+  built by `WebSocketHandler.create(onOpen, onTextMessage, onClose)`,
+  each optional; each runs as a short run of its own, one at a time per
+  connection, given the context, the `WebSocket` and the state the last
+  one returned, which is any `Data` and capped by `websockets.state`. A
+  failure, or a state over the cap, is logged and closes the connection
+  with 1011; a message with no function for it closes it with 1003
+  (binary messages come later). `socket.sendText`, `sendJson`,
+  `close(code, reason)`, `request` and `id`; `CloseCode` names the
+  codes, and one that can't be sent (E0433) or a reason over 123 bytes
+  (E0434) is an error when written in the code. `connectWebSocket(app,
+  request)` in `@skate.test` drives a connection with no server:
+  `sendText` runs the handler there and then, and `received()` and
+  `closed` say what came back. `response.answer` sends an
+  `UpgradeRequired` as a 426 with the headers a handshake needs.
 - **The server can hold WebSocket connections**, on its own threads
-  with no worker waiting on them (the Skate side, accepting one and
-  handling its messages, comes next). `[profiles.<name>.websockets]`
+  with no worker waiting on them. `[profiles.<name>.websockets]`
   limits them: how many are open at once (one more handshake is
   answered 503), the largest message (over it: 1009, as the fragment
   that passes it arrives), the largest state, what may wait to be sent
