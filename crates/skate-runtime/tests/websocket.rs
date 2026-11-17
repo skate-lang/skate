@@ -50,13 +50,13 @@ impl Handler for Echo {
             EventKind::Text(text) if text == "fail" => return,
             EventKind::Text(text) if text == "sleep" => {
                 std::thread::sleep(Duration::from_millis(1500));
-                Some(Outgoing::Text(text))
+                Some(Outgoing::Text(text.into()))
             }
             EventKind::Text(text) if text == "close" => {
                 event.outbound.close(4000, "asked");
                 None
             }
-            EventKind::Text(text) => Some(Outgoing::Text(format!("{}{text}", self.name))),
+            EventKind::Text(text) => Some(Outgoing::Text(format!("{}{text}", self.name).into())),
             EventKind::Binary(data) => Some(Outgoing::Binary(data)),
             _ => None,
         };

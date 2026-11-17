@@ -251,10 +251,11 @@ pub fn handshake(method: &str, headers: &[(String, String)]) -> Result<String, R
     }
 }
 
-/// A message waiting to go to the client.
+/// A message waiting to go to the client. Its text is shared, so one
+/// message sent to many connections is queued for each without a copy.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outgoing {
-    Text(String),
+    Text(Arc<str>),
     Binary(Vec<u8>),
 }
 
@@ -423,7 +424,7 @@ mod tests {
     use super::*;
 
     fn text(s: &str) -> Outgoing {
-        Outgoing::Text(s.to_string())
+        Outgoing::Text(s.into())
     }
 
     /// RFC 6455 §1.3's sample handshake.

@@ -308,7 +308,7 @@ fn sent(vm: &Vm<'_>, outbound: &Outbound, message: Outgoing) -> Value {
 fn send_text(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let outbound = with_socket(vm, args, |s| Arc::clone(&s.outbound))?;
     let text = vm.arg(args, 1).as_str().to_string();
-    Ok(sent(vm, &outbound, Outgoing::Text(text)))
+    Ok(sent(vm, &outbound, Outgoing::Text(text.into())))
 }
 
 /// `socket.sendJson(value)`, written as `setJson` writes a body.
@@ -320,7 +320,7 @@ fn send_json(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     };
     let mut text = String::new();
     crate::json::encode(vm, Some(&ty), vm.arg(args, 1), &mut text)?;
-    Ok(sent(vm, &outbound, Outgoing::Text(text)))
+    Ok(sent(vm, &outbound, Outgoing::Text(text.into())))
 }
 
 /// Why `code` can't go in a close frame (RFC 6455 §7.4), if it can't.
@@ -631,7 +631,7 @@ fn happen(vm: &mut Vm<'_>, client: &Value, happened: Happened) -> Result<(), Tra
         .messages
         .into_iter()
         .filter_map(|message| match message {
-            Outgoing::Text(text) => Some(text),
+            Outgoing::Text(text) => Some(String::from(&*text)),
             Outgoing::Binary(_) => None,
         });
     with_client_value(client, |c| c.received.extend(texts))?;

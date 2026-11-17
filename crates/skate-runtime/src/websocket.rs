@@ -498,7 +498,7 @@ impl Connection {
         }
         for message in taken.messages {
             let message = match message {
-                Outgoing::Text(text) => Message::text(text),
+                Outgoing::Text(text) => Message::text(String::from(&*text)),
                 Outgoing::Binary(data) => Message::binary(data),
             };
             let _ = self.ws.write(&mut self.wire, message);
