@@ -818,7 +818,7 @@ pub(crate) fn void_value(file: FileId, at: Range<usize>, top_level: bool) -> Dia
     // The top level holds declarations only (E0207), so "a statement of
     // its own" would be refused there.
     if top_level {
-        diagnostic.help("the top level holds only declarations, so call it from a function: from `main`, or from one that returns the value it sets up and is bound here")
+        diagnostic.help("the top level holds only declarations, so call it from a function: from the application's `onStart`, or from one that returns the value it sets up and is bound here")
     } else {
         diagnostic.help("call it as a statement of its own")
     }
@@ -2800,7 +2800,7 @@ pub(crate) fn native_construction(file: FileId, at: Range<usize>, ty: &str) -> D
             "`{ty}` is implemented by the runtime: its values come from the runtime or the standard library, never from a record."
         ))
         .help(format!(
-            "take the `{ty}` you were given as a parameter, such as `main`'s, and pass it on"
+            "take the `{ty}` you were given as a parameter and pass it on: the server hands `onRequest` the context and the request"
         ))
 }
 

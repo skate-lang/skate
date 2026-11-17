@@ -113,7 +113,7 @@ pub(crate) const SECTIONS: &[Section] = &[
                 kind: Kind::Path,
                 default: Some("'index.sk8'"),
                 development: None,
-                doc: "The file `skate serve` starts from, relative to `source`. It exports\n`main`.",
+                doc: "The file `skate serve` starts from, relative to `source`. It exports\n`app`, the `Application` the server serves.",
             },
         ],
     },
