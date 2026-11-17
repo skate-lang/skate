@@ -37,19 +37,44 @@ struct Project {
 
 impl Project {
     fn new(config: &str, index: &str) -> Project {
-        let dir = tempfile::tempdir().unwrap();
         let port = free_port();
+        let address = format!("127.0.0.1:{port}");
+        Project::in_dir(tempfile::tempdir().unwrap(), &address, port, config, index)
+    }
+
+    /// [`new`](Project::new), listening on a Unix socket in the
+    /// project's directory, [`socket`](Project::socket), rather than on
+    /// a port.
+    fn on_socket(config: &str, index: &str) -> Project {
+        let dir = tempfile::tempdir().unwrap();
+        let address = format!("unix:{}", dir.path().join("app.sock").display());
+        Project::in_dir(dir, &address, 0, config, index)
+    }
+
+    fn in_dir(
+        dir: tempfile::TempDir,
+        address: &str,
+        port: u16,
+        config: &str,
+        index: &str,
+    ) -> Project {
         std::fs::create_dir_all(dir.path().join("src")).unwrap();
         std::fs::write(
             dir.path().join("skate.toml"),
             format!(
-                "[project]\nskate = '{}'\n\n[profiles.production.server]\naddress = '127.0.0.1:{port}'\n\n{config}",
+                "[project]\nskate = '{}'\n\n[profiles.production.server]\naddress = '{address}'\n\n{config}",
                 skate_config::toolchain()
             ),
         )
         .unwrap();
         std::fs::write(dir.path().join("src/index.sk8"), index).unwrap();
         Project { dir, port }
+    }
+
+    /// The socket a project made by [`on_socket`](Project::on_socket)
+    /// listens on.
+    fn socket(&self) -> PathBuf {
+        self.file("app.sock")
     }
 
     fn path(&self) -> &Path {
@@ -165,12 +190,14 @@ impl Drop for Cleanup {
     }
 }
 
-/// Waits up to five seconds for `done`.
+/// Waits for `done`, up to thirty seconds: a server takes a few
+/// milliseconds to start or stop, and a busy machine can make that
+/// seconds, so the deadline is only for what never happens.
 fn eventually(what: &str, mut done: impl FnMut() -> bool) {
     let started = Instant::now();
     while !done() {
         assert!(
-            started.elapsed() < Duration::from_secs(5),
+            started.elapsed() < Duration::from_secs(30),
             "timed out waiting: {what}"
         );
         std::thread::sleep(Duration::from_millis(20));
@@ -744,13 +771,24 @@ constant respond = (
 export constant app = Application.create(context = {}, onRequest = respond);
 ";
 
-/// Connects to the port until it accepts, with no pause between tries,
-/// so a signal sent next comes as soon after as it can.
-fn first_accepted(port: u16) {
-    let started = Instant::now();
-    while std::net::TcpStream::connect(("127.0.0.1", port)).is_err() {
+/// Connects to the socket until it accepts, with no pause between
+/// tries, so a signal sent next comes as soon after as it can. `started`
+/// is the process that was started, which stops early if the server
+/// can't start.
+///
+/// A Unix socket rather than a port: a port free when the test picked
+/// it can be taken by another test's server before this one binds it,
+/// and connecting as fast as it can from many tests at once uses up the
+/// ports outgoing connections are given. The server sets its signal
+/// handlers before it listens on either.
+fn first_accepted(socket: &Path, started: &mut std::process::Child) {
+    let since = Instant::now();
+    while std::os::unix::net::UnixStream::connect(socket).is_err() {
+        if let Some(status) = started.try_wait().unwrap() {
+            assert!(status.success(), "the server stopped before it listened");
+        }
         assert!(
-            started.elapsed() < Duration::from_secs(30),
+            since.elapsed() < Duration::from_secs(60),
             "the server never listened"
         );
     }
@@ -765,20 +803,31 @@ fn first_accepted(port: u16) {
 #[test]
 fn sigterm_as_the_port_first_accepts_stops_the_server_cleanly() {
     for attempt in 0..20 {
-        let project = Project::new("[profiles.production.daemon]\npidFile = 'app.pid'\n", SLOW);
+        let project =
+            Project::on_socket("[profiles.production.daemon]\npidFile = 'app.pid'\n", SLOW);
         let _cleanup = Cleanup::of(&project);
-        let child = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
             .arg(project.path())
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::piped())
             .spawn()
             .unwrap();
-        first_accepted(project.port);
+        first_accepted(&project.socket(), &mut child);
         rustix::process::kill_process(
             rustix::process::Pid::from_raw(child.id() as i32).unwrap(),
             rustix::process::Signal::TERM,
         )
         .unwrap();
+        // A signal that comes as a handler is being set can be lost, and
+        // the server then serves on: a failure, not a wait for ever.
+        let since = Instant::now();
+        while child.try_wait().unwrap().is_none() {
+            if since.elapsed() > Duration::from_secs(60) {
+                let _ = child.kill();
+                panic!("attempt {attempt}: the server didn't stop on SIGTERM");
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
         let output = child.wait_with_output().unwrap();
         let stderr = text(&output.stderr);
         assert!(
@@ -795,21 +844,21 @@ fn sigterm_as_the_port_first_accepts_stops_the_server_cleanly() {
 }
 
 /// The same in the background: SIGTERM sent to the server the instant
-/// its port first accepts, by the id in its pid file, stops it cleanly,
-/// without waiting for `-d` to return.
+/// it first accepts a connection, by the id in its pid file, stops it
+/// cleanly, without waiting for `-d` to return.
 #[test]
 fn sigterm_as_the_port_first_accepts_stops_a_background_server_cleanly() {
     for attempt in 0..10 {
-        let project = Project::new(DAEMON, SLOW);
+        let project = Project::on_socket(DAEMON, SLOW);
         let _cleanup = Cleanup::of(&project);
-        let starting = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
+        let mut starting = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
             .arg("-d")
             .arg(project.path())
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
             .spawn()
             .unwrap();
-        first_accepted(project.port);
+        first_accepted(&project.socket(), &mut starting);
         let pid_file = project.file("app.pid");
         let pid: u32 = std::fs::read_to_string(&pid_file)
             .ok()
@@ -820,12 +869,14 @@ fn sigterm_as_the_port_first_accepts_stops_a_background_server_cleanly() {
             rustix::process::Signal::TERM,
         )
         .unwrap();
+        // `-d` first: the server is its child, so until it has returned,
+        // a server that has exited is still there for it to collect.
+        let waited = starting.wait_with_output().unwrap();
+        assert!(waited.status.success(), "attempt {attempt}");
         eventually("the server to stop", || !alive(pid));
         let log = project.log();
         assert!(log.ends_with("stopped\n"), "attempt {attempt}:\n{log}");
         assert!(!pid_file.exists(), "attempt {attempt}");
-        let waited = starting.wait_with_output().unwrap();
-        assert!(waited.status.success(), "attempt {attempt}");
     }
 }
 
