@@ -298,7 +298,7 @@ fn a_compiled_file_is_described_as_json() {
 #[test]
 fn a_compiled_file_reports_what_it_may_open_and_reach() {
     let dir = project(
-        "[files]\nread = ['templates/']\nwrite = ['guestbook.sqlite']\n\n[network]\ndestinations = ['https://api.stripe.com']\n\n[profiles.production.daemon]\npidFile = '/run/guestbook/guestbook.pid'\nlogFile = 'guestbook.log'\nrotateLog = '6h'\nkeepLogs = 28\n\n[profiles.development.files]\nwrite = ['scratch/']\n\n[profiles.development.network]\ndestinations = ['http://localhost:4010']\n",
+        "[files]\nread = ['templates/']\nwrite = ['guestbook.sqlite']\n\n[network]\ndestinations = ['https://api.stripe.com']\n\n[profiles.production.daemon]\npidFile = '/run/guestbook/guestbook.pid'\nlogFile = 'guestbook.log'\nrotateLog = '6h'\nkeepLogs = 28\n\n[profiles.development.files]\nwrite = ['scratch/']\n\n[profiles.development.network]\ndestinations = ['http://localhost:4010']\n\n[profiles.development.websockets]\nmaximum = 50\nping = '10s'\n",
         "import @skate.http [Application, Request, Response];\n\nexport constant app = Application.create(context = {}, onRequest = respond);\n\nconstant respond = (context: {}, request: Request, response: Response): Response =>\n    response.setText('hi');\n",
     );
     let built = Command::new(env!("CARGO_BIN_EXE_skate-check"))
@@ -333,6 +333,7 @@ Profiles       production (the default)
                  listens on          127.0.0.1:8080
                  working directory   the folder holding app.sk8r
                  limits              30s, 128MB memory, 256MB shared, 8MB body
+                 websockets          up to 1024, 64KB a message, 16KB state, 256KB buffer, ping after 30s
                  pid file            /run/guestbook/guestbook.pid
                  log file (-d)       guestbook.log
                  log rotation        every 6h (UTC), keeping 28
@@ -341,6 +342,7 @@ Profiles       production (the default)
                  listens on          127.0.0.1:8080
                  working directory   the folder holding app.sk8r
                  limits              30s, 128MB memory, 256MB shared, 8MB body
+                 websockets          up to 50, 64KB a message, 16KB state, 256KB buffer, ping after 10s
                  log                 debug and up, every request
                  also writes         scratch/
                  also connects to    http://localhost:4010
@@ -378,6 +380,11 @@ Profiles       production (the default)
     assert_eq!(program["profiles"][1]["pidFile"], serde_json::Value::Null);
     assert_eq!(program["profiles"][1]["timeLimit"], "30s");
     assert_eq!(program["profiles"][1]["sharedLimit"], "256MB");
+    assert_eq!(
+        program["profiles"][1]["websockets"],
+        serde_json::json!({ "maximum": 50, "message": "64KB", "state": "16KB", "buffer": "256KB", "ping": "10s" })
+    );
+    assert_eq!(program["profiles"][0]["websockets"]["maximum"], 1024);
 }
 
 /// With no path, `skate check` checks the project it's run in, as
@@ -457,7 +464,7 @@ export constant parameters = try ProfileParameters.decode(Parameters, ProfilePar
 /// mistake, so each code must come from its own profile.
 #[test]
 fn every_profiles_parameters_are_checked_against_the_type() {
-    let runtime = "[profiles.qa.server]\naddress = '127.0.0.1:8080'\nworkers = 2\nqueue = { capacity = 256, wait = '10s' }\nshutdown_timeout = '30s'\n[profiles.qa.limits]\ntime = '30s'\nmemory = '128MB'\nshared = '256MB'\nbody = '8MB'\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n[profiles.qa.timers]\nmaximum = 100000\n";
+    let runtime = "[profiles.qa.server]\naddress = '127.0.0.1:8080'\nworkers = 2\nqueue = { capacity = 256, wait = '10s' }\nshutdown_timeout = '30s'\n[profiles.qa.limits]\ntime = '30s'\nmemory = '128MB'\nshared = '256MB'\nbody = '8MB'\n[profiles.qa.websockets]\nmaximum = 64\nmessage = '16KB'\nstate = '4KB'\nbuffer = '64KB'\nping = '30s'\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n[profiles.qa.timers]\nmaximum = 100000\n";
     let config = format!(
         "[profiles.development.parameters]\npayments = 'sandbox'\npage_size = '20'\n\n[profiles.production.parameters]\npayments = 'live'\n\n[profiles.qa.parameters]\npayments = 'sandbox'\npage_size = 5\nbaner = 'QA'\n\n{runtime}"
     );

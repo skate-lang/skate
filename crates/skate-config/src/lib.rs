@@ -41,7 +41,7 @@ use toml::de::{DeTable, DeValue};
 
 use schema::{
     DAEMON, DEVELOPMENT, Kind, PRODUCTION, PROFILE_SECTIONS, PROFILE_SETTINGS, SECTIONS, Section,
-    Setting,
+    Setting, WEBSOCKETS,
 };
 
 pub use skate_log::Level;
@@ -86,6 +86,7 @@ pub struct Profile {
     pub name: String,
     pub server: ServerSettings,
     pub limits: LimitSettings,
+    pub websockets: WebSocketSettings,
     pub log: LogSettings,
     pub timers: TimerSettings,
     /// `[profiles.<name>.parameters]`: the app's own values for this
@@ -836,6 +837,26 @@ pub struct LimitSettings {
     pub shared: u64,
     /// Bytes.
     pub body: u64,
+}
+
+/// `[profiles.<name>.websockets]`: the WebSocket connections the server
+/// holds open, each read once as it starts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WebSocketSettings {
+    /// How many may be open at once; one more handshake is answered 503.
+    pub maximum: usize,
+    /// Bytes: the largest message a client may send, its fragments
+    /// joined (over it: close 1009).
+    pub message: u64,
+    /// Bytes: the largest state a handler may keep between messages
+    /// (over it: close 1011).
+    pub state: u64,
+    /// Bytes: what may wait to be sent to one client (past it: close
+    /// 1013).
+    pub buffer: u64,
+    /// How long a connection may be silent before the server pings it;
+    /// silent for as long again, it's closed.
+    pub ping: Duration,
 }
 
 impl Default for Config {
@@ -2159,6 +2180,16 @@ impl Reader {
                 memory: size("limits.memory"),
                 shared: size("limits.shared"),
                 body: size("limits.body"),
+            },
+            websockets: WebSocketSettings {
+                maximum: match get(&format!("{WEBSOCKETS}.maximum")) {
+                    Value::Count(count) => count,
+                    other => unreachable!("{other:?}"),
+                },
+                message: size(&format!("{WEBSOCKETS}.message")),
+                state: size(&format!("{WEBSOCKETS}.state")),
+                buffer: size(&format!("{WEBSOCKETS}.buffer")),
+                ping: duration(&format!("{WEBSOCKETS}.ping")),
             },
             parameters: self.parameters.get(&name).cloned().unwrap_or_default(),
             destinations: {

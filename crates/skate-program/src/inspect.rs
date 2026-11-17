@@ -80,12 +80,24 @@ pub struct ProfileReport {
     pub memory_limit: String,
     pub shared_limit: String,
     pub body_limit: String,
+    /// `[websockets]`.
+    pub websockets: WebSocketsReport,
     pub log_level: String,
     pub logs_every_request: bool,
     /// What this profile may open, its own entries and every profile's.
     pub files: Files,
     /// Where this profile may connect, its own and every profile's.
     pub destinations: Vec<String>,
+}
+
+/// A profile's `[websockets]`, sizes and durations as written.
+#[derive(Debug, Serialize)]
+pub struct WebSocketsReport {
+    pub maximum: usize,
+    pub message: String,
+    pub state: String,
+    pub buffer: String,
+    pub ping: String,
 }
 
 /// The report on `compiled`, whose `skate.toml` is `config`.
@@ -159,6 +171,13 @@ pub fn inspect(compiled: &Compiled, config: &Config) -> Inspection {
                 memory_limit: show_size(p.limits.memory),
                 shared_limit: show_size(p.limits.shared),
                 body_limit: show_size(p.limits.body),
+                websockets: WebSocketsReport {
+                    maximum: p.websockets.maximum,
+                    message: show_size(p.websockets.message),
+                    state: show_size(p.websockets.state),
+                    buffer: show_size(p.websockets.buffer),
+                    ping: show_duration(p.websockets.ping),
+                },
                 log_level: p.log.minimum_level.name().to_string(),
                 logs_every_request: p.log.requests,
                 files: files(Some(p)),
@@ -298,6 +317,19 @@ impl Inspection {
                     profile.memory_limit,
                     profile.shared_limit,
                     profile.body_limit
+                ),
+            );
+            let websockets = &profile.websockets;
+            row(
+                &mut out,
+                "websockets",
+                &format!(
+                    "up to {}, {} a message, {} state, {} buffer, ping after {}",
+                    websockets.maximum,
+                    websockets.message,
+                    websockets.state,
+                    websockets.buffer,
+                    websockets.ping
                 ),
             );
             if let Some(pid_file) = &profile.pid_file {

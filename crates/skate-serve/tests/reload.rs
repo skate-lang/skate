@@ -565,7 +565,8 @@ export constant app = Application.create(context = {}, onRequest = respond);
 /// `skate serve reload` before anything is sent and by the server on
 /// SIGHUP, each naming every one with its old and new values; the old
 /// version keeps serving on the old address. Put back, the rest of the
-/// change reloads.
+/// change reloads. A `[websockets]` setting is one of them (decisions:
+/// *WebSockets and pub/sub*, 14).
 #[test]
 fn a_setting_fixed_at_start_is_refused_naming_it() {
     let project = Project::new(DAEMON, &answering("one"));
@@ -576,7 +577,9 @@ fn a_setting_fixed_at_start_is_refused_naming_it() {
     let path = project.path().display().to_string();
     project.configure(
         new,
-        &format!("{DAEMON}\n[profiles.production.limits]\ntime = '5s'\n"),
+        &format!(
+            "{DAEMON}\n[profiles.production.limits]\ntime = '5s'\n\n[profiles.production.websockets]\nmessage = '1MB'\n"
+        ),
     );
     let output = project.reload();
     assert_eq!(output.status.code(), Some(1));
@@ -586,6 +589,7 @@ fn a_setting_fixed_at_start_is_refused_naming_it() {
             "error: {toml} changes settings the server reads only as it starts, under `[profiles.production]`:
     server.address: 127.0.0.1:{old} → 127.0.0.1:{new}
     limits.time: '30s' → '5s'
+    websockets.message: '64KB' → '1MB'
   Restart the server to use them (`skate serve stop {path}`, then start it as before), or change them back to reload the rest
 not reloading: nothing was sent to process {pid}, which goes on serving as it was
 "
@@ -985,7 +989,7 @@ fn reload_without_a_server_says_so() {
         )
     );
     let project = Project::new(
-        "[profiles.qa.server]\naddress = '127.0.0.1:0'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\nshutdown_timeout = '5s'\n\n[profiles.qa.limits]\ntime = '10s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\n\n[profiles.qa.log]\nminimum_level = 'debug'\nrequests = true\n[profiles.qa.timers]\nmaximum = 100000\n",
+        "[profiles.qa.server]\naddress = '127.0.0.1:0'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\nshutdown_timeout = '5s'\n\n[profiles.qa.limits]\ntime = '10s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\n\n[profiles.qa.websockets]\nmaximum = 64\nmessage = '16KB'\nstate = '4KB'\nbuffer = '64KB'\nping = '30s'\n\n[profiles.qa.log]\nminimum_level = 'debug'\nrequests = true\n[profiles.qa.timers]\nmaximum = 100000\n",
         &answering("one"),
     );
     for args in [["reload", "--profile", "qa"], ["--profile", "qa", "reload"]] {

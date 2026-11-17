@@ -127,6 +127,38 @@ skate = '0.3'
 # The largest request body accepted.
 # body = '8MB'
 
+# WebSocket connections, which the server holds open on its own threads
+# between messages, with no worker waiting on them. Read once, as the
+# server starts. At most they take `maximum` × (about 6KB + `state` +
+# `buffer`): 278MB with these defaults, if every client were stalled at
+# both limits, and about 6MB when they're idle.
+[profiles.production.websockets]
+
+# How many may be open at once. One more handshake is answered with 503
+# Service Unavailable. Each connection is an open file, so the server
+# checks as it starts that the process may open enough (`ulimit -n`).
+# maximum = 1024
+
+# The largest message a client may send, its fragments joined. The
+# connection is closed with 1009 (message too big) as soon as the
+# fragment that passes it arrives, so it's never held whole.
+# message = '64KB'
+
+# The largest state a connection's handler may keep between messages.
+# Over it, the connection is closed with 1011 (internal error).
+# state = '16KB'
+
+# How much may wait to be sent to one client that's reading slowly.
+# Past it, the connection is closed with 1013 (try again later), rather
+# than messages dropped: a client that reconnects reads the current
+# state, and one that silently missed some would be wrong.
+# buffer = '256KB'
+
+# How long a connection may be silent before the server pings it. With
+# nothing from the client for as long again, it's taken to be gone and
+# the connection is closed.
+# ping = '30s'
+
 # The log: one entry per line on standard error.
 [profiles.production.log]
 

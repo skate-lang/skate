@@ -76,6 +76,9 @@ pub(crate) const PRODUCTION: &str = "production";
 /// write.
 pub(crate) const DAEMON: &str = "daemon";
 
+/// A profile's section for the WebSocket connections the server holds.
+pub(crate) const WEBSOCKETS: &str = "websockets";
+
 const QUEUE: &[Setting] = &[
     Setting {
         name: "capacity",
@@ -266,6 +269,47 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 default: Some("'8MB'"),
                 development: None,
                 doc: "The largest request body accepted.",
+            },
+        ],
+    },
+    Section {
+        name: WEBSOCKETS,
+        doc: "WebSocket connections, which the server holds open on its own threads\nbetween messages, with no worker waiting on them. Read once, as the\nserver starts. At most they take `maximum` × (about 6KB + `state` +\n`buffer`): 278MB with these defaults, if every client were stalled at\nboth limits, and about 6MB when they're idle.",
+        settings: &[
+            Setting {
+                name: "maximum",
+                kind: Kind::Count,
+                default: Some("1024"),
+                development: None,
+                doc: "How many may be open at once. One more handshake is answered with 503\nService Unavailable. Each connection is an open file, so the server\nchecks as it starts that the process may open enough (`ulimit -n`).",
+            },
+            Setting {
+                name: "message",
+                kind: Kind::Size,
+                default: Some("'64KB'"),
+                development: None,
+                doc: "The largest message a client may send, its fragments joined. The\nconnection is closed with 1009 (message too big) as soon as the\nfragment that passes it arrives, so it's never held whole.",
+            },
+            Setting {
+                name: "state",
+                kind: Kind::Size,
+                default: Some("'16KB'"),
+                development: None,
+                doc: "The largest state a connection's handler may keep between messages.\nOver it, the connection is closed with 1011 (internal error).",
+            },
+            Setting {
+                name: "buffer",
+                kind: Kind::Size,
+                default: Some("'256KB'"),
+                development: None,
+                doc: "How much may wait to be sent to one client that's reading slowly.\nPast it, the connection is closed with 1013 (try again later), rather\nthan messages dropped: a client that reconnects reads the current\nstate, and one that silently missed some would be wrong.",
+            },
+            Setting {
+                name: "ping",
+                kind: Kind::Duration,
+                default: Some("'30s'"),
+                development: None,
+                doc: "How long a connection may be silent before the server pings it. With\nnothing from the client for as long again, it's taken to be gone and\nthe connection is closed.",
             },
         ],
     },

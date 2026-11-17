@@ -36,10 +36,10 @@ use crate::{Grants, LOADING, Program, Source, Versions, find, problem, start};
 /// names it under the profile and with its value shown, from what the
 /// server has read: the address it listens on, the workers and the
 /// queue it made, the limits its I/O threads apply before a request
-/// reaches a worker, the folder it changed to and the files it holds.
-/// The most timers that may wait is read at start too, so a limit can't
-/// fall below what's waiting. A reload that changes any is refused;
-/// `skate serve reload` reads the
+/// reaches a worker, what it holds a WebSocket connection to, the folder
+/// it changed to and the files it holds. The most timers that may wait
+/// is read at start too, so a limit can't fall below what's waiting.
+/// A reload that changes any is refused; `skate serve reload` reads the
 /// list the server recorded as it started, to say so before sending.
 /// `directory` is where relative paths start when the profile doesn't
 /// say, as for [`Profile::working_directory`].
@@ -59,6 +59,7 @@ pub(crate) fn fixed(profile: &Profile, directory: &Path) -> Vec<(String, String)
         None => "none".to_string(),
     };
     let duration = |duration| format!("'{}'", skate_config::show_duration(duration));
+    let size = |size| format!("'{}'", skate_config::show_size(size));
     vec![
         ("server.address".into(), profile.server.address.to_string()),
         ("server.workers".into(), workers),
@@ -79,6 +80,17 @@ pub(crate) fn fixed(profile: &Profile, directory: &Path) -> Vec<(String, String)
             "limits.body".into(),
             format!("'{}'", skate_config::show_size(profile.limits.body)),
         ),
+        (
+            "websockets.maximum".into(),
+            profile.websockets.maximum.to_string(),
+        ),
+        (
+            "websockets.message".into(),
+            size(profile.websockets.message),
+        ),
+        ("websockets.state".into(), size(profile.websockets.state)),
+        ("websockets.buffer".into(), size(profile.websockets.buffer)),
+        ("websockets.ping".into(), duration(profile.websockets.ping)),
         (
             "workingDirectory".into(),
             profile.working_directory(directory).display().to_string(),
@@ -684,6 +696,28 @@ mod tests {
             (
                 "[profiles.production.timers]\nmaximum = 10\n",
                 "timers.maximum: 100000 → 10".to_string(),
+            ),
+            // decisions: *WebSockets and pub/sub*, 14: all five are
+            // read as the server starts.
+            (
+                "[profiles.production.websockets]\nmaximum = 2048\n",
+                "websockets.maximum: 1024 → 2048".to_string(),
+            ),
+            (
+                "[profiles.production.websockets]\nmessage = '1MB'\n",
+                "websockets.message: '64KB' → '1MB'".to_string(),
+            ),
+            (
+                "[profiles.production.websockets]\nstate = '8KB'\n",
+                "websockets.state: '16KB' → '8KB'".to_string(),
+            ),
+            (
+                "[profiles.production.websockets]\nbuffer = '1MB'\n",
+                "websockets.buffer: '256KB' → '1MB'".to_string(),
+            ),
+            (
+                "[profiles.production.websockets]\nping = '1m'\n",
+                "websockets.ping: '30s' → '1m'".to_string(),
             ),
             (
                 "[profiles.production]\nworkingDirectory = 'data'\n",
