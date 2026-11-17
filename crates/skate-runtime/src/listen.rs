@@ -15,7 +15,6 @@ use hyper::body::Incoming;
 use hyper::server::conn::http1;
 use hyper::service::service_fn;
 use hyper_util::rt::{TokioIo, TokioTimer};
-use hyper_util::server::graceful::GracefulShutdown;
 use skate_config::Address;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::{TcpListener, UnixListener};
@@ -309,14 +308,14 @@ async fn accept(
     settings: Arc<Settings>,
     shutdown: impl Future<Output = ()>,
 ) -> Option<Instant> {
-    let graceful = GracefulShutdown::new();
+    let open = Open::new();
     tokio::pin!(shutdown);
     loop {
         tokio::select! {
             () = &mut shutdown => break,
             accepted = accept_one(&listener) => match accepted {
-                Ok(Stream::Tcp(stream)) => connection(stream, &graceful, &pool, &settings),
-                Ok(Stream::Unix(stream)) => connection(stream, &graceful, &pool, &settings),
+                Ok(Stream::Tcp(stream)) => connection(stream, &open, &pool, &settings),
+                Ok(Stream::Unix(stream)) => connection(stream, &open, &pool, &settings),
                 Err(error) => {
                     settings
                         .log
@@ -329,16 +328,93 @@ async fn accept(
     drop(listener);
     let timeout = settings.server.shutdown_timeout;
     let deadline = Instant::now() + timeout;
-    if tokio::time::timeout(timeout, graceful.shutdown())
-        .await
-        .is_err()
-    {
+    open.stop();
+    if tokio::time::timeout(timeout, open.drained()).await.is_err() {
         settings.log.line(
             Level::Warning,
-            "closing connections still open after shutdown_timeout",
+            &format!(
+                "closing {} still open after shutdown_timeout",
+                count(open.count(), "connection")
+            ),
         );
     }
     Some(deadline)
+}
+
+/// `1 connection`, `12 connections`.
+fn count(n: usize, what: &str) -> String {
+    if n == 1 {
+        format!("1 {what}")
+    } else {
+        format!("{n} {what}s")
+    }
+}
+
+/// The HTTP connections open, which shutdown asks to finish their
+/// request in flight and close. hyper-util's graceful shutdown would do
+/// this, but it can't watch a connection that may be upgraded, and it
+/// forgets one once it is: the server keeps its own count.
+struct Open {
+    stopping: tokio::sync::watch::Sender<bool>,
+    /// One per connection open: the strong count, less this one.
+    open: Arc<()>,
+    /// Rung as each connection ends.
+    ended: Arc<tokio::sync::Notify>,
+}
+
+/// Held by a connection while it's open.
+struct Guard {
+    _open: Arc<()>,
+    ended: Arc<tokio::sync::Notify>,
+}
+
+impl Drop for Guard {
+    fn drop(&mut self) {
+        self.ended.notify_waiters();
+    }
+}
+
+impl Open {
+    fn new() -> Open {
+        Open {
+            stopping: tokio::sync::watch::channel(false).0,
+            open: Arc::new(()),
+            ended: Arc::new(tokio::sync::Notify::new()),
+        }
+    }
+
+    fn guard(&self) -> (Guard, tokio::sync::watch::Receiver<bool>) {
+        let guard = Guard {
+            _open: Arc::clone(&self.open),
+            ended: Arc::clone(&self.ended),
+        };
+        (guard, self.stopping.subscribe())
+    }
+
+    fn count(&self) -> usize {
+        Arc::strong_count(&self.open) - 1
+    }
+
+    /// Asks every connection to close once its request in flight is
+    /// answered.
+    fn stop(&self) {
+        self.stopping.send_replace(true);
+    }
+
+    /// Completes once every connection has closed.
+    async fn drained(&self) {
+        loop {
+            let ended = self.ended.notified();
+            tokio::pin!(ended);
+            // Registered before counting, so an end between the two
+            // isn't missed.
+            ended.as_mut().enable();
+            if self.count() == 0 {
+                return;
+            }
+            ended.await;
+        }
+    }
 }
 
 enum Stream {
@@ -353,7 +429,7 @@ async fn accept_one(listener: &Listener) -> std::io::Result<Stream> {
     }
 }
 
-fn connection<S>(stream: S, graceful: &GracefulShutdown, pool: &Arc<Pool>, settings: &Arc<Settings>)
+fn connection<S>(stream: S, open: &Open, pool: &Arc<Pool>, settings: &Arc<Settings>)
 where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
@@ -366,10 +442,20 @@ where
     let connection = http1::Builder::new()
         .timer(TokioTimer::new())
         .header_read_timeout(HEADERS)
-        .serve_connection(TokioIo::new(stream), service);
-    let connection = graceful.watch(connection);
+        .serve_connection(TokioIo::new(stream), service)
+        .with_upgrades();
+    let (guard, mut stopping) = open.guard();
     tokio::spawn(async move {
-        if let Err(error) = connection.await
+        let _guard = guard;
+        tokio::pin!(connection);
+        let ended = tokio::select! {
+            ended = connection.as_mut() => ended,
+            _ = async { stopping.wait_for(|stopping| *stopping).await.map(|_| ()) } => {
+                connection.as_mut().graceful_shutdown();
+                connection.await
+            }
+        };
+        if let Err(error) = ended
             && let Some((level, message)) = rejection(&error)
         {
             log.write(&Entry::new(level, &message).reference(&Reference::new()));
