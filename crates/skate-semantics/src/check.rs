@@ -2470,17 +2470,26 @@ impl Checker<'_> {
             return shape;
         }
         let types = &mut self.sig.types;
+        // A function of another number of parameters, where one is
+        // expected or may be `null` (a handler's optional function).
+        let wanted = types
+            .members(expected)
+            .into_iter()
+            .find_map(|m| match types.kind(m) {
+                TypeKind::Function(want) => Some(want.params.len()),
+                _ => None,
+            });
+        if let (TypeKind::Function(have), Some(wanted)) = (types.kind(found), wanted)
+            && have.params.len() != wanted
+        {
+            return errors::Shape::Params {
+                found: have.params.len(),
+                expected: wanted,
+            };
+        }
         match (types.kind(found).clone(), types.kind(expected).clone()) {
             (TypeKind::Result(value, _), _) if types.fits(value, expected) => {
                 errors::Shape::Result { text }
-            }
-            (TypeKind::Function(have), TypeKind::Function(want))
-                if have.params.len() != want.params.len() =>
-            {
-                errors::Shape::Params {
-                    found: have.params.len(),
-                    expected: want.params.len(),
-                }
             }
             (TypeKind::Int(_) | TypeKind::Float(_) | TypeKind::Decimal | TypeKind::Bool, _)
                 if expected == types.string =>
@@ -5956,7 +5965,12 @@ impl Checker<'_> {
                     }
                 }
             }
-            (TypeKind::Function(pf), TypeKind::Function(af)) => {
+            // A function with another number of parameters doesn't fit,
+            // and pairing its parameters by place would bind the
+            // variables to what the mismatch shifted into them.
+            (TypeKind::Function(pf), TypeKind::Function(af))
+                if pf.params.len() == af.params.len() =>
+            {
                 for (p, a) in pf.params.iter().zip(&af.params) {
                     self.bind(p.ty, a.ty, bound);
                 }
@@ -5981,6 +5995,24 @@ impl Checker<'_> {
                 {
                     let rest = self.sig.types.union(rest);
                     self.bind(var, rest, bound);
+                } else {
+                    // `((state: $State) => …) | null` against a function:
+                    // its variables are bound through the member of the
+                    // same kind, as they would be without the `null`.
+                    for p in ps {
+                        if self.sig.types.params_in(p).is_empty() {
+                            continue;
+                        }
+                        for &a in &rest {
+                            let same = matches!(
+                                (self.sig.types.kind(p), self.sig.types.kind(a)),
+                                (TypeKind::Function(_), TypeKind::Function(_))
+                            );
+                            if same {
+                                self.bind(p, a, bound);
+                            }
+                        }
+                    }
                 }
             }
             _ => {}
