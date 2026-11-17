@@ -136,20 +136,24 @@ do for you.
   checks the handshake and always its `Origin` (against the request's
   own host and `[http] trustedOrigins`; refused with `Forbidden`), and
   picks a subprotocol from `protocols`. The handler is a plain record
-  built by `WebSocketHandler.create(onOpen, onTextMessage, onClose)`,
-  each optional; each runs as a short run of its own, one at a time per
-  connection, given the context, the `WebSocket` and the state the last
-  one returned, which is any `Data` and capped by `websockets.state`. A
-  failure, or a state over the cap, is logged and closes the connection
-  with 1011; a message with no function for it closes it with 1003
-  (binary messages come later). `socket.sendText`, `sendJson`,
-  `close(code, reason)`, `request` and `id`; `CloseCode` names the
-  codes, and one that can't be sent (E0433) or a reason over 123 bytes
-  (E0434) is an error when written in the code. `connectWebSocket(app,
+  built by `WebSocketHandler.create(onOpen, onTextMessage,
+  onBinaryMessage, onClose)`, each optional; each runs as a short run of
+  its own, one at a time per connection, given the context, the
+  `WebSocket` and the state the last one returned, which is any `Data`
+  and capped by `websockets.state`. `onTextMessage` is given a `string`
+  and `onBinaryMessage` the message's `bytes`, and one connection can
+  carry both, in order. A failure, or a state over the cap, is logged
+  and closes the connection with 1011; a message of a kind with no
+  function for it closes it with 1003. `socket.sendText`, `sendJson`,
+  `sendBytes`, `close(code, reason)`, `request` and `id`; `CloseCode`
+  names the codes, and one that can't be sent (E0433) or a reason over
+  123 bytes (E0434) is an error when written in the code. A message
+  counts against its run's `[limits] memory`. `connectWebSocket(app,
   request)` in `@skate.test` drives a connection with no server:
-  `sendText` runs the handler there and then, and `received()` and
-  `closed` say what came back. `response.answer` sends an
-  `UpgradeRequired` as a 426 with the headers a handshake needs.
+  `sendText` and `sendBytes` run the handler there and then, and
+  `received()` (text), `receivedBytes()` and `closed` say what came
+  back. `response.answer` sends an `UpgradeRequired` as a 426 with the
+  headers a handshake needs.
 - **`ConnectionGroups` in `@skate.http`** send one message to many
   WebSocket connections with no run per connection: a send appends it
   to each member's queue, and the server's own threads write it.

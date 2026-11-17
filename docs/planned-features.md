@@ -57,7 +57,7 @@ language as currently designed; this file lists what comes after it.
   `@skate.io`.
 - **Long-lived connections and background jobs.** Server-sent events
   beside WebSockets and their groups (which are built: `docs/language.md`
-  §12), binary WebSocket messages, and jobs run by a worker from a
+  §12, with binary messages), and jobs run by a worker from a
   database-backed queue.
 - **Worked examples** of what isn't the language's job: a test database
   (tests build their own `Database.configure('sqlite::memory:')` and
