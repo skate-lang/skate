@@ -290,6 +290,17 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
         ],
     },
     Section {
+        name: "timers",
+        doc: "The timers the program sets with `Timers` from `@skate.process`, which\nthe process keeps in memory until each one runs.",
+        settings: &[Setting {
+            name: "maximum",
+            kind: Kind::Count,
+            default: Some("100000"),
+            development: None,
+            doc: "How many timers may wait at once, across every `Timers` value. Setting\none more panics in the run that sets it. Each costs its key and its\ncontext, a few hundred bytes. Read as the server starts.",
+        }],
+    },
+    Section {
         name: DAEMON,
         doc: "Running in the background, with `skate serve -d`. Optional, in a profile\nyou declare too: without `pidFile` and `logFile`, `-d` is refused.\nRelative paths start at the profile's `workingDirectory`.",
         settings: &[

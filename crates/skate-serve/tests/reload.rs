@@ -985,7 +985,7 @@ fn reload_without_a_server_says_so() {
         )
     );
     let project = Project::new(
-        "[profiles.qa.server]\naddress = '127.0.0.1:0'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\nshutdown_timeout = '5s'\n\n[profiles.qa.limits]\ntime = '10s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\n\n[profiles.qa.log]\nminimum_level = 'debug'\nrequests = true\n",
+        "[profiles.qa.server]\naddress = '127.0.0.1:0'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\nshutdown_timeout = '5s'\n\n[profiles.qa.limits]\ntime = '10s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\n\n[profiles.qa.log]\nminimum_level = 'debug'\nrequests = true\n[profiles.qa.timers]\nmaximum = 100000\n",
         &answering("one"),
     );
     for args in [["reload", "--profile", "qa"], ["--profile", "qa", "reload"]] {

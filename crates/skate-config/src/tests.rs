@@ -311,6 +311,7 @@ fn an_empty_file_has_every_default() {
     assert_eq!(production.limits.memory, 128 << 20);
     assert_eq!(production.limits.shared, 256 << 20);
     assert_eq!(production.limits.body, 8 << 20);
+    assert_eq!(production.timers.maximum, 100_000);
     assert_eq!(
         production.log,
         LogSettings {
@@ -397,7 +398,7 @@ fn settings_are_read() {
 }
 
 /// Every setting a declared profile must write, in TOML.
-const QA: &str = "[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\nshutdown_timeout = '10s'\n\n[profiles.qa.limits]\ntime = '10s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\n\n[profiles.qa.log]\nminimum_level = 'debug'\nrequests = true\n";
+const QA: &str = "[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\nshutdown_timeout = '10s'\n\n[profiles.qa.limits]\ntime = '10s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\n\n[profiles.qa.log]\nminimum_level = 'debug'\nrequests = true\n\n[profiles.qa.timers]\nmaximum = 500\n";
 
 #[test]
 fn a_declared_profile_that_sets_everything_is_read() {
@@ -424,6 +425,7 @@ fn a_declared_profile_that_sets_everything_is_read() {
             requests: true
         }
     );
+    assert_eq!(qa.timers.maximum, 500);
     // Only the built-in development profile shows detailed error pages,
     // whatever a declared profile's settings are.
     assert!(!qa.is_development());
@@ -433,7 +435,7 @@ fn a_declared_profile_that_sets_everything_is_read() {
 fn a_declared_profile_must_set_every_setting() {
     let (_, problems) = check("[profiles.qa.server]\nworkers = 2\n");
     assert!(
-        problems.contains("error[E0705]: profile `qa` doesn't set 10 settings"),
+        problems.contains("error[E0705]: profile `qa` doesn't set 11 settings"),
         "{problems}"
     );
     for line in [
@@ -447,6 +449,7 @@ fn a_declared_profile_must_set_every_setting() {
         "limits.body = '8MB'",
         "log.minimum_level = 'info'",
         "log.requests = false",
+        "timers.maximum = 100000",
     ] {
         assert!(problems.contains(line), "{line}: {problems}");
     }
@@ -664,7 +667,7 @@ fn destinations_are_listed_once_and_added_to_by_a_profile() {
     assert_eq!(problems, "");
     assert!(production(&empty).destinations.is_empty());
     let (config, problems) = check(
-        "[network]\ndestinations = ['https://api.stripe.com', 'HTTPS://*.AmazonAWS.com', 'https://api.example.com:8443']\n\n[profiles.development.network]\ndestinations = ['http://localhost:4010']\n\n[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 8, wait = '5s' }\nshutdown_timeout = '5s'\n[profiles.qa.limits]\ntime = '5s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n",
+        "[network]\ndestinations = ['https://api.stripe.com', 'HTTPS://*.AmazonAWS.com', 'https://api.example.com:8443']\n\n[profiles.development.network]\ndestinations = ['http://localhost:4010']\n\n[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 8, wait = '5s' }\nshutdown_timeout = '5s'\n[profiles.qa.limits]\ntime = '5s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n[profiles.qa.timers]\nmaximum = 100000\n",
     );
     assert_eq!(problems, "");
     assert_eq!(
@@ -868,7 +871,7 @@ fn working_directory_is_optional_and_resolved_from_the_default() {
 
 /// Every setting of a declared profile but `workingDirectory`, so a test
 /// of that one isn't also told what it left out.
-const DECLARED_QA_SECTIONS: &str = "\n[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 8, wait = '1s' }\nshutdown_timeout = '1s'\n\n[profiles.qa.limits]\ntime = '1s'\nmemory = '8MB'\nshared = '64MB'\nbody = '1MB'\n\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n";
+const DECLARED_QA_SECTIONS: &str = "\n[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 8, wait = '1s' }\nshutdown_timeout = '1s'\n\n[profiles.qa.limits]\ntime = '1s'\nmemory = '8MB'\nshared = '64MB'\nbody = '1MB'\n\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n[profiles.qa.timers]\nmaximum = 100000\n";
 
 /// A `workingDirectory` that can't be one is refused with what to write:
 /// empty, `~` (never expanded) or not text.

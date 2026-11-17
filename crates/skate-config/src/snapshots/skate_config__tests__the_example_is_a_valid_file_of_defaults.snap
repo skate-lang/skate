@@ -139,6 +139,15 @@ skate = '0.3'
 # production, where a reverse proxy usually keeps the access log.
 # requests = false
 
+# The timers the program sets with `Timers` from `@skate.process`, which
+# the process keeps in memory until each one runs.
+[profiles.production.timers]
+
+# How many timers may wait at once, across every `Timers` value. Setting
+# one more panics in the run that sets it. Each costs its key and its
+# context, a few hundred bytes. Read as the server starts.
+# maximum = 100000
+
 # Running in the background, with `skate serve -d`. Optional, in a profile
 # you declare too: without `pidFile` and `logFile`, `-d` is refused.
 # Relative paths start at the profile's `workingDirectory`.

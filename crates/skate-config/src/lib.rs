@@ -87,6 +87,7 @@ pub struct Profile {
     pub server: ServerSettings,
     pub limits: LimitSettings,
     pub log: LogSettings,
+    pub timers: TimerSettings,
     /// `[profiles.<name>.parameters]`: the app's own values for this
     /// profile, read with `ProfileParameters.all()`.
     pub parameters: Parameters,
@@ -637,6 +638,14 @@ impl Profile {
             )),
         }
     }
+}
+
+/// `[profiles.<name>.timers]`: the timers a process keeps waiting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TimerSettings {
+    /// How many may wait at once, across every `Timers` value: one more
+    /// is a panic in the run that sets it. Read as the server starts.
+    pub maximum: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2247,6 +2256,12 @@ impl Reader {
                 },
                 requests: match get("log.requests") {
                     Value::Boolean(on) => on,
+                    other => unreachable!("{other:?}"),
+                },
+            },
+            timers: TimerSettings {
+                maximum: match get("timers.maximum") {
+                    Value::Count(count) => count,
                     other => unreachable!("{other:?}"),
                 },
             },
