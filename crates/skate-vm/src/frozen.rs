@@ -73,43 +73,7 @@ impl FrozenGlobals {
     /// a server lets go of when a reload has replaced the program and
     /// its last request has ended.
     pub fn resources(&self) -> Vec<Resource> {
-        let mut found: Vec<Resource> = Vec::new();
-        let mut pending: Vec<&FrozenValue> = self.values.iter().collect();
-        while let Some(value) = pending.pop() {
-            match value {
-                FrozenValue::Resource(resource) => {
-                    if !found
-                        .iter()
-                        .any(|seen| seen.id == resource.id && seen.kind == resource.kind)
-                    {
-                        found.push(resource.clone());
-                    }
-                }
-                FrozenValue::Array(items)
-                | FrozenValue::Record { fields: items, .. }
-                | FrozenValue::Set(items)
-                | FrozenValue::Closure {
-                    captures: items, ..
-                } => pending.extend(items),
-                FrozenValue::Map(entries) => {
-                    pending.extend(entries.iter().flat_map(|(k, v)| [k, v]));
-                }
-                FrozenValue::Failure { error: inner, .. }
-                | FrozenValue::Ok(inner)
-                | FrozenValue::Secret(inner) => pending.push(inner),
-                FrozenValue::Sql(pieces) => pending.extend(pieces.iter().filter_map(|p| match p {
-                    FrozenSqlPiece::Bind(value, _) => Some(value),
-                    _ => None,
-                })),
-                FrozenValue::Json(json) => match &**json {
-                    Json::Array(items) => pending.extend(items),
-                    Json::Object(members) => pending.extend(members.values()),
-                    _ => {}
-                },
-                _ => {}
-            }
-        }
-        found
+        resources(self.values.iter())
     }
 
     /// What the constants take once a worker thread has thawed them all,
@@ -132,6 +96,55 @@ impl FrozenGlobals {
             .unzip();
         SharedSizes { constants, bytes }
     }
+}
+
+impl FrozenValue {
+    /// Every resource handle this value holds, at any depth, each once:
+    /// the `Shared` values a top-level constant holds, say.
+    pub fn resources(&self) -> Vec<Resource> {
+        resources(std::iter::once(self))
+    }
+}
+
+/// Every resource handle in `values`, at any depth, each once.
+fn resources<'a>(values: impl Iterator<Item = &'a FrozenValue>) -> Vec<Resource> {
+    let mut found: Vec<Resource> = Vec::new();
+    let mut pending: Vec<&FrozenValue> = values.collect();
+    while let Some(value) = pending.pop() {
+        match value {
+            FrozenValue::Resource(resource) => {
+                if !found
+                    .iter()
+                    .any(|seen| seen.id == resource.id && seen.kind == resource.kind)
+                {
+                    found.push(resource.clone());
+                }
+            }
+            FrozenValue::Array(items)
+            | FrozenValue::Record { fields: items, .. }
+            | FrozenValue::Set(items)
+            | FrozenValue::Closure {
+                captures: items, ..
+            } => pending.extend(items),
+            FrozenValue::Map(entries) => {
+                pending.extend(entries.iter().flat_map(|(k, v)| [k, v]));
+            }
+            FrozenValue::Failure { error: inner, .. }
+            | FrozenValue::Ok(inner)
+            | FrozenValue::Secret(inner) => pending.push(inner),
+            FrozenValue::Sql(pieces) => pending.extend(pieces.iter().filter_map(|p| match p {
+                FrozenSqlPiece::Bind(value, _) => Some(value),
+                _ => None,
+            })),
+            FrozenValue::Json(json) => match &**json {
+                Json::Array(items) => pending.extend(items),
+                Json::Object(members) => pending.extend(members.values()),
+                _ => {}
+            },
+            _ => {}
+        }
+    }
+    found
 }
 
 /// The memory a loaded program's top-level constants take, as the

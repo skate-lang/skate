@@ -33,6 +33,9 @@ pub enum TrapKind {
     TopLevelFailure,
     /// An application's `onStart` failed, so its version doesn't load.
     StartFailure,
+    /// A function the runtime called when something happened (a timer
+    /// falling due) returned a failure it didn't handle.
+    HandlerFailure,
     /// A value a top-level constant can't keep (an iterator).
     CantFreeze,
 }
