@@ -231,6 +231,24 @@ do for you.
   most 278MB (6MB when idle)`). `connectEventStream(app, request)` in
   `@skate.test` reads one as a browser would: `received()`, `close()`,
   `closed` and `response`.
+- **Groups of connections across processes, in the new
+  `@skate.broadcast`**: `Broadcast.create(channel)` joins this
+  process's groups to every other process's through a `Channel`, on
+  Redis or Postgres (with none, it's this process's only).
+  `add(connection, group)`, `remove`, `count`, and `sendText(group,
+  text)` and `sendJson(group, value)`, which publish one envelope that
+  every process, this one included, forwards to its own members in one
+  run, and return the publish's `Result<void, PublishError>`. It
+  listens from the first `add` in a process, and when messages may have
+  been lost it closes every connection with 1013 (`missed messages`),
+  so clients reconnect and read where things stand. It's plain Skate,
+  built from `ConnectionGroups` and `Channel`, to copy and change when
+  a program wants another policy. Worked examples: `examples/progress`
+  (a progress bar over event streams, on Postgres) and `examples/chat`
+  (a chat over WebSockets with sessions, on Redis), beside
+  `examples/inbox`, a channel per user built from the same primitives
+  with nothing from this library; the back office moved to
+  `examples/backoffice`.
 - **Where a standard-library type made by its own `create` is expected
   and another type is given** (E0304), the help now says to make one
   with it (`EventStreamHandler.create(…)`), rather than to build the
