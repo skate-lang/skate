@@ -669,8 +669,9 @@ pub struct TimerSettings {
 pub struct LogSettings {
     /// Entries below it aren't written.
     pub minimum_level: Level,
-    /// Whether every request gets an entry, or only those answered with
-    /// 500 or above.
+    /// Whether every request gets an entry, and every WebSocket one as it
+    /// opens and one as it ends, or only requests answered with 500 or
+    /// above.
     pub requests: bool,
 }
 

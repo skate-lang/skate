@@ -329,7 +329,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 kind: Kind::Boolean,
                 default: Some("false"),
                 development: Some("true"),
-                doc: "Whether every request gets an entry when it's answered (`GET /entries\n200 3ms`). One answered with 500 or above always does. Off in\nproduction, where a reverse proxy usually keeps the access log.",
+                doc: "Whether every request gets an entry when it's answered (`GET /entries\n200 3ms`), and every WebSocket one as it opens and one as it ends. One\nanswered with 500 or above always does. Off in production, where a\nreverse proxy usually keeps the access log.",
             },
         ],
     },
