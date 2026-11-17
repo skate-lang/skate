@@ -99,7 +99,9 @@ do for you.
   connections close with 3000 (`session ended`) when the session ends
   (sign-out, `renew`, its `lifetime`, or its going from the backend,
   found within the hour), and keeps an open connection's session from
-  going idle, never past its `lifetime`. `SessionStore.create` gains
+  going idle, never past its `lifetime`; `sessions.guardStream(handler)`
+  does the same for an event stream's `EventStreamHandler`, which ends
+  rather than closing with a code. `SessionStore.create` gains
   `endedChannel`, the `Channel` an ended session is announced on so
   other processes close their connections too: on a `Redis` backend
   it's `skate:session-ended` on that server unless given another;
