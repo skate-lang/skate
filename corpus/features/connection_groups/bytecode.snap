@@ -1040,14 +1040,14 @@ fn index.empty (src/index.sk8) params=0 captures=0 frame=2
     1  Return r0
 
 fn index.member (src/index.sk8) params=0 captures=0 frame=8
-    ; r0=arg0 r1=arg1 r2=arg2
-    0  Call r4, @skate.http.WebSocketHandler.create#default.onOpen ; 80:19
-    1  Move r0, r4
-    2  MakeClosure r1, index.obey           ; 80:59
-    3  MakeClosure r2, index.goodbye        ; 80:75
-    4  Move r5, r0                          ; 80:19
-    5  Move r6, r1                          ; 80:59
-    6  Move r7, r2                          ; 80:75
+    ; r0=arg1 r1=arg2 r2=arg0
+    0  MakeClosure r0, index.obey           ; 80:59
+    1  MakeClosure r1, index.goodbye        ; 80:75
+    2  Call r4, @skate.http.WebSocketHandler.create#default.onOpen ; 80:19
+    3  Move r2, r4
+    4  Move r5, r2
+    5  Move r6, r0                          ; 80:59
+    6  Move r7, r1                          ; 80:75
     7  Call r5, @skate.http.WebSocketHandler.create ; 80:19
     8  Move r3, r5
     9  Return r3
