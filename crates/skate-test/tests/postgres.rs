@@ -260,7 +260,68 @@ fn a_query_is_cancelled_when_the_run_runs_out_of_time() {
     // What the query sleeps for: far longer than the limit, so a run
     // that waited for it is told from one that didn't by any clock.
     const SLEEP: Duration = Duration::from_secs(60);
+    // How long the server may take to act on the cancel: generous for a
+    // busy machine, and far short of the sleep, which a query nobody
+    // cancelled would still be in.
+    const CANCELLED_WITHIN: Duration = Duration::from_secs(10);
     let Some(server) = server() else { return };
+    let sleeps = one_test(
+        server,
+        &format!(
+            "constant slept = db.one(string, sql`SELECT pg_sleep({})::text`) ?? panic('sleep');",
+            SLEEP.as_secs()
+        ),
+        Duration::from_millis(300),
+    );
+    let started = Instant::now();
+    let reports = skate_program::testing::run_tests(&sleeps.loaded, sleeps.limits);
+    let took = started.elapsed();
+    let slept = reports[0].tests[0]
+        .failure
+        .as_ref()
+        .expect("the sleep is stopped");
+    assert_eq!(slept.kind, skate_vm::TrapKind::Timeout, "{}", slept.message);
+    // 300 ms for the sleep and its cancel (at most 250 ms more); a run
+    // that waited for the query would take the whole sleep.
+    assert!(
+        took < SLEEP / 2,
+        "the run took {took:?}, as if they waited for the {SLEEP:?} sleep"
+    );
+    // Then the server is asked, from a connection of its own, until the
+    // sleep is gone: it acts on a cancel when it gets to it, which a
+    // busy machine can put off past any one look.
+    let looks = one_test(
+        server,
+        "constant running = db.one(
+        integer,
+        sql`SELECT count(*)::bigint FROM pg_stat_activity WHERE query LIKE 'SELECT pg_sleep%' AND state = 'active'`,
+    ) ?? panic('count');
+    assertEqual(running, 0);",
+        CANCELLED_WITHIN,
+    );
+    let deadline = started + took + CANCELLED_WITHIN;
+    loop {
+        let reports = skate_program::testing::run_tests(&looks.loaded, looks.limits);
+        let Some(failure) = &reports[0].tests[0].failure else {
+            break;
+        };
+        assert!(
+            Instant::now() < deadline,
+            "the sleep was still running {CANCELLED_WITHIN:?} after the run stopped: {failure:?}"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// A project whose one test file has one test, `body`, with `db` a
+/// handle on the server, loaded to run under a `time` limit.
+struct OneTest {
+    _dir: tempfile::TempDir,
+    loaded: skate_program::Loaded,
+    limits: skate_vm::Limits,
+}
+
+fn one_test(server: &Server, body: &str, time: Duration) -> OneTest {
     let dir = tempfile::tempdir().expect("a temporary project");
     std::fs::create_dir(dir.path().join("src")).expect("src/");
     std::fs::write(
@@ -272,28 +333,17 @@ fn a_query_is_cancelled_when_the_run_runs_out_of_time() {
         ),
     )
     .expect("skate.toml");
-    // The second test asks the server whether the first one's sleep is
-    // still running, from a connection of its own.
     let source = format!(
         r#"import @skate.sql [sql, Database];
 import @skate.test [it, assertEqual];
 
 constant db = Database.configure('{url}') ?? panic('url');
 
-it('sleeps past the limit', () => {{
-    constant slept = db.one(string, sql`SELECT pg_sleep({sleep})::text`) ?? panic('sleep');
-}});
-
-it('finds the sleep gone', () => {{
-    constant running = db.one(
-        integer,
-        sql`SELECT count(*)::bigint FROM pg_stat_activity WHERE query LIKE 'SELECT pg_sleep%' AND state = 'active'`,
-    ) ?? panic('count');
-    assertEqual(running, 0);
+it('runs', () => {{
+    {body}
 }});
 "#,
         url = server.tcp,
-        sleep = SLEEP.as_secs()
     );
     std::fs::write(dir.path().join("src/index.test.sk8"), source).expect("the test file");
     let project =
@@ -305,7 +355,7 @@ it('finds the sleep gone', () => {{
     let limits = skate_vm::Limits {
         max_frames: 10_000,
         max_native_depth: 64,
-        time: Some(Duration::from_millis(300)),
+        time: Some(time),
         memory: None,
     };
     let loaded = skate_program::load_with(
@@ -316,20 +366,11 @@ it('finds the sleep gone', () => {{
         skate_program::Tests::Include,
     )
     .unwrap_or_else(|error| panic!("the project loads: {error}"));
-    let started = Instant::now();
-    let reports = skate_program::testing::run_tests(&loaded, limits);
-    let took = started.elapsed();
-    let tests = &reports[0].tests;
-    let slept = tests[0].failure.as_ref().expect("the sleep is stopped");
-    assert_eq!(slept.kind, skate_vm::TrapKind::Timeout, "{}", slept.message);
-    assert!(tests[1].failure.is_none(), "{:?}", tests[1].failure);
-    // 300 ms for the sleep and its cancel (at most 250 ms more), then
-    // the second test, which a busy machine can stretch to seconds; a
-    // run that waited for the query would take the whole sleep.
-    assert!(
-        took < SLEEP / 2,
-        "the tests took {took:?}, as if they waited for the {SLEEP:?} sleep"
-    );
+    OneTest {
+        _dir: dir,
+        loaded,
+        limits,
+    }
 }
 
 /// A handler that configures its own `Database` in every request, with
