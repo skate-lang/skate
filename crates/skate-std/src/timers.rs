@@ -515,6 +515,20 @@ pub fn drop_version(version: u64) -> Dropped {
     }
 }
 
+/// How many timers each version has waiting for their time, for `skate
+/// serve status`: one fallen due and running isn't waiting.
+pub fn waiting() -> std::collections::BTreeMap<u64, usize> {
+    let mut counts = std::collections::BTreeMap::new();
+    if let Some(server) = server() {
+        for key in server.table().keys.values() {
+            if let Some(waiting) = &key.waiting {
+                *counts.entry(waiting.version).or_default() += 1;
+            }
+        }
+    }
+    counts
+}
+
 /// The server is shutting down: nothing falls due from now on, and a
 /// `set` does nothing. Says what each version had waiting, by version.
 pub fn stop() -> Vec<(u64, Dropped)> {

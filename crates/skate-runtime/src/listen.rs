@@ -268,12 +268,13 @@ where
         };
         (listener, shutdown)
     };
+    // Before `ready`, so what it starts finds the connections there.
+    let hub = Arc::new(Hub::new(settings.websockets.maximum));
+    current.attach_hub(&hub, runtime.handle().clone(), &settings);
     ready(&bound);
 
     let timeout = settings.server.shutdown_timeout;
     let log = Arc::clone(&settings.log);
-    let hub = Arc::new(Hub::new(settings.websockets.maximum));
-    current.attach_hub(&hub, runtime.handle().clone(), &settings);
     let server = Arc::new(Server {
         pool: Arc::clone(&pool),
         settings,

@@ -58,6 +58,22 @@ pub(crate) fn forget(ids: &[u64]) {
         .retain(|id, _| !ids.contains(id));
 }
 
+/// How many groups have members, and how many members, across every
+/// `ConnectionGroups` the process keeps, for `skate serve status`.
+pub fn tally() -> skate_hub::Tally {
+    let kept: Vec<Arc<Groups>> = KEPT
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .values()
+        .cloned()
+        .collect();
+    let mut tally = skate_hub::Tally::default();
+    for groups in kept {
+        tally += groups.tally();
+    }
+    tally
+}
+
 /// Lets go of the `ConnectionGroups` among a released version's
 /// top-level handles (see [`crate::retire`]).
 pub(crate) fn retire(resources: &[Resource]) {

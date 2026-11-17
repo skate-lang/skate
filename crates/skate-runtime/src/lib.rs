@@ -414,6 +414,9 @@ pub struct Counts {
     pub websockets: BTreeMap<u64, usize>,
     /// `websockets.maximum`.
     pub websockets_maximum: usize,
+    /// Connections closed for falling more than `websockets.buffer`
+    /// behind, since the process started.
+    pub fell_behind: u64,
 }
 
 #[derive(Default)]
@@ -493,6 +496,7 @@ impl Current {
             counts.websockets = hub.versions();
             counts.websockets_maximum = hub.maximum();
         }
+        counts.fell_behind = skate_hub::fell_behind();
         counts
     }
 

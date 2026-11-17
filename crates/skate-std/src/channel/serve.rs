@@ -587,6 +587,17 @@ pub fn serving(version: u64) {
     }
 }
 
+/// How many subscriptions each version holds, for `skate serve status`.
+pub fn subscriptions() -> std::collections::BTreeMap<u64, usize> {
+    let mut counts = std::collections::BTreeMap::new();
+    if let Some(server) = server() {
+        for (version, _) in server.state().subscriptions.keys() {
+            *counts.entry(*version).or_default() += 1;
+        }
+    }
+    counts
+}
+
 /// Version `version`'s `onStart` returned `ok`: its lanes run from now
 /// on, the messages they held first.
 pub fn go_live(version: u64) {
