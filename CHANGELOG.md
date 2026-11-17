@@ -11,6 +11,30 @@ do for you.
 
 ### Needs doing by hand
 
+- **A web program exports `app`, an `Application`, instead of
+  `main`** (E0725). The server serves the entrypoint's exported
+  constant named `app`, built with `@skate.http`'s
+  `Application.create(context, onRequest, onStart)`: the context is
+  built once, as the program loads, and handed first to `onRequest`,
+  called for each request, which returns the `Response` to send. An
+  exported `main(request, response)` is refused with the line that
+  serves it as it is, `export constant app =
+  Application.create(context = {}, onRequest = (context, request,
+  response) => main(request, response));`; there's no automatic
+  rewrite. Most programs already have the function `onRequest` wants,
+  `respond(context, request, response)`, and serve it directly:
+  `Application.create(context = Context({ db, log }), onRequest =
+  respond)`, then delete `main`. A record written out as the context is
+  a record of its own type, so name the type, `Context({ … })`. A test
+  calls `app.onRequest(context, request, createResponse())`. An `app`
+  that isn't an `Application`, or an `onRequest` that returns a
+  `Result`, is E0710; an `Application` under another name, or not
+  exported, E0726.
+- **`skate build` refuses a project whose entrypoint exports no `app`**
+  (E0727), as `skate serve` does, since a `.sk8r` is for serving; the
+  message gives the line to add, built from what the file has. In
+  `skate check`'s JSON for a `.sk8r`, `runs.servesMain` is now
+  `runs.servesApp`.
 - **A hole in an SVG animation's target or values is refused** (E0642):
   in `attributeName`, `to`, `from`, `by` or `values` on `<set>`,
   `<animate>`, `<animateMotion>` or `<animateTransform>` inside `<svg>`,
@@ -36,8 +60,16 @@ do for you.
   sits inside one or holds a file it would write is refused before
   anything is written (E0730 to E0734).
 - `skate serve` and `skate build` on a library say it's a library,
-  with nothing to serve, instead of asking for a `main`; `skate build`
+  with nothing to serve, instead of asking for an `app`; `skate build`
   no longer writes a `.sk8r` of one.
+- **An application's `onStart` runs once per version, before its first
+  request**: after the top-level values are computed, as a run under
+  `[limits] time` and `memory`, in each process, and again for the
+  version a reload loads. It's for what a version needs done once,
+  such as creating a table. A failure in it fails the load: `skate
+  serve` (and `skate serve -d`, in the terminal) doesn't start, and a
+  reload keeps the old version serving; the log gives the error, and
+  where it failed, after "the application's `onStart` failed".
 - **A running server reloads** on SIGHUP or `skate serve reload`: it
   reads `skate.toml` again (a `.sk8r` from the disk), compiles the
   project and computes the top-level values while it goes on serving.
