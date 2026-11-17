@@ -161,6 +161,16 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.http.Url.destination",
     "@skate.http.Url.encodeComponent",
     "@skate.http.Url.parse",
+    // A connection the server accepted and holds: sending to it reaches
+    // only the client that opened it, as a response does.
+    "@skate.http.accept",
+    "@skate.http.checkHandshake",
+    "@skate.http.WebSocket.close",
+    "@skate.http.WebSocket.id",
+    "@skate.http.WebSocket.protocol",
+    "@skate.http.WebSocket.request",
+    "@skate.http.WebSocket.sendJson",
+    "@skate.http.WebSocket.sendText",
     // @skate.image
     "@skate.image.Image.parse",
     "@skate.image.Image.resize",
@@ -285,6 +295,12 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.test.it",
     "@skate.test.logged",
     "@skate.test.requested",
+    "@skate.test.connectWebSocket",
+    "@skate.test.WebSocketClient.close",
+    "@skate.test.WebSocketClient.closed",
+    "@skate.test.WebSocketClient.received",
+    "@skate.test.WebSocketClient.response",
+    "@skate.test.WebSocketClient.sendText",
     // @skate.timestamp
     "@skate.timestamp.@compare",
     "@skate.timestamp.@toString",
