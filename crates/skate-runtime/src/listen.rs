@@ -1,5 +1,6 @@
 //! The I/O side: listens on TCP or a Unix socket, reads each request in
-//! full, queues it for the pool and writes the reply.
+//! full, queues it for the pool and writes the reply, or holds the
+//! connection when the reply says to.
 
 use std::convert::Infallible;
 use std::future::Future;
@@ -21,9 +22,11 @@ use tokio::net::{TcpListener, UnixListener};
 use tokio::sync::oneshot;
 
 use crate::pool::{Job, Pool, busy};
+use crate::websocket::{self, Accepted, Refusal};
+use skate_hub::{Hub, Refused};
 use skate_log::{Entry, Level, Reference};
 
-use crate::{Current, GRACE, Request, Response, Settings};
+use crate::{Answer, Current, GRACE, Handler, Hold, Request, Response, Settings};
 
 /// How long a client may take to send a request's headers.
 const HEADERS: Duration = Duration::from_secs(10);
@@ -265,7 +268,13 @@ where
 
     let timeout = settings.server.shutdown_timeout;
     let log = Arc::clone(&settings.log);
-    let deadline = runtime.block_on(accept(listener, Arc::clone(&pool), settings, shutdown));
+    let hub = Arc::new(Hub::new(settings.websockets.maximum));
+    let server = Arc::new(Server {
+        pool: Arc::clone(&pool),
+        settings,
+        hub,
+    });
+    let deadline = runtime.block_on(accept(listener, server, shutdown));
     let deadline = deadline.unwrap_or_else(|| Instant::now() + timeout);
     if !pool.shutdown(deadline) {
         log.line(
@@ -300,12 +309,21 @@ fn remove_stale_socket(path: &Path) -> Result<(), ServeError> {
     })
 }
 
-/// Accepts connections until `shutdown`, then lets them finish. Returns
-/// the deadline for the workers.
-async fn accept(
-    listener: Listener,
+/// What every connection's task needs.
+struct Server {
     pool: Arc<Pool>,
     settings: Arc<Settings>,
+    /// The connections held open.
+    hub: Arc<Hub>,
+}
+
+/// Accepts connections until `shutdown`, then lets them finish: an HTTP
+/// connection its request in flight, a WebSocket its closing handshake,
+/// sent 1001 (decisions: *WebSockets and pub/sub*, 18). Returns the
+/// deadline for the workers.
+async fn accept(
+    listener: Listener,
+    server: Arc<Server>,
     shutdown: impl Future<Output = ()>,
 ) -> Option<Instant> {
     let open = Open::new();
@@ -314,10 +332,11 @@ async fn accept(
         tokio::select! {
             () = &mut shutdown => break,
             accepted = accept_one(&listener) => match accepted {
-                Ok(Stream::Tcp(stream)) => connection(stream, &open, &pool, &settings),
-                Ok(Stream::Unix(stream)) => connection(stream, &open, &pool, &settings),
+                Ok(Stream::Tcp(stream)) => connection(stream, &open, &server),
+                Ok(Stream::Unix(stream)) => connection(stream, &open, &server),
                 Err(error) => {
-                    settings
+                    server
+                        .settings
                         .log
                         .line(Level::Warning, &format!("couldn't accept a connection: {error}"));
                     tokio::time::sleep(Duration::from_millis(50)).await;
@@ -326,15 +345,19 @@ async fn accept(
         }
     }
     drop(listener);
-    let timeout = settings.server.shutdown_timeout;
+    let timeout = server.settings.server.shutdown_timeout;
     let deadline = Instant::now() + timeout;
     open.stop();
-    if tokio::time::timeout(timeout, open.drained()).await.is_err() {
-        settings.log.line(
+    server.hub.close_all(1001, "");
+    let drained = async {
+        tokio::join!(open.drained(), server.hub.emptied());
+    };
+    if tokio::time::timeout(timeout, drained).await.is_err() {
+        server.settings.log.line(
             Level::Warning,
             &format!(
                 "closing {} still open after shutdown_timeout",
-                count(open.count(), "connection")
+                count(open.count() + server.hub.count(), "connection")
             ),
         );
     }
@@ -429,15 +452,15 @@ async fn accept_one(listener: &Listener) -> std::io::Result<Stream> {
     }
 }
 
-fn connection<S>(stream: S, open: &Open, pool: &Arc<Pool>, settings: &Arc<Settings>)
+fn connection<S>(stream: S, open: &Open, server: &Arc<Server>)
 where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
-    let (pool, settings) = (Arc::clone(pool), Arc::clone(settings));
-    let log = Arc::clone(&settings.log);
+    let server = Arc::clone(server);
+    let log = Arc::clone(&server.settings.log);
     let service = service_fn(move |request| {
-        let (pool, settings) = (Arc::clone(&pool), Arc::clone(&settings));
-        async move { Ok::<_, Infallible>(respond(request, pool, settings).await) }
+        let server = Arc::clone(&server);
+        async move { Ok::<_, Infallible>(respond(request, server).await) }
     });
     let connection = http1::Builder::new()
         .timer(TokioTimer::new())
@@ -528,13 +551,15 @@ fn refused(
 }
 
 async fn respond(
-    request: hyper::Request<Incoming>,
-    pool: Arc<Pool>,
-    settings: Arc<Settings>,
+    mut request: hyper::Request<Incoming>,
+    server: Arc<Server>,
 ) -> hyper::Response<Full<Bytes>> {
+    let (pool, settings) = (&server.pool, &server.settings);
     let arrived = Instant::now();
     // Made now, so a request refused before `onRequest` has one in its line.
     let reference = Reference::new();
+    // Taken before the request is, for a response that holds it.
+    let upgrade = hyper::upgrade::on(&mut request);
     let (parts, body) = request.into_parts();
     let line = format!("{} {}", parts.method, parts.uri.path());
     let limit = usize::try_from(settings.body).unwrap_or(usize::MAX);
@@ -545,7 +570,7 @@ async fn respond(
                 "the body took longer than limits.time ({}) to arrive",
                 skate_config::show_duration(settings.time)
             );
-            refused(&settings, &line, &reference, arrived, 408, &reason);
+            refused(settings, &line, &reference, arrived, 408, &reason);
             return reply(Response::text(
                 408,
                 "Request Timeout: the body took too long to arrive\n",
@@ -556,12 +581,12 @@ async fn respond(
                 "the body is over limits.body ({})",
                 skate_config::show_size(settings.body)
             );
-            refused(&settings, &line, &reference, arrived, 413, &reason);
+            refused(settings, &line, &reference, arrived, 413, &reason);
             return reply(Response::text(413, "Content Too Large\n"));
         }
         Ok(Err(error)) => {
             let reason = format!("the body couldn't be read: {error}");
-            refused(&settings, &line, &reference, arrived, 400, &reason);
+            refused(settings, &line, &reference, arrived, 400, &reason);
             return reply(Response::text(
                 400,
                 "Bad Request: the body couldn't be read\n",
@@ -595,6 +620,7 @@ async fn respond(
     // Kept for the line about a request that never answers: the request
     // itself goes to the worker.
     let (line, reference) = (request.line(), request.reference.clone());
+    let handshake = websocket::handshake(&request.method, &request.headers);
     let (sender, receiver) = oneshot::channel();
     let abandoned = Arc::new(AtomicBool::new(false));
     let job = Job {
@@ -608,12 +634,26 @@ async fn respond(
             "the queue is full (server.queue.capacity {})",
             settings.server.queue.capacity
         );
-        refused(&settings, &line, &reference, arrived, 503, &reason);
+        refused(settings, &line, &reference, arrived, 503, &reason);
         return reply(busy());
     }
     let patience = settings.server.queue.wait + settings.time + GRACE;
     match tokio::time::timeout(patience, receiver).await {
-        Ok(Ok(response)) => reply(response),
+        Ok(Ok(Answer {
+            mut response,
+            handler,
+        })) => match (response.hold.take(), handler) {
+            (Some(hold), Some(handler)) => {
+                let asked = Asked {
+                    line,
+                    reference,
+                    arrived,
+                    handshake,
+                };
+                accept_websocket(asked, response, hold, handler, upgrade, &server)
+            }
+            _ => reply(response),
+        },
         Ok(Err(_)) => reply(Response::text(500, "Internal Server Error\n")),
         Err(_) => {
             abandoned.store(true, Ordering::SeqCst);
@@ -628,6 +668,104 @@ async fn respond(
             reply(Response::text(500, "Internal Server Error\n"))
         }
     }
+}
+
+/// What a handshake request was, for the response that holds it.
+struct Asked {
+    line: String,
+    reference: Reference,
+    arrived: Instant,
+    handshake: Result<String, Refusal>,
+}
+
+/// Holds the connection a handler accepted, if its request is a
+/// handshake and there's room, and answers it: 101, 426 for a request
+/// that isn't a WebSocket handshake, or 503 when `websockets.maximum`
+/// are open (decisions: *WebSockets and pub/sub*, 14).
+fn accept_websocket(
+    asked: Asked,
+    response: Response,
+    hold: Hold,
+    handler: Arc<Box<dyn Handler>>,
+    upgrade: hyper::upgrade::OnUpgrade,
+    server: &Arc<Server>,
+) -> hyper::Response<Full<Bytes>> {
+    let settings = &server.settings;
+    let Asked {
+        line,
+        reference,
+        arrived,
+        handshake,
+    } = asked;
+    let key = match handshake {
+        Ok(key) => key,
+        Err(refusal) => {
+            let (response, reason) = websocket::upgrade_required(refusal);
+            let reason = format!("not a WebSocket handshake: {reason}");
+            refused(settings, &line, &reference, arrived, 426, &reason);
+            return reply(response);
+        }
+    };
+    let opened = server.hub.open(
+        reference.clone(),
+        handler.version(),
+        settings.websockets.buffer,
+    );
+    let (id, outbound) = match opened {
+        Ok(opened) => opened,
+        Err(why) => {
+            let reason = match why {
+                Refused::Full => format!(
+                    "websockets.maximum ({}) connections are open",
+                    settings.websockets.maximum
+                ),
+                Refused::Stopping => "the server is shutting down".to_string(),
+            };
+            refused(settings, &line, &reference, arrived, 503, &reason);
+            return reply(busy());
+        }
+    };
+    let mut head = Response {
+        status: 101,
+        headers: response.headers,
+        body: Bytes::new(),
+        hold: None,
+    };
+    head.headers.retain(|(name, _)| {
+        !matches!(
+            name.as_str(),
+            "content-type" | "content-length" | "upgrade" | "connection"
+        )
+    });
+    head.headers.extend([
+        ("upgrade".to_string(), "websocket".to_string()),
+        ("connection".to_string(), "Upgrade".to_string()),
+        (
+            "sec-websocket-accept".to_string(),
+            websocket::accept_key(&key),
+        ),
+    ]);
+    let accepted = Accepted {
+        id,
+        outbound,
+        reference,
+        line,
+        handler,
+        held: hold.held,
+    };
+    let server = Arc::clone(server);
+    tokio::spawn(async move {
+        let hub = Arc::clone(&server.hub);
+        match upgrade.await {
+            Ok(upgraded) => {
+                let (pool, settings) = (Arc::clone(&server.pool), Arc::clone(&server.settings));
+                websocket::hold(TokioIo::new(upgraded), accepted, pool, settings, hub).await;
+            }
+            // The client went before the 101 was written.
+            Err(_) => hub.remove(id),
+        }
+    });
+    reply(head)
 }
 
 fn reply(response: Response) -> hyper::Response<Full<Bytes>> {

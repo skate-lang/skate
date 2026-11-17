@@ -16,9 +16,17 @@
 //! aren't a request's, such as a timer falling due. Each is pinned to the
 //! handler (the program's version) that will run it, whatever is current
 //! when a worker takes it.
+//!
+//! A response may hand its connection over to be held: a WebSocket. The
+//! I/O threads then hold it, with no worker waiting on it, and each
+//! thing that happens to it (it opened, a message arrived, it closed) is
+//! an [`Event`], queued and run like a request on the handler that
+//! accepted it (decisions: *WebSockets and pub/sub*, 1).
 
+mod clock;
 mod listen;
 mod pool;
+pub mod websocket;
 
 use std::any::Any;
 use std::sync::{Arc, Mutex, Weak};
@@ -26,7 +34,9 @@ use std::time::Duration;
 
 use arc_swap::ArcSwap;
 
+pub use clock::{Clock, ManualClock};
 pub use listen::{Bound, Listening, ServeError, bind, serve, serve_on};
+pub use skate_hub::{ConnectionId, Outbound, Outgoing};
 
 /// A request, read in full.
 #[derive(Debug, Clone)]
@@ -56,12 +66,85 @@ impl Request {
 }
 
 /// A response to send.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug)]
 pub struct Response {
     pub status: u16,
     pub headers: Vec<(String, String)>,
     /// Shared, not copied, where it can be: a program's embedded file.
     pub body: bytes::Bytes,
+    /// The connection to hold once it's answered, for a WebSocket: the
+    /// runtime checks the handshake and answers 101 itself.
+    pub hold: Option<Hold>,
+}
+
+/// What a handler keeps with a connection it holds, opaque to the
+/// runtime: given to each of its events, and replaced by what each
+/// returns. Shared rather than moved, so a failed event leaves the last
+/// one that succeeded.
+pub type Held = Arc<dyn Any + Send + Sync>;
+
+/// A connection a response asks the runtime to hold.
+pub struct Hold {
+    pub held: Held,
+}
+
+impl std::fmt::Debug for Hold {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Hold")
+    }
+}
+
+/// Something that happened to a held connection, for its handler.
+pub struct Event {
+    pub connection: ConnectionId,
+    /// The handshake request's, written on every log entry the event
+    /// makes.
+    pub reference: skate_log::Reference,
+    /// Where what the handler sends goes.
+    pub outbound: Arc<Outbound>,
+    pub kind: EventKind,
+    /// What the handshake, or the last event, left.
+    pub held: Held,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EventKind {
+    /// The 101 has been written: what's sent now reaches the client.
+    Opened,
+    Text(String),
+    Binary(Vec<u8>),
+    /// The connection has ended, with the code the client sent or the
+    /// server did: 1006 when it ended with none, 1005 when the client's
+    /// close had none. Its handler hears nothing more.
+    Closed {
+        code: u16,
+        reason: String,
+    },
+}
+
+/// What an event's run left.
+pub enum Outcome {
+    /// What the connection keeps for its next event.
+    Continue(Held),
+    /// It failed: the connection is closed with 1011, and its `Closed`
+    /// event gets the last value that succeeded.
+    Failed,
+}
+
+/// Where an event's outcome goes. One dropped unused is a failure.
+pub struct EventReply(Option<tokio::sync::oneshot::Sender<Outcome>>);
+
+impl EventReply {
+    pub(crate) fn new(sender: tokio::sync::oneshot::Sender<Outcome>) -> EventReply {
+        EventReply(Some(sender))
+    }
+
+    /// Sends the outcome; only the first one counts.
+    pub fn send(&mut self, outcome: Outcome) {
+        if let Some(sender) = self.0.take() {
+            let _ = sender.send(outcome);
+        }
+    }
 }
 
 impl Response {
@@ -76,6 +159,19 @@ impl Response {
                 ("x-content-type-options".to_string(), "nosniff".to_string()),
             ],
             body: body.into(),
+            hold: None,
+        }
+    }
+
+    /// Accepts a WebSocket: the connection is held once the runtime has
+    /// checked the handshake and answered 101, with `held` given to its
+    /// first event.
+    pub fn hold(held: Held) -> Response {
+        Response {
+            status: 101,
+            headers: Vec::new(),
+            body: bytes::Bytes::new(),
+            hold: Some(Hold { held }),
         }
     }
 
@@ -94,6 +190,19 @@ impl Response {
 /// keep running after it replies.
 pub trait Handler: Send + Sync + 'static {
     fn handle(&self, request: Request, reply: Reply);
+
+    /// Runs an event of a connection this handler accepted, on a worker
+    /// thread, under the same limits as a request; the connection reads
+    /// nothing more until it replies. A handler that holds no
+    /// connections is never called.
+    fn event(&self, event: Event, reply: EventReply) {
+        let _ = (event, reply);
+    }
+
+    /// Which load of the program this is, for the connections it holds.
+    fn version(&self) -> u64 {
+        0
+    }
 
     /// Called on each worker thread once this handler has replaced
     /// another, between that thread's requests: the thread lets go of
@@ -134,23 +243,42 @@ impl Task {
 
 /// Where a request's response goes: to the client at once. A request
 /// whose `Reply` is dropped unused gets 500.
-pub struct Reply(Option<tokio::sync::oneshot::Sender<Response>>);
+pub struct Reply {
+    sender: Option<tokio::sync::oneshot::Sender<Answer>>,
+    /// The handler running the request, which a connection it holds
+    /// keeps: its events run there, whatever handler is current then.
+    handler: Arc<Box<dyn Handler>>,
+}
+
+/// A response, with the handler that wrote it if it holds the
+/// connection.
+pub(crate) struct Answer {
+    pub response: Response,
+    pub handler: Option<Arc<Box<dyn Handler>>>,
+}
 
 impl Reply {
-    pub(crate) fn new(sender: tokio::sync::oneshot::Sender<Response>) -> Reply {
-        Reply(Some(sender))
+    pub(crate) fn new(
+        sender: tokio::sync::oneshot::Sender<Answer>,
+        handler: Arc<Box<dyn Handler>>,
+    ) -> Reply {
+        Reply {
+            sender: Some(sender),
+            handler,
+        }
     }
 
     /// Sends the response; only the first one counts.
     pub fn send(&mut self, response: Response) {
-        if let Some(sender) = self.0.take() {
-            let _ = sender.send(response);
+        if let Some(sender) = self.sender.take() {
+            let handler = response.hold.as_ref().map(|_| Arc::clone(&self.handler));
+            let _ = sender.send(Answer { response, handler });
         }
     }
 
     /// Whether a response was sent.
     pub fn sent(&self) -> bool {
-        self.0.is_none()
+        self.sender.is_none()
     }
 }
 
@@ -162,6 +290,10 @@ pub struct Settings {
     pub time: Duration,
     /// The largest body accepted (413 above it).
     pub body: u64,
+    /// The WebSocket connections it may hold.
+    pub websockets: skate_config::WebSocketSettings,
+    /// What the connections' timers run on.
+    pub clock: Clock,
     /// Where the server's own lines go, beside the app's.
     pub log: Arc<skate_log::Log>,
 }
@@ -257,7 +389,7 @@ impl Current {
         old
     }
 
-    fn get(&self) -> Arc<Box<dyn Handler>> {
+    pub(crate) fn get(&self) -> Arc<Box<dyn Handler>> {
         self.handler.load_full()
     }
 

@@ -911,6 +911,8 @@ fn run(
         server: profile.server,
         time: profile.limits.time,
         body: profile.limits.body,
+        websockets: profile.websockets,
+        clock: skate_runtime::Clock::System,
         log: Arc::clone(&log),
     };
     // Taken by the first of `ready` and a failure to start serving.
@@ -1202,6 +1204,7 @@ impl Handler for Program {
                     status,
                     headers: answer.headers,
                     body: answer.body,
+                    hold: None,
                 });
                 self.answered(&request, status);
                 return;

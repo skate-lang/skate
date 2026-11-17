@@ -13,6 +13,8 @@ doctest = false
 
 [dependencies]
 arc-swap = "1.9"
+aws-lc-rs = "1.19"
+base64 = "0.22"
 bytes = "1"
 socket2 = "0.6"
 crossbeam-channel = "0.5.17"
@@ -20,9 +22,12 @@ http-body-util = "0.1.5"
 hyper = { version = "1.12", features = ["http1", "server"] }
 hyper-util = { version = "0.1.21", features = ["tokio"] }
 skate-config = { path = "../skate-config" }
+skate-hub = { path = "../skate-hub" }
 skate-log = { path = "../skate-log" }
-tokio = { version = "1.54", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
-
+tokio = { version = "1.54", features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+# WebSocket framing only: without default features it has no handshake,
+# so no SHA-1 of its own (the runtime's handshake uses aws-lc-rs's).
+tungstenite = { version = "0.30", default-features = false }
 
 [dev-dependencies]
 tokio = { version = "1.54", features = ["sync"] }

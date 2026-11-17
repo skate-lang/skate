@@ -1,5 +1,6 @@
-//! The worker pool: OS threads that take fully read requests, and the
-//! tasks the program asked for, from one bounded queue and run them.
+//! The worker pool: OS threads that take fully read requests, the
+//! events of the connections the server holds, and the tasks the
+//! program asked for, from one bounded queue and run them.
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -11,7 +12,7 @@ use tokio::sync::oneshot;
 
 use skate_log::{Entry, Level, Log};
 
-use crate::{Current, Reply, Request, Response, Task};
+use crate::{Answer, Current, Event, EventReply, Handler, Outcome, Reply, Request, Response, Task};
 
 /// Each worker's stack: the VM's interpreter loop nests for natives that
 /// call back into Skate.
@@ -25,15 +26,29 @@ const IDLE: Duration = Duration::from_secs(10);
 pub(crate) struct Job {
     pub request: Request,
     pub queued: Instant,
-    pub reply: oneshot::Sender<Response>,
+    pub reply: oneshot::Sender<Answer>,
     /// Set when the I/O side gave up waiting for the reply: the worker
     /// running it was replaced, and stops once it finishes.
     pub abandoned: Arc<AtomicBool>,
 }
 
-/// What waits in the queue: a request, or a task.
+/// An event of a held connection waiting for a worker. It runs on the
+/// handler that accepted the connection, whatever is current now
+/// (decisions: *WebSockets and pub/sub*, 18).
+pub(crate) struct EventJob {
+    pub event: Event,
+    pub handler: Arc<Box<dyn Handler>>,
+    pub reply: oneshot::Sender<Outcome>,
+    /// Set when the connection gave up waiting for the reply: the worker
+    /// running it was replaced, and stops once it finishes.
+    pub abandoned: Arc<AtomicBool>,
+}
+
+/// What waits in the queue: a request, a held connection's event, or a
+/// task.
 enum Work {
     Request(Job),
+    Event(EventJob),
     Task(Task),
 }
 
@@ -94,6 +109,30 @@ impl Pool {
         queued
     }
 
+    /// Queues a held connection's event, or gives it back when the queue
+    /// is full or closed (boxed: an event is large, and given back only
+    /// when the queue is).
+    pub fn submit_event(self: &Arc<Self>, job: EventJob) -> Result<(), Box<EventJob>> {
+        let Some(sender) = self.sender() else {
+            return Err(Box::new(job));
+        };
+        match sender.try_send(Work::Event(job)) {
+            Ok(()) => {
+                self.grow();
+                Ok(())
+            }
+            Err(refused) => match refused.into_inner() {
+                Work::Event(job) => Err(Box::new(job)),
+                _ => unreachable!("an event was queued"),
+            },
+        }
+    }
+
+    /// Whether the pool has stopped taking work, for shutdown.
+    pub fn stopped(&self) -> bool {
+        self.sender().is_none()
+    }
+
     /// Queues a task, or gives it back when the queue is full or closed.
     pub fn submit_task(self: &Arc<Self>, task: Task) -> Result<(), Task> {
         let Some(sender) = self.sender() else {
@@ -106,7 +145,7 @@ impl Pool {
             }
             Err(refused) => match refused.into_inner() {
                 Work::Task(task) => Err(task),
-                Work::Request(_) => unreachable!("a task was queued"),
+                _ => unreachable!("a task was queued"),
             },
         }
     }
@@ -194,6 +233,20 @@ impl Pool {
             };
             let job = match work {
                 Work::Request(job) => job,
+                Work::Event(job) => {
+                    self.busy.fetch_add(1, Ordering::SeqCst);
+                    self.grow();
+                    let abandoned = Arc::clone(&job.abandoned);
+                    self.event(job);
+                    self.busy.fetch_sub(1, Ordering::SeqCst);
+                    if abandoned.load(Ordering::SeqCst) {
+                        // Replaced while running: the replacement took
+                        // this worker's place.
+                        self.stuck.fetch_sub(1, Ordering::SeqCst);
+                        break;
+                    }
+                    continue;
+                }
                 Work::Task(task) => {
                     self.busy.fetch_add(1, Ordering::SeqCst);
                     self.grow();
@@ -233,13 +286,16 @@ impl Pool {
             );
             self.log
                 .write(&Entry::new(Level::Error, &message).reference(&job.request.reference));
-            let _ = job.reply.send(busy());
+            let _ = job.reply.send(Answer {
+                response: busy(),
+                handler: None,
+            });
             return;
         }
         let handler = self.current.get();
         let (line, reference) = (job.request.line(), job.request.reference.clone());
         let arrived = job.request.arrived;
-        let reply = Reply::new(job.reply);
+        let reply = Reply::new(job.reply, Arc::clone(&handler));
         // A panic drops the reply unsent: the client gets 500.
         let run = std::panic::AssertUnwindSafe(|| handler.handle(job.request, reply));
         if std::panic::catch_unwind(run).is_err() {
@@ -249,6 +305,26 @@ impl Pool {
             );
             self.log
                 .write(&Entry::new(Level::Error, &message).reference(&reference));
+        }
+    }
+
+    /// Runs a held connection's event. A panic drops the reply unsent,
+    /// which is a failure: the connection is closed 1011.
+    fn event(&self, job: EventJob) {
+        // The connection gave up waiting for it.
+        if job.reply.is_closed() {
+            return;
+        }
+        let reference = job.event.reference.clone();
+        let reply = EventReply::new(job.reply);
+        let handler = job.handler;
+        let event = job.event;
+        let run = std::panic::AssertUnwindSafe(|| handler.event(event, reply));
+        if std::panic::catch_unwind(run).is_err() {
+            self.log.write(
+                &Entry::new(Level::Error, "a bug in Skate stopped a WebSocket event")
+                    .reference(&reference),
+            );
         }
     }
 
