@@ -107,6 +107,7 @@ fn main() -> ExitCode {
     skate_std::set_profile(&profile.name, false);
     skate_std::timers::set_maximum(profile.timers.maximum, false);
     skate_std::websocket::set_settings(profile.websockets, false);
+    skate_std::event_stream::set_settings(profile.event_streams, false);
     skate_std::channel::set_limits(
         skate_std::channel::Limits::of(&profile.subscriptions),
         false,

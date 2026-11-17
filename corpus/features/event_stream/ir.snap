@@ -1,0 +1,511 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "Event streams: a `GET` handler answers with `response.setEventStream`, a `text/event-stream` response with `cache-control: no-store` and `x-accel-buffering: no`; the handler's `onOpen` and `onClose` run as runs of their own, `onClose` once with the state `onOpen` returned; each message arrives as one event, its line breaks kept, an empty last line too; `sendJson` writes JSON; `onOpen`'s snapshot arrives before what a group sends after it; a stream joins `ConnectionGroups` beside WebSockets, and one send reaches both with no run per member; a group's `close` ends it; `stream.close` ends it after what was sent, and a send after it is an `EventStreamClosed`; a failure or a state over `websockets.state` ends it and is logged; a stream past `eventStreams.buffer` is ended while the other gets the message; `stream.request` and `stream.id` are each stream's own; a response that isn't a stream opens none, all driven by `connectEventStream` with no server"
+---
+global g13 empty: string[] = index.empty
+global g14 member: EventStreamHandler<Context, {}> = index.member
+global g15 silent: EventStreamHandler<Context, {}> = index.silent
+global g16 pages: Routes<Context> = index.pages
+global g17 groups: ConnectionGroups = index.groups
+global g18 notes: Shared<string[]> = index.notes
+global g19 app: Application<Context> = index.app
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, UpgradeRequired => @skate.http.UpgradeRequired.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, UpgradeRequired => @skate.http.UpgradeRequired.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, WebSocketClosed => @skate.http.WebSocketClosed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, EventStreamClosed => @skate.http.EventStreamClosed.message, InvalidImage => @skate.image.InvalidImage.message, LockBusy => @skate.lock.LockBusy.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r3 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r4 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r5 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r6 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r7 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+fn index.note(context%0: Context, line%1: string): void {
+    let mutable lines%2: string[] = call @skate.process.Shared.get(context%0.notes#1)
+    call_mutating @skate.array.$Item[].push(lines%2, line%1) into lines%2
+    call @skate.process.Shared.set(context%0.notes#1, lines%2)
+}
+
+fn index.join(context%0: Context, stream%1: EventStream, state%2: {}): Result<{}, Error> {
+    let group%3: string | null = call @skate.http.Query.get(call @skate.http.EventStream.request(stream%1).url#3.query#5, "group")
+    if not_equal(group%3, null) {
+        call @skate.http.ConnectionGroups.add(context%0.groups#0, coerce(stream%1 to WebSocket | EventStream), downcast(group%3 to string))
+    }
+    return ok(state%2)
+}
+
+fn index.goodbye(context%0: Context, stream%1: EventStream, state%2: Count): Result<void, Error> {
+    call index.note(context%0, add(add(or_else(call @skate.http.Query.get(call @skate.http.EventStream.request(stream%1).url#3.query#5, "name"), ""), " closed after "), to_text(state%2.seen#0)))
+    return ok(null)
+}
+
+fn index.sendLines(context%0: Context, stream%1: EventStream, state%2: {}): Result<{}, Error> {
+    {
+        let result%3: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, "a\nb")
+        if is_failure(result%3) {
+            return propagate(result%3) @4067
+        }
+        unwrap_ok(result%3)
+    }
+    {
+        let result%4: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, "a\n")
+        if is_failure(result%4) {
+            return propagate(result%4) @4100
+        }
+        unwrap_ok(result%4)
+    }
+    {
+        let result%5: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, "")
+        if is_failure(result%5) {
+            return propagate(result%5) @4132
+        }
+        unwrap_ok(result%5)
+    }
+    return ok(state%2)
+}
+
+fn index.snapshot(context%0: Context, stream%1: EventStream, state%2: {}): Result<{}, Error> {
+    {
+        let result%3: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, "at 0")
+        if is_failure(result%3) {
+            return propagate(result%3) @4355
+        }
+        unwrap_ok(result%3)
+    }
+    call @skate.http.ConnectionGroups.add(context%0.groups#0, coerce(stream%1 to WebSocket | EventStream), "feed")
+    return ok(state%2)
+}
+
+fn index.countOpen(context%0: Context, stream%1: EventStream, state%2: Count): Result<Count, Error> {
+    return ok(Count { add(state%2.seen#0, 10: integer) })
+}
+
+fn index.joinCounting(context%0: Context, stream%1: EventStream, state%2: Count): Result<Count, Error> {
+    call @skate.http.ConnectionGroups.add(context%0.groups#0, coerce(stream%1 to WebSocket | EventStream), "mixed")
+    return ok(state%2)
+}
+
+fn index.leave(context%0: Context, stream%1: EventStream, state%2: Count): Result<Count, Error> {
+    {
+        let result%3: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, "bye")
+        if is_failure(result%3) {
+            return propagate(result%3) @5099
+        }
+        unwrap_ok(result%3)
+    }
+    call @skate.http.EventStream.close(stream%1)
+    let sent%4: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, "after")
+    let said%6: string = {
+        let matched%5: Result<void, EventStreamClosed> = sent%4
+        if(test(matched%5 is EventStreamClosed), add("refused: ", call @skate.http.EventStreamClosed.message(downcast(sent%4 to EventStreamClosed))), if(test(matched%5 is void), "sent", unreachable))
+    }
+    call index.note(context%0, said%6)
+    return ok(state%2)
+}
+
+fn index.failing(context%0: Context, stream%1: EventStream, state%2: Count): Result<Count, Error> {
+    return coerce({
+        return failure(coerce(SimpleError { "the disk is full" } to Error)) @5468
+        null
+    } to Result<Count, Error>)
+}
+
+fn index.keepTooMuch(context%0: Context, stream%1: EventStream, state%2: Kept): Result<Kept, Error> {
+    return ok(Kept { call @skate.string.string.padEnd("", 2000: integer, "x"), add(state%2.seen#1, 1: integer) })
+}
+
+fn index.keptClose(context%0: Context, stream%1: EventStream, state%2: Kept): Result<void, Error> {
+    call index.note(context%0, add(add(or_else(call @skate.http.Query.get(call @skate.http.EventStream.request(stream%1).url#3.query#5, "name"), ""), " closed after "), to_text(state%2.seen#1)))
+    return ok(null)
+}
+
+fn index.json(context%0: Context, stream%1: EventStream, state%2: {}): Result<{}, Error> {
+    {
+        let result%3: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendJson(stream%1, record { 3: integer }, type { done: integer })
+        if is_failure(result%3) {
+            return propagate(result%3) @6089
+        }
+        unwrap_ok(result%3)
+    }
+    return ok(state%2)
+}
+
+fn index.whoAsks(context%0: Context, stream%1: EventStream, state%2: {}): Result<{}, Error> {
+    let asked%3: Request = call @skate.http.EventStream.request(stream%1)
+    let name%4: string = or_else(call @skate.http.Query.get(asked%3.url#3.query#5, "name"), "")
+    {
+        let result%5: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, add(add(add(add(asked%3.url#3.path#3, " "), name%4), " "), or_else(call @skate.http.Headers.get(asked%3.headers#0, "x-name"), "")))
+        if is_failure(result%5) {
+            return propagate(result%5) @6398
+        }
+        unwrap_ok(result%5)
+    }
+    {
+        let result%6: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, call @skate.http.EventStream.id(stream%1))
+        if is_failure(result%6) {
+            return propagate(result%6) @6486
+        }
+        unwrap_ok(result%6)
+    }
+    return ok(state%2)
+}
+
+fn index.streamed(handler%0: EventStreamHandler<Context, $State>, state%1: $State): (context: Context, request: Request, response: Response) => Result<Response, Error> {
+    return closure index.streamed#1 [handler%0, state%1]
+}
+
+fn index.joinSocket(context%0: Context, socket%1: WebSocket, state%2: {}): Result<{}, Error> {
+    call @skate.http.ConnectionGroups.add(context%0.groups#0, coerce(socket%1 to WebSocket | EventStream), or_else(call @skate.http.Query.get(call @skate.http.WebSocket.request(socket%1).url#3.query#5, "group"), ""))
+    return ok(state%2)
+}
+
+fn index.announce(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
+    let group%3: string = or_else(call @skate.http.Query.get(request%1.url#3.query#5, "group"), "")
+    call @skate.http.ConnectionGroups.sendText(context%0.groups#0, group%3, or_else(call @skate.http.Query.get(request%1.url#3.query#5, "text"), ""))
+    return ok(call @skate.http.$M extends Message.setText(response%2, "sent"))
+}
+
+fn index.respond(context%0: Context, request%1: Request, response%2: Response): Response {
+    return {
+        let result%3: Result<Response, Error> = call @skate.http.Routes.dispatch(g16, context%0, request%1, response%2)
+        if(is_failure(result%3), call_value closure index.respond#1 [response%2](unwrap_failure(result%3)), unwrap_ok(result%3))
+    }
+}
+
+fn index.connect(path%0: string, headers%1: Headers): EventStreamClient {
+    return call @skate.test.connectEventStream(g19, {
+        let arg0%2: Method = coerce("GET" to Method)
+        let arg1%3: string = path%0
+        let arg3%4: Headers = headers%1
+        let arg2%5: Query = call @skate.http.Request.create#default.query(arg0%2, arg1%3)
+        let arg4%6: bytes = call @skate.http.Request.create#default.body(arg0%2, arg1%3, arg2%5, arg3%4)
+        let arg5%7: {} = call @skate.http.Request.create#default.params(arg0%2, arg1%3, arg2%5, arg3%4, arg4%6)
+        call @skate.http.Request.create(arg0%2, arg1%3, arg2%5, arg3%4, arg4%6, arg5%7, type {})
+    })
+}
+
+fn index.written(): string {
+    let lines%0: string = call @skate.array.string[].join(call @skate.process.Shared.get(g18), " | ")
+    call @skate.process.Shared.set(g18, g13)
+    return lines%0
+}
+
+fn index.seen(client%0: EventStreamClient): string {
+    return add(add("[", call @skate.array.string[].join(call @skate.test.EventStreamClient.received(client%0), " | ")), "]")
+}
+
+fn index.head(): string {
+    let client%2: EventStreamClient = {
+        let arg0%0: string = "/events"
+        let arg1%1: Headers = call index.connect#default.headers(arg0%0)
+        call index.connect(arg0%0, arg1%1)
+    }
+    let headers%3: Headers = call @skate.test.EventStreamClient.response(client%2).headers#0
+    return add(add(add(add(add(add(to_text(call @skate.test.EventStreamClient.response(client%2).status#2), " "), or_else(call @skate.http.Headers.get(headers%3, "content-type"), "")), " "), or_else(call @skate.http.Headers.get(headers%3, "cache-control"), "")), " "), or_else(call @skate.http.Headers.get(headers%3, "x-accel-buffering"), ""))
+}
+
+fn index.linesSent(): string {
+    let received%2: string[] = call @skate.test.EventStreamClient.received({
+        let arg0%0: string = "/lines"
+        let arg1%1: Headers = call index.connect#default.headers(arg0%0)
+        call index.connect(arg0%0, arg1%1)
+    })
+    let shown%3: string[] = call @skate.array.$Item[].map(received%2, coerce(closure index.linesSent#1 [] to (item: string) => string))
+    return add(add(to_text(call @skate.array.$Item[].length(received%2)), " "), call @skate.array.string[].join(shown%3, " "))
+}
+
+fn index.snapshotFirst(): string {
+    let client%2: EventStreamClient = {
+        let arg0%0: string = "/snapshot"
+        let arg1%1: Headers = call index.connect#default.headers(arg0%0)
+        call index.connect(arg0%0, arg1%1)
+    }
+    call_value g19.onRequest#1(g19.context#0, {
+        let arg0%3: Method = coerce("POST" to Method)
+        let arg1%4: string = "/announce?group=feed&text=at%201"
+        let arg2%5: Query = call @skate.http.Request.create#default.query(arg0%3, arg1%4)
+        let arg3%6: Headers = call @skate.http.Request.create#default.headers(arg0%3, arg1%4, arg2%5)
+        let arg4%7: bytes = call @skate.http.Request.create#default.body(arg0%3, arg1%4, arg2%5, arg3%6)
+        let arg5%8: {} = call @skate.http.Request.create#default.params(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7)
+        call @skate.http.Request.create(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, arg5%8, type {})
+    }, call @skate.test.createResponse())
+    return call index.seen(client%2)
+}
+
+fn index.once(): string {
+    let client%2: EventStreamClient = {
+        let arg0%0: string = "/once?name=once"
+        let arg1%1: Headers = call index.connect#default.headers(arg0%0)
+        call index.connect(arg0%0, arg1%1)
+    }
+    call @skate.test.EventStreamClient.close(client%2)
+    call @skate.test.EventStreamClient.close(client%2)
+    return call index.written()
+}
+
+fn index.grouped(): string {
+    let a%2: EventStreamClient = {
+        let arg0%0: string = "/events?group=a"
+        let arg1%1: Headers = call index.connect#default.headers(arg0%0)
+        call index.connect(arg0%0, arg1%1)
+    }
+    let b%5: EventStreamClient = {
+        let arg0%3: string = "/events?group=b"
+        let arg1%4: Headers = call index.connect#default.headers(arg0%3)
+        call index.connect(arg0%3, arg1%4)
+    }
+    call @skate.http.ConnectionGroups.sendText(g17, "a", "to a")
+    let apart%6: string = add(add(call index.seen(a%2), " "), call index.seen(b%5))
+    let socket%13: WebSocketClient = call @skate.test.connectWebSocket(g19, {
+        let arg0%7: Method = coerce("GET" to Method)
+        let arg1%8: string = "/socket?group=mixed"
+        let arg2%9: Query = call @skate.http.Request.create#default.query(arg0%7, arg1%8)
+        let arg3%10: Headers = call @skate.http.Request.create#default.headers(arg0%7, arg1%8, arg2%9)
+        let arg4%11: bytes = call @skate.http.Request.create#default.body(arg0%7, arg1%8, arg2%9, arg3%10)
+        let arg5%12: {} = call @skate.http.Request.create#default.params(arg0%7, arg1%8, arg2%9, arg3%10, arg4%11)
+        call @skate.http.Request.create(arg0%7, arg1%8, arg2%9, arg3%10, arg4%11, arg5%12, type {})
+    })
+    let stream%16: EventStreamClient = {
+        let arg0%14: string = "/mixed?name=mixed"
+        let arg1%15: Headers = call index.connect#default.headers(arg0%14)
+        call index.connect(arg0%14, arg1%15)
+    }
+    call @skate.http.ConnectionGroups.sendText(g17, "mixed", "both")
+    let both%17: string = add(add(add("[", call @skate.array.string[].join(call @skate.test.WebSocketClient.received(socket%13), " | ")), "] "), call index.seen(stream%16))
+    {
+        let arg0%18: ConnectionGroups = g17
+        let arg1%19: string = "mixed"
+        let arg2%20: integer = call @skate.http.close#default.code(arg0%18, arg1%19)
+        let arg3%21: string = call @skate.http.close#default.reason(arg0%18, arg1%19, arg2%20)
+        call @skate.http.ConnectionGroups.close(arg0%18, arg1%19, arg2%20, arg3%21)
+    }
+    return add(add(add(add(add(add(add(add(apart%6, " | "), both%17), " | "), to_text(call @skate.test.EventStreamClient.closed(stream%16))), " "), to_text(call @skate.test.EventStreamClient.closed(b%5))), " | "), call index.written())
+}
+
+fn index.closing(): string {
+    let client%2: EventStreamClient = {
+        let arg0%0: string = "/closing?name=closing"
+        let arg1%1: Headers = call index.connect#default.headers(arg0%0)
+        call index.connect(arg0%0, arg1%1)
+    }
+    return add(add(add(add(call index.seen(client%2), " "), to_text(call @skate.test.EventStreamClient.closed(client%2))), " | "), call index.written())
+}
+
+fn index.failed(): string {
+    let client%2: EventStreamClient = {
+        let arg0%0: string = "/fails?name=failing"
+        let arg1%1: Headers = call index.connect#default.headers(arg0%0)
+        call index.connect(arg0%0, arg1%1)
+    }
+    let entry%3: LogEntry = or_else(call @skate.array.$Item[].find(call @skate.test.logged(), coerce(closure index.failed#1 [] to (item: LogEntry) => boolean)), panic("logged"))
+    return add(add(add(add(add(add(add(add(to_text(call @skate.test.EventStreamClient.closed(client%2)), " "), call index.seen(client%2)), " | "), call index.written()), " | "), to_text(entry%3.level#0)), ": "), entry%3.message#1)
+}
+
+fn index.big(): string {
+    let client%2: EventStreamClient = {
+        let arg0%0: string = "/big?name=big"
+        let arg1%1: Headers = call index.connect#default.headers(arg0%0)
+        call index.connect(arg0%0, arg1%1)
+    }
+    let entry%3: LogEntry = or_else(call @skate.array.$Item[].find(call @skate.test.logged(), coerce(closure index.big#1 [] to (item: LogEntry) => boolean)), panic("logged"))
+    let named%4: string = if(call @skate.string.string.contains(entry%3.message#1, "`websockets.state` allows (1KB)"), "naming websockets.state", entry%3.message#1)
+    return add(add(add(add(to_text(call @skate.test.EventStreamClient.closed(client%2)), " | "), call index.written()), " | "), named%4)
+}
+
+fn index.jsonSent(): string {
+    return call index.seen({
+        let arg0%0: string = "/json"
+        let arg1%1: Headers = call index.connect#default.headers(arg0%0)
+        call index.connect(arg0%0, arg1%1)
+    })
+}
+
+fn index.who(): string {
+    let ann%0: EventStreamClient = call index.connect("/who?name=ann", call @skate.http.Headers.from(map_from_record(record { "Ann" })))
+    let bob%1: EventStreamClient = call index.connect("/who?name=bob", call @skate.http.Headers.from(map_from_record(record { "Bob" })))
+    let a%2: string[] = call @skate.test.EventStreamClient.received(ann%0)
+    let b%3: string[] = call @skate.test.EventStreamClient.received(bob%1)
+    let apart%6: string = if(equal({
+        let entry%4: Result<string, IndexOutOfRange> = get(a%2, 1: integer)
+        if(is_failure(entry%4), coerce(null to string | null), coerce(unwrap_ok(entry%4) to string | null))
+    }, {
+        let entry%5: Result<string, IndexOutOfRange> = get(b%3, 1: integer)
+        if(is_failure(entry%5), coerce(null to string | null), coerce(unwrap_ok(entry%5) to string | null))
+    }), "shared", "apart")
+    return add(add(add(add(or_else({
+        let entry%7: Result<string, IndexOutOfRange> = get(a%2, 0: integer)
+        if(is_failure(entry%7), coerce(null to string | null), coerce(unwrap_ok(entry%7) to string | null))
+    }, ""), " | "), or_else({
+        let entry%8: Result<string, IndexOutOfRange> = get(b%3, 0: integer)
+        if(is_failure(entry%8), coerce(null to string | null), coerce(unwrap_ok(entry%8) to string | null))
+    }, "")), " | "), apart%6)
+}
+
+fn index.quiet(): string {
+    let client%2: EventStreamClient = {
+        let arg0%0: string = "/silent"
+        let arg1%1: Headers = call index.connect#default.headers(arg0%0)
+        call index.connect(arg0%0, arg1%1)
+    }
+    return add(add(add(add(to_text(call @skate.test.EventStreamClient.response(client%2).status#2), " "), to_text(call @skate.test.EventStreamClient.closed(client%2))), " "), call index.seen(client%2))
+}
+
+fn index.slow(): string {
+    let slowly%2: EventStreamClient = {
+        let arg0%0: string = "/events?group=s&name=slow"
+        let arg1%1: Headers = call index.connect#default.headers(arg0%0)
+        call index.connect(arg0%0, arg1%1)
+    }
+    let quickly%5: EventStreamClient = {
+        let arg0%3: string = "/events?group=s"
+        let arg1%4: Headers = call index.connect#default.headers(arg0%3)
+        call index.connect(arg0%3, arg1%4)
+    }
+    call @skate.http.ConnectionGroups.sendText(g17, "s", call @skate.string.string.padEnd("", 30: integer, "a"))
+    call @skate.test.EventStreamClient.received(quickly%5)
+    call @skate.http.ConnectionGroups.sendText(g17, "s", call @skate.string.string.padEnd("", 30: integer, "b"))
+    let ended%6: boolean = call @skate.test.EventStreamClient.closed(slowly%2)
+    let warned%7: LogEntry = or_else(call @skate.array.$Item[].find(call @skate.test.logged(), coerce(closure index.slow#1 [] to (item: LogEntry) => boolean)), panic("logged"))
+    return add(add(add(add(add(add(add(add(to_text(ended%6), " "), call index.seen(slowly%2)), " "), call index.seen(quickly%5)), " | "), to_text(warned%7.level#0)), ": "), warned%7.message#1)
+}
+
+fn index.none(): string {
+    let client%2: EventStreamClient = {
+        let arg0%0: string = "/nowhere"
+        let arg1%1: Headers = call index.connect#default.headers(arg0%0)
+        call index.connect(arg0%0, arg1%1)
+    }
+    return add(add(to_text(call @skate.test.EventStreamClient.response(client%2).status#2), " "), to_text(call @skate.test.EventStreamClient.closed(client%2)))
+}
+
+fn index.main(): { big: string, closing: string, failed: string, grouped: string, head: string, json: string, lines: string, none: string, once: string, silent: string, slow: string, snapshot: string, who: string } {
+    let headSeen%0: string = call index.head()
+    let linesSeen%1: string = call index.linesSent()
+    let snapshotSeen%2: string = call index.snapshotFirst()
+    let onceSeen%3: string = call index.once()
+    let groupedSeen%4: string = call index.grouped()
+    let closingSeen%5: string = call index.closing()
+    let failedSeen%6: string = call index.failed()
+    let bigSeen%7: string = call index.big()
+    let jsonSeen%8: string = call index.jsonSent()
+    let whoSeen%9: string = call index.who()
+    let silentSeen%10: string = call index.quiet()
+    let slowSeen%11: string = call index.slow()
+    let noneSeen%12: string = call index.none()
+    return record { bigSeen%7, closingSeen%5, failedSeen%6, groupedSeen%4, headSeen%0, jsonSeen%8, linesSeen%1, noneSeen%12, onceSeen%3, silentSeen%10, slowSeen%11, snapshotSeen%2, whoSeen%9 }
+}
+
+fn index.empty(): string[] {
+    return []: string[]
+}
+
+fn index.member(): EventStreamHandler<Context, {}> {
+    return {
+        let arg0%0: ((context: Context, stream: EventStream, state: {}) => Result<{}, Error>) | null = coerce(index.join to ((context: Context, stream: EventStream, state: {}) => Result<{}, Error>) | null)
+        let arg1%1: ((context: Context, stream: EventStream, state: {}) => Result<void, Error>) | null = call @skate.http.EventStreamHandler.create#default.onClose(arg0%0)
+        call @skate.http.EventStreamHandler.create(arg0%0, arg1%1)
+    }
+}
+
+fn index.silent(): EventStreamHandler<Context, {}> {
+    return {
+        let arg0%0: ((context: Context, stream: EventStream, state: {}) => Result<{}, Error>) | null = call @skate.http.EventStreamHandler.create#default.onOpen()
+        let arg1%1: ((context: Context, stream: EventStream, state: {}) => Result<void, Error>) | null = call @skate.http.EventStreamHandler.create#default.onClose(arg0%0)
+        call @skate.http.EventStreamHandler.create(arg0%0, arg1%1)
+    }
+}
+
+fn index.streamed#1(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> captures [handler%3: EventStreamHandler<Context, $State>, state%4: $State] {
+    return ok(call @skate.http.Response.setEventStream(response%2, request%1, handler%3, context%0, state%4, type $State))
+}
+
+fn index.pages#1(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
+    return coerce({
+        let arg0%6: Response = response%2
+        let arg1%7: Request = request%1
+        let arg2%8: WebSocketHandler<Context, {}> = {
+            let arg0%3: ((context: Context, socket: WebSocket, state: {}) => Result<{}, Error>) | null = coerce(index.joinSocket to ((context: Context, socket: WebSocket, state: {}) => Result<{}, Error>) | null)
+            let arg1%4: ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null = call @skate.http.WebSocketHandler.create#default.onTextMessage(arg0%3)
+            let arg2%5: ((context: Context, socket: WebSocket, state: {}, closed: Closed) => Result<void, Error>) | null = call @skate.http.WebSocketHandler.create#default.onClose(arg0%3, arg1%4)
+            call @skate.http.WebSocketHandler.create(arg0%3, arg1%4, arg2%5)
+        }
+        let arg3%9: Context = context%0
+        let arg4%10: {} = call @skate.http.upgrade#default.state(arg0%6, arg1%7, arg2%8, arg3%9)
+        let arg5%11: string[] = call @skate.http.upgrade#default.protocols(arg0%6, arg1%7, arg2%8, arg3%9, arg4%10)
+        call @skate.http.Response.upgrade(arg0%6, arg1%7, arg2%8, arg3%9, arg4%10, arg5%11)
+    } to Result<Response, Error>)
+}
+
+fn index.pages(): Routes<Context> {
+    return call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add({
+        let arg0%0: Context = type Context
+        let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
+        call @skate.http.Routes.create(arg0%0, arg1%1)
+    }, coerce("GET" to Method), "/events", call index.streamed(g14, record {  }), type {}), coerce("GET" to Method), "/lines", call index.streamed({
+        let arg0%2: ((context: Context, stream: EventStream, state: {}) => Result<{}, Error>) | null = coerce(index.sendLines to ((context: Context, stream: EventStream, state: {}) => Result<{}, Error>) | null)
+        let arg1%3: ((context: Context, stream: EventStream, state: {}) => Result<void, Error>) | null = call @skate.http.EventStreamHandler.create#default.onClose(arg0%2)
+        call @skate.http.EventStreamHandler.create(arg0%2, arg1%3)
+    }, record {  }), type {}), coerce("GET" to Method), "/snapshot", call index.streamed({
+        let arg0%4: ((context: Context, stream: EventStream, state: {}) => Result<{}, Error>) | null = coerce(index.snapshot to ((context: Context, stream: EventStream, state: {}) => Result<{}, Error>) | null)
+        let arg1%5: ((context: Context, stream: EventStream, state: {}) => Result<void, Error>) | null = call @skate.http.EventStreamHandler.create#default.onClose(arg0%4)
+        call @skate.http.EventStreamHandler.create(arg0%4, arg1%5)
+    }, record {  }), type {}), coerce("GET" to Method), "/once", call index.streamed(call @skate.http.EventStreamHandler.create(coerce(index.countOpen to ((context: Context, stream: EventStream, state: Count) => Result<Count, Error>) | null), coerce(index.goodbye to ((context: Context, stream: EventStream, state: Count) => Result<void, Error>) | null)), Count { 1: integer }), type {}), coerce("GET" to Method), "/mixed", call index.streamed(call @skate.http.EventStreamHandler.create(coerce(index.joinCounting to ((context: Context, stream: EventStream, state: Count) => Result<Count, Error>) | null), coerce(index.goodbye to ((context: Context, stream: EventStream, state: Count) => Result<void, Error>) | null)), Count { 1: integer }), type {}), coerce("GET" to Method), "/closing", call index.streamed(call @skate.http.EventStreamHandler.create(coerce(index.leave to ((context: Context, stream: EventStream, state: Count) => Result<Count, Error>) | null), coerce(index.goodbye to ((context: Context, stream: EventStream, state: Count) => Result<void, Error>) | null)), Count { 1: integer }), type {}), coerce("GET" to Method), "/fails", call index.streamed(call @skate.http.EventStreamHandler.create(coerce(index.failing to ((context: Context, stream: EventStream, state: Count) => Result<Count, Error>) | null), coerce(index.goodbye to ((context: Context, stream: EventStream, state: Count) => Result<void, Error>) | null)), Count { 1: integer }), type {}), coerce("GET" to Method), "/big", call index.streamed(call @skate.http.EventStreamHandler.create(coerce(index.keepTooMuch to ((context: Context, stream: EventStream, state: Kept) => Result<Kept, Error>) | null), coerce(index.keptClose to ((context: Context, stream: EventStream, state: Kept) => Result<void, Error>) | null)), Kept { "", 1: integer }), type {}), coerce("GET" to Method), "/json", call index.streamed({
+        let arg0%6: ((context: Context, stream: EventStream, state: {}) => Result<{}, Error>) | null = coerce(index.json to ((context: Context, stream: EventStream, state: {}) => Result<{}, Error>) | null)
+        let arg1%7: ((context: Context, stream: EventStream, state: {}) => Result<void, Error>) | null = call @skate.http.EventStreamHandler.create#default.onClose(arg0%6)
+        call @skate.http.EventStreamHandler.create(arg0%6, arg1%7)
+    }, record {  }), type {}), coerce("GET" to Method), "/who", call index.streamed({
+        let arg0%8: ((context: Context, stream: EventStream, state: {}) => Result<{}, Error>) | null = coerce(index.whoAsks to ((context: Context, stream: EventStream, state: {}) => Result<{}, Error>) | null)
+        let arg1%9: ((context: Context, stream: EventStream, state: {}) => Result<void, Error>) | null = call @skate.http.EventStreamHandler.create#default.onClose(arg0%8)
+        call @skate.http.EventStreamHandler.create(arg0%8, arg1%9)
+    }, record {  }), type {}), coerce("GET" to Method), "/silent", call index.streamed(g15, record {  }), type {}), coerce("GET" to Method), "/socket", closure index.pages#1 [], type {}), coerce("POST" to Method), "/announce", index.announce, type {})
+}
+
+fn index.respond#1(error%0: Error): Response captures [response%1: Response] {
+    return {
+        let arg0%2: Response = response%1
+        let arg1%3: Error = error%0
+        let arg2%4: 'json' | 'text' = call @skate.http.answer#default.format(arg0%2, arg1%3)
+        call @skate.http.Response.answer(arg0%2, arg1%3, arg2%4)
+    }
+}
+
+fn index.groups(): ConnectionGroups {
+    return call @skate.http.ConnectionGroups.create()
+}
+
+fn index.notes(): Shared<string[]> {
+    return call @skate.process.Shared.create(g13, type string[])
+}
+
+fn index.app(): Application<Context> {
+    return {
+        let arg0%0: Context = Context { g17, g18 }
+        let arg1%1: (context: Context, request: Request, response: Response) => Response = index.respond
+        let arg2%2: (context: Context) => Result<void, Error> = call @skate.http.Application.create#default.onStart(arg0%0, arg1%1)
+        call @skate.http.Application.create(arg0%0, arg1%1, arg2%2)
+    }
+}
+
+fn index.connect#default.headers(path%0: string): Headers {
+    return call @skate.http.Headers.from(map_from_record(record {  }))
+}
+
+fn index.linesSent#1(text%0: string): string {
+    return add(add("[", call @skate.array.string[].join({
+        let arg0%1: string = text%0
+        let arg1%2: string = "\n"
+        let arg2%3: integer | null = call @skate.string.split#default.limit(arg0%1, arg1%2)
+        call @skate.string.string.split(arg0%1, arg1%2, arg2%3)
+    }, "/")), "]")
+}
+
+fn index.failed#1(entry%0: LogEntry): boolean {
+    return equal(entry%0.level#0, "error")
+}
+
+fn index.big#1(entry%0: LogEntry): boolean {
+    return call @skate.string.string.contains(entry%0.message#1, "state")
+}
+
+fn index.slow#1(entry%0: LogEntry): boolean {
+    return call @skate.string.string.contains(entry%0.message#1, "eventStreams.buffer")
+}

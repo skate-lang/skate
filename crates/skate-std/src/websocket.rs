@@ -145,7 +145,7 @@ pub fn state_size(value: &Value) -> Result<u64, Trap> {
 
 /// The state frozen to keep, unless it takes more than
 /// `websockets.state` allows: then what to say, naming the setting.
-fn keep_state(value: &Value, returned: &str) -> Result<Arc<FrozenValue>, Trap> {
+pub(crate) fn keep_state(value: &Value, returned: &str) -> Result<Arc<FrozenValue>, Trap> {
     let frozen = FrozenValue::freeze(value)?;
     let limit = settings().state;
     let took = size(&frozen);
@@ -292,8 +292,9 @@ struct Socket {
     request: Value,
 }
 
-/// The outbound queue of the connection `value` is: a `WebSocket`, or
-/// `None` for anything else. What a group holds of a member.
+/// The outbound queue of the connection `value` is: a `WebSocket` or an
+/// `EventStream`, or `None` for anything else. What a group holds of a
+/// member.
 pub(crate) fn outbound_of(value: &Value) -> Option<Arc<Outbound>> {
     let Value::Handle(handle) = value else {
         return None;
@@ -302,6 +303,7 @@ pub(crate) fn outbound_of(value: &Value) -> Option<Arc<Outbound>> {
     state
         .downcast_ref::<Socket>()
         .map(|socket| Arc::clone(&socket.outbound))
+        .or_else(|| crate::event_stream::outbound_of(value))
 }
 
 fn with_socket<T>(vm: &Vm<'_>, args: Args, f: impl FnOnce(&Socket) -> T) -> Result<T, Trap> {

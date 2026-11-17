@@ -1,0 +1,404 @@
+// feature: Event streams: a `GET` handler answers with `response.setEventStream`, a `text/event-stream` response with `cache-control: no-store` and `x-accel-buffering: no`; the handler's `onOpen` and `onClose` run as runs of their own, `onClose` once with the state `onOpen` returned; each message arrives as one event, its line breaks kept, an empty last line too; `sendJson` writes JSON; `onOpen`'s snapshot arrives before what a group sends after it; a stream joins `ConnectionGroups` beside WebSockets, and one send reaches both with no run per member; a group's `close` ends it; `stream.close` ends it after what was sent, and a send after it is an `EventStreamClosed`; a failure or a state over `websockets.state` ends it and is logged; a stream past `eventStreams.buffer` is ended while the other gets the message; `stream.request` and `stream.id` are each stream's own; a response that isn't a stream opens none, all driven by `connectEventStream` with no server
+// describes: "Event streams"
+// expect: { big: 'true | big closed after 1 | naming websockets.state', closing: '[bye] true | refused: the event stream is closed | closing closed after 1', failed: 'true [] | failing closed after 1 | error: the event stream\'s `onOpen` failed: the disk is full', grouped: '[to a] [] | [both] [both] | true false | mixed closed after 1', head: '200 text/event-stream no-store no', json: '[{"done":3}]', lines: '3 [a/b] [a/] []', none: '404 false', once: 'once closed after 11', silent: '200 false []', slow: 'true [] [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa | bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb] | warning: GET /events closed: the client fell more than eventStreams.buffer (40B) behind', snapshot: '[at 0 | at 1]', who: '/who ann Ann | /who bob Bob | apart' }
+
+// Decisions: *WebSockets and pub/sub*, 30 (with the `on*` names, 29's
+// groups and 35's `connectEventStream`); a stream's state is held to
+// `websockets.state` (1KB here). The exact edge of that state, and a
+// context holding a held `Lock`, are in
+// `crates/skate-program/tests/event_stream.rs`; a real server's (the
+// bytes on the wire, the keep-alive, `maximum`, a stalled reader, reload
+// and shutdown) in `crates/skate-runtime/tests/event_stream.rs` and
+// `crates/skate-serve/tests/event_stream.rs`.
+//
+// The test client reads what was sent to it when the test next uses it,
+// so a client the test leaves alone isn't reading: that's the slow
+// stream, with `eventStreams.buffer` at 40 bytes in `skate.toml`.
+
+import @skate.errors [SimpleError];
+import @skate.http [
+    Application,
+    ConnectionGroups,
+    EventStream,
+    EventStreamClosed,
+    EventStreamHandler,
+    Headers,
+    Request,
+    Response,
+    Routes,
+    WebSocket,
+    WebSocketHandler,
+];
+import @skate.process [Shared];
+import @skate.test [
+    connectEventStream,
+    connectWebSocket,
+    createResponse,
+    EventStreamClient,
+    logged,
+];
+
+constant empty: string[] = [];
+
+// The groups every run sends to, and where the streams write down what
+// happened, for `main` to read.
+type Context = { groups: ConnectionGroups, notes: Shared<string[]> };
+
+constant note = (context: Context, line: string): void => {
+    mutable lines = context.notes.get();
+    lines.push(line);
+    context.notes.set(lines);
+};
+
+type Count = { seen: integer };
+
+// Joins the group its request names, if it names one.
+constant join = (context: Context, stream: EventStream, state: {}): Result<{}, Error> => {
+    constant group = stream.request.url.query.get('group');
+    if (group != null) {
+        context.groups.add(stream, group);
+    }
+    return ok(state);
+};
+
+// Writes down who closed, and the count it closed with.
+constant goodbye = (context: Context, stream: EventStream, state: Count): Result<void, Error> => {
+    note(context, `{stream.request.url.query.get('name') ?? ''} closed after {state.seen}`);
+    return ok();
+};
+
+constant member = EventStreamHandler.create(onOpen = join);
+
+// Sends three messages, line breaks and all.
+constant sendLines = (context: Context, stream: EventStream, state: {}): Result<{}, Error> => {
+    try stream.sendText('a\nb');
+    try stream.sendText('a\n');
+    try stream.sendText('');
+    return ok(state);
+};
+
+// The state where the import has got to, then whatever the group sends.
+constant snapshot = (context: Context, stream: EventStream, state: {}): Result<{}, Error> => {
+    try stream.sendText('at 0');
+    context.groups.add(stream, 'feed');
+    return ok(state);
+};
+
+// Counts ten more than it was given, so the state `onClose` gets is the
+// one `onOpen` returned, not the first.
+constant countOpen = (context: Context, stream: EventStream, state: Count): Result<Count, Error> =>
+    ok(Count({ seen: state.seen + 10 }));
+
+// Joins `mixed` and keeps a count, for `onClose`.
+constant joinCounting = (
+    context: Context,
+    stream: EventStream,
+    state: Count,
+): Result<Count, Error> => {
+    context.groups.add(stream, 'mixed');
+    return ok(state);
+};
+
+// Says goodbye and ends, then tries to send again.
+constant leave = (context: Context, stream: EventStream, state: Count): Result<Count, Error> => {
+    try stream.sendText('bye');
+    stream.close();
+    constant sent = stream.sendText('after');
+    constant said = match (sent) {
+        EventStreamClosed => `refused: {sent.message}`,
+        void => 'sent',
+    };
+    note(context, said);
+    return ok(state);
+};
+
+constant failing = (context: Context, stream: EventStream, state: Count): Result<Count, Error> =>
+    fail SimpleError({ reason: 'the disk is full' });
+
+type Kept = { kept: string, seen: integer };
+
+// Keeps more than `websockets.state` allows.
+constant keepTooMuch = (context: Context, stream: EventStream, state: Kept): Result<Kept, Error> =>
+    ok(Kept({ kept: ''.padEnd(2000, 'x'), seen: state.seen + 1 }));
+
+constant keptClose = (context: Context, stream: EventStream, state: Kept): Result<void, Error> => {
+    note(context, `{stream.request.url.query.get('name') ?? ''} closed after {state.seen}`);
+    return ok();
+};
+
+constant json = (context: Context, stream: EventStream, state: {}): Result<{}, Error> => {
+    try stream.sendJson({ done: 3 });
+    return ok(state);
+};
+
+// Says what its request asked, then which stream this is.
+constant whoAsks = (context: Context, stream: EventStream, state: {}): Result<{}, Error> => {
+    constant asked = stream.request;
+    constant name = asked.url.query.get('name') ?? '';
+    try stream.sendText(`{asked.url.path} {name} {asked.headers.get('x-name') ?? ''}`);
+    try stream.sendText(stream.id);
+    return ok(state);
+};
+
+// A handler with nothing to do: a group feeds it.
+constant silent: EventStreamHandler<Context, {}> = EventStreamHandler.create();
+
+constant streamed = (
+    handler: EventStreamHandler<Context, $State extends Data>,
+    state: $State,
+): (
+    context: Context,
+    request: Request,
+    response: Response,
+) => Result<
+    Response,
+    Error,
+> => (context: Context, request: Request, response: Response): Result<Response, Error> =>
+    ok(response.setEventStream(request, handler, context, state));
+
+// A WebSocket that joins the group its request names.
+constant joinSocket = (context: Context, socket: WebSocket, state: {}): Result<{}, Error> => {
+    context.groups.add(socket, socket.request.url.query.get('group') ?? '');
+    return ok(state);
+};
+
+// An ordinary request, with no connection of its own, sending to a group.
+constant announce = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => {
+    constant group = request.url.query.get('group') ?? '';
+    context.groups.sendText(group, request.url.query.get('text') ?? '');
+    return ok(response.setText('sent'));
+};
+
+constant pages = Routes.create(Context)
+    .add('GET', '/events', streamed(member, {}))
+    .add('GET', '/lines', streamed(EventStreamHandler.create(onOpen = sendLines), {}))
+    .add('GET', '/snapshot', streamed(EventStreamHandler.create(onOpen = snapshot), {}))
+    .add(
+        'GET',
+        '/once',
+        streamed(
+            EventStreamHandler.create(onOpen = countOpen, onClose = goodbye),
+            Count({ seen: 1 }),
+        ),
+    )
+    .add(
+        'GET',
+        '/mixed',
+        streamed(
+            EventStreamHandler.create(onOpen = joinCounting, onClose = goodbye),
+            Count({ seen: 1 }),
+        ),
+    )
+    .add(
+        'GET',
+        '/closing',
+        streamed(EventStreamHandler.create(onOpen = leave, onClose = goodbye), Count({ seen: 1 })),
+    )
+    .add(
+        'GET',
+        '/fails',
+        streamed(
+            EventStreamHandler.create(onOpen = failing, onClose = goodbye),
+            Count({ seen: 1 }),
+        ),
+    )
+    .add(
+        'GET',
+        '/big',
+        streamed(
+            EventStreamHandler.create(onOpen = keepTooMuch, onClose = keptClose),
+            Kept({ kept: '', seen: 1 }),
+        ),
+    )
+    .add('GET', '/json', streamed(EventStreamHandler.create(onOpen = json), {}))
+    .add('GET', '/who', streamed(EventStreamHandler.create(onOpen = whoAsks), {}))
+    .add('GET', '/silent', streamed(silent, {}))
+    .add(
+        'GET',
+        '/socket',
+        (context: Context, request: Request, response: Response): Result<Response, Error> =>
+            response.upgrade(request, WebSocketHandler.create(onOpen = joinSocket), context),
+    )
+    .add('POST', '/announce', announce);
+
+constant respond = (context: Context, request: Request, response: Response): Response =>
+    pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+
+constant groups = ConnectionGroups.create();
+constant notes = Shared.create(empty);
+
+export constant app = Application.create(context = Context({ groups, notes }), onRequest = respond);
+
+constant connect = (path: string, headers: Headers = Headers({})): EventStreamClient =>
+    connectEventStream(app, Request.create('GET', path, headers = headers));
+
+// What the streams wrote down since the last call.
+constant written = (): string => {
+    constant lines = notes.get().join(' | ');
+    notes.set(empty);
+    return lines;
+};
+
+constant seen = (client: EventStreamClient): string => `[{client.received().join(' | ')}]`;
+
+// The response's head, as the server sends it.
+constant head = (): string => {
+    constant client = connect('/events');
+    constant headers = client.response.headers;
+    return `{client.response.status} {headers.get('content-type') ?? ''} {headers.get('cache-control') ?? ''} {headers.get('x-accel-buffering') ?? ''}`;
+};
+
+// Three events, each line break shown as `/`: two events for `a\nb`, or
+// `a` for `a\n`, would be wrong.
+constant linesSent = (): string => {
+    constant received = connect('/lines').received();
+    constant shown = received.map((text: string): string => `[{text.split('\n').join('/')}]`);
+    return `{received.length} {shown.join(' ')}`;
+};
+
+// `onOpen`'s snapshot, then what a request sent the group after it.
+constant snapshotFirst = (): string => {
+    constant client = connect('/snapshot');
+    app.onRequest(
+        app.context,
+        Request.create('POST', '/announce?group=feed&text=at%201'),
+        createResponse(),
+    );
+    return seen(client);
+};
+
+// `onClose` runs once, with the state `onOpen` returned (11), not the
+// one the stream was given (1).
+constant once = (): string => {
+    constant client = connect('/once?name=once');
+    client.close();
+    client.close();
+    return written();
+};
+
+// A send to `a` reaches its stream and not `b`'s; a WebSocket and a
+// stream in one group both get one send; the group's `close` ends the
+// stream, running its `onClose`, and leaves the other.
+constant grouped = (): string => {
+    constant a = connect('/events?group=a');
+    constant b = connect('/events?group=b');
+    groups.sendText('a', 'to a');
+    constant apart = `{seen(a)} {seen(b)}`;
+    constant socket = connectWebSocket(app, Request.create('GET', '/socket?group=mixed'));
+    constant stream = connect('/mixed?name=mixed');
+    groups.sendText('mixed', 'both');
+    constant both = `[{socket.received().join(' | ')}] {seen(stream)}`;
+    groups.close('mixed');
+    return `{apart} | {both} | {stream.closed} {b.closed} | {written()}`;
+};
+
+// `stream.close` ends the stream after what it sent, and a send after it
+// is refused.
+constant closing = (): string => {
+    constant client = connect('/closing?name=closing');
+    return `{seen(client)} {client.closed} | {written()}`;
+};
+
+constant failed = (): string => {
+    constant client = connect('/fails?name=failing');
+    constant entry = logged().find((entry) => entry.level == 'error') ?? panic('logged');
+    return `{client.closed} {seen(client)} | {written()} | {entry.level}: {entry.message}`;
+};
+
+constant big = (): string => {
+    constant client = connect('/big?name=big');
+    constant entry = logged().find((entry) => entry.message.contains('state')) ?? panic('logged');
+    constant named = (entry.message.contains('`websockets.state` allows (1KB)'))
+        ? 'naming websockets.state'
+        : entry.message;
+    return `{client.closed} | {written()} | {named}`;
+};
+
+constant jsonSent = (): string => seen(connect('/json'));
+
+// Each stream's request and id are its own.
+constant who = (): string => {
+    constant ann = connect('/who?name=ann', Headers({ 'x-name': 'Ann' }));
+    constant bob = connect('/who?name=bob', Headers({ 'x-name': 'Bob' }));
+    constant a = ann.received();
+    constant b = bob.received();
+    constant apart = (a[1] == b[1]) ? 'shared' : 'apart';
+    return `{a[0] ?? ''} | {b[0] ?? ''} | {apart}`;
+};
+
+// A handler with no functions at all still holds a stream open.
+constant quiet = (): string => {
+    constant client = connect('/silent');
+    return `{client.response.status} {client.closed} {seen(client)}`;
+};
+
+// The slow stream isn't read between two sends of 30 bytes: the second
+// takes it past 40 and ends it, and the other, read between them, gets
+// both.
+constant slow = (): string => {
+    constant slowly = connect('/events?group=s&name=slow');
+    constant quickly = connect('/events?group=s');
+    groups.sendText('s', ''.padEnd(30, 'a'));
+    quickly.received();
+    groups.sendText('s', ''.padEnd(30, 'b'));
+    constant ended = slowly.closed;
+    constant warned = logged().find((entry) => entry.message.contains('eventStreams.buffer')) ??
+        panic('logged');
+    return `{ended} {seen(slowly)} {seen(quickly)} | {warned.level}: {warned.message}`;
+};
+
+// A response that isn't a stream opens none.
+constant none = (): string => {
+    constant client = connect('/nowhere');
+    return `{client.response.status} {client.closed}`;
+};
+
+export constant main = (): {
+    big: string,
+    closing: string,
+    failed: string,
+    grouped: string,
+    head: string,
+    json: string,
+    lines: string,
+    none: string,
+    once: string,
+    silent: string,
+    slow: string,
+    snapshot: string,
+    who: string,
+} => {
+    // One after another, in this order: each reads what the last left.
+    constant headSeen = head();
+    constant linesSeen = linesSent();
+    constant snapshotSeen = snapshotFirst();
+    constant onceSeen = once();
+    constant groupedSeen = grouped();
+    constant closingSeen = closing();
+    constant failedSeen = failed();
+    constant bigSeen = big();
+    constant jsonSeen = jsonSent();
+    constant whoSeen = who();
+    constant silentSeen = quiet();
+    constant slowSeen = slow();
+    constant noneSeen = none();
+    return {
+        big: bigSeen,
+        closing: closingSeen,
+        failed: failedSeen,
+        grouped: groupedSeen,
+        head: headSeen,
+        json: jsonSeen,
+        lines: linesSeen,
+        none: noneSeen,
+        once: onceSeen,
+        silent: silentSeen,
+        slow: slowSeen,
+        snapshot: snapshotSeen,
+        who: whoSeen,
+    };
+};

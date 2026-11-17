@@ -1,0 +1,13 @@
+// feature: `setEventStream` takes an `EventStreamHandler`: a `WebSocketHandler` is another type, whose functions are given a `WebSocket`
+// describes: "Event streams"
+// expect: error E0304
+
+import @skate.http [Request, Response, WebSocket, WebSocketHandler];
+
+constant welcome = (context: {}, socket: WebSocket, state: {}): Result<{}, Error> => {
+    try socket.sendText('welcome');
+    return ok(state);
+};
+
+export constant respond = (context: {}, request: Request, response: Response): Response =>
+    response.setEventStream(request, WebSocketHandler.create(onOpen = welcome), context);

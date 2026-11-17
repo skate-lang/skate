@@ -509,7 +509,8 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
     // naming the fix, and found later, a connection failing inside
     // `accept` (decisions: *WebSockets and pub/sub*, 14). A server in
     // the background inherits the limit raised here.
-    let files = skate_runtime::open_files(&profile.server, &profile.websockets);
+    let files =
+        skate_runtime::open_files(&profile.server, &profile.websockets, &profile.event_streams);
     let (before, limit) = files.raise();
     if let Some(refusal) = files.refusal(limit, &profile.name) {
         return startup.refuse(
@@ -532,6 +533,7 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
     // Read as the server starts, as the workers are.
     skate_std::timers::set_maximum(profile.timers.maximum, false);
     skate_std::websocket::set_settings(profile.websockets, false);
+    skate_std::event_stream::set_settings(profile.event_streams, false);
     skate_std::channel::set_limits(
         skate_std::channel::Limits::of(&profile.subscriptions),
         false,
@@ -891,6 +893,10 @@ fn run(
                 Level::Info,
                 &skate_runtime::websocket::summary(&profile.websockets),
             );
+            log.line(
+                Level::Info,
+                &skate_runtime::event_stream::summary(&profile.event_streams, &profile.websockets),
+            );
         }
         Err(refusal) => {
             let mut refusal = *refusal;
@@ -972,6 +978,7 @@ fn run(
         time: profile.limits.time,
         body: profile.limits.body,
         websockets: profile.websockets,
+        event_streams: profile.event_streams,
         clock: skate_runtime::Clock::System,
         log: Arc::clone(&log),
     };
@@ -1305,14 +1312,23 @@ impl Handler for Program {
         let problem = match result {
             Err(trap) => Problem::Stopped(trap),
             Ok(value) => {
+                // An event stream is the response `setEventStream` made,
+                // its body still the stream's: taken before the body is.
+                let stream = skate_std::event_stream::take_stream(run.vm(), &value);
                 let answer = skate_std::http::sent(run.vm(), value);
                 let status = answer.status;
                 // A 101 is a WebSocket `upgrade` accepted, and the
                 // connection is held with what it kept.
-                let hold = if status == 101 {
+                let hold = if let Some(kept) = stream {
+                    Some(Hold {
+                        held: Arc::new(kept),
+                        kind: skate_runtime::Kind::EventStream,
+                    })
+                } else if status == 101 {
                     match skate_std::websocket::take_upgrade(&answer.headers) {
                         Some(kept) => Some(Hold {
                             held: Arc::new(kept),
+                            kind: skate_runtime::Kind::WebSocket,
                         }),
                         None => {
                             let message = format!(
@@ -1385,14 +1401,18 @@ impl Handler for Program {
     /// trace, and the runtime closes the connection with 1011; a message
     /// of a kind the handler has no function for closes it with 1003.
     fn event(&self, event: Event, mut reply: EventReply) {
-        let Some(kept) = event.held.downcast_ref::<skate_std::websocket::Kept>() else {
-            reply.send(Outcome::Failed);
-            return;
-        };
         if GRANTED.get() != self.version {
             self.grants.apply_here();
             GRANTED.set(self.version);
         }
+        if let Some(kept) = event.held.downcast_ref::<skate_std::event_stream::Kept>() {
+            self.stream_event(kept, &event, reply);
+            return;
+        }
+        let Some(kept) = event.held.downcast_ref::<skate_std::websocket::Kept>() else {
+            reply.send(Outcome::Failed);
+            return;
+        };
         let happened = match event.kind {
             EventKind::Opened => skate_std::websocket::Happened::Opened,
             EventKind::Text(text) => skate_std::websocket::Happened::Text(text),
@@ -1458,6 +1478,48 @@ impl Handler for Program {
 }
 
 impl Program {
+    /// An event of an event stream this version accepted: its handler's
+    /// `onOpen` or `onClose` runs as a run of its own under the request
+    /// limits, its log entries under the stream's request's reference
+    /// (decisions: *WebSockets and pub/sub*, 30). A failure is logged
+    /// with its trace, and the runtime ends the stream.
+    fn stream_event(
+        &self,
+        kept: &skate_std::event_stream::Kept,
+        event: &Event,
+        mut reply: EventReply,
+    ) {
+        let happened = match event.kind {
+            EventKind::Opened => skate_std::event_stream::Happened::Opened,
+            _ => skate_std::event_stream::Happened::Closed,
+        };
+        let ran = {
+            let mut run = self.loaded.run(self.limits);
+            run.vm_mut().set_logging(skate_vm::Logging::To {
+                log: Arc::clone(&self.log),
+                reference: Some(event.reference.clone()),
+            });
+            run.on_stream_event(
+                kept,
+                happened,
+                &event.outbound,
+                &event.connection.to_string(),
+            )
+        };
+        match ran {
+            Ok(kept) => reply.send(Outcome::Continue(Arc::new(kept))),
+            Err(trap) => {
+                let (first, detail) = problem::lines(&trap);
+                self.log.write(
+                    &Entry::new(Level::Error, &format!("{}: {first}", kept.line))
+                        .reference(&event.reference)
+                        .detail(&detail),
+                );
+                reply.send(Outcome::Failed);
+            }
+        }
+    }
+
     /// Runs a timer that fell due, as a run of its own under the request
     /// limits, on this version (decisions: *WebSockets and pub/sub*, 19
     /// and 27). A failure is logged with the timer's key, under the run's

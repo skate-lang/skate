@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 mod client;
 
-use client::Client;
+use client::{Client, Stream};
 
 /// Answers with the request's path.
 const INDEX: &str = "import @skate.http [Application, Request, Response];
@@ -482,7 +482,16 @@ fn status_says_whether_the_server_is_running() {
 
 /// Puts every WebSocket in the group `room` as it opens, and says
 /// `joined`; `onStart` sets a timer an hour away.
-const ROOM: &str = "import @skate.http [Application, ConnectionGroups, Request, Response, WebSocket, WebSocketHandler];
+const ROOM: &str = "import @skate.http [
+    Application,
+    ConnectionGroups,
+    EventStream,
+    EventStreamHandler,
+    Request,
+    Response,
+    WebSocket,
+    WebSocketHandler,
+];
 import @skate.process [Timers];
 import @skate.timestamp [Duration, Timestamp];
 
@@ -500,13 +509,23 @@ constant join = (context: Context, socket: WebSocket, state: {}): Result<{}, Err
 
 constant handler = WebSocketHandler.create(onOpen = join);
 
+constant watch = (context: Context, stream: EventStream, state: {}): Result<{}, Error> => {
+    context.groups.add(stream, 'room');
+    try stream.sendText('joined');
+    return ok(state);
+};
+
+constant watcher = EventStreamHandler.create(onOpen = watch);
+
 constant prepare = (context: Context): Result<void, Error> => {
     timers.set('reminder', Timestamp.now() + Duration.fromSeconds(3600), {}, remind);
     return ok();
 };
 
 constant respond = (context: Context, request: Request, response: Response): Response =>
-    response.upgrade(request, handler, context).catch((error) => ok(response.answer(error)));
+    (request.url.path == '/events')
+        ? response.setEventStream(request, watcher, context)
+        : response.upgrade(request, handler, context).catch((error) => ok(response.answer(error)));
 
 export constant app = Application.create(
     context = Context({ groups: ConnectionGroups.create() }),
@@ -546,7 +565,7 @@ fn status_shows_what_the_server_counts() {
     let (code, before) = status_of(&project, false);
     assert_eq!(code, Some(0), "{before}");
     assert!(
-        before.contains("\nconnections    0 open of 1024 (0 WebSocket)\n"),
+        before.contains("\nconnections    0 open of 2048 (0 WebSocket, 0 event streams)\n"),
         "{before}"
     );
 
@@ -557,6 +576,8 @@ fn status_shows_what_the_server_counts() {
     for client in &mut clients {
         assert_eq!(client.read(), "joined");
     }
+    let mut stream = Stream::open(project.port, "/events");
+    assert_eq!(stream.event(), "data: joined\n\n");
     // Read over and over until a rewrite shows them, each read whole.
     let started = Instant::now();
     let mut reads = 0;
@@ -565,7 +586,7 @@ fn status_shows_what_the_server_counts() {
         let file: serde_json::Value = serde_json::from_str(&text)
             .unwrap_or_else(|error| panic!("read part of a file ({error}):\n{text}"));
         reads += 1;
-        if file["counts"]["connections"]["open"] == 2 {
+        if file["counts"]["connections"]["open"] == 3 {
             break file;
         }
         assert!(
@@ -583,8 +604,8 @@ fn status_shows_what_the_server_counts() {
         counts[..5],
         [
             "workers        2 (0 busy), 0 requests waiting",
-            "connections    2 open of 1024 (2 WebSocket)",
-            "groups         1 (2 members), 0 connections closed for falling behind since start",
+            "connections    3 open of 2048 (2 WebSocket, 1 event stream)",
+            "groups         1 (3 members), 0 connections closed for falling behind since start",
             "timers         1 waiting",
             "subscriptions  0",
         ]
@@ -607,12 +628,12 @@ fn status_shows_what_the_server_counts() {
             "at": at,
             "workers": { "running": 2, "busy": 0 },
             "requestsWaiting": 0,
-            "connections": { "open": 2, "maximum": 1024, "webSockets": 2 },
-            "groups": { "count": 1, "members": 2, "fellBehind": 0 },
+            "connections": { "open": 3, "maximum": 2048, "webSockets": 2, "eventStreams": 1 },
+            "groups": { "count": 1, "members": 3, "fellBehind": 0 },
             "timers": 1,
             "subscriptions": 0,
             "versions": [
-                { "version": 1, "serving": true, "webSockets": 2, "timers": 1, "subscriptions": 0 }
+                { "version": 1, "serving": true, "webSockets": 2, "eventStreams": 1, "timers": 1, "subscriptions": 0 }
             ],
         })
     );

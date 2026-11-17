@@ -97,6 +97,39 @@ export constant close = (
 
 // How the connection closed, by either side, or `null` while it's open.
 export property closed = (self: WebSocketClient): Closed | null => native;
+
+// An event stream from `application`, read as a browser's `EventSource`
+// reads one, with no network and no server: `request` is sent to its
+// `onRequest`, and if it answers with `setEventStream`, the stream opens
+// and its handler's `onOpen` has run when this returns. What was sent to
+// the stream (by `onOpen`, a group, another connection's run) is read
+// when the test next uses the client, written in the stream's format
+// and read back as the browser reads it, and an end sent that way ends
+// it then, running `onClose`: a client the test leaves alone isn't
+// reading, and falls behind as a slow one would. The profile's
+// `[eventStreams]` limits apply. A failure in a function is logged, as
+// the server logs it.
+export constant connectEventStream = (
+    application: Application<$Context>,
+    request: Request,
+): EventStreamClient => native;
+
+export type EventStreamClient = native;
+
+// What the app answered with: the stream's 200, or what it answered
+// instead.
+export property response = (self: EventStreamClient): Response => native;
+
+// The data of every message the server sent so far, oldest first, as
+// the browser's `onmessage` would be given it.
+export constant received = (self: EventStreamClient): string[] => native;
+
+// Closes the stream from the client's side, as a closed tab does, and
+// the handler's `onClose` runs. Closing again does nothing.
+export constant close = (self: EventStreamClient): void => native;
+
+// Whether the stream has ended, from either side.
+export property closed = (self: EventStreamClient): boolean => native;
 // For the rest of this test, a publish to any channel runs this test's
 // subscriber to it here, at once, as a run of its own, before `publish`
 // returns, and nothing goes to a server. Without it, `subscribe` and

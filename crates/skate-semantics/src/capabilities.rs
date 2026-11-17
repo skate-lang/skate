@@ -182,6 +182,13 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.http.WebSocket.sendBytes",
     "@skate.http.WebSocket.sendJson",
     "@skate.http.WebSocket.sendText",
+    // An event stream the server holds: the same, with nothing coming in.
+    "@skate.http.EventStream.close",
+    "@skate.http.EventStream.id",
+    "@skate.http.EventStream.request",
+    "@skate.http.EventStream.sendJson",
+    "@skate.http.EventStream.sendText",
+    "@skate.http.Response.setEventStream",
     // Groups of those connections: memory of this one process, holding
     // only connections the server accepted. Sending to a group reaches
     // the clients the program put in it, as sending to each would.
@@ -327,6 +334,11 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.test.WebSocketClient.response",
     "@skate.test.WebSocketClient.sendBytes",
     "@skate.test.WebSocketClient.sendText",
+    "@skate.test.connectEventStream",
+    "@skate.test.EventStreamClient.close",
+    "@skate.test.EventStreamClient.closed",
+    "@skate.test.EventStreamClient.received",
+    "@skate.test.EventStreamClient.response",
     // @skate.timestamp
     "@skate.timestamp.@compare",
     "@skate.timestamp.@toString",

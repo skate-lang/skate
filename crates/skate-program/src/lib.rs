@@ -132,6 +132,7 @@ pub fn load(project: &Project) -> Result<Loaded, LoadError> {
     let profile = development_profile(project).map_err(LoadError::Io)?;
     skate_std::timers::set_maximum(profile.timers.maximum, true);
     skate_std::websocket::set_settings(profile.websockets, true);
+    skate_std::event_stream::set_settings(profile.event_streams, true);
     skate_std::channel::set_limits(skate_std::channel::Limits::of(&profile.subscriptions), true);
     skate_std::timers::own_version_here();
     let loaded = load_with(
@@ -637,6 +638,20 @@ impl<'l> Run<'l> {
         id: &str,
     ) -> Result<skate_std::websocket::Ran, Trap> {
         self.guarded(|vm| skate_std::websocket::event(vm, kept, happened, outbound, id, false))
+    }
+
+    /// An event of an event stream, run as the server runs it: the
+    /// handler's `onOpen` or `onClose`, with what the stream kept, as the
+    /// whole of this run. A failure, or a state over `websockets.state`,
+    /// comes back as a trap saying which function.
+    pub fn on_stream_event(
+        &mut self,
+        kept: &skate_std::event_stream::Kept,
+        happened: skate_std::event_stream::Happened,
+        outbound: &std::sync::Arc<skate_std::websocket::Outbound>,
+        id: &str,
+    ) -> Result<skate_std::event_stream::Kept, Trap> {
+        self.guarded(|vm| skate_std::event_stream::event(vm, kept, happened, outbound, id, false))
     }
 
     /// One turn of a channel's lane, as the server runs it: `onMessage`

@@ -6,8 +6,9 @@
 //! [`skate_hub::Groups`], which this file keeps by id. Sending appends
 //! the text to each member's outbound queue on the caller's thread, and
 //! the server's I/O threads write it; the test client reads its queue
-//! when the test next uses it. A member that falls past
-//! `websockets.buffer` is closed 1013 and the send still returns.
+//! when the test next uses it. A member is a WebSocket or an event
+//! stream; one that falls past its buffer (`websockets.buffer`,
+//! `eventStreams.buffer`) is closed and the send still returns.
 //!
 //! One belongs to the version of the program that made it: a top-level
 //! one is kept until that version is released ([`retire`]), and one a

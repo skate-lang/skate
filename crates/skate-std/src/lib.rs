@@ -12,6 +12,7 @@ mod collections;
 mod compression;
 mod crypto;
 mod embed;
+pub mod event_stream;
 pub use crypto::{new_encryption_key, new_signing_key};
 mod client;
 pub use client::set_destinations;
@@ -85,6 +86,7 @@ pub fn natives() -> NativeTable {
         .chain(shared::NATIVES)
         .chain(timers::NATIVES)
         .chain(websocket::NATIVES)
+        .chain(event_stream::NATIVES)
     {
         table.register(name, *native);
     }
@@ -132,6 +134,7 @@ pub fn end_run(vm: &mut Vm<'_>) {
     shared::forget(&of("Shared"));
     groups::forget(&of("ConnectionGroups"));
     websocket::forget_upgrades();
+    event_stream::forget_streams();
     channel::forget(&of("Channel"));
 }
 

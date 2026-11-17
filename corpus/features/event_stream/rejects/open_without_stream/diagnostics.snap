@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an event stream's `onOpen` is given the context, the stream and the state, in that order: one that leaves out the stream doesn't fit"
+---
+error[E0304]: expected `((context: $Context, stream: EventStream, state: $State) => Result<$State, Error>) | null`, found `(context: {}, state: Count) => Result<Count, Error>`
+   ╭▸ src/index.sk8:12:62
+   │
+12 │ export constant handler = EventStreamHandler.create(onOpen = start);
+   │                                                              ━━━━━ this is `(context: {}, state: Count) => Result<Count, Error>`
+   │
+   ├ note: It takes 2 parameters where 3 are expected.
+   ╰ help: pass a value of `((context: $Context, stream: EventStream, state: $State) => Result<$State, Error>) | null` here

@@ -2,12 +2,14 @@
 //! to a real server: `websocket.rs`, and the counts in `daemon.rs`. It
 //! sends what a browser would, masked, and reads what the server sends
 //! as it arrives, so a case can tell which frame came first and when.
+//! Beside it, [`Stream`] reads an event stream's body as it arrives, for
+//! `event_stream.rs`.
 
 #![allow(dead_code)]
 
 use std::io::{ErrorKind, Read, Write};
 use std::net::TcpStream;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// RFC 6455 §1.3's sample key, and the accept key it gives.
 pub const KEY: &str = "dGhlIHNhbXBsZSBub25jZQ==";
@@ -177,5 +179,134 @@ impl Client {
         let (stream, head) = ask(port, &handshake(path, extra));
         assert!(head.starts_with("HTTP/1.1 101"), "{head}");
         Client { stream, head }
+    }
+}
+
+/// An event stream's request, as a browser's `EventSource` sends it.
+pub fn opening(path: &str) -> String {
+    format!("GET {path} HTTP/1.1\r\nHost: app.example.com\r\nAccept: text/event-stream\r\n\r\n")
+}
+
+/// An event stream read as it arrives: its chunked body, decoded, and
+/// taken a block at a time, each block exactly as it was written.
+pub struct Stream {
+    pub stream: TcpStream,
+    /// The 200's head.
+    pub head: String,
+    /// Read from the socket, not yet a whole chunk.
+    raw: Vec<u8>,
+    /// The body so far, not yet taken.
+    body: String,
+    /// The body's last chunk has come, or the socket closed.
+    pub ended: bool,
+}
+
+impl Stream {
+    /// Opens an event stream on `path` on `port`, expecting a 200.
+    pub fn open(port: u16, path: &str) -> Stream {
+        let (stream, head) = ask(port, &opening(path));
+        assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+        Stream {
+            stream,
+            head,
+            raw: Vec::new(),
+            body: String::new(),
+            ended: false,
+        }
+    }
+
+    /// Reads what arrives within `wait`, and decodes whole chunks.
+    /// Returns whether anything arrived.
+    pub fn fill(&mut self, wait: Duration) -> bool {
+        if self.ended {
+            return false;
+        }
+        self.stream.set_read_timeout(Some(wait)).unwrap();
+        let mut buffer = [0u8; 8192];
+        let read = match self.stream.read(&mut buffer) {
+            Ok(0) => {
+                self.ended = true;
+                return false;
+            }
+            Ok(n) => n,
+            Err(error) if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {
+                return false;
+            }
+            Err(_) => {
+                self.ended = true;
+                return false;
+            }
+        };
+        self.raw.extend_from_slice(&buffer[..read]);
+        while let Some(at) = self.raw.windows(2).position(|w| w == b"\r\n") {
+            let size = usize::from_str_radix(std::str::from_utf8(&self.raw[..at]).unwrap(), 16)
+                .expect("a chunk size");
+            if size == 0 {
+                self.ended = true;
+                self.raw.clear();
+                break;
+            }
+            if self.raw.len() < at + 2 + size + 2 {
+                break;
+            }
+            let chunk = self.raw[at + 2..at + 2 + size].to_vec();
+            self.raw.drain(..at + 2 + size + 2);
+            self.body.push_str(&String::from_utf8(chunk).unwrap());
+        }
+        true
+    }
+
+    /// The next block, up to and with the blank line that ends it:
+    /// `data: a\n\n`, waiting up to ten seconds.
+    pub fn block(&mut self) -> String {
+        let started = Instant::now();
+        loop {
+            if let Some(at) = self.body.find("\n\n") {
+                return self.body.drain(..at + 2).collect();
+            }
+            assert!(
+                started.elapsed() < Duration::from_secs(10),
+                "no whole block within ten seconds: {:?}",
+                self.body
+            );
+            self.fill(Duration::from_millis(100));
+        }
+    }
+
+    /// The next block that's an event, past the `retry:` and any comment
+    /// line: `data: a\n\n`.
+    pub fn event(&mut self) -> String {
+        loop {
+            let block = self.block();
+            if block.starts_with("data:") {
+                return block;
+            }
+        }
+    }
+
+    /// Whether nothing arrives for `wait`.
+    pub fn quiet_for(&mut self, wait: Duration) -> bool {
+        let started = Instant::now();
+        while started.elapsed() < wait {
+            if self.fill(Duration::from_millis(20)) {
+                return false;
+            }
+        }
+        self.body.is_empty()
+    }
+
+    /// Reads until the body ends, within twenty seconds, and gives what
+    /// came before the end, and when it ended.
+    pub fn end(&mut self) -> (String, Instant) {
+        let started = Instant::now();
+        while !self.ended {
+            assert!(
+                started.elapsed() < Duration::from_secs(20),
+                "the stream didn't end: {:?}",
+                self.body
+            );
+            self.fill(Duration::from_millis(50));
+        }
+        (std::mem::take(&mut self.body), Instant::now())
     }
 }

@@ -1150,6 +1150,110 @@ constant accept = (
     protocols: string[],
 ): Result<Response, UpgradeRequired> => native;
 
+// Event streams (server-sent events, what a browser's `EventSource`
+// reads): a `text/event-stream` response a `GET` handler answers with
+// `response.setEventStream(…)`, which the server then keeps open on its
+// own threads, with no worker waiting on it, sending what the program
+// sends to it. It's a WebSocket with nothing coming in: its handler
+// hears that it opened and that it closed, each a short run of its
+// own, and a group sends to it as it sends to a WebSocket. For pushing
+// to a page, such as a progress bar or a feed, with no client code but
+// `new EventSource(url)`.
+
+// An open stream, as a handler's function is given it.
+export type EventStream = native;
+
+// Queues `text` as one message and returns at once: it never waits for
+// the client. The browser's `onmessage` gets it whole, line breaks and
+// all (each written as `\n`). Fails only when the stream is closed or
+// closing. A client that falls more than `eventStreams.buffer` behind
+// has its stream ended rather than sent less: its `EventSource`
+// reconnects by itself.
+export constant sendText = (
+    self: EventStream,
+    text: string,
+): Result<void, EventStreamClosed> => native;
+
+// `value` written as JSON, as `setJson` writes a body, and sent as text.
+export constant sendJson = (
+    self: EventStream,
+    value: $Value extends Data,
+): Result<void, EventStreamClosed> => native;
+
+// Ends the stream once the messages already sent have gone, and its
+// handler's `onClose` runs then. A second call does nothing. A browser
+// reconnects to a stream that ended, after a wait of one to five
+// seconds the server chose; a page that's done closes its `EventSource`.
+export constant close = (self: EventStream): void => native;
+
+// The request that opened the stream, as the `GET` handler saw it: its
+// method, URL, headers and cookies. A browser reconnecting sends
+// `last-event-id` only once the server sends ids, which it doesn't yet,
+// so an app that sends a catch-up does so in `onOpen`.
+export property request = (self: EventStream): Request => native;
+
+// Text unique among this process's open connections, WebSockets
+// included, the same in every run of one: what a timer is keyed by. It
+// means nothing to a client.
+export property id = (self: EventStream): string => native;
+
+// Sending on a stream that is closed or closing.
+export type EventStreamClosed extends Error = {
+    getter message: string = (self) => 'the event stream is closed',
+};
+
+// What a stream does when it opens and when it ends: a plain record of
+// functions, so a library can wrap one in its own. `onOpen` is given the
+// context, the stream and the state, and returns the state to keep;
+// `onClose` returns nothing, since nothing follows it. One left `null`
+// does nothing.
+export type EventStreamHandler<$Context, $State> = {
+    onOpen: ((context: $Context, stream: EventStream, state: $State) => Result<$State, Error>)
+        | null,
+    onClose: ((context: $Context, stream: EventStream, state: $State) => Result<void, Error>)
+        | null,
+};
+
+// A handler from the functions it has; both are optional.
+//
+// `onOpen` runs once the client has the response's head: what it sends
+// arrives before anything a group sends after it, so it's where a page
+// gets the current state before the live messages. `onClose` runs once
+// for every stream whose `onOpen` ran, however it ended, with the last
+// state `onOpen` returned; it doesn't run if the process is killed.
+//
+// A function that fails (an error, a panic, the time or memory limit),
+// or returns a state over `websockets.state`, is logged, and the stream
+// is ended; `onClose` still runs.
+export constant EventStreamHandler.create = (
+    onOpen: ((context: $Context, stream: EventStream, state: $State) => Result<$State, Error>)
+        | null = null,
+    onClose: ((context: $Context, stream: EventStream, state: $State) => Result<void, Error>)
+        | null = null,
+): EventStreamHandler<$Context, $State> => EventStreamHandler({ onOpen, onClose });
+
+// Answers with an event stream: a 200 `text/event-stream` response
+// (`cache-control: no-store`, and `x-accel-buffering: no` so nginx
+// doesn't hold it back) that the server keeps open, handing the stream
+// to `handler` once the head is sent, with `context` and the first
+// `state` (the empty record when there's nothing to keep). It's
+// returned from a `GET` handler like any response, which then returns:
+// no worker is held while the stream is open. A response whose body is
+// set again afterwards is an ordinary response.
+//
+// `context`, `state` and `request` are kept with the stream, frozen, for
+// every run of it, and the state is held to `websockets.state`. A
+// context holding something only this run can use (a `Lock` it holds)
+// panics, naming where it is. One stream more than `eventStreams.maximum`
+// is answered 503.
+export constant setEventStream = (
+    self: Response,
+    request: Request<$Params>,
+    handler: EventStreamHandler<$Context, $State extends Data>,
+    context: $Context,
+    state: $State = {},
+): Response => native;
+
 // Named groups of this process's open connections, for sending one
 // message to many: a group per user (`user:{id}`), per page, per
 // import. They're memory, with no I/O, so nothing here can fail, and
@@ -1167,24 +1271,30 @@ export type ConnectionGroups = native;
 
 export constant ConnectionGroups.create = (): ConnectionGroups => native;
 
-// Puts `connection` in the group `name` until it closes or is removed.
-// Adding it again does nothing: it gets each message once.
-export constant add = (self: ConnectionGroups, connection: WebSocket, name: string): void => native;
+// Puts `connection`, a WebSocket or an event stream, in the group `name`
+// until it closes or is removed. Adding it again does nothing: it gets
+// each message once. One group may hold both kinds.
+export constant add = (
+    self: ConnectionGroups,
+    connection: WebSocket | EventStream,
+    name: string,
+): void => native;
 
 // Takes `connection` out of the group `name`, if it's in it.
 export constant remove = (
     self: ConnectionGroups,
-    connection: WebSocket,
+    connection: WebSocket | EventStream,
     name: string,
 ): void => native;
 
 // Queues `text` as one message for every connection in the group `name`
 // and returns at once, running no code for any of them: each gets it
-// as if `socket.sendText(text)` had been called on it, in one order for
-// every member. A sender in the group gets its own message. A member
-// more than `websockets.buffer` behind is closed with 1013 (try again
-// later) and the others still get the message. Sending to a group with
-// no one in it does nothing.
+// as if `sendText(text)` had been called on it, in one order for every
+// member. A sender in the group gets its own message. A member more
+// than its buffer behind (`websockets.buffer`, `eventStreams.buffer`)
+// is closed, a WebSocket with 1013 (try again later), and the others
+// still get the message. Sending to a group with no one in it does
+// nothing.
 export constant sendText = (self: ConnectionGroups, name: string, text: string): void => native;
 
 // `value` written once as JSON, as `setJson` writes a body, and sent to
@@ -1196,9 +1306,10 @@ export constant sendJson = (
 ): void => native;
 
 // Closes every connection in the group `name` with `code` and `reason`,
-// after what was already sent to it, as `socket.close` does; each
-// connection's `onClose` runs then. A code that can't be sent or a
-// reason over 123 bytes is a mistake, as it is for `socket.close`.
+// after what was already sent to it, as `socket.close` does (an event
+// stream, which has no code, is ended); each connection's `onClose`
+// runs then. A code that can't be sent or a reason over 123 bytes is a
+// mistake, as it is for `socket.close`.
 export constant close = (
     self: ConnectionGroups,
     name: string,

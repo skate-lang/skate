@@ -2,11 +2,11 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a group holds connections, and a `Request` isn't one: the connection is the `WebSocket` its handler's functions are given"
 ---
-error[E0304]: expected `WebSocket`, found `Request`
+error[E0304]: expected `WebSocket | EventStream`, found `Request`
    ╭▸ src/index.sk8:10:16
    │
 10 │     groups.add(request, 'lobby');
    │                ━━━━━━━ this is `Request`
    │
-   ├ note: `Request` and `WebSocket` are separate types, even if their fields match: a named type says what a value is, not only what it holds.
-   ╰ help: pass a `WebSocket` here
+   ├ note: Skate never converts values implicitly: a value is used where its type fits.
+   ╰ help: pass a value of `WebSocket | EventStream` here
