@@ -97,6 +97,16 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.bytes.bytes.toBase32",
     "@skate.bytes.bytes.toBase64",
     "@skate.bytes.bytes.toHex",
+    // @skate.channel: a channel is on a `Redis` the app configured, which
+    // is where the network was granted; subscribing and publishing use
+    // it as a command does, and what a subscription keeps between runs
+    // is memory of this process, as a timer is.
+    "@skate.channel.Channel.configure",
+    "@skate.channel.Channel.publish",
+    "@skate.channel.Channel.subscribe",
+    "@skate.channel.Channel.subscribed",
+    "@skate.channel.Channel.unsubscribe",
+    "@skate.channel.PublishError.message",
     // @skate.compression
     "@skate.compression.compress",
     "@skate.compression.decompress",
@@ -292,8 +302,10 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.test.createResponse",
     "@skate.test.describe",
     "@skate.test.intercept",
+    "@skate.test.interceptChannels",
     "@skate.test.it",
     "@skate.test.logged",
+    "@skate.test.loseMessages",
     "@skate.test.requested",
     "@skate.test.connectWebSocket",
     "@skate.test.WebSocketClient.close",

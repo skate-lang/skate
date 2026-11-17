@@ -132,6 +132,7 @@ pub fn load(project: &Project) -> Result<Loaded, LoadError> {
     let profile = development_profile(project).map_err(LoadError::Io)?;
     skate_std::timers::set_maximum(profile.timers.maximum, true);
     skate_std::websocket::set_settings(profile.websockets, true);
+    skate_std::channel::set_limits(skate_std::channel::Limits::of(&profile.subscriptions), true);
     skate_std::timers::own_version_here();
     let loaded = load_with(
         project,
@@ -636,6 +637,43 @@ impl<'l> Run<'l> {
         id: &str,
     ) -> Result<skate_std::websocket::Ran, Trap> {
         self.guarded(|vm| skate_std::websocket::event(vm, kept, happened, outbound, id, false))
+    }
+
+    /// One turn of a channel's lane, as the server runs it: `onMessage`
+    /// with the context and a `ChannelMessage`, or `onMissed` with the
+    /// context and the channel's name. A failure it returns comes back as
+    /// a trap, as a panic in it does, each naming the function and the
+    /// channel.
+    pub fn on_channel(&mut self, item: &skate_std::channel::serve::Item) -> Result<(), Trap> {
+        let which = item.which();
+        let ran = self.guarded(|vm| {
+            let function = item.function.thaw();
+            let context = item.context.thaw();
+            let argument = match &item.event {
+                skate_std::channel::serve::Event::Message { channel, text } => {
+                    skate_std::channel::message_value(vm, channel, text)
+                }
+                skate_std::channel::serve::Event::Missed => Value::str(item.name.clone()),
+            };
+            let value = vm.call_closure(&function, vec![context, argument])?;
+            Ok(vm.failure(&value))
+        });
+        match ran {
+            Ok(None) => Ok(()),
+            Ok(Some(failure)) => {
+                let said = failure.message.clone().unwrap_or(failure.rendered.clone());
+                let mut trap = Trap::new(
+                    TrapKind::HandlerFailure,
+                    skate_std::channel::failed(which, &item.name, &said),
+                );
+                trap.failure = Some(Box::new(failure));
+                Err(trap)
+            }
+            Err(mut trap) => {
+                trap.message = skate_std::channel::failed(which, &item.name, &trap.message);
+                Err(trap)
+            }
+        }
     }
 
     /// Runs `f` on the VM, unless a bug has already stopped this run; a

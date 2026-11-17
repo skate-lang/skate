@@ -1,5 +1,6 @@
 // Writing tests in `*.test.sk8` files.
 
+import @skate.channel [Channel];
 import @skate.http [Application, Closed, CloseCode, HttpClient, Request, Response];
 import @skate.log [Level];
 import @skate.timestamp [Duration];
@@ -84,3 +85,15 @@ export constant close = (
 
 // How the connection closed, by either side, or `null` while it's open.
 export property closed = (self: WebSocketClient): Closed | null => native;
+// For the rest of this test, a publish to any channel runs this test's
+// subscriber to it here, at once, as a run of its own, before `publish`
+// returns, and nothing goes to a server. Without it, `subscribe` and
+// `publish` panic under `skate test`, so a test never reaches a real
+// server by accident.
+export constant interceptChannels = (): void => native;
+
+// Runs the `onMissed` of this test's subscription to `channel`, at once,
+// as a run of its own, as a lost connection or a process falling behind
+// would: the function that matters most on a bad day is otherwise the
+// one no test runs.
+export constant loseMessages = (channel: Channel): void => native;

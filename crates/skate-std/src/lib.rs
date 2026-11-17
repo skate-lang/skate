@@ -7,6 +7,7 @@
 
 mod array;
 mod bytes;
+pub mod channel;
 mod collections;
 mod compression;
 mod crypto;
@@ -57,6 +58,7 @@ pub fn natives() -> NativeTable {
     for (name, native) in array::NATIVES
         .iter()
         .chain(bytes::NATIVES)
+        .chain(channel::NATIVES)
         .chain(client::NATIVES)
         .chain(collections::NATIVES)
         .chain(compression::NATIVES)
@@ -127,6 +129,7 @@ pub fn end_run(vm: &mut Vm<'_>) {
     client::forget(&of("HttpClient"));
     shared::forget(&of("Shared"));
     websocket::forget_upgrades();
+    channel::forget(&of("Channel"));
 }
 
 /// Keeps what the process holds for these handles past the end of the
@@ -159,6 +162,7 @@ pub fn retire(resources: &[skate_vm::Resource]) {
     redis::retire(resources);
     client::retire(resources);
     shared::retire(resources);
+    channel::retire(resources);
 }
 
 /// What the process keeps for the handles configured with one set of

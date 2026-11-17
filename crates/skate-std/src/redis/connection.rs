@@ -237,6 +237,47 @@ impl Connection {
         Ok(replies)
     }
 
+    /// Sends `bytes` (encoded commands) without reading a reply: for the
+    /// subscriber connection, whose replies arrive among its messages.
+    pub(crate) fn write(&mut self, bytes: &[u8], within: Duration) -> Result<(), Broke> {
+        self.send(bytes, Deadline::new(within, None))
+    }
+
+    /// The next whole frame, waiting at most `wait` for more bytes:
+    /// `None` when none came in time, with the decoder's place kept, so
+    /// the subscriber connection's thread can look up between reads.
+    pub(crate) fn poll(&mut self, wait: Duration) -> Result<Option<Frame>, Broke> {
+        loop {
+            if !self.pending.is_empty() {
+                let input = std::mem::take(&mut self.pending);
+                match self.decoder.decode(&input, |_| Ok::<(), Trap>(())) {
+                    Ok(Progress::Frame { frame, consumed }) => {
+                        self.pending = input[consumed..].to_vec();
+                        return Ok(Some(frame));
+                    }
+                    Ok(Progress::NeedMore) => {}
+                    Err(Failure::Protocol(reason)) => return Err(Broke::Protocol(reason)),
+                    Err(Failure::TooLarge(limit)) => return Err(Broke::TooLarge(limit)),
+                    Err(Failure::Room(trap)) => return Err(Broke::Room(trap)),
+                }
+            }
+            self.stream
+                .set_timeouts(wait)
+                .map_err(|e| Broke::Io(e.to_string()))?;
+            let mut chunk = [0; CHUNK];
+            match self.stream.read(&mut chunk) {
+                Ok(0) => return Err(Broke::Closed { partway: false }),
+                Ok(n) => self.pending.extend_from_slice(&chunk[..n]),
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+                Err(e) if late(&e) => return Ok(None),
+                Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => {
+                    return Err(Broke::Closed { partway: false });
+                }
+                Err(e) => return Err(Broke::Io(e.to_string())),
+            }
+        }
+    }
+
     fn send(&mut self, bytes: &[u8], deadline: Deadline) -> Result<(), Broke> {
         let left = deadline.left().ok_or(Broke::Late)?;
         self.stream

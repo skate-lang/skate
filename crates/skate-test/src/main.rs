@@ -107,6 +107,10 @@ fn main() -> ExitCode {
     skate_std::set_profile(&profile.name, false);
     skate_std::timers::set_maximum(profile.timers.maximum, false);
     skate_std::websocket::set_settings(profile.websockets, false);
+    skate_std::channel::set_limits(
+        skate_std::channel::Limits::of(&profile.subscriptions),
+        false,
+    );
     let loaded = match skate_program::load_in(
         &project,
         skate_std::natives(),

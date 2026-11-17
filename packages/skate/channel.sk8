@@ -1,0 +1,93 @@
+// Channels: a message published on a server other processes share runs
+// a function in every process subscribed to it.
+// `import @skate.channel [Channel, ChannelMessage, PublishError];`
+//
+// A subscription is made once, usually in the app's `onStart`, and from
+// then on the runtime calls `onMessage` for each message, as a run of
+// its own, as it calls `onRequest` for each request. Nothing waits for a
+// message: the runtime does the waiting.
+//
+// Every subscribed process runs the handler: four servers and one
+// publish are four runs. So a subscription handler does what every
+// process must each do (drop its cached copy, reload its settings, tell
+// its own connections); work that must happen once is a job. Delivery
+// is at most once: a message published while nobody is listening, or
+// lost on the way, reaches nobody, and `onMissed` says so.
+
+import @skate.errors [ConfigurationError];
+import @skate.redis [Redis];
+import @skate.sql [Database];
+
+// A named channel on a server other processes share: a Redis pub/sub
+// channel. A description, as a `Redis` is: making one sends nothing, so
+// one can be made anywhere, its name computed:
+// ``Channel.configure(cache, `inbox:{user}`)``.
+export type Channel = native;
+
+// What arrived, and on which channel: for a pattern, the channel that
+// matched, which is usually the information (a keyspace event's key is
+// in its channel's name).
+export type ChannelMessage = { channel: string, text: string };
+
+// A publish that didn't reach the server, or a channel that can't be
+// published to. `reason` says which.
+export type PublishError extends Error = {
+    channel: string,
+    reason: string,
+    getter message: string = (self) => native,
+};
+
+// The channel `name` on `server`. Does no I/O, and fails only on a
+// description that can't be right: an empty name, or a `Database`
+// (Postgres channels come in a later version of Skate; Redis's work
+// now).
+//
+// With `pattern`, every channel whose name matches `name` as a Redis
+// glob (`orders.*`, `__keyspace@0__:cart:*`), and `message.channel`
+// says which. Redis compares every message published on the server,
+// by anyone, with every pattern anyone holds, so keep patterns few. A
+// pattern can be subscribed to, not published to, and a channel that
+// one of your patterns also matches delivers each message twice.
+export constant Channel.configure = (
+    server: Redis | Database,
+    name: string,
+    pattern: boolean = false,
+): Result<Channel, ConfigurationError> => native;
+
+// From now on, in this process, `onMessage` runs once per message on
+// the channel, one at a time, in the order they arrived, each as a run
+// of its own; messages on other channels run side by side. `onMissed`
+// runs whenever messages may have been lost (the connection dropped
+// and came back, this process fell more than `[profiles.<name>.
+// subscriptions] buffer` behind, a message was too large or not text,
+// or the server couldn't be reached as `subscribe` was called), meaning
+// "anything before now may not have reached you: put yourself right
+// from the source". It's required: one that truly loses nothing writes
+// `(context, channel) => ok()`.
+//
+// `context` is kept as it is now, as a timer's is. A failure is logged
+// with the channel, and the next message still runs; nothing is tried
+// again. A subscription belongs to this version of the program, until a
+// reload's new version replaces it, and replaces this version's earlier
+// one to the same channel. Handlers must return quickly: a long one
+// holds up every message after it on its channel.
+export constant subscribe = (
+    self: Channel,
+    context: $Context,
+    onMessage: (context: $Context, message: ChannelMessage) => Result<void, Error>,
+    onMissed: (context: $Context, channel: string) => Result<void, Error>,
+): void => native;
+
+// Stops this version's subscription: no message that arrives from now
+// on runs its handler, and the ones still waiting are dropped. Does
+// nothing if there is none.
+export constant unsubscribe = (self: Channel): void => native;
+
+// Whether this version of the program is subscribed, in this process.
+export property subscribed = (self: Channel): boolean => native;
+
+// Sends `text` to every process subscribed to the channel now, this one
+// included, on the run's own connection to the server and within its
+// time. Fails when the server can't be reached or the channel is a
+// pattern; nothing is delivered in its place.
+export constant publish = (self: Channel, text: string): Result<void, PublishError> => native;

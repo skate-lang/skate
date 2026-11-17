@@ -20,7 +20,7 @@
 //! error holds a key or a value: a log line names the command's first
 //! word, and an error the command's text form, `?` for each value.
 
-mod connection;
+pub(crate) mod connection;
 mod lock;
 mod reply;
 
@@ -152,7 +152,7 @@ fn joined(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 }
 
 /// Where a server is.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) enum Endpoint {
     /// A host and port, over TLS when `tls`.
     Tcp { tls: bool, host: String, port: u16 },
@@ -161,7 +161,7 @@ pub(crate) enum Endpoint {
 }
 
 /// A Redis URL, read.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) struct Url {
     pub endpoint: Endpoint,
     pub user: Option<String>,
@@ -572,6 +572,15 @@ fn handle(vm: &Vm<'_>, args: Args) -> Result<(Rc<Resource>, Arc<Settings>), Trap
     Ok((Rc::clone(resource), settings))
 }
 
+/// The settings of the `Redis` handle `id`, while the process keeps them.
+pub(crate) fn settings_of(id: u64) -> Option<Arc<Settings>> {
+    servers()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&id)
+        .cloned()
+}
+
 /// The run ran out of time waiting for the server.
 fn run_timeout() -> Trap {
     Trap::new(
@@ -823,6 +832,76 @@ fn call(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     }
     vm.log(Level::Debug, &format!("{name} {destination} {elapsed}ms"));
     read_reply(vm, &ty, &reply)
+}
+
+/// `PUBLISH channel text` on the run's connection to the `Redis` `id`,
+/// for `@skate.channel`'s `publish`: `None` once the server has taken
+/// it, or why it didn't, for a `PublishError`. The subscriber count
+/// Redis answers with is dropped. The run's own timeout and memory
+/// limit are traps.
+pub(crate) fn publish(
+    vm: &mut Vm<'_>,
+    id: u64,
+    settings: &Arc<Settings>,
+    channel: &str,
+    text: &str,
+) -> Result<Option<String>, Trap> {
+    let mut out = Vec::new();
+    skate_resp::encode::<&[u8]>(&[b"PUBLISH", channel.as_bytes(), text.as_bytes()], &mut out);
+    let destination = settings.url.shown();
+    let started = Instant::now();
+    let deadline = Deadline::new(settings.timeout, vm.deadline());
+    let exchanged = {
+        let vm_ref: &Vm<'_> = vm;
+        let mut room = |bytes| vm_ref.room_for(bytes);
+        connection::with(
+            id,
+            settings,
+            deadline,
+            &mut room,
+            |connection, deadline, room| connection.exchange(&out, 1, deadline, room),
+        )
+    };
+    let elapsed = started.elapsed().as_millis();
+    let reply = match exchanged {
+        Ok(mut replies) => replies.pop().unwrap_or(Frame::Null),
+        Err(Failed::Unreached(why)) => {
+            let reason = unreached(settings, why, deadline)?;
+            vm.log(
+                Level::Warning,
+                &format!("PUBLISH {destination} failed {elapsed}ms: couldn't connect: {reason}"),
+            );
+            return Ok(Some(format!("couldn't connect to {destination}: {reason}")));
+        }
+        Err(Failed::Broke(broke)) => {
+            let reason = match &broke {
+                Broke::Late if deadline.run_ends_first => return Err(run_timeout()),
+                Broke::Room(trap) => return Err(trap.clone()),
+                Broke::Late => format!(
+                    "there was no reply within the `timeout` of {}",
+                    shown_duration(settings.timeout)
+                ),
+                other => connection::describe(other),
+            };
+            vm.log(
+                Level::Warning,
+                &format!("PUBLISH {destination} failed {elapsed}ms: {reason}"),
+            );
+            return Ok(Some(format!(
+                "{reason}, so it may or may not have been sent"
+            )));
+        }
+    };
+    if let Some(text) = reply::first_error(&reply) {
+        let (code, reason) = server_error(text);
+        vm.log(
+            Level::Warning,
+            &format!("PUBLISH {destination} {code} {elapsed}ms"),
+        );
+        return Ok(Some(format!("Redis refused it: {code} {reason}")));
+    }
+    vm.log(Level::Debug, &format!("PUBLISH {destination} {elapsed}ms"));
+    Ok(None)
 }
 
 /// What became of a pipeline's other commands when one failed.

@@ -85,6 +85,8 @@ fn it(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     crate::client::release();
     // Nor its timers, and its clock is the real one again.
     crate::timers::release_test();
+    // Nor its subscriptions, and it intercepts no channels until it says.
+    crate::channel::release_test();
     // The trace from the test's body inwards: the runner's own calls
     // (the file's top level, `describe`) say nothing about the failure.
     if let Some(trap) = &mut failure {
