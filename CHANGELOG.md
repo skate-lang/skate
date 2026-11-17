@@ -82,8 +82,37 @@ do for you.
 - **`SUBSCRIBE` and its family through a `Redis`'s `call` are still
   refused** (E0696), and the message now points at `Channel.subscribe`
   in `@skate.channel`, whose connection is the runtime's own.
+- **A test that signs out or renews a session on a `Redis` backend
+  calls `interceptChannels()` first.** Such a store now announces the
+  end on `skate:session-ended` on that server, and under `skate test`
+  a publish that isn't intercepted stops the test, as any channel's
+  does.
 
 ### Other changes
+
+- **Sessions on WebSocket connections**, in `@skate.session`, still
+  plain Skate. `sessions.read(socket.request)` reads the session live
+  in any of a connection's runs. `sessions.updateExisting(request,
+  change)` changes a session that exists where no cookie can be sent,
+  such as an event; with none it fails with the new `SessionEnded`.
+  `sessions.guard(handler)` wraps a `WebSocketHandler` so its
+  connections close with 3000 (`session ended`) when the session ends
+  (sign-out, `renew`, its `lifetime`, or its going from the backend,
+  found within the hour), and keeps an open connection's session from
+  going idle, never past its `lifetime`. `SessionStore.create` gains
+  `endedChannel`, the `Channel` an ended session is announced on so
+  other processes close their connections too: on a `Redis` backend
+  it's `skate:session-ended` on that server unless given another;
+  elsewhere none until given one, and other processes' connections
+  close at their next check.
+- **Recording a session's use no longer undoes a change made
+  meanwhile.** A read that recorded a use saved what it had read, with
+  the new time, and could put back what a request changing the session
+  had just saved; it now takes the session's lock only if it's free,
+  reads the session again, and skips the record when the lock is busy.
+- **Taking a lock with no wait on a key the run already holds is
+  `LockBusy`**, as for a key another run holds, from `Lock.acquire`
+  and `cache.lock` alike. Waiting for one still stops the run.
 
 - **Channels, in the new `@skate.channel`**: a message published on a
   Redis channel runs a function in every process subscribed to it.
