@@ -90,6 +90,12 @@ do for you.
 
 ### Other changes
 
+- **A Postgres query cancelled for running out of time is cancelled
+  from a thread of its own**, with 5 seconds to reach the server
+  rather than 250 ms, so a database far away or behind TLS still hears
+  it, and the request's answer no longer waits for it. A cancel that
+  doesn't arrive is a warning in the log, where the query may still
+  be running.
 - **Under `interceptChannels()`, a publish on Postgres goes through the
   database**, so a test hears it when Postgres delivers it: inside a
   transaction at commit, not at once, and never if it rolls back; the

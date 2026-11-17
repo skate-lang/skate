@@ -314,8 +314,8 @@ fn a_query_is_cancelled_when_the_run_runs_out_of_time() {
         .as_ref()
         .expect("the sleep is stopped");
     assert_eq!(slept.kind, skate_vm::TrapKind::Timeout, "{}", slept.message);
-    // 300 ms for the sleep and its cancel (at most 250 ms more); a run
-    // that waited for the query would take the whole sleep.
+    // 300 ms for the sleep, the cancel sent from a thread of its own; a
+    // run that waited for the query would take the whole sleep.
     assert!(
         took < SLEEP / 2,
         "the run took {took:?}, as if they waited for the {SLEEP:?} sleep"
@@ -537,16 +537,6 @@ fn authority(name: &str) -> rcgen::CertifiedIssuer<'static, rcgen::KeyPair> {
 /// What a program connecting to `url` is told: `1` for a query that
 /// ran, or the `ConnectError`'s message.
 fn connecting(url: &str, grants: &str) -> String {
-    let dir = tempfile::tempdir().expect("a temporary project");
-    std::fs::create_dir(dir.path().join("src")).expect("src/");
-    std::fs::write(
-        dir.path().join("skate.toml"),
-        format!(
-            "[project]\nskate = '{}'\n{grants}",
-            skate_config::toolchain()
-        ),
-    )
-    .expect("skate.toml");
     let source = format!(
         r#"import @skate.errors [ConnectError, DecodeError];
 import @skate.sql [sql, Database, DatabaseError, RowCountError];
@@ -568,6 +558,24 @@ export constant main = (): string =>
         ));
 "#
     );
+    run_main(grants, &source, Duration::from_secs(30))
+        .unwrap_or_else(|trap| panic!("the program stopped: {trap}"))
+}
+
+/// Runs `source`'s `main`, which returns a string, on this thread under
+/// a `time` limit, in a project whose `skate.toml` has `grants`: this
+/// thread's, so a file `sslrootcert` names can be read.
+fn run_main(grants: &str, source: &str, time: Duration) -> Result<String, skate_vm::Trap> {
+    let dir = tempfile::tempdir().expect("a temporary project");
+    std::fs::create_dir(dir.path().join("src")).expect("src/");
+    std::fs::write(
+        dir.path().join("skate.toml"),
+        format!(
+            "[project]\nskate = '{}'\n{grants}",
+            skate_config::toolchain()
+        ),
+    )
+    .expect("skate.toml");
     std::fs::write(dir.path().join("src/index.sk8"), source).expect("the source");
     let project =
         skate_semantics::Project::from_config(&dir.path().join("skate.toml")).expect("the project");
@@ -582,7 +590,7 @@ export constant main = (): string =>
     let limits = skate_vm::Limits {
         max_frames: 10_000,
         max_native_depth: 64,
-        time: Some(Duration::from_secs(30)),
+        time: Some(time),
         memory: None,
     };
     let loaded = skate_program::load_with(
@@ -594,10 +602,10 @@ export constant main = (): string =>
     )
     .unwrap_or_else(|error| panic!("the program loads: {error}"));
     let main = loaded.entry_function("main").expect("main");
-    match loaded.run(limits).call(main, Vec::new()) {
-        Ok(value) => value.as_str().to_string(),
-        Err(trap) => panic!("the program stopped: {trap}"),
-    }
+    loaded
+        .run(limits)
+        .call(main, Vec::new())
+        .map(|value| value.as_str().to_string())
 }
 
 /// TLS to a Postgres of the test's own, whose certificate for
@@ -608,12 +616,63 @@ export constant main = (): string =>
 /// and a certificate for another name.
 #[test]
 fn a_refused_certificate_says_why() {
-    if server().is_none() {
-        return;
-    }
+    let Some(tls) = tls_server() else { return };
+    let (port, ca, other) = (tls.port, &tls.ca, &tls.other);
+    let grants = |host: &str| {
+        format!(
+            "[network]\ndestinations = ['postgres://{host}:{port}']\n[files]\nread = ['{ca}', '{other}']\n"
+        )
+    };
+    let url = |host: &str, root: Option<&str>| {
+        let root = root.map_or_else(String::new, |root| format!("&sslrootcert={root}"));
+        format!("postgres://skate@{host}:{port}/postgres?sslmode=require{root}")
+    };
+    // The URL has no password, so it's shown as written.
+    let refused = |url: &str, host: &str, reason: &str| {
+        assert_eq!(
+            connecting(url, &grants(host)),
+            format!("connect: couldn't connect to {url}: {reason}")
+        );
+    };
+    assert_eq!(
+        connecting(&url("localhost", Some(ca)), &grants("localhost")),
+        "1"
+    );
+    refused(
+        &url("localhost", None),
+        "localhost",
+        "the server's certificate isn't signed by an authority this machine trusts: if your own authority signed it, name that authority's certificate with `sslrootcert`",
+    );
+    refused(
+        &url("localhost", Some(other)),
+        "localhost",
+        &format!(
+            "the server's certificate isn't signed by the authority in `sslrootcert` (`{other}`): name the certificate of the authority that signed the server's"
+        ),
+    );
+    refused(
+        &url("127.0.0.1", Some(ca)),
+        "127.0.0.1",
+        "the server's certificate is for `localhost`, not `127.0.0.1`: connect to it by a name the certificate holds, or give the server a certificate for `127.0.0.1`",
+    );
+}
+
+/// A Postgres of a test's own with TLS on, on 127.0.0.1 at `port`, its
+/// certificate for `localhost` signed by the authority in `ca`; `other`
+/// is another authority's. Stopped when it's dropped.
+struct TlsServer {
+    port: u16,
+    ca: String,
+    other: String,
+    _server: Stops,
+    _dir: tempfile::TempDir,
+}
+
+fn tls_server() -> Option<TlsServer> {
+    server()?;
     let Some(bin) = bin_dir() else {
-        shout("postgres tests: no `initdb` of the tests' own; the TLS test is skipped\n");
-        return;
+        shout("postgres tests: no `initdb` of the tests' own; the TLS tests are skipped\n");
+        return None;
     };
     let dir = tempfile::tempdir().expect("a folder for the server");
     let out = Command::new(bin.join("initdb"))
@@ -670,7 +729,7 @@ read _ || true
 kill -QUIT "$pg" 2>/dev/null
 wait "$pg" 2>/dev/null
 "#;
-    let _server = Stops(
+    let server = Stops(
         Command::new("/bin/sh")
             .arg("-c")
             .arg(script)
@@ -698,41 +757,117 @@ wait "$pg" 2>/dev/null
         );
         std::thread::sleep(Duration::from_millis(20));
     }
-    let grants = |host: &str| {
-        format!(
-            "[network]\ndestinations = ['postgres://{host}:{port}']\n[files]\nread = ['{ca}', '{other}']\n"
+    Some(TlsServer {
+        port,
+        ca,
+        other,
+        _server: server,
+        _dir: dir,
+    })
+}
+
+/// A cancel that takes a second to reach the server, as one to a
+/// database far away can: it's sent from a thread of its own with time
+/// to arrive, so the run stops at once and the query is still
+/// cancelled. Over TLS, since a cancel without it is written and done
+/// without waiting for the server, and one over TLS waits for the
+/// server's answer to its `SSLRequest` first. The nearest wrong answer,
+/// a cancel given up after 250 ms while the run waits, leaves the query
+/// sleeping.
+#[test]
+fn a_slow_cancel_still_reaches_the_server() {
+    const DELAY: Duration = Duration::from_secs(1);
+    // How long the server may take to act on the cancel once it has it.
+    const CANCELLED_WITHIN: Duration = Duration::from_secs(10);
+    let Some(tls) = tls_server() else { return };
+    let ca = &tls.ca;
+    let proxy = slow_after_first(tls.port, DELAY);
+    let at = |port: u16| {
+        (
+            format!("postgres://skate@localhost:{port}/postgres?sslmode=require&sslrootcert={ca}"),
+            format!(
+                "[network]\ndestinations = ['postgres://localhost:{port}']\n[files]\nread = ['{ca}']\n"
+            ),
         )
     };
-    let url = |host: &str, root: Option<&str>| {
-        let root = root.map_or_else(String::new, |root| format!("&sslrootcert={root}"));
-        format!("postgres://skate@{host}:{port}/postgres?sslmode=require{root}")
+    let program = |url: &str, query: &str| {
+        format!(
+            r#"import @skate.sql [sql, Database];
+
+constant db = Database.configure('{url}') ?? panic('configure');
+
+export constant main = (): string => match (db.one(string, sql`{query}`)) {{
+    e: Error => `failed: {{e.message}}`,
+    text: string => text,
+}};
+"#
+        )
     };
-    // The URL has no password, so it's shown as written.
-    let refused = |url: &str, host: &str, reason: &str| {
-        assert_eq!(
-            connecting(url, &grants(host)),
-            format!("connect: couldn't connect to {url}: {reason}")
+    let (url, grants) = at(proxy);
+    let started = Instant::now();
+    let slept = run_main(
+        &grants,
+        &program(&url, "SELECT pg_sleep(60)::text"),
+        Duration::from_millis(300),
+    );
+    let took = started.elapsed();
+    let trap = slept.expect_err("the sleep is stopped");
+    assert_eq!(trap.kind, skate_vm::TrapKind::Timeout, "{}", trap.message);
+    assert!(
+        took < DELAY,
+        "the run took {took:?}, as if it waited for the cancel"
+    );
+    // Then the server is asked directly until the sleep is gone.
+    let (url, grants) = at(tls.port);
+    let count = program(
+        &url,
+        "SELECT count(*)::text FROM pg_stat_activity WHERE query LIKE 'SELECT pg_sleep%' AND state = 'active'",
+    );
+    let deadline = started + DELAY + CANCELLED_WITHIN;
+    loop {
+        let running = run_main(&grants, &count, Duration::from_secs(10)).expect("counted");
+        if running == "0" {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the sleep was still running {CANCELLED_WITHIN:?} after its cancel was due: {running}"
         );
-    };
-    assert_eq!(
-        connecting(&url("localhost", Some(&ca)), &grants("localhost")),
-        "1"
-    );
-    refused(
-        &url("localhost", None),
-        "localhost",
-        "the server's certificate isn't signed by an authority this machine trusts: if your own authority signed it, name that authority's certificate with `sslrootcert`",
-    );
-    refused(
-        &url("localhost", Some(&other)),
-        "localhost",
-        &format!(
-            "the server's certificate isn't signed by the authority in `sslrootcert` (`{other}`): name the certificate of the authority that signed the server's"
-        ),
-    );
-    refused(
-        &url("127.0.0.1", Some(&ca)),
-        "127.0.0.1",
-        "the server's certificate is for `localhost`, not `127.0.0.1`: connect to it by a name the certificate holds, or give the server a certificate for `127.0.0.1`",
-    );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// A proxy on 127.0.0.1 for the server on `port` there, passing the
+/// first connection straight on and holding each later one (a
+/// cancel's) for `delay` first: its port.
+fn slow_after_first(port: u16, delay: Duration) -> u16 {
+    use std::net::{Shutdown, TcpListener, TcpStream};
+    let listener = TcpListener::bind("127.0.0.1:0").expect("a port");
+    let proxy = listener.local_addr().expect("its address").port();
+    std::thread::spawn(move || {
+        for (n, client) in listener.incoming().enumerate() {
+            let Ok(client) = client else { continue };
+            std::thread::spawn(move || {
+                if n > 0 {
+                    std::thread::sleep(delay);
+                }
+                let Ok(upstream) = TcpStream::connect(("127.0.0.1", port)) else {
+                    return;
+                };
+                let (Ok(mut from_client), Ok(mut to_upstream)) =
+                    (client.try_clone(), upstream.try_clone())
+                else {
+                    return;
+                };
+                std::thread::spawn(move || {
+                    let _ = std::io::copy(&mut from_client, &mut to_upstream);
+                    let _ = to_upstream.shutdown(Shutdown::Write);
+                });
+                let (mut from_upstream, mut to_client) = (upstream, client);
+                let _ = std::io::copy(&mut from_upstream, &mut to_client);
+                let _ = to_client.shutdown(Shutdown::Write);
+            });
+        }
+    });
+    proxy
 }

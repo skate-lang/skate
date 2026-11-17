@@ -647,7 +647,7 @@ fn pg_failure(
             );
             Value::failure(error, Vec::new())
         }
-        Failed::Timeout => return Err(crate::postgres::timeout()),
+        Failed::Timeout => return Err(crate::postgres::timeout(vm)),
         Failed::Connect(reason) => {
             let error = vm.std_record(
                 "ConnectError",

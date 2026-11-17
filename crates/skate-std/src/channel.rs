@@ -470,7 +470,11 @@ fn publish(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
                     deliver_heard(vm, url, heard)?;
                     Ok(Value::Null)
                 }
-                Err(failed) => Ok(publish_error(vm, &key.name, postgres_failed(url, failed)?)),
+                Err(failed) => Ok(publish_error(
+                    vm,
+                    &key.name,
+                    postgres_failed(vm, url, failed)?,
+                )),
             };
         }
         deliver_here(vm, key, &text)?;
@@ -484,7 +488,7 @@ fn publish(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         Server::Postgres { id, url } => {
             match crate::postgres::notify(*id, url, vm.deadline(), &key.name, &text) {
                 Ok(()) => None,
-                Err(failed) => Some(postgres_failed(url, failed)?),
+                Err(failed) => Some(postgres_failed(vm, url, failed)?),
             }
         }
     };
@@ -495,10 +499,14 @@ fn publish(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 }
 
 /// Why a publish to Postgres failed, or the run's timeout.
-fn postgres_failed(url: &str, failed: crate::postgres::Failed) -> Result<String, Trap> {
+fn postgres_failed(
+    vm: &Vm<'_>,
+    url: &str,
+    failed: crate::postgres::Failed,
+) -> Result<String, Trap> {
     use crate::postgres::Failed;
     match failed {
-        Failed::Timeout => Err(crate::postgres::timeout()),
+        Failed::Timeout => Err(crate::postgres::timeout(vm)),
         Failed::Connect(reason) => Ok(format!(
             "couldn't connect to {}: {reason}",
             skate_vm::redact_url(url)

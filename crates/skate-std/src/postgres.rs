@@ -20,7 +20,7 @@ use std::collections::HashMap;
 use std::error::Error;
 use std::net::{IpAddr, ToSocketAddrs};
 use std::str::FromStr;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
@@ -44,8 +44,13 @@ const CACHED: usize = 128;
 const PING_AFTER: Duration = Duration::from_secs(60);
 /// ...and one older than this is dropped.
 const DROP_AFTER: Duration = Duration::from_secs(600);
-/// How long a cancel may take before the connection is given up.
-const CANCEL_WITHIN: Duration = Duration::from_millis(250);
+/// How long a cancel may take. It's sent from a thread of its own, so
+/// the run that ran out of time doesn't wait for it, and a server far
+/// away still has time to hear it.
+const CANCEL_WITHIN: Duration = Duration::from_secs(5);
+/// How long tidying a connection may take before it's pooled
+/// (`ROLLBACK`, `UNLISTEN *`): slower, and it's closed instead.
+const TIDY_WITHIN: Duration = Duration::from_millis(250);
 /// Connecting, when neither the URL nor the request says how long.
 const CONNECT_WITHIN: Duration = Duration::from_secs(10);
 /// Microseconds from 1970 to 2000, Postgres's epoch.
@@ -254,7 +259,13 @@ static POOL: Mutex<Vec<Pg>> = Mutex::new(Vec::new());
 thread_local! {
     /// The current request's (or test's) connections, by resource.
     static OPEN: RefCell<HashMap<u64, Pg>> = RefCell::new(HashMap::new());
+    /// The cancel just sent for this thread's run, waiting to be told
+    /// where to log if it fails: [`timeout`] tells it.
+    static CANCELLING: RefCell<Option<mpsc::Sender<LogTo>>> = const { RefCell::new(None) };
 }
+
+/// Where a line about a run goes: its log, and its reference there.
+type LogTo = (Arc<skate_log::Log>, Option<skate_log::Reference>);
 
 /// Ends the thread's request or test: its connections go back to the
 /// pool, any transaction rolled back first.
@@ -271,7 +282,7 @@ fn give_back(mut pg: Pg) {
     }
     if pg.in_transaction {
         let rolled_back = pg.runtime.block_on(async {
-            tokio::time::timeout(CANCEL_WITHIN, pg.client.batch_execute("ROLLBACK")).await
+            tokio::time::timeout(TIDY_WITHIN, pg.client.batch_execute("ROLLBACK")).await
         });
         if !matches!(rolled_back, Ok(Ok(()))) {
             return;
@@ -280,7 +291,7 @@ fn give_back(mut pg: Pg) {
     }
     if pg.listening {
         let unlistened = pg.runtime.block_on(async {
-            tokio::time::timeout(CANCEL_WITHIN, pg.client.batch_execute("UNLISTEN *")).await
+            tokio::time::timeout(TIDY_WITHIN, pg.client.batch_execute("UNLISTEN *")).await
         });
         if !matches!(unlistened, Ok(Ok(()))) {
             return;
@@ -715,27 +726,73 @@ fn run<T>(
         None => {
             let cancel = pg.cancel.clone();
             let tls = pg.tls.clone();
-            pg.runtime.block_on(async move {
-                let _ = match tls {
+            let sending = async move {
+                match tls {
                     Some(tls) => {
-                        tokio::time::timeout(
-                            CANCEL_WITHIN,
-                            cancel.cancel_query(MakeRustlsConnect::new((*tls).clone())),
-                        )
-                        .await
+                        cancel
+                            .cancel_query(MakeRustlsConnect::new((*tls).clone()))
+                            .await
                     }
-                    None => {
-                        tokio::time::timeout(
-                            CANCEL_WITHIN,
-                            cancel.cancel_query(tokio_postgres::NoTls),
-                        )
-                        .await
-                    }
-                };
+                    None => cancel.cancel_query(tokio_postgres::NoTls).await,
+                }
+            };
+            let server = skate_vm::redact_url(&pg.url);
+            let (tell, told) = mpsc::channel();
+            CANCELLING.with(|cancelling| *cancelling.borrow_mut() = Some(tell));
+            cancel_in_background(sending, CANCEL_WITHIN, told, move |reason| {
+                not_cancelled(&server, &reason)
             });
             Err(Failed::Timeout)
         }
     }
+}
+
+/// Sends a cancel from a thread of its own, giving it `within`; if it
+/// fails, writes `line(why)` as a warning where `told` says, which the
+/// run that ran out of time sends as it reports the timeout. Told
+/// nothing within a second of the cancel's end, it writes nothing.
+fn cancel_in_background<F>(
+    sending: F,
+    within: Duration,
+    told: mpsc::Receiver<LogTo>,
+    line: impl FnOnce(String) -> String + Send + 'static,
+) -> Option<std::thread::JoinHandle<()>>
+where
+    F: std::future::Future<Output = Result<(), tokio_postgres::Error>> + Send + 'static,
+{
+    std::thread::Builder::new()
+        .name("postgres-cancel".to_string())
+        .spawn(move || {
+            let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+            else {
+                return;
+            };
+            let reason =
+                match runtime.block_on(async { tokio::time::timeout(within, sending).await }) {
+                    Ok(Ok(())) => return,
+                    Ok(Err(error)) => said(&error),
+                    Err(_) => format!(
+                        "the server didn't answer within {}",
+                        skate_config::show_duration(within)
+                    ),
+                };
+            if let Ok((log, reference)) = told.recv_timeout(Duration::from_secs(1)) {
+                log.write(&skate_log::Entry {
+                    reference: reference.as_ref(),
+                    ..skate_log::Entry::new(skate_log::Level::Warning, &line(reason))
+                });
+            }
+        })
+        .ok()
+}
+
+/// The warning for a cancel that didn't reach the server at `server`.
+fn not_cancelled(server: &str, reason: &str) -> String {
+    format!(
+        "a query that ran out of time may still be running on {server}, holding its locks until it ends: cancelling it failed ({reason}). To have Postgres stop such a query itself, give the app's role a time limit a little longer than the request's: `ALTER ROLE CURRENT_USER SET statement_timeout = '35s';`"
+    )
 }
 
 /// The statement for `text`, prepared once per connection.
@@ -1384,8 +1441,13 @@ fn uuid_bytes(text: &str) -> Option<Vec<u8>> {
         .collect()
 }
 
-/// A timeout as the VM's trap, as SQLite's driver reports one.
-pub(crate) fn timeout() -> Trap {
+/// A timeout as the VM's trap, as SQLite's driver reports one. The
+/// cancel sent for it learns where the run logs, for the warning it
+/// writes if it fails.
+pub(crate) fn timeout(vm: &skate_vm::Vm<'_>) -> Trap {
+    if let Some(tell) = CANCELLING.with(|cancelling| cancelling.borrow_mut().take()) {
+        let _ = tell.send(vm.log_for_later());
+    }
     Trap::new(
         TrapKind::Timeout,
         "the request ran out of time during a database query",
@@ -1565,5 +1627,67 @@ mod tests {
             0,
             "nothing reached the socket outside"
         );
+    }
+
+    /// A log whose lines a test can read.
+    fn captured() -> (Arc<skate_log::Log>, Arc<Mutex<Vec<u8>>>) {
+        #[derive(Clone)]
+        struct Shared(Arc<Mutex<Vec<u8>>>);
+        impl std::io::Write for Shared {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().unwrap().extend_from_slice(bytes);
+                Ok(bytes.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let written = Arc::new(Mutex::new(Vec::new()));
+        let log = skate_log::Log::to(
+            Box::new(Shared(Arc::clone(&written))),
+            skate_log::Level::Info,
+        );
+        (Arc::new(log), written)
+    }
+
+    /// A cancel the server never answers is given up after its time,
+    /// and says so, as a warning with the run's reference, where the run
+    /// logged; one that's answered says nothing. The nearest wrong
+    /// answer, the cancel dropped in silence, writes nothing either way.
+    #[test]
+    fn a_cancel_that_fails_says_so_where_the_run_logged() {
+        let (log, written) = captured();
+        let reference = skate_log::Reference::new();
+        let (tell, told) = mpsc::channel();
+        tell.send((Arc::clone(&log), Some(reference.clone())))
+            .unwrap();
+        let unanswered = std::future::pending::<Result<(), tokio_postgres::Error>>();
+        cancel_in_background(unanswered, Duration::from_millis(50), told, |reason| {
+            not_cancelled("postgres://app@db.internal/app", &reason)
+        })
+        .expect("a thread")
+        .join()
+        .unwrap();
+        let text = String::from_utf8(written.lock().unwrap().clone()).unwrap();
+        assert!(text.contains("warning"), "{text}");
+        assert!(text.contains(reference.as_str()), "{text}");
+        assert!(
+            text.contains("a query that ran out of time may still be running on postgres://app@db.internal/app"),
+            "{text}"
+        );
+        assert!(
+            text.contains("cancelling it failed (the server didn't answer within 50ms)"),
+            "{text}"
+        );
+
+        let (log, written) = captured();
+        let (tell, told) = mpsc::channel();
+        tell.send((log, None)).unwrap();
+        let answered = std::future::ready(Ok::<(), tokio_postgres::Error>(()));
+        cancel_in_background(answered, Duration::from_millis(50), told, |reason| reason)
+            .expect("a thread")
+            .join()
+            .unwrap();
+        assert!(written.lock().unwrap().is_empty());
     }
 }

@@ -191,6 +191,13 @@ pub enum Logging {
     Capture(Vec<Logged>),
 }
 
+/// The log on standard error, from `info` up, shared by every run that
+/// has no host's log.
+fn stderr_log() -> &'static std::sync::Arc<skate_log::Log> {
+    static STDERR: std::sync::OnceLock<std::sync::Arc<skate_log::Log>> = std::sync::OnceLock::new();
+    STDERR.get_or_init(|| std::sync::Arc::new(skate_log::Log::stderr(skate_log::Level::Info)))
+}
+
 /// An entry a run logged, as the app wrote it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Logged {
@@ -440,9 +447,7 @@ impl<'c> Vm<'c> {
         let position = format!("{}:{}", at.file, at.line);
         match &mut self.logging {
             Logging::Stderr => {
-                static STDERR: std::sync::OnceLock<skate_log::Log> = std::sync::OnceLock::new();
-                let log = STDERR.get_or_init(|| skate_log::Log::stderr(skate_log::Level::Info));
-                log.write(&skate_log::Entry {
+                stderr_log().write(&skate_log::Entry {
                     position: Some(&position),
                     ..skate_log::Entry::new(level, message)
                 });
@@ -457,6 +462,17 @@ impl<'c> Vm<'c> {
                 message: message.to_string(),
                 at,
             }),
+        }
+    }
+
+    /// Where a line about this run goes when it's written later, from
+    /// another thread, once the run may have ended: the host's log with
+    /// the run's reference, or standard error when the run has none (a
+    /// test's captured entries have been read by then).
+    pub fn log_for_later(&self) -> (std::sync::Arc<skate_log::Log>, Option<skate_log::Reference>) {
+        match &self.logging {
+            Logging::To { log, reference } => (std::sync::Arc::clone(log), reference.clone()),
+            Logging::Stderr | Logging::Capture(_) => (std::sync::Arc::clone(stderr_log()), None),
         }
     }
 
