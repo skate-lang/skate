@@ -502,6 +502,28 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
     if !args.daemonize && profile.daemon.rotation.is_some() {
         log.line(Level::Info, FOREGROUND_ROTATION);
     }
+    // Each connection is an open file: found now, too few is a refusal
+    // naming the fix, and found later, a connection failing inside
+    // `accept` (decisions: *WebSockets and pub/sub*, 14). A server in
+    // the background inherits the limit raised here.
+    let files = skate_runtime::open_files(&profile.server, &profile.websockets);
+    let (before, limit) = files.raise();
+    if let Some(refusal) = files.refusal(limit, &profile.name) {
+        return startup.refuse(
+            Some((&[refusal], &read.files)),
+            "not starting: the process may open too few files for the connections the profile allows",
+            &[],
+        );
+    }
+    if limit > before {
+        log.line(
+            Level::Info,
+            &format!(
+                "raised the limit on open files from {before} to {limit}: the server needs up to {}",
+                files.need()
+            ),
+        );
+    }
     let grants = Grants::of(&read.config, &profile, &directory, 1);
     grants.apply_to_process();
     // Read as the server starts, as the workers are.

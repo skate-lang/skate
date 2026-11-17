@@ -268,6 +268,29 @@ fn config_codes(example: &str) -> Vec<String> {
 }
 
 /// The diagnostic codes `skate.toml` with this text produces, and then
+/// `skate serve`'s check of the open files `production` needs against
+/// the limit the example's first line names: ``# Started under `ulimit
+/// -n 1024` ``.
+fn open_file_codes(example: &str) -> Vec<String> {
+    let limit: u64 = example
+        .lines()
+        .next()
+        .and_then(|line| line.strip_prefix("# Started under `ulimit -n "))
+        .and_then(|rest| rest.split('`').next())
+        .and_then(|number| number.parse().ok())
+        .expect("an open-files example starts with ``# Started under `ulimit -n N` ``");
+    let file = skate_diagnostics::Files::new().add("skate.toml", example);
+    let (config, diagnostics) = skate_config::parse(example, file);
+    let production = config.profile("production").expect("production");
+    let files = skate_runtime::open_files(&production.server, &production.websockets);
+    diagnostics
+        .into_iter()
+        .chain(files.refusal(limit, "production"))
+        .map(|diagnostic| diagnostic.code)
+        .collect()
+}
+
+/// The diagnostic codes `skate.toml` with this text produces, and then
 /// `skate serve -d` under `production`, which needs `[daemon]` files.
 fn daemon_codes(example: &str) -> Vec<String> {
     let file = skate_diagnostics::Files::new().add("skate.toml", example);
@@ -433,6 +456,9 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
             );
         // Refused by `skate serve -d` from the settings alone.
         let daemon = *code == "E0722";
+        // Refused by `skate serve` from the settings and the process's
+        // limit on open files.
+        let open_files = *code == "E0735";
         // A profile's parameters read against the program: both files.
         let parameters = matches!(
             &code[..],
@@ -455,6 +481,8 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
                 load_codes(example)
             } else if daemon {
                 daemon_codes(example)
+            } else if open_files {
+                open_file_codes(example)
             } else if parameters {
                 parameter_codes(example)
             } else if config {

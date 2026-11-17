@@ -25,6 +25,7 @@
 
 mod clock;
 mod listen;
+mod open_files;
 mod pool;
 pub mod websocket;
 
@@ -36,6 +37,7 @@ use arc_swap::ArcSwap;
 
 pub use clock::{Clock, ManualClock};
 pub use listen::{Bound, Listening, ServeError, bind, serve, serve_on};
+pub use open_files::{OpenFiles, open_files};
 pub use skate_hub::{ConnectionId, Outbound, Outgoing};
 
 /// A request, read in full.
