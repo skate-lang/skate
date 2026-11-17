@@ -5,13 +5,14 @@
 //! directory when the test ends, however it ends.
 
 use std::io::{Read, Write};
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::time::{Duration, Instant};
 
 mod client;
 
-use client::{Client, Stream};
+use client::{Client, Stream, address, socket_in};
 
 /// Answers with the request's path.
 const INDEX: &str = "import @skate.http [Application, Request, Response];
@@ -28,33 +29,33 @@ export constant app = Application.create(context = {}, onRequest = respond);
 /// The `[daemon]` table the tests run with: files beside `skate.toml`.
 const DAEMON: &str = "[profiles.production.daemon]\npidFile = 'app.pid'\nlogFile = 'app.log'\n";
 
-/// A project in a new temporary directory, listening on a free port.
-/// `config` is the rest of `skate.toml`.
+/// A project in a new temporary directory, listening on a Unix socket
+/// there, [`socket`](Project::socket). `config` is the rest of
+/// `skate.toml`.
 struct Project {
     dir: tempfile::TempDir,
-    port: u16,
+    socket: PathBuf,
 }
 
 impl Project {
     fn new(config: &str, index: &str) -> Project {
-        let port = free_port();
-        let address = format!("127.0.0.1:{port}");
-        Project::in_dir(tempfile::tempdir().unwrap(), &address, port, config, index)
+        let dir = tempfile::tempdir().unwrap();
+        let socket = socket_in(dir.path());
+        Project::in_dir(dir, &address(&socket), socket, config, index)
     }
 
-    /// [`new`](Project::new), listening on a Unix socket in the
-    /// project's directory, [`socket`](Project::socket), rather than on
-    /// a port.
-    fn on_socket(config: &str, index: &str) -> Project {
+    /// [`new`](Project::new), listening on `address` instead: a TCP
+    /// address, for a case about one.
+    fn on(address: &str, config: &str, index: &str) -> Project {
         let dir = tempfile::tempdir().unwrap();
-        let address = format!("unix:{}", dir.path().join("app.sock").display());
-        Project::in_dir(dir, &address, 0, config, index)
+        let socket = socket_in(dir.path());
+        Project::in_dir(dir, address, socket, config, index)
     }
 
     fn in_dir(
         dir: tempfile::TempDir,
         address: &str,
-        port: u16,
+        socket: PathBuf,
         config: &str,
         index: &str,
     ) -> Project {
@@ -68,13 +69,7 @@ impl Project {
         )
         .unwrap();
         std::fs::write(dir.path().join("src/index.sk8"), index).unwrap();
-        Project { dir, port }
-    }
-
-    /// The socket a project made by [`on_socket`](Project::on_socket)
-    /// listens on.
-    fn socket(&self) -> PathBuf {
-        self.file("app.sock")
+        Project { dir, socket }
     }
 
     fn path(&self) -> &Path {
@@ -119,7 +114,7 @@ impl Project {
             .unwrap_or_else(|| panic!("no startup line:\n{stderr}"));
         let (pid, rest) = started.split_once(", listening on ").unwrap();
         assert!(
-            rest.starts_with(&format!("http://127.0.0.1:{}; its log is ", self.port)),
+            rest.starts_with(&format!("{}; its log is ", address(&self.socket))),
             "{stderr}"
         );
         assert!(
@@ -131,7 +126,7 @@ impl Project {
 
     /// A GET, answered: the status and the body.
     fn get(&self, target: &str) -> (u16, String) {
-        let mut stream = std::net::TcpStream::connect(("127.0.0.1", self.port)).unwrap();
+        let mut stream = UnixStream::connect(&self.socket).unwrap();
         write!(
             stream,
             "GET {target} HTTP/1.1\r\nHost: test\r\nConnection: close\r\n\r\n"
@@ -149,12 +144,6 @@ impl Project {
     fn log(&self) -> String {
         std::fs::read_to_string(self.file("app.log")).unwrap_or_default()
     }
-}
-
-/// A port nothing listens on, just now.
-fn free_port() -> u16 {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    listener.local_addr().unwrap().port()
 }
 
 fn text(bytes: &[u8]) -> String {
@@ -246,7 +235,7 @@ fn the_server_is_serving_when_dash_d_returns() {
             project.path().display()
         )
     );
-    let listening = format!("listening on http://127.0.0.1:{} (", project.port);
+    let listening = format!("listening on {} (", address(&project.socket));
     assert!(
         lines.iter().any(|line| line.starts_with(&listening)),
         "{log}"
@@ -300,17 +289,18 @@ fn a_server_that_cant_start_is_reported_where_it_was_started() {
     assert!(!project.file("app.pid").exists());
     assert_eq!(cleanup.running(), Vec::<String>::new());
 
-    // The address is in use.
-    let project = Project::new(DAEMON, INDEX);
+    // The address is in use: a TCP port this test holds, so nothing
+    // else can take it first.
+    let taken = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = taken.local_addr().unwrap().port();
+    let project = Project::on(&format!("127.0.0.1:{port}"), DAEMON, INDEX);
     let cleanup = Cleanup::of(&project);
-    let _taken = std::net::TcpListener::bind(("127.0.0.1", project.port)).unwrap();
     let output = project.serve(&["-d"]);
     let stderr = text(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "{stderr}");
     assert!(
         stderr.contains(&format!(
-            "not starting: couldn't listen on 127.0.0.1:{}: ",
-            project.port
+            "not starting: couldn't listen on 127.0.0.1:{port}: "
         )),
         "{stderr}"
     );
@@ -415,8 +405,8 @@ fn status_says_whether_the_server_is_running() {
     assert_eq!(
         stdout,
         format!(
-            "not running    there's no pid file, so no server holds it\nprofile        production\naddress        127.0.0.1:{}\npid file       {pid_file}\n",
-            project.port
+            "not running    there's no pid file, so no server holds it\nprofile        production\naddress        {}\npid file       {pid_file}\n",
+            address(&project.socket)
         )
     );
     let (code, stdout, _) = status(&["--format", "json"]);
@@ -432,7 +422,7 @@ fn status_says_whether_the_server_is_running() {
                 "pid": null,
                 "since": null,
                 "profile": "production",
-                "address": format!("127.0.0.1:{}", project.port),
+                "address": address(&project.socket),
                 "pidFile": pid_file,
                 "counts": null,
             }
@@ -454,8 +444,8 @@ fn status_says_whether_the_server_is_running() {
     // Then what the server counts, below.
     assert!(
         rest.starts_with(&format!(
-            "profile        production\naddress        127.0.0.1:{}\npid file       {pid_file}\nworkers        ",
-            project.port
+            "profile        production\naddress        {}\npid file       {pid_file}\nworkers        ",
+            address(&project.socket)
         )),
         "{rest}"
     );
@@ -570,13 +560,13 @@ fn status_shows_what_the_server_counts() {
     );
 
     let mut clients = [
-        Client::connect(project.port, "/", ""),
-        Client::connect(project.port, "/", ""),
+        Client::connect(&project.socket, "/", ""),
+        Client::connect(&project.socket, "/", ""),
     ];
     for client in &mut clients {
         assert_eq!(client.read(), "joined");
     }
-    let mut stream = Stream::open(project.port, "/events");
+    let mut stream = Stream::open(&project.socket, "/events");
     assert_eq!(stream.event(), "data: joined\n\n");
     // Read over and over until a rewrite shows them, each read whole.
     let started = Instant::now();
@@ -761,7 +751,7 @@ fn the_foreground_writes_and_removes_the_pid_file() {
         format!("{}\n", child.id())
     );
     eventually("the server to listen", || {
-        std::net::TcpStream::connect(("127.0.0.1", project.port)).is_ok()
+        UnixStream::connect(&project.socket).is_ok()
     });
     signal("TERM", child.id());
     assert!(child.wait().unwrap().success());
@@ -804,7 +794,7 @@ export constant app = Application.create(context = {}, onRequest = respond);
 /// handlers before it listens on either.
 fn first_accepted(socket: &Path, started: &mut std::process::Child) {
     let since = Instant::now();
-    while std::os::unix::net::UnixStream::connect(socket).is_err() {
+    while UnixStream::connect(socket).is_err() {
         if let Some(status) = started.try_wait().unwrap() {
             assert!(status.success(), "the server stopped before it listened");
         }
@@ -824,8 +814,7 @@ fn first_accepted(socket: &Path, started: &mut std::process::Child) {
 #[test]
 fn sigterm_as_the_port_first_accepts_stops_the_server_cleanly() {
     for attempt in 0..20 {
-        let project =
-            Project::on_socket("[profiles.production.daemon]\npidFile = 'app.pid'\n", SLOW);
+        let project = Project::new("[profiles.production.daemon]\npidFile = 'app.pid'\n", SLOW);
         let _cleanup = Cleanup::of(&project);
         let mut child = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
             .arg(project.path())
@@ -833,7 +822,7 @@ fn sigterm_as_the_port_first_accepts_stops_the_server_cleanly() {
             .stderr(std::process::Stdio::piped())
             .spawn()
             .unwrap();
-        first_accepted(&project.socket(), &mut child);
+        first_accepted(&project.socket, &mut child);
         rustix::process::kill_process(
             rustix::process::Pid::from_raw(child.id() as i32).unwrap(),
             rustix::process::Signal::TERM,
@@ -870,7 +859,7 @@ fn sigterm_as_the_port_first_accepts_stops_the_server_cleanly() {
 #[test]
 fn sigterm_as_the_port_first_accepts_stops_a_background_server_cleanly() {
     for attempt in 0..10 {
-        let project = Project::on_socket(DAEMON, SLOW);
+        let project = Project::new(DAEMON, SLOW);
         let _cleanup = Cleanup::of(&project);
         let mut starting = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
             .arg("-d")
@@ -879,7 +868,7 @@ fn sigterm_as_the_port_first_accepts_stops_a_background_server_cleanly() {
             .stderr(std::process::Stdio::null())
             .spawn()
             .unwrap();
-        first_accepted(&project.socket(), &mut starting);
+        first_accepted(&project.socket, &mut starting);
         let pid_file = project.file("app.pid");
         let pid: u32 = std::fs::read_to_string(&pid_file)
             .ok()
@@ -1188,7 +1177,7 @@ fn the_foreground_says_it_doesnt_rotate_the_log() {
         .spawn()
         .unwrap();
     eventually("the server to listen", || {
-        std::net::TcpStream::connect(("127.0.0.1", project.port)).is_ok()
+        UnixStream::connect(&project.socket).is_ok()
     });
     // Answered once it's serving, with its signal handlers in place: it
     // listens before that.

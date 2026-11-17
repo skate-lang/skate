@@ -8,8 +8,31 @@
 #![allow(dead_code)]
 
 use std::io::{ErrorKind, Read, Write};
-use std::net::TcpStream;
+use std::os::unix::net::UnixStream;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+
+/// Where a test's server listens: a Unix socket in the test's own
+/// temporary directory, which no other test can take, as a free TCP
+/// port picked ahead of the server can be.
+pub fn socket_in(dir: &Path) -> PathBuf {
+    dir.join("app.sock")
+}
+
+/// `skate.toml`'s `address` for the server listening on `socket`.
+pub fn address(socket: &Path) -> String {
+    format!("unix:{}", socket.display())
+}
+
+/// Lets a read on `stream` wait up to `wait`. macOS refuses the option
+/// on a Unix socket whose peer has closed (`EINVAL`), where TCP takes
+/// it; what the peer sent before it closed is still read, then its end,
+/// so that refusal is no loss.
+pub fn wait_up_to(stream: &UnixStream, wait: Duration) {
+    if let Err(error) = stream.set_read_timeout(Some(wait)) {
+        assert_eq!(error.kind(), ErrorKind::InvalidInput, "{error}");
+    }
+}
 
 /// RFC 6455 §1.3's sample key, and the accept key it gives.
 pub const KEY: &str = "dGhlIHNhbXBsZSBub25jZQ==";
@@ -30,9 +53,10 @@ pub fn handshake(path: &str, extra: &str) -> String {
     )
 }
 
-/// Sends `request` and reads the response's head.
-pub fn ask(port: u16, request: &str) -> (TcpStream, String) {
-    let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+/// Sends `request` to the server on `socket` and reads the response's
+/// head.
+pub fn ask(socket: &Path, request: &str) -> (UnixStream, String) {
+    let mut stream = UnixStream::connect(socket).unwrap();
     stream
         .set_read_timeout(Some(Duration::from_secs(5)))
         .unwrap();
@@ -55,7 +79,7 @@ pub struct Frame {
 
 /// A client written frame by frame.
 pub struct Client {
-    pub stream: TcpStream,
+    pub stream: UnixStream,
     /// The 101's head.
     pub head: String,
 }
@@ -69,6 +93,10 @@ impl Client {
     /// message in pieces is its opcode with `last` false, then
     /// [`CONTINUATION`]s, the final one `last`.
     pub fn send_frame(&mut self, opcode: u8, payload: &[u8], last: bool) {
+        self.try_send_frame(opcode, payload, last).unwrap();
+    }
+
+    fn try_send_frame(&mut self, opcode: u8, payload: &[u8], last: bool) -> std::io::Result<()> {
         let mut out = vec![if last { 0x80 } else { 0 } | opcode];
         match payload.len() {
             n if n < 126 => out.push(0x80 | n as u8),
@@ -83,22 +111,34 @@ impl Client {
         }
         out.extend(MASK);
         out.extend(payload.iter().enumerate().map(|(i, b)| b ^ MASK[i % 4]));
-        self.stream.write_all(&out).unwrap();
+        self.stream.write_all(&out)
     }
 
     pub fn text(&mut self, text: &str) {
         self.send(TEXT, text.as_bytes());
     }
 
+    /// Sends a close, or answers the server's. A server that sent its
+    /// close and hung up is gone by the time the answer is written,
+    /// which a Unix socket says at once, where TCP says nothing; that's
+    /// the end the close was for, so it's no failure.
     pub fn close(&mut self, code: u16, reason: &str) {
         let mut payload = code.to_be_bytes().to_vec();
         payload.extend(reason.as_bytes());
-        self.send(CLOSE, &payload);
+        if let Err(error) = self.try_send_frame(CLOSE, &payload, true) {
+            assert!(
+                matches!(
+                    error.kind(),
+                    ErrorKind::BrokenPipe | ErrorKind::ConnectionReset
+                ),
+                "{error}"
+            );
+        }
     }
 
     /// The next frame, waiting up to `wait`.
     pub fn frame_within(&mut self, wait: Duration) -> Option<Frame> {
-        self.stream.set_read_timeout(Some(wait)).unwrap();
+        wait_up_to(&self.stream, wait);
         let mut head = [0u8; 2];
         match self.stream.read(&mut head[..1]) {
             Ok(0) => return None,
@@ -108,9 +148,7 @@ impl Client {
             }
             Err(error) => panic!("{error}"),
         }
-        self.stream
-            .set_read_timeout(Some(Duration::from_secs(5)))
-            .unwrap();
+        wait_up_to(&self.stream, Duration::from_secs(5));
         self.stream.read_exact(&mut head[1..]).unwrap();
         let length = match head[1] & 0x7f {
             126 => {
@@ -173,10 +211,10 @@ impl Client {
 }
 
 impl Client {
-    /// Opens a WebSocket on `path` on `port`, with `extra` headers,
-    /// expecting a 101.
-    pub fn connect(port: u16, path: &str, extra: &str) -> Client {
-        let (stream, head) = ask(port, &handshake(path, extra));
+    /// Opens a WebSocket on `path` on the server on `socket`, with
+    /// `extra` headers, expecting a 101.
+    pub fn connect(socket: &Path, path: &str, extra: &str) -> Client {
+        let (stream, head) = ask(socket, &handshake(path, extra));
         assert!(head.starts_with("HTTP/1.1 101"), "{head}");
         Client { stream, head }
     }
@@ -190,7 +228,7 @@ pub fn opening(path: &str) -> String {
 /// An event stream read as it arrives: its chunked body, decoded, and
 /// taken a block at a time, each block exactly as it was written.
 pub struct Stream {
-    pub stream: TcpStream,
+    pub stream: UnixStream,
     /// The 200's head.
     pub head: String,
     /// Read from the socket, not yet a whole chunk.
@@ -202,9 +240,10 @@ pub struct Stream {
 }
 
 impl Stream {
-    /// Opens an event stream on `path` on `port`, expecting a 200.
-    pub fn open(port: u16, path: &str) -> Stream {
-        let (stream, head) = ask(port, &opening(path));
+    /// Opens an event stream on `path` on the server on `socket`,
+    /// expecting a 200.
+    pub fn open(socket: &Path, path: &str) -> Stream {
+        let (stream, head) = ask(socket, &opening(path));
         assert!(head.starts_with("HTTP/1.1 200"), "{head}");
         Stream {
             stream,
@@ -221,7 +260,7 @@ impl Stream {
         if self.ended {
             return false;
         }
-        self.stream.set_read_timeout(Some(wait)).unwrap();
+        wait_up_to(&self.stream, wait);
         let mut buffer = [0u8; 8192];
         let read = match self.stream.read(&mut buffer) {
             Ok(0) => {

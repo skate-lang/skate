@@ -20,7 +20,9 @@ use std::time::{Duration, Instant};
 
 mod client;
 
-use client::{ACCEPT, BINARY, CLOSE, CONTINUATION, Client, PING, PONG, ask, handshake};
+use client::{
+    ACCEPT, BINARY, CLOSE, CONTINUATION, Client, PING, PONG, address, ask, handshake, socket_in,
+};
 
 /// The corpus's app, as it's served.
 fn corpus_app() -> String {
@@ -29,27 +31,29 @@ fn corpus_app() -> String {
     std::fs::read_to_string(path).unwrap()
 }
 
-/// A project in a new temporary directory, listening on a free port.
+/// A project in a new temporary directory, listening on a Unix socket
+/// there.
 struct Project {
     dir: tempfile::TempDir,
-    port: u16,
+    socket: PathBuf,
 }
 
 impl Project {
     /// `config` is the rest of `skate.toml` after the server's address:
     /// lines before any heading are the server's (`workers = 4`).
     fn new(config: &str, index: &str) -> Project {
+        let dir = tempfile::tempdir().unwrap();
         let project = Project {
-            dir: tempfile::tempdir().unwrap(),
-            port: free_port(),
+            socket: socket_in(dir.path()),
+            dir,
         };
         std::fs::create_dir_all(project.file("src")).unwrap();
         std::fs::write(
             project.file("skate.toml"),
             format!(
-                "[project]\nskate = '{}'\n\n[http]\ntrustedOrigins = ['https://chat.example.com']\n\n[profiles.production.server]\naddress = '127.0.0.1:{}'\n{config}",
+                "[project]\nskate = '{}'\n\n[http]\ntrustedOrigins = ['https://chat.example.com']\n\n[profiles.production.server]\naddress = '{}'\n{config}",
                 skate_config::toolchain(),
-                project.port
+                address(&project.socket)
             ),
         )
         .unwrap();
@@ -84,7 +88,7 @@ impl Project {
         let server = Server {
             child,
             log: Arc::clone(&log),
-            port: self.port,
+            socket: self.socket.clone(),
         };
         std::thread::spawn(move || {
             for line in lines.map_while(Result::ok) {
@@ -100,7 +104,7 @@ impl Project {
 struct Server {
     child: Child,
     log: Arc<Mutex<String>>,
-    port: u16,
+    socket: PathBuf,
 }
 
 impl Server {
@@ -148,14 +152,14 @@ impl Server {
 
     /// Opens a WebSocket on `path`, with `extra` headers.
     fn connect(&self, path: &str, extra: &str) -> Client {
-        let (stream, head) = ask(self.port, &handshake(path, extra));
+        let (stream, head) = ask(&self.socket, &handshake(path, extra));
         assert!(head.starts_with("HTTP/1.1 101"), "{head}\n{}", self.log());
         Client { stream, head }
     }
 
     /// The status a handshake on `path`, with `extra` headers, gets.
     fn status(&self, path: &str, extra: &str) -> u16 {
-        let (_, head) = ask(self.port, &handshake(path, extra));
+        let (_, head) = ask(&self.socket, &handshake(path, extra));
         head[9..12].parse().unwrap()
     }
 }
@@ -169,11 +173,6 @@ impl Drop for Server {
 
 /// How long to wait for what a server does.
 const WAIT: Duration = Duration::from_secs(20);
-
-fn free_port() -> u16 {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    listener.local_addr().unwrap().port()
-}
 
 fn signal(name: &str, pid: u32) {
     let status = Command::new("kill")
@@ -580,7 +579,7 @@ export constant app = Application.create(context = {{}}, onRequest = respond, on
 
 /// A WebSocket on `server`'s `path`, once `onOpen` has said `welcome`.
 fn open(project: &Project, path: &str) -> Client {
-    let mut client = Client::connect(project.port, path, "");
+    let mut client = Client::connect(&project.socket, path, "");
     assert_eq!(client.read(), "welcome");
     client
 }

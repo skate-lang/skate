@@ -11,15 +11,16 @@
 //! `interceptChannels`, is `corpus/features/channels` and
 //! `corpus/features/broadcast`.
 //!
-//! Each test starts a throwaway `redis-server` of its own on a free
-//! loopback port (one is stopped and started mid-test, another has its
-//! clients killed), from the directory `SKATE_TEST_REDIS_BIN` names or
-//! `PATH`. Without one the tests are skipped *loudly*, and
+//! Each test starts a throwaway `redis-server` of its own (one is
+//! stopped and started mid-test, another has its clients killed), from
+//! the directory `SKATE_TEST_REDIS_BIN` names or `PATH`. It and each
+//! `skate serve` listen on Unix sockets of their own, so no test can
+//! take another's port. Without one the tests are skipped *loudly*, and
 //! `SKATE_TEST_REDIS=required` makes that a failure, as for the Redis
 //! client's tests in `skate-test`.
 
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
@@ -29,7 +30,7 @@ use skate_resp::{Decoder, Frame, Progress};
 
 mod client;
 
-use client::Client as Socket;
+use client::{Client as Socket, address, socket_in};
 
 // ---- a throwaway Redis ----
 
@@ -65,51 +66,33 @@ fn redis_bin() -> Option<PathBuf> {
     found
 }
 
-/// A `redis-server` on a loopback port, stopped (and its directory
-/// removed) when this is dropped, or when the test process ends however
-/// it ends: the shell that runs it waits on this process's pipe.
+/// A `redis-server` on a Unix socket, with no TCP port, stopped (and its
+/// directory removed) when this is dropped, or when the test process
+/// ends however it ends: the shell that runs it waits on this process's
+/// pipe.
 struct Redis {
-    port: u16,
+    socket: PathBuf,
     supervisor: Child,
     dir: PathBuf,
 }
 
 impl Redis {
-    /// A server on a free port. A port free when it's picked can be
-    /// taken before Redis binds it, by a server another test starts,
-    /// and then Redis stops at once: another port is tried.
+    /// A server on a socket in a directory of its own.
     fn start(bin: &Path) -> Redis {
-        let mut taken = Vec::new();
-        for _ in 0..5 {
-            match Redis::try_on(bin, free_port()) {
-                Ok(redis) => return redis,
-                Err(log) => taken.push(log),
-            }
-        }
-        panic!(
-            "Redis found each port it was given taken:\n{}",
-            taken.join("\n")
-        );
+        Redis::on(bin, None)
     }
 
-    /// A server on `port`, which nothing else may be listening on.
-    fn on(bin: &Path, port: u16) -> Redis {
-        Redis::try_on(bin, port)
-            .unwrap_or_else(|log| panic!("Redis found port {port} taken:\n{log}"))
-    }
-
-    /// A server on `port`, or, when something else was listening there
-    /// first, its log.
-    fn try_on(bin: &Path, port: u16) -> Result<Redis, String> {
+    /// A server on `socket`, or (`None`) on one in its directory.
+    fn on(bin: &Path, socket: Option<&Path>) -> Redis {
         static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let dir =
-            std::env::temp_dir().join(format!("skate-channels-{}-{n}-{port}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("skate-channels-{}-{n}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
+        let socket = socket.map_or_else(|| dir.join("redis.sock"), Path::to_path_buf);
         let script = r#"
-bin="$1"; dir="$2"; port="$3"
-"$bin/redis-server" --port "$port" --bind 127.0.0.1 --save "" --appendonly no --dir "$dir" --logfile "$dir/log" 2>"$dir/err" &
+bin="$1"; dir="$2"; socket="$3"
+"$bin/redis-server" --port 0 --unixsocket "$socket" --unixsocketperm 700 --save "" --appendonly no --dir "$dir" --logfile "$dir/log" 2>"$dir/err" &
 redis=$!
 trap '' INT TERM HUP
 read _ || true
@@ -123,14 +106,14 @@ rm -rf "$dir"
             .arg("sh")
             .arg(bin)
             .arg(&dir)
-            .arg(port.to_string())
+            .arg(&socket)
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
             .unwrap();
         let redis = Redis {
-            port,
+            socket,
             supervisor,
             dir,
         };
@@ -138,10 +121,7 @@ rm -rf "$dir"
         loop {
             let log = std::fs::read_to_string(redis.dir.join("log")).unwrap_or_default();
             if log.contains("Ready to accept connections") {
-                return Ok(redis);
-            }
-            if log.contains("Address already in use") {
-                return Err(log);
+                return redis;
             }
             let err = std::fs::read_to_string(redis.dir.join("err")).unwrap_or_default();
             assert!(Instant::now() < deadline, "Redis didn't start:\n{log}{err}");
@@ -150,8 +130,18 @@ rm -rf "$dir"
     }
 
     fn client(&self) -> Client {
-        Client::to(self.port)
+        Client::to(&self.socket)
     }
+
+    /// The URL a program reaches it by.
+    fn url(&self) -> String {
+        url(&self.socket)
+    }
+}
+
+/// The URL of the Redis on `socket`.
+fn url(socket: &Path) -> String {
+    format!("unix://{}", socket.display())
 }
 
 impl Drop for Redis {
@@ -165,14 +155,14 @@ impl Drop for Redis {
 /// program: publishing as another service would, and asking the server
 /// what it holds.
 struct Client {
-    stream: TcpStream,
+    stream: UnixStream,
     decoder: Decoder,
     pending: Vec<u8>,
 }
 
 impl Client {
-    fn to(port: u16) -> Client {
-        let stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    fn to(socket: &Path) -> Client {
+        let stream = UnixStream::connect(socket).unwrap();
         stream
             .set_read_timeout(Some(Duration::from_secs(10)))
             .unwrap();
@@ -240,7 +230,7 @@ impl Client {
 
 // ---- the app ----
 
-/// The app the tests serve, on the Redis at `port`: `label` names its
+/// The app the tests serve, on the Redis on `redis`: `label` names its
 /// version, and `on_start` is Skate run in `onStart` (with `context` in
 /// scope), usually subscriptions.
 ///
@@ -252,7 +242,7 @@ impl Client {
 /// - `/subscribe?name=n` (`&pattern=1` for a pattern), `/unsubscribe`,
 ///   `/subscribed` and `/publish?name=n&text=t` do as they say.
 /// - `/slow?s=3` holds a worker on this version for three seconds.
-fn app(label: &str, port: u16, on_start: &str) -> String {
+fn app(label: &str, redis: &Path, on_start: &str) -> String {
     "import @skate.channel [Channel, ChannelMessage];
 import @skate.errors [SimpleError];
 import @skate.http [Application, Request, Response];
@@ -262,7 +252,7 @@ import @skate.timestamp [Duration, Timestamp];
 
 type Context = { label: string, cache: Redis };
 
-constant cache = Redis.configure('redis://127.0.0.1:PORT') ?? panic('configured');
+constant cache = Redis.configure('URL') ?? panic('configured');
 
 constant pause = (span: Duration): void => {
     constant until = Timestamp.now() + span;
@@ -328,7 +318,7 @@ export constant app = Application.create(
     onStart = prepare,
 );
 "
-    .replace("PORT", &port.to_string())
+    .replace("URL", &url(redis))
     .replace("LABEL", label)
     .replace("ON_START", on_start)
 }
@@ -338,30 +328,34 @@ fn subscribing(name: &str) -> String {
     format!("    configured(context, '{name}').subscribe(context, heard, missed);\n")
 }
 
-/// A project in a new temporary directory, listening on a free port.
+/// A project in a new temporary directory, listening on a Unix socket
+/// there.
 struct Project {
     dir: tempfile::TempDir,
-    port: u16,
+    socket: PathBuf,
     /// `REDIS_URL`, for a project that reads it.
     redis_url: Option<String>,
 }
 
 impl Project {
     /// `config` is the rest of `skate.toml`, after the address and the
-    /// Redis destination: lines before any heading are the server's.
-    fn new(redis: u16, config: &str, index: &str) -> Project {
+    /// grant of the Redis on `redis`: lines before any heading are the
+    /// server's.
+    fn new(redis: &Path, config: &str, index: &str) -> Project {
+        let dir = tempfile::tempdir().unwrap();
         let project = Project {
-            dir: tempfile::tempdir().unwrap(),
-            port: free_port(),
+            socket: socket_in(dir.path()),
+            dir,
             redis_url: None,
         };
         std::fs::create_dir_all(project.dir.path().join("src")).unwrap();
         std::fs::write(
             project.dir.path().join("skate.toml"),
             format!(
-                "[project]\nskate = '{}'\n\n[network]\ndestinations = ['redis://127.0.0.1:{redis}']\n\n[profiles.production.server]\naddress = '127.0.0.1:{}'\n{config}",
+                "[project]\nskate = '{}'\n\n[files]\nwrite = ['{}']\n\n[profiles.production.server]\naddress = '{}'\n{config}",
                 skate_config::toolchain(),
-                project.port
+                redis.display(),
+                address(&project.socket)
             ),
         )
         .unwrap();
@@ -369,15 +363,15 @@ impl Project {
         project
     }
 
-    /// `examples/<name>`, on the Redis at `redis`, which `REDIS_URL`
+    /// `examples/<name>`, on the Redis on `redis`, which `REDIS_URL`
     /// names.
-    fn example(redis: u16, name: &str) -> Project {
+    fn example(redis: &Path, name: &str) -> Project {
         let from = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../examples")
             .join(name)
             .join("src");
         let mut project = Project::new(redis, "", "");
-        project.redis_url = Some(format!("redis://127.0.0.1:{redis}"));
+        project.redis_url = Some(url(redis));
         for entry in std::fs::read_dir(from).unwrap() {
             let entry = entry.unwrap();
             std::fs::copy(
@@ -411,7 +405,7 @@ impl Project {
         let server = Server {
             child,
             log: Arc::clone(&log),
-            port: self.port,
+            socket: self.socket.clone(),
         };
         std::thread::spawn(move || {
             for line in lines.map_while(Result::ok) {
@@ -427,7 +421,7 @@ impl Project {
 struct Server {
     child: Child,
     log: Arc<Mutex<String>>,
-    port: u16,
+    socket: PathBuf,
 }
 
 impl Server {
@@ -483,7 +477,7 @@ impl Server {
     }
 
     fn get(&self, target: &str) -> (u16, String) {
-        get(self.port, target)
+        get(&self.socket, target)
     }
 
     fn signal(&self, name: &str) {
@@ -539,8 +533,8 @@ fn level_of(log: &str, message: &str) -> Option<String> {
         .map(|level| level.trim_end().to_string())
 }
 
-fn get(port: u16, target: &str) -> (u16, String) {
-    let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+fn get(socket: &Path, target: &str) -> (u16, String) {
+    let mut stream = UnixStream::connect(socket).unwrap();
     write!(
         stream,
         "GET {target} HTTP/1.1\r\nHost: test\r\nConnection: close\r\n\r\n"
@@ -553,11 +547,6 @@ fn get(port: u16, target: &str) -> (u16, String) {
         status,
         response.split_once("\r\n\r\n").unwrap().1.to_string(),
     )
-}
-
-fn free_port() -> u16 {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    listener.local_addr().unwrap().port()
 }
 
 /// Gives a lane time to run what it would have run, before asserting it
@@ -576,9 +565,9 @@ fn a_publish_from_outside_runs_the_handler() {
     let Some(bin) = redis_bin() else { return };
     let redis = Redis::start(&bin);
     let project = Project::new(
-        redis.port,
+        &redis.socket,
         "",
-        &app("one", redis.port, &subscribing("news")),
+        &app("one", &redis.socket, &subscribing("news")),
     );
     let server = project.serve();
     let mut client = redis.client();
@@ -606,7 +595,7 @@ fn a_handler_runs_only_after_on_start_returns() {
     pause(Duration.fromMilliseconds(300));
     log('info', 'onStart returning');
 ";
-    let project = Project::new(redis.port, "", &app("one", redis.port, on_start));
+    let project = Project::new(&redis.socket, "", &app("one", &redis.socket, on_start));
     let server = project.serve();
     server.wait_for("heard early ");
     let said = server.messages();
@@ -625,14 +614,14 @@ fn two_processes_each_run_every_message_in_order() {
     let Some(bin) = redis_bin() else { return };
     let redis = Redis::start(&bin);
     let a = Project::new(
-        redis.port,
+        &redis.socket,
         "workers = 4\n",
-        &app("a", redis.port, &subscribing("news")),
+        &app("a", &redis.socket, &subscribing("news")),
     );
     let b = Project::new(
-        redis.port,
+        &redis.socket,
         "workers = 4\n",
-        &app("b", redis.port, &subscribing("news")),
+        &app("b", &redis.socket, &subscribing("news")),
     );
     let (a, b) = (a.serve(), b.serve());
     assert_eq!(
@@ -675,9 +664,9 @@ fn a_slow_handler_holds_up_its_own_channel_only() {
     let redis = Redis::start(&bin);
     let on_start = format!("{}{}", subscribing("a"), subscribing("b"));
     let project = Project::new(
-        redis.port,
+        &redis.socket,
         "workers = 4\n",
-        &app("one", redis.port, &on_start),
+        &app("one", &redis.socket, &on_start),
     );
     let server = project.serve();
     let mut client = redis.client();
@@ -717,7 +706,7 @@ fn a_pattern_hears_the_channels_it_matches() {
         "    configured(context, 'orders.*', pattern = true).subscribe(context, heard, missed);
     configured(context, '__keyevent@0__:expired').subscribe(context, heard, missed);
 ";
-    let project = Project::new(redis.port, "", &app("one", redis.port, on_start));
+    let project = Project::new(&redis.socket, "", &app("one", &redis.socket, on_start));
     let server = project.serve();
     assert_eq!(client.patterns(), 1);
     client.publish("orders.created", b"1");
@@ -763,7 +752,7 @@ fn a_pattern_hears_the_channels_it_matches() {
 fn subscribing_and_unsubscribing_from_a_request() {
     let Some(bin) = redis_bin() else { return };
     let redis = Redis::start(&bin);
-    let project = Project::new(redis.port, "", &app("one", redis.port, ""));
+    let project = Project::new(&redis.socket, "", &app("one", &redis.socket, ""));
     let server = project.serve();
     let mut client = redis.client();
     assert_eq!(client.subscribers("live"), 0);
@@ -800,11 +789,13 @@ fn subscribing_and_unsubscribing_from_a_request() {
 #[test]
 fn a_redis_that_is_down_at_start_is_waited_for() {
     let Some(bin) = redis_bin() else { return };
-    let port = free_port();
-    let project = Project::new(port, "", &app("one", port, &subscribing("news")));
+    let place = tempfile::tempdir().unwrap();
+    let socket = place.path().join("redis.sock");
+    let shown = url(&socket);
+    let project = Project::new(&socket, "", &app("one", &socket, &subscribing("news")));
     let server = project.serve();
     let warning = server.wait_for(&format!(
-        "the subscriber connection to redis://127.0.0.1:{port} couldn't be opened: "
+        "the subscriber connection to {shown} couldn't be opened: "
     ));
     assert!(
         warning.ends_with("; trying again, and each channel's `onMissed` runs once it's open"),
@@ -821,15 +812,14 @@ fn a_redis_that_is_down_at_start_is_waited_for() {
         (
             200,
             format!(
-                "publishing to the channel `news` failed: couldn't connect to redis://127.0.0.1:{port}: nothing is listening at 127.0.0.1:{port}: check the port, and that the server is running"
+                "publishing to the channel `news` failed: couldn't connect to {shown}: there's no socket at `{}`: check the path, and that the server is running",
+                socket.display()
             )
         )
     );
-    let redis = Redis::on(&bin, port);
+    let redis = Redis::on(&bin, Some(&socket));
     server.wait_for("missed news by one");
-    server.wait_for(&format!(
-        "the subscriber connection to redis://127.0.0.1:{port} is back"
-    ));
+    server.wait_for(&format!("the subscriber connection to {shown} is back"));
     let mut client = redis.client();
     assert_eq!(client.subscribers("news"), 1);
     client.publish("news", b"up");
@@ -853,7 +843,7 @@ fn a_killed_connection_reconnects_and_runs_on_missed() {
     let Some(bin) = redis_bin() else { return };
     let redis = Redis::start(&bin);
     let on_start = format!("{}{}", subscribing("news"), subscribing("prices"));
-    let project = Project::new(redis.port, "", &app("one", redis.port, &on_start));
+    let project = Project::new(&redis.socket, "", &app("one", &redis.socket, &on_start));
     let server = project.serve();
     let mut client = redis.client();
     assert!(matches!(
@@ -861,8 +851,8 @@ fn a_killed_connection_reconnects_and_runs_on_missed() {
         Frame::Integer(1)
     ));
     let lost = server.wait_for(&format!(
-        "the subscriber connection to redis://127.0.0.1:{} was lost: ",
-        redis.port
+        "the subscriber connection to {} was lost: ",
+        redis.url()
     ));
     assert!(
         lost.ends_with(
@@ -896,9 +886,9 @@ fn falling_behind_the_buffer_drops_what_waits_and_runs_on_missed() {
     let Some(bin) = redis_bin() else { return };
     let redis = Redis::start(&bin);
     let project = Project::new(
-        redis.port,
+        &redis.socket,
         "\n[profiles.production.subscriptions]\nbuffer = '1KB'\nmessage = '1KB'\n",
-        &app("one", redis.port, &subscribing("news")),
+        &app("one", &redis.socket, &subscribing("news")),
     );
     let server = project.serve();
     let mut client = redis.client();
@@ -968,9 +958,9 @@ fn a_failing_handler_is_logged_and_the_next_message_runs() {
     let Some(bin) = redis_bin() else { return };
     let redis = Redis::start(&bin);
     let project = Project::new(
-        redis.port,
+        &redis.socket,
         "",
-        &app("one", redis.port, &subscribing("news")),
+        &app("one", &redis.socket, &subscribing("news")),
     );
     let server = project.serve();
     let mut client = redis.client();
@@ -1016,16 +1006,16 @@ fn a_reload_runs_both_versions_until_the_old_one_is_released() {
     let Some(bin) = redis_bin() else { return };
     let redis = Redis::start(&bin);
     let project = Project::new(
-        redis.port,
+        &redis.socket,
         "workers = 4\n",
-        &app("one", redis.port, &subscribing("news")),
+        &app("one", &redis.socket, &subscribing("news")),
     );
     let server = project.serve();
     let mut client = redis.client();
-    let port = server.port;
-    let slow = std::thread::spawn(move || get(port, "/slow?s=4"));
+    let socket = server.socket.clone();
+    let slow = std::thread::spawn(move || get(&socket, "/slow?s=4"));
     std::thread::sleep(Duration::from_millis(200));
-    project.write(&app("two", redis.port, &subscribing("news")));
+    project.write(&app("two", &redis.socket, &subscribing("news")));
     server.signal("HUP");
     server.wait_for("reloaded: version 2 ");
     assert_eq!(client.subscribers("news"), 1);
@@ -1067,16 +1057,16 @@ fn a_failed_on_start_leaves_no_subscription() {
     let Some(bin) = redis_bin() else { return };
     let redis = Redis::start(&bin);
     let project = Project::new(
-        redis.port,
+        &redis.socket,
         "",
-        &app("one", redis.port, &subscribing("news")),
+        &app("one", &redis.socket, &subscribing("news")),
     );
     let server = project.serve();
     let failing = format!(
         "{}    if (context.label == 'two') {{\n        fail SimpleError({{ reason: 'not today' }});\n    }}\n",
         subscribing("only")
     );
-    project.write(&app("two", redis.port, &failing));
+    project.write(&app("two", &redis.socket, &failing));
     server.signal("HUP");
     server.wait_for("reload failed, so version 1 keeps serving: ");
     let mut client = redis.client();
@@ -1101,9 +1091,9 @@ fn shutdown_drops_what_waits_and_says_how_many() {
     let Some(bin) = redis_bin() else { return };
     let redis = Redis::start(&bin);
     let project = Project::new(
-        redis.port,
+        &redis.socket,
         "",
-        &app("one", redis.port, &subscribing("news")),
+        &app("one", &redis.socket, &subscribing("news")),
     );
     let server = project.serve();
     let mut client = redis.client();
@@ -1140,9 +1130,9 @@ fn one_channel_over_the_maximum_panics_naming_the_setting() {
     let Some(bin) = redis_bin() else { return };
     let redis = Redis::start(&bin);
     let project = Project::new(
-        redis.port,
+        &redis.socket,
         "\n[profiles.production.subscriptions]\nmaximum = 1\n",
-        &app("one", redis.port, &subscribing("news")),
+        &app("one", &redis.socket, &subscribing("news")),
     );
     let server = project.serve();
     assert_eq!(server.get("/subscribe?name=more").0, 500);
@@ -1166,9 +1156,9 @@ fn unsubscribing_drops_what_waits_in_the_lane() {
     let Some(bin) = redis_bin() else { return };
     let redis = Redis::start(&bin);
     let project = Project::new(
-        redis.port,
+        &redis.socket,
         "workers = 4\n",
-        &app("one", redis.port, &subscribing("news")),
+        &app("one", &redis.socket, &subscribing("news")),
     );
     let server = project.serve();
     let mut client = redis.client();
@@ -1198,9 +1188,9 @@ fn measure_one_lane() {
     let Some(bin) = redis_bin() else { return };
     let redis = Redis::start(&bin);
     let project = Project::new(
-        redis.port,
+        &redis.socket,
         "",
-        &app("one", redis.port, &subscribing("news")),
+        &app("one", &redis.socket, &subscribing("news")),
     );
     let server = project.serve();
     let mut client = redis.client();
@@ -1240,7 +1230,7 @@ fn measure_one_lane() {
 /// An app with one `Broadcast` on the channel `broadcast`: a WebSocket
 /// on `/socket?group=g` joins `g` as it opens, and `/send?group=g&text=t`
 /// sends `t` to `g`, answering `sent` or the publish's failure.
-fn broadcasting(port: u16) -> String {
+fn broadcasting(redis: &Path) -> String {
     "import @skate.broadcast [Broadcast];
 import @skate.channel [Channel];
 import @skate.http [Application, Request, Response, WebSocket, WebSocketHandler];
@@ -1248,7 +1238,7 @@ import @skate.redis [Redis];
 
 type Context = { members: Broadcast };
 
-constant cache = Redis.configure('redis://127.0.0.1:PORT') ?? panic('configured');
+constant cache = Redis.configure('URL') ?? panic('configured');
 
 constant param = (request: Request, name: string): string => request.url.query.get(name) ?? '';
 
@@ -1279,7 +1269,7 @@ export constant app = Application.create(
     onRequest = respond,
 );
 "
-    .replace("PORT", &port.to_string())
+    .replace("URL", &url(redis))
 }
 
 /// Waits until `count` clients are subscribed to `channel`.
@@ -1307,15 +1297,15 @@ fn a_broadcast_reaches_the_members_in_every_process() {
     let Some(bin) = redis_bin() else { return };
     let redis = Redis::start(&bin);
     let (a, b) = (
-        Project::new(redis.port, "", &broadcasting(redis.port)),
-        Project::new(redis.port, "", &broadcasting(redis.port)),
+        Project::new(&redis.socket, "", &broadcasting(&redis.socket)),
+        Project::new(&redis.socket, "", &broadcasting(&redis.socket)),
     );
     let (a, b) = (a.serve(), b.serve());
     assert_eq!(redis.client().subscribers("broadcast"), 0);
-    let mut in_a = Socket::connect(a.port, "/socket?group=g", "");
+    let mut in_a = Socket::connect(&a.socket, "/socket?group=g", "");
     wait_for_subscribers(&redis, "broadcast", 1);
-    let mut in_b = Socket::connect(b.port, "/socket?group=g", "");
-    let mut elsewhere = Socket::connect(b.port, "/socket?group=h", "");
+    let mut in_b = Socket::connect(&b.socket, "/socket?group=g", "");
+    let mut elsewhere = Socket::connect(&b.socket, "/socket?group=h", "");
     wait_for_subscribers(&redis, "broadcast", 2);
     for (server, text) in [(&b, "1"), (&a, "2"), (&b, "3")] {
         assert_eq!(
@@ -1345,10 +1335,10 @@ fn a_broadcast_reaches_the_members_in_every_process() {
     b.stop();
 }
 
-/// Sends `request` to `port` and reads the whole response: its status,
-/// its head and its body.
-fn exchange(port: u16, request: &str) -> (u16, String, String) {
-    let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+/// Sends `request` to the server on `socket` and reads the whole
+/// response: its status, its head and its body.
+fn exchange(socket: &Path, request: &str) -> (u16, String, String) {
+    let mut stream = UnixStream::connect(socket).unwrap();
     stream.write_all(request.as_bytes()).unwrap();
     let mut response = String::new();
     stream.read_to_string(&mut response).unwrap();
@@ -1358,14 +1348,14 @@ fn exchange(port: u16, request: &str) -> (u16, String, String) {
 
 /// `POST target` with a JSON body and the cookie `cookie` (`""` for
 /// none): the status, and the `name=value` of a cookie it sets.
-fn post_as(port: u16, target: &str, cookie: &str, json: &str) -> (u16, String) {
+fn post_as(socket: &Path, target: &str, cookie: &str, json: &str) -> (u16, String) {
     let cookie = if cookie.is_empty() {
         String::new()
     } else {
         format!("Cookie: {cookie}\r\n")
     };
     let (status, head, _) = exchange(
-        port,
+        socket,
         &format!(
             "POST {target} HTTP/1.1\r\nHost: test\r\nConnection: close\r\n{cookie}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{json}",
             json.len()
@@ -1391,16 +1381,16 @@ fn the_chat_runs_in_two_processes() {
     let Some(bin) = redis_bin() else { return };
     let redis = Redis::start(&bin);
     let (a, b) = (
-        Project::example(redis.port, "chat"),
-        Project::example(redis.port, "chat"),
+        Project::example(&redis.socket, "chat"),
+        Project::example(&redis.socket, "chat"),
     );
     let (a, b) = (a.serve(), b.serve());
-    let (status, ann) = post_as(a.port, "/signin", "", r#"{"name":"Ann"}"#);
+    let (status, ann) = post_as(&a.socket, "/signin", "", r#"{"name":"Ann"}"#);
     assert_eq!(status, 200, "{}", a.log());
     assert!(ann.starts_with("__Host-session="), "{ann}");
-    let (_, bob) = post_as(b.port, "/signin", "", r#"{"name":"Bob"}"#);
-    let mut in_a = Socket::connect(a.port, "/chat/lobby", &format!("Cookie: {ann}\r\n"));
-    let mut in_b = Socket::connect(b.port, "/chat/lobby", &format!("Cookie: {bob}\r\n"));
+    let (_, bob) = post_as(&b.socket, "/signin", "", r#"{"name":"Bob"}"#);
+    let mut in_a = Socket::connect(&a.socket, "/chat/lobby", &format!("Cookie: {ann}\r\n"));
+    let mut in_b = Socket::connect(&b.socket, "/chat/lobby", &format!("Cookie: {bob}\r\n"));
     // Both processes listen to the lines before anything is said.
     wait_for_subscribers(&redis, "chat-lines", 2);
     in_a.text("hello");
@@ -1410,7 +1400,7 @@ fn the_chat_runs_in_two_processes() {
     let hi = r#"{"from":"Bob","text":"hi"}"#;
     assert_eq!(in_b.read(), hi);
     assert_eq!([in_a.read(), in_a.read()], [hello, hi]);
-    assert_eq!(post_as(b.port, "/signout", &ann, "").0, 200);
+    assert_eq!(post_as(&b.socket, "/signout", &ann, "").0, 200);
     assert_eq!(in_a.closed(), (3000, "session ended".into()));
     in_b.text("still here");
     assert_eq!(in_b.read(), r#"{"from":"Bob","text":"still here"}"#);

@@ -21,7 +21,8 @@
 //! *loudly*, and `SKATE_TEST_POSTGRES=required` makes that a failure.
 
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::TcpListener;
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -29,7 +30,7 @@ use std::time::{Duration, Instant};
 
 mod client;
 
-use client::Stream;
+use client::{Stream, address, socket_in};
 
 // ---- a throwaway Postgres ----
 
@@ -59,11 +60,25 @@ fn bin_dir() -> Option<PathBuf> {
     std::env::split_paths(&std::env::var_os("PATH")?).find(|dir| has(dir))
 }
 
-/// The throwaway server: its port, and where `psql` is.
+/// The throwaway server: the directory its socket is in, its TCP port
+/// (for the one case about TLS, which a socket doesn't have), and where
+/// `psql` is.
 struct Postgres {
+    dir: PathBuf,
     port: u16,
     bin: PathBuf,
-    _supervisor: Mutex<Child>,
+    _supervisor: Mutex<Supervised>,
+}
+
+/// The shell that runs the server: stopped, with the server, when this
+/// is dropped (its pipe closes) or when the test process ends.
+struct Supervised(Child);
+
+impl Drop for Supervised {
+    fn drop(&mut self) {
+        drop(self.0.stdin.take());
+        let _ = self.0.wait();
+    }
 }
 
 /// The server the tests share, or `None` after saying loudly that they
@@ -85,30 +100,6 @@ fn start() -> Option<Postgres> {
         shout(banner);
         return None;
     };
-    let dir = std::env::temp_dir().join(format!("skate-pg-channels-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("a temporary directory");
-    let out = Command::new(bin.join("initdb"))
-        .args([
-            "-U",
-            "skate",
-            "-A",
-            "trust",
-            "--no-sync",
-            "-E",
-            "UTF8",
-            "--locale=C",
-            "-D",
-        ])
-        .arg(dir.join("data"))
-        .output()
-        .expect("initdb runs");
-    assert!(
-        out.status.success(),
-        "initdb: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    let port = free_port();
     // Its stdin is this process's pipe: when this process ends, `read`
     // returns, and the server is stopped and its directory removed.
     let script = r#"
@@ -120,47 +111,108 @@ kill -QUIT "$pg" 2>/dev/null
 wait "$pg" 2>/dev/null
 rm -rf "$2"
 "#;
-    let supervisor = Command::new("/bin/sh")
-        .arg("-c")
-        .arg(script)
-        .arg("sh")
-        .arg(&bin)
-        .arg(&dir)
-        .arg(port.to_string())
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .expect("the supervising shell starts");
-    let log = dir.join("log");
-    let deadline = Instant::now() + Duration::from_secs(30);
-    while !std::fs::read_to_string(&log)
-        .is_ok_and(|text| text.contains("ready to accept connections"))
-    {
+    // Its socket is what the tests use; its TCP port is for the one case
+    // about TLS. A port free when it's picked can be taken before
+    // Postgres binds it, by a server another test starts, and then
+    // Postgres stops at once: stopping its shell removes its directory,
+    // so each try starts from `initdb`, on another port.
+    let mut taken = Vec::new();
+    for attempt in 0..5 {
+        let dir = std::env::temp_dir().join(format!(
+            "skate-pg-channels-{}-{attempt}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("a temporary directory");
+        let out = Command::new(bin.join("initdb"))
+            .args([
+                "-U",
+                "skate",
+                "-A",
+                "trust",
+                "--no-sync",
+                "-E",
+                "UTF8",
+                "--locale=C",
+                "-D",
+            ])
+            .arg(dir.join("data"))
+            .output()
+            .expect("initdb runs");
         assert!(
-            Instant::now() < deadline,
-            "Postgres didn't start:\n{}",
-            std::fs::read_to_string(&log).unwrap_or_default()
+            out.status.success(),
+            "initdb: {}",
+            String::from_utf8_lossy(&out.stderr)
         );
-        std::thread::sleep(Duration::from_millis(20));
+        let port = free_port();
+        let supervisor = Supervised(
+            Command::new("/bin/sh")
+                .arg("-c")
+                .arg(script)
+                .arg("sh")
+                .arg(&bin)
+                .arg(&dir)
+                .arg(port.to_string())
+                .stdin(Stdio::piped())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .expect("the supervising shell starts"),
+        );
+        let log = dir.join("log");
+        let deadline = Instant::now() + Duration::from_secs(30);
+        loop {
+            let text = std::fs::read_to_string(&log).unwrap_or_default();
+            if text.contains("ready to accept connections") {
+                shout(&format!(
+                    "postgres channel tests: a throwaway server in {}, on 127.0.0.1:{port} for TLS\n",
+                    dir.display()
+                ));
+                return Some(Postgres {
+                    dir,
+                    port,
+                    bin,
+                    _supervisor: Mutex::new(supervisor),
+                });
+            }
+            if text.contains("could not bind")
+                || text.contains("could not create any TCP/IP sockets")
+            {
+                // The shell stops, and removes the directory, when its
+                // pipe closes.
+                drop(supervisor);
+                taken.push(text);
+                break;
+            }
+            assert!(Instant::now() < deadline, "Postgres didn't start:\n{text}");
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
-    shout(&format!(
-        "postgres channel tests: a throwaway server on 127.0.0.1:{port}, in {}\n",
-        dir.display()
-    ));
-    Some(Postgres {
-        port,
-        bin,
-        _supervisor: Mutex::new(supervisor),
-    })
+    panic!(
+        "Postgres found each port it was given taken:\n{}",
+        taken.join("\n")
+    );
 }
 
 impl Postgres {
-    /// The URL a project connects with, as `name` (its
-    /// `application_name`, so a test can find its own connections).
+    /// The URL a project connects with, on the server's socket, as
+    /// `name` (its `application_name`, so a test can find its own
+    /// connections).
     fn url(&self, name: &str) -> String {
         format!(
-            "postgres://skate@127.0.0.1:{}/postgres?sslmode=disable&application_name={name}",
+            "postgres://skate@{}:{}/postgres?application_name={name}",
+            self.dir.display().to_string().replace('/', "%2F"),
+            self.port
+        )
+    }
+
+    /// `skate.toml`'s grants for reaching it: its socket, and its TCP
+    /// port.
+    fn grants(&self) -> String {
+        format!(
+            "[network]\ndestinations = ['postgres://127.0.0.1:{}']\n\n[files]\nwrite = ['{}/.s.PGSQL.{}']\n",
+            self.port,
+            self.dir.display(),
             self.port
         )
     }
@@ -177,7 +229,7 @@ impl Postgres {
                 "-v",
                 "ON_ERROR_STOP=1",
                 "-h",
-                "127.0.0.1",
+                &self.dir.display().to_string(),
                 "-p",
                 &self.port.to_string(),
                 "-U",
@@ -325,30 +377,32 @@ fn subscribing(name: &str) -> String {
     format!("    configured(context, '{name}').subscribe(context, heard, missed);\n")
 }
 
-/// A project in a new temporary directory, listening on a free port,
-/// with `DATABASE_URL` set to `database` when it's served.
+/// A project in a new temporary directory, listening on a Unix socket
+/// there, with `DATABASE_URL` set to `database` when it's served.
 struct Project {
     dir: tempfile::TempDir,
-    port: u16,
+    socket: PathBuf,
     database: Option<String>,
 }
 
 impl Project {
     /// `config` is the rest of `skate.toml`, after the address and the
-    /// Postgres destination: lines before any heading are the server's.
-    fn new(postgres: u16, config: &str, index: &str) -> Project {
+    /// grants for `pg`: lines before any heading are the server's.
+    fn new(pg: &Postgres, config: &str, index: &str) -> Project {
+        let dir = tempfile::tempdir().unwrap();
         let project = Project {
-            dir: tempfile::tempdir().unwrap(),
-            port: free_port(),
+            socket: socket_in(dir.path()),
+            dir,
             database: None,
         };
         std::fs::create_dir_all(project.dir.path().join("src")).unwrap();
         std::fs::write(
             project.dir.path().join("skate.toml"),
             format!(
-                "[project]\nskate = '{}'\n\n[network]\ndestinations = ['postgres://127.0.0.1:{postgres}']\n\n[profiles.production.server]\naddress = '127.0.0.1:{}'\n{config}",
+                "[project]\nskate = '{}'\n\n{}\n[profiles.production.server]\naddress = '{}'\n{config}",
                 skate_config::toolchain(),
-                project.port
+                pg.grants(),
+                address(&project.socket)
             ),
         )
         .unwrap();
@@ -361,7 +415,7 @@ impl Project {
         let from = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../examples")
             .join(name);
-        let mut project = Project::new(pg.port, "", "");
+        let mut project = Project::new(pg, "", "");
         project.database = Some(url.to_string());
         for name in ["index.sk8", "index.test.sk8"] {
             std::fs::copy(
@@ -395,7 +449,7 @@ impl Project {
         let server = Server {
             child,
             log: Arc::clone(&log),
-            port: self.port,
+            socket: self.socket.clone(),
         };
         std::thread::spawn(move || {
             for line in lines.map_while(Result::ok) {
@@ -411,7 +465,7 @@ impl Project {
 struct Server {
     child: Child,
     log: Arc<Mutex<String>>,
-    port: u16,
+    socket: PathBuf,
 }
 
 impl Server {
@@ -467,7 +521,7 @@ impl Server {
     }
 
     fn get(&self, target: &str) -> (u16, String) {
-        get(self.port, target)
+        get(&self.socket, target)
     }
 
     fn signal(&self, name: &str) {
@@ -523,8 +577,8 @@ fn level_of(log: &str, message: &str) -> Option<String> {
         .map(|level| level.trim_end().to_string())
 }
 
-fn get(port: u16, target: &str) -> (u16, String) {
-    let stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+fn get(socket: &Path, target: &str) -> (u16, String) {
+    let stream = UnixStream::connect(socket).unwrap();
     exchange(
         stream,
         &format!("GET {target} HTTP/1.1\r\nHost: test\r\nConnection: close\r\n\r\n"),
@@ -532,8 +586,8 @@ fn get(port: u16, target: &str) -> (u16, String) {
 }
 
 /// A `POST` of `json` to `target`.
-fn post(port: u16, target: &str, json: &str) -> (u16, String) {
-    let stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+fn post(socket: &Path, target: &str, json: &str) -> (u16, String) {
+    let stream = UnixStream::connect(socket).unwrap();
     exchange(
         stream,
         &format!(
@@ -544,7 +598,7 @@ fn post(port: u16, target: &str, json: &str) -> (u16, String) {
 }
 
 /// Sends `request` and reads the response: its status and its body.
-fn exchange(mut stream: TcpStream, request: &str) -> (u16, String) {
+fn exchange(mut stream: UnixStream, request: &str) -> (u16, String) {
     stream.write_all(request.as_bytes()).unwrap();
     let mut response = String::new();
     stream.read_to_string(&mut response).unwrap();
@@ -582,7 +636,7 @@ CREATE TRIGGER trigger_jobs_queued AFTER INSERT ON trigger_jobs
     FOR EACH ROW EXECUTE FUNCTION tell_trigger_jobs();",
     );
     let url = pg.url("trigger");
-    let project = Project::new(pg.port, "", &app("one", &url, &subscribing("trigger_jobs")));
+    let project = Project::new(pg, "", &app("one", &url, &subscribing("trigger_jobs")));
     let server = project.serve();
     pg.psql("NOTIFY trigger_jobs, '7';");
     assert_eq!(server.wait_for("heard "), "heard 7 on trigger_jobs by one");
@@ -605,12 +659,12 @@ fn two_processes_each_run_every_message_in_order() {
     let Some(pg) = postgres() else { return };
     let url = pg.url("two");
     let a = Project::new(
-        pg.port,
+        pg,
         "workers = 4\n",
         &app("a", &url, &subscribing("two_news")),
     );
     let b = Project::new(
-        pg.port,
+        pg,
         "workers = 4\n",
         &app("b", &url, &subscribing("two_news")),
     );
@@ -655,7 +709,7 @@ fn two_processes_each_run_every_message_in_order() {
 fn a_publish_in_a_transaction_is_sent_at_commit_and_never_on_rollback() {
     let Some(pg) = postgres() else { return };
     let project = Project::new(
-        pg.port,
+        pg,
         "workers = 4\n",
         &app("one", &pg.url("transaction"), &subscribing("tx_news")),
     );
@@ -720,7 +774,7 @@ fn a_channel_name_is_listened_to_as_written() {
         subscribing("caps"),
         subscribing(&long)
     );
-    let project = Project::new(pg.port, "", &app("one", &pg.url("caps"), &on_start));
+    let project = Project::new(pg, "", &app("one", &pg.url("caps"), &on_start));
     let server = project.serve();
     pg.psql("SELECT pg_notify('Caps', 'as written');");
     server.wait_for("heard as written on Caps by one");
@@ -739,11 +793,7 @@ fn a_channel_name_is_listened_to_as_written() {
 #[test]
 fn a_publish_over_the_size_limit_is_refused_before_it_is_sent() {
     let Some(pg) = postgres() else { return };
-    let project = Project::new(
-        pg.port,
-        "",
-        &app("one", &pg.url("size"), &subscribing("big")),
-    );
+    let project = Project::new(pg, "", &app("one", &pg.url("size"), &subscribing("big")));
     let server = project.serve();
     assert_eq!(
         server.get("/publish?name=big&text=fits&pad=7897"),
@@ -771,7 +821,7 @@ fn a_terminated_listener_reconnects_and_runs_on_missed() {
     let Some(pg) = postgres() else { return };
     let on_start = format!("{}{}", subscribing("kill_news"), subscribing("kill_prices"));
     let url = pg.url("terminated");
-    let project = Project::new(pg.port, "", &app("one", &url, &on_start));
+    let project = Project::new(pg, "", &app("one", &url, &on_start));
     let server = project.serve();
     assert_eq!(
         pg.psql(
@@ -819,7 +869,7 @@ fn the_listener_keeps_to_the_urls_tls_rules() {
         "postgres://skate@127.0.0.1:{}/postgres?sslmode=require",
         pg.port
     );
-    let project = Project::new(pg.port, "", &app("one", &url, &subscribing("tls_news")));
+    let project = Project::new(pg, "", &app("one", &url, &subscribing("tls_news")));
     let server = project.serve();
     let warning = server.wait_for(&format!(
         "the listening connection to {url} couldn't be opened: "
@@ -852,7 +902,7 @@ fn a_reload_names_the_subscriptions_it_drops() {
         subscribing("reload_kept"),
         subscribing("reload_gone")
     );
-    let project = Project::new(pg.port, "workers = 4\n", &app("one", &url, &both));
+    let project = Project::new(pg, "workers = 4\n", &app("one", &url, &both));
     let server = project.serve();
     project.write(&app("two", &url, &subscribing("reload_kept")));
     server.signal("HUP");
@@ -929,7 +979,7 @@ fn the_back_office_runs_in_two_processes() {
         wait_for_answer(server, "/flags", r#"{"newCheckout":true,"banner":"Sale"}"#);
     }
     assert_eq!(
-        post(a.port, "/orders", r#"{"item":"tea"}"#),
+        post(&a.socket, "/orders", r#"{"item":"tea"}"#),
         (201, r#"{"id":1}"#.into())
     );
     let started = Instant::now();
@@ -978,8 +1028,8 @@ fn the_progress_bar_runs_in_two_processes() {
          INSERT INTO batches (import_id, size) VALUES (1, 10), (1, 10), (1, 5);",
     );
     let mut pages = [
-        Stream::open(a.port, "/imports/1/progress"),
-        Stream::open(b.port, "/imports/1/progress"),
+        Stream::open(&a.socket, "/imports/1/progress"),
+        Stream::open(&b.socket, "/imports/1/progress"),
     ];
     for page in &mut pages {
         assert_eq!(page.event(), "data: {\"done\":0,\"total\":25}\n\n");

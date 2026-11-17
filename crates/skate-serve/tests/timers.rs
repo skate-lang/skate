@@ -9,10 +9,15 @@
 //! `corpus/features/timers` and `corpus/features/shared`.
 
 use std::io::{BufRead, BufReader, Read, Write};
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+
+mod client;
+
+use client::{address, socket_in};
 
 /// The app the tests serve: `label` names its version.
 ///
@@ -112,10 +117,11 @@ export constant app = Application.create(context = Context({{ label: '{label}' }
     )
 }
 
-/// A project in a new temporary directory, listening on a free port.
+/// A project in a new temporary directory, listening on a Unix socket
+/// there.
 struct Project {
     dir: tempfile::TempDir,
-    port: u16,
+    socket: PathBuf,
 }
 
 impl Project {
@@ -124,8 +130,8 @@ impl Project {
     fn new(config: &str, index: &str) -> Project {
         let dir = tempfile::tempdir().unwrap();
         let project = Project {
+            socket: socket_in(dir.path()),
             dir,
-            port: free_port(),
         };
         std::fs::create_dir_all(project.file("src")).unwrap();
         project.configure(config);
@@ -137,9 +143,9 @@ impl Project {
         std::fs::write(
             self.file("skate.toml"),
             format!(
-                "[project]\nskate = '{}'\n\n[profiles.production.server]\naddress = '127.0.0.1:{}'\n{config}",
+                "[project]\nskate = '{}'\n\n[profiles.production.server]\naddress = '{}'\n{config}",
                 skate_config::toolchain(),
-                self.port
+                address(&self.socket)
             ),
         )
         .unwrap();
@@ -171,7 +177,7 @@ impl Project {
         let server = Server {
             child,
             log: Arc::clone(&log),
-            port: self.port,
+            socket: self.socket.clone(),
         };
         std::thread::spawn(move || {
             for line in lines.map_while(Result::ok) {
@@ -187,7 +193,7 @@ impl Project {
 struct Server {
     child: Child,
     log: Arc<Mutex<String>>,
-    port: u16,
+    socket: PathBuf,
 }
 
 impl Server {
@@ -225,7 +231,7 @@ impl Server {
     }
 
     fn get(&self, target: &str) -> (u16, String) {
-        get(self.port, target)
+        get(&self.socket, target)
     }
 
     fn signal(&self, name: &str) {
@@ -266,8 +272,8 @@ fn messages(log: &str) -> Vec<String> {
         .collect()
 }
 
-fn get(port: u16, target: &str) -> (u16, String) {
-    let mut stream = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+fn get(socket: &Path, target: &str) -> (u16, String) {
+    let mut stream = UnixStream::connect(socket).unwrap();
     write!(
         stream,
         "GET {target} HTTP/1.1\r\nHost: test\r\nConnection: close\r\n\r\n"
@@ -280,11 +286,6 @@ fn get(port: u16, target: &str) -> (u16, String) {
         status,
         response.split_once("\r\n\r\n").unwrap().1.to_string(),
     )
-}
-
-fn free_port() -> u16 {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    listener.local_addr().unwrap().port()
 }
 
 /// How late `fired {key} on {label} after Nms (src/index.sk8:15)` says
@@ -387,9 +388,9 @@ fn a_reload_drops_the_old_version_s_timers_once_it_is_released() {
     let project = Project::new("workers = 4\n", &app("one"));
     let server = project.serve();
     server.wait_for("fired start on one");
-    let port = server.port;
+    let socket = server.socket.clone();
     // Holds version 1 for a few seconds after the reload.
-    let slow = std::thread::spawn(move || get(port, "/slow?s=6"));
+    let slow = std::thread::spawn(move || get(&socket, "/slow?s=6"));
     std::thread::sleep(Duration::from_millis(200));
     server.get("/set?key=during&ms=2500");
     server.get("/set?key=reminder:17&ms=60000");
@@ -498,10 +499,12 @@ fn shutdown_runs_no_timer() {
 fn a_shared_value_set_in_one_request_is_read_on_every_worker() {
     let project = Project::new("workers = 4\n", &app("one"));
     let server = project.serve();
-    let port = server.port;
     let read_on_four = || {
         let reads: Vec<_> = (0..4)
-            .map(|_| std::thread::spawn(move || get(port, "/note?hold=400")))
+            .map(|_| {
+                let socket = server.socket.clone();
+                std::thread::spawn(move || get(&socket, "/note?hold=400"))
+            })
             .collect();
         reads
             .into_iter()
@@ -582,9 +585,10 @@ fn a_reload_that_changes_the_timer_maximum_is_refused() {
     server.stop();
 }
 
-/// A POST of a JSON `body` on `port`, answered: the status.
-fn post_json(port: u16, target: &str, body: &str) -> u16 {
-    let mut stream = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+/// A POST of a JSON `body` to the server on `socket`, answered: the
+/// status.
+fn post_json(socket: &Path, target: &str, body: &str) -> u16 {
+    let mut stream = UnixStream::connect(socket).unwrap();
     write!(
         stream,
         "POST {target} HTTP/1.1\r\nHost: test\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
@@ -620,7 +624,7 @@ fn the_reminders_example_sends_what_was_written_before_a_restart() {
     let later = at(jiff::SignedDuration::from_millis(1500));
     assert_eq!(
         post_json(
-            server.port,
+            &server.socket,
             "/reminders",
             &format!(r#"{{"message": "after the restart", "due": "{later}"}}"#)
         ),
@@ -628,7 +632,7 @@ fn the_reminders_example_sends_what_was_written_before_a_restart() {
     );
     let now = at(jiff::SignedDuration::from_secs(-1));
     post_json(
-        server.port,
+        &server.socket,
         "/reminders",
         &format!(r#"{{"message": "at once", "due": "{now}"}}"#),
     );

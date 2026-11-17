@@ -10,11 +10,15 @@
 //! `corpus/features/connection_groups`.
 
 use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
-use std::net::TcpStream;
+use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+
+mod client;
+
+use client::{address, socket_in, wait_up_to};
 
 /// The app the tests serve.
 ///
@@ -89,27 +93,29 @@ export constant app = Application.create(
 );
 ";
 
-/// A project in a new temporary directory, listening on a free port.
+/// A project in a new temporary directory, listening on a Unix socket
+/// there.
 struct Project {
     dir: tempfile::TempDir,
-    port: u16,
+    socket: PathBuf,
 }
 
 impl Project {
     /// `config` is the rest of `skate.toml` after the server's address:
     /// lines before any heading are the server's (`workers = 4`).
     fn new(config: &str) -> Project {
+        let dir = tempfile::tempdir().unwrap();
         let project = Project {
-            dir: tempfile::tempdir().unwrap(),
-            port: free_port(),
+            socket: socket_in(dir.path()),
+            dir,
         };
         std::fs::create_dir_all(project.file("src")).unwrap();
         std::fs::write(
             project.file("skate.toml"),
             format!(
-                "[project]\nskate = '{}'\n\n[profiles.production.server]\naddress = '127.0.0.1:{}'\n{config}",
+                "[project]\nskate = '{}'\n\n[profiles.production.server]\naddress = '{}'\n{config}",
                 skate_config::toolchain(),
-                project.port
+                address(&project.socket)
             ),
         )
         .unwrap();
@@ -135,7 +141,7 @@ impl Project {
         let server = Server {
             child,
             log: Arc::clone(&log),
-            port: self.port,
+            socket: self.socket.clone(),
         };
         std::thread::spawn(move || {
             for line in lines.map_while(Result::ok) {
@@ -151,7 +157,7 @@ impl Project {
 struct Server {
     child: Child,
     log: Arc<Mutex<String>>,
-    port: u16,
+    socket: PathBuf,
 }
 
 impl Server {
@@ -193,7 +199,7 @@ impl Server {
 
     /// Opens a WebSocket on `path`.
     fn connect(&self, path: &str) -> Client {
-        let mut stream = TcpStream::connect(("127.0.0.1", self.port)).unwrap();
+        let mut stream = UnixStream::connect(&self.socket).unwrap();
         stream
             .set_read_timeout(Some(Duration::from_secs(5)))
             .unwrap();
@@ -216,8 +222,8 @@ impl Server {
     }
 
     /// Sends a `POST` to `target` without waiting for the answer.
-    fn post(&self, target: &str) -> TcpStream {
-        let mut stream = TcpStream::connect(("127.0.0.1", self.port)).unwrap();
+    fn post(&self, target: &str) -> UnixStream {
+        let mut stream = UnixStream::connect(&self.socket).unwrap();
         stream
             .set_read_timeout(Some(Duration::from_secs(10)))
             .unwrap();
@@ -238,14 +244,14 @@ impl Drop for Server {
 }
 
 /// The answer to a request: its status line, and its body.
-fn answer(mut stream: TcpStream) -> (String, String) {
+fn answer(mut stream: UnixStream) -> (String, String) {
     let mut text = String::new();
     stream.read_to_string(&mut text).unwrap();
     let (head, body) = text.split_once("\r\n\r\n").unwrap();
     (head.lines().next().unwrap().to_string(), body.to_string())
 }
 
-fn read_head(stream: &mut TcpStream) -> String {
+fn read_head(stream: &mut UnixStream) -> String {
     let mut head = Vec::new();
     let mut byte = [0];
     while !head.ends_with(b"\r\n\r\n") {
@@ -258,17 +264,12 @@ fn read_head(stream: &mut TcpStream) -> String {
 /// How long to wait for what a server does.
 const WAIT: Duration = Duration::from_secs(30);
 
-fn free_port() -> u16 {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    listener.local_addr().unwrap().port()
-}
-
 const TEXT: u8 = 0x1;
 const CLOSE: u8 = 0x8;
 
 /// A client that only reads.
 struct Client {
-    stream: TcpStream,
+    stream: UnixStream,
 }
 
 impl Client {
@@ -355,14 +356,15 @@ fn a_thousand_members_have_the_message_while_the_only_worker_is_still_busy() {
     let server = project.serve();
     let mut clients: Vec<Client> = (0..1000).map(|_| server.join()).collect();
     let sent = Instant::now();
-    let post = server.post("/announce?text=news&hold");
+    let mut post = server.post("/announce?text=news&hold");
     for client in &mut clients {
         assert_eq!(client.read(), "news");
     }
     let read = sent.elapsed();
     post.set_nonblocking(true).unwrap();
     let mut byte = [0];
-    let unanswered = post.peek(&mut byte);
+    // A byte read here fails the case below, so it's no loss to take it.
+    let unanswered = post.read(&mut byte);
     assert!(
         matches!(&unanswered, Err(error) if error.kind() == ErrorKind::WouldBlock),
         "the POST was answered before the members read the message ({unanswered:?}, after {read:?})"
@@ -441,9 +443,7 @@ fn each_version_sends_to_its_own_groups() {
     let (_, members) = answer(server.post("/announce?text=two"));
     assert_eq!(members, "1");
     assert_eq!(new.read(), "two");
-    old.stream
-        .set_read_timeout(Some(Duration::from_millis(500)))
-        .unwrap();
+    wait_up_to(&old.stream, Duration::from_millis(500));
     let mut byte = [0];
     let nothing = old.stream.read(&mut byte);
     assert!(

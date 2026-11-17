@@ -20,11 +20,15 @@
 //! that a failure.
 
 use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+
+mod client;
+
+use client::{address, socket_in, wait_up_to};
 
 // ---- throwaway servers ----
 
@@ -112,19 +116,21 @@ fn wait_for_file(file: &Path, ready: &str, what: &str) {
     }
 }
 
-/// A scratch directory of this test process's own, under `/tmp`: a
-/// Unix socket's path in it must fit in 103 bytes, which the system's
-/// temporary directory on macOS leaves no room for.
+/// A scratch directory of this test process's own, under `/tmp`, a new
+/// one each time: a Unix socket's path in it must fit in 103 bytes,
+/// which the system's temporary directory on macOS leaves no room for.
 fn scratch(name: &str) -> PathBuf {
-    let dir = PathBuf::from(format!("/tmp/skate-sc-{}-{name}", std::process::id()));
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = PathBuf::from(format!("/tmp/skate-sc-{}-{n}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
-/// A `redis-server` on a loopback port.
+/// A `redis-server` on a Unix socket, with no TCP port.
 struct Redis {
-    port: u16,
+    socket: PathBuf,
     _server: Supervised,
 }
 
@@ -136,10 +142,9 @@ impl Redis {
             "SKATE_TEST_REDIS",
             "REDIS",
         )?;
-        let port = free_port();
-        let dir = scratch(&format!("redis-{port}"));
+        let dir = scratch("redis");
         let script = r#"
-"$1/redis-server" --port "$3" --bind 127.0.0.1 --save "" --appendonly no --dir "$2" --logfile "$2/log" 2>"$2/err" &
+"$1/redis-server" --port 0 --unixsocket "$2/redis.sock" --unixsocketperm 700 --save "" --appendonly no --dir "$2" --logfile "$2/log" 2>"$2/err" &
 redis=$!
 trap '' INT TERM HUP
 read _ || true
@@ -147,27 +152,30 @@ kill "$redis" 2>/dev/null
 wait "$redis" 2>/dev/null
 rm -rf "$2"
 "#;
-        let server = Supervised::start(
-            script,
-            &[
-                bin.to_str().unwrap(),
-                dir.to_str().unwrap(),
-                &port.to_string(),
-            ],
-        );
+        let server = Supervised::start(script, &[bin.to_str().unwrap(), dir.to_str().unwrap()]);
         wait_for_file(&dir.join("log"), "Ready to accept connections", "Redis");
         Some(Redis {
-            port,
+            socket: dir.join("redis.sock"),
             _server: server,
         })
     }
+
+    /// The URL a program reaches it by.
+    fn url(&self) -> String {
+        format!("unix://{}", self.socket.display())
+    }
 }
 
-/// A throwaway Postgres, its own for the one test that uses it.
+/// A throwaway Postgres, its own for the one test that uses it, on a
+/// Unix socket in `dir`, with no TCP port.
 struct Postgres {
-    port: u16,
+    dir: PathBuf,
     _server: Supervised,
 }
+
+/// The port in the name of Postgres's socket, `.s.PGSQL.5432`: nothing
+/// binds it, since the server listens on no TCP address.
+const POSTGRES_PORT: u16 = 5432;
 
 impl Postgres {
     fn start() -> Option<Postgres> {
@@ -177,8 +185,7 @@ impl Postgres {
             "SKATE_TEST_POSTGRES",
             "POSTGRES",
         )?;
-        let port = free_port();
-        let dir = scratch(&format!("postgres-{port}"));
+        let dir = scratch("postgres");
         let out = Command::new(bin.join("initdb"))
             .args([
                 "-U",
@@ -200,7 +207,7 @@ impl Postgres {
             String::from_utf8_lossy(&out.stderr)
         );
         let script = r#"
-"$1/postgres" -D "$2/data" -c listen_addresses=127.0.0.1 -c port="$3" -c unix_socket_directories="$2" -c fsync=off -c synchronous_commit=off -c full_page_writes=off >"$2/log" 2>&1 &
+"$1/postgres" -D "$2/data" -c listen_addresses= -c port="$3" -c unix_socket_directories="$2" -c fsync=off -c synchronous_commit=off -c full_page_writes=off >"$2/log" 2>&1 &
 pg=$!
 trap '' INT TERM HUP
 read _ || true
@@ -213,14 +220,23 @@ rm -rf "$2"
             &[
                 bin.to_str().unwrap(),
                 dir.to_str().unwrap(),
-                &port.to_string(),
+                &POSTGRES_PORT.to_string(),
             ],
         );
         wait_for_file(&dir.join("log"), "ready to accept connections", "Postgres");
         Some(Postgres {
-            port,
+            dir,
             _server: server,
         })
+    }
+
+    /// The URL a program reaches it by: its socket's directory as the
+    /// host.
+    fn url(&self) -> String {
+        format!(
+            "postgres://skate@{}:{POSTGRES_PORT}/postgres",
+            self.dir.display().to_string().replace('/', "%2F")
+        )
     }
 }
 
@@ -334,38 +350,48 @@ constant respond = (context: Context, request: Request, response: Response): Res
 export constant app = Application.create(context = Context({ sessions }), onRequest = respond);
 ";
 
-/// A project in a new temporary directory, listening on a free port,
-/// serving `APP` with `store`, on the Redis and the database given.
+/// A project in a new temporary directory, listening on a Unix socket
+/// there, serving `APP` with `store`, on the Redis and the database
+/// given.
 struct Project {
     dir: tempfile::TempDir,
-    port: u16,
+    socket: PathBuf,
 }
 
 impl Project {
     fn new(store: &str, redis: &str, database: &str) -> Project {
+        let dir = tempfile::tempdir().unwrap();
         let project = Project {
-            dir: tempfile::tempdir().unwrap(),
-            port: free_port(),
+            socket: socket_in(dir.path()),
+            dir,
         };
-        let mut destinations = vec![format!("'{redis}'")];
-        if database.starts_with("postgres:") {
-            let host = database
-                .split('/')
-                .nth(2)
-                .unwrap()
-                .rsplit('@')
-                .next()
-                .unwrap();
-            destinations.push(format!("'postgres://{host}'"));
+        // A socket is granted as a file the program writes to; a server
+        // on the network, as a destination.
+        let mut files = vec!["'sessions.sqlite'".to_string()];
+        let mut destinations = Vec::new();
+        match redis.strip_prefix("unix://") {
+            Some(socket) => files.push(format!("'{socket}'")),
+            None => destinations.push(format!("'{redis}'")),
+        }
+        if let Some(rest) = database.strip_prefix("postgres://") {
+            let place = rest.split('/').next().unwrap().rsplit('@').next().unwrap();
+            let (host, port) = place.rsplit_once(':').unwrap();
+            match host.strip_prefix("%2F") {
+                Some(folder) => {
+                    files.push(format!("'/{}/.s.PGSQL.{port}'", folder.replace("%2F", "/")))
+                }
+                None => destinations.push(format!("'postgres://{place}'")),
+            }
         }
         std::fs::create_dir_all(project.dir.path().join("src")).unwrap();
         std::fs::write(
             project.dir.path().join("skate.toml"),
             format!(
-                "[project]\nskate = '{}'\n\n[files]\nwrite = ['sessions.sqlite']\n\n[network]\ndestinations = [{}]\n\n[profiles.production.server]\naddress = '127.0.0.1:{}'\nworkers = 4\n",
+                "[project]\nskate = '{}'\n\n[files]\nwrite = [{}]\n\n[network]\ndestinations = [{}]\n\n[profiles.production.server]\naddress = '{}'\nworkers = 4\n",
                 skate_config::toolchain(),
+                files.join(", "),
                 destinations.join(", "),
-                project.port
+                address(&project.socket)
             ),
         )
         .unwrap();
@@ -395,7 +421,7 @@ impl Project {
         let server = Server {
             child,
             log: Arc::clone(&log),
-            port: self.port,
+            socket: self.socket.clone(),
             _dir: self.dir,
         };
         std::thread::spawn(move || {
@@ -412,7 +438,7 @@ impl Project {
 struct Server {
     child: Child,
     log: Arc<Mutex<String>>,
-    port: u16,
+    socket: PathBuf,
     _dir: tempfile::TempDir,
 }
 
@@ -448,7 +474,7 @@ impl Server {
     /// Asks with `cookie`; the status, the cookie the response sets (its
     /// `name=value`), and the body.
     fn ask(&self, method: &str, target: &str, cookie: &str) -> (u16, String, String) {
-        ask(self.port, method, target, cookie)
+        ask(&self.socket, method, target, cookie)
     }
 
     /// Signs in as `name` on this server, and gives the cookie.
@@ -460,7 +486,7 @@ impl Server {
 
     /// A guarded connection, tagged `tag`, carrying `cookie`.
     fn connect(&self, tag: &str, cookie: &str) -> Socket {
-        Socket::open(self.port, &format!("/socket?tag={tag}"), cookie)
+        Socket::open(&self.socket, &format!("/socket?tag={tag}"), cookie)
     }
 }
 
@@ -474,13 +500,8 @@ impl Drop for Server {
 /// How long to wait for what a server does.
 const WAIT: Duration = Duration::from_secs(20);
 
-fn free_port() -> u16 {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    listener.local_addr().unwrap().port()
-}
-
-fn ask(port: u16, method: &str, target: &str, cookie: &str) -> (u16, String, String) {
-    let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+fn ask(socket: &Path, method: &str, target: &str, cookie: &str) -> (u16, String, String) {
+    let mut stream = UnixStream::connect(socket).unwrap();
     let cookie = if cookie.is_empty() {
         String::new()
     } else {
@@ -521,13 +542,13 @@ struct Frame {
 }
 
 struct Socket {
-    stream: TcpStream,
+    stream: UnixStream,
 }
 
 impl Socket {
     /// Opens a connection to `path` carrying `cookie`, past its 101.
-    fn open(port: u16, path: &str, cookie: &str) -> Socket {
-        let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    fn open(socket: &Path, path: &str, cookie: &str) -> Socket {
+        let mut stream = UnixStream::connect(socket).unwrap();
         stream
             .set_read_timeout(Some(Duration::from_secs(5)))
             .unwrap();
@@ -562,7 +583,7 @@ impl Socket {
 
     /// The next frame, waiting up to `wait`.
     fn frame_within(&mut self, wait: Duration) -> Option<Frame> {
-        self.stream.set_read_timeout(Some(wait)).unwrap();
+        wait_up_to(&self.stream, wait);
         let mut head = [0u8; 2];
         match self.stream.read(&mut head[..1]) {
             Ok(0) => return None,
@@ -572,9 +593,7 @@ impl Socket {
             }
             Err(error) => panic!("{error}"),
         }
-        self.stream
-            .set_read_timeout(Some(Duration::from_secs(5)))
-            .unwrap();
+        wait_up_to(&self.stream, Duration::from_secs(5));
         self.stream.read_exact(&mut head[1..]).unwrap();
         let length = match head[1] & 0x7f {
             126 => {
@@ -631,7 +650,7 @@ fn ended() -> (u16, String) {
 #[test]
 fn a_sign_out_on_one_server_closes_the_connection_another_holds() {
     let Some(redis) = Redis::start() else { return };
-    let url = format!("redis://127.0.0.1:{}", redis.port);
+    let url = redis.url();
     let store = "SessionStore.create(Visitor, cache)";
     let a = Project::new(store, &url, "sqlite::memory:").serve();
     let b = Project::new(store, &url, "sqlite::memory:").serve();
@@ -661,7 +680,7 @@ fn a_sign_out_on_one_server_closes_the_connection_another_holds() {
 #[test]
 fn a_sign_out_with_the_channel_down_still_signs_out_and_closes_here() {
     let Some(redis) = Redis::start() else { return };
-    let url = format!("redis://127.0.0.1:{}", redis.port);
+    let url = redis.url();
     let store = "SessionStore.create(Visitor, DatabaseBackend({ db }), endedChannel = try Channel.configure(cache, 'session_ended'))";
     let server = Project::new(store, &url, "sqlite:sessions.sqlite").serve();
     let ann = server.sign_in("Ann");
@@ -690,10 +709,7 @@ fn a_sign_out_with_the_channel_down_still_signs_out_and_closes_here() {
 #[test]
 fn without_an_ended_channel_another_server_closes_at_its_next_check() {
     let Some(pg) = Postgres::start() else { return };
-    let database = format!(
-        "postgres://skate@127.0.0.1:{}/postgres?sslmode=disable",
-        pg.port
-    );
+    let database = pg.url();
     let store = "SessionStore.create(Visitor, db, idle = Duration.fromMinutes(1))";
     // A Redis destination nothing uses, for the template's `cache`.
     let unused = "redis://127.0.0.1:1";
@@ -737,9 +753,9 @@ fn a_read_that_records_a_use_keeps_a_change_made_meanwhile() {
     let ann = server.sign_in("Ann");
     std::thread::sleep(Duration::from_millis(150));
     let reader = {
-        let port = server.port;
+        let socket = server.socket.clone();
         let ann = ann.clone();
-        std::thread::spawn(move || ask(port, "GET", "/whoami?slow=1", &ann).2)
+        std::thread::spawn(move || ask(&socket, "GET", "/whoami?slow=1", &ann).2)
     };
     std::thread::sleep(Duration::from_millis(100));
     assert_eq!(server.ask("POST", "/bump", &ann).2, "bumped");

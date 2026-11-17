@@ -12,7 +12,7 @@
 //! `event_stream.rs`.
 
 use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
-use std::net::TcpStream;
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
@@ -20,7 +20,7 @@ use std::time::{Duration, Instant};
 
 mod client;
 
-use client::{Client, Stream, ask, opening};
+use client::{Client, Stream, address, ask, opening, socket_in};
 
 /// The app the tests serve, its lines tagged with `code` so a reload can
 /// be told apart.
@@ -102,27 +102,29 @@ export constant app = Application.create(
     )
 }
 
-/// A project in a new temporary directory, listening on a free port.
+/// A project in a new temporary directory, listening on a Unix socket
+/// there.
 struct Project {
     dir: tempfile::TempDir,
-    port: u16,
+    socket: PathBuf,
 }
 
 impl Project {
     /// `config` is the rest of `skate.toml` after the server's address:
     /// lines before any heading are the server's (`workers = 4`).
     fn new(config: &str) -> Project {
+        let dir = tempfile::tempdir().unwrap();
         let project = Project {
-            dir: tempfile::tempdir().unwrap(),
-            port: free_port(),
+            socket: socket_in(dir.path()),
+            dir,
         };
         std::fs::create_dir_all(project.file("src")).unwrap();
         std::fs::write(
             project.file("skate.toml"),
             format!(
-                "[project]\nskate = '{}'\n\n[profiles.production.server]\naddress = '127.0.0.1:{}'\n{config}",
+                "[project]\nskate = '{}'\n\n[profiles.production.server]\naddress = '{}'\n{config}",
                 skate_config::toolchain(),
-                project.port
+                address(&project.socket)
             ),
         )
         .unwrap();
@@ -157,7 +159,7 @@ impl Project {
         let server = Server {
             child,
             log: Arc::clone(&log),
-            port: self.port,
+            socket: self.socket.clone(),
         };
         std::thread::spawn(move || {
             for line in lines.map_while(Result::ok) {
@@ -173,7 +175,7 @@ impl Project {
 struct Server {
     child: Child,
     log: Arc<Mutex<String>>,
-    port: u16,
+    socket: PathBuf,
 }
 
 impl Server {
@@ -218,7 +220,7 @@ impl Server {
     /// Opens an event stream on `/events`, and reads its `retry:` and its
     /// `ready`: it's in the group then. Gives the `retry:`'s wait.
     fn watch(&self, code: &str) -> (Stream, u64) {
-        let mut stream = Stream::open(self.port, "/events");
+        let mut stream = Stream::open(&self.socket, "/events");
         let retry = stream.block();
         let wait = retry
             .strip_prefix("retry: ")
@@ -231,14 +233,14 @@ impl Server {
 
     /// Opens a WebSocket on `/socket`, and reads its `ready`.
     fn join(&self) -> Client {
-        let mut client = Client::connect(self.port, "/socket", "");
+        let mut client = Client::connect(&self.socket, "/socket", "");
         assert_eq!(client.read(), "ready");
         client
     }
 
     /// Sends a `POST` to `target` without waiting for the answer.
-    fn post(&self, target: &str) -> TcpStream {
-        let mut stream = TcpStream::connect(("127.0.0.1", self.port)).unwrap();
+    fn post(&self, target: &str) -> UnixStream {
+        let mut stream = UnixStream::connect(&self.socket).unwrap();
         stream
             .set_read_timeout(Some(Duration::from_secs(10)))
             .unwrap();
@@ -259,7 +261,7 @@ impl Drop for Server {
 }
 
 /// The answer to a request: its status line, and its body.
-fn answer(mut stream: TcpStream) -> (String, String) {
+fn answer(mut stream: UnixStream) -> (String, String) {
     let mut text = String::new();
     stream.read_to_string(&mut text).unwrap();
     let (head, body) = text.split_once("\r\n\r\n").unwrap();
@@ -268,11 +270,6 @@ fn answer(mut stream: TcpStream) -> (String, String) {
 
 /// How long to wait for what a server does.
 const WAIT: Duration = Duration::from_secs(20);
-
-fn free_port() -> u16 {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    listener.local_addr().unwrap().port()
-}
 
 fn signal(name: &str, pid: u32) {
     let status = Command::new("kill")
@@ -304,7 +301,7 @@ fn streams_and_websockets_in_one_group_get_one_send_with_no_run_per_member() {
     let mut streams: Vec<Stream> = (0..50).map(|_| server.watch("old").0).collect();
     let mut sockets: Vec<Client> = (0..50).map(|_| server.join()).collect();
     let sent = Instant::now();
-    let post = server.post("/announce?text=news&hold");
+    let mut post = server.post("/announce?text=news&hold");
     for stream in &mut streams {
         assert_eq!(stream.event(), "data: news\n\n");
     }
@@ -314,7 +311,8 @@ fn streams_and_websockets_in_one_group_get_one_send_with_no_run_per_member() {
     let read = sent.elapsed();
     post.set_nonblocking(true).unwrap();
     let mut byte = [0];
-    let unanswered = post.peek(&mut byte);
+    // A byte read here fails the case below, so it's no loss to take it.
+    let unanswered = post.read(&mut byte);
     assert!(
         matches!(&unanswered, Err(error) if error.kind() == ErrorKind::WouldBlock),
         "the POST was answered before the members read the message ({unanswered:?}, after {read:?})"
@@ -337,7 +335,7 @@ fn one_stream_past_the_maximum_is_answered_503_and_websockets_still_open() {
     let project = Project::new("\n[profiles.production.eventStreams]\nmaximum = 2\n");
     let server = project.serve();
     let _streams = [server.watch("old"), server.watch("old")];
-    let (_, head) = ask(server.port, &opening("/events"));
+    let (_, head) = ask(&server.socket, &opening("/events"));
     assert!(head.starts_with("HTTP/1.1 503"), "{head}");
     server.wait_for("GET /events 503 ");
     assert!(

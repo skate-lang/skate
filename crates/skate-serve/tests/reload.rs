@@ -8,10 +8,15 @@
 //! ends, however it ends.
 
 use std::io::{BufRead, BufReader, Read, Write};
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+
+mod client;
+
+use client::{address, socket_in};
 
 /// Answers every request with `answer`, and `/slow` after three seconds.
 fn answering(answer: &str) -> String {
@@ -40,10 +45,11 @@ export constant app = Application.create(context = {{}}, onRequest = respond);
 /// The `[daemon]` table the tests run with: files beside `skate.toml`.
 const DAEMON: &str = "[profiles.production.daemon]\npidFile = 'app.pid'\nlogFile = 'app.log'\n";
 
-/// A project in a new temporary directory, listening on a free port.
+/// A project in a new temporary directory, listening on a Unix socket
+/// there.
 struct Project {
     dir: tempfile::TempDir,
-    port: u16,
+    socket: PathBuf,
 }
 
 impl Project {
@@ -52,22 +58,24 @@ impl Project {
     fn new(config: &str, index: &str) -> Project {
         let dir = tempfile::tempdir().unwrap();
         let project = Project {
+            socket: socket_in(dir.path()),
             dir,
-            port: free_port(),
         };
         std::fs::create_dir_all(project.file("src")).unwrap();
-        project.configure(project.port, config);
+        project.configure(&project.socket, config);
         project.write(index);
         project
     }
 
-    /// Writes `skate.toml` again: the address on `port`, then `config`.
-    fn configure(&self, port: u16, config: &str) {
+    /// Writes `skate.toml` again: the address on `socket`, then
+    /// `config`.
+    fn configure(&self, socket: &Path, config: &str) {
         std::fs::write(
             self.file("skate.toml"),
             format!(
-                "[project]\nskate = '{}'\n\n[profiles.production.server]\naddress = '127.0.0.1:{port}'\n{config}",
-                skate_config::toolchain()
+                "[project]\nskate = '{}'\n\n[profiles.production.server]\naddress = '{}'\n{config}",
+                skate_config::toolchain(),
+                address(socket)
             ),
         )
         .unwrap();
@@ -148,7 +156,7 @@ impl Project {
 
     /// A GET, answered: the status and the body.
     fn get(&self, target: &str) -> (u16, String) {
-        get(self.port, target)
+        get(&self.socket, target)
     }
 
     /// The log file of a server in the background.
@@ -167,9 +175,9 @@ impl Project {
     }
 }
 
-/// A GET on `port`, answered: the status and the body.
-fn get(port: u16, target: &str) -> (u16, String) {
-    let mut stream = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+/// A GET to the server on `socket`, answered: the status and the body.
+fn get(socket: &Path, target: &str) -> (u16, String) {
+    let mut stream = UnixStream::connect(socket).unwrap();
     write!(
         stream,
         "GET {target} HTTP/1.1\r\nHost: test\r\nConnection: close\r\n\r\n"
@@ -282,11 +290,6 @@ fn reloaded_code(log: &str, version: u64) -> String {
         .find(|m| m.starts_with(&start))
         .unwrap_or_else(|| panic!("no {start:?}:\n{log}"));
     line[start.len()..start.len() + 12].to_string()
-}
-
-fn free_port() -> u16 {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    listener.local_addr().unwrap().port()
 }
 
 fn text(bytes: &[u8]) -> String {
@@ -411,7 +414,7 @@ fn skate_serve_reload_reloads_a_server_in_the_background() {
     assert_eq!(record["pid"], pid);
     let settings = record["settings"].as_array().unwrap();
     for (name, value) in [
-        ("server.address", format!("127.0.0.1:{}", project.port)),
+        ("server.address", address(&project.socket)),
         ("limits.time", "'30s'".to_string()),
         (
             "daemon.pidFile",
@@ -466,8 +469,8 @@ fn a_request_running_through_a_reload_finishes_on_the_old_version() {
     let project = Project::new("workers = 4\n", &answering("old"));
     let _cleanup = Cleanup::of(&project);
     let server = project.foreground();
-    let port = project.port;
-    let slow = std::thread::spawn(move || get(port, "/slow"));
+    let socket = project.socket.clone();
+    let slow = std::thread::spawn(move || get(&socket, "/slow"));
     // The slow request is running on version 1.
     std::thread::sleep(Duration::from_millis(300));
     project.write(&answering("new"));
@@ -584,11 +587,11 @@ fn a_setting_fixed_at_start_is_refused_naming_it() {
     let project = Project::new(DAEMON, &answering("one"));
     let _cleanup = Cleanup::of(&project);
     let pid = project.start();
-    let (old, new) = (project.port, free_port());
+    let (old, new) = (&project.socket, project.file("other.sock"));
     let toml = project.file("skate.toml").display().to_string();
     let path = project.path().display().to_string();
     project.configure(
-        new,
+        &new,
         &format!(
             "{DAEMON}\n[profiles.production.limits]\ntime = '5s'\n\n[profiles.production.websockets]\nmessage = '1MB'\n"
         ),
@@ -599,17 +602,19 @@ fn a_setting_fixed_at_start_is_refused_naming_it() {
         text(&output.stderr),
         format!(
             "error: {toml} changes settings the server reads only as it starts, under `[profiles.production]`:
-    server.address: 127.0.0.1:{old} → 127.0.0.1:{new}
+    server.address: {} → {}
     limits.time: '30s' → '5s'
     websockets.message: '64KB' → '1MB'
   Restart the server to use them (`skate serve stop {path}`, then start it as before), or change them back to reload the rest
 not reloading: nothing was sent to process {pid}, which goes on serving as it was
-"
+",
+            address(old),
+            address(&new)
         )
     );
 
     // Only the address, sent anyway.
-    project.configure(new, DAEMON);
+    project.configure(&new, DAEMON);
     project.write(&answering("two"));
     signal("HUP", pid);
     eventually("the refusal", || project.log().contains("reload refused"));
@@ -620,7 +625,7 @@ not reloading: nothing was sent to process {pid}, which goes on serving as it wa
             format!(
                 "reload refused, so version 1 keeps serving: {toml} changes a setting the server reads only as it starts, under `[profiles.production]`. Restart the server to use it (`skate serve stop {path}`, then `skate serve -d {path}`), or change it back to reload the rest"
             ),
-            format!("  server.address: 127.0.0.1:{old} → 127.0.0.1:{new}"),
+            format!("  server.address: {} → {}", address(old), address(&new)),
         ]
     );
     assert_eq!(get(old, "/"), (200, "one".into()));
@@ -663,8 +668,7 @@ export constant app = Application.create(context = {}, onRequest = respond);
     let _cleanup = Cleanup::of(&project);
     let server = project.foreground();
     assert_eq!(project.get("/before"), (200, "hello".into()));
-    project.configure(
-        project.port,
+    project.configure(&project.socket,
         "[profiles.production.parameters]\ngreeting = 'bonjour'\n\n[profiles.production.log]\nminimum_level = 'debug'\nrequests = true\n",
     );
     signal("HUP", server.pid());
@@ -732,7 +736,7 @@ export constant app = Application.create(context = {{}}, onRequest = respond);
     // Pooled, and so open, between requests.
     assert!(project.file("old.sqlite-wal").exists());
     project.write(&database("new.sqlite"));
-    project.configure(project.port, "[files]\nwrite = ['new.sqlite']\n");
+    project.configure(&project.socket, "[files]\nwrite = ['new.sqlite']\n");
     signal("HUP", server.pid());
     server.wait_for("version 1 has finished its last request");
     assert!(!project.file("old.sqlite-wal").exists());
@@ -876,7 +880,7 @@ fn a_failed_on_start_fails_dash_d() {
     );
     assert!(!project.file("app.pid").exists(), "{stderr}");
     assert!(
-        std::net::TcpStream::connect(("127.0.0.1", project.port)).is_err(),
+        UnixStream::connect(&project.socket).is_err(),
         "something is listening"
     );
 }
@@ -1157,7 +1161,7 @@ fn constants_over_the_shared_limit_keep_the_old_version_serving() {
     assert_eq!(project.get("/"), (200, "1 200000".into()));
     project.write(&large(2));
     project.configure(
-        project.port,
+        &project.socket,
         "workers = 4\n\n[profiles.production.limits]\nshared = '1MB'\n",
     );
     signal("HUP", server.pid());
@@ -1180,7 +1184,7 @@ fn constants_over_the_shared_limit_keep_the_old_version_serving() {
         "{log}"
     );
     assert_eq!(project.get("/"), (200, "1 200000".into()));
-    project.configure(project.port, "workers = 4\n");
+    project.configure(&project.socket, "workers = 4\n");
     signal("HUP", server.pid());
     server.wait_for("reloaded: version 2");
     assert_eq!(project.get("/"), (200, "2 200000".into()));
@@ -1206,11 +1210,11 @@ fn many_reloads_under_load_leave_nothing_behind() {
     let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let load: Vec<_> = (0..4)
         .map(|_| {
-            let (stop, port) = (Arc::clone(&stop), project.port);
+            let (stop, socket) = (Arc::clone(&stop), project.socket.clone());
             std::thread::spawn(move || {
                 let mut answered = 0;
                 while !stop.load(std::sync::atomic::Ordering::SeqCst) {
-                    let (status, body) = get(port, "/");
+                    let (status, body) = get(&socket, "/");
                     assert_eq!(status, 200, "{body}");
                     assert!(body.ends_with(" 200000"), "{body}");
                     answered += 1;
