@@ -230,6 +230,29 @@ describe('transactions', () => {
     });
 });
 
+// A query that sends a notification runs as any other; one that
+// listens, after a comment as a query may have, is refused: it would
+// leave a pooled connection listening, which nothing reads.
+constant listens = (db: Database): Result<string[], Failure> => {
+    try db.execute(sql`NOTIFY jobs, 'sent'`);
+    try db.execute(
+        sql`-- every job
+        LISTEN jobs`,
+    );
+    return ok(['listened']);
+};
+
+describe('channels', () => {
+    it('refuses a query that listens, and runs one that notifies', () => {
+        assertEqual(
+            said(listens(openDatabase())),
+            [
+                'query null: a query can\'t `LISTEN`: the run\'s connection goes back to the pool when it ends, and nothing reads its notifications there; subscribe to the channel instead, with `Channel.configure(db, \'jobs\')` and `channel.subscribe(…)` from `@skate.channel`',
+            ],
+        );
+    });
+});
+
 // Whether `skate_sessions` exists, asked of the catalogue so the
 // question can't create it.
 constant hasSessionTable = (db: Database): Result<string[], Failure> => {

@@ -666,6 +666,18 @@ fn pg_failure(
 /// a hand-written `BEGIN` on Postgres could hand a connection back to the
 /// pool mid-transaction, and one rule for both is one rule to learn.
 fn transaction_control(text: &str) -> Option<String> {
+    let (first, second) = first_words(text)?;
+    let controls = match first.as_str() {
+        "BEGIN" | "COMMIT" | "END" | "ABORT" => true,
+        "START" => second.as_deref() == Some("TRANSACTION"),
+        "ROLLBACK" => second.as_deref() != Some("TO"),
+        _ => false,
+    };
+    controls.then_some(first)
+}
+
+/// A query's first two words, in capitals, after any comments.
+fn first_words(text: &str) -> Option<(String, Option<String>)> {
     let mut rest = text.trim_start();
     loop {
         if let Some(after) = rest.strip_prefix("--") {
@@ -681,14 +693,16 @@ fn transaction_control(text: &str) -> Option<String> {
         .filter(|w| !w.is_empty())
         .map(str::to_ascii_uppercase);
     let first = words.next()?;
-    let second = words.next();
-    let controls = match first.as_str() {
-        "BEGIN" | "COMMIT" | "END" | "ABORT" => true,
-        "START" => second.as_deref() == Some("TRANSACTION"),
-        "ROLLBACK" => second.as_deref() != Some("TO"),
-        _ => false,
-    };
-    controls.then_some(first)
+    Some((first, words.next()))
+}
+
+/// A Postgres query that listens for notifications itself. It would
+/// leave a pooled connection listening, which nothing reads between
+/// runs, so Postgres's notification queue would fill behind it; a
+/// channel's own connection is the runtime's.
+fn listening(text: &str) -> Option<String> {
+    let (first, _) = first_words(text)?;
+    matches!(first.as_str(), "LISTEN" | "UNLISTEN").then_some(first)
 }
 
 /// A Postgres query's text, `$1` for each value, and the values with
@@ -702,6 +716,15 @@ fn pg_statement(vm: &Vm<'_>, query: &Value) -> Result<(String, Vec<(Value, TypeD
         .map_err(|reason| query_error(vm, &reason, ""))?;
     if let Some(word) = transaction_control(&text) {
         return Err(control_refused(vm, &word, &text));
+    }
+    if let Some(word) = listening(&text) {
+        return Err(query_error(
+            vm,
+            &format!(
+                "a query can't `{word}`: the run's connection goes back to the pool when it ends, and nothing reads its notifications there; subscribe to the channel instead, with `Channel.configure(db, 'jobs')` and `channel.subscribe(…)` from `@skate.channel`"
+            ),
+            &text,
+        ));
     }
     // A `Json` value goes to the driver as its JSON text, which only the
     // VM can write.
