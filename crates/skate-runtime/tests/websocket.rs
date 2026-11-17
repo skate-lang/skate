@@ -48,6 +48,10 @@ impl Handler for Echo {
         let outgoing = match event.kind {
             // Fails: the reply is dropped unsent.
             EventKind::Text(text) if text == "fail" => return,
+            EventKind::Text(text) if text == "sleep" => {
+                std::thread::sleep(Duration::from_millis(1500));
+                Some(Outgoing::Text(text))
+            }
             EventKind::Text(text) if text == "close" => {
                 event.outbound.close(4000, "asked");
                 None
@@ -126,17 +130,22 @@ fn websockets() -> WebSocketSettings {
 }
 
 fn server(websockets: WebSocketSettings, clock: Clock, shutdown_timeout: Duration) -> Running {
+    let server = ServerSettings {
+        address: Address::Tcp("127.0.0.1:0".into()),
+        workers: Workers::Fixed(2),
+        queue: QueueSettings {
+            capacity: 16,
+            wait: Duration::from_secs(5),
+        },
+        shutdown_timeout,
+    };
+    server_with(server, websockets, clock)
+}
+
+fn server_with(server: ServerSettings, websockets: WebSocketSettings, clock: Clock) -> Running {
     let log = Kept::default();
     let settings = Settings {
-        server: ServerSettings {
-            address: Address::Tcp("127.0.0.1:0".into()),
-            workers: Workers::Fixed(2),
-            queue: QueueSettings {
-                capacity: 16,
-                wait: Duration::from_secs(5),
-            },
-            shutdown_timeout,
-        },
+        server,
         time: Duration::from_secs(5),
         body: 1024,
         websockets,
@@ -877,6 +886,54 @@ fn shutdown_stops_within_its_timeout_with_a_client_that_never_answers() {
         "{}",
         log.text()
     );
+}
+
+/// An event with no room in the queue waits for `server.queue.wait`,
+/// reading nothing meanwhile, and then the connection is closed 1013,
+/// logged at `error` naming the queue (decisions: *WebSockets and
+/// pub/sub*, 13). One worker busy, one event waiting in a queue of one:
+/// a third connection's message finds no room.
+#[test]
+fn an_event_with_no_room_in_the_queue_is_closed_1013() {
+    let running = server_with(
+        ServerSettings {
+            address: Address::Tcp("127.0.0.1:0".into()),
+            workers: Workers::Fixed(1),
+            queue: QueueSettings {
+                capacity: 1,
+                wait: Duration::from_millis(200),
+            },
+            shutdown_timeout: Duration::from_secs(1),
+        },
+        websockets(),
+        Clock::System,
+    );
+    let mut busy = Client::connect(&running);
+    let mut waiting = Client::connect(&running);
+    let mut refused = Client::connect(&running);
+    running.wait_for_events(3);
+    busy.text("sleep");
+    eventually("the worker busy", || {
+        running
+            .events()
+            .iter()
+            .any(|event| event.starts_with("text \"sleep\""))
+    });
+    waiting.text("queued");
+    std::thread::sleep(Duration::from_millis(50));
+    refused.text("no room");
+    assert_eq!(refused.close_frame().0, 1013);
+    let log = running.log.text();
+    assert!(
+        log.contains("error")
+            && log.contains("GET /ws closed 1013 after ")
+            && log.contains("the queue is full (server.queue.capacity 1)"),
+        "{log}"
+    );
+    // The two with room are answered, in turn.
+    assert_eq!(busy.frame(), text_frame("sleep"));
+    assert_eq!(waiting.frame(), text_frame("queued"));
+    running.stop();
 }
 
 /// The server's own HTTP answers are unchanged beside a held
