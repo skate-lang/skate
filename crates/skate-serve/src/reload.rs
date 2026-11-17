@@ -5,13 +5,12 @@
 //! the one built into it), compiles the project and computes the
 //! top-level values on a thread of its own, off the request path, and
 //! runs the new version's `onStart`. If that works, new requests run on
-//! the new version while the ones
-//! already running finish on the old one, which lets go of its
-//! constants and connections once its last request has ended. If it
-//! doesn't (an error in the code or the settings, a top-level value
-//! that fails, constants over `[limits] shared`, an `onStart` that
-//! fails), the old version keeps
-//! serving and the log says why. A `skate.toml` that changes a setting
+//! the new version while the ones already running finish on the old
+//! one, which lets go of its constants and connections once its last
+//! request has ended. If it doesn't (an error in the code or the
+//! settings, a top-level value that fails, constants over `[limits]
+//! shared`, an `onStart` that fails), the old version keeps serving and
+//! the log says why. A `skate.toml` that changes a setting
 //! the server reads only as it starts ([`fixed`]) is refused the same
 //! way, naming each one.
 //!

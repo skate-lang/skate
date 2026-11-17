@@ -175,6 +175,9 @@ pub fn serving(
         .collect();
     let Some(handler) = handler else {
         let respond = free(&taken, &["respond", "answer", "handleRequest"]);
+        let context = free(&taken, &["context", "appContext"]);
+        let request = free(&taken, &["request", "incoming"]);
+        let response = free(&taken, &["response", "reply"]);
         imports.extend(
             ["Request", "Response"]
                 .into_iter()
@@ -185,7 +188,7 @@ pub fn serving(
                 "export constant app = Application.create(context = {{}}, onRequest = {respond});"
             ),
             function: Some(format!(
-                "constant {respond} = (context: {{}}, request: Request, response: Response): Response => response.setText('hello');"
+                "constant {respond} = ({context}: {{}}, {request}: Request, {response}: Response): Response => {response}.setText('hello');"
             )),
             imports,
         };

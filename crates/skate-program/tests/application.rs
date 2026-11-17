@@ -102,8 +102,10 @@ fn the_line_for_nothing_to_serve_serves_it() {
         "import @skate.http [Request, Response];\n\nconstant respond = (context: {}, request: Request, response: Response): Response => response.setText('hi');\n\nexport constant unused = respond;\n",
         // One taking only the request and the response.
         "import @skate.http [Request, Response];\n\nexport constant respond = (request: Request, response: Response): Response => response.setText('hi');\n",
-        // Neither: the line comes with a function to start from.
+        // Neither: the line comes with a function to start from, its
+        // parameters named so as not to take the file's names.
         "export constant greeting = 'hi';\n",
+        "export constant request = 'hi';\n",
     ] {
         let (dir, built) = project(index);
         let (compiled, _) = skate_program::compile_to_run(&built).unwrap();
