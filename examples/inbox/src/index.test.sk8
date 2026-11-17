@@ -1,0 +1,107 @@
+// The inbox on a real Redis, which keeps who is online, with its
+// channels intercepted: a notification runs this test's subscription
+// for its user at once, and `loseMessages` runs its `onMissed`.
+
+import @skate.channel [Channel];
+import @skate.http [Closed, Headers, Method, Request];
+import @skate.redis [redis];
+import @skate.test [
+    advanceTime,
+    assertEqual,
+    connectWebSocket,
+    createResponse,
+    describe,
+    interceptChannels,
+    it,
+    loseMessages,
+    WebSocketClient,
+];
+import @skate.timestamp [Duration];
+import index [app];
+
+constant ask = (method: Method, path: string, body: string = ''): string => {
+    constant response = app.onRequest(
+        app.context,
+        Request.create(
+            method,
+            path,
+            headers = Headers({ 'content-type': 'application/json' }),
+            body = bytes(body),
+        ),
+        createResponse(),
+    );
+    return string(response.body) ?? panic('the body is text');
+};
+
+constant notify = (user: integer, text: string): string =>
+    ask('POST', `/notify/{user}`, `\{"text":"{text}"}`);
+
+constant online = (user: integer): string => ask('GET', `/online/{user}`);
+
+constant open = (user: integer): WebSocketClient =>
+    connectWebSocket(app, Request.create('GET', `/inbox/{user}`));
+
+constant channelOf = (user: integer): Channel =>
+    Channel.configure(app.context.cache, `inbox:{user}`) ?? panic('a channel');
+
+// The test's own Redis connection, to forget who was online.
+constant forget = (user: integer): void => {
+    app.context.cache.call(integer, redis`DEL online:{user}`) ?? panic('deleted');
+};
+
+describe('the inbox', () => {
+    it('delivers a notification to every connection of its user, and nobody else\'s', () => {
+        interceptChannels();
+        constant first = open(101);
+        constant second = open(101);
+        constant other = open(102);
+        assertEqual(notify(101, 'your order shipped'), 'sent');
+        assertEqual(first.received(), ['your order shipped']);
+        assertEqual(second.received(), ['your order shipped']);
+        assertEqual(other.received(), []);
+    });
+
+    it('listens for a user only while they have a connection here', () => {
+        interceptChannels();
+        assertEqual(channelOf(201).subscribed, false);
+        constant first = open(201);
+        constant second = open(201);
+        assertEqual(channelOf(201).subscribed, true);
+        first.close();
+        assertEqual(channelOf(201).subscribed, true);
+        second.close();
+        assertEqual(channelOf(201).subscribed, false);
+        // Nobody here to tell: the publish reaches no subscriber, and
+        // nothing fails.
+        assertEqual(notify(201, 'later'), 'sent');
+    });
+
+    it('keeps a user online while a connection is open, renewing every 30 seconds', () => {
+        interceptChannels();
+        forget(301);
+        assertEqual(online(301), 'offline');
+        constant page = open(301);
+        assertEqual(online(301), 'online');
+        // Gone from Redis (as if it had expired), and back at the next
+        // beat.
+        forget(301);
+        advanceTime(Duration.fromSeconds(29));
+        assertEqual(online(301), 'offline');
+        advanceTime(Duration.fromSeconds(1));
+        assertEqual(online(301), 'online');
+        // Closed, its heartbeat stops.
+        page.close();
+        forget(301);
+        advanceTime(Duration.fromSeconds(30));
+        assertEqual(online(301), 'offline');
+    });
+
+    it('closes a user\'s connections when their notifications may have been lost', () => {
+        interceptChannels();
+        constant mine = open(401);
+        constant theirs = open(402);
+        loseMessages(channelOf(401));
+        assertEqual(mine.closed, Closed({ code: 1013, reason: 'missed notifications' }));
+        assertEqual(theirs.closed, null);
+    });
+});

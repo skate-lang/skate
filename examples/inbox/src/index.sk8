@@ -1,0 +1,155 @@
+// A notification inbox, built from the same parts as `@skate.broadcast`
+// and arranged nothing like it (`docs/language.md`, *Broadcasting*):
+// one Redis channel per user, listened to only while that user has a
+// connection in this process, so a process hears nothing for users it
+// doesn't hold; and "who is online" kept in Redis by a heartbeat each
+// connection renews, which a server that stops stops renewing. It uses
+// `Channel`, `ConnectionGroups`, `Timers` and `Lock`, contexts that
+// aren't the app's, and nothing from `@skate.broadcast` or
+// `@skate.session`: it exists to keep the primitives honest.
+//
+// `skate-test`'s Redis test runs `index.test.sk8` against a throwaway
+// `redis-server` that `REDIS_URL` names.
+
+import @skate.channel [Channel, ChannelMessage];
+import @skate.http [
+    Application,
+    Closed,
+    CloseCode,
+    ConnectionGroups,
+    Request,
+    Response,
+    Routes,
+    WebSocket,
+    WebSocketHandler,
+];
+import @skate.lock [Lock];
+import @skate.process [Environment, Timers];
+import @skate.redis [redis, Redis];
+import @skate.timestamp [Duration, Timestamp];
+
+// What every part shares: the Redis, this process's connections by
+// user, and the heartbeats' timers.
+export type Desk = { cache: Redis, mine: ConnectionGroups, timers: Timers };
+
+// A user's subscription is given the desk and whose inbox it is.
+type Inbox = { desk: Desk, user: integer };
+
+// A connection's heartbeat is given the desk, the user, and its own
+// timer's key.
+type Beat = { desk: Desk, user: integer, key: string };
+
+type Settings = { REDIS_URL: string };
+
+constant settings = Environment.decode(Settings, Environment.all()) ?? panic('set REDIS_URL');
+
+constant cache = Redis.configure(settings.REDIS_URL) ?? panic('a Redis URL');
+
+constant channelOf = (desk: Desk, user: integer): Result<Channel, Error> =>
+    Channel.configure(desk.cache, `inbox:{user}`);
+
+constant groupOf = (user: integer): string => `user:{user}`;
+
+// One run per notification, in each process holding the user.
+constant deliver = (inbox: Inbox, message: ChannelMessage): Result<void, Error> => {
+    inbox.desk.mine.sendText(groupOf(inbox.user), message.text);
+    return ok();
+};
+
+// Notifications for this user may have been lost: their pages reconnect
+// and read the list again.
+constant catchUp = (inbox: Inbox, channel: string): Result<void, Error> => {
+    inbox.desk.mine.close(groupOf(inbox.user), CloseCode.tryAgainLater, 'missed notifications');
+    return ok();
+};
+
+// "Online" is a key that lasts a minute, renewed every 30 seconds while
+// the connection is open.
+constant beat = (beating: Beat): Result<void, Error> => {
+    try beating.desk.cache.call(string, redis`SET online:{beating.user} 1 EX 60`);
+    beating.desk.timers.set(beating.key, Timestamp.now() + Duration.fromSeconds(30), beating, beat);
+    return ok();
+};
+
+// One user's arrivals and departures take turns in this process, so a
+// departure can't unsubscribe what an arrival has just subscribed.
+constant turnOf = (user: integer): Result<Lock, Error> =>
+    Lock.acquire(`inbox/{user}`, Duration.fromSeconds(2));
+
+constant arrive = (desk: Desk, socket: WebSocket, user: integer): Result<integer, Error> => {
+    constant turn = try turnOf(user);
+    defer turn.release();
+    desk.mine.add(socket, groupOf(user));
+    constant channel = try channelOf(desk, user);
+    if (channel.subscribed == false) {
+        channel.subscribe(Inbox({ desk, user }), deliver, catchUp);
+    }
+    try beat(Beat({ desk, user, key: `online/{socket.id}` }));
+    return ok(user);
+};
+
+constant depart = (
+    desk: Desk,
+    socket: WebSocket,
+    user: integer,
+    closed: Closed,
+): Result<void, Error> => {
+    constant turn = try turnOf(user);
+    defer turn.release();
+    desk.timers.cancel(`online/{socket.id}`);
+    // The user's last connection here has gone: stop listening for them.
+    if (desk.mine.count(groupOf(user)) == 0) {
+        (try channelOf(desk, user)).unsubscribe();
+    }
+    return ok();
+};
+
+// The connection's state is whose inbox it is. Nothing comes in.
+constant inboxHandler = WebSocketHandler.create(onOpen = arrive, onClose = depart);
+
+// `GET /inbox/:user`, from the user's pages. Who may open whose inbox is
+// the app's own sign-in's to decide; this example takes the user from
+// the path, to stay about channels.
+constant handleInbox = (
+    desk: Desk,
+    request: Request<{ user: integer }>,
+    response: Response,
+): Result<Response, Error> => response.upgrade(request, inboxHandler, desk, request.params.user);
+
+type Notice = { text: string };
+
+// `POST /notify/:user`, from any server: one publish, heard by the
+// processes that hold the user and no other.
+constant handleNotify = (
+    desk: Desk,
+    request: Request<{ user: integer }>,
+    response: Response,
+): Result<Response, Error> => {
+    constant notice = try request.decodeJson(Notice);
+    try (try channelOf(desk, request.params.user)).publish(notice.text);
+    return ok(response.setText('sent'));
+};
+
+// `GET /online/:user`: whether any server has renewed the user's key in
+// the last minute.
+constant handleOnline = (
+    desk: Desk,
+    request: Request<{ user: integer }>,
+    response: Response,
+): Result<Response, Error> => {
+    constant found = try desk.cache.call(integer, redis`EXISTS online:{request.params.user}`);
+    return ok(response.setText((found == 1) ? 'online' : 'offline'));
+};
+
+constant pages = Routes.create(Desk)
+    .add('GET', '/inbox/:user', handleInbox)
+    .add('POST', '/notify/:user', handleNotify)
+    .add('GET', '/online/:user', handleOnline);
+
+constant respond = (desk: Desk, request: Request, response: Response): Response =>
+    pages.dispatch(desk, request, response).catch((error) => ok(response.answer(error)));
+
+export constant app = Application.create(
+    context = Desk({ cache, mine: ConnectionGroups.create(), timers: Timers.create() }),
+    onRequest = respond,
+);

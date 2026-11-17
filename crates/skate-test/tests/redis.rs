@@ -258,6 +258,21 @@ fn the_chat_runs_on_a_real_server() {
     assert!(report.contains("4 passed"), "{report}");
 }
 
+/// The inbox of `docs/language.md`'s *Broadcasting*, the same primitives
+/// arranged nothing like `@skate.broadcast`, on a real Redis, which
+/// keeps who is online: a notification reaches its user's connections
+/// only, a user's channel is listened to only while they have one, the
+/// heartbeat renews the online key every 30 seconds until the
+/// connection closes, and a gap closes the user's connections. Its four
+/// tests all run, and pass.
+#[test]
+fn the_inbox_runs_on_a_real_server() {
+    let Some(server) = server() else { return };
+    let (report, code) = example("inbox", &server.host);
+    assert_eq!(code, 0, "{report}");
+    assert!(report.contains("4 passed"), "{report}");
+}
+
 /// A run's limits for these programs: generous, but bounded.
 const LIMITS: Limits = Limits {
     max_frames: 10_000,

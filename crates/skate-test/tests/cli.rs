@@ -55,6 +55,7 @@ const ON_A_SERVER: &[(&str, &str)] = &[
     ("backoffice", "postgres.rs"),
     ("progress", "postgres.rs"),
     ("chat", "redis.rs"),
+    ("inbox", "redis.rs"),
 ];
 
 #[test]
