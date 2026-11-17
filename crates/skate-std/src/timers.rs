@@ -595,8 +595,9 @@ fn set(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let timers = timers_id(vm, args)?;
     let key = vm.arg(args, 1).as_str().to_string();
     let at = vm.arg(args, 2).as_int();
-    let context = keep(vm, vm.arg(args, 3), &key, "context")?;
-    let run = keep(vm, vm.arg(args, 4), &key, "run")?;
+    let kept = Keeping::timer(&key);
+    let context = keep(vm, vm.arg(args, 3), &kept, "context")?;
+    let run = keep(vm, vm.arg(args, 4), &kept, "run")?;
     let version = version();
     let maximum = maximum();
     match server() {
@@ -761,33 +762,72 @@ fn run_here(vm: &mut Vm<'_>, key: &str, waiting: &Waiting) -> Result<(), Trap> {
 
 // ---- keeping a value for a later run ----
 
-/// `value`, frozen to be given to a later run: the timer `key`'s
-/// `context` or `run`. Something that belongs to this run (a `Lock` it
-/// holds, an open iterator) can't outlive it, so it's a panic naming
-/// where it is.
+/// What a value kept for a later run is kept for, as a panic about one
+/// that can't be kept names it.
+pub(crate) struct Keeping {
+    /// `the timer `reminder:17``.
+    subject: String,
+    /// Where the program takes a lock instead: `the timer's function`.
+    inside: &'static str,
+    /// When the later run is: `before the timer runs`.
+    before: &'static str,
+    /// What makes its own: `the timer`.
+    needs: &'static str,
+}
+
+impl Keeping {
+    /// The timer `key`'s `context` or `run`.
+    pub(crate) fn timer(key: &str) -> Keeping {
+        Keeping {
+            subject: format!("the timer `{key}`"),
+            inside: "the timer's function",
+            before: "before the timer runs",
+            needs: "the timer",
+        }
+    }
+
+    /// A subscription's `context` or functions, to the channel `name`.
+    pub(crate) fn subscription(name: &str) -> Keeping {
+        Keeping {
+            subject: format!("the subscription to `{name}`"),
+            inside: "the handler",
+            before: "before any message arrives",
+            needs: "the handler",
+        }
+    }
+}
+
+/// `value`, frozen to be given to a later run: a timer's `context` or
+/// `run`, a subscription's `context` or functions. Something that
+/// belongs to this run (a `Lock` it holds, an open iterator) can't
+/// outlive it, so it's a panic naming where it is.
 pub(crate) fn keep(
     vm: &Vm<'_>,
     value: &Value,
-    key: &str,
+    kept: &Keeping,
     root: &str,
 ) -> Result<Arc<FrozenValue>, Trap> {
     if let Some((path, held)) = held_by_run(vm, value, root) {
         let (what, fix) = match held {
             Held::Lock => (
                 "a `Lock` this run holds",
-                "take the lock in the timer's function instead, since this run gives it back as it ends, before the timer runs",
+                format!(
+                    "take the lock in {} instead, since this run gives it back as it ends, {}",
+                    kept.inside, kept.before
+                ),
             ),
             Held::Iterator => (
                 "an iterator",
-                "give it the values instead (`.toArray()`), since an iterator is used up by the run that reads it",
+                "give it the values instead (`.toArray()`), since an iterator is used up by the run that reads it".to_string(),
             ),
             Held::Handle => (
                 "a value only this run can use",
-                "give it what the timer needs to make its own",
+                format!("give it what {} needs to make its own", kept.needs),
             ),
         };
         return Err(panic(format!(
-            "the timer `{key}` can't be given `{path}`, {what}: {fix}"
+            "{} can't be given `{path}`, {what}: {fix}",
+            kept.subject
         )));
     }
     FrozenValue::freeze(value).map(Arc::new)
