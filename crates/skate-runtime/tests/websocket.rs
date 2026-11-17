@@ -80,7 +80,7 @@ impl Handler for Echo {
                 Some(Outgoing::Text(text.into()))
             }
             EventKind::Text(text) => Some(Outgoing::Text(format!("{}{text}", self.name).into())),
-            EventKind::Binary(data) => Some(Outgoing::Binary(data)),
+            EventKind::Binary(data) => Some(Outgoing::Binary(data.into())),
             _ => None,
         };
         let echoed = match outgoing {

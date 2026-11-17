@@ -309,12 +309,13 @@ pub fn handshake(method: &str, headers: &[(String, String)]) -> Result<String, R
     }
 }
 
-/// A message waiting to go to the client. Its text is shared, so one
-/// message sent to many connections is queued for each without a copy.
+/// A message waiting to go to the client. Its text or bytes are shared,
+/// so one message sent to many connections is queued for each without a
+/// copy, and bytes a program holds frozen are sent without one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outgoing {
     Text(Arc<str>),
-    Binary(Vec<u8>),
+    Binary(Arc<[u8]>),
 }
 
 impl Outgoing {
