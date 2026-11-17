@@ -326,7 +326,7 @@ impl<'c> Vm<'c> {
     /// with no limit.
     pub fn room_left(&self) -> usize {
         match self.limits.memory {
-            Some(limit) => limit.saturating_sub(heap::used().wrapping_sub(self.baseline)),
+            Some(limit) => room(limit, heap::used(), self.baseline),
             None => usize::MAX,
         }
     }
@@ -2366,9 +2366,37 @@ pub(crate) fn iterator(source: IterSource) -> Value {
     Value::iterator(source)
 }
 
+/// The bytes a run may still take under `limit`, when the thread's count
+/// is `used` and was `baseline` as the run began. A run that has let go
+/// of values made before it began (its request's own, say) is below its
+/// baseline, and has the whole limit left, as `check_memory` sees it: not
+/// none, which a count that wrapped below zero would say.
+fn room(limit: usize, used: usize, baseline: usize) -> usize {
+    let taken = used.wrapping_sub(baseline) as isize;
+    if taken <= 0 {
+        limit
+    } else {
+        limit.saturating_sub(taken as usize)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A run below its baseline (it dropped values older than itself)
+    /// has the whole limit left; one above it has what it hasn't taken;
+    /// one past it has none. Before, the first wrapped to a count near
+    /// `usize::MAX` and left no room at all, so a Redis command in a
+    /// request that had let go of part of its request failed as out of
+    /// memory.
+    #[test]
+    fn room_left_counts_a_run_below_its_baseline_as_taking_nothing() {
+        assert_eq!(room(1000, 90, 100), 1000);
+        assert_eq!(room(1000, 100, 100), 1000);
+        assert_eq!(room(1000, 400, 100), 700);
+        assert_eq!(room(1000, 1200, 100), 0);
+    }
 
     fn number(x: i128, w: Width) -> Value {
         narrow(x, w).expect("a value of the width")
