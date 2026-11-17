@@ -134,6 +134,20 @@ do for you.
   `sendText` runs the handler there and then, and `received()` and
   `closed` say what came back. `response.answer` sends an
   `UpgradeRequired` as a 426 with the headers a handshake needs.
+- **`ConnectionGroups` in `@skate.http`** send one message to many
+  WebSocket connections with no run per connection: a send appends it
+  to each member's queue, and the server's own threads write it.
+  `ConnectionGroups.create()`, made at the top level and passed in the
+  context; `add(connection, name)` and `remove(connection, name)`;
+  `sendText(name, text)` and `sendJson(name, value)`, in one order for
+  every member, a member more than `websockets.buffer` behind closed
+  with 1013 while the others still get it; `close(name, code, reason)`
+  and `closeAll(code, reason)`; and `count(name)`. A name is any text up
+  to 255 bytes, and a connection leaves its groups when it closes.
+  Nothing is shared with another process, and each version of the
+  program has its own. A `WebSocketClient` in a test now reads what was
+  sent to it from elsewhere, and a close sent that way, when the test
+  next uses it.
 - **The server can hold WebSocket connections**, on its own threads
   with no worker waiting on them. `[profiles.<name>.websockets]`
   limits them: how many are open at once (one more handshake is

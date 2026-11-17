@@ -56,9 +56,9 @@ language as currently designed; this file lists what comes after it.
   large body needs no second signature for `onRequest`. Waits for
   `@skate.io`.
 - **Long-lived connections and background jobs.** Server-sent events
-  beside WebSockets (which are built: `docs/language.md` §12), binary
-  WebSocket messages, and jobs run by a worker from a database-backed
-  queue.
+  beside WebSockets and their groups (which are built: `docs/language.md`
+  §12), binary WebSocket messages, and jobs run by a worker from a
+  database-backed queue.
 - **Worked examples** of what isn't the language's job: a test database
   (tests build their own `Database.configure('sqlite::memory:')` and
   context).
