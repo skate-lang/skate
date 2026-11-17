@@ -899,7 +899,7 @@ export constant app = Application.create(
 );
 ```
 
-- **`ConnectionGroups.create()`** makes a set of groups, kept in this process's memory: no I/O, so nothing here can fail or returns a `Result`, and nothing is shared with another process (reaching the browsers connected to other processes is a channel's job, **(later)**). **Make it at the top level and pass it in the context**, so a request's handler, a timer and a connection's own functions all reach the same groups; one made inside a run goes when the run ends, and using it after panics. Two `ConnectionGroups` share no names, so two libraries can't collide on one and a test's are its own. **Each version of the program has its own**, as it has its own top-level values: after a reload, the new version's code sends to the new version's groups, and the connections the old version accepted stay in the old one's.
+- **`ConnectionGroups.create()`** makes a set of groups, kept in this process's memory: no I/O, so nothing here can fail or returns a `Result`, and nothing is shared with another process (the browsers connected to other processes are reached through a channel, by a `Broadcast`: *Broadcasting*). **Make it at the top level and pass it in the context**, so a request's handler, a timer and a connection's own functions all reach the same groups; one made inside a run goes when the run ends, and using it after panics. Two `ConnectionGroups` share no names, so two libraries can't collide on one and a test's are its own. **Each version of the program has its own**, as it has its own top-level values: after a reload, the new version's code sends to the new version's groups, and the connections the old version accepted stay in the old one's.
 - **`groups.add(connection, name)`** puts a `WebSocket` or an `EventStream` in the group `name` until it closes or **`groups.remove(connection, name)`** takes it out; adding it again does nothing, so it gets each message once. A connection can be in any number of groups. **A name is any text up to 255 bytes** of UTF-8 (spaces and newlines included; a longer one panics), built while the program runs. **Only the server's code adds a connection to a group**: a client can't name a group and listen; it asks, and a handler decides.
 - **`groups.sendText(name, text)`** and **`groups.sendJson(name, value)`** (written once, as `setJson` writes a body) send to every connection in the group as `socket.sendText` would, and return at once. **Every member sees one order**, and a sender that's a member gets its own message. **A member more than `websockets.buffer` behind is closed with 1013** (try again later), and the others still get the message. Sending to a group with no one in it does nothing. A handler that adds its connection, then reads the current state and sends it, may send an update the state already holds, but can't miss one.
 - **`groups.close(name, code = CloseCode.policyViolation, reason = '')`** closes every connection in the group as `socket.close` would, after what was already sent to it, and each one's `onClose` runs; **`groups.closeAll(code, reason = '')`** closes every connection in any of the groups. Their codes and reasons are checked as `socket.close`'s are (E0433, E0434; a panic when built while the program runs).
@@ -1318,6 +1318,370 @@ export constant app = Application.create(
     context = contextOn(db),
     onRequest = (context: Context, request: Request, response: Response) =>
         respond(context, request, response) ?? panic('the request failed'),
+    onStart = start,
+);
+```
+
+
+### Broadcasting
+
+**A `Broadcast` is groups of connections that reach every process on a channel**: what `ConnectionGroups` does in one process, joined to every other process's through a `Channel`, so a send on one server reaches the pages connected to all of them. It's in `@skate.broadcast`, and it's plain Skate with no `native` in it (a test keeps it so), built from `ConnectionGroups` and `Channel` as any program could build it. Here it is, whole:
+
+<!-- example: packages/skate/broadcast.sk8 -->
+```sk8
+// Broadcasting: groups of open connections that reach every process on
+// a channel, or only this one when given none.
+// `import @skate.broadcast [Broadcast];`
+//
+// This file is plain Skate, with no `native` in it: everything it does
+// uses `ConnectionGroups` from `@skate.http` and `Channel` from
+// `@skate.channel`, which any program can call. Each policy in it is a
+// line a program may want otherwise: one channel for every group; the
+// JSON envelope; sending through the channel even to this process's own
+// connections; listening from the first `add` and staying subscribed;
+// closing everyone on a gap. A program that wants another copies the
+// file and changes the line, or builds from the same parts.
+//
+// Make one at the top level and pass it in the context, as a
+// `ConnectionGroups` is:
+//
+//     constant watchers = Broadcast.create(try Channel.configure(cache, 'progress'));
+//
+// - `watchers.add(connection, group)` in a connection's `onOpen`, and the
+//   first one in this process starts it listening to the channel.
+// - `try watchers.sendJson(group, value)` from anywhere, on any server:
+//   one publish, and one short run per process to forward it, however
+//   many connections are in the group.
+
+import @skate.channel [Channel, ChannelMessage, PublishError];
+import @skate.http [CloseCode, ConnectionGroups, EventStream, WebSocket];
+import @skate.json [Json];
+
+// Groups of this process's open connections, joined to every other
+// process's that made a `Broadcast` on the same channel.
+export type Broadcast = { private groups: ConnectionGroups, private channel: Channel | null };
+
+// Groups of this process's connections. With a `channel`, what is sent
+// to a group reaches its connections in every process that made a
+// `Broadcast` on the same channel; with none, only this process's, which
+// is all there is when one `skate serve` serves the site. One channel
+// carries every group, so give each `Broadcast` a channel of its own: a
+// program listens to a channel once, and a second `Broadcast` on the
+// same one would find it listened to already, and hear nothing.
+export constant Broadcast.create = (channel: Channel | null = null): Broadcast =>
+    Broadcast({ groups: ConnectionGroups.create(), channel });
+
+// What travels on the channel: the group, and the text for it.
+type Carried = { group: string, text: string };
+
+// From now on `connection` receives what is sent to `group`, until it
+// closes or is removed. The first connection in this process starts it
+// listening to the channel, and it listens from then on.
+export constant add = (
+    self: Broadcast,
+    connection: WebSocket | EventStream,
+    group: string,
+): void => {
+    self.groups.add(connection, group);
+    constant channel = self.channel;
+    if (channel != null && channel.subscribed == false) {
+        channel.subscribe(self, forward, resynchronise);
+    }
+};
+
+// Takes `connection` out of `group`, if it's in it.
+export constant remove = (
+    self: Broadcast,
+    connection: WebSocket | EventStream,
+    group: string,
+): void => self.groups.remove(connection, group);
+
+// Sends `text` to every connection in `group`. With a channel it's
+// published, and every process forwards it to its own members, this one
+// included, so every process sees one order; it fails only when the
+// publish does, and then reaches nobody. With none it's sent here at
+// once, and can't fail.
+export constant sendText = (
+    self: Broadcast,
+    group: string,
+    text: string,
+): Result<void, PublishError> => {
+    constant channel = self.channel;
+    if (channel == null) {
+        self.groups.sendText(group, text);
+        return ok();
+    }
+    try channel.publish(Json.encode(Carried({ group, text })));
+};
+
+// `value` written once as JSON, and sent as `sendText` sends.
+export constant sendJson = (
+    self: Broadcast,
+    group: string,
+    value: $Value extends Data,
+): Result<void, PublishError> => self.sendText(group, Json.encode(value));
+
+// How many of this process's open connections are in `group`. A number
+// across processes is the program's to keep, in a store.
+export constant count = (self: Broadcast, group: string): integer => self.groups.count(group);
+
+// A message arrived on the channel: one run in this process, however
+// many connections are in its group.
+constant forward = (broadcast: Broadcast, message: ChannelMessage): Result<void, Error> => {
+    constant carried = try Json.decode(Carried, message.text);
+    broadcast.groups.sendText(carried.group, carried.text);
+    return ok();
+};
+
+// Messages may have been lost. Every connection here is closed with
+// "try again later", so each client reconnects and reads where things
+// stand.
+constant resynchronise = (broadcast: Broadcast, channel: string): Result<void, Error> => {
+    broadcast.groups.closeAll(CloseCode.tryAgainLater, 'missed messages');
+    return ok();
+};
+```
+
+- **`Broadcast.create(channel = null)`** makes one. With a `Channel`, on Redis or on a Postgres `Database`, a send reaches the group's connections in every process that made a `Broadcast` on the same channel; with none, only this process's. **Make it at the top level and pass it in the context**, as a `ConnectionGroups` is: it holds one, and one made inside a run ends with the run. **Give each `Broadcast` a channel of its own**: one channel carries all its groups, a program listens to a channel once, and a second `Broadcast` on the same channel would find it listened to already, and hear nothing.
+- **`add(connection, group)` and `remove(connection, group)`** are the groups' own, for a `WebSocket` or an `EventStream`. **The first `add` in a process starts it listening** to the channel, and it listens from then on: nothing is wired in `onStart`, and a process that never holds a connection never listens. After a reload the new version listens from its own first connection, while the old version's `Broadcast` goes on forwarding to the old connections until they've closed.
+- **`sendText(group, text)` and `sendJson(group, value)` return `Result<void, PublishError>`.** With a channel, the text is published in one JSON envelope, `{"group":"import:7","text":"…"}`, and every listening process, this one included, forwards it to its own members in one short run, however many there are: a send costs one `PUBLISH` (or `pg_notify`) and one run per process, never one per connection. Going through the channel even to this process's own members is what gives every process one order. A send fails only when the publish does, and then reaches nobody; with no channel it's sent here at once and can't fail. On Postgres the envelope counts toward a notification's 7,900 bytes, and a send inside `db.beginTransaction()` on the channel's own `Database` is delivered when the transaction commits, in the order the commits happened, and not at all if it rolls back.
+- **`count(group)`** is how many of this process's open connections are in the group. A count across processes is the program's to keep, in a store.
+- **When messages may have been lost** (the channel's `onMissed`: a dropped connection, a process that fell behind), **every connection in every group of that `Broadcast` here is closed**: a WebSocket with 1013 (try again later) and the reason `missed messages`, a stream ended. A browser's `EventSource` reconnects by itself, a page's WebSocket code reconnects when it's closed with 1013, and each reads where things stand. So **a connection's `onOpen` adds it, then reads the current state, then sends it** (*Groups of connections*), and nothing sent while it was away is needed.
+- **One machine needs no channel**: one `skate serve` uses every core, so `Broadcast.create()` reaches every connection there is. With no channel it's a `ConnectionGroups` whose sends return a `Result`, so a channel can be added later without changing a caller.
+- **`ConnectionGroups` alone, or a `Broadcast`?** A `Broadcast` when more than one process serves the site and a send should reach all their connections. `ConnectionGroups` itself when every connection that matters is in this process, when closing a group (`close`, `closeAll`) is wanted, or when the program wants another policy than the library's. Each policy in it is a line a program may disagree with: one channel for every group, the envelope, sending through the channel even to itself, listening from the first `add` and staying subscribed, closing everyone on a gap. A program that wants another copies the file and changes the line, or builds from the same parts.
+- **A design nothing like it, from the same parts:** notifications for one user needn't go through a channel every process hears. One Redis channel per user, `` `inbox:{user}` ``, subscribed in a connection's `onOpen` only while that user has a connection in this process (`count` says when the last one has gone, and `unsubscribe` stops listening), delivers each notification to the processes that hold the user and no other; and "who is online" can be a Redis key each connection renews with a timer (`SET online:{user} 1 EX 60` every 30 seconds), which a server that dies stops renewing. That uses `Channel`, `ConnectionGroups`, `Timers` and `Lock`, a context that isn't the app's, and nothing from `@skate.broadcast`; `examples/inbox` builds it, with tests.
+- **Testing:** under `interceptChannels()`, a send through a channel runs this test's forwarding at once, so a `WebSocketClient` or `EventStreamClient` in the group has it when the test next uses it, and **`loseMessages(channel)`** runs the gap, closing the connections. A `Broadcast` with no channel needs neither.
+- **(later):** an `except` on a send, for a sender that shouldn't get its own message; and `channel.forward(groups, …)`, forwarding with no Skate run per process, where measured fan-out needs it.
+
+A page that shows how far an import has got, on Postgres with no other service to run: the browser opens an event stream, `onOpen` puts it in the import's group and sends where the import has got to, and each batch, worked by whichever process takes it, sends the new figure to the group from inside its own transaction, so that Postgres delivers the figures in the order they were reached. Its tests are `src/index.test.sk8` beside it, on a real Postgres with its channels intercepted, and `skate serve`'s own tests serve it two processes at once, with a page's stream open on each.
+
+<!-- example: examples/progress/src/index.sk8 -->
+```sk8
+// An import worked in batches, by whichever process gets to each, and a
+// page that shows how far it has got. The page opens an event stream;
+// the server puts it in the import's group; and each batch, on whichever
+// server worked it, sends the new figure to that group in every process
+// through a `Broadcast` (`docs/language.md`, *Broadcasting*). Its
+// tables are `schema.sql`.
+//
+// `skate-test`'s Postgres test runs `index.test.sk8` on a throwaway
+// database that `DATABASE_URL` names, and `skate-serve`'s
+// `postgres_channels.rs` serves it, two processes at once.
+
+import @skate.broadcast [Broadcast];
+import @skate.channel [Channel, ChannelMessage];
+import @skate.html [html, Page];
+import @skate.http [
+    Application,
+    EventStream,
+    EventStreamHandler,
+    NotFound,
+    Request,
+    Response,
+    Routes,
+    Status,
+];
+import @skate.process [Environment, Timers];
+import @skate.sql [sql, Database];
+import @skate.timestamp [Duration, Timestamp];
+
+export type Context = {
+    db: Database,
+    timers: Timers,
+    // Told when batches are queued, so that every process looks for
+    // them at once.
+    batchQueued: Channel,
+    // The streams watching each import, in groups named `import:{id}`,
+    // joined to every other process's through a Postgres channel.
+    watchers: Broadcast,
+};
+
+// How far an import has got: what the page shows, and what each
+// stream is sent.
+export type Progress = { done: integer, total: integer };
+
+type Settings = { DATABASE_URL: string };
+
+constant settings = Environment.decode(Settings, Environment.all()) ?? panic('set DATABASE_URL');
+
+export constant db = Database.configure(settings.DATABASE_URL) ?? panic('a Postgres URL');
+
+// The group of the streams watching one import.
+constant watching = (importId: integer): string => `import:{importId}`;
+
+constant readProgress = (context: Context, importId: integer): Result<Progress | null, Error> =>
+    context.db.oneOrNull(Progress, sql`SELECT done, total FROM imports WHERE id = {importId}`);
+
+// A stream opens: into the import's group first, then where the import
+// has got to. In that order no figure is lost: one reached after the
+// read is sent to the group, and one before it is in what was read
+// (a figure reached in between may come twice, or just before the one
+// read, so the page keeps the larger).
+constant watch = (
+    context: Context,
+    stream: EventStream,
+    importId: integer,
+): Result<integer, Error> => {
+    context.watchers.add(stream, watching(importId));
+    constant progress = try readProgress(context, importId) ?? return ok(importId);
+    try stream.sendJson(progress);
+    return ok(importId);
+};
+
+constant progressFeed = EventStreamHandler.create(onOpen = watch);
+
+// `GET /imports/:id/progress`, opened by the page's `EventSource`: an
+// ordinary request that returns. The server keeps the stream, and no
+// worker waits on it.
+constant handleProgress = (
+    context: Context,
+    request: Request<{ id: integer }>,
+    response: Response,
+): Result<Response, Error> => {
+    try readProgress(context, request.params.id) ??
+        fail NotFound({ reason: `no import {request.params.id}` });
+    return ok(response.setEventStream(request, progressFeed, context, request.params.id));
+};
+
+constant page = Page.create();
+
+// `GET /imports/:id`: the bar, filled as far as the import has got, and
+// the script that moves it. The browser reconnects by itself when a
+// stream ends, and is sent the figure again.
+constant handlePage = (
+    context: Context,
+    request: Request<{ id: integer }>,
+    response: Response,
+): Result<Response, Error> => {
+    constant importId = request.params.id;
+    constant progress = try readProgress(context, importId) ??
+        fail NotFound({ reason: `no import {importId}` });
+    return ok(
+        response.setHtml(
+            page.finish({
+                title: `Import {importId}`,
+                body: html`<h1>Import {importId}</h1>
+<progress id="bar" max="{progress.total}" value="{progress.done}" data-feed="/imports/{importId}/progress"></progress>
+<script>
+const bar = document.getElementById('bar');
+new EventSource(bar.dataset.feed).onmessage = (event) => \{
+    const progress = JSON.parse(event.data);
+    bar.max = progress.total;
+    bar.value = Math.max(bar.value, progress.done);
+};
+</script>`,
+            }),
+        ),
+    );
+};
+
+type NewImport = { total: integer };
+
+// `POST /imports`: an import of `total` rows, queued as batches of ten.
+// Every process is told after the commit, so the batches are there when
+// they look; if this process stops in between, the minute's sweep finds
+// them.
+constant handleImport = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => {
+    constant wanted = try request.decodeJson(NewImport);
+    try context.db.beginTransaction();
+    defer context.db.rollback();
+    constant created = try context.db.one(
+        type { id: integer },
+        sql`INSERT INTO imports (total) VALUES ({wanted.total}) RETURNING id`,
+    );
+    mutable left = wanted.total;
+    while (left > 0) {
+        constant size = (left < 10) ? left : 10;
+        try context.db.execute(
+            sql`INSERT INTO batches (import_id, size) VALUES ({created.id}, {size})`,
+        );
+        left -= size;
+    }
+    try context.db.commit();
+    try context.batchQueued.publish('');
+    return ok(response.setStatus(Status.created).setJson(created));
+};
+
+type Batch = { importId: integer, size: integer };
+
+// Takes one queued batch, if there is one, and works it. `SKIP LOCKED`
+// keeps two processes from taking the same one.
+constant workOne = (context: Context): Result<boolean, Error> => {
+    try context.db.beginTransaction();
+    defer context.db.rollback();
+    constant batch = try context.db.oneOrNull(
+        Batch,
+        sql`DELETE FROM batches
+            WHERE id = (SELECT id FROM batches ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1)
+            RETURNING import_id AS "importId", size`,
+    ) ??
+        return ok(false);
+    // The batch's rows would be read and stored here: this one counts them.
+    constant progress = try context.db.one(
+        Progress,
+        sql`UPDATE imports SET done = done + {batch.size} WHERE id = {batch.importId}
+            RETURNING done, total`,
+    );
+    // Sent inside the transaction, on its connection: Postgres delivers
+    // it at the commit, in the order the commits happened, so the figures
+    // arrive in the order they were reached whichever process reached
+    // them, and a batch that rolls back sends nothing.
+    try context.watchers.sendJson(watching(batch.importId), progress);
+    try context.db.commit();
+    return ok(true);
+};
+
+// Works the queue, up to ten batches a run, when batches are queued,
+// when news of them may have been lost, and every minute regardless.
+export constant sweep = (context: Context): Result<void, Error> => {
+    // Set first, so a failure below doesn't end the sweeping.
+    context.timers.set('sweep-batches', Timestamp.now() + Duration.fromMinutes(1), context, sweep);
+    mutable worked = 0;
+    mutable more = true;
+    while (more && worked < 10) {
+        more = try workOne(context);
+        worked += 1;
+    }
+    if (more) {
+        context.timers.set('sweep-batches', Timestamp.now(), context, sweep);
+    }
+    return ok();
+};
+
+constant onBatchQueued = (context: Context, message: ChannelMessage): Result<void, Error> =>
+    sweep(context);
+
+constant onBatchesMissed = (context: Context, channel: string): Result<void, Error> =>
+    sweep(context);
+
+// Listens for batches, then works whatever was queued while nobody was
+// listening. The `Broadcast` needs nothing here: it listens from the
+// first stream that joins it.
+constant start = (context: Context): Result<void, Error> => {
+    context.batchQueued.subscribe(context, onBatchQueued, onBatchesMissed);
+    return sweep(context);
+};
+
+constant pages = Routes.create(Context)
+    .add('POST', '/imports', handleImport)
+    .add('GET', '/imports/:id', handlePage)
+    .add('GET', '/imports/:id/progress', handleProgress);
+
+constant respond = (context: Context, request: Request, response: Response): Response =>
+    pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+
+export constant app = Application.create(
+    context = Context({
+        db,
+        timers: Timers.create(),
+        batchQueued: Channel.configure(db, 'batch_queued') ?? panic('a channel'),
+        watchers: Broadcast.create(Channel.configure(db, 'import_progress') ?? panic('a channel')),
+    }),
+    onRequest = respond,
     onStart = start,
 );
 ```
