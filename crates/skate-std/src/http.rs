@@ -1,5 +1,5 @@
 //! `@skate.http`: the `Request` value the server builds and the response
-//! `main` returns. `@skate.test`'s `request` and `response` are here too:
+//! the app's `onRequest` returns. `@skate.test`'s `request` and `response` are here too:
 //! a test builds them the way the server does.
 
 use std::rc::Rc;
@@ -704,7 +704,7 @@ fn query_encode(text: &str) -> String {
 /// an upload served back as `text/plain` can't be run as a script.
 pub const NO_SNIFF: (&str, &str) = ("x-content-type-options", "nosniff");
 
-/// The seed response the server hands `main`: 200, no body, and
+/// The seed response the server hands `onRequest`: 200, no body, and
 /// [`NO_SNIFF`], which a handler sees and can remove like any header.
 /// The project's own defaults will join it here.
 pub fn seed(vm: &Vm<'_>) -> Value {

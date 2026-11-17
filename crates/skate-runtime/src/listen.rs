@@ -414,7 +414,7 @@ fn rejection(error: &hyper::Error) -> Option<(Level, String)> {
     ))
 }
 
-/// The line for a request the server answered itself, before `main`:
+/// The line for a request the server answered itself, before `onRequest`:
 /// `POST /upload 413 12ms: the body is over limits.body (8MB)`, at
 /// `warning` for a client's request it refused and `error` for 503, the
 /// server being too busy. Always written: the app never saw the request,
@@ -447,7 +447,7 @@ async fn respond(
     settings: Arc<Settings>,
 ) -> hyper::Response<Full<Bytes>> {
     let arrived = Instant::now();
-    // Made now, so a request refused before `main` has one in its line.
+    // Made now, so a request refused before `onRequest` has one in its line.
     let reference = Reference::new();
     let (parts, body) = request.into_parts();
     let line = format!("{} {}", parts.method, parts.uri.path());

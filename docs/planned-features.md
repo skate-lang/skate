@@ -52,8 +52,9 @@ language as currently designed; this file lists what comes after it.
   `docs/language.md` §12).
 - **Subset types.** `type Percent = integer where (value >= 0 && value <= 100);`
 - **Streamed responses.** `response.stream((body: Writer) => …)`: the response
-  holds a function, and the server calls it after `main` returns, so a large
-  body needs no second signature for `main`. Waits for `@skate.io`.
+  holds a function, and the server calls it after `onRequest` returns, so a
+  large body needs no second signature for `onRequest`. Waits for
+  `@skate.io`.
 - **Long-lived connections and background jobs.** WebSockets and
   server-sent events on top of streamed responses, and jobs run by a worker
   from a database-backed queue.

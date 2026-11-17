@@ -59,9 +59,9 @@ pub struct Response {
 }
 
 impl Response {
-    /// A response the server writes itself, rather than one `main`
-    /// returned: it carries `X-Content-Type-Options: nosniff`, as the
-    /// seed response `main` is given does.
+    /// A response the server writes itself, rather than one the app's
+    /// `onRequest` returned: it carries `X-Content-Type-Options:
+    /// nosniff`, as the seed response `onRequest` is given does.
     pub fn own(status: u16, content_type: &str, body: Vec<u8>) -> Response {
         Response {
             status,

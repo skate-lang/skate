@@ -142,7 +142,7 @@ This step runs on the VM, but under a separate mode set aside for loading (`Vm::
 
 ### Running: sessions
 
-Once a program is loaded, it is run in *sessions*. `skate serve` makes one session per HTTP request and calls the entry file's `main` with the request; `skate test` makes one per test file. Each session is an instance of the VM (`Vm::session`) with its own registers and values, plus limits on how deep calls may go, how long the run may take and how much memory its values may use.
+Once a program is loaded, it is run in *sessions*. `skate serve` makes one session per HTTP request and calls the application's `onRequest` with the request (and one, when a version starts, for its `onStart`); `skate test` makes one per test file. Each session is an instance of the VM (`Vm::session`) with its own registers and values, plus limits on how deep calls may go, how long the run may take and how much memory its values may use.
 
 A session ends in one of two ways. Either the function it was asked to call returns a value, or the run stops with a **trap**: a record of why it stopped (a panic, a time limit, a memory limit, calls nested too deeply) together with a stack trace. Chapter 13 describes the loop that executes instructions, and chapter 28 covers panics and traps.
 

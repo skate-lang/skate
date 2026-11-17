@@ -15,7 +15,7 @@ use skate_vm::{Location, Trap};
 
 /// What went wrong with a request.
 pub(crate) enum Problem {
-    /// `main` stopped: a panic, a failure passed to `panic`, a limit,
+    /// `onRequest` stopped: a panic, a failure passed to `panic`, a limit,
     /// or a failure it returned without handling.
     Stopped(Trap),
 }
