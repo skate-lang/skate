@@ -39,13 +39,20 @@ const GUID: &str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 /// How long a close the server sends waits for the client's.
 pub const CLOSE_WAIT: Duration = Duration::from_secs(5);
 
-/// How much is read from the socket at a time, and what tungstenite
-/// keeps to read frames into: small, since most connections are idle
-/// most of the time, and a buffer each is what an idle one costs.
+/// How much is read from the socket at a time while a client is
+/// sending more than fits in one read.
 const READ_BUFFER: usize = 4096;
 
-/// What an idle connection takes, about: the socket, the task and its
-/// buffers. Measured, for the startup line's figure.
+/// How much is read at a time otherwise, and what tungstenite keeps to
+/// frame into: most connections are idle most of the time, and what
+/// each keeps waiting is what an idle one costs (measured: 11 KB a
+/// connection with 4 KB for both, 4 KB with this).
+const IDLE_BUFFER: usize = 512;
+
+/// What an idle connection takes, about, for the startup line's figure:
+/// the socket, its task, its buffers and its place in the hub. Measured
+/// at 4.1 KB of resident memory a connection, 5,000 of them idle on
+/// macOS, rounded up for what the system keeps for each socket.
 pub const IDLE: u64 = 6 << 10;
 
 /// The `Sec-WebSocket-Accept` for a client's `Sec-WebSocket-Key`: the
@@ -241,6 +248,9 @@ struct Connection {
     taking: bool,
     /// The client has closed its side of the socket.
     eof: bool,
+    /// The last read filled what it was given: the client is sending
+    /// more than a small read holds.
+    busy: bool,
     /// The server has closed its side, after a failure's close.
     shut: bool,
     started: Instant,
@@ -260,7 +270,7 @@ pub(crate) async fn hold<S>(
     let id = accepted.id;
     let limit = usize::try_from(settings.websockets.message).unwrap_or(usize::MAX);
     let config = WebSocketConfig::default()
-        .read_buffer_size(READ_BUFFER)
+        .read_buffer_size(IDLE_BUFFER)
         .write_buffer_size(0)
         .max_message_size(Some(limit))
         .max_frame_size(Some(limit));
@@ -278,6 +288,7 @@ pub(crate) async fn hold<S>(
         pinged: false,
         taking: false,
         eof: false,
+        busy: false,
         shut: false,
         started: Instant::now(),
         settings,
@@ -331,6 +342,7 @@ impl Connection {
             let writing = !self.wire.unwritten().is_empty();
             let taking = self.phase == Phase::Open;
             let patience = self.pending.as_ref().map(|pending| pending.patience);
+            let room = self.wire.incoming.capacity() - self.wire.incoming.len();
             let Wire {
                 incoming,
                 outgoing,
@@ -340,9 +352,10 @@ impl Connection {
             tokio::select! {
                 read = reader.read_buf(incoming), if reading => match read {
                     Ok(0) => self.eof = true,
-                    Ok(_) => {
+                    Ok(n) => {
                         self.heard = self.settings.clock.now();
                         self.pinged = false;
+                        self.busy = n >= room;
                     }
                     Err(_) => self.gone(),
                 },
@@ -390,9 +403,11 @@ impl Connection {
     /// Returns a message for the handler, if one has arrived.
     fn step(&mut self) -> Option<EventKind> {
         if !self.wire.unread() {
+            let want = if self.busy { READ_BUFFER } else { IDLE_BUFFER };
             self.wire.incoming.clear();
+            self.wire.incoming.shrink_to(want);
+            self.wire.incoming.reserve_exact(want);
             self.wire.read = 0;
-            self.wire.incoming.reserve(READ_BUFFER);
         }
         let event = match self.phase {
             Phase::Open if self.pending.is_none() => self.frames(),
@@ -545,7 +560,7 @@ impl Connection {
         self.wire.outgoing.clear();
         self.wire.written = 0;
         // A burst doesn't stay with the connection once it's gone out.
-        self.wire.outgoing.shrink_to(READ_BUFFER);
+        self.wire.outgoing.shrink_to(IDLE_BUFFER);
         if self.taking {
             self.taking = false;
             self.accepted.outbound.written();
