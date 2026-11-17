@@ -175,12 +175,13 @@ fn copy(from: &Path, to: &Path) {
     }
 }
 
-/// `skate test` on a project under `corpus/`, on this database (or
+/// `skate test` on a project of the repository (`corpus/postgres/database`,
+/// `examples/backoffice`), on this database (or
 /// SQLite, for the portable project, with none), from a copy whose
 /// `skate.toml` lets it reach the database.
 fn run(project: &str, url: Option<&str>) -> (String, i32) {
     let from = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../corpus")
+        .join("../..")
         .join(project);
     let dir = tempfile::tempdir().expect("a copy of the project");
     copy(&from, dir.path());
@@ -206,7 +207,7 @@ fn run(project: &str, url: Option<&str>) -> (String, i32) {
 }
 
 fn portable(url: Option<&str>) -> (String, i32) {
-    run("test/database_portable", url)
+    run("corpus/test/database_portable", url)
 }
 
 // One test for the three runs, which recreate the same tables. The
@@ -234,7 +235,7 @@ fn the_portable_project_reports_the_same_on_postgres() {
 #[test]
 fn what_only_postgres_has_works_on_postgres() {
     let Some(server) = server() else { return };
-    let (report, code) = run("postgres/database", Some(&server.tcp));
+    let (report, code) = run("corpus/postgres/database", Some(&server.tcp));
     assert_eq!(code, 0, "{report}");
 }
 
@@ -246,7 +247,7 @@ fn what_only_postgres_has_works_on_postgres() {
 #[test]
 fn the_back_office_runs_on_postgres() {
     let Some(server) = server() else { return };
-    let (report, code) = run("postgres/back_office", Some(&server.tcp));
+    let (report, code) = run("examples/backoffice", Some(&server.tcp));
     assert_eq!(code, 0, "{report}");
     assert!(report.contains("2 passed"), "{report}");
 }

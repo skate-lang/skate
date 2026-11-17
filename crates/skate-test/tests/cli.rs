@@ -49,11 +49,26 @@ fn reports_passing_failing_and_stopped_files() {
     });
 }
 
+/// The examples that need a server of their own, and the test that
+/// runs each one against it instead.
+const ON_A_SERVER: &[(&str, &str)] = &[("backoffice", "postgres.rs"), ("progress", "postgres.rs")];
+
 #[test]
 fn the_examples_pass() {
     let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    for (name, _) in ON_A_SERVER {
+        assert!(
+            examples.join(name).join("skate.toml").exists(),
+            "`examples/{name}` is listed as needing a server, and isn't there"
+        );
+    }
     for entry in std::fs::read_dir(examples).expect("examples/") {
-        let config = entry.expect("an entry").path().join("skate.toml");
+        let path = entry.expect("an entry").path();
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        if ON_A_SERVER.iter().any(|(listed, _)| *listed == name) {
+            continue;
+        }
+        let config = path.join("skate.toml");
         if config.exists() {
             let (report, code) = run(&config, &[]);
             assert_eq!(code, 0, "{}:\n{report}", config.display());

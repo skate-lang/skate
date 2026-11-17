@@ -350,9 +350,9 @@ impl Project {
         project
     }
 
-    /// `corpus/postgres/back_office`, on the database at `url`.
+    /// `examples/backoffice`, on the database at `url`.
     fn back_office(pg: &Postgres, url: &str) -> Project {
-        let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/postgres/back_office");
+        let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/backoffice");
         let mut project = Project::new(pg.port, "", "");
         project.database = Some(url.to_string());
         for name in ["index.sk8", "index.test.sk8"] {
@@ -893,7 +893,7 @@ fn wait_for_answer(server: &Server, target: &str, expected: &str) {
 }
 
 /// The back office of `docs/language.md`'s *Channels*
-/// (`corpus/postgres/back_office`), served by two processes on one
+/// (`examples/backoffice`), served by two processes on one
 /// database. An `UPDATE` typed into `psql` changes the flags in both,
 /// through the trigger, with nothing in Skate on the sending side. An
 /// order placed in A queues a job, which is worked at once (well before
@@ -902,8 +902,7 @@ fn wait_for_answer(server: &Server, target: &str, expected: &str) {
 #[test]
 fn the_back_office_runs_in_two_processes() {
     let Some(pg) = postgres() else { return };
-    let schema =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/postgres/back_office/schema.sql");
+    let schema = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/backoffice/schema.sql");
     pg.psql(&std::fs::read_to_string(schema).unwrap());
     let url = pg.url("back_office");
     let (a, b) = (

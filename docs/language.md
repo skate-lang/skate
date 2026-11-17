@@ -1152,7 +1152,7 @@ CREATE TRIGGER flags_changed AFTER INSERT OR UPDATE OR DELETE ON flags
 
 A back office on Postgres, served by every process: feature flags each process keeps in memory, read again whenever the trigger above says the table changed, and a queue of jobs worked as soon as one is queued, with a sweep every minute for any whose news was lost. A job is told to every process, and the table's `SKIP LOCKED` decides which one works it; that's the line between the two kinds of work: a subscription handler does what every process must each do, and a job is done once. It's tested on a real Postgres, its channels intercepted, by `src/index.test.sk8` beside it, and served two processes at once by `skate serve`'s own tests.
 
-<!-- example: corpus/postgres/back_office/src/index.sk8 -->
+<!-- example: examples/backoffice/src/index.sk8 -->
 ```sk8
 // A back office on Postgres, with no other service to run: feature
 // flags every process keeps in memory, read again whenever a trigger
