@@ -33,7 +33,7 @@ use super::ChannelKey;
 use super::ServerKey;
 use super::serve::{dispatch, message_arrived, server};
 use super::subscriber::{FIRST_BACKOFF, Link, MOST_BACKOFF, QUIET, TICK, pause};
-use crate::postgres::{self, Messages, Opened};
+use crate::postgres::{self, Messages, Opened, quoted};
 
 /// The connection's thread, until the server stops.
 pub(super) fn run(link: &Link) {
@@ -104,11 +104,6 @@ pub(super) fn run(link: &Link) {
         pause(link, backoff, false);
         backoff = (backoff * 2).min(MOST_BACKOFF);
     }
-}
-
-/// `name` as a quoted identifier: taken as written, capitals and all.
-fn quoted(name: &str) -> String {
-    format!("\"{}\"", name.replace('"', "\"\""))
 }
 
 /// Listens on the open connection until it's lost (why) or the server

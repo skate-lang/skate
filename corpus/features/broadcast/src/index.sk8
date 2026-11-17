@@ -1,6 +1,6 @@
 // feature: `@skate.broadcast`: with no channel a send reaches the group's members here at once, with nothing published; with a channel nothing listens until the first `add`, a send is published as one envelope and reaches each member here once, its text exactly, in one order with what others publish, and an envelope another process published reaches them too; `sendText` fails when the publish does and reaches nobody; a message that isn't an envelope is logged and the next one runs; `count` and `remove` are this process's; one group holds WebSockets and event streams; `loseMessages` closes every connection of that `Broadcast` with 1013, and leaves another's open
 // describes: "Broadcasting"
-// expect: { count: '0 0 1 2 1 1 | [hi] []', envelope: '[from elsewhere]', exact: 'true', failed: '[small] | publishing to the channel `big` failed: the channel\'s name and the text are 8026 bytes together, and a Postgres notification holds at most 7,900: publish an id, and let each process read the rest from the database | [small]', listening: 'false true false []', local: '[to a] [to a | to b] [to b] | 2', lost: '1013 true | gil closed 1013 (missed messages) | hal ended | ivy open | [after]', malformed: '[after] error: `onMessage` for the channel `lines` failed', mixed: '[both] [both]', once: '[hello] [hello]', ordered: '[1 | 2 | 3]', removed: '[one]' }
+// expect: { count: '0 0 1 2 1 1 | [hi] []', envelope: '[from elsewhere]', exact: 'true', failed: '1 | publishing to the channel `big` failed: the channel\'s name and the text are 8026 bytes together, and a Postgres notification holds at most 7,900: publish an id, and let each process read the rest from the database | []', listening: 'false true false []', local: '[to a] [to a | to b] [to b] | 2', lost: '1013 true | gil closed 1013 (missed messages) | hal ended | ivy open | [after]', malformed: '[after] error: `onMessage` for the channel `lines` failed', mixed: '[both] [both]', once: '[hello] [hello]', ordered: '[1 | 2 | 3]', removed: '[one]' }
 
 // Decision: *WebSockets and pub/sub*, 31. Two processes on one Redis,
 // a send in one reaching a member in the other, are in
@@ -38,8 +38,8 @@ import @skate.test [
 
 constant empty: string[] = [];
 
-// Nothing connects to either: configuring is no I/O, and every publish
-// here is intercepted.
+// Nothing connects to either: configuring is no I/O, every publish to
+// the Redis here is intercepted, and none to the Postgres is sent.
 constant cache = Redis.configure('redis://127.0.0.1:1') ?? panic('configured');
 constant pg = Database.configure('postgres://app@127.0.0.1:3/app?sslmode=disable') ??
     panic('configured');
@@ -250,13 +250,14 @@ constant malformed = (): string => {
 
 // A send whose publish fails reaches nobody, and says why: on Postgres,
 // the channel's name (3 bytes) and the envelope around 8,000 bytes of
-// text (23 more) are over the 7,900 a notification holds.
+// text (23 more) are over the 7,900 a notification holds. `kim` is in
+// the group, and hears nothing of it. A send on Postgres that's
+// published is heard when the database delivers it, so it's tested on
+// a real one: `examples/progress`, in `skate-test`'s `postgres.rs`.
 constant failed = (): string => {
     constant kim = joined('kim', 'p', via = 'postgres');
-    onPostgres.sendText('p', 'small') ?? panic('sent');
-    constant first = seen(kim);
     constant refused = sent(onPostgres.sendText('p', ''.padEnd(8000, 'x')));
-    return `{first} | {refused} | {seen(kim)}`;
+    return `{onPostgres.count('p')} | {refused} | {seen(kim)}`;
 };
 
 // Added twice, a connection counts once; another makes two; removed,

@@ -237,7 +237,17 @@ pub(crate) struct Pg {
     in_transaction: bool,
     url: String,
     idle_since: Instant,
+    /// The notifications this connection has heard and nothing has read
+    /// yet: the sender's process id, the channel and the text. Only a
+    /// test's connection listens (see [`notify_and_hear`]).
+    heard: Heard,
+    /// This connection's process id on the server, once asked.
+    pid: Option<i32>,
+    /// Whether it has run `LISTEN`, so `UNLISTEN *` before it's pooled.
+    listening: bool,
 }
+
+type Heard = Arc<Mutex<Vec<(i32, String, String)>>>;
 
 static POOL: Mutex<Vec<Pg>> = Mutex::new(Vec::new());
 
@@ -268,6 +278,16 @@ fn give_back(mut pg: Pg) {
         }
         pg.in_transaction = false;
     }
+    if pg.listening {
+        let unlistened = pg.runtime.block_on(async {
+            tokio::time::timeout(CANCEL_WITHIN, pg.client.batch_execute("UNLISTEN *")).await
+        });
+        if !matches!(unlistened, Ok(Ok(()))) {
+            return;
+        }
+        pg.listening = false;
+    }
+    pg.heard.lock().unwrap_or_else(|e| e.into_inner()).clear();
     pg.idle_since = Instant::now();
     let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
     if pool.iter().filter(|p| p.url == pg.url).count() < POOLED {
@@ -379,8 +399,9 @@ fn checkout(url: &str, deadline: Option<Instant>) -> Result<Pg, String> {
 
 /// A connection's other half: what reads from the server and writes to
 /// it, driven by whoever holds it. A pooled connection's is spawned on
-/// its runtime and drops what the server sends unasked; a listener's is
-/// polled for the notifications among it.
+/// its runtime and keeps the notifications among what the server sends
+/// unasked, which only a test's ever hears; a listener's is polled for
+/// them.
 pub(crate) trait Messages: Send {
     fn poll_message(
         &mut self,
@@ -419,10 +440,21 @@ fn open(url: &str, deadline: Option<Instant>) -> Result<Pg, String> {
         mut messages,
         tls,
     } = connect_to(url, deadline, false)?;
-    // Driven whenever the runtime is: inside a call's `block_on`.
+    let heard = Heard::default();
+    let keep = Arc::clone(&heard);
+    // Driven whenever the runtime is: inside a call's `block_on`. A
+    // notification is read before the reply that follows it, so it's
+    // kept by the time the call that waited for that reply returns.
     runtime.spawn(std::future::poll_fn(move |cx| {
         loop {
             match messages.poll_message(cx) {
+                Poll::Ready(Some(Ok(AsyncMessage::Notification(n)))) => {
+                    keep.lock().unwrap_or_else(|e| e.into_inner()).push((
+                        n.process_id(),
+                        n.channel().to_string(),
+                        n.payload().to_string(),
+                    ));
+                }
                 Poll::Ready(Some(Ok(_))) => {}
                 Poll::Ready(_) => return Poll::Ready(()),
                 Poll::Pending => return Poll::Pending,
@@ -439,6 +471,9 @@ fn open(url: &str, deadline: Option<Instant>) -> Result<Pg, String> {
         in_transaction: false,
         url: url.to_string(),
         idle_since: Instant::now(),
+        heard,
+        pid: None,
+        listening: false,
     })
 }
 
@@ -792,6 +827,73 @@ pub(crate) fn notify(
         )?;
         Ok(())
     })
+}
+
+/// A publish under `interceptChannels`: [`notify`]'s `pg_notify`, on a
+/// connection that listens to the channel itself, so that Postgres
+/// decides when it's heard, as it does for a server's listeners: at
+/// once outside a transaction, at commit inside one, and never if it
+/// rolls back. Returns what the connection heard itself send by the
+/// time the publish returns (the channel and the text, in order), and
+/// keeps the rest for [`heard`] after a commit. What other connections
+/// send is dropped: a test hears its own publishes only, even when
+/// another test publishes to the same database at the same time.
+pub(crate) fn notify_and_hear(
+    id: u64,
+    url: &str,
+    deadline: Option<Instant>,
+    channel: &str,
+    text: &str,
+) -> Result<Vec<(String, String)>, Failed> {
+    with(id, url, deadline, |pg, deadline| {
+        if pg.pid.is_none() {
+            let row = run(
+                pg,
+                deadline,
+                pg.client.query_one("SELECT pg_backend_pid()", &[]),
+            )?;
+            pg.pid = Some(row.get(0));
+        }
+        // Inside a transaction, Postgres listens from the commit on,
+        // which is when what the transaction sent arrives.
+        let listen = format!("LISTEN {}", quoted(channel));
+        run(pg, deadline, pg.client.batch_execute(&listen))?;
+        pg.listening = true;
+        let statement = prepare(pg, deadline, "SELECT pg_notify($1, $2)")?;
+        run(
+            pg,
+            deadline,
+            pg.client.execute(&statement, &[&channel, &text]),
+        )?;
+        if !pg.in_transaction {
+            // `execute` returns at the statement's end, and the
+            // notification comes after it, before the server says it's
+            // ready again, which an empty query waits for.
+            run(pg, deadline, pg.client.batch_execute(""))?;
+        }
+        Ok(take_heard(pg))
+    })
+}
+
+/// What the run's connection to the database `id` has heard itself
+/// send and nothing has read yet: after a commit, what the transaction
+/// published. Nothing when the run has no connection to it.
+pub(crate) fn heard(id: u64) -> Vec<(String, String)> {
+    OPEN.with(|open| open.borrow().get(&id).map(take_heard).unwrap_or_default())
+}
+
+fn take_heard(pg: &Pg) -> Vec<(String, String)> {
+    let heard = std::mem::take(&mut *pg.heard.lock().unwrap_or_else(|e| e.into_inner()));
+    heard
+        .into_iter()
+        .filter(|(pid, _, _)| Some(*pid) == pg.pid)
+        .map(|(_, channel, text)| (channel, text))
+        .collect()
+}
+
+/// `name` as a quoted identifier: taken as written, capitals and all.
+pub(crate) fn quoted(name: &str) -> String {
+    format!("\"{}\"", name.replace('"', "\"\""))
 }
 
 /// Opens a connection without querying.

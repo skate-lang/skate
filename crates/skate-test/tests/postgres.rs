@@ -239,6 +239,24 @@ fn what_only_postgres_has_works_on_postgres() {
     assert_eq!(code, 0, "{report}");
 }
 
+/// `corpus/postgres/channels`: under `interceptChannels`, a publish on
+/// Postgres is heard when Postgres delivers it: at once outside a
+/// transaction, at commit inside one, never after a rollback or a
+/// refused commit, and once for the same text twice or from two
+/// connections; and a connection is pooled listening to nothing. All
+/// nine run, and pass; over a unix socket too.
+#[test]
+fn an_intercepted_publish_on_postgres_is_heard_when_postgres_delivers_it() {
+    let Some(server) = server() else { return };
+    let mut urls = vec![&server.tcp];
+    urls.extend(&server.socket);
+    for url in urls {
+        let (report, code) = run("corpus/postgres/channels", Some(url));
+        assert_eq!(code, 0, "{url}:\n{report}");
+        assert!(report.contains("9 passed"), "{url}:\n{report}");
+    }
+}
+
 /// The back office of `docs/language.md`'s *Channels* on Postgres, its
 /// channels intercepted: flags read again when told and when news was
 /// lost, a job worked when it's queued, when its news was lost, and by

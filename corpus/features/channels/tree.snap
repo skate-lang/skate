@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "under `interceptChannels`, a publish runs the subscriber to its channel at once and no other's, messages run in the order published with their text exactly, one function subscribed to two channels is told which, subscribing again replaces, `unsubscribe` stops delivery, a failure is logged and the next message runs, `loseMessages` runs `onMissed` alone, a pattern hears the channels it matches and can't be published to, a message over `subscriptions.message` runs `onMissed`, a channel on a SQLite `Database` is refused, and one on a Postgres `Database` behaves alike, its name taken as written, with Postgres's limits on a name, a pattern and a notification's size checked before anything is sent"
+description: "under `interceptChannels`, a publish runs the subscriber to its channel at once and no other's, messages run in the order published with their text exactly, one function subscribed to two channels is told which, subscribing again replaces, `unsubscribe` stops delivery, a failure is logged and the next message runs, `loseMessages` runs `onMissed` alone, a pattern hears the channels it matches and can't be published to, a message over `subscriptions.message` runs `onMissed`, a channel on a SQLite `Database` is refused, and one on a Postgres `Database` is subscribed to and loses messages alike, its name taken as written, with Postgres's limits on a name, a pattern and a notification's size checked before anything is sent"
 ---
 SOURCE_FILE
-  COMMENT "// feature: under `interceptChannels`, a publish runs the subscriber to its channel at once and no other's, messages run in the order published with their text exactly, one function subscribed to two channels is told which, subscribing again replaces, `unsubscribe` stops delivery, a failure is logged and the next message runs, `loseMessages` runs `onMissed` alone, a pattern hears the channels it matches and can't be published to, a message over `subscriptions.message` runs `onMissed`, a channel on a SQLite `Database` is refused, and one on a Postgres `Database` behaves alike, its name taken as written, with Postgres's limits on a name, a pattern and a notification's size checked before anything is sent"
+  COMMENT "// feature: under `interceptChannels`, a publish runs the subscriber to its channel at once and no other's, messages run in the order published with their text exactly, one function subscribed to two channels is told which, subscribing again replaces, `unsubscribe` stops delivery, a failure is logged and the next message runs, `loseMessages` runs `onMissed` alone, a pattern hears the channels it matches and can't be published to, a message over `subscriptions.message` runs `onMissed`, a channel on a SQLite `Database` is refused, and one on a Postgres `Database` is subscribed to and loses messages alike, its name taken as written, with Postgres's limits on a name, a pattern and a notification's size checked before anything is sent"
   WHITESPACE "\n"
   COMMENT "// describes: \"Channels\""
   WHITESPACE "\n"
-  COMMENT "// expect: { exact: 'true 13', failed: '[bad,good] error: `onMessage` for the channel `f` failed: bad news', lost: '[1024] [missed m]', missedOnly: '[missed l]', ordered: '[1,2]', pattern: '[orders.created,orders.shipped] publishing to the channel `orders.*` failed: `orders.*` is a pattern, which can be subscribed to but not published to: publish to one of the channels it matches, configured without `pattern`', postgres: '[jobs:7,Jobs:8,jobs:missed jobs] true', postgresLimits: 'made / `nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn` is 64 bytes, and Postgres names a channel in at most 63: use a shorter name / a pattern is Redis\\'s alone: Postgres listens to channels by their exact names, so name each channel, or put them on a `Redis` / published / publishing to the channel `big` failed: the channel\\'s name and the text are 7901 bytes together, and a Postgres notification holds at most 7,900: publish an id, and let each process read the rest from the database', refused: 'a SQLite database has no channels, since nothing else can listen to it: put the channel on a `Redis`, `Channel.configure(cache, …)`, or on a Postgres `Database` / a channel\\'s name is empty: name the channel, such as `\\'orders\\'`', replaced: '[second]', routed: '[a:1]', same: 'true true', told: '[a,b] [missed a,missed b]', unsubscribed: 'true false []' }"
+  COMMENT "// expect: { exact: 'true 13', failed: '[bad,good] error: `onMessage` for the channel `f` failed: bad news', lost: '[1024] [missed m]', missedOnly: '[missed l]', ordered: '[1,2]', pattern: '[orders.created,orders.shipped] publishing to the channel `orders.*` failed: `orders.*` is a pattern, which can be subscribed to but not published to: publish to one of the channels it matches, configured without `pattern`', postgres: '[jobs:missed jobs] true', postgresLimits: 'made / `nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn` is 64 bytes, and Postgres names a channel in at most 63: use a shorter name / a pattern is Redis\\'s alone: Postgres listens to channels by their exact names, so name each channel, or put them on a `Redis` / publishing to the channel `big` failed: the channel\\'s name and the text are 7901 bytes together, and a Postgres notification holds at most 7,900: publish an id, and let each process read the rest from the database', refused: 'a SQLite database has no channels, since nothing else can listen to it: put the channel on a `Redis`, `Channel.configure(cache, …)`, or on a Postgres `Database` / a channel\\'s name is empty: name the channel, such as `\\'orders\\'`', replaced: '[second]', routed: '[a:1]', same: 'true true', told: '[a,b] [missed a,missed b]', unsubscribed: 'true false []' }"
   WHITESPACE "\n\n"
   COMMENT "// What runs only on a server (Redis's own delivery, a lost connection,"
   WHITESPACE "\n"
@@ -211,9 +211,13 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// Nothing connects to it: configuring is no I/O, and every publish here"
+    COMMENT "// Nothing connects to it: configuring is no I/O, and nothing here"
     WHITESPACE "\n"
-    COMMENT "// is intercepted."
+    COMMENT "// publishes to it. Under `interceptChannels` a publish on Postgres still"
+    WHITESPACE "\n"
+    COMMENT "// goes through the database, so that a transaction decides when it's"
+    WHITESPACE "\n"
+    COMMENT "// heard: that's `corpus/postgres/channels`, on a real one."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -3673,15 +3677,15 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// A channel on a Postgres `Database` (`LISTEN`/`NOTIFY` on a server)"
+    COMMENT "// A channel on a Postgres `Database` (`LISTEN`/`NOTIFY` on a server) is"
     WHITESPACE "\n"
-    COMMENT "// behaves as a Redis one here: a publish runs its subscriber with the"
+    COMMENT "// subscribed to as a Redis one is, and `loseMessages` runs its"
     WHITESPACE "\n"
-    COMMENT "// text as sent, and `loseMessages` its `onMissed`. Its name is taken as"
+    COMMENT "// `onMissed` alone. Its name is taken as written, so `Jobs` isn't"
     WHITESPACE "\n"
-    COMMENT "// written, so `Jobs` isn't `jobs`, and the same name on Redis is another"
+    COMMENT "// `jobs`, and the same name on Redis is another channel; a second"
     WHITESPACE "\n"
-    COMMENT "// channel; a second `Database` with the same URL is the same database."
+    COMMENT "// `Database` with the same URL is the same database."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -3872,60 +3876,6 @@ SOURCE_FILE
               NAME_REF
                 IDENT "missed"
               R_PAREN ")"
-          SEMICOLON ";"
-        WHITESPACE "\n    "
-        EXPR_STMT
-          BIN_EXPR
-            CALL_EXPR
-              FIELD_EXPR
-                NAME_REF
-                  IDENT "jobs"
-                DOT "."
-                NAME_REF
-                  IDENT "publish"
-              ARG_LIST
-                L_PAREN "("
-                LITERAL
-                  STRING "'7'"
-                R_PAREN ")"
-            WHITESPACE " "
-            QUESTION2 "??"
-            WHITESPACE " "
-            CALL_EXPR
-              NAME_REF
-                IDENT "panic"
-              ARG_LIST
-                L_PAREN "("
-                LITERAL
-                  STRING "'published'"
-                R_PAREN ")"
-          SEMICOLON ";"
-        WHITESPACE "\n    "
-        EXPR_STMT
-          BIN_EXPR
-            CALL_EXPR
-              FIELD_EXPR
-                NAME_REF
-                  IDENT "capitals"
-                DOT "."
-                NAME_REF
-                  IDENT "publish"
-              ARG_LIST
-                L_PAREN "("
-                LITERAL
-                  STRING "'8'"
-                R_PAREN ")"
-            WHITESPACE " "
-            QUESTION2 "??"
-            WHITESPACE " "
-            CALL_EXPR
-              NAME_REF
-                IDENT "panic"
-              ARG_LIST
-                L_PAREN "("
-                LITERAL
-                  STRING "'published'"
-                R_PAREN ")"
           SEMICOLON ";"
         WHITESPACE "\n    "
         EXPR_STMT
@@ -4171,7 +4121,9 @@ SOURCE_FILE
     WHITESPACE "\n"
     COMMENT "// bytes is a channel and 64 isn't, a pattern isn't, and a name and text"
     WHITESPACE "\n"
-    COMMENT "// of 7,900 bytes together are published and 7,901 aren't."
+    COMMENT "// of 7,901 bytes together aren't published. That 7,900 are is"
+    WHITESPACE "\n"
+    COMMENT "// `corpus/postgres/channels`, since a publish reaches the database."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -4358,40 +4310,6 @@ SOURCE_FILE
                             WHITESPACE " "
                             LITERAL
                               TRUE_KW "true"
-                          R_PAREN ")"
-                      R_PAREN ")"
-                  COMMA ","
-                  WHITESPACE "\n        "
-                  CALL_EXPR
-                    NAME_REF
-                      IDENT "outcome"
-                    ARG_LIST
-                      L_PAREN "("
-                      CALL_EXPR
-                        FIELD_EXPR
-                          NAME_REF
-                            IDENT "big"
-                          DOT "."
-                          NAME_REF
-                            IDENT "publish"
-                        ARG_LIST
-                          L_PAREN "("
-                          CALL_EXPR
-                            FIELD_EXPR
-                              LITERAL
-                                STRING "''"
-                              DOT "."
-                              NAME_REF
-                                IDENT "padEnd"
-                            ARG_LIST
-                              L_PAREN "("
-                              LITERAL
-                                INT_NUMBER "7897"
-                              COMMA ","
-                              WHITESPACE " "
-                              LITERAL
-                                STRING "'x'"
-                              R_PAREN ")"
                           R_PAREN ")"
                       R_PAREN ")"
                   COMMA ","

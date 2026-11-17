@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "under `interceptChannels`, a publish runs the subscriber to its channel at once and no other's, messages run in the order published with their text exactly, one function subscribed to two channels is told which, subscribing again replaces, `unsubscribe` stops delivery, a failure is logged and the next message runs, `loseMessages` runs `onMissed` alone, a pattern hears the channels it matches and can't be published to, a message over `subscriptions.message` runs `onMissed`, a channel on a SQLite `Database` is refused, and one on a Postgres `Database` behaves alike, its name taken as written, with Postgres's limits on a name, a pattern and a notification's size checked before anything is sent"
+description: "under `interceptChannels`, a publish runs the subscriber to its channel at once and no other's, messages run in the order published with their text exactly, one function subscribed to two channels is told which, subscribing again replaces, `unsubscribe` stops delivery, a failure is logged and the next message runs, `loseMessages` runs `onMissed` alone, a pattern hears the channels it matches and can't be published to, a message over `subscriptions.message` runs `onMissed`, a channel on a SQLite `Database` is refused, and one on a Postgres `Database` is subscribed to and loses messages alike, its name taken as written, with Postgres's limits on a name, a pattern and a notification's size checked before anything is sent"
 ---
 global g15 cache: Redis = index.cache
 global g16 other: Redis = index.other
@@ -181,13 +181,13 @@ fn index.fussy(into%0: Seen, message%1: ChannelMessage): Result<void, Error> {
     {
         let result%2: Result<void, Error> = call index.note(into%0, message%1.text#1)
         if is_failure(result%2) {
-            return propagate(result%2) @7094
+            return propagate(result%2) @7275
         }
         unwrap_ok(result%2)
     }
     if equal(message%1.text#1, "bad") {
         {
-            return failure(coerce(SimpleError { "bad news" } to Error)) @7165
+            return failure(coerce(SimpleError { "bad news" } to Error)) @7346
             null
         }
     }
@@ -326,32 +326,24 @@ fn index.postgres(): string {
     call @skate.channel.Channel.subscribe(jobs%5, call index.writer(table%0, "jobs:"), coerce(index.text to (context: Seen, message: ChannelMessage) => Result<void, Error>), coerce(index.missed to (context: Seen, channel: string) => Result<void, Error>))
     call @skate.channel.Channel.subscribe(capitals%10, call index.writer(table%0, "Jobs:"), coerce(index.text to (context: Seen, message: ChannelMessage) => Result<void, Error>), coerce(index.missed to (context: Seen, channel: string) => Result<void, Error>))
     {
-        let result%11: Result<void, PublishError> = call @skate.channel.Channel.publish(jobs%5, "7")
+        let result%11: Result<void, PublishError> = call @skate.channel.Channel.publish(call index.named("jobs"), "on Redis")
         if(is_failure(result%11), panic("published", cause: result%11), unwrap_ok(result%11))
     }
-    {
-        let result%12: Result<void, PublishError> = call @skate.channel.Channel.publish(capitals%10, "8")
-        if(is_failure(result%12), panic("published", cause: result%12), unwrap_ok(result%12))
-    }
-    {
-        let result%13: Result<void, PublishError> = call @skate.channel.Channel.publish(call index.named("jobs"), "on Redis")
-        if(is_failure(result%13), panic("published", cause: result%13), unwrap_ok(result%13))
-    }
     call @skate.test.loseMessages(jobs%5)
-    let again%15: Database = {
-        let result%14: Result<Database, ConfigurationError> = call @skate.sql.Database.configure(g17)
-        if(is_failure(result%14), panic("configured", cause: result%14), unwrap_ok(result%14))
+    let again%13: Database = {
+        let result%12: Result<Database, ConfigurationError> = call @skate.sql.Database.configure(g17)
+        if(is_failure(result%12), panic("configured", cause: result%12), unwrap_ok(result%12))
     }
-    let alike%20: Channel = {
-        let result%19: Result<Channel, ConfigurationError> = {
-            let arg0%16: Database | Redis = coerce(again%15 to Database | Redis)
-            let arg1%17: string = "jobs"
-            let arg2%18: boolean = call @skate.channel.Channel.configure#default.pattern(arg0%16, arg1%17)
-            call @skate.channel.Channel.configure(arg0%16, arg1%17, arg2%18)
+    let alike%18: Channel = {
+        let result%17: Result<Channel, ConfigurationError> = {
+            let arg0%14: Database | Redis = coerce(again%13 to Database | Redis)
+            let arg1%15: string = "jobs"
+            let arg2%16: boolean = call @skate.channel.Channel.configure#default.pattern(arg0%14, arg1%15)
+            call @skate.channel.Channel.configure(arg0%14, arg1%15, arg2%16)
         }
-        if(is_failure(result%19), panic("configured", cause: result%19), unwrap_ok(result%19))
+        if(is_failure(result%17), panic("configured", cause: result%17), unwrap_ok(result%17))
     }
-    return add(add(call index.shown(table%0), " "), to_text(call @skate.channel.Channel.subscribed(alike%20)))
+    return add(add(call index.shown(table%0), " "), to_text(call @skate.channel.Channel.subscribed(alike%18)))
 }
 
 fn index.outcome(result%0: Result<void, Error>): string {
@@ -382,7 +374,7 @@ fn index.postgresLimits(): string {
         let arg1%10: string = add(longest%0, "n")
         let arg2%11: boolean = call @skate.channel.Channel.configure#default.pattern(arg0%9, arg1%10)
         call @skate.channel.Channel.configure(arg0%9, arg1%10, arg2%11)
-    } to Result<Channel, Error>)), call index.reason(coerce(call @skate.channel.Channel.configure(coerce(g18 to Database | Redis), "jobs.*", true) to Result<Channel, Error>)), call index.outcome(coerce(call @skate.channel.Channel.publish(big%5, call @skate.string.string.padEnd("", 7897: integer, "x")) to Result<void, Error>)), call index.outcome(coerce(call @skate.channel.Channel.publish(big%5, call @skate.string.string.padEnd("", 7898: integer, "x")) to Result<void, Error>))]: string[], " / ")
+    } to Result<Channel, Error>)), call index.reason(coerce(call @skate.channel.Channel.configure(coerce(g18 to Database | Redis), "jobs.*", true) to Result<Channel, Error>)), call index.outcome(coerce(call @skate.channel.Channel.publish(big%5, call @skate.string.string.padEnd("", 7898: integer, "x")) to Result<void, Error>))]: string[], " / ")
 }
 
 fn index.refused(): string {

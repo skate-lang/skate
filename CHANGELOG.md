@@ -90,6 +90,11 @@ do for you.
 
 ### Other changes
 
+- **Under `interceptChannels()`, a publish on Postgres goes through the
+  database**, so a test hears it when Postgres delivers it: inside a
+  transaction at commit, not at once, and never if it rolls back; the
+  same text twice in a transaction once. Such a test needs the
+  database to be there. A test of a Redis channel is unchanged.
 - **A private `main` in the entrypoint is warned about (L0002)** like
   any other unused function: the server reads `app` and never calls
   it, so it's left over from before `app`.

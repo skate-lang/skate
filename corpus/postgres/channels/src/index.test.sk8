@@ -1,0 +1,170 @@
+// A publish to a channel on Postgres, intercepted: `pg_notify` on the
+// test's own connection, heard when Postgres delivers it. Each case
+// names the nearest wrong answer it tells apart, which is what a
+// publish run at once, whatever the transaction did, would give.
+import @skate.channel [Channel, ChannelMessage];
+import @skate.process [Shared];
+import @skate.sql [sql, Database];
+import @skate.test [assertEqual, describe, interceptChannels, it];
+import index [openDatabase];
+
+constant empty: string[] = [];
+
+// What a subscriber here is given: the table it writes the text to.
+type Seen = { table: Shared<string[]> };
+
+constant write = (into: Seen, message: ChannelMessage): Result<void, Error> => {
+    mutable texts = into.table.get();
+    texts.push(`{message.channel}:{message.text}`);
+    into.table.set(texts);
+    return ok();
+};
+
+constant missed = (into: Seen, channel: string): Result<void, Error> => {
+    mutable texts = into.table.get();
+    texts.push(`missed {channel}`);
+    into.table.set(texts);
+    return ok();
+};
+
+// A channel on `db`, subscribed to: what its subscriber has heard.
+constant listen = (db: Database, name: string): Shared<string[]> => {
+    constant table = Shared.create(empty);
+    constant channel = Channel.configure(db, name) ?? panic('configured');
+    channel.subscribe(Seen({ table }), write, missed);
+    return table;
+};
+
+constant on = (db: Database, name: string): Channel =>
+    Channel.configure(db, name) ?? panic('configured');
+
+constant outcome = (result: Result<void, Error>): string => match (result) {
+    Error => 'refused',
+    void => 'committed',
+};
+
+describe('a publish on Postgres under interceptChannels', () => {
+    it('is heard once published, outside a transaction', () => {
+        interceptChannels();
+        constant db = openDatabase();
+        constant heard = listen(db, 'jobs');
+        on(db, 'jobs').publish('7') ?? panic('published');
+        assertEqual(heard.get(), ['jobs:7']);
+        on(db, 'jobs').publish('8') ?? panic('published');
+        assertEqual(heard.get(), ['jobs:7', 'jobs:8']);
+    });
+
+    // Taken as written: `Jobs` isn't `jobs`. And a second `Database`
+    // with the same URL is the same database, so its channel of the
+    // same name is the same channel.
+    it('is heard on the channel named as written, from any Database on its URL', () => {
+        interceptChannels();
+        constant db = openDatabase();
+        constant lower = listen(db, 'jobs');
+        constant upper = listen(db, 'Jobs');
+        on(openDatabase(), 'Jobs').publish('9') ?? panic('published');
+        assertEqual(lower.get(), empty);
+        assertEqual(upper.get(), ['Jobs:9']);
+    });
+
+    // Each `Database` here has a connection of its own, as two tests
+    // running at once do. A connection that listens hears what the
+    // other sends too, and passing that on would run its subscriber
+    // twice for `2`.
+    it('is heard once when two connections publish to one channel', () => {
+        interceptChannels();
+        constant db = openDatabase();
+        constant other = openDatabase();
+        constant heard = listen(db, 'jobs');
+        on(db, 'jobs').publish('1') ?? panic('published');
+        on(other, 'jobs').publish('2') ?? panic('published');
+        on(db, 'jobs').publish('3') ?? panic('published');
+        assertEqual(heard.get(), ['jobs:1', 'jobs:2', 'jobs:3']);
+    });
+
+    // Run at once, it would be heard before the commit.
+    it('is heard at commit, inside a transaction', () => {
+        interceptChannels();
+        constant db = openDatabase();
+        constant heard = listen(db, 'imports');
+        db.beginTransaction() ?? panic('begun');
+        on(db, 'imports').publish('started') ?? panic('published');
+        on(db, 'imports').publish('half') ?? panic('published');
+        assertEqual(heard.get(), empty);
+        db.commit() ?? panic('committed');
+        assertEqual(heard.get(), ['imports:started', 'imports:half']);
+    });
+
+    // Run at once, it would be heard though nothing was kept. The
+    // connection still works after: the next publish is heard.
+    it('is never heard when the transaction rolls back', () => {
+        interceptChannels();
+        constant db = openDatabase();
+        constant heard = listen(db, 'imports');
+        db.beginTransaction() ?? panic('begun');
+        on(db, 'imports').publish('started') ?? panic('published');
+        db.rollback();
+        assertEqual(heard.get(), empty);
+        on(db, 'imports').publish('again') ?? panic('published');
+        assertEqual(heard.get(), ['imports:again']);
+    });
+
+    // A transaction a failed query aborted can't commit: it's rolled
+    // back, and what it published goes with it.
+    it('is never heard when the commit is refused', () => {
+        interceptChannels();
+        constant db = openDatabase();
+        constant heard = listen(db, 'imports');
+        db.beginTransaction() ?? panic('begun');
+        on(db, 'imports').publish('started') ?? panic('published');
+        constant counted = db.one(integer, sql`SELECT count(*)::integer FROM no_such_table`);
+        assertEqual(
+            match (counted) {
+                Error => 'refused',
+                integer => 'ran',
+            },
+            'refused',
+        );
+        assertEqual(outcome(db.commit()), 'refused');
+        assertEqual(heard.get(), empty);
+    });
+
+    // Postgres's rule: the same channel and text twice in a transaction
+    // arrive once. Run at once, both would be heard.
+    it('is heard once for the same text twice in a transaction', () => {
+        interceptChannels();
+        constant db = openDatabase();
+        constant heard = listen(db, 'imports');
+        db.beginTransaction() ?? panic('begun');
+        on(db, 'imports').publish('x') ?? panic('published');
+        on(db, 'imports').publish('x') ?? panic('published');
+        on(db, 'imports').publish('y') ?? panic('published');
+        db.commit() ?? panic('committed');
+        assertEqual(heard.get(), ['imports:x', 'imports:y']);
+    });
+
+    // The most a notification holds, the name and the text together:
+    // `big` and 7,897 bytes are 7,900, and arrive whole.
+    it('carries the most a notification holds', () => {
+        interceptChannels();
+        constant db = openDatabase();
+        constant heard = listen(db, 'big');
+        constant text = ''.padEnd(7897, 'x');
+        on(db, 'big').publish(text) ?? panic('published');
+        assertEqual(heard.get(), [`big:{text}`]);
+    });
+
+    // Last, after every case above has listened: the tests in a file
+    // run in order, each connection goes back to the pool when its test
+    // ends, and the next test is given one from there. Still listening,
+    // it would hear every other test's publishes.
+    it('leaves no connection listening once a test ends', () => {
+        constant db = openDatabase();
+        constant listening = db.one(
+            integer,
+            sql`SELECT count(*)::integer FROM pg_listening_channels()`,
+        ) ??
+            panic('counted');
+        assertEqual(listening, 0);
+    });
+});

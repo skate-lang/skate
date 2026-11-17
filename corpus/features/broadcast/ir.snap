@@ -270,13 +270,8 @@ fn index.malformed(): string {
 
 fn index.failed(): string {
     let kim%0: WebSocketClient = call index.joined("kim", "p", "postgres")
-    {
-        let result%1: Result<void, PublishError> = call @skate.broadcast.Broadcast.sendText(g27, "p", "small")
-        if(is_failure(result%1), panic("sent", cause: result%1), unwrap_ok(result%1))
-    }
-    let first%2: string = call index.seen(kim%0)
-    let refused%3: string = call index.sent(coerce(call @skate.broadcast.Broadcast.sendText(g27, "p", call @skate.string.string.padEnd("", 8000: integer, "x")) to Result<void, Error>))
-    return add(add(add(add(first%2, " | "), refused%3), " | "), call index.seen(kim%0))
+    let refused%1: string = call index.sent(coerce(call @skate.broadcast.Broadcast.sendText(g27, "p", call @skate.string.string.padEnd("", 8000: integer, "x")) to Result<void, Error>))
+    return add(add(add(add(to_text(call @skate.broadcast.Broadcast.count(g27, "p")), " | "), refused%1), " | "), call index.seen(kim%0))
 }
 
 fn index.counted(): string {

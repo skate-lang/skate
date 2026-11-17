@@ -16,10 +16,12 @@
 //!   process, always read, each message waiting its turn in its
 //!   channel's lane and run on a worker, on the version that subscribed.
 //! - **A test's**, per thread, once it calls `interceptChannels()`: a
-//!   `publish` runs the subscribers there, at once, each as a run of its
-//!   own inside the test's, and nothing goes to a server. Without it,
-//!   `subscribe` and `publish` panic: a test never reaches a real server
-//!   by accident.
+//!   `publish` runs the subscribers there, each as a run of its own
+//!   inside the test's. On a Redis at once, and nothing goes to the
+//!   server; on Postgres the `pg_notify` still goes through the test's
+//!   connection, which listens, so the database decides when it's heard
+//!   (at commit, inside a transaction). Without it, `subscribe` and
+//!   `publish` panic: a test never reaches a real server by accident.
 
 mod listener;
 pub mod serve;
@@ -458,6 +460,19 @@ fn publish(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         ));
     }
     if intercepting() {
+        // On Postgres the message still goes through the database, so
+        // that a transaction decides when it's heard, as it would under
+        // a server.
+        if let Server::Postgres { id, url } = &description.server {
+            let heard = crate::postgres::notify_and_hear(*id, url, vm.deadline(), &key.name, &text);
+            return match heard {
+                Ok(heard) => {
+                    deliver_heard(vm, url, heard)?;
+                    Ok(Value::Null)
+                }
+                Err(failed) => Ok(publish_error(vm, &key.name, postgres_failed(url, failed)?)),
+            };
+        }
         deliver_here(vm, key, &text)?;
         return Ok(Value::Null);
     }
@@ -467,21 +482,28 @@ fn publish(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let failed = match &description.server {
         Server::Redis { id, settings } => redis::publish(vm, *id, settings, &key.name, &text)?,
         Server::Postgres { id, url } => {
-            use crate::postgres::Failed;
             match crate::postgres::notify(*id, url, vm.deadline(), &key.name, &text) {
                 Ok(()) => None,
-                Err(Failed::Timeout) => return Err(crate::postgres::timeout()),
-                Err(Failed::Connect(reason)) => Some(format!(
-                    "couldn't connect to {}: {reason}",
-                    skate_vm::redact_url(url)
-                )),
-                Err(Failed::Query { reason, .. }) => Some(format!("Postgres refused it: {reason}")),
+                Err(failed) => Some(postgres_failed(url, failed)?),
             }
         }
     };
     match failed {
         None => Ok(Value::Null),
         Some(reason) => Ok(publish_error(vm, &key.name, reason)),
+    }
+}
+
+/// Why a publish to Postgres failed, or the run's timeout.
+fn postgres_failed(url: &str, failed: crate::postgres::Failed) -> Result<String, Trap> {
+    use crate::postgres::Failed;
+    match failed {
+        Failed::Timeout => Err(crate::postgres::timeout()),
+        Failed::Connect(reason) => Ok(format!(
+            "couldn't connect to {}: {reason}",
+            skate_vm::redact_url(url)
+        )),
+        Failed::Query { reason, .. } => Ok(format!("Postgres refused it: {reason}")),
     }
 }
 
@@ -576,6 +598,33 @@ fn deliver_here(vm: &mut Vm<'_>, key: &ChannelKey, text: &str) -> Result<(), Tra
         run_here(vm, &name, &handlers, message)?;
     }
     Ok(())
+}
+
+/// What a test's connection to the Postgres database at `url` heard
+/// itself publish, each delivered as [`deliver_here`] delivers a
+/// publish.
+fn deliver_heard(vm: &mut Vm<'_>, url: &str, heard: Vec<(String, String)>) -> Result<(), Trap> {
+    for (name, text) in heard {
+        let key = ChannelKey {
+            server: ServerKey::Postgres {
+                url: url.to_string(),
+            },
+            name,
+            pattern: false,
+        };
+        deliver_here(vm, &key, &text)?;
+    }
+    Ok(())
+}
+
+/// A transaction on the Postgres database `id` (at `url`) has committed:
+/// under `interceptChannels`, what it published is heard now, in the
+/// order Postgres delivers it.
+pub(crate) fn deliver_committed(vm: &mut Vm<'_>, id: u64, url: &str) -> Result<(), Trap> {
+    if !intercepting() {
+        return Ok(());
+    }
+    deliver_heard(vm, url, crate::postgres::heard(id))
 }
 
 /// Whether a subscription to `subscribed` hears a message published to

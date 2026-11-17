@@ -1,0 +1,16 @@
+// Channels on Postgres under `interceptChannels`: a publish still goes
+// through the database, so a transaction decides when it's heard.
+// Outside `corpus/features`, which has no Postgres to reach; what a
+// channel on Postgres does before anything is sent (its name's and a
+// notification's limits, `loseMessages`) is in
+// `corpus/features/channels`. `skate-test`'s Postgres test runs this
+// one, with `DATABASE_URL` naming a throwaway database.
+import @skate.process [Environment];
+import @skate.sql [Database];
+
+type Settings = { DATABASE_URL: string };
+
+export constant openDatabase = (): Database => {
+    constant settings = Environment.decode(Settings, Environment.all()) ?? panic('DATABASE_URL');
+    return Database.configure(settings.DATABASE_URL) ?? panic('url');
+};

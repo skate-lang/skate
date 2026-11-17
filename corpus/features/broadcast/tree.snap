@@ -7,7 +7,7 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// describes: \"Broadcasting\""
   WHITESPACE "\n"
-  COMMENT "// expect: { count: '0 0 1 2 1 1 | [hi] []', envelope: '[from elsewhere]', exact: 'true', failed: '[small] | publishing to the channel `big` failed: the channel\\'s name and the text are 8026 bytes together, and a Postgres notification holds at most 7,900: publish an id, and let each process read the rest from the database | [small]', listening: 'false true false []', local: '[to a] [to a | to b] [to b] | 2', lost: '1013 true | gil closed 1013 (missed messages) | hal ended | ivy open | [after]', malformed: '[after] error: `onMessage` for the channel `lines` failed', mixed: '[both] [both]', once: '[hello] [hello]', ordered: '[1 | 2 | 3]', removed: '[one]' }"
+  COMMENT "// expect: { count: '0 0 1 2 1 1 | [hi] []', envelope: '[from elsewhere]', exact: 'true', failed: '1 | publishing to the channel `big` failed: the channel\\'s name and the text are 8026 bytes together, and a Postgres notification holds at most 7,900: publish an id, and let each process read the rest from the database | []', listening: 'false true false []', local: '[to a] [to a | to b] [to b] | 2', lost: '1013 true | gil closed 1013 (missed messages) | hal ended | ivy open | [after]', malformed: '[after] error: `onMessage` for the channel `lines` failed', mixed: '[both] [both]', once: '[hello] [hello]', ordered: '[1 | 2 | 3]', removed: '[one]' }"
   WHITESPACE "\n\n"
   COMMENT "// Decision: *WebSockets and pub/sub*, 31. Two processes on one Redis,"
   WHITESPACE "\n"
@@ -249,9 +249,9 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// Nothing connects to either: configuring is no I/O, and every publish"
+    COMMENT "// Nothing connects to either: configuring is no I/O, every publish to"
     WHITESPACE "\n"
-    COMMENT "// here is intercepted."
+    COMMENT "// the Redis here is intercepted, and none to the Postgres is sent."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -3927,7 +3927,13 @@ SOURCE_FILE
     WHITESPACE "\n"
     COMMENT "// the channel's name (3 bytes) and the envelope around 8,000 bytes of"
     WHITESPACE "\n"
-    COMMENT "// text (23 more) are over the 7,900 a notification holds."
+    COMMENT "// text (23 more) are over the 7,900 a notification holds. `kim` is in"
+    WHITESPACE "\n"
+    COMMENT "// the group, and hears nothing of it. A send on Postgres that's"
+    WHITESPACE "\n"
+    COMMENT "// published is heard when the database delivers it, so it's tested on"
+    WHITESPACE "\n"
+    COMMENT "// a real one: `examples/progress`, in `skate-test`'s `postgres.rs`."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -3986,56 +3992,6 @@ SOURCE_FILE
               R_PAREN ")"
           SEMICOLON ";"
         WHITESPACE "\n    "
-        EXPR_STMT
-          BIN_EXPR
-            CALL_EXPR
-              FIELD_EXPR
-                NAME_REF
-                  IDENT "onPostgres"
-                DOT "."
-                NAME_REF
-                  IDENT "sendText"
-              ARG_LIST
-                L_PAREN "("
-                LITERAL
-                  STRING "'p'"
-                COMMA ","
-                WHITESPACE " "
-                LITERAL
-                  STRING "'small'"
-                R_PAREN ")"
-            WHITESPACE " "
-            QUESTION2 "??"
-            WHITESPACE " "
-            CALL_EXPR
-              NAME_REF
-                IDENT "panic"
-              ARG_LIST
-                L_PAREN "("
-                LITERAL
-                  STRING "'sent'"
-                R_PAREN ")"
-          SEMICOLON ";"
-        WHITESPACE "\n    "
-        BINDING_DECL
-          CONSTANT_KW "constant"
-          WHITESPACE " "
-          IDENT_PAT
-            NAME
-              IDENT "first"
-          WHITESPACE " "
-          EQ "="
-          WHITESPACE " "
-          CALL_EXPR
-            NAME_REF
-              IDENT "seen"
-            ARG_LIST
-              L_PAREN "("
-              NAME_REF
-                IDENT "kim"
-              R_PAREN ")"
-          SEMICOLON ";"
-        WHITESPACE "\n    "
         BINDING_DECL
           CONSTANT_KW "constant"
           WHITESPACE " "
@@ -4091,8 +4047,18 @@ SOURCE_FILE
               TEMPLATE_START "`"
               TEMPLATE_HOLE
                 HOLE_START "{"
-                NAME_REF
-                  IDENT "first"
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "onPostgres"
+                    DOT "."
+                    NAME_REF
+                      IDENT "count"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'p'"
+                    R_PAREN ")"
                 HOLE_END "}"
               TEMPLATE_FRAGMENT
                 TEMPLATE_TEXT " | "

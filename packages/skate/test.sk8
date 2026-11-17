@@ -131,10 +131,12 @@ export constant close = (self: EventStreamClient): void => native;
 // Whether the stream has ended, from either side.
 export property closed = (self: EventStreamClient): boolean => native;
 // For the rest of this test, a publish to any channel runs this test's
-// subscriber to it here, at once, as a run of its own, before `publish`
-// returns, and nothing goes to a server. Without it, `subscribe` and
-// `publish` panic under `skate test`, so a test never reaches a real
-// server by accident.
+// subscriber to it here, as a run of its own: on a Redis at once, before
+// `publish` returns, with nothing sent; on Postgres when the database
+// delivers it, at once outside a transaction and at commit inside one,
+// since the publish goes through the database. Without it, `subscribe`
+// and `publish` panic under `skate test`, so a test never reaches a
+// real server by accident.
 export constant interceptChannels = (): void => native;
 
 // Runs the `onMissed` of this test's subscription to `channel`, at once,

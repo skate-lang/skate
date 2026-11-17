@@ -546,7 +546,10 @@ fn commit(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let resource = resource(vm, args)?;
     if is_postgres(&resource) {
         return match crate::postgres::commit(resource.id, &resource.settings, vm.deadline()) {
-            Ok(true) => Ok(Value::ok(Value::Null)),
+            Ok(true) => {
+                crate::channel::deliver_committed(vm, resource.id, &resource.settings)?;
+                Ok(Value::ok(Value::Null))
+            }
             Ok(false) => Ok(query_error(
                 vm,
                 "no transaction is open; begin one with `beginTransaction()`",
