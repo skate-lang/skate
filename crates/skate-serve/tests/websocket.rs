@@ -2,10 +2,11 @@
 //! by frame (`client/`) (decisions: *WebSockets and pub/sub*, 1 to 5, 11 to
 //! 15; `docs/language.md` §12, "WebSockets"): the corpus's app, served,
 //! accepts a page's `upgrade`, keeps its state across messages, sends
-//! text and JSON, closes with its code, checks the `Origin`, and closes
-//! 1011 for a failure or a state over `websockets.state` and 1003 for a
-//! message it has no function for; one connection's events wait for one
-//! another while another connection's don't. The same app under a test's
+//! text and JSON, takes and sends binary messages byte for byte, closes
+//! with its code, checks the `Origin`, and closes 1011 for a failure or a
+//! state over `websockets.state`, 1003 for a message it has no function
+//! for and 1009 for one over `websockets.message`; one connection's
+//! events wait for one another while another connection's don't. The same app under a test's
 //! client, with no server, is `corpus/features/websocket`. Then what a
 //! reload and a shutdown do to the connections, and the log's lines for
 //! each (decision 18, and the logging section), with the reload
@@ -19,7 +20,7 @@ use std::time::{Duration, Instant};
 
 mod client;
 
-use client::{ACCEPT, BINARY, CLOSE, Client, ask, handshake};
+use client::{ACCEPT, BINARY, CLOSE, CONTINUATION, Client, PING, PONG, ask, handshake};
 
 /// The corpus's app, as it's served.
 fn corpus_app() -> String {
@@ -199,11 +200,11 @@ fn at(log: &str, level: &str) -> Vec<String> {
         .collect()
 }
 
-/// The corpus's app, served with `websockets.state` at 1KB as the case
-/// runs it.
+/// The corpus's app, served with `websockets.state` at 1KB and
+/// `websockets.message` at 4KB as the case runs it.
 fn corpus_server() -> (Project, Server) {
     let project = Project::new(
-        "\n[profiles.production.websockets]\nstate = '1KB'\n",
+        "\n[profiles.production.websockets]\nstate = '1KB'\nmessage = '4KB'\n",
         &corpus_app(),
     );
     let server = project.serve();
@@ -298,8 +299,12 @@ fn a_failure_or_a_state_over_the_limit_closes_1011() {
     );
 }
 
-/// A message of a kind the handler has no function for closes 1003:
-/// text to a handler with only `onOpen`, and binary to any.
+/// A message of a kind the handler has no function for closes 1003, and
+/// the warning names the function to add: text to a handler with only
+/// `onOpen`, text to one with only `onBinaryMessage`, and binary to one
+/// with no `onBinaryMessage`, though text on that connection had just
+/// been answered (decisions: *WebSockets and pub/sub*, 11 and the `on*`
+/// names).
 #[test]
 fn a_message_with_no_function_for_it_closes_1003() {
     let (_project, server) = corpus_server();
@@ -310,10 +315,125 @@ fn a_message_with_no_function_for_it_closes_1003() {
     server.wait_for(
         "GET /push closed 1003: a text message arrived, and its handler has no `onTextMessage`",
     );
+    let mut bytes = server.connect("/bytes", "");
+    bytes.send(BINARY, b"\x01");
+    assert_eq!(bytes.read_bytes(), b"\x01");
+    bytes.text("hi");
+    assert_eq!(bytes.closed(), (1003, String::new()));
+    server.wait_for(
+        "GET /bytes closed 1003: a text message arrived, and its handler has no `onTextMessage`",
+    );
     let mut count = server.connect("/count", "");
     assert_eq!(count.read(), "ready");
+    count.text("a");
+    assert_eq!(count.read(), "a 1");
     count.send(BINARY, b"\x00\x01");
     assert_eq!(count.closed(), (1003, String::new()));
+    server.wait_for(
+        "GET /count closed 1003: a binary message arrived, and its handler has no `onBinaryMessage`",
+    );
+}
+
+/// Every byte value, 0x00 to 0xff, comes back from `onBinaryMessage`
+/// through `sendBytes` exactly, as a binary message: a NUL, bytes UTF-8
+/// never uses and continuations with nothing before them, which a text
+/// path would replace or refuse. A message of no bytes comes back as
+/// one, not as nothing (decisions: *WebSockets and pub/sub*, 11).
+#[test]
+fn every_byte_value_comes_back_exactly() {
+    let (_project, server) = corpus_server();
+    let mut client = server.connect("/bytes", "");
+    let every: Vec<u8> = (0..=255).collect();
+    client.send(BINARY, &every);
+    assert_eq!(client.read_bytes(), every);
+    client.send(BINARY, b"");
+    assert_eq!(client.read_bytes(), b"");
+    let backwards: Vec<u8> = (0..=255).rev().collect();
+    client.send(BINARY, &backwards);
+    assert_eq!(client.read_bytes(), backwards);
+}
+
+/// A binary message sent in three pieces, with a ping between the second
+/// and third, reaches `onBinaryMessage` once, whole, as bytes: its length
+/// is the three pieces' together, and its bytes come back in order. The
+/// pong comes first.
+#[test]
+fn a_binary_message_in_pieces_arrives_whole() {
+    let (_project, server) = corpus_server();
+    let mut client = server.connect("/measure", "");
+    let pieces: [&[u8]; 3] = [b"\x00\xff", b"\x80\x01\x02", b"\xfe"];
+    client.send_frame(BINARY, pieces[0], false);
+    client.send_frame(CONTINUATION, pieces[1], false);
+    client.send(PING, b"still there?");
+    client.send_frame(CONTINUATION, pieces[2], true);
+    let pong = client.frame();
+    assert_eq!(
+        (pong.opcode, pong.payload),
+        (PONG, b"still there?".to_vec())
+    );
+    assert_eq!(client.read(), "6");
+    assert_eq!(client.read_bytes(), pieces.concat());
+    assert_eq!(client.frame_within(Duration::from_millis(300)), None);
+}
+
+/// Text and binary on one connection each reach their own function, in
+/// the order they were sent, with the state counting across both (1, 2,
+/// 3, 4, where a state kept per kind would give 1, 1, 2, 2); the binary
+/// handler's own bytes come back between its text.
+#[test]
+fn text_and_binary_on_one_connection_each_reach_their_function_in_order() {
+    let (_project, server) = corpus_server();
+    let mut client = server.connect("/mixed", "");
+    client.text("a");
+    client.send(BINARY, b"\x01");
+    client.text("b");
+    client.send(BINARY, b"\x02\x03");
+    assert_eq!(client.read(), "text a 1");
+    assert_eq!(client.read(), "bytes 01 2");
+    assert_eq!(client.read_bytes(), b"\x01");
+    assert_eq!(client.read(), "text b 3");
+    assert_eq!(client.read(), "bytes 0203 4");
+    assert_eq!(client.read_bytes(), b"\x02\x03");
+}
+
+/// `websockets.message` (4KB here) applies to binary as to text: a binary
+/// message of exactly 4096 bytes arrives whole, one of 4097 closes 1009,
+/// and so does one whose pieces are each under the limit but together
+/// over it, checked as they arrive (decisions: *WebSockets and pub/sub*,
+/// 14).
+#[test]
+fn a_binary_message_over_websockets_message_closes_1009() {
+    let (_project, server) = corpus_server();
+    let mut fits = server.connect("/measure", "");
+    let exactly: Vec<u8> = (0..4096).map(|i| (i % 251) as u8).collect();
+    fits.send(BINARY, &exactly);
+    assert_eq!(fits.read(), "4096");
+    assert_eq!(fits.read_bytes(), exactly);
+    let mut over = server.connect("/measure", "");
+    over.send(BINARY, &[0x80; 4097]);
+    assert_eq!(over.closed(), (1009, "message too big".to_string()));
+    let mut pieces = server.connect("/measure", "");
+    pieces.send_frame(BINARY, &[0xff; 1500], false);
+    pieces.send_frame(CONTINUATION, &[0xff; 1500], false);
+    pieces.send_frame(CONTINUATION, &[0xff; 1500], true);
+    assert_eq!(pieces.closed(), (1009, "message too big".to_string()));
+    server.wait_for("GET /measure closed 1009 after ");
+}
+
+/// A binary message bigger than 64KB, whose length takes the frame's
+/// eight-byte form both ways, arrives whole and goes back whole.
+#[test]
+fn a_large_binary_message_arrives_and_goes_back_whole() {
+    let project = Project::new(
+        "\n[profiles.production.websockets]\nstate = '1KB'\nmessage = '1MB'\n",
+        &corpus_app(),
+    );
+    let server = project.serve();
+    let mut client = server.connect("/measure", "");
+    let large: Vec<u8> = (0..200_000u32).map(|i| (i * 7 % 256) as u8).collect();
+    client.send(BINARY, &large);
+    assert_eq!(client.read(), "200000");
+    assert_eq!(client.read_bytes(), large);
 }
 
 /// Waits in its handler on `wait` messages: a run that holds its worker,

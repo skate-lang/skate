@@ -13,9 +13,12 @@ use std::time::Duration;
 pub const KEY: &str = "dGhlIHNhbXBsZSBub25jZQ==";
 pub const ACCEPT: &str = "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=";
 
+pub const CONTINUATION: u8 = 0x0;
 pub const TEXT: u8 = 0x1;
 pub const BINARY: u8 = 0x2;
 pub const CLOSE: u8 = 0x8;
+pub const PING: u8 = 0x9;
+pub const PONG: u8 = 0xa;
 
 pub const MASK: [u8; 4] = [0x37, 0xfa, 0x21, 0x3d];
 
@@ -57,12 +60,23 @@ pub struct Client {
 
 impl Client {
     pub fn send(&mut self, opcode: u8, payload: &[u8]) {
-        let mut out = vec![0x80 | opcode];
+        self.send_frame(opcode, payload, true);
+    }
+
+    /// One frame of a message: `last` is the frame's FIN bit, so a
+    /// message in pieces is its opcode with `last` false, then
+    /// [`CONTINUATION`]s, the final one `last`.
+    pub fn send_frame(&mut self, opcode: u8, payload: &[u8], last: bool) {
+        let mut out = vec![if last { 0x80 } else { 0 } | opcode];
         match payload.len() {
             n if n < 126 => out.push(0x80 | n as u8),
-            n => {
+            n if n <= usize::from(u16::MAX) => {
                 out.push(0x80 | 126);
                 out.extend((n as u16).to_be_bytes());
+            }
+            n => {
+                out.push(0x80 | 127);
+                out.extend((n as u64).to_be_bytes());
             }
         }
         out.extend(MASK);
@@ -102,6 +116,11 @@ impl Client {
                 self.stream.read_exact(&mut n).unwrap();
                 u16::from_be_bytes(n) as usize
             }
+            127 => {
+                let mut n = [0; 8];
+                self.stream.read_exact(&mut n).unwrap();
+                u64::from_be_bytes(n) as usize
+            }
             n => n as usize,
         };
         let mut payload = vec![0; length];
@@ -122,6 +141,13 @@ impl Client {
         let frame = self.frame();
         assert_eq!(frame.opcode, TEXT, "{frame:?}");
         String::from_utf8(frame.payload).unwrap()
+    }
+
+    /// The next message's bytes, sent as binary.
+    pub fn read_bytes(&mut self) -> Vec<u8> {
+        let frame = self.frame();
+        assert_eq!(frame.opcode, BINARY, "{frame:?}");
+        frame.payload
     }
 
     /// The close the server sent next, with no message before it.
