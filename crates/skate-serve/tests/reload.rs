@@ -131,15 +131,17 @@ impl Project {
             .unwrap();
         let lines = BufReader::new(child.stderr.take().unwrap()).lines();
         let log = Arc::new(Mutex::new(String::new()));
-        let server = Foreground {
-            child,
-            log: Arc::clone(&log),
-        };
-        std::thread::spawn(move || {
+        let kept = Arc::clone(&log);
+        let reader = std::thread::spawn(move || {
             for line in lines.map_while(Result::ok) {
-                log.lock().unwrap().push_str(&format!("{line}\n"));
+                kept.lock().unwrap().push_str(&format!("{line}\n"));
             }
         });
+        let server = Foreground {
+            child,
+            log,
+            reader: Some(reader),
+        };
         server.wait_for("listening on ");
         server
     }
@@ -186,6 +188,9 @@ fn get(port: u16, target: &str) -> (u16, String) {
 struct Foreground {
     child: Child,
     log: Arc<Mutex<String>>,
+    /// Reads the server's stderr into `log`, a line at a time, until the
+    /// server exits.
+    reader: Option<std::thread::JoinHandle<()>>,
 }
 
 impl Foreground {
@@ -197,7 +202,9 @@ impl Foreground {
         self.log.lock().unwrap().clone()
     }
 
-    /// Waits for a log line whose message starts with `start`.
+    /// Waits for a log line whose message starts with `start`. An entry
+    /// of several lines is read a line at a time, so the lines after the
+    /// one found may not be in the log yet: wait for the one you need.
     fn wait_for(&self, start: &str) {
         let started = Instant::now();
         while !messages(&self.log()).iter().any(|m| m.starts_with(start)) {
@@ -210,11 +217,14 @@ impl Foreground {
         }
     }
 
-    /// Sends SIGTERM and waits for a clean exit; returns the log.
+    /// Sends SIGTERM and waits for a clean exit; returns the whole log,
+    /// once every line the server wrote has been read.
     fn stop(mut self) -> String {
         signal("TERM", self.child.id());
         let exit = self.child.wait().unwrap();
-        std::thread::sleep(Duration::from_millis(50));
+        if let Some(reader) = self.reader.take() {
+            reader.join().unwrap();
+        }
         let log = self.log();
         assert!(exit.success(), "{log}");
         log
@@ -916,8 +926,12 @@ export constant app",
     signal("HUP", server.pid());
     server.wait_for("reloading (SIGHUP)");
     project.write(&slow("three"));
+    // Each signal once the last has been seen: two that come before the
+    // server looks are one, as with any signal.
     signal("HUP", server.pid());
+    server.wait_for("SIGHUP while reloading: another reload starts");
     signal("HUP", server.pid());
+    server.wait_for("SIGHUP while reloading: a reload is already waiting");
     server.wait_for("reloaded: version 3");
     assert_eq!(project.get("/"), (200, "three".into()));
     // No fourth: the two signals made one reload.
@@ -1148,6 +1162,9 @@ fn constants_over_the_shared_limit_keep_the_old_version_serving() {
     );
     signal("HUP", server.pid());
     server.wait_for("reload failed");
+    // The entry's lines are read one at a time: up to its help, which
+    // comes after the diagnostic's headline.
+    eventually("the help", || server.log().contains("shared = '"));
     let log = server.log();
     let errors = at(&log, "error");
     assert_eq!(
