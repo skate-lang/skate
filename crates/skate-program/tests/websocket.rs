@@ -188,6 +188,57 @@ fn a_reason_over_123_bytes_panics_counting_bytes() {
     );
 }
 
+const LIMITS: &str =
+    "import @skate.http [Application, Request, Response, WebSocket, WebSocketHandler];
+import @skate.test [connectWebSocket];
+
+// Answers `flood` with ten messages of ten bytes, anything else with
+// itself.
+constant answer = (context: {}, socket: WebSocket, state: {}, text: string): Result<{}, Error> => {
+    if (text == 'flood') {
+        for (constant i in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+            try socket.sendText('0123456789');
+        }
+        return ok(state);
+    }
+    try socket.sendText(text);
+    return ok(state);
+};
+
+constant respond = (context: {}, request: Request, response: Response): Response =>
+    response
+        .upgrade(request, WebSocketHandler.create(onTextMessage = answer), context)
+        .catch((error) => ok(response.answer(error)));
+
+export constant app = Application.create(context = {}, onRequest = respond);
+
+// How a connection given `text` ended, and how many messages came back.
+constant after = (text: string): string => {
+    constant client = connectWebSocket(app, Request.create('GET', '/'));
+    client.sendText(text);
+    return `{client.closed?.code ?? 0}/{client.received().length}`;
+};
+
+export constant main = (): string =>
+    [after('0123456789'), after('0123456789!'), after('flood')].join(' ');
+";
+
+/// The test client holds a connection to the profile's limits, with the
+/// server's codes: a message of exactly `websockets.message` arrives and
+/// one byte more closes 1009 unread; a run that sends more than
+/// `websockets.buffer` before the client reads closes 1013, with nothing
+/// of what was waiting delivered (decisions: *WebSockets and pub/sub*,
+/// 13, 14 and 35).
+#[test]
+fn the_test_client_holds_a_connection_to_the_profiles_limits() {
+    // 99 bytes of buffer: nine of the flood's ten messages fit.
+    let limits = "[profiles.development.websockets]\nmessage = '10B'\nbuffer = '99B'\n";
+    assert_eq!(run(limits, LIMITS), Ok("'0/1 1009/0 1013/0'".to_string()));
+    // With room for all ten, the flood arrives whole.
+    let roomy = "[profiles.development.websockets]\nmessage = '10B'\nbuffer = '100B'\n";
+    assert_eq!(run(roomy, LIMITS), Ok("'0/1 1009/0 0/10'".to_string()));
+}
+
 const HOLDING: &str = "import @skate.http [Application, Request, Response, WebSocket, WebSocketHandler];
 import @skate.lock [Lock];
 import @skate.test [connectWebSocket];
