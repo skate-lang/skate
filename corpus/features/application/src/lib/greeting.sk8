@@ -1,0 +1,25 @@
+// The context and the functions the entrypoint's application is built
+// from, and an application built without an `onStart`. Only the
+// entrypoint's `app` is served, so another file may hold any number.
+
+import @skate.http [Application, Request, Response];
+
+export type Context = { greeting: string };
+
+type EmptyGreeting extends Error = {
+    getter message: string = (self) => 'the greeting is empty',
+};
+
+export constant respond = (context: Context, request: Request, response: Response): Response =>
+    response.setText(`{context.greeting} {request.url.path}`);
+
+// Refuses a context with nothing to say: what a failed start looks like.
+export constant prepare = (context: Context): Result<void, Error> => {
+    if (context.greeting == '') {
+        fail EmptyGreeting({});
+    }
+    return ok();
+};
+
+// Its context would fail `prepare`, so `ok` says the default ran.
+export constant bare = Application.create(context = Context({ greeting: '' }), onRequest = respond);
