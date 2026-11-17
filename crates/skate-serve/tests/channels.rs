@@ -6,7 +6,8 @@
 //! server that's down at start or drops the connection, and `onMissed`
 //! after each; falling behind the buffer; a failing handler; a reload's
 //! overlap and the release line; shutdown. Then what is built on them:
-//! `@skate.broadcast` across two processes. The language side, under
+//! `@skate.broadcast` across two processes, and the chat example
+//! (`examples/chat`) served twice on one Redis. The language side, under
 //! `interceptChannels`, is `corpus/features/channels` and
 //! `corpus/features/broadcast`.
 //!
@@ -341,6 +342,8 @@ fn subscribing(name: &str) -> String {
 struct Project {
     dir: tempfile::TempDir,
     port: u16,
+    /// `REDIS_URL`, for a project that reads it.
+    redis_url: Option<String>,
 }
 
 impl Project {
@@ -350,6 +353,7 @@ impl Project {
         let project = Project {
             dir: tempfile::tempdir().unwrap(),
             port: free_port(),
+            redis_url: None,
         };
         std::fs::create_dir_all(project.dir.path().join("src")).unwrap();
         std::fs::write(
@@ -365,13 +369,37 @@ impl Project {
         project
     }
 
+    /// `examples/<name>`, on the Redis at `redis`, which `REDIS_URL`
+    /// names.
+    fn example(redis: u16, name: &str) -> Project {
+        let from = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples")
+            .join(name)
+            .join("src");
+        let mut project = Project::new(redis, "", "");
+        project.redis_url = Some(format!("redis://127.0.0.1:{redis}"));
+        for entry in std::fs::read_dir(from).unwrap() {
+            let entry = entry.unwrap();
+            std::fs::copy(
+                entry.path(),
+                project.dir.path().join("src").join(entry.file_name()),
+            )
+            .unwrap();
+        }
+        project
+    }
+
     fn write(&self, index: &str) {
         std::fs::write(self.dir.path().join("src/index.sk8"), index).unwrap();
     }
 
     /// `skate serve` in the foreground, once it's listening.
     fn serve(&self) -> Server {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
+        let mut command = Command::new(env!("CARGO_BIN_EXE_skate-serve"));
+        if let Some(url) = &self.redis_url {
+            command.env("REDIS_URL", url);
+        }
+        let mut child = command
             .arg(self.dir.path())
             .current_dir(std::env::temp_dir())
             .stdout(Stdio::null())
@@ -1313,6 +1341,80 @@ fn a_broadcast_reaches_the_members_in_every_process() {
         assert_eq!(member.closed(), (1013, "missed messages".into()));
     }
     drop((in_a, in_b, elsewhere));
+    a.stop();
+    b.stop();
+}
+
+/// Sends `request` to `port` and reads the whole response: its status,
+/// its head and its body.
+fn exchange(port: u16, request: &str) -> (u16, String, String) {
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    stream.write_all(request.as_bytes()).unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).unwrap();
+    let (head, body) = response.split_once("\r\n\r\n").unwrap();
+    (head[9..12].parse().unwrap(), head.into(), body.into())
+}
+
+/// `POST target` with a JSON body and the cookie `cookie` (`""` for
+/// none): the status, and the `name=value` of a cookie it sets.
+fn post_as(port: u16, target: &str, cookie: &str, json: &str) -> (u16, String) {
+    let cookie = if cookie.is_empty() {
+        String::new()
+    } else {
+        format!("Cookie: {cookie}\r\n")
+    };
+    let (status, head, _) = exchange(
+        port,
+        &format!(
+            "POST {target} HTTP/1.1\r\nHost: test\r\nConnection: close\r\n{cookie}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{json}",
+            json.len()
+        ),
+    );
+    let set = head
+        .lines()
+        .find_map(|line| line.strip_prefix("set-cookie: "))
+        .and_then(|value| value.split(';').next())
+        .unwrap_or_default()
+        .to_string();
+    (status, set)
+}
+
+/// The chat (`examples/chat`, in `docs/language.md`'s *Broadcasting*),
+/// served by two processes on one Redis, which holds both its lines'
+/// channel and its sessions. Ann in A and Bob in B are in one room: a
+/// line said in either reaches both, in one order. Ann signs out on B,
+/// and her connection on A closes with 3000, through the store's
+/// announcement; Bob's stays open, and still hears the room.
+#[test]
+fn the_chat_runs_in_two_processes() {
+    let Some(bin) = redis_bin() else { return };
+    let redis = Redis::start(&bin);
+    let (a, b) = (
+        Project::example(redis.port, "chat"),
+        Project::example(redis.port, "chat"),
+    );
+    let (a, b) = (a.serve(), b.serve());
+    let (status, ann) = post_as(a.port, "/signin", "", r#"{"name":"Ann"}"#);
+    assert_eq!(status, 200, "{}", a.log());
+    assert!(ann.starts_with("__Host-session="), "{ann}");
+    let (_, bob) = post_as(b.port, "/signin", "", r#"{"name":"Bob"}"#);
+    let mut in_a = Socket::connect(a.port, "/chat/lobby", &format!("Cookie: {ann}\r\n"));
+    let mut in_b = Socket::connect(b.port, "/chat/lobby", &format!("Cookie: {bob}\r\n"));
+    // Both processes listen to the lines before anything is said.
+    wait_for_subscribers(&redis, "chat-lines", 2);
+    in_a.text("hello");
+    let hello = r#"{"from":"Ann","text":"hello"}"#;
+    assert_eq!(in_b.read(), hello);
+    in_b.text("hi");
+    let hi = r#"{"from":"Bob","text":"hi"}"#;
+    assert_eq!(in_b.read(), hi);
+    assert_eq!([in_a.read(), in_a.read()], [hello, hi]);
+    assert_eq!(post_as(b.port, "/signout", &ann, "").0, 200);
+    assert_eq!(in_a.closed(), (3000, "session ended".into()));
+    in_b.text("still here");
+    assert_eq!(in_b.read(), r#"{"from":"Bob","text":"still here"}"#);
+    drop((in_a, in_b));
     a.stop();
     b.stop();
 }

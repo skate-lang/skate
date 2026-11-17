@@ -1,0 +1,100 @@
+// The chat on a real Redis, which keeps its sessions, with its channels
+// intercepted: a line runs this test's forwarding at once, and a
+// sign-out's announcement closes the connections here. That a line said
+// on one server reaches a room on another, and a sign-out on one closes
+// the connections on the other, is `skate-serve`'s `channels.rs`, which
+// serves this.
+
+import @skate.http [Closed, Headers, Method, Request, Response];
+import @skate.test [
+    advanceTime,
+    assertEqual,
+    connectWebSocket,
+    createResponse,
+    describe,
+    interceptChannels,
+    it,
+    WebSocketClient,
+];
+import @skate.timestamp [Duration];
+import index [app];
+
+// A request carrying `cookie` (`''` for none).
+constant asking = (method: Method, path: string, cookie: string, body: string = ''): Request =>
+    Request.create(
+        method,
+        path,
+        headers = Headers({ cookie, 'content-type': 'application/json' }),
+        body = bytes(body),
+    );
+
+constant ask = (method: Method, path: string, cookie: string, body: string = ''): Response =>
+    app.onRequest(app.context, asking(method, path, cookie, body), createResponse());
+
+// Signs `name` in: the `name=value` of the session's cookie.
+constant signIn = (name: string): string => {
+    constant response = ask('POST', '/signin', '', `\{"name":"{name}"}`);
+    return ((response.headers.get('set-cookie') ?? '').split(';'))[0] ?? '';
+};
+
+constant join = (room: string, cookie: string): WebSocketClient =>
+    connectWebSocket(app, asking('GET', `/chat/{room}`, cookie));
+
+constant ended = Closed({ code: 3000, reason: 'session ended' });
+
+describe('the chat', () => {
+    it('sends a line to everyone in the room, and nobody else', () => {
+        interceptChannels();
+        constant ann = join('lobby', signIn('Ann'));
+        constant bob = join('lobby', signIn('Bob'));
+        constant cy = join('garden', signIn('Cy'));
+        ann.sendText('hello');
+        bob.sendText('hi, "Ann"');
+        constant both = ['{"from":"Ann","text":"hello"}', '{"from":"Bob","text":"hi, \\"Ann\\""}'];
+        assertEqual(ann.received(), both);
+        assertEqual(bob.received(), both);
+        assertEqual(cy.received(), []);
+    });
+
+    it('refuses a visitor who has not said who they are', () => {
+        interceptChannels();
+        constant stranger = join('lobby', '');
+        assertEqual(stranger.response.status, 403);
+        assertEqual(stranger.closed, null);
+    });
+
+    it('closes a visitor\'s connections when their session ends, and nobody else\'s', () => {
+        interceptChannels();
+        constant cookie = signIn('Ann');
+        constant ann = join('lobby', cookie);
+        constant again = join('garden', cookie);
+        constant bob = join('lobby', signIn('Bob'));
+        ann.sendText('bye');
+        assertEqual(bob.received(), ['{"from":"Ann","text":"bye"}']);
+        assertEqual(ask('POST', '/signout', cookie).status, 200);
+        assertEqual(ann.closed, ended);
+        assertEqual(again.closed, ended);
+        assertEqual(bob.closed, null);
+        // Ten days of silence: `idle` is a day, and the open connection
+        // kept Bob's session used. At fourteen its lifetime is up.
+        advanceTime(Duration.fromDays(10));
+        assertEqual(bob.closed, null);
+        advanceTime(Duration.fromDays(4));
+        assertEqual(bob.closed, ended);
+    });
+
+    it('closes a connection that has said a thousand lines', () => {
+        interceptChannels();
+        constant ann = join('lobby', signIn('Ann'));
+        mutable said = 0;
+        while (said < 1000) {
+            ann.sendText(`{said}`);
+            said += 1;
+        }
+        assertEqual(ann.closed, null);
+        assertEqual(ann.received().length, 1000);
+        ann.sendText('one more');
+        assertEqual(ann.closed, Closed({ code: 1008, reason: 'too many lines' }));
+        assertEqual(ann.received().length, 1000);
+    });
+});

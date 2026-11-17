@@ -220,6 +220,44 @@ fn the_client_project_passes_on_a_real_server() {
     assert!(report.contains(" 0 failed"), "{report}");
 }
 
+/// `skate test` on `examples/<name>`, with `REDIS_URL` naming the
+/// server at `host`, from a copy whose `skate.toml` lists it.
+fn example(name: &str, host: &str) -> (String, i32) {
+    let from = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples")
+        .join(name);
+    let dir = tempfile::tempdir().expect("a copy of the project");
+    copy(&from, dir.path());
+    let config = dir.path().join("skate.toml");
+    let mut text = std::fs::read_to_string(&config).expect("skate.toml");
+    text.push_str(&format!("\n[network]\ndestinations = ['redis://{host}']\n"));
+    std::fs::write(&config, text).expect("skate.toml");
+    let output = Command::new(env!("CARGO_BIN_EXE_skate-test"))
+        .arg(&config)
+        .env_remove("CI")
+        .env("REDIS_URL", format!("redis://{host}"))
+        .output()
+        .expect("skate-test runs");
+    (
+        String::from_utf8(output.stdout).expect("UTF-8"),
+        output.status.code().unwrap_or(-1),
+    )
+}
+
+/// The chat of `docs/language.md`'s *Broadcasting* on a real Redis, which
+/// keeps its sessions, its channels intercepted: a line reaches the room
+/// and nobody else, a visitor with no session is refused, a sign-out
+/// closes that visitor's connections and an open one keeps its session
+/// until its lifetime, and the thousandth line is the last. Its four
+/// tests all run, and pass. `skate-serve`'s `channels.rs` serves it.
+#[test]
+fn the_chat_runs_on_a_real_server() {
+    let Some(server) = server() else { return };
+    let (report, code) = example("chat", &server.host);
+    assert_eq!(code, 0, "{report}");
+    assert!(report.contains("4 passed"), "{report}");
+}
+
 /// A run's limits for these programs: generous, but bounded.
 const LIMITS: Limits = Limits {
     max_frames: 10_000,

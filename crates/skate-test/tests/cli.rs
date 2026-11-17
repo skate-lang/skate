@@ -51,7 +51,11 @@ fn reports_passing_failing_and_stopped_files() {
 
 /// The examples that need a server of their own, and the test that
 /// runs each one against it instead.
-const ON_A_SERVER: &[(&str, &str)] = &[("backoffice", "postgres.rs"), ("progress", "postgres.rs")];
+const ON_A_SERVER: &[(&str, &str)] = &[
+    ("backoffice", "postgres.rs"),
+    ("progress", "postgres.rs"),
+    ("chat", "redis.rs"),
+];
 
 #[test]
 fn the_examples_pass() {
