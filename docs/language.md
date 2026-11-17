@@ -649,7 +649,7 @@ A run shares nothing with the next, and Skate code never waits: there's no `slee
   version 1: 2 timers that hadn't fired were dropped (reminder:17, reminder:18)
   ```
 
-  Keys are listed soonest first, ten at most and then how many more; a version that dropped nothing logs no second line. Subscriptions will be counted in the same line.
+  Keys are listed soonest first, ten at most and then how many more; a version that dropped nothing logs no second line. Subscriptions will be counted in the same line, after the keys and a semicolon, once channels exist **(later)**.
 - **A timer set from a request is memory, and a row is the truth.** A restart forgets every timer, and a reload drops the old version's, so a timer a request set for one reminder would be lost with them. Two rules make it come back: **write the row first, then touch the timer**, so a process that dies between the two still has the row; and **keep one timer that sweeps the table, set in `onStart`, rather than one timer per row**. After a restart, `onStart` sweeps and finds every row still to do; after a reload the new version's does, and a request still running on the old version that adds a row afterwards is caught by the new version's next sweep. A request that adds a row due now sets the sweep's key to now, so it's prompt. A program built this way logs, at a release, only the sweep's own key, which its new version has set again; one that set a timer per reminder sees each one named. The worked example, `examples/reminders` (its `index.test.sk8` moves a test's clock with `advanceTime` to test the sweep):
 
 <!-- example: examples/reminders/src/index.sk8 -->
