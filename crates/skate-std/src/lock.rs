@@ -231,16 +231,18 @@ pub(crate) fn queue(vm: &Vm<'_>, args: Args, i: usize) -> Result<usize, Trap> {
     Ok(usize::try_from(queue).unwrap_or(usize::MAX))
 }
 
-/// Taking `key` (the program's `shown`) when this run already holds it
-/// would wait for itself: a panic.
-pub(crate) fn refuse_held_twice(key: &str, shown: &str) -> Result<(), Trap> {
+/// Whether this run already holds `key` (the program's `shown`). Taking
+/// it again would wait for itself, a panic, unless the take doesn't wait
+/// (`wait` is zero): then it's busy, as a key another run holds is, and
+/// the caller answers `LockBusy`.
+pub(crate) fn held_already(key: &str, shown: &str, wait: Duration) -> Result<bool, Trap> {
     let already = HELD.with(|held| held.borrow().iter().any(|h| h.key == key));
-    if already {
+    if already && !wait.is_zero() {
         return Err(panic(format!(
             "this run already holds the lock on `{shown}`, so taking it again would wait for itself"
         )));
     }
-    Ok(())
+    Ok(already)
 }
 
 /// When a wait that began at `started` for `wait` must end: then, or at
@@ -275,8 +277,10 @@ fn acquire(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let key = vm.arg(args, 0).as_str().to_string();
     let wait = span(vm, args, 1);
     let queue = queue(vm, args, 2)?;
-    refuse_held_twice(&key, &key)?;
     let started = Instant::now();
+    if held_already(&key, &key, wait)? {
+        return Ok(busy(vm, started));
+    }
     let until = wait_until(vm, started, wait);
     let lease = vm.deadline().map(|d| d + GRACE);
     let Some(token) = take(&key, until, queue, lease) else {

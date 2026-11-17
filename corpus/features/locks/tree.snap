@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`Lock.acquire` takes a lock by key for the rest of the run; `held` says whether it's still held, and `release` gives it back so it can be taken again"
+description: "`Lock.acquire` takes a lock by key for the rest of the run; `held` says whether it's still held, and `release` gives it back so it can be taken again; with no wait, a key this run already holds is busy, as one another run holds is, and taking it doesn't stop the run"
 ---
 SOURCE_FILE
-  COMMENT "// feature: `Lock.acquire` takes a lock by key for the rest of the run; `held` says whether it's still held, and `release` gives it back so it can be taken again"
+  COMMENT "// feature: `Lock.acquire` takes a lock by key for the rest of the run; `held` says whether it's still held, and `release` gives it back so it can be taken again; with no wait, a key this run already holds is busy, as one another run holds is, and taking it doesn't stop the run"
   WHITESPACE "\n"
   COMMENT "// describes: \"Cookies, locks and sessions\""
   WHITESPACE "\n"
-  COMMENT "// expect: { first: 'true false true', other: 'true' }"
+  COMMENT "// expect: { first: 'true false true', other: 'true', ownBusy: 'busy true' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -24,6 +24,11 @@ SOURCE_FILE
       IMPORT_ITEM
         NAME_REF
           IDENT "Lock"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "LockBusy"
       R_BRACK "]"
     SEMICOLON ";"
   WHITESPACE "\n"
@@ -80,6 +85,17 @@ SOURCE_FILE
           RECORD_TYPE_FIELD
             NAME
               IDENT "other"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE " "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "ownBusy"
             TYPE_ANNOTATION
               COLON ":"
               WHITESPACE " "
@@ -295,13 +311,90 @@ SOURCE_FILE
                 R_PAREN ")"
           SEMICOLON ";"
         WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// Held by this run, so not free: with no wait that's `LockBusy`, and"
+          WHITESPACE "\n    "
+          COMMENT "// the lock this run holds is still held. (With a wait it would wait"
+          WHITESPACE "\n    "
+          COMMENT "// for itself, which stops the run: `corpus/vm/err/lock_twice`.)"
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "twice"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "Lock"
+              DOT "."
+              NAME_REF
+                IDENT "acquire"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'counter/visits'"
+              COMMA ","
+              WHITESPACE " "
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "Duration"
+                  DOT "."
+                  NAME_REF
+                    IDENT "fromSeconds"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    INT_NUMBER "0"
+                  R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "busy"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          TERNARY_EXPR
+            PAREN_EXPR
+              L_PAREN "("
+              IS_EXPR
+                NAME_REF
+                  IDENT "twice"
+                WHITESPACE " "
+                IS_KW "is"
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "LockBusy"
+              R_PAREN ")"
+            WHITESPACE " "
+            QUESTION "?"
+            WHITESPACE " "
+            LITERAL
+              STRING "'busy'"
+            WHITESPACE " "
+            COLON ":"
+            WHITESPACE " "
+            LITERAL
+              STRING "'taken'"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
         EXPR_STMT
           RETURN_EXPR
             RETURN_KW "return"
             WHITESPACE " "
             OBJECT_EXPR
               L_CURLY "{"
-              WHITESPACE " "
+              WHITESPACE "\n        "
               OBJECT_FIELD
                 NAME_REF
                   IDENT "first"
@@ -334,7 +427,7 @@ SOURCE_FILE
                     HOLE_END "}"
                   TEMPLATE_END "`"
               COMMA ","
-              WHITESPACE " "
+              WHITESPACE "\n        "
               OBJECT_FIELD
                 NAME_REF
                   IDENT "other"
@@ -352,7 +445,34 @@ SOURCE_FILE
                         IDENT "held"
                     HOLE_END "}"
                   TEMPLATE_END "`"
-              WHITESPACE " "
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "ownBusy"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    NAME_REF
+                      IDENT "busy"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "again"
+                      DOT "."
+                      NAME_REF
+                        IDENT "held"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n    "
               R_CURLY "}"
           SEMICOLON ";"
         WHITESPACE "\n"

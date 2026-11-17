@@ -19,8 +19,9 @@ export type Lock = native;
 // Takes the lock on `key`, waiting up to `wait` while another run holds
 // it, and never past this run's own deadline. Waiters are served in the
 // order they came, and at most `queue` wait for one key: one more fails
-// at once. `Duration.fromSeconds(0)` takes it only if it's free. Taking
-// a key this run already holds panics, since it would wait for itself.
+// at once. `Duration.fromSeconds(0)` takes it only if it's free, and a
+// key this run already holds isn't. Waiting for a key this run already
+// holds panics, since it would wait for itself.
 export constant Lock.acquire = (
     key: string,
     wait: Duration,

@@ -118,7 +118,9 @@ export constant pipeline = (
 // run ends, however it ends, and Redis frees it by itself once the run's
 // time is up. Runs in this process wait in the order they came, and at
 // most `queue` of them for one key; between processes there's no order.
-// `Duration.fromSeconds(0)` takes it only if it's free.
+// `Duration.fromSeconds(0)` takes it only if it's free, and a key this
+// run already holds isn't. Waiting for one this run holds panics, as it
+// does for `Lock.acquire`.
 //
 // It holds while this one server stays up: after a failover to a replica
 // that hadn't received it, two runs may each believe they hold it, so a

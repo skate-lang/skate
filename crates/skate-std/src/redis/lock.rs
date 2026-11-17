@@ -74,8 +74,10 @@ pub(super) fn lock(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     // Keyed by the server and database too: two servers' `jobs` are two
     // locks.
     let table_key = format!("{} {key}", settings.url.shown());
-    local::refuse_held_twice(&table_key, &key)?;
     let started = Instant::now();
+    if local::held_already(&table_key, &key, wait)? {
+        return Ok(local::busy(vm, started));
+    }
     let until = local::wait_until(vm, started, wait);
     let lease_end = vm.deadline().map_or(started + UNBOUNDED_LEASE, |deadline| {
         deadline + local::GRACE

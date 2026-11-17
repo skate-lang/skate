@@ -1,8 +1,8 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`Lock.acquire` takes a lock by key for the rest of the run; `held` says whether it's still held, and `release` gives it back so it can be taken again"
+description: "`Lock.acquire` takes a lock by key for the rest of the run; `held` says whether it's still held, and `release` gives it back so it can be taken again; with no wait, a key this run already holds is busy, as one another run holds is, and taking it doesn't stop the run"
 ---
-fn index.main(): { first: string, other: string } {
+fn index.main(): { first: string, other: string, ownBusy: string } {
     let wait%0: Duration = call @skate.timestamp.Duration.fromSeconds(1: integer)
     let lock%5: Lock = {
         let result%4: Result<Lock, LockBusy> = {
@@ -34,5 +34,15 @@ fn index.main(): { first: string, other: string } {
         }
         if(is_failure(result%16), panic("free", cause: result%16), unwrap_ok(result%16))
     }
-    return record { add(add(add(add(to_text(heldBefore%6), " "), to_text(heldAfter%7)), " "), to_text(call @skate.lock.Lock.held(again%12))), to_text(call @skate.lock.Lock.held(other%17)) }
+    let twice%21: Result<Lock, LockBusy> = {
+        let arg0%18: string = "counter/visits"
+        let arg1%19: Duration = call @skate.timestamp.Duration.fromSeconds(0: integer)
+        let arg2%20: integer = call @skate.lock.Lock.acquire#default.queue(arg0%18, arg1%19)
+        call @skate.lock.Lock.acquire(arg0%18, arg1%19, arg2%20)
+    }
+    let busy%23: string = if({
+        let tested%22: Result<Lock, LockBusy> = twice%21
+        test(tested%22 is LockBusy)
+    }, "busy", "taken")
+    return record { add(add(add(add(to_text(heldBefore%6), " "), to_text(heldAfter%7)), " "), to_text(call @skate.lock.Lock.held(again%12))), to_text(call @skate.lock.Lock.held(other%17)), add(add(busy%23, " "), to_text(call @skate.lock.Lock.held(again%12))) }
 }

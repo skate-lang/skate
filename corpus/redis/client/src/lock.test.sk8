@@ -60,6 +60,20 @@ describe('lock', () => {
         assertEqual(text(redis`GET lock:held`), 'someone-else');
     });
 
+    it('fails at once with `LockBusy` when this run holds it and `wait` is zero', () => {
+        count(redis`DEL lock:mine`);
+        constant lock = taken(cache.lock('lock:mine', Duration.fromSeconds(0)));
+        constant token = (): bytes | null =>
+            cache.call(bytes | null, redis`GET lock:mine`) ?? panic('GET lock:mine');
+        constant before = token();
+        constant again = cache.lock('lock:mine', Duration.fromSeconds(0));
+        assert(again is LockBusy);
+        // Still this run's, under the same token.
+        assertEqual(lock.held, true);
+        assertEqual(token(), before);
+        lock.release();
+    });
+
     it('waits up to `wait` for another holder, then fails with `LockBusy`', () => {
         run(redis`SET lock:held someone-else PX 10000`);
         constant start = Timestamp.now();
