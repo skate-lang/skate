@@ -196,6 +196,25 @@ fn same_parameter(a: &Parameter, b: &Parameter) -> bool {
     }
 }
 
+/// `1 connection`, `3,412 connections`: a count a person reads at a
+/// glance, with its thousands marked.
+fn connections(count: usize) -> String {
+    let digits = count.to_string();
+    let mut shown = String::new();
+    for (i, digit) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            shown.push(',');
+        }
+        shown.push(digit);
+    }
+    let what = if count == 1 {
+        "connection"
+    } else {
+        "connections"
+    };
+    format!("{shown} {what}")
+}
+
 /// Lets go of what version `number` registered while it loaded (its
 /// top level, its `onStart`), when it won't serve: quietly, since it
 /// never ran.
@@ -623,13 +642,29 @@ impl Reloader {
         skate_std::timers::go_live(number);
         skate_std::channel::serve::serving(number);
         skate_std::channel::serve::go_live(number);
+        // The old version's WebSockets are closed 1012, spread out, each
+        // after its event in flight, their `onClose` on the old version,
+        // which is let go of once the last has gone (decisions:
+        // *WebSockets and pub/sub*, 18). Counted before the first goes,
+        // so the line comes before what each `onClose` logs.
+        let closing = self.current.close_version(serving.number);
+        let connections = match closing.count() {
+            0 => String::new(),
+            count => format!(
+                "; closing {} of version {} over {} (code 1012)",
+                connections(count),
+                serving.number,
+                skate_config::show_duration(closing.over())
+            ),
+        };
         self.log.line(
             Level::Info,
             &format!(
-                "reloaded: version {number} (code {code}) serves new requests, and requests already running finish on version {}; {what}",
+                "reloaded: version {number} (code {code}) serves new requests, and requests already running finish on version {}{connections}; {what}",
                 serving.number
             ),
         );
+        closing.start();
         *serving = Serving {
             number,
             code,
@@ -765,6 +800,24 @@ mod tests {
         ] {
             assert_eq!(changes(extra), (vec![line], vec![]), "{extra}");
         }
+    }
+
+    /// The reload line's count marks its thousands, and says one
+    /// connection in the singular.
+    #[test]
+    fn a_count_of_connections_marks_its_thousands() {
+        let shown = [1, 12, 999, 1000, 3412, 1_234_567].map(connections);
+        assert_eq!(
+            shown,
+            [
+                "1 connection",
+                "12 connections",
+                "999 connections",
+                "1,000 connections",
+                "3,412 connections",
+                "1,234,567 connections",
+            ]
+        );
     }
 
     /// Each setting a reload applies is named when it alone changes, and
