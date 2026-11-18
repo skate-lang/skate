@@ -11,6 +11,7 @@ mod reload;
 mod rotate;
 #[cfg(unix)]
 mod status;
+mod watch;
 
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -62,6 +63,13 @@ static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 /// `server.queue`, `server.shutdown_timeout`, `limits.time`,
 /// `limits.body`, `timers.maximum`, `workingDirectory`, the `[daemon]`
 /// files), leaves the old version serving, and the log says why.
+///
+/// Under the `development` profile the server watches `skate.toml`,
+/// the project's `.sk8` files and the files `embedFile` names, and
+/// reloads the same way once a change has settled; while the latest
+/// build fails, every request gets a page showing why. Production never
+/// watches.
+///
 /// SIGTERM or Ctrl-C stops the server, letting running requests finish
 /// for up to the profile's `shutdown_timeout`. SIGUSR1 opens `logFile`
 /// again, after log rotation has moved it away. With `rotateLog` under
@@ -634,16 +642,36 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
     };
 
     let built = matches!(found.source, Source::Built(_));
+    // Under the development profile, what the files hold as they're
+    // compiled, read first: a save while they compile is a change.
+    let mut watching = None;
     let (compiled, program) = match found.source {
-        Source::Built(compiled) => (*compiled, None),
+        Source::Built(compiled) => {
+            if profile.is_development() {
+                log.line(
+                    Level::Info,
+                    &format!(
+                        "not watching for changes: {} is built, with no source to watch. Serve the project's `skate.toml` to have changes picked up",
+                        project.display()
+                    ),
+                );
+            }
+            (*compiled, None)
+        }
         Source::Project(path) => match Project::from_config(&path) {
-            Ok(project) => match skate_program::compile_to_run(&project) {
-                Ok((compiled, program)) => (compiled, Some(program)),
-                Err(error) => return startup.load_failed(error),
-            },
+            Ok(project) => {
+                if profile.is_development() {
+                    watching = watch::Start::before_build(&path);
+                }
+                match skate_program::compile_to_run(&project) {
+                    Ok((compiled, program)) => (compiled, Some(program)),
+                    Err(error) => return startup.load_failed(error),
+                }
+            }
             Err(message) => return startup.say(&message),
         },
     };
+    let watching = watching.map(|start| start.built(watch::embedded(program.as_ref(), &compiled)));
     let natives = skate_std::natives();
     if let Err(error) = skate_program::validate(&compiled.code, &natives) {
         return startup.load_failed(error);
@@ -732,6 +760,9 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
         restart: background.as_ref().map(|b| b.restart.clone()),
         code: compiled.version(),
         replaced: Arc::new(AtomicBool::new(false)),
+        failing: watching
+            .as_ref()
+            .map(|_| Arc::new(reload::Failing::default())),
     };
     let served = run(
         &mut startup,
@@ -750,6 +781,7 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
         grants,
         started,
         counts,
+        watching,
     );
     // The pid file goes before the last line, so a script waiting for
     // the line finds it gone.
@@ -836,6 +868,7 @@ fn run(
     grants: Grants,
     started: reload::Started,
     counts: Option<PathBuf>,
+    watching: Option<watch::Start>,
 ) -> ExitCode {
     let log = Arc::clone(&startup.log);
     let Code {
@@ -921,7 +954,7 @@ fn run(
         let (first, detail) = problem::lines(&trap);
         return startup.refuse(None, &format!("not starting: {first}"), &detail);
     }
-    let handler = Program::new(
+    let mut handler = Program::new(
         loaded,
         app,
         &profile,
@@ -930,6 +963,7 @@ fn run(
         grants,
         Arc::clone(&started.replaced),
     );
+    handler.failing = started.failing.clone();
     let code = started.code.clone();
     let current = Current::new(Box::new(handler));
     versions.serve_on(&current);
@@ -965,6 +999,11 @@ fn run(
         rotator,
         versions,
     );
+    // On the server's own process, a server in the background's
+    // included: no thread survives the fork.
+    if let Some(start) = watching {
+        watch::start(start, Arc::clone(&reloader), Arc::clone(&log));
+    }
     let workers = match profile.server.workers {
         skate_config::Workers::Fixed(count) => format!("{count} workers"),
         skate_config::Workers::Range { minimum, maximum } => {
@@ -1196,6 +1235,10 @@ struct Program {
     /// Set once a reload has replaced this version: dropping it, after
     /// its last request, then lets go of what it kept.
     replaced: Arc<AtomicBool>,
+    /// While the server watches its files (the development profile):
+    /// the latest build's failure, which every request is answered with
+    /// in place of the program.
+    failing: Option<Arc<reload::Failing>>,
 }
 
 thread_local! {
@@ -1223,6 +1266,7 @@ impl Program {
             version,
             grants,
             replaced,
+            failing: None,
         }
     }
 
@@ -1250,6 +1294,19 @@ impl Program {
 
 impl Handler for Program {
     fn handle(&self, request: Request, mut reply: Reply) {
+        // The latest build failed: whatever was asked for, the page
+        // saying why, until a save fixes it.
+        if let Some(broken) = self.failing.as_ref().and_then(|failing| failing.now()) {
+            reply.send(problem::broken(&request, &broken));
+            let message = format!(
+                "{} 500 {}ms: answered with the error page, since the latest build failed",
+                request.line(),
+                request.arrived.elapsed().as_millis()
+            );
+            self.log
+                .write(&Entry::new(Level::Error, &message).reference(&request.reference));
+            return;
+        }
         // Only methods `Method` names reach `onRequest` (RFC 9110: 501 for
         // a method the server doesn't recognise).
         if !skate_std::http::METHODS.contains(&request.method.as_str()) {
@@ -1694,13 +1751,17 @@ impl Drop for Program {
         let mut dropped = skate_std::timers::drop_version(self.version);
         dropped.subscriptions = skate_std::channel::serve::drop_version(self.version);
         skate_std::shared::drop_version(self.version);
-        self.log.line(
-            Level::Info,
-            &format!(
-                "version {} has finished its last request: its top-level values and connections are released",
-                self.version
-            ),
-        );
+        // A watching server's rebuild says it in one line, and each
+        // save would add another.
+        if self.failing.is_none() {
+            self.log.line(
+                Level::Info,
+                &format!(
+                    "version {} has finished its last request: its top-level values and connections are released",
+                    self.version
+                ),
+            );
+        }
         // What it had registered goes with it, and the log says what, so
         // a program that registers from requests sees what a reload
         // forgets (decisions: *Application value*, 11).

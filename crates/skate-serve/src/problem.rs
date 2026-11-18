@@ -6,12 +6,18 @@
 //! client gets a plain 500 with the reference; under the `development`
 //! profile, the details:
 //! an HTML page for a browser, JSON for anything else.
+//!
+//! A server watching its files answers every request, while its latest
+//! build fails, with why ([`broken`]), chosen the same way.
 
 use serde_json::json;
+use skate_diagnostics::Files;
 use skate_html::escape_text;
 use skate_program::Loaded;
 use skate_runtime::{Request, Response};
 use skate_vm::{Location, Trap};
+
+use crate::reload::Broken;
 
 /// What went wrong with a request.
 pub(crate) enum Problem {
@@ -43,11 +49,7 @@ pub(crate) fn response(
     if !dev {
         return Response::text(500, format!("Internal Server Error (ref {reference})\n"));
     }
-    let wants_html = request
-        .headers
-        .iter()
-        .any(|(name, value)| name.eq_ignore_ascii_case("accept") && value.contains("text/html"));
-    if wants_html {
+    if wants_html(request) {
         return Response::own(
             500,
             "text/html; charset=utf-8",
@@ -63,6 +65,93 @@ pub(crate) fn response(
         "problem": details,
     });
     Response::own(500, "application/json", format!("{body}\n").into_bytes())
+}
+
+/// Whether the client is a browser, which asks for HTML.
+fn wants_html(request: &Request) -> bool {
+    request
+        .headers
+        .iter()
+        .any(|(name, value)| name.eq_ignore_ascii_case("accept") && value.contains("text/html"))
+}
+
+/// The response to every request while a watching server's latest build
+/// fails: its diagnostics as `skate check` shows them, in a page for a
+/// browser, and for anything else as `skate check --format json` writes
+/// them, with what failed beside them. A change to a setting read only
+/// as the server starts says to restart, naming each.
+pub(crate) fn broken(request: &Request, broken: &Broken) -> Response {
+    let (title, next) = if broken.restart {
+        (
+            "Restart the server",
+            "Restart the server to use the new settings, or change them back to go on without restarting.",
+        )
+    } else {
+        (
+            "The latest build failed",
+            "Save a fix and load this page again: every request gets this page until a build succeeds.",
+        )
+    };
+    let empty = Files::new();
+    let (diagnostics, files) = match &broken.diagnostics {
+        Some((diagnostics, files)) => (diagnostics.as_slice(), files),
+        None => (&[][..], &empty),
+    };
+    if !wants_html(request) {
+        let mut body: serde_json::Value =
+            serde_json::from_str(&skate_diagnostics::render_json(diagnostics, files))
+                .unwrap_or_else(|_| json!({}));
+        body["error"] = json!(title);
+        body["problem"] = json!(broken.message);
+        body["request"] = json!(format!("{} {}", request.method, request.target));
+        if broken.restart {
+            body["restart"] = json!(broken.detail);
+        } else if broken.diagnostics.is_none() {
+            body["detail"] = json!(broken.detail);
+        }
+        return Response::own(500, "application/json", format!("{body}\n").into_bytes());
+    }
+    let mut body = format!(
+        "<h1>{}</h1>\n<p class=\"message\">{}</p>\n<p class=\"request\">{} {}</p>\n",
+        text(title),
+        text(&sentence(&broken.message)),
+        text(&request.method),
+        text(&request.target),
+    );
+    if broken.restart {
+        body.push_str("<ul>\n");
+        for setting in &broken.detail {
+            body.push_str(&format!("<li><code>{}</code></li>\n", text(setting)));
+        }
+        body.push_str("</ul>\n");
+    } else if !diagnostics.is_empty() {
+        let rendered = skate_diagnostics::render_human(diagnostics, files, false);
+        body.push_str(&format!("<pre><code>{}</code></pre>\n", text(&rendered)));
+    } else if !broken.detail.is_empty() {
+        body.push_str(&format!(
+            "<pre><code>{}</code></pre>\n",
+            text(&broken.detail.join("\n"))
+        ));
+    }
+    let page = format!(
+        "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>500 · {}</title>\n<style>{STYLE}</style>\n</head>\n<body>\n{body}<p class=\"note\">{} Shown because the server runs the <code>development</code> profile, which watches the project's files.</p>\n</body>\n</html>\n",
+        text(title),
+        text(next),
+    );
+    Response::own(500, "text/html; charset=utf-8", page.into_bytes())
+}
+
+/// `message` with a capital and a full stop, for a page.
+fn sentence(message: &str) -> String {
+    let mut chars = message.chars();
+    let mut out: String = match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => String::new(),
+    };
+    if !out.ends_with('.') {
+        out.push('.');
+    }
+    out
 }
 
 /// The development error page.

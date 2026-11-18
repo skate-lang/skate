@@ -18,10 +18,17 @@
 //! it has finished, never two at once: the files may have changed again
 //! since the first began, and the server should end up on them as they
 //! are now. Any number of such signals make one reload.
+//!
+//! Under the development profile the server also rebuilds when a file
+//! changes ([`crate::watch`]), loading and serving the new version the
+//! same way, one load at a time whichever asked for it. While the latest
+//! build fails, every request gets the error page ([`Failing`]) until one
+//! succeeds.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 use skate_config::{Parameter, ParameterKind, Parameters, Profile, Workers};
 use skate_diagnostics::{Diagnostic, Files};
@@ -322,6 +329,12 @@ pub(crate) struct Reloader {
     rotator: Option<crate::rotate::Rotator>,
     /// The versions serving, for their timers to run on.
     versions: Arc<Versions>,
+    /// Held while a version loads: a signal's reload and the watcher's
+    /// rebuild never run at once.
+    loading: Mutex<()>,
+    /// While the server watches its files: the latest build's failure,
+    /// which every request is answered with.
+    failing: Option<Arc<Failing>>,
 }
 
 /// The first version, as the server started it.
@@ -331,6 +344,9 @@ pub(crate) struct Started {
     pub restart: Option<String>,
     pub code: String,
     pub replaced: Arc<AtomicBool>,
+    /// Set when the server watches its files: the latest build's
+    /// failure.
+    pub failing: Option<Arc<Failing>>,
 }
 
 /// Why a reload left the old version serving: what to say, and the
@@ -339,6 +355,9 @@ struct Failure {
     refused: bool,
     message: String,
     detail: Vec<String>,
+    /// The diagnostics `detail` shows, for the error page to show them
+    /// itself.
+    diagnostics: Option<(Vec<Diagnostic>, Files)>,
 }
 
 impl Failure {
@@ -347,8 +366,59 @@ impl Failure {
             refused: false,
             message: message.into(),
             detail: Vec::new(),
+            diagnostics: None,
         }
     }
+
+    /// Errors in the project, `message` saying where.
+    fn diagnostics(
+        message: impl Into<String>,
+        diagnostics: Vec<Diagnostic>,
+        files: Files,
+    ) -> Failure {
+        Failure {
+            refused: false,
+            message: message.into(),
+            detail: lines(&diagnostics, &files),
+            diagnostics: Some((diagnostics, files)),
+        }
+    }
+}
+
+/// Why the latest build failed, while it's the latest: what every
+/// request is answered with, under the development profile only
+/// (decisions: *Serving: startup & reload*, its watch mode).
+pub(crate) struct Broken {
+    /// A setting changed that needs a restart: `detail` names each.
+    pub restart: bool,
+    pub message: String,
+    pub detail: Vec<String>,
+    pub diagnostics: Option<(Vec<Diagnostic>, Files)>,
+}
+
+/// The latest build's failure, shared by every version a watching server
+/// serves; empty once a build succeeds.
+#[derive(Default)]
+pub(crate) struct Failing(Mutex<Option<Arc<Broken>>>);
+
+impl Failing {
+    /// Why the latest build failed, if it did.
+    pub(crate) fn now(&self) -> Option<Arc<Broken>> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    fn set(&self, broken: Option<Broken>) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = broken.map(Arc::new);
+    }
+}
+
+/// What asked for a reload.
+#[derive(Clone, Copy)]
+enum Cause<'a> {
+    Signal,
+    /// The watcher, finding these files changed (`src/index.sk8`, as a
+    /// phrase), when the rebuild began.
+    Changed(&'a str, Instant),
 }
 
 /// A version loaded and ready to serve.
@@ -357,6 +427,8 @@ struct Loaded {
     code: String,
     profile: Profile,
     shared: String,
+    /// The files it embedded, for the watcher.
+    embedded: Vec<PathBuf>,
 }
 
 impl Reloader {
@@ -386,6 +458,8 @@ impl Reloader {
             pending: Mutex::new(Pending::default()),
             rotator,
             versions,
+            loading: Mutex::new(()),
+            failing: started.failing,
         })
     }
 
@@ -450,6 +524,7 @@ impl Reloader {
     /// One reload, from reading the settings to serving the new version
     /// or saying why the old one goes on.
     fn reload(&self) {
+        let _loading = self.loading.lock().unwrap_or_else(|e| e.into_inner());
         let number = self
             .serving
             .lock()
@@ -468,16 +543,62 @@ impl Reloader {
         self.log
             .line(Level::Info, &format!("reloading (SIGHUP): {what}"));
         match self.load(number + 1) {
-            Ok(next) => self.serve(next),
-            Err(failure) => {
-                let how = if failure.refused { "refused" } else { "failed" };
-                let message = format!(
-                    "reload {how}, so version {number} keeps serving: {}",
-                    failure.message
-                );
-                self.log
-                    .write(&Entry::new(Level::Error, &message).detail(&failure.detail));
+            Ok(next) => self.serve(next, Cause::Signal),
+            Err(failure) => self.failed(failure, number, Cause::Signal),
+        }
+    }
+
+    /// The watcher's rebuild, on its thread, once the files `changed`
+    /// names (as a phrase) have changed: the files the new version
+    /// embeds, when one serves.
+    pub(crate) fn rebuild(&self, changed: &str) -> Option<Vec<PathBuf>> {
+        let _loading = self.loading.lock().unwrap_or_else(|e| e.into_inner());
+        let cause = Cause::Changed(changed, Instant::now());
+        let number = self
+            .serving
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .number;
+        match self.load(number + 1) {
+            Ok(next) => {
+                let embedded = next.embedded.clone();
+                self.serve(next, cause);
+                Some(embedded)
             }
+            Err(failure) => {
+                self.failed(failure, number, cause);
+                None
+            }
+        }
+    }
+
+    /// Says why version `number` goes on and, while the server watches,
+    /// has every request answered with the error page from now on.
+    fn failed(&self, failure: Failure, number: u64, cause: Cause<'_>) {
+        let how = if failure.refused { "refused" } else { "failed" };
+        let message = match (&self.failing, cause) {
+            (None, _) => format!(
+                "reload {how}, so version {number} keeps serving: {}",
+                failure.message
+            ),
+            (Some(_), Cause::Signal) => format!(
+                "reload {how}, so every request gets the error page until a save fixes it: {}",
+                failure.message
+            ),
+            (Some(_), Cause::Changed(changed, _)) => format!(
+                "rebuild {how} after {changed} changed, so every request gets the error page until a save fixes it: {}",
+                failure.message
+            ),
+        };
+        self.log
+            .write(&Entry::new(Level::Error, &message).detail(&failure.detail));
+        if let Some(failing) = &self.failing {
+            failing.set(Some(Broken {
+                restart: failure.refused,
+                message: failure.message,
+                detail: failure.detail,
+                diagnostics: failure.diagnostics,
+            }));
         }
     }
 
@@ -486,11 +607,11 @@ impl Reloader {
         let found = find(&self.project).map_err(Failure::failed)?;
         let read = &found.read;
         if !read.diagnostics.is_empty() {
-            return Err(Failure {
-                refused: false,
-                message: format!("{} has errors", found.shown),
-                detail: lines(&read.diagnostics, &read.files),
-            });
+            return Err(Failure::diagnostics(
+                format!("{} has errors", found.shown),
+                read.diagnostics.clone(),
+                read.files.clone(),
+            ));
         }
         let profile = found.profile(&self.profile).map_err(Failure::failed)?;
         if let Some(ignored) = &found.ignored {
@@ -514,6 +635,7 @@ impl Reloader {
                     found.shown, profile.name,
                 ),
                 detail: changed,
+                diagnostics: None,
             });
         }
         // What the natives may reach, for this thread's top level: the
@@ -523,19 +645,18 @@ impl Reloader {
         let natives = skate_std::natives();
         let (compiled, program, app) =
             compile(found.source, &natives).map_err(|error| match error {
-                CodeError::Diagnostics(diagnostics, files) => Failure {
-                    refused: false,
-                    message: "the project has errors".into(),
-                    detail: lines(&diagnostics, &files),
-                },
-                CodeError::Unserved(nothing) => Failure {
-                    refused: false,
-                    message: "there's nothing to serve".into(),
-                    detail: lines(&[*nothing], &read.files),
-                },
+                CodeError::Diagnostics(diagnostics, files) => {
+                    Failure::diagnostics("the project has errors", diagnostics, files)
+                }
+                CodeError::Unserved(nothing) => Failure::diagnostics(
+                    "there's nothing to serve",
+                    vec![*nothing],
+                    read.files.clone(),
+                ),
                 CodeError::Said(message) => Failure::failed(message),
             })?;
         let code = compiled.version();
+        let embedded = crate::watch::embedded(program.as_ref(), &compiled);
         let loaded = skate_program::load_compiled(
             compiled,
             program,
@@ -550,9 +671,10 @@ impl Reloader {
                 LoadError::Trap(trap) => {
                     let (first, detail) = problem::lines(&trap);
                     Failure {
-                        refused: false,
-                        message: format!("computing the top-level values stopped: {first}"),
                         detail,
+                        ..Failure::failed(format!(
+                            "computing the top-level values stopped: {first}"
+                        ))
                     }
                 }
                 error => Failure::failed(format!("the project couldn't be loaded: {error}")),
@@ -575,11 +697,11 @@ impl Reloader {
                         self.project.display()
                     ));
                 }
-                return Err(Failure {
-                    refused: false,
-                    message: "the top-level constants would take more memory than `[limits] shared` allows".into(),
-                    detail: lines(&[refusal], &read.files),
-                });
+                return Err(Failure::diagnostics(
+                    "the top-level constants would take more memory than `[limits] shared` allows",
+                    vec![refusal],
+                    read.files.clone(),
+                ));
             }
         };
         // On this thread, under this version's grants, before any
@@ -590,12 +712,11 @@ impl Reloader {
             forget(number);
             let (first, detail) = problem::lines(&trap);
             return Err(Failure {
-                refused: false,
-                message: first,
                 detail,
+                ..Failure::failed(first)
             });
         }
-        let program = Program::new(
+        let mut program = Program::new(
             loaded,
             app,
             &profile,
@@ -604,28 +725,33 @@ impl Reloader {
             grants,
             Arc::new(AtomicBool::new(false)),
         );
+        program.failing = self.failing.clone();
         Ok(Loaded {
             program,
             code,
             profile,
             shared,
+            embedded,
         })
     }
 
-    /// Serves `next` from now on, saying what changed.
-    fn serve(&self, next: Loaded) {
+    /// Serves `next` from now on, saying what changed: for a signal in
+    /// full, and for the watcher in one line.
+    fn serve(&self, next: Loaded, cause: Cause<'_>) {
         let Loaded {
             program,
             code,
             profile,
             shared,
+            embedded: _,
         } = next;
         let mut serving = self.serving.lock().unwrap_or_else(|e| e.into_inner());
         let mut changed: Vec<&str> = Vec::new();
         if code != serving.code {
             changed.push("the code");
         }
-        changed.extend(live_changes(&serving.profile, &profile));
+        let settings = live_changes(&serving.profile, &profile);
+        changed.extend(&settings);
         let what = if changed.is_empty() {
             "nothing changed but the top-level values, computed again".to_string()
         } else {
@@ -633,7 +759,9 @@ impl Reloader {
         };
         let number = program.version;
         let replaced = Arc::clone(&program.replaced);
-        self.log.line(Level::Info, &shared);
+        if let Cause::Signal = cause {
+            self.log.line(Level::Info, &shared);
+        }
         self.log.set_minimum(profile.log.minimum_level);
         let rotation = profile.daemon.rotation;
         if rotation != serving.profile.daemon.rotation {
@@ -669,13 +797,27 @@ impl Reloader {
                 skate_config::show_duration(closing.over())
             ),
         };
-        self.log.line(
-            Level::Info,
-            &format!(
+        let line = match cause {
+            Cause::Signal => format!(
                 "reloaded: version {number} (code {code}) serves new requests, and requests already running finish on version {}{connections}; {what}",
                 serving.number
             ),
-        );
+            Cause::Changed(files, began) => {
+                let settings = if settings.is_empty() {
+                    String::new()
+                } else {
+                    format!("; settings changed: {}", settings.join(", "))
+                };
+                format!(
+                    "reloaded in {}ms after {files} changed: version {number} (code {code}) serves new requests{connections}{settings}",
+                    began.elapsed().as_millis()
+                )
+            }
+        };
+        self.log.line(Level::Info, &line);
+        if let Some(failing) = &self.failing {
+            failing.set(None);
+        }
         closing.start();
         *serving = Serving {
             number,
