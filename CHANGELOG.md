@@ -90,6 +90,16 @@ do for you.
 
 ### Other changes
 
+- **Under the development profile, `skate serve` watches the project
+  and rebuilds on every change**: `skate.toml`, the `.sk8` files under
+  the source root (a new import needs no restart) and the files
+  `embedFile` names, in the foreground and with `-d`. A change reloads
+  the server as SIGHUP does, once the files have been quiet for 150 ms,
+  and logs one line (`reloaded in 84ms after src/index.sk8 changed:
+  …`). While the latest build fails, every request gets a page showing
+  the errors (JSON for a client that doesn't ask for HTML) until a save
+  fixes it; a `skate.toml` change that needs a restart gets a page
+  naming the setting. Production never watches.
 - **A Postgres query cancelled for running out of time is cancelled
   from a thread of its own**, with 5 seconds to reach the server
   rather than 250 ms, so a database far away or behind TLS still hears

@@ -62,11 +62,6 @@ language as currently designed; this file lists what comes after it.
 - **Worked examples** of what isn't the language's job: a test database
   (tests build their own `Database.configure('sqlite::memory:')` and
   context).
-- **Reloading a running server.** In production, SIGHUP reloads the
-  program and `skate.toml`: requests in flight finish on the old version,
-  each request is pinned to one, and a failed reload keeps the old one
-  serving. Under the development profile, files are watched and rebuilt
-  on change. SIGUSR1 and SIGUSR2 are left unused.
 - **Doc comments.** `///` documents the declaration, record member or
   union alternative after it, and `//!` the file; Markdown without raw
   HTML, `[Name]` links resolved by the checker, and ```` ```sk8 ````
@@ -122,10 +117,6 @@ language as currently designed; this file lists what comes after it.
   picks a file from the request's path, so traversal, names starting
   with `.`, files added later and unknown extensions need rules of their
   own. To be designed with the reserved public directory.
-- **Watching embedded files in development.** When `skate serve` watches
-  the project and rebuilds on a change, the files `embedFile` names are
-  watched with the code, from the same list the build embeds. Until
-  then a changed file needs a restart, as changed code does.
 - **More compression.** `@skate.compression` has `compress` and
   `decompress` for gzip and zstd on whole `bytes`. To come: streaming,
   with `@skate.io`; brotli, for pre-compressed static files; compressing
