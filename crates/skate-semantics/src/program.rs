@@ -239,10 +239,7 @@ impl Program {
                 program.add_package_file(&package.info.name, &local, &display, text);
             }
         }
-        let mut paths = Vec::new();
-        collect(&project.source_root, &mut paths)?;
-        paths.sort();
-        for path in paths {
+        for path in project.source_files()? {
             let canonical = path.canonicalize().unwrap_or_else(|_| path.clone());
             let text = match overlays.get(&canonical) {
                 Some(text) => text.clone(),
@@ -316,6 +313,16 @@ pub struct PackageSource {
 }
 
 impl Project {
+    /// Every `.sk8` file under the source root, sorted: the project's own
+    /// files a program loads (its packages' come from the package cache).
+    /// A folder whose name starts with `.` is skipped.
+    pub fn source_files(&self) -> Result<Vec<PathBuf>, String> {
+        let mut paths = Vec::new();
+        collect(&self.source_root, &mut paths)?;
+        paths.sort();
+        Ok(paths)
+    }
+
     /// Finds the project containing `start` by looking for `skate.toml` in
     /// it and its parents. `Ok(None)` when there's none.
     pub fn discover(start: &Path) -> Result<Option<Project>, String> {
