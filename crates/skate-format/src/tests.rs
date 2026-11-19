@@ -36,6 +36,17 @@ fn doc_comments_stay_above_what_they_document() {
     assert_eq!(fmt(expected), expected);
 }
 
+/// The lexer skips a byte order mark that starts a file, and the
+/// formatter removes it. The rest of the file's hidden-character cases
+/// are in the lexer's tests and `corpus/features/hidden_characters`.
+#[test]
+fn a_leading_byte_order_mark_is_removed() {
+    let text = "\u{FEFF}// About this file.\nconstant a = 1;\n";
+    assert_eq!(fmt(text), "// About this file.\nconstant a = 1;\n");
+    assert_eq!(fmt("\u{FEFF}constant a = 1;\n"), "constant a = 1;\n");
+    assert_eq!(meaning(text), meaning("constant a = 1;\n"));
+}
+
 #[test]
 fn files_with_errors_are_refused() {
     assert!(format("constant a = ;").is_err());

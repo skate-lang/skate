@@ -352,9 +352,9 @@ impl<'t> Parser<'t> {
         match self.current() {
             EOF => "the end of the file".to_string(),
             kind if kind.is_keyword() || kind.is_reserved() => {
-                format!("the keyword `{}`", self.nth_text(0))
+                format!("the keyword `{}`", crate::lexer::visible(self.nth_text(0)))
             }
-            IDENT => format!("the name `{}`", self.nth_text(0)),
+            IDENT => format!("the name `{}`", crate::lexer::visible(self.nth_text(0))),
             STRING => "a string".to_string(),
             INT_NUMBER | FRACTION_NUMBER => format!("the number `{}`", self.nth_text(0)),
             TEMPLATE_START => "a template literal".to_string(),

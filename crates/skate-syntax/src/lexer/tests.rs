@@ -372,3 +372,323 @@ fn rendered_error_with_secondary_label() {
         .collect();
     insta::assert_snapshot!(render_human(&diagnostics, &files, false));
 }
+
+// Hidden characters. Their cases with every stage are in
+// `corpus/features/hidden_characters`; these are the variations, built
+// here so every character is spelled as an escape a reader can see.
+
+/// Each error's code and range, for hand-written expectations.
+fn errors_at(text: &str) -> Vec<(&'static str, Range<usize>)> {
+    let lexed = LexedStr::new(text);
+    for error in lexed.errors() {
+        assert_says_nothing_hidden(error);
+    }
+    lexed
+        .errors()
+        .iter()
+        .map(|error| (error.code, error.range.clone()))
+        .collect()
+}
+
+/// A message about a hidden character names it; it never prints it.
+fn assert_says_nothing_hidden(error: &SyntaxError) {
+    let mut said = vec![&error.message, &error.label];
+    said.extend(&error.notes);
+    said.extend(&error.helps);
+    said.extend(error.fixes.iter().map(|fix| &fix.message));
+    for text in said {
+        assert!(
+            !text.chars().any(|c| hidden(c).is_some()),
+            "{}: {text:?} prints a hidden character",
+            error.code
+        );
+    }
+}
+
+const DIRECTION_CONTROLS: [char; 9] = [
+    '\u{202A}', '\u{202B}', '\u{202C}', '\u{202D}', '\u{202E}', '\u{2066}', '\u{2067}', '\u{2068}',
+    '\u{2069}',
+];
+
+/// Beside a direction control in the code charts, and not one: U+2029
+/// is a paragraph separator, U+202F a narrow no-break space, U+2065
+/// unassigned and U+206A a deprecated format character. Then the three
+/// direction marks, which can't reorder past a string's ends.
+const NEAR_DIRECTION_CONTROLS: [char; 7] = [
+    '\u{2029}', '\u{202F}', '\u{2065}', '\u{206A}', '\u{200E}', '\u{200F}', '\u{061C}',
+];
+
+#[test]
+fn direction_controls_are_refused_everywhere() {
+    for c in DIRECTION_CONTROLS {
+        let at = |prefix: &str| prefix.len()..prefix.len() + c.len_utf8();
+        for (text, prefix) in [
+            (format!("'a{c}b'"), "'a"),
+            (format!("// a{c}b"), "// a"),
+            (format!("/// a{c}b"), "/// a"),
+            (format!("//! a{c}b"), "//! a"),
+            (format!("`a{c}b`"), "`a"),
+            (format!("html`<p>{{x}}{c}</p>`"), "html`<p>{x}"),
+            (format!("constant x = 1;{c}"), "constant x = 1;"),
+            (format!("constant ab{c}cd = 1;"), "constant ab"),
+        ] {
+            assert_eq!(errors_at(&text), [("E0017", at(prefix))], "{text:?}");
+        }
+    }
+}
+
+#[test]
+fn direction_marks_are_text_in_strings_and_comments() {
+    for c in NEAR_DIRECTION_CONTROLS {
+        for text in [
+            format!("'a{c}b'"),
+            format!("// a{c}b"),
+            format!("/// a{c}b"),
+            format!("`a{c}b`"),
+        ] {
+            assert_eq!(errors_at(&text), [], "{text:?}");
+        }
+    }
+}
+
+#[test]
+fn control_characters_are_refused_everywhere() {
+    let controls = ('\u{0}'..='\u{1F}')
+        .chain(['\u{7F}'])
+        .chain('\u{80}'..='\u{9F}')
+        .filter(|c| !matches!(c, '\t' | '\n' | '\r'));
+    let mut count = 0;
+    for c in controls {
+        count += 1;
+        let at = |prefix: &str| prefix.len()..prefix.len() + c.len_utf8();
+        for (text, prefix) in [
+            (format!("'a{c}b'"), "'a"),
+            (format!("// a{c}b"), "// a"),
+            (format!("`a{c}b`"), "`a"),
+            (format!("constant x = 1;{c}"), "constant x = 1;"),
+        ] {
+            assert_eq!(errors_at(&text), [("E0017", at(prefix))], "{text:?}");
+        }
+    }
+    // 29 of C0, DEL, and the 32 of C1.
+    assert_eq!(count, 62);
+}
+
+#[test]
+fn tab_and_line_breaks_are_not_refused() {
+    // With the characters either side of the refused ranges: a space
+    // after C0, and a no-break space after C1.
+    for text in [
+        "'a\tb c\u{A0}d'",
+        "// a\tb c\u{A0}d\r\n",
+        "`a\tb\r\nc\nd\u{A0}`",
+        "constant\tx =\r\n1;\n",
+    ] {
+        assert_eq!(errors_at(text), [], "{text:?}");
+    }
+}
+
+#[test]
+fn invisible_characters_are_refused_in_code() {
+    for (text, expected) in [
+        // Between tokens.
+        ("constant x\u{200B} = 1;", 10..13),
+        ("constant x = 1;\u{200D}", 15..18),
+        // A direction mark is text in a string, but not in code.
+        ("constant x\u{200E} = 1;", 10..13),
+        // A byte order mark anywhere but first.
+        ("constant x = 1;\u{FEFF}", 15..18),
+        // A Hangul filler is a letter that shows as nothing, alone or
+        // at the end of a name.
+        ("constant \u{3164} = 1;", 9..12),
+        ("constant x\u{3164} = 1;", 10..13),
+        // A variation selector, after a name it can't decorate.
+        ("constant x\u{FE0F} = 1;", 10..13),
+        // A tag character, far from the rest.
+        ("constant x\u{E0041} = 1;", 10..14),
+    ] {
+        assert_eq!(errors_at(text), [("E0018", expected)], "{text:?}");
+    }
+}
+
+#[test]
+fn invisible_characters_are_text_in_strings_and_comments() {
+    for text in [
+        "'a\u{200B}b\u{200D}c\u{FEFF}d\u{3164}'",
+        "// a\u{200B}b\u{200D}c\u{FEFF}d",
+        "`a\u{200B}b\u{FE0F}`",
+    ] {
+        assert_eq!(errors_at(text), [], "{text:?}");
+    }
+}
+
+#[test]
+fn an_invisible_character_inside_a_name_keeps_it_one_token() {
+    let text = "constant tot\u{200B}al = 1;";
+    let lexed = LexedStr::new(text);
+    let tokens: Vec<_> = lexed.tokens().collect();
+    assert_eq!(tokens[2], (IDENT, "tot\u{200B}al"));
+    let [error] = lexed.errors() else {
+        panic!("one error: {:#?}", lexed.errors());
+    };
+    assert_eq!(error.code, "E0018");
+    assert_eq!(error.range, 12..15);
+    assert_eq!(
+        error.message,
+        "the name `total` has an invisible character inside it (U+200B ZERO WIDTH SPACE)"
+    );
+    assert_eq!(error.label, "between `tot` and `al`");
+    let [fix] = error.fixes.as_slice() else {
+        panic!("one fix");
+    };
+    assert_eq!(fix.message, "remove it, leaving `total`");
+    assert_eq!(fix.edits, [(12..15, String::new())]);
+    assert!(fix.mechanical);
+
+    // A keyword with one inside is still the keyword, so nothing after
+    // it fails too.
+    let text = "cons\u{200C}tant x = 1;";
+    assert_eq!(LexedStr::new(text).kind(0), CONSTANT_KW);
+    assert_eq!(errors_at(text), [("E0018", 4..7)]);
+    // A direction control inside a name is E0017, with the same fix.
+    assert_eq!(errors_at("constant ab\u{202E}cd = 1;"), [("E0017", 11..14)]);
+}
+
+#[test]
+fn a_leading_byte_order_mark_is_skipped() {
+    let text = "\u{FEFF}constant x = 1;";
+    let lexed = LexedStr::new(text);
+    assert_eq!(lexed.errors(), []);
+    assert_eq!(lexed.kind(0), WHITESPACE);
+    assert_eq!(lexed.text(0), "\u{FEFF}");
+    assert_eq!(lexed.kind(1), CONSTANT_KW);
+    // A second one is refused.
+    assert_eq!(
+        errors_at("\u{FEFF}\u{FEFF}constant x = 1;"),
+        [("E0018", 3..6)]
+    );
+}
+
+#[test]
+fn hidden_character_messages_name_the_character() {
+    let error = |text: &str| LexedStr::new(text).errors()[0].clone();
+
+    let string = error("constant role = 'user\u{202E}';");
+    assert_eq!(
+        string.message,
+        "this string contains a hidden character that reorders the line on screen (U+202E RIGHT-TO-LEFT OVERRIDE)"
+    );
+    assert_eq!(
+        string.label,
+        "U+202E: invisible, and changes the order of the text after it"
+    );
+    let fixes: Vec<_> = string
+        .fixes
+        .iter()
+        .map(|fix| {
+            (
+                fix.message.as_str(),
+                fix.edits[0].1.as_str(),
+                fix.mechanical,
+            )
+        })
+        .collect();
+    assert_eq!(
+        fixes,
+        [
+            ("remove it", "", false),
+            (
+                "or, if the text needs it, write it as an escape: `'user\\u{202E}'`",
+                "\\u{202E}",
+                false
+            ),
+        ]
+    );
+
+    let template = error("constant row = `<td>\u{2067}{name}</td>`;");
+    assert_eq!(
+        template.message,
+        "this template contains a hidden character that reorders the line on screen (U+2067 RIGHT-TO-LEFT ISOLATE)"
+    );
+    assert_eq!(
+        template.fixes[1].message,
+        "or, if the text needs it, write it in a hole as a string: `{'\\u{2067}'}`"
+    );
+    assert_eq!(template.fixes[1].edits[0].1, "{'\\u{2067}'}");
+
+    let comment = error("// ok \u{1B}[2K");
+    assert_eq!(
+        comment.message,
+        "this comment contains a control character (U+001B ESCAPE)"
+    );
+    assert_eq!(
+        comment.label,
+        "U+001B: a terminal acts on it instead of showing it"
+    );
+    assert_eq!(comment.fixes[0].message, "remove it");
+    assert!(comment.fixes[0].mechanical);
+
+    let doc = error("/// Admins only\u{2066}");
+    assert!(
+        doc.message.starts_with("this doc comment contains"),
+        "{}",
+        doc.message
+    );
+
+    let code = error("constant x = 1;\u{85}");
+    assert_eq!(
+        code.message,
+        "there's a control character here (U+0085 NEXT LINE)"
+    );
+    // A next line is whitespace, so it becomes a space.
+    assert_eq!(code.fixes[0].edits[0].1, " ");
+
+    let between = error("constant x\u{200B} = 1;");
+    assert_eq!(
+        between.message,
+        "there's an invisible character here (U+200B ZERO WIDTH SPACE)"
+    );
+    // An unassigned code point has no name to give.
+    let unassigned = error("constant x\u{2065} = 1;");
+    assert_eq!(
+        unassigned.message,
+        "there's an invisible character here (U+2065)"
+    );
+}
+
+#[test]
+fn printable_escapes_what_cant_be_seen() {
+    // After a backslash in a string: a zero-width space, a byte order
+    // mark and a soft hyphen, none of them control characters, and one
+    // that is.
+    for (c, shown) in [
+        ('\u{200B}', "\\u{200B}"),
+        ('\u{FEFF}', "\\u{FEFF}"),
+        ('\u{AD}', "\\u{AD}"),
+        ('\u{1B}', "\\u{1B}"),
+    ] {
+        assert_eq!(printable(c), shown);
+        let text = format!("'\\{c}'");
+        let lexed = LexedStr::new(&text);
+        let unknown = lexed
+            .errors()
+            .iter()
+            .find(|error| error.code == "E0003")
+            .expect("an unknown escape");
+        assert_eq!(
+            unknown.message,
+            format!("unknown escape sequence `\\{shown}`")
+        );
+    }
+    // Visible characters stay themselves, and a tab keeps its escape.
+    assert_eq!(printable('é'), "é");
+    assert_eq!(printable('\t'), "\\t");
+    // A non-ASCII name with an invisible character inside is quoted
+    // without it.
+    let lexed = LexedStr::new("constant caf\u{200B}é = 1;");
+    let codes: Vec<_> = lexed.errors().iter().map(|error| error.code).collect();
+    assert_eq!(codes, ["E0018", "E0011"]);
+    for error in lexed.errors() {
+        assert_says_nothing_hidden(error);
+    }
+}

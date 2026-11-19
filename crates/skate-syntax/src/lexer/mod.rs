@@ -18,10 +18,14 @@ use std::ops::Range;
 
 use crate::SyntaxKind::{self, *};
 use crate::error::{Fix, SyntaxError};
+pub(crate) use hidden::visible;
+use hidden::{Hidden, describe, escape, hidden};
 
 mod brackets;
+mod hidden;
 #[cfg(test)]
 mod tests;
+mod unicode;
 
 /// The tokens of one source file.
 #[derive(Debug)]
@@ -145,10 +149,65 @@ fn is_ident_continue(c: char) -> bool {
 /// A character as it should appear in a message: itself when it's
 /// visible, escaped otherwise.
 fn printable(c: char) -> String {
-    if c.is_control() {
+    if hidden(c).is_some() {
+        escape(c)
+    } else if c.is_control() {
         c.escape_debug().to_string()
     } else {
         c.to_string()
+    }
+}
+
+const NAME_NOTE: &str = "A name may only hold characters you can see: otherwise two different names would look the same. This one usually arrives with text copied from a web page or a chat.";
+
+const CODE_NOTE: &str = "Code may only hold characters you can see, so that it reads the way Skate reads it. This one usually arrives with text copied from a web page or a chat.";
+
+/// The label under a direction control or a control character.
+fn hidden_label(kind: Hidden, c: char) -> String {
+    match kind {
+        Hidden::Direction => format!(
+            "U+{:04X}: invisible, and changes the order of the text after it",
+            c as u32
+        ),
+        _ => format!(
+            "U+{:04X}: a terminal acts on it instead of showing it",
+            c as u32
+        ),
+    }
+}
+
+/// E0017, for a direction control or a control character in `place`
+/// (`"string"`, `"comment"`, …), or in code when that's `None`. The
+/// caller adds the fixes, which depend on the place.
+fn hidden_error(
+    kind: Hidden,
+    c: char,
+    place: Option<&str>,
+    range: Range<usize>,
+    label: String,
+) -> SyntaxError {
+    let (subject, here) = match place {
+        Some(place) => (format!("this {place} contains"), ""),
+        None => ("there's".to_string(), " here"),
+    };
+    match kind {
+        Hidden::Direction => SyntaxError::new(
+            "E0017",
+            format!(
+                "{subject} a hidden character{here} that reorders the line on screen ({})",
+                describe(c)
+            ),
+            range,
+            label,
+        )
+        .note("With this character a line can display in a different order from the one Skate reads, so code can look as if it's inside a string or a comment when it isn't. Skate refuses it everywhere in a file."),
+        _ => SyntaxError::new(
+            "E0017",
+            format!("{subject} a control character{here} ({})", describe(c)),
+            range,
+            label,
+        )
+        .note("A terminal treats this character as a command, so printing the file can hide or rewrite lines. Skate refuses raw control characters other than tab and line breaks."),
     }
 }
 
@@ -187,6 +246,9 @@ impl<'a> Lexer<'a> {
         debug_assert!(self.pos > start, "tokens are never empty");
         self.kinds.push(kind);
         self.starts.push(start);
+        if matches!(kind, STRING | TEMPLATE_TEXT | COMMENT) {
+            self.hidden_in_text(kind, start);
+        }
     }
 
     fn error(&mut self, error: SyntaxError) {
@@ -201,6 +263,14 @@ impl<'a> Lexer<'a> {
                 self.eat_while(|c| matches!(c, ' ' | '\t' | '\n' | '\r'));
                 self.push(WHITESPACE, start);
             }
+            // A byte order mark as the file's first character says the
+            // file is UTF-8, which it must be anyway: skipped, and
+            // removed by the formatter.
+            '\u{FEFF}' if start == 0 => {
+                self.bump();
+                self.push(WHITESPACE, start);
+            }
+            c if hidden(c).is_some() => self.hidden_in_code(start, c),
             '/' if self.rest().starts_with("//") => {
                 self.eat_while(|c| c != '\n');
                 self.push(COMMENT, start);
@@ -279,8 +349,37 @@ impl<'a> Lexer<'a> {
     }
 
     fn word(&mut self, start: usize) {
-        self.eat_while(is_wordlike);
-        let text = &self.text[start..self.pos];
+        let seen = |c: char| is_wordlike(c) && hidden(c).is_none();
+        // A hidden character between two parts of a name stays inside
+        // it, so the name is still one token and costs one diagnostic.
+        let mut inside: Vec<(usize, char)> = Vec::new();
+        loop {
+            self.eat_while(seen);
+            let run: usize = self
+                .rest()
+                .chars()
+                .take_while(|&c| hidden(c).is_some())
+                .map(char::len_utf8)
+                .sum();
+            if run == 0 || !self.rest()[run..].starts_with(seen) {
+                break;
+            }
+            inside.extend(
+                self.rest()[..run]
+                    .char_indices()
+                    .map(|(i, c)| (self.pos + i, c)),
+            );
+            self.pos += run;
+        }
+        // The name as it shows on screen.
+        let shown: String = self.text[start..self.pos]
+            .chars()
+            .filter(|&c| hidden(c).is_none())
+            .collect();
+        for &(at, c) in &inside {
+            self.hidden_in_name(start, at, c, &shown, inside.len() == 1);
+        }
+        let text = shown.as_str();
         if !text.chars().all(is_ident_continue) {
             let error = SyntaxError::new(
                 "E0011",
@@ -295,6 +394,130 @@ impl<'a> Lexer<'a> {
         }
         let kind = SyntaxKind::from_word(text).unwrap_or(IDENT);
         self.push(kind, start);
+    }
+
+    /// A hidden character at `at`, between two parts of the name that
+    /// starts at `start` and shows as `shown`.
+    fn hidden_in_name(&mut self, start: usize, at: usize, c: char, shown: &str, only: bool) {
+        let range = at..at + c.len_utf8();
+        let before: String = self.text[start..at]
+            .chars()
+            .filter(|&c| hidden(c).is_none())
+            .collect();
+        let after = &shown[before.len()..];
+        let label = format!("between `{before}` and `{after}`");
+        let remove = if only {
+            format!("remove it, leaving `{shown}`")
+        } else {
+            "remove it".to_string()
+        };
+        let error = match hidden(c).expect("only hidden characters are kept inside a name") {
+            Hidden::Invisible => SyntaxError::new(
+                "E0018",
+                format!(
+                    "the name `{shown}` has an invisible character inside it ({})",
+                    describe(c)
+                ),
+                range.clone(),
+                label,
+            )
+            .note(NAME_NOTE),
+            kind => hidden_error(kind, c, None, range.clone(), label),
+        };
+        self.error(error.fix(remove, range, "", true));
+    }
+
+    /// A hidden character in code, outside any name. It's read as
+    /// whitespace, so the code around it parses as it shows.
+    fn hidden_in_code(&mut self, start: usize, c: char) {
+        self.bump();
+        let range = start..self.pos;
+        let error = match hidden(c).expect("only called for a hidden character") {
+            Hidden::Invisible => SyntaxError::new(
+                "E0018",
+                format!("there's an invisible character here ({})", describe(c)),
+                range.clone(),
+                format!("U+{:04X}: invisible", c as u32),
+            )
+            .note(CODE_NOTE),
+            kind => {
+                let label = hidden_label(kind, c);
+                hidden_error(kind, c, None, range.clone(), label)
+            }
+        };
+        // A form feed or a next line separates what's either side of
+        // it, and a space keeps them apart.
+        let (message, replacement) = if c.is_whitespace() {
+            ("replace it with a space", " ")
+        } else {
+            ("remove it", "")
+        };
+        self.error(error.fix(message, range, replacement, true));
+        self.push(WHITESPACE, start);
+    }
+
+    /// Direction controls and control characters in a string, template
+    /// text or a comment: anything else there is text.
+    fn hidden_in_text(&mut self, kind: SyntaxKind, start: usize) {
+        let text = &self.text[start..self.pos];
+        let found: Vec<(usize, char, Hidden)> = text
+            .char_indices()
+            .filter_map(|(i, c)| match hidden(c) {
+                Some(hidden @ (Hidden::Direction | Hidden::Control)) => {
+                    Some((start + i, c, hidden))
+                }
+                _ => None,
+            })
+            .collect();
+        let place = match kind {
+            STRING => "string",
+            TEMPLATE_TEXT => "template",
+            _ if text.starts_with("///") || text.starts_with("//!") => "doc comment",
+            _ => "comment",
+        };
+        for (at, c, hidden) in found {
+            let range = at..at + c.len_utf8();
+            let label = hidden_label(hidden, c);
+            let error = hidden_error(hidden, c, Some(place), range.clone(), label);
+            let error = match kind {
+                STRING => {
+                    // The whole string with the escape in place, when
+                    // it's short enough to read in a message.
+                    let escaped = format!(
+                        "{}{}{}",
+                        visible(&self.text[start..at]),
+                        escape(c),
+                        visible(&self.text[range.end..self.pos])
+                    );
+                    let shown = if escaped.chars().count() <= 40 {
+                        escaped
+                    } else {
+                        escape(c)
+                    };
+                    error.fix("remove it", range.clone(), "", false).fix(
+                        format!("or, if the text needs it, write it as an escape: `{shown}`"),
+                        range,
+                        escape(c),
+                        false,
+                    )
+                }
+                // A template has no `\u{…}` escape, but a hole can hold
+                // a string that has one.
+                TEMPLATE_TEXT => {
+                    let hole = format!("{{'{}'}}", escape(c));
+                    error.fix("remove it", range.clone(), "", false).fix(
+                        format!(
+                            "or, if the text needs it, write it in a hole as a string: `{hole}`"
+                        ),
+                        range,
+                        hole,
+                        false,
+                    )
+                }
+                _ => error.fix("remove it", range, "", true),
+            };
+            self.error(error);
+        }
     }
 
     fn sigil_name(&mut self, start: usize, sigil: char) {
