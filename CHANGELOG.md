@@ -90,6 +90,16 @@ do for you.
 
 ### Other changes
 
+- **`skate serve` and `skate build` compile only the files the
+  entrypoint reaches by import**, followed file by file into packages
+  too, instead of every file under the source root. A file nothing
+  imports, a test file among them, no longer stops the server or the
+  build with an error in it, and isn't shipped in the `.sk8r`; a
+  package nothing imports isn't recorded in it. `skate check` still
+  checks every file and reports it, and `skate test` loads the test
+  files and what they import. `skate check app.sk8r` lists the source
+  files a build holds (`Source`; `sources` in the JSON). Watching
+  rebuilds only when a file the entrypoint reaches changes.
 - **Under the development profile, `skate serve` watches the project
   and rebuilds on every change**: `skate.toml`, the `.sk8` files under
   the source root (a new import needs no restart) and the files
