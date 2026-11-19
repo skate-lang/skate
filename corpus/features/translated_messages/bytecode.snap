@@ -1,0 +1,397 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a visitor's language is matched from `Accept-Language` by quality and likely script, through `fallback`, a region inheriting its language, and the default; numbers are written as the language writes them, placeholders are isolated, and markup is filled with the code's own tag"
+---
+global g15 translator = index.translator
+global g16 link = index.link
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=164
+    ; r0=arg0 r1=arg1 r2=arg2 r3=en r4=arg0 r5=arg1 r6=arg2 r7=de r8=arg0 r9=arg1 r10=arg2 r11=canada r12=arg0 r13=arg1 r14=arg2 r15=swiss r16=arg0 r17=arg1 r18=arg2 r19=arg0 r20=arg1 r21=arg2 r22=values r23=arg0 r24=arg1 r25=arg2 r26=arg0 r27=arg1 r28=arg2 r29=arg0 r30=arg1 r31=arg2 r32=values r33=values r34=values r35=values r36=values r37=arg0 r38=arg2 r39=arg1 r40=values r41=written r42=written r43=written r44=written r45=written r46=written r47=written r48=written r49=written r50=written r51=written r52=written r53=written r54=written
+    0  LoadGlobal r0, g15 translator        ; 33:19
+    1  LoadConst r1, "en-US"                ; 33:51
+    2  Copy r55, r0                         ; 33:19
+    3  Copy r56, r1                         ; 33:51
+    4  Call r55, @skate.i18n.matchLocale#default.preferred ; 33:19
+    5  Move r2, r55
+    6  Move r57, r0
+    7  Move r58, r1                         ; 33:51
+    8  Move r59, r2                         ; 33:19
+    9  LoadConst r60, type { form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> }
+   10  Call r57, @skate.i18n.bindLocale
+   11  Move r3, r57
+   12  LoadGlobal r4, g15 translator        ; 34:19
+   13  LoadConst r5, "de-DE"                ; 34:51
+   14  Copy r55, r4                         ; 34:19
+   15  Copy r56, r5                         ; 34:51
+   16  Call r55, @skate.i18n.matchLocale#default.preferred ; 34:19
+   17  Move r6, r55
+   18  Move r57, r4
+   19  Move r58, r5                         ; 34:51
+   20  Move r59, r6                         ; 34:19
+   21  LoadConst r60, type { form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> }
+   22  Call r57, @skate.i18n.bindLocale
+   23  Move r7, r57
+   24  LoadGlobal r8, g15 translator        ; 36:23
+   25  LoadConst r9, "fr-CA"                ; 36:55
+   26  Copy r55, r8                         ; 36:23
+   27  Copy r56, r9                         ; 36:55
+   28  Call r55, @skate.i18n.matchLocale#default.preferred ; 36:23
+   29  Move r10, r55
+   30  Move r57, r8
+   31  Move r58, r9                         ; 36:55
+   32  Move r59, r10                        ; 36:23
+   33  LoadConst r60, type { form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> }
+   34  Call r57, @skate.i18n.bindLocale
+   35  Move r11, r57
+   36  LoadGlobal r12, g15 translator       ; 38:22
+   37  LoadConst r13, "gsw-CH, en;q=0.5"    ; 38:54
+   38  Copy r55, r12                        ; 38:22
+   39  Copy r56, r13                        ; 38:54
+   40  Call r55, @skate.i18n.matchLocale#default.preferred ; 38:22
+   41  Move r14, r55
+   42  Move r57, r12
+   43  Move r58, r13                        ; 38:54
+   44  Move r59, r14                        ; 38:22
+   45  LoadConst r60, type { form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> }
+   46  Call r57, @skate.i18n.bindLocale
+   47  Move r15, r57
+   48  LoadGlobal r16, g15 translator       ; 42:15
+   49  LoadConst r17, "zh-TW"               ; 42:47
+   50  Copy r57, r16                        ; 42:15
+   51  Copy r58, r17                        ; 42:47
+   52  Call r57, @skate.i18n.matchLocale#default.preferred ; 42:15
+   53  Move r18, r57
+   54  Move r59, r16
+   55  Move r60, r17                        ; 42:47
+   56  Move r61, r18                        ; 42:15
+   57  LoadConst r62, type { form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> }
+   58  Call r59, @skate.i18n.bindLocale
+   59  Move r56, r59
+   60  GetField r41, r56, .title, #5
+   61  LoadGlobal r19, g15 translator       ; 43:15
+   62  LoadConst r20, "zh-CN"               ; 43:47
+   63  Copy r64, r19                        ; 43:15
+   64  Copy r65, r20                        ; 43:47
+   65  Call r64, @skate.i18n.matchLocale#default.preferred ; 43:15
+   66  Move r21, r64
+   67  Move r66, r19
+   68  Move r67, r20                        ; 43:47
+   69  Move r68, r21                        ; 43:15
+   70  LoadConst r69, type { form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> }
+   71  Call r66, @skate.i18n.bindLocale
+   72  Move r63, r66
+   73  GetField r42, r63, .title, #5
+   74  GetField r73, r15, .locale, #2       ; 45:24
+   75  LoadConst r74, " "                   ; 45:22
+   76  ConcatStr r72, r73, r74
+   77  GetField r75, r15, .title, #5        ; 45:39
+   78  ConcatStr r71, r72, r75              ; 45:22
+   79  LoadConst r76, " "
+   80  ConcatStr r70, r71, r76
+   81  GetField r78, r15, .form, #0         ; 45:53
+   82  GetField r77, r78, .sign, #0
+   83  ConcatStr r43, r70, r77              ; 45:22
+   84  GetField r82, r11, .locale, #2       ; 46:21
+   85  LoadConst r83, " "                   ; 46:19
+   86  ConcatStr r81, r82, r83
+   87  GetField r84, r11, .title, #5        ; 46:37
+   88  ConcatStr r80, r81, r84              ; 46:19
+   89  LoadConst r85, " "
+   90  ConcatStr r79, r80, r85
+   91  LoadInt r87, 1234                    ; 46:80
+   92  MakeRecord r22, { count: integer }, r87 ; 46:71
+   93  GetField r88, r11, .visits, #6       ; 46:52
+   94  GetField r90, r22, .count, #0        ; 46:71
+   95  ToText r89, r90, s64
+   96  TemplateFill r88, "count", r89
+   97  TemplateFinish r86, r88
+   98  ConcatStr r44, r79, r86              ; 46:19
+   99  LoadGlobal r23, g15 translator       ; 48:18
+  100  LoadConst r24, "fr-BE"               ; 48:50
+  101  Copy r92, r23                        ; 48:18
+  102  Copy r93, r24                        ; 48:50
+  103  Call r92, @skate.i18n.matchLocale#default.preferred ; 48:18
+  104  Move r25, r92
+  105  Move r94, r23
+  106  Move r95, r24                        ; 48:50
+  107  Move r96, r25                        ; 48:18
+  108  LoadConst r97, type { form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> }
+  109  Call r94, @skate.i18n.bindLocale
+  110  Move r91, r94
+  111  GetField r45, r91, .locale, #2
+  112  LoadGlobal r26, g15 translator       ; 49:20
+  113  LoadConst r27, "ja, ko;q=0.9"        ; 49:52
+  114  Copy r99, r26                        ; 49:20
+  115  Copy r100, r27                       ; 49:52
+  116  Call r99, @skate.i18n.matchLocale#default.preferred ; 49:20
+  117  Move r28, r99
+  118  Move r101, r26
+  119  Move r102, r27                       ; 49:52
+  120  Move r103, r28                       ; 49:20
+  121  LoadConst r104, type { form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> }
+  122  Call r101, @skate.i18n.bindLocale
+  123  Move r98, r101
+  124  GetField r46, r98, .locale, #2
+  125  LoadGlobal r106, g15 translator      ; 51:17
+  126  LoadConst r107, "fr"                 ; 51:49
+  127  LoadConst r108, "de"                 ; 51:67
+  128  LoadConst r109, type { form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> } ; 51:17
+  129  Call r106, @skate.i18n.bindLocale
+  130  Move r105, r106
+  131  GetField r47, r105, .locale, #2
+  132  LoadGlobal r29, g15 translator       ; 53:20
+  133  LoadConst r30, "en;q=0.1, de;q=0.9"  ; 53:52
+  134  Copy r111, r29                       ; 53:20
+  135  Copy r112, r30                       ; 53:52
+  136  Call r111, @skate.i18n.matchLocale#default.preferred ; 53:20
+  137  Move r31, r111
+  138  Move r113, r29
+  139  Move r114, r30                       ; 53:52
+  140  Move r115, r31                       ; 53:20
+  141  LoadConst r116, type { form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> }
+  142  Call r113, @skate.i18n.bindLocale
+  143  Move r110, r113
+  144  GetField r48, r110, .locale, #2
+  145  LoadInt r117, 1234                   ; 54:43
+  146  MakeRecord r32, { count: integer }, r117 ; 54:34
+  147  GetField r118, r3, .visits, #6       ; 54:19
+  148  GetField r120, r32, .count, #0       ; 54:34
+  149  ToText r119, r120, s64
+  150  TemplateFill r118, "count", r119
+  151  TemplateFinish r49, r118
+  152  LoadConst r121, 2.5d                 ; 55:42
+  153  MakeRecord r33, { amount: decimal }, r121 ; 55:32
+  154  GetField r122, r3, .price, #3        ; 55:18
+  155  GetField r124, r33, .amount, #0      ; 55:32
+  156  ToText r123, r124, decimal
+  157  TemplateFill r122, "amount", r123
+  158  TemplateFinish r50, r122
+  159  LoadConst r125, 1234.50d             ; 56:42
+  160  MakeRecord r34, { amount: decimal }, r125 ; 56:32
+  161  GetField r126, r7, .price, #3        ; 56:18
+  162  GetField r128, r34, .amount, #0      ; 56:32
+  163  ToText r127, r128, decimal
+  164  TemplateFill r126, "amount", r127
+  165  TemplateFinish r51, r126
+  166  LoadConst r129, "Ada"                ; 57:46
+  167  MakeRecord r35, { name: string }, r129 ; 57:38
+  168  GetField r130, r3, .greeting, #1     ; 57:21
+  169  GetField r131, r35, .name, #0        ; 57:38
+  170  TemplateFill r130, "name", r131
+  171  TemplateFinish r52, r130
+  172  LoadGlobal r133, g16 link            ; 58:36
+  173  LoadConst r134, "<Ada>"              ; 58:48
+  174  MakeRecord r36, { link: Html<{ content: Html | { @toString } }>, name: string }, r133 ; 58:34
+  175  GetField r135, r3, .rules, #4        ; 58:20
+  176  GetField r136, r36, .link, #0        ; 58:34
+  177  TemplateFillMarkup r135, "link", r136
+  178  GetField r137, r36, .name, #1
+  179  TemplateFill r135, "name", r137
+  180  TemplateFinish r132, r135
+  181  ToText r53, r132, s64                ; 58:18
+  182  LoadGlobal r139, g16 link            ; 59:74
+  183  LoadConst r140, "<Ada>"              ; 59:86
+  184  MakeRecord r40, { link: Html<{ content: Html | { @toString } }>, name: string }, r139 ; 59:72
+  185  LoadGlobal r37, g15 translator       ; 59:20
+  186  LoadConst r38, "fr"                  ; 59:55
+  187  Copy r143, r37                       ; 59:20
+  188  Call r143, @skate.i18n.matchLocale#default.header
+  189  Move r39, r143
+  190  Move r144, r37
+  191  Move r145, r39
+  192  Move r146, r38                       ; 59:55
+  193  LoadConst r147, type { form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> } ; 59:20
+  194  Call r144, @skate.i18n.bindLocale
+  195  Move r142, r144
+  196  GetField r141, r142, .rules, #4
+  197  GetField r148, r40, .link, #0        ; 59:72
+  198  TemplateFillMarkup r141, "link", r148
+  199  GetField r149, r40, .name, #1
+  200  TemplateFill r141, "name", r149
+  201  TemplateFinish r138, r141
+  202  ToText r54, r138, s64                ; 59:18
+  203  Move r150, r45                       ; 48:18
+  204  Move r151, r48                       ; 53:20
+  205  Move r152, r44                       ; 46:19
+  206  Move r153, r47                       ; 51:17
+  207  Move r154, r51                       ; 56:18
+  208  Move r155, r52                       ; 57:21
+  209  Move r156, r50                       ; 55:18
+  210  Move r157, r53                       ; 58:18
+  211  Move r158, r49                       ; 54:19
+  212  Move r159, r54                       ; 59:18
+  213  Move r160, r43                       ; 45:22
+  214  Move r161, r46                       ; 49:20
+  215  Move r162, r42                       ; 43:15
+  216  Move r163, r41                       ; 42:15
+  217  MakeRecord r55, { belgian: string, byQuality: string, canadian: string, chosen: string, dePrice: string, enGreeting: string, enPrice: string, enRules: string, enVisits: string, frRules: string, swissGerman: string, unmatched: string, zhCn: string, zhTw: string }, r150 ; 39:12
+  218  Return r55
+
+fn index.translator (src/index.sk8) params=0 captures=0 frame=95
+    0  LoadConst r5, "en"                   ; 8:23
+    1  LoadConst r8, "gsw"
+    2  MakeArray r6, r8, 1
+    3  LoadConst r9, "de"
+    4  MakeArray r7, r9, 1
+    5  Call r5, @skate.i18n.make
+    6  Move r1, r5
+    7  LoadConst r10, "de"
+    8  LoadConst r11, "en"
+    9  LoadConst r12, "fr"
+   10  LoadConst r13, "fr-CA"
+   11  LoadConst r14, "zh-Hans"
+   12  LoadConst r15, "zh-Hant"
+   13  MakeArray r2, r10, 6
+   14  LoadConst r22, "title"
+   15  LoadConst r23, "visits"
+   16  LoadConst r24, "price"
+   17  LoadConst r25, "rules"
+   18  LoadConst r26, "greeting"
+   19  LoadConst r27, "form.sign"
+   20  MakeArray r16, r22, 6
+   21  LoadConst r28, "title"
+   22  LoadConst r29, "visits"
+   23  LoadConst r30, "price"
+   24  LoadConst r31, "rules"
+   25  LoadConst r32, "greeting"
+   26  LoadConst r33, "form.sign"
+   27  MakeArray r17, r28, 6
+   28  LoadConst r34, "title"
+   29  LoadConst r35, "visits"
+   30  LoadConst r36, "price"
+   31  LoadConst r37, "rules"
+   32  LoadConst r38, "greeting"
+   33  LoadConst r39, "form.sign"
+   34  MakeArray r18, r34, 6
+   35  LoadConst r40, "title"
+   36  MakeArray r19, r40, 1
+   37  LoadConst r41, "title"
+   38  LoadConst r42, "visits"
+   39  LoadConst r43, "price"
+   40  LoadConst r44, "rules"
+   41  LoadConst r45, "greeting"
+   42  LoadConst r46, "form.sign"
+   43  MakeArray r20, r41, 6
+   44  LoadConst r47, "title"
+   45  LoadConst r48, "visits"
+   46  LoadConst r49, "price"
+   47  LoadConst r50, "rules"
+   48  LoadConst r51, "greeting"
+   49  LoadConst r52, "form.sign"
+   50  MakeArray r21, r47, 6
+   51  MakeArray r3, r16, 6
+   52  LoadConst r59, "Gästebuch"
+   53  TemplateNew r60
+   54  TemplateFormat r60, format $count number de, text
+   55  TemplateText r60, " Besuche"
+   56  TemplateNew r61
+   57  TemplateText r61, "Mitgliedschaft: "
+   58  TemplateFormat r61, format $amount number de, text
+   59  TemplateNew r62
+   60  TemplateText r62, "Bitte lies zuerst "
+   61  TemplateNew r65
+   62  TemplateText r65, "die Regeln für "
+   63  TemplateFormat r65, format $name text de, Text
+   64  TemplateWrap r62, "link", r65
+   65  TemplateText r62, "."
+   66  TemplateNew r63
+   67  TemplateText r63, "Hallo, "
+   68  TemplateFormat r63, format $name text de, text
+   69  TemplateText r63, "!"
+   70  LoadConst r64, "Ins Buch schreiben"
+   71  MakeArray r53, r59, 6
+   72  LoadConst r66, "Guestbook"
+   73  TemplateNew r67
+   74  TemplateFormat r67, format $count number en, text
+   75  TemplateText r67, " visits"
+   76  TemplateNew r68
+   77  TemplateText r68, "Membership: "
+   78  TemplateFormat r68, format $amount number en, text
+   79  TemplateNew r69
+   80  TemplateText r69, "Please read "
+   81  TemplateNew r72
+   82  TemplateText r72, "the rules for "
+   83  TemplateFormat r72, format $name text en, Text
+   84  TemplateWrap r69, "link", r72
+   85  TemplateText r69, " first."
+   86  TemplateNew r70
+   87  TemplateText r70, "Hello, "
+   88  TemplateFormat r70, format $name text en, text
+   89  TemplateText r70, "!"
+   90  LoadConst r71, "Sign the book"
+   91  MakeArray r54, r66, 6
+   92  LoadConst r73, "Livre d’or"
+   93  TemplateNew r74
+   94  TemplateFormat r74, format $count number fr, text
+   95  TemplateText r74, " visites"
+   96  TemplateNew r75
+   97  TemplateText r75, "Adhésion : "
+   98  TemplateFormat r75, format $amount number fr, text
+   99  TemplateNew r76
+  100  TemplateText r76, "Lisez d’abord "
+  101  TemplateNew r79
+  102  TemplateText r79, "les règles pour "
+  103  TemplateFormat r79, format $name text fr, Text
+  104  TemplateWrap r76, "link", r79
+  105  TemplateText r76, "."
+  106  TemplateNew r77
+  107  TemplateText r77, "Bonjour, "
+  108  TemplateFormat r77, format $name text fr, text
+  109  TemplateText r77, " !"
+  110  LoadConst r78, "Signer le livre"
+  111  MakeArray r55, r73, 6
+  112  LoadConst r80, "Livre d’or (Québec)"
+  113  MakeArray r56, r80, 1
+  114  LoadConst r81, "访客留言"
+  115  TemplateNew r82
+  116  TemplateText r82, "访问 "
+  117  TemplateFormat r82, format $count number zh-Hans, text
+  118  TemplateText r82, " 次"
+  119  TemplateNew r83
+  120  TemplateText r83, "会员："
+  121  TemplateFormat r83, format $amount number zh-Hans, text
+  122  TemplateNew r84
+  123  TemplateText r84, "请先阅读"
+  124  TemplateNew r87
+  125  TemplateFormat r87, format $name text zh-Hans, Text
+  126  TemplateText r87, "的规则"
+  127  TemplateWrap r84, "link", r87
+  128  TemplateText r84, "。"
+  129  TemplateNew r85
+  130  TemplateText r85, "你好，"
+  131  TemplateFormat r85, format $name text zh-Hans, text
+  132  TemplateText r85, "！"
+  133  LoadConst r86, "签名"
+  134  MakeArray r57, r81, 6
+  135  LoadConst r88, "訪客留言"
+  136  TemplateNew r89
+  137  TemplateText r89, "訪問 "
+  138  TemplateFormat r89, format $count number zh-Hant, text
+  139  TemplateText r89, " 次"
+  140  TemplateNew r90
+  141  TemplateText r90, "會員："
+  142  TemplateFormat r90, format $amount number zh-Hant, text
+  143  TemplateNew r91
+  144  TemplateText r91, "請先閱讀"
+  145  TemplateNew r94
+  146  TemplateFormat r94, format $name text zh-Hant, Text
+  147  TemplateText r94, "的規則"
+  148  TemplateWrap r91, "link", r94
+  149  TemplateText r91, "。"
+  150  TemplateNew r92
+  151  TemplateText r92, "你好，"
+  152  TemplateFormat r92, format $name text zh-Hant, text
+  153  TemplateText r92, "！"
+  154  LoadConst r93, "簽名"
+  155  MakeArray r58, r88, 6
+  156  MakeArray r4, r53, 6
+  157  Call r1, @skate.i18n.addCatalogs
+  158  Move r0, r1
+  159  Return r0
+
+fn index.link (src/index.sk8) params=0 captures=0 frame=1
+    0  TemplateNew r0                       ; 15:17
+    1  TemplateText r0, "<a href=\"/rules\">"
+    2  TemplateSlot r0, "content", Text
+    3  TemplateText r0, "</a>"
+    4  Return r0

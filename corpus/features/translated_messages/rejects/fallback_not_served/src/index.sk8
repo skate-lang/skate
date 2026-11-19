@@ -1,0 +1,9 @@
+// feature: a `fallback` entry naming a language no catalog is in is refused, listing the served ones
+// describes: "Translated messages"
+// expect: error E0759
+
+import @skate.i18n [Translator];
+
+constant translator = Translator.create('en', ['en'], { gsw: 'de-CH' }).addMessages('i18n/pages');
+
+export constant main = (): string => translator.matchLocale(header = 'gsw').title;

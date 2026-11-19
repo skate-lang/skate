@@ -1,0 +1,119 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a visitor's language is matched from `Accept-Language` by quality and likely script, through `fallback`, a region inheriting its language, and the default; numbers are written as the language writes them, placeholders are isolated, and markup is filled with the code's own tag"
+---
+global g15 translator: Translator<{ form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> }> = index.translator
+global g16 link: Html<{ content: Html | { @toString } }> = index.link
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, UpgradeRequired => @skate.http.UpgradeRequired.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, UpgradeRequired => @skate.http.UpgradeRequired.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, WebSocketClosed => @skate.http.WebSocketClosed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, EventStreamClosed => @skate.http.EventStreamClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, LockBusy => @skate.lock.LockBusy.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r3 Writer.write: Stdout => @skate.io.Stdout.write, Stderr => @skate.io.Stderr.write
+dispatch r4 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r5 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r6 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r7 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r8 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+fn index.main(): { belgian: string, byQuality: string, canadian: string, chosen: string, dePrice: string, enGreeting: string, enPrice: string, enRules: string, enVisits: string, frRules: string, swissGerman: string, unmatched: string, zhCn: string, zhTw: string } {
+    let en%3: { form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> } = {
+        let arg0%0: Translator<{ form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> }> = g15
+        let arg1%1: string | null = coerce("en-US" to string | null)
+        let arg2%2: string | null = call @skate.i18n.matchLocale#default.preferred(arg0%0, arg1%1)
+        call @skate.i18n.bindLocale(arg0%0, arg1%1, arg2%2, type { form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> })
+    }
+    let de%7: { form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> } = {
+        let arg0%4: Translator<{ form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> }> = g15
+        let arg1%5: string | null = coerce("de-DE" to string | null)
+        let arg2%6: string | null = call @skate.i18n.matchLocale#default.preferred(arg0%4, arg1%5)
+        call @skate.i18n.bindLocale(arg0%4, arg1%5, arg2%6, type { form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> })
+    }
+    let canada%11: { form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> } = {
+        let arg0%8: Translator<{ form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> }> = g15
+        let arg1%9: string | null = coerce("fr-CA" to string | null)
+        let arg2%10: string | null = call @skate.i18n.matchLocale#default.preferred(arg0%8, arg1%9)
+        call @skate.i18n.bindLocale(arg0%8, arg1%9, arg2%10, type { form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> })
+    }
+    let swiss%15: { form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> } = {
+        let arg0%12: Translator<{ form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> }> = g15
+        let arg1%13: string | null = coerce("gsw-CH, en;q=0.5" to string | null)
+        let arg2%14: string | null = call @skate.i18n.matchLocale#default.preferred(arg0%12, arg1%13)
+        call @skate.i18n.bindLocale(arg0%12, arg1%13, arg2%14, type { form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> })
+    }
+    return {
+        let written%41: string = {
+            let arg0%16: Translator<{ form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> }> = g15
+            let arg1%17: string | null = coerce("zh-TW" to string | null)
+            let arg2%18: string | null = call @skate.i18n.matchLocale#default.preferred(arg0%16, arg1%17)
+            call @skate.i18n.bindLocale(arg0%16, arg1%17, arg2%18, type { form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> })
+        }.title#5
+        let written%42: string = {
+            let arg0%19: Translator<{ form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> }> = g15
+            let arg1%20: string | null = coerce("zh-CN" to string | null)
+            let arg2%21: string | null = call @skate.i18n.matchLocale#default.preferred(arg0%19, arg1%20)
+            call @skate.i18n.bindLocale(arg0%19, arg1%20, arg2%21, type { form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> })
+        }.title#5
+        let written%43: string = add(add(add(add(swiss%15.locale#2, " "), swiss%15.title#5), " "), swiss%15.form#0.sign#0)
+        let written%44: string = add(add(add(add(canada%11.locale#2, " "), canada%11.title#5), " "), {
+            let values%22: { count: integer } = record { 1234: integer }
+            render(canada%11.visits#6, count: to_text(values%22.count#0))
+        })
+        let written%45: string = {
+            let arg0%23: Translator<{ form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> }> = g15
+            let arg1%24: string | null = coerce("fr-BE" to string | null)
+            let arg2%25: string | null = call @skate.i18n.matchLocale#default.preferred(arg0%23, arg1%24)
+            call @skate.i18n.bindLocale(arg0%23, arg1%24, arg2%25, type { form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> })
+        }.locale#2
+        let written%46: string = {
+            let arg0%26: Translator<{ form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> }> = g15
+            let arg1%27: string | null = coerce("ja, ko;q=0.9" to string | null)
+            let arg2%28: string | null = call @skate.i18n.matchLocale#default.preferred(arg0%26, arg1%27)
+            call @skate.i18n.bindLocale(arg0%26, arg1%27, arg2%28, type { form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> })
+        }.locale#2
+        let written%47: string = call @skate.i18n.bindLocale(g15, coerce("fr" to string | null), coerce("de" to string | null), type { form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> }).locale#2
+        let written%48: string = {
+            let arg0%29: Translator<{ form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> }> = g15
+            let arg1%30: string | null = coerce("en;q=0.1, de;q=0.9" to string | null)
+            let arg2%31: string | null = call @skate.i18n.matchLocale#default.preferred(arg0%29, arg1%30)
+            call @skate.i18n.bindLocale(arg0%29, arg1%30, arg2%31, type { form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> })
+        }.locale#2
+        let written%49: string = {
+            let values%32: { count: integer } = record { 1234: integer }
+            render(en%3.visits#6, count: to_text(values%32.count#0))
+        }
+        let written%50: string = {
+            let values%33: { amount: decimal } = record { 2.5: decimal }
+            render(en%3.price#3, amount: to_text(values%33.amount#0))
+        }
+        let written%51: string = {
+            let values%34: { amount: decimal } = record { 1234.50: decimal }
+            render(de%7.price#3, amount: to_text(values%34.amount#0))
+        }
+        let written%52: string = {
+            let values%35: { name: string } = record { "Ada" }
+            render(en%3.greeting#1, name: values%35.name#0)
+        }
+        let written%53: string = to_text({
+            let values%36: { link: Html<{ content: Html | { @toString } }>, name: string } = record { g16, "<Ada>" }
+            render(en%3.rules#4, link: markup values%36.link#0, name: values%36.name#1)
+        })
+        let written%54: string = to_text({
+            let values%40: { link: Html<{ content: Html | { @toString } }>, name: string } = record { g16, "<Ada>" }
+            render({
+                let arg0%37: Translator<{ form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> }> = g15
+                let arg2%38: string | null = coerce("fr" to string | null)
+                let arg1%39: string | null = call @skate.i18n.matchLocale#default.header(arg0%37)
+                call @skate.i18n.bindLocale(arg0%37, arg1%39, arg2%38, type { form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> })
+            }.rules#4, link: markup values%40.link#0, name: values%40.name#1)
+        })
+        record { written%45, written%48, written%44, written%47, written%51, written%52, written%50, written%53, written%49, written%54, written%43, written%46, written%42, written%41 }
+    }
+}
+
+fn index.translator(): Translator<{ form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> }> {
+    return call @skate.i18n.addCatalogs(call @skate.i18n.make("en", ["gsw"]: string[], ["de"]: string[]), ["de", "en", "fr", "fr-CA", "zh-Hans", "zh-Hant"]: string[], [["title", "visits", "price", "rules", "greeting", "form.sign"]: string[], ["title", "visits", "price", "rules", "greeting", "form.sign"]: string[], ["title", "visits", "price", "rules", "greeting", "form.sign"]: string[], ["title"]: string[], ["title", "visits", "price", "rules", "greeting", "form.sign"]: string[], ["title", "visits", "price", "rules", "greeting", "form.sign"]: string[]]: string[][], [["Gästebuch", template(format $count number de, " Besuche"), template("Mitgliedschaft: ", format $amount number de), template("Bitte lies zuerst ", wrap $link("die Regeln für ", format $name text de @text), "."), template("Hallo, ", format $name text de, "!"), "Ins Buch schreiben"]: string[], ["Guestbook", template(format $count number en, " visits"), template("Membership: ", format $amount number en), template("Please read ", wrap $link("the rules for ", format $name text en @text), " first."), template("Hello, ", format $name text en, "!"), "Sign the book"]: string[], ["Livre d’or", template(format $count number fr, " visites"), template("Adhésion : ", format $amount number fr), template("Lisez d’abord ", wrap $link("les règles pour ", format $name text fr @text), "."), template("Bonjour, ", format $name text fr, " !"), "Signer le livre"]: string[], ["Livre d’or (Québec)"]: string[], ["访客留言", template("访问 ", format $count number zh-Hans, " 次"), template("会员：", format $amount number zh-Hans), template("请先阅读", wrap $link(format $name text zh-Hans @text, "的规则"), "。"), template("你好，", format $name text zh-Hans, "！"), "签名"]: string[], ["訪客留言", template("訪問 ", format $count number zh-Hant, " 次"), template("會員：", format $amount number zh-Hant), template("請先閱讀", wrap $link(format $name text zh-Hant @text, "的規則"), "。"), template("你好，", format $name text zh-Hant, "！"), "簽名"]: string[]]: string[][])
+}
+
+fn index.link(): Html<{ content: Html | { @toString } }> {
+    return template("<a href=\"/rules\">", $content @text, "</a>")
+}

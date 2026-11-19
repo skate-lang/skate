@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `fallback` entry naming a language no catalog is in is refused, listing the served ones"
+---
+error[E0759]: `fallback` sends `gsw` to `de-CH`, which isn't served
+  ╭▸ src/index.sk8:7:55
+  │
+7 │ constant translator = Translator.create('en', ['en'], { gsw: 'de-CH' }).addMessages('i18n/pages');
+  │                                                       ━━━━━━━━━━━━━━━━ no catalog is in `de-CH`
+  │
+  ├ note: A fallback entry names a language whose catalogs fill in for another, so it has to be one this translator serves.
+  ╰ help: name one of the served languages: `de`, `en`

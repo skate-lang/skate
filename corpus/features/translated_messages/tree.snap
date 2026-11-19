@@ -1,0 +1,997 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a visitor's language is matched from `Accept-Language` by quality and likely script, through `fallback`, a region inheriting its language, and the default; numbers are written as the language writes them, placeholders are isolated, and markup is filled with the code's own tag"
+---
+SOURCE_FILE
+  COMMENT "// feature: a visitor's language is matched from `Accept-Language` by quality and likely script, through `fallback`, a region inheriting its language, and the default; numbers are written as the language writes them, placeholders are isolated, and markup is filled with the code's own tag"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Translated messages\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { belgian: 'fr', byQuality: 'de', canadian: 'fr-CA Livre d’or (Québec) 1\\u{202f}234 visites', chosen: 'de', dePrice: 'Mitgliedschaft: 1.234,50', enGreeting: 'Hello, \\u{2068}Ada\\u{2069}!', enPrice: 'Membership: 2.5', enRules: 'Please read <a href=\"/rules\">the rules for \\u{2068}&lt;Ada&gt;\\u{2069}</a> first.', enVisits: '1,234 visits', frRules: 'Lisez d’abord <a href=\"/rules\">les règles pour \\u{2068}&lt;Ada&gt;\\u{2069}</a>.', swissGerman: 'de Gästebuch Ins Buch schreiben', unmatched: 'en', zhCn: '访客留言', zhTw: '訪客留言' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "html"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "html"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "i18n"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Translator"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "translator"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "Translator"
+            DOT "."
+            NAME_REF
+              IDENT "create"
+          ARG_LIST
+            L_PAREN "("
+            WHITESPACE "\n    "
+            LITERAL
+              STRING "'en'"
+            COMMA ","
+            WHITESPACE "\n    "
+            ARRAY_EXPR
+              L_BRACK "["
+              LITERAL
+                STRING "'en'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'fr'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'de'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'zh-Hans'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'zh-Hant'"
+              R_BRACK "]"
+            COMMA ","
+            WHITESPACE "\n    "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE " "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "gsw"
+                COLON ":"
+                WHITESPACE " "
+                LITERAL
+                  STRING "'de'"
+              WHITESPACE " "
+              R_CURLY "}"
+            COMMA ","
+            WHITESPACE "\n"
+            R_PAREN ")"
+        DOT "."
+        NAME_REF
+          IDENT "addMessages"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'i18n/site'"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// The tag around a message's linked words."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "link"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    TEMPLATE_LITERAL
+      NAME_REF
+        IDENT "html"
+      TEMPLATE_START "`"
+      TEMPLATE_FRAGMENT
+        TEMPLATE_TEXT "<a href=\"/rules\">"
+      TEMPLATE_PLACEHOLDER
+        PLACEHOLDER "{$content}"
+      TEMPLATE_FRAGMENT
+        TEMPLATE_TEXT "</a>"
+      TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "belgian"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "byQuality"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "canadian"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "chosen"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "dePrice"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "enGreeting"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "enPrice"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "enRules"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "enVisits"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "frRules"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "swissGerman"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "unmatched"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "zhCn"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "zhTw"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "en"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "translator"
+              DOT "."
+              NAME_REF
+                IDENT "matchLocale"
+            ARG_LIST
+              L_PAREN "("
+              NAMED_ARG
+                NAME_REF
+                  IDENT "header"
+                WHITESPACE " "
+                EQ "="
+                WHITESPACE " "
+                LITERAL
+                  STRING "'en-US'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "de"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "translator"
+              DOT "."
+              NAME_REF
+                IDENT "matchLocale"
+            ARG_LIST
+              L_PAREN "("
+              NAMED_ARG
+                NAME_REF
+                  IDENT "header"
+                WHITESPACE " "
+                EQ "="
+                WHITESPACE " "
+                LITERAL
+                  STRING "'de-DE'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// `fr-CA` has a title of its own and takes the rest from `fr`."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "canada"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "translator"
+              DOT "."
+              NAME_REF
+                IDENT "matchLocale"
+            ARG_LIST
+              L_PAREN "("
+              NAMED_ARG
+                NAME_REF
+                  IDENT "header"
+                WHITESPACE " "
+                EQ "="
+                WHITESPACE " "
+                LITERAL
+                  STRING "'fr-CA'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// Swiss German isn't served: `fallback` sends it to German."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "swiss"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "translator"
+              DOT "."
+              NAME_REF
+                IDENT "matchLocale"
+            ARG_LIST
+              L_PAREN "("
+              NAMED_ARG
+                NAME_REF
+                  IDENT "header"
+                WHITESPACE " "
+                EQ "="
+                WHITESPACE " "
+                LITERAL
+                  STRING "'gsw-CH, en;q=0.5'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// Taiwan writes Traditional Chinese, and mainland China"
+                WHITESPACE "\n        "
+                COMMENT "// Simplified: the script decides, never the bare `zh`."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "zhTw"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "translator"
+                      DOT "."
+                      NAME_REF
+                        IDENT "matchLocale"
+                    ARG_LIST
+                      L_PAREN "("
+                      NAMED_ARG
+                        NAME_REF
+                          IDENT "header"
+                        WHITESPACE " "
+                        EQ "="
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'zh-TW'"
+                      R_PAREN ")"
+                  DOT "."
+                  NAME_REF
+                    IDENT "title"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "zhCn"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "translator"
+                      DOT "."
+                      NAME_REF
+                        IDENT "matchLocale"
+                    ARG_LIST
+                      L_PAREN "("
+                      NAMED_ARG
+                        NAME_REF
+                          IDENT "header"
+                        WHITESPACE " "
+                        EQ "="
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'zh-CN'"
+                      R_PAREN ")"
+                  DOT "."
+                  NAME_REF
+                    IDENT "title"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// A section's messages are a record of their own: `form.sign`."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "swissGerman"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "swiss"
+                      DOT "."
+                      NAME_REF
+                        IDENT "locale"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "swiss"
+                      DOT "."
+                      NAME_REF
+                        IDENT "title"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "swiss"
+                        DOT "."
+                        NAME_REF
+                          IDENT "form"
+                      DOT "."
+                      NAME_REF
+                        IDENT "sign"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "canadian"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "canada"
+                      DOT "."
+                      NAME_REF
+                        IDENT "locale"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "canada"
+                      DOT "."
+                      NAME_REF
+                        IDENT "title"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      FIELD_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "canada"
+                          DOT "."
+                          NAME_REF
+                            IDENT "visits"
+                        DOT "."
+                        NAME_REF
+                          IDENT "fill"
+                      ARG_LIST
+                        L_PAREN "("
+                        OBJECT_EXPR
+                          L_CURLY "{"
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "count"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              INT_NUMBER "1234"
+                          WHITESPACE " "
+                          R_CURLY "}"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// A region without a catalog of its own gets its language's."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "belgian"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "translator"
+                      DOT "."
+                      NAME_REF
+                        IDENT "matchLocale"
+                    ARG_LIST
+                      L_PAREN "("
+                      NAMED_ARG
+                        NAME_REF
+                          IDENT "header"
+                        WHITESPACE " "
+                        EQ "="
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'fr-BE'"
+                      R_PAREN ")"
+                  DOT "."
+                  NAME_REF
+                    IDENT "locale"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "unmatched"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "translator"
+                      DOT "."
+                      NAME_REF
+                        IDENT "matchLocale"
+                    ARG_LIST
+                      L_PAREN "("
+                      NAMED_ARG
+                        NAME_REF
+                          IDENT "header"
+                        WHITESPACE " "
+                        EQ "="
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'ja, ko;q=0.9'"
+                      R_PAREN ")"
+                  DOT "."
+                  NAME_REF
+                    IDENT "locale"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// A choice the visitor made beats what the browser asks for."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "chosen"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "translator"
+                      DOT "."
+                      NAME_REF
+                        IDENT "matchLocale"
+                    ARG_LIST
+                      L_PAREN "("
+                      NAMED_ARG
+                        NAME_REF
+                          IDENT "header"
+                        WHITESPACE " "
+                        EQ "="
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'fr'"
+                      COMMA ","
+                      WHITESPACE " "
+                      NAMED_ARG
+                        NAME_REF
+                          IDENT "preferred"
+                        WHITESPACE " "
+                        EQ "="
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'de'"
+                      R_PAREN ")"
+                  DOT "."
+                  NAME_REF
+                    IDENT "locale"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// The header's quality, not its order."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "byQuality"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "translator"
+                      DOT "."
+                      NAME_REF
+                        IDENT "matchLocale"
+                    ARG_LIST
+                      L_PAREN "("
+                      NAMED_ARG
+                        NAME_REF
+                          IDENT "header"
+                        WHITESPACE " "
+                        EQ "="
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'en;q=0.1, de;q=0.9'"
+                      R_PAREN ")"
+                  DOT "."
+                  NAME_REF
+                    IDENT "locale"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "enVisits"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "en"
+                      DOT "."
+                      NAME_REF
+                        IDENT "visits"
+                    DOT "."
+                    NAME_REF
+                      IDENT "fill"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "count"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "1234"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "enPrice"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "en"
+                      DOT "."
+                      NAME_REF
+                        IDENT "price"
+                    DOT "."
+                    NAME_REF
+                      IDENT "fill"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "amount"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          FRACTION_NUMBER "2.5"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "dePrice"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "de"
+                      DOT "."
+                      NAME_REF
+                        IDENT "price"
+                    DOT "."
+                    NAME_REF
+                      IDENT "fill"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "amount"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          FRACTION_NUMBER "1234.50"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "enGreeting"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "en"
+                      DOT "."
+                      NAME_REF
+                        IDENT "greeting"
+                    DOT "."
+                    NAME_REF
+                      IDENT "fill"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "name"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'Ada'"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "enRules"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      FIELD_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "en"
+                          DOT "."
+                          NAME_REF
+                            IDENT "rules"
+                        DOT "."
+                        NAME_REF
+                          IDENT "fill"
+                      ARG_LIST
+                        L_PAREN "("
+                        OBJECT_EXPR
+                          L_CURLY "{"
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "link"
+                          COMMA ","
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "name"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'<Ada>'"
+                          WHITESPACE " "
+                          R_CURLY "}"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "frRules"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      FIELD_EXPR
+                        FIELD_EXPR
+                          CALL_EXPR
+                            FIELD_EXPR
+                              NAME_REF
+                                IDENT "translator"
+                              DOT "."
+                              NAME_REF
+                                IDENT "matchLocale"
+                            ARG_LIST
+                              L_PAREN "("
+                              NAMED_ARG
+                                NAME_REF
+                                  IDENT "preferred"
+                                WHITESPACE " "
+                                EQ "="
+                                WHITESPACE " "
+                                LITERAL
+                                  STRING "'fr'"
+                              R_PAREN ")"
+                          DOT "."
+                          NAME_REF
+                            IDENT "rules"
+                        DOT "."
+                        NAME_REF
+                          IDENT "fill"
+                      ARG_LIST
+                        L_PAREN "("
+                        OBJECT_EXPR
+                          L_CURLY "{"
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "link"
+                          COMMA ","
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "name"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'<Ada>'"
+                          WHITESPACE " "
+                          R_CURLY "}"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

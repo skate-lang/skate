@@ -1,0 +1,21 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a message's markup given a template without `{$content}` in element text is refused with the tag to write"
+---
+error[E0760]: `link` is markup in the message, so it takes a page template with `{$content}` in it
+   ╭▸ src/index.sk8:14:15
+   │
+14 │         link: html`<a title="{$content}" href="/rules">rules</a>`,
+   │               ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ this is `Html<{ content: { @toString } }>`
+   │
+   ├ note: `{#link}…{/link}` marks words of the message; the code writes the tag around them, as an `html` template whose `{$content}` the message fills with those words. So `{$content}` is its only placeholder, and in element text, where words go.
+   ╰ help: give it the tag, with `{$content}` where the words go: `link: html`<a href="/rules">{$content}</a>``
+
+error[E0760]: `link` is markup in the message, so it takes a page template with `{$content}` in it
+   ╭▸ src/index.sk8:16:47
+   │
+16 │     constant noContent = t.rules.fill({ link: html`<a href="/rules">rules</a>` });
+   │                                               ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ this is `Html`
+   │
+   ├ note: `{#link}…{/link}` marks words of the message; the code writes the tag around them, as an `html` template whose `{$content}` the message fills with those words. So `{$content}` is its only placeholder, and in element text, where words go.
+   ╰ help: give it the tag, with `{$content}` where the words go: `link: html`<a href="/rules">{$content}</a>``

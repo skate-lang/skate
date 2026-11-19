@@ -1,0 +1,48 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "markup that wraps nothing, is never closed, closes what it never opened, crosses another or has options is refused where it is written"
+---
+error[E0745]: in `break`, Skate can't format markup that wraps nothing, `{#br/}`
+  ╭▸ i18n/pages.en.mf2:4:17
+  │
+4 │ break = One line{#br/}and the next.
+  │                 ━━━━━━ not supported
+  │
+  ├ note: A message may use text, placeholders (`{$name}`, `{$count :integer}`, `{$price :number}`) and `.match`.
+  ╰ help: Wrap the words it marks, `{#link}the rules{/link}`, or leave it to the code around the message.
+
+error[E0745]: in `open`, Skate can't format `{#link}` that isn't closed
+  ╭▸ i18n/pages.en.mf2:5:13
+  │
+5 │ open = Read {#link}the rules first.
+  │             ━━━━━━━ not supported
+  │
+  ├ note: A message may use text, placeholders (`{$name}`, `{$count :integer}`, `{$price :number}`) and `.match`.
+  ╰ help: Close it where the words it wraps end: `{/link}`.
+
+error[E0745]: in `stray`, Skate can't format `{/link}` with no `{#link}` before it
+  ╭▸ i18n/pages.en.mf2:6:23
+  │
+6 │ stray = Read the rules{/link} first.
+  │                       ━━━━━━━ not supported
+  │
+  ├ note: A message may use text, placeholders (`{$name}`, `{$count :integer}`, `{$price :number}`) and `.match`.
+  ╰ help: Open it where the words it wraps start: `{#link}`.
+
+error[E0745]: in `crossed`, Skate can't format `{/b}` while `{#i}` is open
+  ╭▸ i18n/pages.en.mf2:7:27
+  │
+7 │ crossed = {#b}Bold {#i}and{/b} italic{/i}
+  │                           ━━━━ not supported
+  │
+  ├ note: A message may use text, placeholders (`{$name}`, `{$count :integer}`, `{$price :number}`) and `.match`.
+  ╰ help: Close `{#i}` with `{/i}` first: markup nests.
+
+error[E0745]: in `optioned`, Skate can't format an option on markup, `href`
+  ╭▸ i18n/pages.en.mf2:8:24
+  │
+8 │ optioned = Read {#link href=rules}the rules{/link}.
+  │                        ━━━━━━━━━━ not supported
+  │
+  ├ note: A message may use text, placeholders (`{$name}`, `{$count :integer}`, `{$price :number}`) and `.match`.
+  ╰ help: Write the markup without options: the code that fills it writes the tag.

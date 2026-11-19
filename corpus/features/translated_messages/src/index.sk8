@@ -1,0 +1,61 @@
+// feature: a visitor's language is matched from `Accept-Language` by quality and likely script, through `fallback`, a region inheriting its language, and the default; numbers are written as the language writes them, placeholders are isolated, and markup is filled with the code's own tag
+// describes: "Translated messages"
+// expect: { belgian: 'fr', byQuality: 'de', canadian: 'fr-CA Livre d’or (Québec) 1\u{202f}234 visites', chosen: 'de', dePrice: 'Mitgliedschaft: 1.234,50', enGreeting: 'Hello, \u{2068}Ada\u{2069}!', enPrice: 'Membership: 2.5', enRules: 'Please read <a href="/rules">the rules for \u{2068}&lt;Ada&gt;\u{2069}</a> first.', enVisits: '1,234 visits', frRules: 'Lisez d’abord <a href="/rules">les règles pour \u{2068}&lt;Ada&gt;\u{2069}</a>.', swissGerman: 'de Gästebuch Ins Buch schreiben', unmatched: 'en', zhCn: '访客留言', zhTw: '訪客留言' }
+
+import @skate.html [html];
+import @skate.i18n [Translator];
+
+constant translator = Translator.create(
+    'en',
+    ['en', 'fr', 'de', 'zh-Hans', 'zh-Hant'],
+    { gsw: 'de' },
+).addMessages('i18n/site');
+
+// The tag around a message's linked words.
+constant link = html`<a href="/rules">{$content}</a>`;
+
+export constant main = (): {
+    belgian: string,
+    byQuality: string,
+    canadian: string,
+    chosen: string,
+    dePrice: string,
+    enGreeting: string,
+    enPrice: string,
+    enRules: string,
+    enVisits: string,
+    frRules: string,
+    swissGerman: string,
+    unmatched: string,
+    zhCn: string,
+    zhTw: string,
+} => {
+    constant en = translator.matchLocale(header = 'en-US');
+    constant de = translator.matchLocale(header = 'de-DE');
+    // `fr-CA` has a title of its own and takes the rest from `fr`.
+    constant canada = translator.matchLocale(header = 'fr-CA');
+    // Swiss German isn't served: `fallback` sends it to German.
+    constant swiss = translator.matchLocale(header = 'gsw-CH, en;q=0.5');
+    return {
+        // Taiwan writes Traditional Chinese, and mainland China
+        // Simplified: the script decides, never the bare `zh`.
+        zhTw: translator.matchLocale(header = 'zh-TW').title,
+        zhCn: translator.matchLocale(header = 'zh-CN').title,
+        // A section's messages are a record of their own: `form.sign`.
+        swissGerman: `{swiss.locale} {swiss.title} {swiss.form.sign}`,
+        canadian: `{canada.locale} {canada.title} {canada.visits.fill({ count: 1234 })}`,
+        // A region without a catalog of its own gets its language's.
+        belgian: translator.matchLocale(header = 'fr-BE').locale,
+        unmatched: translator.matchLocale(header = 'ja, ko;q=0.9').locale,
+        // A choice the visitor made beats what the browser asks for.
+        chosen: translator.matchLocale(header = 'fr', preferred = 'de').locale,
+        // The header's quality, not its order.
+        byQuality: translator.matchLocale(header = 'en;q=0.1, de;q=0.9').locale,
+        enVisits: en.visits.fill({ count: 1234 }),
+        enPrice: en.price.fill({ amount: 2.5 }),
+        dePrice: de.price.fill({ amount: 1234.50 }),
+        enGreeting: en.greeting.fill({ name: 'Ada' }),
+        enRules: `{en.rules.fill({ link, name: '<Ada>' })}`,
+        frRules: `{translator.matchLocale(preferred = 'fr').rules.fill({ link, name: '<Ada>' })}`,
+    };
+};

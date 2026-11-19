@@ -160,3 +160,41 @@ fn no_lint_leaves_the_lints_out() {
     let (report, _) = run(&project, &["--no-lint"]);
     assert!(!report.contains("[L0"), "{report}");
 }
+
+/// A translator's warnings, each where it's earned and silenced where a
+/// reasoned `allow` says so: `welcome`'s `$name` missing from French
+/// (L0015; `signed-in`'s `$gender` is acknowledged), Polish lacking
+/// `welcome` (L0016; `signed-in` is acknowledged), Polish lacking `few`
+/// (L0017; French `many`, first at a million, isn't needed), and a
+/// `fallback` entry for a complete language (L0018). The nearest wrong
+/// answers: an `allow` ignored, French `many` required, or the
+/// acknowledged gaps reported.
+#[test]
+fn translations_warn_where_a_visitor_would_see_the_gap() {
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/lint/translations");
+    let (report, code) = run(&project, &["--format=json", "--quiet"]);
+    assert_eq!(code, 1);
+    let report: serde_json::Value = serde_json::from_str(&report).expect("JSON");
+    let mut found: Vec<String> = report["diagnostics"]
+        .as_array()
+        .expect("diagnostics")
+        .iter()
+        .map(|d| {
+            format!(
+                "{} {}",
+                d["code"].as_str().unwrap_or(""),
+                d["message"].as_str().unwrap_or("")
+            )
+        })
+        .collect();
+    found.sort();
+    assert_eq!(
+        found,
+        [
+            "L0015 `welcome` takes `$name` in `en` but not in `fr`",
+            "L0016 `i18n/pages.pl.mf2` has no `welcome`",
+            "L0017 `entry-count` in `pl` has no variant for `few` (2, …)",
+            "L0018 the fallback entry `fr: 'en'` changes nothing",
+        ]
+    );
+}

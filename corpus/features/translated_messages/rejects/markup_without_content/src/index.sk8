@@ -1,0 +1,18 @@
+// feature: a message's markup given a template without `{$content}` in element text is refused with the tag to write
+// describes: "Translated messages"
+// expect: error E0760
+
+import @skate.html [html];
+import @skate.i18n [Translator];
+
+constant translator = Translator.create('en', ['en']).addMessages('i18n/pages');
+
+// `{$content}` in an attribute would put the message's words in it.
+export constant main = (): string => {
+    constant t = translator.matchLocale();
+    constant inAttribute = t.rules.fill({
+        link: html`<a title="{$content}" href="/rules">rules</a>`,
+    });
+    constant noContent = t.rules.fill({ link: html`<a href="/rules">rules</a>` });
+    return `{inAttribute}{noContent}`;
+};

@@ -1,0 +1,13 @@
+// feature: a `fallback` map whose entries lead back to where they started is refused, naming the circle
+// describes: "Translated messages"
+// expect: error E0758
+
+import @skate.i18n [Translator];
+
+constant translator = Translator.create(
+    'en',
+    ['en'],
+    { de: 'fr', fr: 'de' },
+).addMessages('i18n/pages');
+
+export constant main = (): string => translator.matchLocale(header = 'de').title;
