@@ -119,6 +119,9 @@ do for you.
     `equalInConstantTime` is `isEqualInConstantTime` (which `==` on a
     `Secret` now suggests), and a `Totp`'s `code` and `setupLink` are
     `generateCode` and `createSetupLink`.
+  - `@skate.process`: `Environment.all()` is `Environment.read()`,
+    `ProfileParameters.all()` is `ProfileParameters.read()`, and
+    `profileName()` is `readProfileName()`.
 
 ### Other changes
 

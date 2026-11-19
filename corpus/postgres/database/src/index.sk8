@@ -9,6 +9,6 @@ import @skate.sql [Database];
 type Settings = { DATABASE_URL: string };
 
 export constant openDatabase = (): Database => {
-    constant settings = Environment.decode(Settings, Environment.all()) ?? panic('DATABASE_URL');
+    constant settings = Environment.decode(Settings, Environment.read()) ?? panic('DATABASE_URL');
     return Database.configure(settings.DATABASE_URL) ?? panic('url');
 };

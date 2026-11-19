@@ -154,7 +154,7 @@ const MAKES_CLIENT: &str = "import @skate.http [HttpClient];\nexport constant ma
 /// Uses a client it's given: nothing.
 const USES_CLIENT: &str = "import @skate.http [HttpClient, Request];\nexport constant ping = (client: HttpClient): boolean => {\n    client.send(Request.create('GET', '/status')) ?? return false;\n    return true;\n};\n";
 /// Reads the profile's name: `environment`.
-const READS_PROFILE: &str = "import @skate.process [profileName];\nexport constant live = (): boolean => profileName() == 'production';\n";
+const READS_PROFILE: &str = "import @skate.process [readProfileName];\nexport constant live = (): boolean => readProfileName() == 'production';\n";
 /// Makes a session store: `environment`, `network` and `files`.
 const MAKES_SESSIONS: &str = "import @skate.session [SessionStore];\ntype Visitor = { name: string };\nexport constant make = (): boolean => {\n    SessionStore.create(Visitor) ?? return false;\n    return true;\n};\n";
 /// Uses a database it's given: nothing.

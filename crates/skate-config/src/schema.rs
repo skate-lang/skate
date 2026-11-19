@@ -529,7 +529,7 @@ pub(crate) fn example() -> String {
     out.push('\n');
     comment(
         &mut out,
-        "The app's own values for this profile, which it reads with\n`ProfileParameters.decode(Parameters, ProfileParameters.all())` from\n`@skate.process`. Each profile lists its own, and `skate check` reads\nevery profile's against the type. This file is committed, so a\nsecret goes in an environment variable instead.",
+        "The app's own values for this profile, which it reads with\n`ProfileParameters.decode(Parameters, ProfileParameters.read())` from\n`@skate.process`. Each profile lists its own, and `skate check` reads\nevery profile's against the type. This file is committed, so a\nsecret goes in an environment variable instead.",
     );
     out.push_str(&format!(
         "[profiles.{PRODUCTION}.parameters]\n# payments = 'live'\n"

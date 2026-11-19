@@ -127,7 +127,7 @@ pub struct Profile {
     pub timers: TimerSettings,
     pub subscriptions: SubscriptionSettings,
     /// `[profiles.<name>.parameters]`: the app's own values for this
-    /// profile, read with `ProfileParameters.all()`.
+    /// profile, read with `ProfileParameters.read()`.
     pub parameters: Parameters,
     /// Where the program may connect: `[network] destinations`, then this
     /// profile's own. Empty means no outbound connections at all.

@@ -38,7 +38,7 @@ export constant main = (): {
     // One microsecond later: the smallest step there is.
     constant later = Timestamp.fromMicroseconds(start.toMicroseconds() + 1);
     constant microsecond = Duration.parse('PT0.000001S') ?? panic('a microsecond');
-    constant settings = ProfileParameters.decode(Settings, ProfileParameters.all()) ??
+    constant settings = ProfileParameters.decode(Settings, ProfileParameters.read()) ??
         panic('the parameters fit');
     constant wait = Json.decode(Wait, '{"wait": "PT0.25S"}') ?? panic('valid JSON');
     return {

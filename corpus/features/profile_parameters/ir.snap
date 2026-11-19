@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`ProfileParameters.decode(Type, ProfileParameters.all())`, a profile's parameters read into a record type"
+description: "`ProfileParameters.decode(Type, ProfileParameters.read())`, a profile's parameters read into a record type, and `readProfileName()`, the name of the profile they came from"
 ---
 global g15 parameters: Parameters = index.parameters
 global g16 productionLike: Json = index.productionLike
@@ -37,14 +37,15 @@ fn index.described(source%0: Json): string {
     }
 }
 
-fn index.main(): { handWritten: string, keys: string, missing: string, read: string, wrongValue: string } {
+fn index.main(): { handWritten: string, keys: string, missing: string, profile: string, read: string, wrongValue: string } {
     return {
         let written%0: string = add(add(add(add(add(add(add(add(add(add(add(add(to_text(g15.payments#0), "|"), to_text(g15.page_size#1)), "|"), to_text(g15.ratio#2)), "|"), to_text(call @skate.array.$Item[].length(g15.admins#3))), "|"), or_else(g15.banner#4, "none")), "|"), g15.mail#5.from#0), "|"), if(equal(g15.mail#5.retries#1, null), "none", to_text(g15.mail#5.retries#1)))
-        let written%1: string = call @skate.array.string[].join(or_else(call @skate.json.Json.keys(call @skate.process.ProfileParameters.all()), []: string[]), ",")
+        let written%1: string = call @skate.array.string[].join(or_else(call @skate.json.Json.keys(call @skate.process.ProfileParameters.read()), []: string[]), ",")
         let written%2: string = call index.described(g16)
         let written%3: string = call index.described(g17)
         let written%4: string = call index.described(g18)
-        record { written%2, written%1, written%4, written%0, written%3 }
+        let written%5: string = call @skate.process.readProfileName()
+        record { written%2, written%1, written%4, written%5, written%0, written%3 }
     }
 }
 
@@ -52,13 +53,13 @@ fn index.parameters(): Parameters {
     return {
         let result%4: Result<Parameters, DecodeError> = {
             let arg0%0: Parameters = type Parameters
-            let arg1%1: Json = call @skate.process.ProfileParameters.all()
+            let arg1%1: Json = call @skate.process.ProfileParameters.read()
             let arg2%2: integer | null = call @skate.process.ProfileParameters.decode#default.maxIssues(arg0%0, arg1%1)
             let arg3%3: Validator<Parameters> | null = call @skate.process.ProfileParameters.decode#default.rules(arg0%0, arg1%1, arg2%2)
             call @skate.process.ProfileParameters.decode(arg0%0, arg1%1, arg2%2, arg3%3)
         }
         if is_failure(result%4) {
-            return propagate(result%4) @956
+            return propagate(result%4) @1063
         }
         unwrap_ok(result%4)
     }
@@ -74,7 +75,7 @@ fn index.productionLike(): Json {
             call @skate.json.Json.decode(arg0%0, arg1%1, arg2%2, arg3%3)
         }
         if is_failure(result%4) {
-            return propagate(result%4) @1610
+            return propagate(result%4) @1718
         }
         unwrap_ok(result%4)
     }
@@ -90,7 +91,7 @@ fn index.notAPayment(): Json {
             call @skate.json.Json.decode(arg0%0, arg1%1, arg2%2, arg3%3)
         }
         if is_failure(result%4) {
-            return propagate(result%4) @1795
+            return propagate(result%4) @1903
         }
         unwrap_ok(result%4)
     }
@@ -106,7 +107,7 @@ fn index.noPageSize(): Json {
             call @skate.json.Json.decode(arg0%0, arg1%1, arg2%2, arg3%3)
         }
         if is_failure(result%4) {
-            return propagate(result%4) @1944
+            return propagate(result%4) @2052
         }
         unwrap_ok(result%4)
     }

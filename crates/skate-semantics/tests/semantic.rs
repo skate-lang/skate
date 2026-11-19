@@ -824,7 +824,14 @@ fn an_old_standard_library_name_is_fixed_to_its_new_one() {
             .find(|d| {
                 let at = d.primary_span().unwrap();
                 let source = program.files.get(at.file);
-                source.name.ends_with(file) && &source.text[at.start..at.end] == old
+                // `Environment.all`: the name, and what's written before it.
+                let (before, name) = match old.rsplit_once('.') {
+                    Some((before, name)) => (format!("{before}."), name),
+                    None => (String::new(), old),
+                };
+                source.name.ends_with(file)
+                    && &source.text[at.start..at.end] == name
+                    && source.text[..at.start].ends_with(&before)
             })
             .unwrap_or_else(|| panic!("a diagnostic on `{old}` in `{file}`"));
         let text = &program
@@ -875,21 +882,21 @@ fn an_old_standard_library_name_is_fixed_to_its_new_one() {
         ),
         (
             "members.sk8",
-            "all",
+            "db.all",
             &[
                 "constant everyone = (db: Database): string[] => db.fetchAll(string, sql`SELECT name FROM users`) ?? [];",
             ],
         ),
         (
             "members.sk8",
-            "one",
+            "db.one",
             &[
                 "constant first = (db: Database): string => db.fetchOne(string, sql`SELECT name FROM users`) ?? '';",
             ],
         ),
         (
             "members.sk8",
-            "oneOrNull",
+            "db.oneOrNull",
             &[
                 "constant maybe = (db: Database): string | null => db.fetchOneOrNull(string, sql`SELECT name`) ?? null;",
             ],
@@ -901,27 +908,27 @@ fn an_old_standard_library_name_is_fixed_to_its_new_one() {
         ),
         (
             "members.sk8",
-            "from",
+            "Json.from",
             &["constant wrapped = (count: integer): Json => Json.fromData(count);"],
         ),
         (
             "members.sk8",
-            "of",
+            "Secret.of",
             &["constant hidden = (password: string): Secret<string> => Secret.create(password);"],
         ),
         (
             "members.sk8",
-            "random",
+            "bytes.random",
             &["constant salt = (): bytes => bytes.generateRandom(16);"],
         ),
         (
             "members.sk8",
-            "code",
+            "totp.code",
             &["constant code = (totp: Totp): string => totp.generateCode();"],
         ),
         (
             "members.sk8",
-            "setupLink",
+            "totp.setupLink",
             &["constant link = (totp: Totp): string => totp.createSetupLink('Shop', 'ann');"],
         ),
         (
@@ -933,6 +940,24 @@ fn an_old_standard_library_name_is_fixed_to_its_new_one() {
             "crypto.sk8",
             "equalInConstantTime",
             &["import @skate.crypto [hmac, isEqualInConstantTime];"],
+        ),
+        (
+            "members.sk8",
+            "profileName",
+            &[
+                "import @skate.process [readProfileName];",
+                "constant profile = (): string => readProfileName();",
+            ],
+        ),
+        (
+            "members.sk8",
+            "Environment.all",
+            &["constant variables = (): Environment => Environment.read();"],
+        ),
+        (
+            "members.sk8",
+            "ProfileParameters.all",
+            &["constant parameters = (): ProfileParameters => ProfileParameters.read();"],
         ),
     ] {
         assert_eq!(

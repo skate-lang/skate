@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`ProfileParameters.decode(Type, ProfileParameters.all())`, a profile's parameters read into a record type"
+description: "`ProfileParameters.decode(Type, ProfileParameters.read())`, a profile's parameters read into a record type, and `readProfileName()`, the name of the profile they came from"
 ---
 SOURCE_FILE
-  COMMENT "// feature: `ProfileParameters.decode(Type, ProfileParameters.all())`, a profile's parameters read into a record type"
+  COMMENT "// feature: `ProfileParameters.decode(Type, ProfileParameters.read())`, a profile's parameters read into a record type, and `readProfileName()`, the name of the profile they came from"
   WHITESPACE "\n"
   COMMENT "// describes: \"The environment\""
   WHITESPACE "\n"
-  COMMENT "// expect: { handWritten: 'live|50|0|Live|3', keys: 'payments,page_size,ratio,admins,mail', missing: '`page_size` should be `integer`, but it\\'s missing', read: 'sandbox|20|0.25|2|none|dev@example.com|none', wrongValue: '`payments` should be `\\'sandbox\\' | \\'live\\'`, but it\\'s the string \"test\"' }"
+  COMMENT "// expect: { handWritten: 'live|50|0|Live|3', keys: 'payments,page_size,ratio,admins,mail', missing: '`page_size` should be `integer`, but it\\'s missing', profile: 'development', read: 'sandbox|20|0.25|2|none|dev@example.com|none', wrongValue: '`payments` should be `\\'sandbox\\' | \\'live\\'`, but it\\'s the string \"test\"' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -24,6 +24,11 @@ SOURCE_FILE
       IMPORT_ITEM
         NAME_REF
           IDENT "ProfileParameters"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "readProfileName"
       R_BRACK "]"
     SEMICOLON ";"
   WHITESPACE "\n"
@@ -226,7 +231,7 @@ SOURCE_FILE
                 IDENT "ProfileParameters"
               DOT "."
               NAME_REF
-                IDENT "all"
+                IDENT "read"
             ARG_LIST
               L_PAREN "("
               R_PAREN ")"
@@ -624,6 +629,17 @@ SOURCE_FILE
                 NAME_REF
                   IDENT "string"
           COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "profile"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
           WHITESPACE "\n"
           R_CURLY "}"
       WHITESPACE " "
@@ -803,7 +819,7 @@ SOURCE_FILE
                                 IDENT "ProfileParameters"
                               DOT "."
                               NAME_REF
-                                IDENT "all"
+                                IDENT "read"
                             ARG_LIST
                               L_PAREN "("
                               R_PAREN ")"
@@ -873,6 +889,23 @@ SOURCE_FILE
                     L_PAREN "("
                     NAME_REF
                       IDENT "noPageSize"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// The profile the runs read, as `skate test` does by default:"
+                WHITESPACE "\n        "
+                COMMENT "// development, not production, whose table is also declared."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "profile"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "readProfileName"
+                  ARG_LIST
+                    L_PAREN "("
                     R_PAREN ")"
               COMMA ","
               WHITESPACE "\n    "

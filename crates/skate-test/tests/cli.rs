@@ -303,7 +303,7 @@ import @skate.process [ProfileParameters];
 
 type Parameters = {{ payments: 'sandbox' | 'live' }};
 
-constant parameters = try ProfileParameters.decode(Parameters, ProfileParameters.all());
+constant parameters = try ProfileParameters.decode(Parameters, ProfileParameters.read());
 
 test('reads its profile', () => {{
     assertEqual(parameters.payments, '{expected}');

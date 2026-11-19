@@ -14,7 +14,7 @@ type Settings = { REDIS_HOST: string };
 
 // The server's address, `127.0.0.1:6379`.
 export constant host = (): string =>
-    (Environment.decode(Settings, Environment.all()) ?? panic('REDIS_HOST')).REDIS_HOST;
+    (Environment.decode(Settings, Environment.read()) ?? panic('REDIS_HOST')).REDIS_HOST;
 
 // The server, with `path` after its address (a database, `/3`) and the
 // user `user`, if one is given.

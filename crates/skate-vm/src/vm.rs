@@ -182,7 +182,7 @@ pub struct Vm<'c> {
     /// paths in the program's settings are relative to.
     directory: Option<std::path::PathBuf>,
     /// The profile's parameters, as a frozen `Json`, if the host gave
-    /// them: what `ProfileParameters.all()` returns.
+    /// them: what `ProfileParameters.read()` returns.
     parameters: Option<&'c FrozenValue>,
     /// Where the program's `log` calls go.
     logging: Logging,
@@ -413,7 +413,7 @@ impl<'c> Vm<'c> {
         self.directory = Some(directory);
     }
 
-    /// Gives `ProfileParameters.all()` the profile's parameters.
+    /// Gives `ProfileParameters.read()` the profile's parameters.
     pub fn set_parameters(&mut self, parameters: &'c FrozenValue) {
         self.parameters = Some(parameters);
     }

@@ -276,7 +276,7 @@ fn parameter_problems(analysis: &Analysis, file: FileId, main: &Main) -> Vec<Dia
                 .primary(at, "a secret, as an argument")
                 .note("Command-line arguments show in `ps` and stay in the shell's history, so a secret given as one is no longer a secret.")
                 .help(format!(
-                    "drop the parameter and decode it at the top level: `type Settings = {{ {}: {shown} }};` then `constant settings = try Environment.decode(Settings, Environment.all());`, with `Environment` from `@skate.process`",
+                    "drop the parameter and decode it at the top level: `type Settings = {{ {}: {shown} }};` then `constant settings = try Environment.decode(Settings, Environment.read());`, with `Environment` from `@skate.process`",
                     param.name
                 )),
             ),

@@ -548,7 +548,7 @@ import @skate.process [ProfileParameters];
 
 type Parameters = { greeting: string };
 
-constant parameters = try ProfileParameters.decode(Parameters, ProfileParameters.all());
+constant parameters = try ProfileParameters.decode(Parameters, ProfileParameters.read());
 
 constant respond = (context: {}, request: Request, response: Response): Response =>
     response.setText(parameters.greeting);
@@ -652,7 +652,7 @@ import @skate.process [ProfileParameters];
 
 type Parameters = { greeting: string };
 
-constant parameters = try ProfileParameters.decode(Parameters, ProfileParameters.all());
+constant parameters = try ProfileParameters.decode(Parameters, ProfileParameters.read());
 
 constant respond = (context: {}, request: Request, response: Response): Response => {
     log('debug', `greeting {parameters.greeting}`);

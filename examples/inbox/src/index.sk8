@@ -41,7 +41,7 @@ type Beat = { desk: Desk, user: integer, key: string };
 
 type Settings = { REDIS_URL: string };
 
-constant settings = Environment.decode(Settings, Environment.all()) ?? panic('set REDIS_URL');
+constant settings = Environment.decode(Settings, Environment.read()) ?? panic('set REDIS_URL');
 
 constant cache = Redis.configure(settings.REDIS_URL) ?? panic('a Redis URL');
 

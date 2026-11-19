@@ -1,8 +1,8 @@
-// feature: `ProfileParameters.decode(Type, ProfileParameters.all())`, a profile's parameters read into a record type
+// feature: `ProfileParameters.decode(Type, ProfileParameters.read())`, a profile's parameters read into a record type, and `readProfileName()`, the name of the profile they came from
 // describes: "The environment"
-// expect: { handWritten: 'live|50|0|Live|3', keys: 'payments,page_size,ratio,admins,mail', missing: '`page_size` should be `integer`, but it\'s missing', read: 'sandbox|20|0.25|2|none|dev@example.com|none', wrongValue: '`payments` should be `\'sandbox\' | \'live\'`, but it\'s the string "test"' }
+// expect: { handWritten: 'live|50|0|Live|3', keys: 'payments,page_size,ratio,admins,mail', missing: '`page_size` should be `integer`, but it\'s missing', profile: 'development', read: 'sandbox|20|0.25|2|none|dev@example.com|none', wrongValue: '`payments` should be `\'sandbox\' | \'live\'`, but it\'s the string "test"' }
 
-import @skate.process [ProfileParameters];
+import @skate.process [ProfileParameters, readProfileName];
 import @skate.errors [DecodeError];
 import @skate.json [Json];
 
@@ -18,7 +18,7 @@ type Parameters = {
     mail: { from: string, retries: integer | null },
 };
 
-constant parameters = try ProfileParameters.decode(Parameters, ProfileParameters.all());
+constant parameters = try ProfileParameters.decode(Parameters, ProfileParameters.read());
 
 // `decode` reads any `Json`, not only the profile's.
 constant described = (source: Json): string => {
@@ -52,6 +52,7 @@ export constant main = (): {
     handWritten: string,
     wrongValue: string,
     missing: string,
+    profile: string,
 } => {
     return {
         // Development's table: values arrive typed, `ratio` exactly, and
@@ -62,11 +63,14 @@ export constant main = (): {
             (parameters.mail.retries == null) ? 'none' : `{parameters.mail.retries}`
         }`,
         // The keys as `skate.toml` writes them, not sorted.
-        keys: (ProfileParameters.all().keys ?? []).join(','),
+        keys: (ProfileParameters.read().keys ?? []).join(','),
         handWritten: described(productionLike),
         // A parameter's value is shown, unlike an environment variable's:
         // the file it comes from is committed.
         wrongValue: described(notAPayment),
         missing: described(noPageSize),
+        // The profile the runs read, as `skate test` does by default:
+        // development, not production, whose table is also declared.
+        profile: readProfileName(),
     };
 };

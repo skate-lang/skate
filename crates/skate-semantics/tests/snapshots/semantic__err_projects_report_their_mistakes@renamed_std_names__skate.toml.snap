@@ -104,117 +104,161 @@ notice[N0200]: `members` isn't used: nothing imports it from the entrypoint
   ╰ note: Only files imported (directly or indirectly) from the entrypoint `src/index.sk8` or a script are compiled by `skate serve` and built into a `.sk8r` by `skate build`; a script is a file that exports `main`, run by `skate run`.
 
 error[E0325]: `Database` has no field, property or function `all`
-  ╭▸ src/members.sk8:7:52
+  ╭▸ src/members.sk8:8:52
   │
-7 │ constant everyone = (db: Database): string[] => db.all(string, sql`SELECT name FROM users`) ?? [];
+8 │ constant everyone = (db: Database): string[] => db.all(string, sql`SELECT name FROM users`) ?? [];
   │                                                    ━━━ not a member of `Database`
   │
   ╰ note: `all` is now `fetchAll`: every standard-library function's name starts with a verb, which says what it does.
 help: write `fetchAll` (`skate check --write` can apply this)
   ╭╴
-7 - constant everyone = (db: Database): string[] => db.all(string, sql`SELECT name FROM users`) ?? [];
-7 + constant everyone = (db: Database): string[] => db.fetchAll(string, sql`SELECT name FROM users`) ?? [];
+8 - constant everyone = (db: Database): string[] => db.all(string, sql`SELECT name FROM users`) ?? [];
+8 + constant everyone = (db: Database): string[] => db.fetchAll(string, sql`SELECT name FROM users`) ?? [];
   ╰╴
 
 error[E0325]: `Database` has no field, property or function `one`
-  ╭▸ src/members.sk8:8:47
+  ╭▸ src/members.sk8:9:47
   │
-8 │ constant first = (db: Database): string => db.one(string, sql`SELECT name FROM users`) ?? '';
+9 │ constant first = (db: Database): string => db.one(string, sql`SELECT name FROM users`) ?? '';
   │                                               ━━━ not a member of `Database`
   │
   ╰ note: `one` is now `fetchOne`: every standard-library function's name starts with a verb, which says what it does.
 help: write `fetchOne` (`skate check --write` can apply this)
   ╭╴
-8 - constant first = (db: Database): string => db.one(string, sql`SELECT name FROM users`) ?? '';
-8 + constant first = (db: Database): string => db.fetchOne(string, sql`SELECT name FROM users`) ?? '';
+9 - constant first = (db: Database): string => db.one(string, sql`SELECT name FROM users`) ?? '';
+9 + constant first = (db: Database): string => db.fetchOne(string, sql`SELECT name FROM users`) ?? '';
   ╰╴
 
 error[E0325]: `Database` has no field, property or function `oneOrNull`
-  ╭▸ src/members.sk8:9:54
-  │
-9 │ constant maybe = (db: Database): string | null => db.oneOrNull(string, sql`SELECT name`) ?? null;
-  │                                                      ━━━━━━━━━ not a member of `Database`
-  │
-  ╰ note: `oneOrNull` is now `fetchOneOrNull`: every standard-library function's name starts with a verb, which says what it does.
+   ╭▸ src/members.sk8:10:54
+   │
+10 │ constant maybe = (db: Database): string | null => db.oneOrNull(string, sql`SELECT name`) ?? null;
+   │                                                      ━━━━━━━━━ not a member of `Database`
+   │
+   ╰ note: `oneOrNull` is now `fetchOneOrNull`: every standard-library function's name starts with a verb, which says what it does.
 help: write `fetchOneOrNull` (`skate check --write` can apply this)
-  ╭╴
-9 - constant maybe = (db: Database): string | null => db.oneOrNull(string, sql`SELECT name`) ?? null;
-9 + constant maybe = (db: Database): string | null => db.fetchOneOrNull(string, sql`SELECT name`) ?? null;
-  ╰╴
+   ╭╴
+10 - constant maybe = (db: Database): string | null => db.oneOrNull(string, sql`SELECT name`) ?? null;
+10 + constant maybe = (db: Database): string | null => db.fetchOneOrNull(string, sql`SELECT name`) ?? null;
+   ╰╴
 
 error[E0325]: `Json` has no function `as`
-   ╭▸ src/members.sk8:10:55
+   ╭▸ src/members.sk8:11:55
    │
-10 │ constant name = (json: Json): string => json['name']?.as(string) ?? '';
+11 │ constant name = (json: Json): string => json['name']?.as(string) ?? '';
    │                                                       ━━ not a member of `Json`
    │
    ╰ note: `as` is now `readAs`: every standard-library function's name starts with a verb, which says what it does.
 help: write `readAs` (`skate check --write` can apply this)
    ╭╴
-10 - constant name = (json: Json): string => json['name']?.as(string) ?? '';
-10 + constant name = (json: Json): string => json['name']?.readAs(string) ?? '';
+11 - constant name = (json: Json): string => json['name']?.as(string) ?? '';
+11 + constant name = (json: Json): string => json['name']?.readAs(string) ?? '';
    ╰╴
 
 error[E0325]: `Json` has no field, property or function `from`
-   ╭▸ src/members.sk8:11:51
+   ╭▸ src/members.sk8:12:51
    │
-11 │ constant wrapped = (count: integer): Json => Json.from(count);
+12 │ constant wrapped = (count: integer): Json => Json.from(count);
    │                                                   ━━━━ not a member of `Json`
    │
    ╰ note: `from` is now `fromData`: every standard-library function's name starts with a verb, which says what it does.
 help: write `fromData` (`skate check --write` can apply this)
    ╭╴
-11 │ constant wrapped = (count: integer): Json => Json.fromData(count);
+12 │ constant wrapped = (count: integer): Json => Json.fromData(count);
    ╰╴                                                      ++++
 
 error[E0325]: `Secret` has no field, property or function `of`
-   ╭▸ src/members.sk8:12:64
+   ╭▸ src/members.sk8:13:64
    │
-12 │ constant hidden = (password: string): Secret<string> => Secret.of(password);
+13 │ constant hidden = (password: string): Secret<string> => Secret.of(password);
    │                                                                ━━ not a member of `Secret`
    │
    ╰ note: `of` is now `create`: every standard-library function's name starts with a verb, which says what it does.
 help: write `create` (`skate check --write` can apply this)
    ╭╴
-12 - constant hidden = (password: string): Secret<string> => Secret.of(password);
-12 + constant hidden = (password: string): Secret<string> => Secret.create(password);
+13 - constant hidden = (password: string): Secret<string> => Secret.of(password);
+13 + constant hidden = (password: string): Secret<string> => Secret.create(password);
    ╰╴
 
 error[E0325]: `bytes` has no field, property or function `random`
-   ╭▸ src/members.sk8:13:36
+   ╭▸ src/members.sk8:14:36
    │
-13 │ constant salt = (): bytes => bytes.random(16);
+14 │ constant salt = (): bytes => bytes.random(16);
    │                                    ━━━━━━ not a member of `bytes`
    │
    ╰ note: `random` is now `generateRandom`: every standard-library function's name starts with a verb, which says what it does.
 help: write `generateRandom` (`skate check --write` can apply this)
    ╭╴
-13 - constant salt = (): bytes => bytes.random(16);
-13 + constant salt = (): bytes => bytes.generateRandom(16);
+14 - constant salt = (): bytes => bytes.random(16);
+14 + constant salt = (): bytes => bytes.generateRandom(16);
    ╰╴
 
 error[E0325]: `Totp` has no field, property or function `code`
-   ╭▸ src/members.sk8:14:46
+   ╭▸ src/members.sk8:15:46
    │
-14 │ constant code = (totp: Totp): string => totp.code();
+15 │ constant code = (totp: Totp): string => totp.code();
    │                                              ━━━━ not a member of `Totp`
    │
    ╰ note: `code` is now `generateCode`: every standard-library function's name starts with a verb, which says what it does.
 help: write `generateCode` (`skate check --write` can apply this)
    ╭╴
-14 - constant code = (totp: Totp): string => totp.code();
-14 + constant code = (totp: Totp): string => totp.generateCode();
+15 - constant code = (totp: Totp): string => totp.code();
+15 + constant code = (totp: Totp): string => totp.generateCode();
    ╰╴
 
 error[E0325]: `Totp` has no field, property or function `setupLink`
-   ╭▸ src/members.sk8:15:46
+   ╭▸ src/members.sk8:16:46
    │
-15 │ constant link = (totp: Totp): string => totp.setupLink('Shop', 'ann');
+16 │ constant link = (totp: Totp): string => totp.setupLink('Shop', 'ann');
    │                                              ━━━━━━━━━ not a member of `Totp`
    │
    ╰ note: `setupLink` is now `createSetupLink`: every standard-library function's name starts with a verb, which says what it does.
 help: write `createSetupLink` (`skate check --write` can apply this)
    ╭╴
-15 - constant link = (totp: Totp): string => totp.setupLink('Shop', 'ann');
-15 + constant link = (totp: Totp): string => totp.createSetupLink('Shop', 'ann');
+16 - constant link = (totp: Totp): string => totp.setupLink('Shop', 'ann');
+16 + constant link = (totp: Totp): string => totp.createSetupLink('Shop', 'ann');
+   ╰╴
+
+error[E0325]: `Environment` has no field, property or function `all`
+   ╭▸ src/members.sk8:17:53
+   │
+17 │ constant variables = (): Environment => Environment.all();
+   │                                                     ━━━ not a member of `Environment`
+   │
+   ╰ note: `all` is now `read`: every standard-library function's name starts with a verb, which says what it does.
+help: write `read` (`skate check --write` can apply this)
+   ╭╴
+17 - constant variables = (): Environment => Environment.all();
+17 + constant variables = (): Environment => Environment.read();
+   ╰╴
+
+error[E0325]: `ProfileParameters` has no field, property or function `all`
+   ╭▸ src/members.sk8:18:66
+   │
+18 │ constant parameters = (): ProfileParameters => ProfileParameters.all();
+   │                                                                  ━━━ not a member of `ProfileParameters`
+   │
+   ╰ note: `all` is now `read`: every standard-library function's name starts with a verb, which says what it does.
+help: write `read` (`skate check --write` can apply this)
+   ╭╴
+18 - constant parameters = (): ProfileParameters => ProfileParameters.all();
+18 + constant parameters = (): ProfileParameters => ProfileParameters.read();
+   ╰╴
+
+error[E0206]: unknown name `profileName`
+   ╭▸ src/members.sk8:19:34
+   │
+19 │ constant profile = (): string => profileName();
+   │                                  ━━━━━━━━━━━ not declared or imported
+   │
+   ├ note: `profileName` is now `readProfileName`: every standard-library function's name starts with a verb, which says what it does.
+   ╰ note: Every name in a file is declared in it, imported by name, or built in.
+help: write `readProfileName` (`skate check --write` can apply this)
+   ╭╴
+ 7 + import @skate.process [readProfileName];
+ 8 + 
+ 9 │ constant everyone = (db: Database): string[] => db.all(string, sql`SELECT name FROM users`) ?? [];
+ …
+19 │ constant parameters = (): ProfileParameters => ProfileParameters.all();
+20 ± constant profile = (): string => readProfileName();
    ╰╴

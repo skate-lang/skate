@@ -356,6 +356,9 @@ const RENAMED: &[(&str, &str, &str)] = &[
     ),
     ("Totp", "code", "generateCode"),
     ("Totp", "setupLink", "createSetupLink"),
+    ("Environment", "all", "read"),
+    ("ProfileParameters", "all", "read"),
+    ("@skate.process", "profileName", "readProfileName"),
 ];
 
 /// What `old` is called now on `owner` (a type, or a standard-library

@@ -1,11 +1,11 @@
 //! `@skate.process`: what the operating system handed this process.
 //!
-//! [`environment_all`] is a snapshot of the environment variables and
+//! [`environment_read`] is a snapshot of the environment variables and
 //! [`environment_decode`] reads a record type out of one -- out of any
 //! `Map<string, string>`, so a test decodes a map it built by hand and a
 //! `.env` reader could later decode the same type.
 //!
-//! [`parameters_all`] is the profile's `parameters` table, which the host
+//! [`parameters_read`] is the profile's `parameters` table, which the host
 //! hands the VM, and [`parameters_decode`] reads a record type out of it
 //! -- out of any `Json`, so a test decodes one it wrote.
 
@@ -20,11 +20,11 @@ use skate_vm::{Args, Json, Key, Trap, Value, Vm};
 use crate::{Natives, wrong};
 
 pub(crate) const NATIVES: Natives = &[
-    ("@skate.process.Environment.all", environment_all),
+    ("@skate.process.Environment.read", environment_read),
     ("@skate.process.Environment.decode", environment_decode),
-    ("@skate.process.ProfileParameters.all", parameters_all),
+    ("@skate.process.ProfileParameters.read", parameters_read),
     ("@skate.process.ProfileParameters.decode", parameters_decode),
-    ("@skate.process.profileName", profile_name),
+    ("@skate.process.readProfileName", read_profile_name),
 ];
 
 static PROFILE: RwLock<Option<String>> = RwLock::new(None);
@@ -33,7 +33,7 @@ thread_local! {
     static THREAD_PROFILE: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
-/// Names the profile the program runs under, for `profileName()`: for
+/// Names the profile the program runs under, for `readProfileName()`: for
 /// the process, or (`thread`) for this thread only, as a test harness
 /// running several projects at once does.
 pub fn set_profile(name: &str, thread: bool) {
@@ -44,11 +44,11 @@ pub fn set_profile(name: &str, thread: bool) {
     }
 }
 
-fn profile_name(_vm: &mut Vm<'_>, _args: Args) -> Result<Value, Trap> {
+fn read_profile_name(_vm: &mut Vm<'_>, _args: Args) -> Result<Value, Trap> {
     Ok(Value::str(profile()))
 }
 
-/// The name of the profile the program runs under, for `profileName()`
+/// The name of the profile the program runs under, for `readProfileName()`
 /// and for the settings a message names.
 pub(crate) fn profile() -> String {
     THREAD_PROFILE
@@ -58,7 +58,7 @@ pub(crate) fn profile() -> String {
         .unwrap_or_else(|| "production".to_string())
 }
 
-fn environment_all(_vm: &mut Vm<'_>, _args: Args) -> Result<Value, Trap> {
+fn environment_read(_vm: &mut Vm<'_>, _args: Args) -> Result<Value, Trap> {
     Ok(Value::map(snapshot(std::env::vars_os())))
 }
 
@@ -128,12 +128,12 @@ fn environment_decode(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     }
 }
 
-fn parameters_all(vm: &mut Vm<'_>, _args: Args) -> Result<Value, Trap> {
+fn parameters_read(vm: &mut Vm<'_>, _args: Args) -> Result<Value, Trap> {
     // Every host that runs a program names a profile, so a VM without
     // parameters is a host's bug rather than an empty table.
     vm.parameters()
         .map(|parameters| parameters.thaw())
-        .ok_or_else(|| wrong("`ProfileParameters.all` in a VM its host gave no profile"))
+        .ok_or_else(|| wrong("`ProfileParameters.read` in a VM its host gave no profile"))
 }
 
 /// `ProfileParameters.decode(Parameters, parameters)`: the tree read into

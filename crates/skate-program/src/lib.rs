@@ -48,7 +48,7 @@ pub struct Loaded {
     /// constants, or what to add when there's none.
     pub app: Result<u32, NoApp>,
     /// The profile's parameters, a frozen `Json`: what
-    /// `ProfileParameters.all()` returns in every run.
+    /// `ProfileParameters.read()` returns in every run.
     pub parameters: FrozenValue,
     /// The scripts it holds: what `skate run` can call.
     pub scripts: Vec<CompiledScript>,

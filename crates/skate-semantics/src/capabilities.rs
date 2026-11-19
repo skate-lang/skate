@@ -46,14 +46,14 @@ pub fn classify(symbol: &str) -> &'static [&'static str] {
         // Naming a Redis server: a host it will reach, or a socket, which
         // is a file, so both, as for a database.
         "@skate.redis.Redis.configure" => &["network", "files"],
-        "@skate.process.Environment.all"
+        "@skate.process.Environment.read"
         | "@skate.process.Environment.decode"
-        | "@skate.process.ProfileParameters.all"
+        | "@skate.process.ProfileParameters.read"
         | "@skate.process.ProfileParameters.decode" => &["environment"],
         // The profile's name isn't a secret, but it lets code behave
         // differently in production than under `skate test`, which a
         // review of a package's grant should see.
-        "@skate.process.profileName" => &["environment"],
+        "@skate.process.readProfileName" => &["environment"],
         "@skate.log.log" => &["log"],
         _ if symbol.starts_with("@skate.crypto.") => &["crypto"],
         "@skate.bytes.bytes.generateRandom" => &["crypto"],
@@ -583,7 +583,7 @@ mod tests {
     /// does.
     #[test]
     fn the_profile_name_needs_environment() {
-        assert_eq!(classify("@skate.process.profileName"), ["environment"]);
+        assert_eq!(classify("@skate.process.readProfileName"), ["environment"]);
         assert_eq!(
             classify("@skate.process.Environment.decode"),
             ["environment"]

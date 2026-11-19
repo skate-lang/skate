@@ -51,7 +51,7 @@ import @skate.http [
 import @skate.json [Json];
 import @skate.lock [Lock, LockBusy];
 import @skate.log [log];
-import @skate.process [profileName, Shared, Timers];
+import @skate.process [readProfileName, Shared, Timers];
 import @skate.redis [redis, Redis];
 import @skate.sql [sql, Database, DatabaseError, QueryError];
 import @skate.timestamp [Duration, Timestamp];
@@ -278,7 +278,7 @@ export constant SessionStore.create = (
             lifetime,
             idle,
             cookie,
-            secure: secure ?? (profileName() != 'development'),
+            secure: secure ?? (readProfileName() != 'development'),
             lockWait,
             connections: ConnectionGroups.create(),
             timers: Timers.create(),

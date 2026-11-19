@@ -558,7 +558,7 @@ const PARAMETERS: &str = "import @skate.process [ProfileParameters];
 
 type Parameters = { payments: 'sandbox' | 'live', page_size: integer, banner: string | null };
 
-export constant parameters = try ProfileParameters.decode(Parameters, ProfileParameters.all());
+export constant parameters = try ProfileParameters.decode(Parameters, ProfileParameters.read());
 ";
 
 /// Every profile's parameters are read against the type, the built-in
@@ -758,7 +758,7 @@ import @skate.timestamp [Duration];
 
 type Settings = { lifetime: Duration };
 
-export constant settings = try ProfileParameters.decode(Settings, ProfileParameters.all());
+export constant settings = try ProfileParameters.decode(Settings, ProfileParameters.read());
 ";
     let config = "[profiles.development.parameters]\nlifetime = '1.5h'\n\n[profiles.production.parameters]\nlifetime = 'P14D'\n";
     let dir = project(config, source);
@@ -825,7 +825,7 @@ type Parameters = { payments: 'sandbox' | 'live' };
 
 constant read = ($Read: type extends Data): Result<$Read, DecodeError> => ProfileParameters.decode(
     $Read,
-    ProfileParameters.all(),
+    ProfileParameters.read(),
 );
 
 export constant parameters = try read(Parameters);

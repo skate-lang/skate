@@ -43,7 +43,7 @@ export type Progress = { done: integer, total: integer };
 
 type Settings = { DATABASE_URL: string };
 
-constant settings = Environment.decode(Settings, Environment.all()) ?? panic('set DATABASE_URL');
+constant settings = Environment.decode(Settings, Environment.read()) ?? panic('set DATABASE_URL');
 
 export constant db = Database.configure(settings.DATABASE_URL) ?? panic('a Postgres URL');
 

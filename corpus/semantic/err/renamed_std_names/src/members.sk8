@@ -2,6 +2,7 @@
 // every function's name started with a verb: each is renamed in place.
 import @skate.crypto [Totp];
 import @skate.json [Json];
+import @skate.process [Environment, ProfileParameters];
 import @skate.sql [Database, sql];
 
 constant everyone = (db: Database): string[] => db.all(string, sql`SELECT name FROM users`) ?? [];
@@ -13,3 +14,6 @@ constant hidden = (password: string): Secret<string> => Secret.of(password);
 constant salt = (): bytes => bytes.random(16);
 constant code = (totp: Totp): string => totp.code();
 constant link = (totp: Totp): string => totp.setupLink('Shop', 'ann');
+constant variables = (): Environment => Environment.all();
+constant parameters = (): ProfileParameters => ProfileParameters.all();
+constant profile = (): string => profileName();

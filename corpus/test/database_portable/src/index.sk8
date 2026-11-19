@@ -13,6 +13,6 @@ import @skate.sql [Database];
 type Settings = { DATABASE_URL: string | null };
 
 export constant openDatabase = (): Database => {
-    constant settings = Environment.decode(Settings, Environment.all()) ?? panic('settings');
+    constant settings = Environment.decode(Settings, Environment.read()) ?? panic('settings');
     return Database.configure(settings.DATABASE_URL ?? 'sqlite::memory:') ?? panic('url');
 };
