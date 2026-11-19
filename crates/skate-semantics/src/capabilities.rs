@@ -55,9 +55,6 @@ pub fn classify(symbol: &str) -> &'static [&'static str] {
         // review of a package's grant should see.
         "@skate.process.profileName" => &["environment"],
         "@skate.log.log" => &["log"],
-        // Writing to the process's standard output or error: what the
-        // operator sees, as the log is.
-        _ if symbol.starts_with("@skate.io.") => &["log"],
         _ if symbol.starts_with("@skate.crypto.") => &["crypto"],
         "@skate.bytes.bytes.random" => &["crypto"],
         _ => &[],
@@ -210,6 +207,14 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.image.Image.toPng",
     // @skate.iterator
     "@skate.iterator.Iterator.toArray",
+    // @skate.io: writing to standard output or error reaches no file,
+    // network or secret, so a review of a package's grants learns
+    // nothing from it.
+    "@skate.io.print",
+    "@skate.io.Stderr.flush",
+    "@skate.io.Stderr.write",
+    "@skate.io.Stdout.flush",
+    "@skate.io.Stdout.write",
     // @skate.json
     "@skate.json.InvalidJson.message",
     "@skate.json.Json.as",
@@ -553,6 +558,16 @@ mod tests {
         assert!(classify("@skate.compression.compress").is_empty());
         assert!(classify("@skate.compression.decompress").is_empty());
         assert_eq!(classify("@skate.crypto.hash"), ["crypto"]);
+    }
+
+    /// Printing reaches nothing a review of a package's grants should
+    /// see, so it needs no capability; the log line beside it shows the
+    /// assertion can fail.
+    #[test]
+    fn printing_needs_no_capability() {
+        assert!(classify("@skate.io.print").is_empty());
+        assert!(classify("@skate.io.Stdout.write").is_empty());
+        assert_eq!(classify("@skate.log.log"), ["log"]);
     }
 
     /// The profile's name tells production from `skate test`, so a
