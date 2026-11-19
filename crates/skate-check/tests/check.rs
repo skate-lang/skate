@@ -434,6 +434,61 @@ fn a_file_nothing_imports_is_checked_but_not_built() {
     );
 }
 
+/// `skate check` reads `[scripts]` against the code: a script whose file
+/// isn't there (E0737) or exports no `main` (E0738). A `.sk8r` built
+/// from the fixed project lists its script with the line that runs it.
+#[test]
+fn declared_scripts_are_checked_and_listed() {
+    let dir = project(
+        "[scripts.prune]\nentrypoint = 'src/scripts/prune.sk8'\n\n[scripts.tidy]\nentrypoint = 'scripts/tidy.sk8'\n",
+        "import @skate.http [Application];\n\nexport constant app = Application.create(\n    context = {},\n    onRequest = (context, request, response) => response.setText('hi'),\n);\n",
+    );
+    std::fs::create_dir(dir.path().join("src/scripts")).unwrap();
+    std::fs::write(
+        dir.path().join("src/scripts/prune.sk8"),
+        "/// Prunes.\nexport constant main = (before: string, batch: integer = 500): void => {\n    return;\n};\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("src/scripts/tidy.sk8"),
+        "export constant tidy = 1;\n",
+    )
+    .unwrap();
+    let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
+    let text = stderr(&output);
+    assert_eq!(output.status.code(), Some(1), "{text}");
+    assert!(
+        text.contains("error[E0737]: point `[scripts.prune] entrypoint` at the script's file: there's no `src/src/scripts/prune.sk8`"),
+        "{text}"
+    );
+    assert!(
+        text.contains(
+            "error[E0738]: export a `main` from src/scripts/tidy.sk8 for `skate run tidy` to call"
+        ),
+        "{text}"
+    );
+
+    std::fs::write(
+        dir.path().join("skate.toml"),
+        format!(
+            "[project]\nskate = '{}'\n\n[scripts.prune]\nentrypoint = 'scripts/prune.sk8'\n",
+            skate_config::toolchain()
+        ),
+    )
+    .unwrap();
+    let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let project = skate_semantics::Project::from_config(&dir.path().join("skate.toml")).unwrap();
+    let file = dir.path().join("app.sk8r");
+    std::fs::write(&file, skate_program::compile(&project).unwrap().to_bytes()).unwrap();
+    let output = check(&[file.as_os_str()]);
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        text.contains("\nScripts        prune, src/scripts/prune.sk8: skate run app.sk8r prune <before> [--batch <integer>]\n"),
+        "{text}"
+    );
+}
+
 /// With no path, `skate check` checks the project it's run in, as
 /// `skate test` and `skate serve` do.
 #[test]

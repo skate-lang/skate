@@ -215,7 +215,11 @@ fn check_compiled(path: &std::path::Path, output: &Output) -> bool {
                 reported = true;
                 return Err(format!("{name}: the `skate.toml` built into it has errors"));
             }
-            let inspection = skate_program::inspect::inspect(&compiled, &read.config);
+            // Scripts are run by the file's name, from the folder holding it.
+            let named = path
+                .file_name()
+                .map_or_else(|| name.to_string(), |n| n.to_string_lossy().into_owned());
+            let inspection = skate_program::inspect::inspect(&compiled, &read.config, &named);
             Ok((compiled, inspection))
         });
     match checked {

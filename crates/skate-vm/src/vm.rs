@@ -101,6 +101,16 @@ impl Default for Limits {
     }
 }
 
+/// Whether the host has asked every run in the process to stop.
+static INTERRUPTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Asks every run in the process to stop at its next step, as its time
+/// limit would stop it, with an `Interrupted` trap: `skate run` on
+/// SIGINT or SIGTERM. Safe to call from a signal-watching thread.
+pub fn interrupt() {
+    INTERRUPTED.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// Calls and backward jumps between looks at the clock: straight-line
 /// code can't run long without one, so a run stops soon after its
 /// deadline without reading the clock on every step.
@@ -317,9 +327,12 @@ impl<'c> Vm<'c> {
     }
 
     /// Stops a native's long loop when the run is out of time or
-    /// memory.
+    /// memory, or the host has asked every run to stop ([`interrupt`]).
     pub fn check_limits(&self) -> Result<(), Trap> {
         self.check_memory()?;
+        if INTERRUPTED.load(std::sync::atomic::Ordering::Relaxed) {
+            return Err(Trap::new(TrapKind::Interrupted, "interrupted"));
+        }
         match self.deadline {
             Some(deadline) if Instant::now() >= deadline => Err(self.timeout()),
             _ => Ok(()),

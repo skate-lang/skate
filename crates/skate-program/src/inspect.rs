@@ -23,6 +23,8 @@ pub struct Inspection {
     /// The source files compiled into it, the project's and its
     /// packages', as the build named them: those its roots reach.
     pub sources: Vec<String>,
+    /// The scripts `skate run` can run from it, by name.
+    pub scripts: Vec<ScriptReport>,
     /// The files every profile may open (`[files]`); each profile lists
     /// its own as well.
     pub files: Files,
@@ -38,6 +40,15 @@ pub struct Inspection {
 pub struct Runs {
     pub entrypoint: Option<String>,
     pub serves_app: bool,
+}
+
+/// A script a built program holds.
+#[derive(Debug, Serialize)]
+pub struct ScriptReport {
+    pub name: String,
+    pub file: String,
+    /// How it's run against the `.sk8r`, with its arguments.
+    pub usage: String,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -103,8 +114,9 @@ pub struct WebSocketsReport {
     pub ping: String,
 }
 
-/// The report on `compiled`, whose `skate.toml` is `config`.
-pub fn inspect(compiled: &Compiled, config: &Config) -> Inspection {
+/// The report on `compiled`, whose `skate.toml` is `config`, a file
+/// named `name` as `skate run` would be given it.
+pub fn inspect(compiled: &Compiled, config: &Config, name: &str) -> Inspection {
     let files = |profile: Option<&Profile>| Files {
         read: profile.map_or_else(Vec::new, |p| entries(&p.files.read)),
         write: profile.map_or_else(Vec::new, |p| entries(&p.files.write)),
@@ -137,6 +149,18 @@ pub fn inspect(compiled: &Compiled, config: &Config) -> Inspection {
             .map(|(_, name)| name)
             .filter(|name| !name.starts_with('<'))
             .cloned()
+            .collect(),
+        scripts: compiled
+            .scripts
+            .iter()
+            .filter_map(|script| {
+                let script_name = script.name.clone()?;
+                Some(ScriptReport {
+                    usage: crate::script::usage(script, &format!("{name} {script_name}")),
+                    name: script_name,
+                    file: script.file.clone(),
+                })
+            })
             .collect(),
         files: common_files,
         destinations,
@@ -255,6 +279,17 @@ impl Inspection {
                 self.sources.join("\n               ")
             },
         );
+        if !self.scripts.is_empty() {
+            line(
+                "Scripts",
+                &self
+                    .scripts
+                    .iter()
+                    .map(|script| format!("{}, {}: {}", script.name, script.file, script.usage))
+                    .collect::<Vec<_>>()
+                    .join("\n               "),
+            );
+        }
         out.push('\n');
         files_block(&mut out, "Files", &self.files);
         out.push_str(&format!(

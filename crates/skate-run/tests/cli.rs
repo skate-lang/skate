@@ -1,0 +1,703 @@
+//! `skate run` as a program, end to end: how a script is named, how its
+//! command line reaches `main`, each exit status, what it writes where,
+//! its grants, working directory, limits and signals. The checks on a
+//! script's file are the conformance corpus's (`corpus/features/scripts`).
+
+use std::io::{BufRead, BufReader};
+use std::os::unix::process::ExitStatusExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+
+/// A project in a new folder: `skate.toml` with `config` after its
+/// `[project]` table, and `files` under it.
+fn project(config: &str, files: &[(&str, &str)]) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("skate.toml"),
+        format!(
+            "[project]\nskate = '{}'\n\n{config}",
+            skate_config::toolchain()
+        ),
+    )
+    .unwrap();
+    for (path, text) in files {
+        let at = dir.path().join(path);
+        std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+        std::fs::write(at, text).unwrap();
+    }
+    dir
+}
+
+fn command(cwd: &Path, args: &[&str]) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_skate-run"));
+    command.args(args).current_dir(cwd).env("NO_COLOR", "1");
+    command
+}
+
+fn run(cwd: &Path, args: &[&str]) -> Output {
+    command(cwd, args).output().unwrap()
+}
+
+fn stdout(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+fn stderr(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+/// A log line's message: everything from column 47.
+fn messages(log: &str) -> Vec<String> {
+    log.lines()
+        .map(|line| line.get(46..).unwrap_or_default().to_string())
+        .collect()
+}
+
+const ARGUMENTS: &str = "import @skate.io [print];
+
+// A top-level value that stops: computed only once a run gets that far.
+constant guard: integer = panic('the top-level values were computed');
+
+/// Shows what it was given.
+///
+/// Its arguments, as `main` got them.
+export constant main = (
+    first: string,
+    second: string,
+    batch: integer = 500,
+    dryRun: boolean = false,
+    tag: string[] = [],
+    rest: string[],
+): void => {
+    constant dry = (dryRun) ? 'yes' : 'no';
+    print(`first={first} second={second} batch={batch} dryRun={dry} tag={tag.join(',')} rest={rest.join(',')} guard={guard}`);
+};
+";
+
+const ECHO: &str = "import @skate.io [print];
+
+export constant main = (
+    first: string,
+    second: string,
+    batch: integer = 500,
+    dryRun: boolean = false,
+    tag: string[] = [],
+    rest: string[],
+): void => {
+    constant dry = (dryRun) ? 'yes' : 'no';
+    print(`first={first} second={second} batch={batch} dryRun={dry} tag={tag.join(',')} rest={rest.join(',')}`);
+};
+";
+
+/// Each rule of the command line, with values that tell a swap, a
+/// default and a flag's absence from the right answer: two positionals
+/// of one type in their order, an option before and after them, an
+/// array from repeats in order, and `--` ending the options.
+#[test]
+fn the_command_line_fills_mains_parameters() {
+    let dir = project("", &[("src/scripts/echo.sk8", ECHO)]);
+    let output = run(dir.path(), &["src/scripts/echo.sk8", "a", "b"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "first=a second=b batch=500 dryRun=no tag= rest=\n"
+    );
+    let output = run(
+        dir.path(),
+        &[
+            "src/scripts/echo.sk8",
+            "--batch",
+            "7",
+            "b",
+            "a",
+            "--tag",
+            "x",
+            "--dryRun",
+            "--tag=y",
+            "c",
+            "--",
+            "--batch",
+        ],
+    );
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "first=b second=a batch=7 dryRun=yes tag=x,y rest=c,--batch\n"
+    );
+    let output = run(
+        dir.path(),
+        &["src/scripts/echo.sk8", "a", "b", "--dryRun=false"],
+    );
+    assert_eq!(
+        stdout(&output),
+        "first=a second=b batch=500 dryRun=no tag= rest=\n"
+    );
+}
+
+/// `--help` prints the usage from the signature and the `///` comment,
+/// and runs nothing: not even the top-level value that would stop.
+#[test]
+fn help_describes_main_and_runs_nothing() {
+    let dir = project("", &[("src/scripts/arguments.sk8", ARGUMENTS)]);
+    let output = run(dir.path(), &["src/scripts/arguments.sk8", "--help"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "Shows what it was given.
+
+Its arguments, as `main` got them.
+
+Usage: skate run src/scripts/arguments.sk8 <first> <second> [--batch <integer>] [--dryRun] [--tag <string>]... [<rest>...]
+
+Arguments:
+  <first>             a `string`
+  <second>            a `string`
+  [<rest>...]         the words left over
+
+Options:
+  --batch <integer>   default: 500
+  --dryRun            default: false
+  --tag <string>      given once for each; default: []
+  --help              show this and run nothing
+"
+    );
+    assert_eq!(stderr(&output), "");
+}
+
+/// A line that doesn't fit `main` is refused with status 2, saying what
+/// to do and that nothing ran, and the top-level values aren't computed.
+#[test]
+fn a_command_line_that_doesnt_fit_runs_nothing() {
+    let dir = project("", &[("src/scripts/arguments.sk8", ARGUMENTS)]);
+    let refused = |args: &[&str], says: &str| {
+        let mut all = vec!["src/scripts/arguments.sk8"];
+        all.extend(args);
+        let output = run(dir.path(), &all);
+        let text = stderr(&output);
+        assert_eq!(output.status.code(), Some(2), "{args:?}: {text}");
+        assert!(
+            text.starts_with(&format!("error: {says}")),
+            "{args:?}: {text}"
+        );
+        assert!(
+            text.contains("\nUsage: skate run src/scripts/arguments.sk8 <first>"),
+            "{text}"
+        );
+        assert!(text.contains("Nothing was run."), "{text}");
+        assert!(!text.contains("computed"), "{text}");
+        assert_eq!(stdout(&output), "");
+    };
+    refused(
+        &["a", "b", "--dry-run"],
+        "`--dry-run` is spelt as the parameter is: `--dryRun`",
+    );
+    refused(
+        &["a", "b", "--batsh", "2"],
+        "`main` in src/scripts/arguments.sk8 has no option `--batsh`",
+    );
+    refused(
+        &["a"],
+        "`second` is missing: `main` needs a `string` for it",
+    );
+    refused(
+        &["a", "b", "--batch", "lots"],
+        "`batch` should be `integer`, but it's the string \"lots\"",
+    );
+    refused(&["a", "b", "-n"], "`-n` isn't an option");
+    refused(&["--first", "a", "b"], "`first` is given by its place");
+}
+
+/// A failure `main` returns is status 1, reported as an `error` entry
+/// whose every line carries the run's reference: the failure, the path
+/// it passed through and a help line. What the script printed went to
+/// standard output, and nothing else did.
+#[test]
+fn a_returned_failure_is_an_error_entry() {
+    let dir = project(
+        "",
+        &[(
+            "src/scripts/fails.sk8",
+            "import @skate.errors [SimpleError];
+import @skate.io [print];
+import @skate.log [log];
+
+constant step = (): Result<void, Error> => {
+    fail SimpleError({ reason: 'the disk is full' });
+};
+
+export constant main = (): Result<void, Error> => {
+    print('before');
+    log('info', 'stepping');
+    try step();
+};
+",
+        )],
+    );
+    let output = run(dir.path(), &["src/scripts/fails.sk8"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(stdout(&output), "before\n");
+    let log = stderr(&output);
+    assert_eq!(
+        messages(&log),
+        [
+            "stepping (src/scripts/fails.sk8:11)",
+            "src/scripts/fails.sk8 failed: the disk is full",
+            "  failed at step (src/scripts/fails.sk8:6:5)",
+            "  passed on at main (src/scripts/fails.sk8:12:5)",
+            "  help: `main` returned this failure; to carry on past it, handle it where it happens, with `.catch((error) => …)`, or `??` and a value to use instead",
+        ],
+        "{log}"
+    );
+    let references: std::collections::BTreeSet<&str> =
+        log.lines().map(|line| &line[33..45]).collect();
+    assert_eq!(references.len(), 1, "{log}");
+    assert_ne!(references.first(), Some(&"-           "), "{log}");
+    assert!(
+        log.lines()
+            .skip(1)
+            .all(|line| line[25..32].trim() == "error"),
+        "{log}"
+    );
+
+    // With `--format json`, the stage it stopped at.
+    let output = run(dir.path(), &["--format", "json", "src/scripts/fails.sk8"]);
+    assert_eq!(output.status.code(), Some(1));
+    let last = stderr(&output).lines().last().unwrap().to_string();
+    let document: serde_json::Value = serde_json::from_str(&last).unwrap();
+    assert_eq!(document["stage"], "run");
+    assert_eq!(
+        document["failure"]["failure"]["message"],
+        "the disk is full"
+    );
+}
+
+/// A panic is status 1 with its stack, a top-level value that stops is
+/// status 1 before `main` runs, and code that doesn't compile is status
+/// 1 with its diagnostics: each said apart.
+#[test]
+fn a_panic_a_top_level_failure_and_an_error_are_status_one() {
+    let dir = project(
+        "",
+        &[
+            (
+                "src/scripts/panics.sk8",
+                "export constant main = (): void => {\n    panic('the ledger is out of balance');\n};\n",
+            ),
+            (
+                "src/scripts/early.sk8",
+                "import @skate.io [print];\n\nconstant port: integer = panic('no port configured');\n\nexport constant main = (): void => {\n    print(`{port}`);\n};\n",
+            ),
+            (
+                "src/scripts/wrong.sk8",
+                "export constant main = (): void => {\n    constant count: integer = 'three';\n};\n",
+            ),
+        ],
+    );
+    let output = run(dir.path(), &["src/scripts/panics.sk8"]);
+    assert_eq!(output.status.code(), Some(1));
+    let log = messages(&stderr(&output));
+    assert_eq!(
+        log[0],
+        "src/scripts/panics.sk8 stopped: the ledger is out of balance"
+    );
+    assert_eq!(
+        log.last().unwrap(),
+        "  This is a panic: a bug in the program, not a failure it reported."
+    );
+    let output = run(dir.path(), &["src/scripts/early.sk8"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(stdout(&output), "");
+    assert!(
+        messages(&stderr(&output))[0].starts_with("src/scripts/early.sk8 wasn't run: "),
+        "{}",
+        stderr(&output)
+    );
+    let output = run(dir.path(), &["--format", "json", "src/scripts/early.sk8"]);
+    let last = stderr(&output).lines().last().unwrap().to_string();
+    let document: serde_json::Value = serde_json::from_str(&last).unwrap();
+    assert_eq!(document["stage"], "load");
+    let output = run(dir.path(), &["src/scripts/wrong.sk8"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr(&output).contains("error[E0304]"),
+        "{}",
+        stderr(&output)
+    );
+    let output = run(dir.path(), &["--format", "json", "src/scripts/wrong.sk8"]);
+    let document: serde_json::Value = serde_json::from_slice(&output.stderr).unwrap();
+    assert_eq!(document["stage"], "check");
+}
+
+const RECORD: &str = "import @skate.io [print];
+import @skate.sql [sql, Database];
+
+export constant main = (note: string): Result<void, Error> => {
+    constant db = try Database.configure('sqlite:notes.sqlite');
+    try db.execute(sql`CREATE TABLE IF NOT EXISTS notes (text TEXT)`);
+    try db.execute(sql`INSERT INTO notes (text) VALUES ({note})`);
+    constant count = try db.one(integer, sql`SELECT count(*) FROM notes`);
+    print(`{count} notes`);
+};
+";
+
+const NOTES: &str = "[scripts.record]
+entrypoint = 'scripts/record.sk8'
+
+[scripts.record.files]
+write = ['notes.sqlite']
+
+[profiles.production]
+workingDirectory = 'var'
+";
+
+/// A declared script runs by its name and, from anywhere, by its path,
+/// with its own grants, in the profile's working directory: both runs
+/// write the one database, under `var/`. Another script has only the
+/// program's grants, and may not open it. A name nobody declared is
+/// refused, listing the ones declared.
+#[test]
+fn a_declared_script_has_its_name_its_grants_and_the_profiles_directory() {
+    let dir = project(
+        NOTES,
+        &[
+            ("src/scripts/record.sk8", RECORD),
+            (
+                "src/scripts/peek.sk8",
+                &RECORD.replace("(note: string)", "(note: string = 'peek')"),
+            ),
+            ("var/.keep", ""),
+        ],
+    );
+    let output = run(dir.path(), &["record", "first"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "1 notes\n");
+    let elsewhere = tempfile::tempdir().unwrap();
+    let path = dir.path().join("src/scripts/record.sk8");
+    let output = run(elsewhere.path(), &[path.to_str().unwrap(), "second"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "2 notes\n");
+    assert!(dir.path().join("var/notes.sqlite").is_file());
+    assert!(!elsewhere.path().join("notes.sqlite").exists());
+
+    let output = run(dir.path(), &["src/scripts/peek.sk8"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr(&output).contains("notes.sqlite"),
+        "{}",
+        stderr(&output)
+    );
+
+    let output = run(dir.path(), &["prune"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(
+        stderr(&output).contains("there's no script `prune` under `[scripts]`")
+            && stderr(&output).contains("its scripts are `record`"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+/// A built program runs its declared scripts by name, under the
+/// `skate.toml` built into it, from the folder holding it: the same
+/// database the source run wrote. A script it doesn't hold is refused,
+/// naming the ones it does.
+#[test]
+fn a_built_program_runs_its_scripts_by_name() {
+    let dir = project(
+        NOTES,
+        &[("src/scripts/record.sk8", RECORD), ("var/.keep", "")],
+    );
+    let output = run(dir.path(), &["record", "from source"]);
+    assert_eq!(stdout(&output), "1 notes\n", "{}", stderr(&output));
+    let project = skate_semantics::Project::from_config(&dir.path().join("skate.toml")).unwrap();
+    let compiled = skate_program::compile(&project).unwrap();
+    assert_eq!(compiled.scripts.len(), 1);
+    std::fs::write(dir.path().join("app.sk8r"), compiled.to_bytes()).unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    let built = dir.path().join("app.sk8r");
+    let output = run(
+        elsewhere.path(),
+        &[built.to_str().unwrap(), "record", "built"],
+    );
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "2 notes\n");
+    let output = run(elsewhere.path(), &[built.to_str().unwrap(), "peek"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(
+        stderr(&output).contains("its scripts are `record`"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+/// An executable file whose first line is `#!/usr/bin/env skate-run`
+/// runs as `./hello.sk8`, its arguments reaching `main`.
+#[test]
+fn a_shebang_line_runs_the_file() {
+    let dir = project(
+        "",
+        &[(
+            "src/hello.sk8",
+            "#!/usr/bin/env skate-run\nimport @skate.io [print];\n\nexport constant main = (name: string): void => {\n    print(`hello, {name}`);\n};\n",
+        )],
+    );
+    let file = dir.path().join("src/hello.sk8");
+    let mut permissions = std::fs::metadata(&file).unwrap().permissions();
+    std::os::unix::fs::PermissionsExt::set_mode(&mut permissions, 0o755);
+    std::fs::set_permissions(&file, permissions).unwrap();
+    let programs = Path::new(env!("CARGO_BIN_EXE_skate-run")).parent().unwrap();
+    let path = format!(
+        "{}:{}",
+        programs.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let output = Command::new("./src/hello.sk8")
+        .arg("Ada")
+        .current_dir(dir.path())
+        .env("PATH", path)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "hello, Ada\n");
+}
+
+/// SIGINT stops the run at its next step: the transaction it left open
+/// is rolled back, one `interrupted` line is logged, and the process
+/// ends by the signal.
+#[test]
+fn a_signal_stops_the_run_and_rolls_back() {
+    let dir = project(
+        "[files]\nwrite = ['spin.sqlite']\n",
+        &[
+            (
+                "src/scripts/spin.sk8",
+                "import @skate.io [print];
+import @skate.sql [sql, Database];
+
+export constant main = (): Result<void, Error> => {
+    constant db = try Database.configure('sqlite:spin.sqlite');
+    try db.execute(sql`CREATE TABLE IF NOT EXISTS rows (n INTEGER)`);
+    try db.beginTransaction();
+    try db.execute(sql`INSERT INTO rows (n) VALUES (1)`);
+    print('started');
+    mutable turns = 0;
+    while (true) {
+        turns += 1;
+    }
+};
+",
+            ),
+            (
+                "src/scripts/count.sk8",
+                "import @skate.io [print];
+import @skate.sql [sql, Database];
+
+export constant main = (): Result<void, Error> => {
+    constant db = try Database.configure('sqlite:spin.sqlite');
+    constant count = try db.one(integer, sql`SELECT count(*) FROM rows`);
+    print(`{count} rows`);
+};
+",
+            ),
+        ],
+    );
+    let mut child = command(dir.path(), &["src/scripts/spin.sk8"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut line = String::new();
+    BufReader::new(child.stdout.take().unwrap())
+        .read_line(&mut line)
+        .unwrap();
+    assert_eq!(line, "started\n");
+    Command::new("kill")
+        .args(["-INT", &child.id().to_string()])
+        .status()
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert_eq!(output.status.signal(), Some(2), "{}", stderr(&output));
+    assert_eq!(
+        messages(&stderr(&output)),
+        ["src/scripts/spin.sk8 interrupted by SIGINT"]
+    );
+    let output = run(dir.path(), &["src/scripts/count.sk8"]);
+    assert_eq!(stdout(&output), "0 rows\n", "{}", stderr(&output));
+}
+
+/// A reader of standard output that has gone ends the run quietly, by
+/// SIGPIPE, with no report.
+#[test]
+fn a_reader_that_has_gone_ends_the_run_quietly() {
+    let dir = project(
+        "",
+        &[(
+            "src/scripts/many.sk8",
+            "import @skate.io [print];\n\nexport constant main = (): void => {\n    mutable n = 0;\n    while (true) {\n        n += 1;\n        print(`line {n}`);\n    }\n};\n",
+        )],
+    );
+    let mut child = command(dir.path(), &["src/scripts/many.sk8"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut line = String::new();
+    let mut reader = BufReader::new(child.stdout.take().unwrap());
+    reader.read_line(&mut line).unwrap();
+    assert_eq!(line, "line 1\n");
+    drop(reader);
+    let output = child.wait_with_output().unwrap();
+    assert_eq!(output.status.signal(), Some(13), "{}", stderr(&output));
+    assert_eq!(stderr(&output), "");
+}
+
+/// No time limit: a run longer than the profile's `limits.time` ends
+/// well. The memory limit holds, and its report names the setting.
+#[test]
+fn a_script_has_the_memory_limit_and_no_time_limit() {
+    let dir = project(
+        "[profiles.production.limits]\ntime = '1s'\nmemory = '1MB'\n",
+        &[
+            (
+                "src/scripts/slow.sk8",
+                "import @skate.io [print];
+import @skate.timestamp [Duration, Timestamp];
+
+export constant main = (): void => {
+    constant until = Timestamp.now() + Duration.fromMilliseconds(1500);
+    mutable turns = 0;
+    while (Timestamp.now() < until) {
+        turns += 1;
+    }
+    print('done');
+};
+",
+            ),
+            (
+                "src/scripts/greedy.sk8",
+                "export constant main = (): void => {
+    mutable kept: string[] = [];
+    while (true) {
+        kept.push(`a line of text to keep, number {kept.length}`);
+    }
+};
+",
+            ),
+        ],
+    );
+    let output = run(dir.path(), &["src/scripts/slow.sk8"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "done\n");
+    let output = run(dir.path(), &["src/scripts/greedy.sk8"]);
+    assert_eq!(output.status.code(), Some(1));
+    let log = messages(&stderr(&output));
+    assert!(log[0].contains("the memory limit for a run"), "{log:?}");
+    assert!(
+        log.last()
+            .unwrap()
+            .contains("`memory` under `[profiles.production.limits]`"),
+        "{log:?}"
+    );
+}
+
+/// A timer set during a run never fires: it's dropped as the run ends,
+/// and logged.
+#[test]
+fn a_timer_set_in_a_script_is_dropped_and_logged() {
+    let dir = project(
+        "",
+        &[(
+            "src/scripts/remind.sk8",
+            "import @skate.io [print];
+import @skate.process [Timers];
+import @skate.timestamp [Duration, Timestamp];
+
+constant reminders = Timers.create();
+
+constant remind = (note: string): Result<void, Error> => {
+    print(note);
+    return ok();
+};
+
+export constant main = (): void => {
+    reminders.set('reminder', Timestamp.now() + Duration.fromSeconds(3600), 'late', remind);
+    print('set');
+};
+",
+        )],
+    );
+    let output = run(dir.path(), &["src/scripts/remind.sk8"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "set\n");
+    assert_eq!(
+        messages(&stderr(&output)),
+        ["1 timer that hadn't fired was dropped (reminder)"]
+    );
+}
+
+/// Refusals of what was named: a test file, a file outside the source
+/// folder, an unknown profile, and a file that exports no `main`.
+#[test]
+fn what_cant_be_run_is_refused() {
+    let dir = project(
+        "",
+        &[
+            ("src/scripts/echo.sk8", ECHO),
+            ("src/lib/sums.sk8", "export constant one = 1;\n"),
+            (
+                "src/lib/sums.test.sk8",
+                "import @skate.test [it];\nit('x', () => {});\n",
+            ),
+            (
+                "bin/outside.sk8",
+                "export constant main = (): void => {};\n",
+            ),
+        ],
+    );
+    let output = run(dir.path(), &["src/lib/sums.test.sk8"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(
+        stderr(&output).contains("run by `skate test`"),
+        "{}",
+        stderr(&output)
+    );
+    let output = run(dir.path(), &["bin/outside.sk8"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(
+        stderr(&output).contains("outside the project's source folder"),
+        "{}",
+        stderr(&output)
+    );
+    let output = run(
+        dir.path(),
+        &["--profile", "qa", "src/scripts/echo.sk8", "a", "b"],
+    );
+    assert_eq!(output.status.code(), Some(2));
+    assert!(
+        stderr(&output).contains("there's no profile `qa`"),
+        "{}",
+        stderr(&output)
+    );
+    let output = run(dir.path(), &["src/lib/sums.sk8"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr(&output).contains("error[E0738]"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+/// A file with no `skate.toml` above it runs on its own, with no grants.
+#[test]
+fn a_file_with_no_project_runs_on_its_own() {
+    let dir = tempfile::tempdir().unwrap();
+    let file: PathBuf = dir.path().join("alone.sk8");
+    std::fs::write(
+        &file,
+        "import @skate.io [print];\n\nexport constant main = (times: integer): void => {\n    print(`{times * 2}`);\n};\n",
+    )
+    .unwrap();
+    let output = run(dir.path(), &["./alone.sk8", "21"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "42\n");
+}

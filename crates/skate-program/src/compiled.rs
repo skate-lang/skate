@@ -41,6 +41,69 @@ pub struct Compiled {
     /// `--profile`. `None` only for a program compiled to run at once
     /// from source, which reads the file itself.
     pub config: Option<CompiledConfig>,
+    /// The scripts `skate.toml` declares, in its order: what `skate run
+    /// app.sk8r <name>` runs.
+    pub scripts: Vec<CompiledScript>,
+}
+
+/// A script the program holds: a file's exported `main`, and what its
+/// command line takes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CompiledScript {
+    /// Its name under `[scripts]`, or `None` for a file run by its path.
+    pub name: Option<String>,
+    /// Its file's import path and file name.
+    pub module: String,
+    pub file: String,
+    /// `main`'s symbol in the bytecode.
+    pub main: String,
+    pub parameters: Vec<ScriptParameter>,
+    /// `main` returns a `Result`, so it can fail, not only panic.
+    pub returns_result: bool,
+    /// `main`'s `///` comment, as Markdown: the top of `--help`.
+    pub doc: Option<String>,
+}
+
+/// One of a script's parameters: one command-line argument.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ScriptParameter {
+    pub name: String,
+    /// What its text is read as, by the decoder a form's fields use.
+    pub ty: skate_bytecode::TypeDesc,
+    /// The type as the program writes it, for `--help` and a refusal.
+    pub shown: String,
+    /// Its default, when it has one: then it's an option, given as
+    /// `--name value` or left out. Without one it's positional.
+    pub default: Option<ScriptDefault>,
+}
+
+/// A script parameter's default.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScriptDefault {
+    /// The symbol of the function computing it from the parameters
+    /// before it.
+    pub function: String,
+    /// As written, for `--help`.
+    pub written: String,
+}
+
+impl ScriptParameter {
+    /// Whether it's a flag: `--name` alone means `true`.
+    pub fn is_flag(&self) -> bool {
+        use skate_bytecode::TypeDesc;
+        let boolean = |ty: &TypeDesc| matches!(ty, TypeDesc::Bool | TypeDesc::BoolLiteral(_));
+        match &self.ty {
+            TypeDesc::Union(members) => members
+                .iter()
+                .all(|m| boolean(m) || matches!(m, TypeDesc::Null)),
+            ty => boolean(ty),
+        }
+    }
+
+    /// Whether it repeats: an array, given once per value.
+    pub fn repeats(&self) -> bool {
+        matches!(self.ty, skate_bytecode::TypeDesc::Array(_))
+    }
 }
 
 /// A `skate.toml` carried in a compiled program.

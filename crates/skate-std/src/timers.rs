@@ -153,6 +153,13 @@ impl Dropped {
     /// timers that hadn't fired and 1 subscription were dropped
     /// (reminder:17, reminder:18; tenant:acme)`.
     pub fn line(&self, version: u64) -> Option<String> {
+        Some(format!("version {version}: {}", self.summary()?))
+    }
+
+    /// What was dropped, or `None` when nothing was: `2 timers that
+    /// hadn't fired and 1 subscription were dropped (reminder:17,
+    /// reminder:18; tenant:acme)`.
+    pub fn summary(&self) -> Option<String> {
         /// Names past this many are counted, not listed.
         const NAMED: usize = 10;
         if self.is_empty() {
@@ -192,7 +199,7 @@ impl Dropped {
         }
         let one = self.timers.len() + self.subscriptions.len() == 1;
         Some(format!(
-            "version {version}: {} {} dropped ({})",
+            "{} {} dropped ({})",
             what.join(" and "),
             if one { "was" } else { "were" },
             listed.join("; ")
@@ -478,6 +485,24 @@ pub fn go_live(version: u64) {
     }
     drop(table);
     server.changed.notify_all();
+}
+
+/// Lets go of every timer this thread's runs set outside a server, and
+/// every subscription they made, saying which, the timers soonest
+/// first: a script's, once it has ended, since nothing will run them.
+pub fn drop_here() -> Dropped {
+    let mut dropped: Vec<(i64, u64, String)> = TEST.with(|test| {
+        test.borrow_mut()
+            .waiting
+            .drain()
+            .map(|((_, key), waiting)| (waiting.at, waiting.order, key))
+            .collect()
+    });
+    dropped.sort();
+    Dropped {
+        timers: dropped.into_iter().map(|(_, _, key)| key).collect(),
+        subscriptions: crate::channel::drop_here(),
+    }
 }
 
 /// Lets go of every timer version `version` set that hadn't fired: it was

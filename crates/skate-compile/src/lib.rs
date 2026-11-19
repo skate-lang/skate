@@ -537,7 +537,7 @@ pub(crate) fn tag(decl: TypeDeclId) -> Tag {
     Tag(decl.0 as u16)
 }
 
-pub(crate) fn int_width(kind: IntKind) -> Width {
+pub fn int_width(kind: IntKind) -> Width {
     match kind {
         IntKind::S8 => Width::S8,
         IntKind::S16 => Width::S16,
@@ -550,7 +550,7 @@ pub(crate) fn int_width(kind: IntKind) -> Width {
     }
 }
 
-pub(crate) fn float_width(kind: FloatKind) -> Width {
+pub fn float_width(kind: FloatKind) -> Width {
     match kind {
         FloatKind::F32 => Width::F32,
         FloatKind::F64 => Width::F64,

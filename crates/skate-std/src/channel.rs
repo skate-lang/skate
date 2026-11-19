@@ -550,6 +550,17 @@ fn intercepting() -> bool {
     TEST.with(|test| test.borrow().intercepting)
 }
 
+/// The channels this thread's runs subscribed to outside a server, by
+/// name, in the order they were made, now let go of.
+pub(crate) fn drop_here() -> Vec<String> {
+    TEST.with(|test| {
+        std::mem::take(&mut test.borrow_mut().subscriptions)
+            .into_iter()
+            .map(|(key, _)| key.name.clone())
+            .collect()
+    })
+}
+
 /// A test has ended: the next intercepts nothing and has no
 /// subscriptions.
 pub(crate) fn release_test() {

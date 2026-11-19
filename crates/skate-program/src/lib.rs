@@ -8,10 +8,14 @@
 pub mod compiled;
 pub mod inspect;
 pub mod json;
+pub mod script;
 pub mod shared;
 pub mod testing;
 
-pub use compiled::{Compiled, CompiledConfig, CompiledPackage, NoApp, ReadError};
+pub use compiled::{
+    Compiled, CompiledConfig, CompiledPackage, CompiledScript, NoApp, ReadError, ScriptDefault,
+    ScriptParameter,
+};
 
 use std::path::PathBuf;
 
@@ -46,6 +50,8 @@ pub struct Loaded {
     /// The profile's parameters, a frozen `Json`: what
     /// `ProfileParameters.all()` returns in every run.
     pub parameters: FrozenValue,
+    /// The scripts it holds: what `skate run` can call.
+    pub scripts: Vec<CompiledScript>,
 }
 
 // One loaded program serves every worker thread.
@@ -322,9 +328,146 @@ fn compile_with(
     options: &skate_compile::Options,
     tests: Tests,
 ) -> Result<(Compiled, Program), LoadError> {
-    let (program, analysis) = analyze(project, tests)?;
-    let code = skate_compile::compile(&program, &analysis, options);
-    let app = app(&program, &analysis);
+    let whole = Program::load(project).map_err(LoadError::Io)?;
+    // A declared script's file is a root: one that isn't there is a
+    // build with a hole in it, as `skate check` says (E0737).
+    for script in &project.scripts {
+        if !whole
+            .scripts
+            .iter()
+            .any(|(name, _)| *name == script.settings.name)
+        {
+            return Err(LoadError::Io(format!(
+                "`[scripts.{}] entrypoint` names `{}`, and there's no such file: run `skate check` for the fix",
+                script.settings.name,
+                script.path.display()
+            )));
+        }
+    }
+    let roots = whole.roots(tests == Tests::Include);
+    let (program, analysis) = analyze_from(whole, &roots)?;
+    let mut scripts = Vec::new();
+    let mut problems = Vec::new();
+    for (name, file) in &program.scripts {
+        match script::describe(&program, &analysis, *file, Some(name.clone())) {
+            Ok(script) => scripts.push(script),
+            Err(found) => problems.extend(found),
+        }
+    }
+    if !problems.is_empty() {
+        return Err(LoadError::Diagnostics {
+            diagnostics: problems,
+            files: program.files.clone(),
+        });
+    }
+    Ok(compiled_from(project, program, &analysis, options, scripts))
+}
+
+/// Checks and compiles what one script needs, from source: its file and
+/// what it reaches by import, nothing else. `path` is its file; `name`
+/// its name under `[scripts]`, when it's declared. What `skate run`
+/// runs from a checkout.
+pub fn compile_script(
+    project: &Project,
+    path: &std::path::Path,
+    name: Option<String>,
+) -> Result<(Compiled, Program), LoadError> {
+    let whole = Program::load(project).map_err(LoadError::Io)?;
+    let wanted = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    let file = whole
+        .infos
+        .iter()
+        .filter(|info| !info.is_std && info.package.is_none())
+        .find(|info| {
+            let at = project.root.join(&whole.files.get(info.id).name);
+            at.canonicalize().unwrap_or(at) == wanted
+        })
+        .map(|info| info.id)
+        .ok_or_else(|| {
+            LoadError::Io(format!(
+                "{} isn't one of the project's files: they're the `.sk8` files under {}",
+                path.display(),
+                project.source_root.display()
+            ))
+        })?;
+    let (program, analysis) = analyze_from(whole, &[file])?;
+    // The file again, in the program holding only what it reaches.
+    let script_file = program
+        .infos
+        .iter()
+        .filter(|info| !info.is_std && info.package.is_none())
+        .find(|info| {
+            let at = project.root.join(&program.files.get(info.id).name);
+            at.canonicalize().unwrap_or(at) == wanted
+        })
+        .map(|info| info.id)
+        .expect("the script's file is a root of its program");
+    let script = script::describe(&program, &analysis, script_file, name).map_err(|found| {
+        LoadError::Diagnostics {
+            diagnostics: found,
+            files: program.files.clone(),
+        }
+    })?;
+    Ok(compiled_from(
+        project,
+        program,
+        &analysis,
+        &skate_compile::Options::default(),
+        vec![script],
+    ))
+}
+
+/// Checks and compiles a script with no `skate.toml` above it: a program
+/// of that one file and the standard library, which it alone can import.
+pub fn compile_file(path: &std::path::Path) -> Result<(Compiled, Program), LoadError> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|error| LoadError::Io(format!("couldn't read {}: {error}", path.display())))?;
+    let mut whole = Program::new();
+    let module = path.file_stem().map_or_else(
+        || "script".to_string(),
+        |s| s.to_string_lossy().into_owned(),
+    );
+    let file = whole.add_file(&module, &path.display().to_string(), text);
+    let (program, analysis) = analyze_from(whole, &[file])?;
+    let file = program
+        .infos
+        .iter()
+        .find(|info| !info.is_std)
+        .map(|info| info.id)
+        .expect("the script's file is in its program");
+    let script = script::describe(&program, &analysis, file, None).map_err(|found| {
+        LoadError::Diagnostics {
+            diagnostics: found,
+            files: program.files.clone(),
+        }
+    })?;
+    let project = Project {
+        root: path.parent().map(PathBuf::from).unwrap_or_default(),
+        source_root: path.parent().map(PathBuf::from).unwrap_or_default(),
+        entrypoint: PathBuf::new(),
+        dependencies: Vec::new(),
+        packages: Vec::new(),
+        scripts: Vec::new(),
+    };
+    Ok(compiled_from(
+        &project,
+        program,
+        &analysis,
+        &skate_compile::Options::default(),
+        vec![script],
+    ))
+}
+
+/// The compiled program, from its checked source.
+fn compiled_from(
+    project: &Project,
+    program: Program,
+    analysis: &skate_semantics::Analysis,
+    options: &skate_compile::Options,
+    scripts: Vec<CompiledScript>,
+) -> (Compiled, Program) {
+    let code = skate_compile::compile(&program, analysis, options);
+    let app = app(&program, analysis);
     let compiled = Compiled {
         files: program
             .infos
@@ -353,8 +496,9 @@ fn compile_with(
             })
             .collect(),
         config: None,
+        scripts,
     };
-    Ok((compiled, program))
+    (compiled, program)
 }
 
 /// Reads and checks a project: its source and what the checker made of
@@ -368,7 +512,16 @@ pub fn analyze(
     tests: Tests,
 ) -> Result<(Program, skate_semantics::Analysis), LoadError> {
     let whole = Program::load(project).map_err(LoadError::Io)?;
-    let program = whole.reachable_from(&whole.roots(tests == Tests::Include));
+    let roots = whole.roots(tests == Tests::Include);
+    analyze_from(whole, &roots)
+}
+
+/// Checks what `roots` reach in `whole`, every file of the project.
+fn analyze_from(
+    whole: Program,
+    roots: &[skate_diagnostics::FileId],
+) -> Result<(Program, skate_semantics::Analysis), LoadError> {
+    let program = whole.reachable_from(roots);
     let analysis = skate_semantics::analyze(&program);
     // The analysis leaves syntax errors to the parser's own diagnostics.
     let syntax = program.infos.iter().flat_map(|info| {
@@ -417,6 +570,28 @@ pub fn load_compiled(
     parameters: &Parameters,
     directory: PathBuf,
 ) -> Result<Loaded, LoadError> {
+    load_compiled_logging(
+        compiled,
+        program,
+        natives,
+        limits,
+        parameters,
+        directory,
+        skate_vm::Logging::Stderr,
+    )
+}
+
+/// [`load_compiled`], with what the top-level constants log going to
+/// `logging`: a script's log, under its run's reference.
+pub fn load_compiled_logging(
+    compiled: Compiled,
+    program: Option<Program>,
+    natives: NativeTable,
+    limits: Limits,
+    parameters: &Parameters,
+    directory: PathBuf,
+    logging: skate_vm::Logging,
+) -> Result<Loaded, LoadError> {
     let Compiled {
         code,
         files,
@@ -424,11 +599,13 @@ pub fn load_compiled(
         app,
         packages: _,
         config: _,
+        scripts,
     } = compiled;
     validate(&code, &natives)?;
     let parameters = parameters_json(parameters);
     let natives = natives.resolve(&code);
     let mut loading = Vm::loading(&code, &natives, limits);
+    loading.set_logging(logging);
     loading.set_directory(directory.clone());
     loading.set_parameters(&parameters);
     let globals = loading.compute_globals().and_then(|values| {
@@ -459,6 +636,7 @@ pub fn load_compiled(
         directory,
         app,
         parameters,
+        scripts,
     })
 }
 
