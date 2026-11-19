@@ -334,9 +334,17 @@ fn compile_with(
         entrypoint: program.entrypoint.map(|id| program.info(id).module.clone()),
         code,
         app,
+        // Only the packages whose files it holds: one nothing reaches
+        // isn't part of the program, whatever the lock lists.
         packages: project
             .packages
             .iter()
+            .filter(|package| {
+                program
+                    .infos
+                    .iter()
+                    .any(|info| info.package.as_ref() == Some(&package.info.name))
+            })
             .map(|package| CompiledPackage {
                 name: package.info.name.clone(),
                 version: package.info.version.clone(),
@@ -350,14 +358,17 @@ fn compile_with(
 }
 
 /// Reads and checks a project: its source and what the checker made of
-/// it (the intermediate form), or its errors. Test files are checked
-/// either way; left out, they're then dropped and the rest checked again,
-/// which can't fail, since nothing imports a test file.
+/// it (the intermediate form), or its errors. Only the files the roots
+/// reach are read into the program: the entrypoint's imports, followed
+/// file by file, and with `Tests::Include` each test file's too. A file
+/// nothing reaches isn't compiled, so an error in it is `skate check`'s
+/// to report, not a reason to refuse to run.
 pub fn analyze(
     project: &Project,
     tests: Tests,
 ) -> Result<(Program, skate_semantics::Analysis), LoadError> {
-    let program = Program::load(project).map_err(LoadError::Io)?;
+    let whole = Program::load(project).map_err(LoadError::Io)?;
+    let program = whole.reachable_from(&whole.roots(tests == Tests::Include));
     let analysis = skate_semantics::analyze(&program);
     // The analysis leaves syntax errors to the parser's own diagnostics.
     let syntax = program.infos.iter().flat_map(|info| {
@@ -372,11 +383,6 @@ pub fn analyze(
             diagnostics: errors,
             files: program.files.clone(),
         });
-    }
-    if tests == Tests::LeaveOut && program.has_tests() {
-        let program = program.without_tests();
-        let analysis = skate_semantics::analyze(&program);
-        return Ok((program, analysis));
     }
     Ok((program, analysis))
 }

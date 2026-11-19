@@ -163,17 +163,106 @@ impl Program {
             .expect("file is in the program")
     }
 
-    /// The same program without its test files: what a server runs and
-    /// `skate build` ships. Nothing can import a test file, so nothing
-    /// else depends on one.
-    pub fn without_tests(&self) -> Program {
+    /// The files a build starts from: the entrypoint, and every test file
+    /// when `tests` (as `skate test` loads them). Whatever these import,
+    /// directly or not, is the program a command runs.
+    pub fn roots(&self, tests: bool) -> Vec<FileId> {
+        let mut roots: Vec<FileId> = self.entrypoint.into_iter().collect();
+        if tests {
+            roots.extend(
+                self.infos
+                    .iter()
+                    .filter(|info| info.is_test)
+                    .map(|info| info.id),
+            );
+        }
+        roots
+    }
+
+    /// The same program holding only the files `roots` reach by their
+    /// imports, followed file by file, into packages too: what `skate
+    /// serve` compiles and `skate build` ships. A file nothing reaches
+    /// is left out, whatever it holds, so its errors are `skate check`'s
+    /// to report. The standard library stays whole.
+    pub fn reachable_from(&self, roots: &[FileId]) -> Program {
+        let reached = self.reached(roots);
+        self.retain(|info| reached.contains(&info.id))
+    }
+
+    /// The files `roots` reach, themselves included.
+    pub fn reached(&self, roots: &[FileId]) -> std::collections::HashSet<FileId> {
+        use skate_syntax::SyntaxKind::{IMPORT_DECL, IMPORT_PATH, NAME};
+        let by_module: std::collections::HashMap<&str, FileId> = self
+            .infos
+            .iter()
+            .filter(|info| !info.is_std)
+            .map(|info| (info.module.as_str(), info.id))
+            .collect();
+        let mut reached = std::collections::HashSet::new();
+        let mut queue = roots.to_vec();
+        while let Some(file) = queue.pop() {
+            if !reached.insert(file) {
+                continue;
+            }
+            let parse = skate_syntax::parse(&self.files.get(file).text);
+            for import in parse
+                .syntax_node()
+                .children()
+                .filter(|c| c.kind() == IMPORT_DECL)
+            {
+                let Some(path) = import.children().find(|c| c.kind() == IMPORT_PATH) else {
+                    continue;
+                };
+                let path: Vec<String> = path
+                    .children()
+                    .filter(|c| c.kind() == NAME)
+                    .map(|name| crate::collect::name_text(&name))
+                    .collect();
+                if let Some(&target) = by_module.get(self.imported_module(file, &path).as_str()) {
+                    queue.push(target);
+                }
+            }
+        }
+        reached
+    }
+
+    /// The module an import in `importer` names, as the checker reads it
+    /// (`collect::package_module`) less its refusals: a refused import
+    /// is reported when the file is checked, so the file it names is
+    /// loaded and the report is the refusal, not a missing file.
+    fn imported_module(&self, importer: FileId, path: &[String]) -> String {
+        let written = path.join(".");
+        let Some(first) = path.first() else {
+            return written;
+        };
+        if !first.starts_with('@') {
+            return match &self.info(importer).package {
+                Some(package) => format!("{package}.{written}"),
+                None => written,
+            };
+        }
+        if first == "@skate" || path.len() < 2 {
+            return written;
+        }
+        let local = if path.len() == 2 {
+            "index".to_string()
+        } else {
+            path[2..].join(".")
+        };
+        format!("{}.{}.{local}", path[0], path[1])
+    }
+
+    /// The same program with only the files `keep` accepts, besides the
+    /// standard library's, which a new program has already.
+    fn retain(&self, keep: impl Fn(&FileInfo) -> bool) -> Program {
         let mut program = Program::new();
         program.packages = self.packages.clone();
         program.dependencies = self.dependencies.clone();
         program.root = self.root.clone();
         program.package_roots = self.package_roots.clone();
+        program.std_docs = self.std_docs;
         for info in &self.infos {
-            if info.is_std || info.is_test {
+            if info.is_std || !keep(info) {
                 continue;
             }
             let file = self.files.get(info.id);
@@ -321,6 +410,20 @@ impl Project {
         collect(&self.source_root, &mut paths)?;
         paths.sort();
         Ok(paths)
+    }
+
+    /// The project's own files a build holds, read from disk now: what
+    /// the entrypoint reaches by import. Watching rebuilds when one of
+    /// these changes, and never for a file nothing imports.
+    pub fn reachable_files(&self) -> Result<Vec<PathBuf>, String> {
+        let program = Program::load(self)?;
+        let reached = program.reached(&program.roots(false));
+        Ok(program
+            .infos
+            .iter()
+            .filter(|info| !info.is_std && info.package.is_none() && reached.contains(&info.id))
+            .map(|info| self.root.join(&program.files.get(info.id).name))
+            .collect())
     }
 
     /// Finds the project containing `start` by looking for `skate.toml` in

@@ -220,6 +220,44 @@ fn a_project_with_errors_stops_before_running() {
     assert_eq!(code, 1);
 }
 
+/// A test file is a root of what `skate test` loads: the file it
+/// imports runs though the entrypoint never imports it, and its result
+/// is the one written here (a wrong answer would fail). A file nothing
+/// imports isn't loaded, so its type error doesn't stop the tests.
+#[test]
+fn a_test_files_imports_are_loaded_and_nothing_else() {
+    let dir = tempfile::tempdir().expect("a directory");
+    std::fs::write(
+        dir.path().join("skate.toml"),
+        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+    )
+    .unwrap();
+    std::fs::create_dir_all(dir.path().join("src/lib")).unwrap();
+    std::fs::write(
+        dir.path().join("src/index.sk8"),
+        "export constant name = 'app';\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("src/lib/sums.sk8"),
+        "export constant double = (n: integer): integer => n * 2;\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("src/lib/sums.test.sk8"),
+        "import @skate.test [it, assertEqual];\nimport lib.sums [double];\n\nit('doubles', () => {\n    assertEqual(double(21), 42);\n});\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("src/unused.sk8"),
+        "export constant count: integer = 'three';\n",
+    )
+    .unwrap();
+    let (report, code) = run(dir.path(), &[]);
+    assert_eq!(code, 0, "{report}");
+    assert!(report.contains("1 passed"), "{report}");
+}
+
 #[test]
 fn a_mistake_in_the_settings_stops_before_running() {
     let dir = tempfile::tempdir().expect("a directory");

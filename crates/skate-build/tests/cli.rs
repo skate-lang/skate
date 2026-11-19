@@ -366,12 +366,13 @@ constant respond = (context: {}, request: Request, response: Response): Response
     );
 }
 
-/// A project's test files are checked but not built: a `.sk8r` carries
-/// no tests, nor the standard library's testing functions, and the text
-/// forms show what it's made from. A test file with an error still stops
-/// the build, as it stops `skate check`.
+/// A project's test files aren't built: a `.sk8r` carries no tests, nor
+/// the standard library's testing functions, and the text forms show
+/// what it's made from. Nothing imports a test file, so it's never
+/// reached: one with an error doesn't stop the build (`skate check` and
+/// `skate test` report it).
 #[test]
-fn tests_are_checked_but_not_built() {
+fn tests_are_not_built() {
     let dir = tempfile::tempdir().unwrap();
     let app = dir.path().join("app");
     std::fs::create_dir_all(app.join("src")).unwrap();
@@ -434,9 +435,9 @@ it('doubles', () => assertEqual(double(2), expected));
     )
     .unwrap();
     let output = build(&app, &[]);
-    assert_eq!(output.status.code(), Some(1));
+    assert!(output.status.success(), "{}", stderr(&output));
     assert!(
-        stderr(&output).contains("src/index.test.sk8"),
+        !stderr(&output).contains("src/index.test.sk8"),
         "{}",
         stderr(&output)
     );
@@ -469,6 +470,61 @@ fn a_project_for_a_later_skate_is_not_built() {
     );
     assert!(!text.contains("E0304"), "{text}");
     assert!(!app.join("app.sk8r").exists());
+}
+
+/// A `.sk8r` holds what the entrypoint reaches, and nothing else: a
+/// file reached through a chain of imports is in it, and a file nothing
+/// imports isn't, even with a type error in it, which doesn't stop the
+/// build (`skate check` reports it: `skate-check`'s
+/// `a_file_nothing_imports_is_checked_but_not_built`).
+#[test]
+fn only_the_files_the_entrypoint_reaches_are_built() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("app");
+    std::fs::create_dir_all(app.join("src/lib")).unwrap();
+    std::fs::write(
+        app.join("skate.toml"),
+        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+    )
+    .unwrap();
+    std::fs::write(
+        app.join("src/index.sk8"),
+        "import @skate.http [Application];\nimport lib.first [greeting];\n\n\
+         export constant app = Application.create(\n    \
+         context = {},\n    \
+         onRequest = (context, request, response) => response.setText(greeting),\n\
+         );\n",
+    )
+    .unwrap();
+    std::fs::write(
+        app.join("src/lib/first.sk8"),
+        "import lib.second [name];\n\nexport constant greeting = `hello, {name}`;\n",
+    )
+    .unwrap();
+    std::fs::write(
+        app.join("src/lib/second.sk8"),
+        "export constant name = 'world';\n",
+    )
+    .unwrap();
+    std::fs::write(
+        app.join("src/unused.sk8"),
+        "export constant count: integer = 'three';\n",
+    )
+    .unwrap();
+    let output = build(&app, &[]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let bytes = std::fs::read(app.join("app.sk8r")).unwrap();
+    let compiled = skate_program::Compiled::from_bytes(&bytes).unwrap();
+    let own: Vec<&str> = compiled
+        .files
+        .iter()
+        .map(|(_, name)| name.as_str())
+        .filter(|name| !name.starts_with('<'))
+        .collect();
+    assert_eq!(
+        own,
+        ["src/index.sk8", "src/lib/first.sk8", "src/lib/second.sk8"]
+    );
 }
 
 /// A Skate later than this one: a project naming it is refused.

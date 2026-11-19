@@ -320,6 +320,7 @@ fn a_compiled_file_reports_what_it_may_open_and_reach() {
             "
 Built by       Skate {version}. A `.sk8r` runs only on the Skate that built it.
 Runs           src/index.sk8, serving its `app`
+Source         src/index.sk8
 
 Files          read    templates/
                write   guestbook.sqlite
@@ -385,6 +386,52 @@ Profiles       production (the default)
         serde_json::json!({ "maximum": 50, "message": "64KB", "state": "16KB", "buffer": "256KB", "ping": "10s" })
     );
     assert_eq!(program["profiles"][0]["websockets"]["maximum"], 1024);
+}
+
+/// `skate check` checks every file in the project, imported or not, so
+/// a type error in a file nothing imports is reported while editing;
+/// the same project still builds, and the `.sk8r` lists only the files
+/// the entrypoint reaches (`skate-build`'s
+/// `only_the_files_the_entrypoint_reaches_are_built` runs the build).
+#[test]
+fn a_file_nothing_imports_is_checked_but_not_built() {
+    let dir = project(
+        "",
+        "import @skate.http [Application];\nimport lib.used [greeting];\n\nexport constant app = Application.create(\n    context = {},\n    onRequest = (context, request, response) => response.setText(greeting),\n);\n",
+    );
+    std::fs::create_dir(dir.path().join("src/lib")).unwrap();
+    std::fs::write(
+        dir.path().join("src/lib/used.sk8"),
+        "export constant greeting = 'hello';\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("src/unused.sk8"),
+        "export constant count: integer = 'three';\n",
+    )
+    .unwrap();
+    let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    let text = stderr(&output);
+    assert!(text.contains("error[E0304]"), "{text}");
+    assert!(text.contains("src/unused.sk8:1:"), "{text}");
+
+    let project = skate_semantics::Project::from_config(&dir.path().join("skate.toml")).unwrap();
+    let file = dir.path().join("app.sk8r");
+    std::fs::write(&file, skate_program::compile(&project).unwrap().to_bytes()).unwrap();
+    let output = check(&[file.as_os_str()]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        text.contains("\nSource         src/index.sk8\n               src/lib/used.sk8\n\n"),
+        "{text}"
+    );
+    let output = check(&[file.as_os_str(), "--format=json".as_ref()]);
+    let document: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        document["program"]["sources"],
+        serde_json::json!(["src/index.sk8", "src/lib/used.sk8"])
+    );
 }
 
 /// With no path, `skate check` checks the project it's run in, as

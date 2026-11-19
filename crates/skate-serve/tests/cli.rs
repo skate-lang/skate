@@ -342,6 +342,39 @@ fn refuses_to_start_with_errors_in_the_code() {
     assert!(stderr.contains("error[E0304]"), "{stderr}");
 }
 
+/// The server compiles only what the entrypoint reaches: a type error in
+/// a file nothing imports doesn't stop it (`skate check` reports it), and
+/// a file reached through another file's import is served.
+#[test]
+fn a_file_nothing_imports_doesnt_stop_the_server() {
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
+        "import @skate.http [Application];\nimport lib.first [greeting];\n\nexport constant app = Application.create(\n    context = {},\n    onRequest = (context, request, response) => response.setJson(greeting),\n);\n",
+    );
+    std::fs::create_dir_all(dir.path().join("src/lib")).unwrap();
+    std::fs::write(
+        dir.path().join("src/lib/first.sk8"),
+        "import lib.second [name];\n\nexport constant greeting = `hello, {name}`;\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("src/lib/second.sk8"),
+        "export constant name = 'world';\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("src/unused.sk8"),
+        "export constant count: integer = 'three';\n",
+    )
+    .unwrap();
+    let server = start(dir.path());
+    assert_eq!(server.get("/"), (200, "\"hello, world\"".to_string()));
+    let log = server.stop();
+    assert!(!log.contains("E0304"), "{log}");
+}
+
 /// With an `app` to serve: one that's missing is found first, before
 /// any code runs.
 #[test]

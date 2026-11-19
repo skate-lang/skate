@@ -190,3 +190,105 @@ fn a_built_program_records_its_packages() {
         compiled.describe()
     );
 }
+
+/// A package's files are built in only when the project reaches them: a
+/// file the package's `index` imports is, one nothing imports isn't (its
+/// type error doesn't stop the build), and a dependency nothing imports
+/// contributes no file and isn't recorded as compiled in.
+#[test]
+fn only_the_package_files_the_project_reaches_are_built() {
+    let home = tempfile::tempdir().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path().join("app");
+    let package = |name: &str, files: &[(&str, &str)]| {
+        let root = home.path().join("packages").join(name).join(COMMIT);
+        std::fs::create_dir_all(root.join("src/lib")).unwrap();
+        std::fs::write(
+            root.join("skate.toml"),
+            format!("[project]\nskate = '{}'\n\n[package]\nname = '@{name}'\nversion = '1.0.0'\nexports = ['index']\n", skate_config::toolchain()),
+        )
+        .unwrap();
+        for (path, text) in files {
+            std::fs::write(root.join("src").join(path), text).unwrap();
+        }
+        Locked {
+            name: format!("@{name}"),
+            version: skate_config::Version::parse("1.0.0").unwrap(),
+            git: format!("https://example.com/{name}.git"),
+            commit: COMMIT.into(),
+            hash: skate_lock::tree_hash(&root).unwrap(),
+            published: "2026-10-01T00:00:00Z".into(),
+            skip_release_age: false,
+            capabilities: vec![],
+            dependencies: vec![],
+            api: String::new(),
+            skate: skate_config::toolchain().to_string(),
+        }
+    };
+    let billing = package(
+        "acme.billing",
+        &[
+            (
+                "index.sk8",
+                "import lib.rates [rate];\n\nexport constant total = (cents: integer): integer => cents * rate;\n",
+            ),
+            ("lib/rates.sk8", "export constant rate = 2;\n"),
+            (
+                "lib/unused.sk8",
+                "export constant count: integer = 'three';\n",
+            ),
+        ],
+    );
+    let extra = package(
+        "acme.extra",
+        &[("index.sk8", "export constant extra = 1;\n")],
+    );
+    std::fs::create_dir_all(project.join("src")).unwrap();
+    std::fs::write(
+        project.join("skate.toml"),
+        format!("[project]\nskate = '{}'\n\n[dependencies]\n'@acme.billing' = {{ git = 'https://example.com/acme.billing.git', version = '1.0.0' }}\n'@acme.extra' = {{ git = 'https://example.com/acme.extra.git', version = '1.0.0' }}\n", skate_config::toolchain()),
+    )
+    .unwrap();
+    std::fs::write(
+        project.join("src/index.sk8"),
+        "import @acme.billing [total];\nimport @skate.http [Application];\n\n\
+         export constant app = Application.create(\n    \
+         context = {},\n    \
+         onRequest = (context, request, response) => response.setText(`{total(21)}`),\n\
+         );\n",
+    )
+    .unwrap();
+    Lock {
+        packages: vec![billing, extra],
+    }
+    .write(&project)
+    .unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_skate-build"))
+        .current_dir(&project)
+        .env("SKATE_HOME", home.path())
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let bytes = std::fs::read(project.join("app.sk8r")).unwrap();
+    let compiled = skate_program::Compiled::from_bytes(&bytes).unwrap();
+    let own: Vec<&str> = compiled
+        .files
+        .iter()
+        .map(|(_, name)| name.as_str())
+        .filter(|name| !name.starts_with('<'))
+        .collect();
+    assert_eq!(
+        own,
+        [
+            "@acme.billing 1.0.0/index.sk8",
+            "@acme.billing 1.0.0/lib/rates.sk8",
+            "src/index.sk8"
+        ]
+    );
+    let names: Vec<&str> = compiled.packages.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names, ["@acme.billing"]);
+}

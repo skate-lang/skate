@@ -20,6 +20,9 @@ pub struct Inspection {
     pub built_by: String,
     /// The file it starts from, and whether it serves an `app`.
     pub runs: Runs,
+    /// The source files compiled into it, the project's and its
+    /// packages', as the build named them: those its roots reach.
+    pub sources: Vec<String>,
     /// The files every profile may open (`[files]`); each profile lists
     /// its own as well.
     pub files: Files,
@@ -126,6 +129,15 @@ pub fn inspect(compiled: &Compiled, config: &Config) -> Inspection {
             }),
             serves_app: compiled.app.is_ok(),
         },
+        // The standard library's files are named `<@skate.http>`: part
+        // of every program, so not worth listing.
+        sources: compiled
+            .files
+            .iter()
+            .map(|(_, name)| name)
+            .filter(|name| !name.starts_with('<'))
+            .cloned()
+            .collect(),
         files: common_files,
         destinations,
         packages: compiled
@@ -235,6 +247,14 @@ impl Inspection {
             (None, _) => "no entrypoint".to_string(),
         };
         line("Runs", &runs);
+        line(
+            "Source",
+            &if self.sources.is_empty() {
+                "none".to_string()
+            } else {
+                self.sources.join("\n               ")
+            },
+        );
         out.push('\n');
         files_block(&mut out, "Files", &self.files);
         out.push_str(&format!(

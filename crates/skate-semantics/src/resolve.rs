@@ -1040,7 +1040,7 @@ pub(crate) fn report_unreachable(program: &Program, tables: &Tables, analysis: &
             )
             .primary(span(info.id, 0..0), "not reachable")
             .note(format!(
-                "Only files imported (directly or indirectly) from the entrypoint `{entry_name}` are loaded by `skate serve`."
+                "Only files imported (directly or indirectly) from the entrypoint `{entry_name}` are compiled by `skate serve` and built into a `.sk8r` by `skate build`."
             )),
         );
     }
