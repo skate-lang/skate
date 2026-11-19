@@ -482,10 +482,21 @@ impl Pattern {
 
     /// The shapes this pattern's paths can take, segment by segment: one
     /// per way of including or leaving out its optional parts.
-    fn variants(&self) -> Vec<Vec<Seg>> {
+    fn variants(&self) -> Vec<Vec<Segment>> {
         let mut pieces: Vec<Vec<Piece>> = vec![Vec::new()];
-        expand(&self.parts, &mut pieces);
+        expand(&self.parts, &mut pieces, &mut false);
         pieces.iter().map(|p| segments(p)).collect()
+    }
+
+    /// Every shape this pattern's paths can take, segment by segment,
+    /// for a router to index; `None` when they can't all be listed (more
+    /// than 256 shapes, or a group that repeats, `{/x}+`), for a router
+    /// to try the pattern some other way.
+    pub fn shapes(&self) -> Option<Vec<Vec<Segment>>> {
+        let mut pieces: Vec<Vec<Piece>> = vec![Vec::new()];
+        let mut capped = false;
+        expand(&self.parts, &mut pieces, &mut capped);
+        (!capped).then(|| pieces.iter().map(|p| segments(p)).collect())
     }
 
     /// How this pattern relates to `other`: which wins a path both
@@ -695,10 +706,11 @@ enum Piece {
     Rest,
 }
 
-/// Every way of including or leaving out optional parts; a pattern with
-/// too many is capped at the first 256 shapes, which only weakens the
-/// conflict check, never the matching.
-fn expand(parts: &[Part], pieces: &mut Vec<Vec<Piece>>) {
+/// Every way of including or leaving out optional parts. A pattern with
+/// too many is capped at about 256 shapes, which weakens the conflict
+/// check; `capped` says that, or that a group repeats, for a router that
+/// can't index a shape it wasn't given.
+fn expand(parts: &[Part], pieces: &mut Vec<Vec<Piece>>, capped: &mut bool) {
     for part in parts {
         match part {
             Part::Text(text) => {
@@ -730,15 +742,20 @@ fn expand(parts: &[Part], pieces: &mut Vec<Vec<Piece>>) {
                 if modifier.optional() && pieces.len() < 256 {
                     pieces.append(&mut with);
                 } else {
+                    *capped |= modifier.optional();
                     *pieces = with;
                 }
             }
             Part::Group { parts, modifier } => {
                 let mut with = pieces.clone();
-                expand(parts, &mut with);
+                expand(parts, &mut with, capped);
+                // A repeated group (`{/x}+`) is listed once, which the
+                // conflict check accepts and a router can't.
+                *capped |= modifier.repeated();
                 if modifier.optional() && pieces.len() < 256 {
                     pieces.append(&mut with);
                 } else {
+                    *capped |= modifier.optional();
                     *pieces = with;
                 }
             }
@@ -746,16 +763,18 @@ fn expand(parts: &[Part], pieces: &mut Vec<Vec<Piece>>) {
     }
 }
 
+/// One segment of a pattern's shape.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Seg {
-    Lit(String),
+pub enum Segment {
+    /// Text the path's segment must be, as written (raw, not decoded).
+    Literal(String),
     /// A parameter's segment, by its kind: the constraint, or the whole
     /// segment's shape when text sits beside the parameter.
     Param(Option<String>),
     Rest,
 }
 
-fn segments(pieces: &[Piece]) -> Vec<Seg> {
+fn segments(pieces: &[Piece]) -> Vec<Segment> {
     // Each segment as text and the captures in it.
     let mut segs: Vec<(String, Vec<Piece>)> = vec![(String::new(), Vec::new())];
     for piece in pieces {
@@ -786,10 +805,10 @@ fn segments(pieces: &[Piece]) -> Vec<Seg> {
     }
     segs.into_iter()
         .map(|(text, captures)| match captures.as_slice() {
-            [] => Seg::Lit(text),
-            _ if captures.iter().any(|c| matches!(c, Piece::Rest)) => Seg::Rest,
-            [Piece::Param(constraint)] if text == "\u{0}" => Seg::Param(constraint.clone()),
-            _ => Seg::Param(Some(format!("{text:?}{captures:?}"))),
+            [] => Segment::Literal(text),
+            _ if captures.iter().any(|c| matches!(c, Piece::Rest)) => Segment::Rest,
+            [Piece::Param(constraint)] if text == "\u{0}" => Segment::Param(constraint.clone()),
+            _ => Segment::Param(Some(format!("{text:?}{captures:?}"))),
         })
         .collect()
 }
@@ -802,30 +821,30 @@ enum Rel {
     Incomparable,
 }
 
-fn compare(a: &[Seg], b: &[Seg]) -> Rel {
+fn compare(a: &[Segment], b: &[Segment]) -> Rel {
     let mut more = false;
     let mut less = false;
     let mut i = 0;
     loop {
         match (a.get(i), b.get(i)) {
             (None, None) => break,
-            (Some(Seg::Rest), Some(Seg::Rest)) => break,
-            (Some(Seg::Rest), Some(_)) => {
+            (Some(Segment::Rest), Some(Segment::Rest)) => break,
+            (Some(Segment::Rest), Some(_)) => {
                 less = true;
                 break;
             }
-            (Some(_), Some(Seg::Rest)) => {
+            (Some(_), Some(Segment::Rest)) => {
                 more = true;
                 break;
             }
             (None, Some(_)) | (Some(_), None) => return Rel::Disjoint,
             (Some(x), Some(y)) => match (x, y) {
-                (Seg::Lit(p), Seg::Lit(q)) if p == q => {}
-                (Seg::Lit(_), Seg::Lit(_)) => return Rel::Disjoint,
-                (Seg::Lit(_), Seg::Param(_)) => more = true,
-                (Seg::Param(_), Seg::Lit(_)) => less = true,
-                (Seg::Param(p), Seg::Param(q)) if p == q => {}
-                (Seg::Param(_), Seg::Param(_)) => return Rel::Incomparable,
+                (Segment::Literal(p), Segment::Literal(q)) if p == q => {}
+                (Segment::Literal(_), Segment::Literal(_)) => return Rel::Disjoint,
+                (Segment::Literal(_), Segment::Param(_)) => more = true,
+                (Segment::Param(_), Segment::Literal(_)) => less = true,
+                (Segment::Param(p), Segment::Param(q)) if p == q => {}
+                (Segment::Param(_), Segment::Param(_)) => return Rel::Incomparable,
                 _ => unreachable!("rests are handled above"),
             },
         }
@@ -839,9 +858,70 @@ fn compare(a: &[Seg], b: &[Seg]) -> Rel {
     }
 }
 
+/// Whether some path could take two of these shapes: one pattern's, as
+/// [`Pattern::shapes`] gives them. Most patterns' shapes can't
+/// (`/posts{/:slug}?` is one segment or two); `/docs{/v1}?/*`'s can.
+pub fn shapes_overlap(shapes: &[Vec<Segment>]) -> bool {
+    shapes.iter().enumerate().any(|(i, a)| {
+        shapes[i + 1..]
+            .iter()
+            .any(|b| !matches!(compare(a, b), Rel::Disjoint))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shapes_list_every_way_a_path_can_look() {
+        use Segment::{Literal, Param, Rest};
+        let lit = |text: &str| Literal(text.to_string());
+        assert_eq!(
+            p("/posts{/:slug}?").shapes(),
+            Some(vec![vec![lit("posts")], vec![lit("posts"), Param(None)]])
+        );
+        assert_eq!(
+            p("/").shapes(),
+            Some(vec![vec![lit("")]]),
+            "the root is one empty segment, as the path `/` is"
+        );
+        assert_eq!(
+            p("/entries{/}?").shapes(),
+            Some(vec![vec![lit("entries")], vec![lit("entries"), lit("")]])
+        );
+        assert_eq!(
+            p("/n/:id(\\d+)/*").shapes(),
+            Some(vec![vec![
+                lit("n"),
+                Param(Some("[0-9]+".to_string())),
+                Rest
+            ]])
+        );
+        // A repeated group matches any number of times, which no list of
+        // shapes holds; nine optional parts are 512 shapes.
+        assert_eq!(p("/a{/b}+").shapes(), None);
+        assert_eq!(
+            p("/a{/b}?{/c}?{/d}?{/e}?{/f}?{/g}?{/h}?{/i}?")
+                .shapes()
+                .map(|s| s.len()),
+            Some(256)
+        );
+        assert_eq!(
+            p("/a{/b}?{/c}?{/d}?{/e}?{/f}?{/g}?{/h}?{/i}?{/j}?").shapes(),
+            None
+        );
+    }
+
+    #[test]
+    fn some_patterns_have_shapes_one_path_can_take_twice() {
+        let overlap = |source: &str| shapes_overlap(&p(source).shapes().unwrap());
+        assert!(!overlap("/posts{/:slug}?"));
+        assert!(!overlap("/tags/:tag*"));
+        assert!(!overlap("/entries{/}?"));
+        // `/docs/v1/intro` is both `/docs/*` and `/docs/v1/*`.
+        assert!(overlap("/docs{/v1}?/*"));
+    }
 
     fn p(source: &str) -> Pattern {
         parse(source).unwrap_or_else(|e| panic!("{source}: {e:?}"))
