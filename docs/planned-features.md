@@ -23,13 +23,15 @@ language as currently designed; this file lists what comes after it.
 - **Compiled mode.** Native binaries for general-purpose and systems
   programming, built by `skate build` from a `main` entry point, most
   likely through Cranelift. Still to design: the memory model.
-- **Running a file as a script.** `skate run file.sk8` runs a file once on
-  the web-mode interpreter, for migrations, scheduled jobs and admin
-  commands (PHP's command-line role). A script may be declared in
-  `skate.toml` (`[scripts.<name>]`) for a short name, grants of its own
-  and a place in the `.sk8r`; an undeclared one runs from a checkout.
-  A script is a `.sk8` file that exports `main`; its parameters are the
-  command line, as in compiled mode.
+- **More for scripts** (`skate run` is built, `docs/language.md` §15):
+  limits of a script's own, as keys in its `[scripts.<name>]` table;
+  short options and abbreviations, if asked for; `--dry-run` accepted
+  beside `--dryRun`; a chosen exit status per failure, as an
+  `ExitError extends Error`; catching a signal to finish a batch first;
+  an executable `.sk8r`.
+- **More of `@skate.io`:** `stdin`, files, an in-memory buffer and the
+  adapters over a `Writer` (`docs/language.md` §15 has `stdout`,
+  `stderr` and `print`).
 - **The request pipeline.** Typed middleware (for example,
   authentication producing a context with a `user`), prefix groups of
   routes. Routing and sessions are built (`docs/language.md` §12).
@@ -86,11 +88,10 @@ language as currently designed; this file lists what comes after it.
 - **TOML dates and times as parameters.** Refused for now: of TOML's four
   kinds only the offset date-time is an instant, so reading the others into
   a `Timestamp` needs its own decision.
-- **The rest of `@skate.process`:** `arguments` (blocked on script mode's
-  entry point -- args may arrive as a `main` parameter instead), `exit`,
-  `pid` and signal handling. `arguments` and `exit` are refused in web
-  mode: the arguments belong to `skate serve`, and an exit would take a
-  worker down. Graceful shutdown stays the server's job.
+- **The rest of `@skate.process`:** `pid` and signal handling. A
+  script's arguments are `main`'s parameters, and it ends by returning
+  from `main`, so there's no `arguments` and no `exit`. Graceful shutdown
+  stays the server's job.
 - **`@skate.system`:** what the program is running on, in one package --
   the machine (hostname, CPU count, memory) and the build target (OS,
   architecture, runtime version). Sketched, fully commented, in

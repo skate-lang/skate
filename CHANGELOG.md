@@ -90,6 +90,26 @@ do for you.
 
 ### Other changes
 
+- **`skate run` runs a script**: a `.sk8` file that exports `main`,
+  named by its path, by its name under `[scripts.<name>]` in
+  `skate.toml`, or by name in a `.sk8r` (`skate run app.sk8r prune`).
+  `main`'s parameters are the command line (positional without a
+  default, `--name value` with one; `--help` from the signature and its
+  `///` comment), and a line that doesn't fit runs nothing (status 2).
+  It exits 0, 1 for a failure, panic or limit (reported as a log entry),
+  or by the signal for SIGINT and SIGTERM; it runs in the profile's
+  working directory under its memory limit and no time limit. A
+  declared script gets grants of its own, `[scripts.<name>.files]` and
+  `.network`, and is built into the `.sk8r`, which `skate check
+  app.sk8r` lists. New errors: E0736 (a `main` parameter the command
+  line can't give), E0737 and E0738 (a declared script with no file or
+  no `main`), E0739 (a script's `main` returning a value).
+- **A file may start with `#!/usr/bin/env skate-run`** to run as a
+  script; such a file must export `main` (E0024, reworded).
+- **`@skate.io` has `print`, `stdout` and `stderr`**, the streams as
+  `Writer`s with `write`, `writeLine` and `flush`. Standard output is
+  line-buffered and standard error unbuffered, and neither splits a
+  log line.
 - **`skate serve` and `skate build` compile only the files the
   entrypoint reaches by import**, followed file by file into packages
   too, instead of every file under the source root. A file nothing
