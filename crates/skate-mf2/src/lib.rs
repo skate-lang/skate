@@ -28,6 +28,7 @@
 //! [W3C Message Resources]: https://github.com/w3c/message-resources
 //! [Unicode MessageFormat 2]: https://github.com/unicode-org/message-format-wg
 
+pub mod locale;
 pub mod message;
 pub mod plural;
 pub mod resource;

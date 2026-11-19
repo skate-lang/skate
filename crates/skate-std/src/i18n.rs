@@ -10,6 +10,7 @@
 
 use indexmap::IndexMap;
 use skate_bytecode::TypeDesc;
+use skate_mf2::locale::Served;
 use skate_vm::{Args, Key, Trap, Value, Vm};
 
 use crate::{Natives, wrong};
@@ -61,26 +62,30 @@ impl Translator {
         ])
     }
 
-    /// The served locale `tag` names, as its catalogs write it, case
-    /// aside.
-    fn find_served(&self, tag: &str) -> Option<String> {
+    /// The locales its catalogs are in.
+    fn list_served(&self) -> Vec<String> {
         self.catalogs
             .keys()
-            .map(|key| key.0.as_str())
-            .find(|served| served.eq_ignore_ascii_case(tag))
-            .map(str::to_string)
+            .map(|key| key.0.as_str().to_string())
+            .collect()
     }
 
-    /// The message `key` in `locale`, else in the default language.
-    fn find_message(&self, locale: &str, key: &str) -> Option<Value> {
-        [locale, self.default.as_str()]
-            .into_iter()
-            .find_map(|locale| {
-                let Value::Map(messages) = self.catalogs.get(&Key(Value::str(locale)))? else {
-                    return None;
-                };
-                messages.get(&Key(Value::str(key))).cloned()
-            })
+    /// `fallback`'s entries, in order.
+    fn list_fallback(&self) -> Vec<(String, String)> {
+        self.fallback
+            .iter()
+            .map(|(from, to)| (from.0.as_str().to_string(), to.as_str().to_string()))
+            .collect()
+    }
+
+    /// The message `key` from the first locale of `chain` that has it.
+    fn find_message(&self, chain: &[String], key: &str) -> Option<Value> {
+        chain.iter().find_map(|locale| {
+            let Value::Map(messages) = self.catalogs.get(&Key(Value::str(locale)))? else {
+                return None;
+            };
+            messages.get(&Key(Value::str(key))).cloned()
+        })
     }
 }
 
@@ -131,17 +136,25 @@ fn add_catalogs(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 
 fn bind_locale(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let translator = Translator::read(vm.arg(args, 0))?;
-    let preferred = match vm.arg(args, 2) {
+    let text = |value: &Value| match value {
         Value::Null => None,
         tag => Some(tag.as_str().to_string()),
     };
+    let header = text(vm.arg(args, 1));
+    let preferred = text(vm.arg(args, 2));
     let Value::Type(bound) = vm.arg(args, 3).clone() else {
         return Err(wrong("a bound translator without its type"));
     };
-    let locale = preferred
-        .and_then(|tag| translator.find_served(&tag))
-        .unwrap_or_else(|| translator.default.clone());
-    build(vm, &translator, &locale, &bound, "")
+    let locales = translator.list_served();
+    let fallback = translator.list_fallback();
+    let served = Served {
+        locales: &locales,
+        fallback: &fallback,
+        default: &translator.default,
+    };
+    let locale = served.match_locale(header.as_deref(), preferred.as_deref());
+    let chain = served.list_chain(&locale);
+    build(vm, &translator, &locale, &chain, &bound, "")
 }
 
 /// A record of `ty`'s shape, each field the message of its key (`prefix`
@@ -151,16 +164,24 @@ fn build(
     vm: &Vm<'_>,
     translator: &Translator,
     locale: &str,
+    chain: &[String],
     ty: &TypeDesc,
     prefix: &str,
 ) -> Result<Value, Trap> {
-    let TypeDesc::Record { tag, .. } = ty else {
+    let TypeDesc::Record { tag, args } = ty else {
         return Err(wrong("a bound translator whose type isn't a record"));
     };
     let code = vm.code();
     let layout = &code.layouts[usize::from(tag.0)];
+    // A shape's description carries its fields' types, a section's
+    // record among them.
+    let types = if args.len() == layout.fields.len() {
+        args
+    } else {
+        &layout.field_types
+    };
     let mut fields = Vec::with_capacity(layout.fields.len());
-    for (id, field_ty) in layout.fields.iter().zip(&layout.field_types) {
+    for (id, field_ty) in layout.fields.iter().zip(types) {
         let name = &code.fields[usize::from(id.0)];
         let key = if prefix.is_empty() {
             name.clone()
@@ -168,9 +189,9 @@ fn build(
             format!("{prefix}.{name}")
         };
         let value = match field_ty {
-            TypeDesc::Record { .. } => build(vm, translator, locale, field_ty, &key)?,
+            TypeDesc::Record { .. } => build(vm, translator, locale, chain, field_ty, &key)?,
             _ if prefix.is_empty() && name == "locale" => Value::str(locale),
-            _ => translator.find_message(locale, &key).ok_or_else(|| {
+            _ => translator.find_message(chain, &key).ok_or_else(|| {
                 wrong(&format!("no message `{key}` in `{locale}` or the default"))
             })?,
         };
