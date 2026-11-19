@@ -114,6 +114,11 @@ do for you.
   - `@skate.json`: `Json.from(value)` is `Json.fromData(value)`, and
     `json.as(Type)` is `json.readAs(Type)`.
   - `@skate.secret`: `Secret.of(value)` is `Secret.create(value)`.
+  - `@skate.crypto` and `@skate.bytes`: `bytes.random` is
+    `bytes.generateRandom`, `hmac` is `computeHmac`,
+    `equalInConstantTime` is `isEqualInConstantTime` (which `==` on a
+    `Secret` now suggests), and a `Totp`'s `code` and `setupLink` are
+    `generateCode` and `createSetupLink`.
 
 ### Other changes
 

@@ -18,7 +18,7 @@ dispatch r7 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBac
 dispatch r8 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
 
 fn index.jefe(algorithm%0: HmacDigest): string {
-    return call @skate.bytes.bytes.toHex(call @skate.crypto.hmac(call @skate.secret.Secret.create(bytes_from_text("Jefe")), bytes_from_text("what do ya want for nothing?"), algorithm%0))
+    return call @skate.bytes.bytes.toHex(call @skate.crypto.computeHmac(call @skate.secret.Secret.create(bytes_from_text("Jefe")), bytes_from_text("what do ya want for nothing?"), algorithm%0))
 }
 
 fn index.checked(password%0: string, stored%1: string | null): string {
@@ -87,7 +87,7 @@ fn index.shown(step%0: integer | null): string {
 fn index.main(): { badKey: string, badSecret: string, badStored: string, compare: string, drift: string, encrypted: string, hmacSha1: string, hmacSha256: string, hmacSha512: string, passwords: string, refused: string, setup: string, sha256: string, sha512: string, totpCodes: string, totpReplay: string, totpSecret: integer } {
     let sha256%0: string = call @skate.bytes.bytes.toHex(call @skate.crypto.hash(bytes_from_text("abc"), coerce("sha256" to Digest)))
     let sha512%1: string = call @skate.bytes.bytes.toHex(call @skate.crypto.hash(bytes_from_text("abc"), coerce("sha512" to Digest)))
-    let compare%2: string = call @skate.array.string[].join(call @skate.array.$Item[].map([call @skate.crypto.equalInConstantTime(bytes_from_text("abcd"), bytes_from_text("abcd")), call @skate.crypto.equalInConstantTime(bytes_from_text("abcd"), bytes_from_text("abce")), call @skate.crypto.equalInConstantTime(bytes_from_text("abc"), bytes_from_text("abcd"))]: boolean[], coerce(closure index.main#1 [] to (item: boolean) => string)), " ")
+    let compare%2: string = call @skate.array.string[].join(call @skate.array.$Item[].map([call @skate.crypto.isEqualInConstantTime(bytes_from_text("abcd"), bytes_from_text("abcd")), call @skate.crypto.isEqualInConstantTime(bytes_from_text("abcd"), bytes_from_text("abce")), call @skate.crypto.isEqualInConstantTime(bytes_from_text("abc"), bytes_from_text("abcd"))]: boolean[], coerce(closure index.main#1 [] to (item: boolean) => string)), " ")
     let passwords%3: string = call @skate.array.string[].join([call index.checked("Correct Horse", coerce(g15 to string | null)), call index.checked("correct horse", coerce(g15 to string | null)), call index.checked("Correct Horse", coerce(null to string | null)), call index.checked("Correct Horse", coerce(g16 to string | null)), call index.checked("Correct Horse", coerce(call @skate.crypto.hashPassword(call @skate.secret.Secret.create("Correct Horse")) to string | null))]: string[], " ")
     let sealed%4: bytes = call @skate.crypto.EncryptionKey.encrypt(g17, bytes_from_text("secret"), "users/1")
     let again%5: bytes = call @skate.crypto.EncryptionKey.encrypt(g17, bytes_from_text("secret"), "users/1")
@@ -145,7 +145,7 @@ fn index.main(): { badKey: string, badSecret: string, badStored: string, compare
         let written%46: string = totpCodes%10
         let written%47: string = totpReplay%32
         let written%48: string = drift%34
-        let written%49: string = call @skate.crypto.Totp.setupLink(secret%9, "Guest book", "ann@example.com")
+        let written%49: string = call @skate.crypto.Totp.createSetupLink(secret%9, "Guest book", "ann@example.com")
         let written%50: integer = call @skate.string.string.length(call @skate.secret.Secret.reveal(call @skate.crypto.Totp.toBase32(call @skate.crypto.Totp.generate())))
         let written%51: string = call index.secretProblem(call @skate.bytes.bytes.toBase32(bytes_from_text("1234567890123456789")))
         record { written%45, written%51, written%42, written%40, written%48, written%43, written%37, written%38, written%39, written%41, written%44, written%49, written%35, written%36, written%46, written%47, written%50 }
@@ -179,5 +179,5 @@ fn index.main#1(same%0: boolean): string {
 }
 
 fn index.main#2(seconds%0: integer): string captures [secret%1: Totp] {
-    return call @skate.crypto.Totp.code(secret%1, call @skate.timestamp.Timestamp.fromSeconds(seconds%0))
+    return call @skate.crypto.Totp.generateCode(secret%1, call @skate.timestamp.Timestamp.fromSeconds(seconds%0))
 }

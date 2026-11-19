@@ -1,4 +1,4 @@
-//! `@skate.crypto`, and `bytes.random`: the one file that calls the
+//! `@skate.crypto`, and `bytes.generateRandom`: the one file that calls the
 //! cryptographic library (`aws-lc-rs`), so another backend, such as a
 //! validated module, replaces this file and nothing else.
 //!
@@ -23,8 +23,11 @@ use crate::{Natives, panic};
 
 pub(crate) const NATIVES: Natives = &[
     ("@skate.crypto.hash", hash),
-    ("@skate.crypto.hmac", hmac_native),
-    ("@skate.crypto.equalInConstantTime", equal_in_constant_time),
+    ("@skate.crypto.computeHmac", hmac_native),
+    (
+        "@skate.crypto.isEqualInConstantTime",
+        equal_in_constant_time,
+    ),
     ("@skate.crypto.hashPassword", hash_password),
     ("@skate.crypto.verifyPassword", verify_password),
     ("@skate.crypto.EncryptionKey.parse", encryption_key),
@@ -33,8 +36,8 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.crypto.Totp.generate", totp_generate),
     ("@skate.crypto.Totp.parse", totp_parse),
     ("@skate.crypto.Totp.toBase32", totp_to_base32),
-    ("@skate.crypto.Totp.setupLink", totp_setup_link),
-    ("@skate.crypto.Totp.code", totp_code),
+    ("@skate.crypto.Totp.createSetupLink", totp_setup_link),
+    ("@skate.crypto.Totp.generateCode", totp_code),
     ("@skate.crypto.Totp.verify", totp_verify),
     ("@skate.crypto.SigningKey.parse", signing_key),
     ("@skate.crypto.VerifyingKey.parse", verifying_key),
@@ -102,7 +105,7 @@ fn hmac_algorithm(name: &str) -> Result<hmac::Algorithm, Trap> {
         "sha1" => hmac::HMAC_SHA1_FOR_LEGACY_USE_ONLY,
         "sha256" => hmac::HMAC_SHA256,
         "sha512" => hmac::HMAC_SHA512,
-        other => return Err(panic(format!("`hmac` has no algorithm `{other}`"))),
+        other => return Err(panic(format!("`computeHmac` has no algorithm `{other}`"))),
     })
 }
 
@@ -112,7 +115,7 @@ fn sign_hmac(algorithm: hmac::Algorithm, key: &[u8], data: &[u8]) -> Vec<u8> {
         .to_vec()
 }
 
-/// `hmac(key, data, algorithm)`.
+/// `computeHmac(key, data, algorithm)`.
 fn hmac_native(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let key = bytes_arg(vm, args, 0)?;
     let data = bytes_arg(vm, args, 1)?;
@@ -120,7 +123,7 @@ fn hmac_native(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::bytes(sign_hmac(algorithm, &key, &data)))
 }
 
-/// `equalInConstantTime(left, right)`: the time depends on the lengths
+/// `isEqualInConstantTime(left, right)`: the time depends on the lengths
 /// alone.
 fn equal_in_constant_time(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let left = bytes_arg(vm, args, 0)?;
@@ -475,7 +478,7 @@ fn percent_encode(text: &str) -> String {
     out
 }
 
-/// `secret.setupLink(issuer, account)`: the key URI format, leaving out
+/// `secret.createSetupLink(issuer, account)`: the key URI format, leaving out
 /// `algorithm`, `digits` and `period`, since only the defaults work.
 fn totp_setup_link(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let secret = crate::bytes::encode_base32(&totp_secret(vm, args)?);
@@ -508,7 +511,7 @@ fn step_at(micros: i64) -> i64 {
     micros.div_euclid(1_000_000).div_euclid(TOTP_STEP_SECONDS)
 }
 
-/// `secret.code(at)`.
+/// `secret.generateCode(at)`.
 fn totp_code(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let secret = totp_secret(vm, args)?;
     let step = step_at(vm.arg(args, 1).as_int());

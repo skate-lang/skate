@@ -4,7 +4,7 @@
 //
 // This file is plain Skate, with no `native` in it: everything it does
 // uses functions any program can call (`request.cookies`, `setCookie`,
-// `Lock`, `bytes.random`, `hash`, `Json`, `Database`, `Redis`), so a
+// `Lock`, `bytes.generateRandom`, `hash`, `Json`, `Database`, `Redis`), so a
 // scheme of your own, such as signed tokens, is built from the same
 // parts.
 //
@@ -448,7 +448,7 @@ constant lockAs = (
     // says, later, whether this session was already saved.
     if (id == null) {
         constant fresh = try Lock.acquire(
-            `session/new/{bytes.random(16).toHex()}`,
+            `session/new/{bytes.generateRandom(16).toHex()}`,
             Duration.fromSeconds(0),
         ).catch((error) => failure(SessionBusy({})));
         return ok(Session({ data: null, id: null, lock: fresh, sessions: self }));
@@ -533,7 +533,7 @@ export constant save = (
         return ok(response);
     }
     // A new session, or a renewed one: a new identifier and a new start.
-    constant id = bytes.random(32).toBase64(urlSafe = true);
+    constant id = bytes.generateRandom(32).toBase64(urlSafe = true);
     constant stored = Stored({ created: at, seen: at, data: Json.fromData(data) });
     try sessions.backend.removeExpired(at);
     try sessions.write(keyOf(id), stored);

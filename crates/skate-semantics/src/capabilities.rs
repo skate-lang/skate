@@ -56,7 +56,7 @@ pub fn classify(symbol: &str) -> &'static [&'static str] {
         "@skate.process.profileName" => &["environment"],
         "@skate.log.log" => &["log"],
         _ if symbol.starts_with("@skate.crypto.") => &["crypto"],
-        "@skate.bytes.bytes.random" => &["crypto"],
+        "@skate.bytes.bytes.generateRandom" => &["crypto"],
         _ => &[],
     }
 }

@@ -547,12 +547,12 @@ constant unhandled = (): string => {
 // bytes arrives whole, and one of 4097 closes 1009.
 constant limit = (): string => {
     constant client = connect('/measure');
-    constant fits = bytes.random(4096);
+    constant fits = bytes.generateRandom(4096);
     client.sendBytes(fits);
     constant echo = client.receivedBytes[0] ?? panic('an echo');
     constant same = (echo == fits) ? 'same' : 'changed';
     constant open = code(client);
-    client.sendBytes(bytes.random(4097));
+    client.sendBytes(bytes.generateRandom(4097));
     return `{all(client)} {same} {open} | {code(client)}`;
 };
 

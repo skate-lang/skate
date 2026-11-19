@@ -1,5 +1,5 @@
 // Cryptography: hashes, HMACs, passwords, encryption and one-time
-// codes. `import @skate.crypto [hash, hmac, EncryptionKey];`
+// codes. `import @skate.crypto [hash, computeHmac, EncryptionKey];`
 //
 // Every algorithm is NIST-approved, and Skate's own choices follow
 // CNSA 2.0 (AES-256, SHA-512). This is not a FIPS 140-3 validated
@@ -22,7 +22,7 @@ import @skate.typing [opaque];
 // PKCE, content addresses).
 export type Digest = 'sha256' | 'sha512';
 
-// The digests `hmac` takes: `hash`'s, and `'sha1'`, which only HMAC may
+// The digests `computeHmac` takes: `hash`'s, and `'sha1'`, which only HMAC may
 // use. HMAC-SHA-1 is still sound and still approved, and it's what
 // authenticator apps compute (see `Totp`); SHA-1 alone is not.
 export type HmacDigest = 'sha1' | 'sha256' | 'sha512';
@@ -33,12 +33,16 @@ export constant hash = (data: bytes, algorithm: Digest): bytes => native;
 
 // The HMAC of `data` under `key`: proof that whoever made it holds the
 // key, as a webhook's signature is. Check one with
-// `equalInConstantTime`, never `==`.
-export constant hmac = (key: Secret<bytes>, data: bytes, algorithm: HmacDigest): bytes => native;
+// `isEqualInConstantTime`, never `==`.
+export constant computeHmac = (
+    key: Secret<bytes>,
+    data: bytes,
+    algorithm: HmacDigest,
+): bytes => native;
 
 // Whether two byte sequences are equal, in time that depends only on
 // their lengths, so a wrong guess doesn't reveal how close it was.
-export constant equalInConstantTime = (left: bytes, right: bytes): boolean => native;
+export constant isEqualInConstantTime = (left: bytes, right: bytes): boolean => native;
 
 // What `verifyPassword` found. `'outdated'` is a correct password whose
 // stored hash was made with other settings than this release's: store
@@ -128,11 +132,11 @@ export constant toBase32 = (self: Totp): Secret<string> => native;
 
 // The link an authenticator app reads, usually from a QR code the page
 // draws: `otpauth://totp/Guestbook:ann%40example.com?secret=…&issuer=Guestbook`.
-export constant setupLink = (self: Totp, issuer: string, account: string): string => native;
+export constant createSetupLink = (self: Totp, issuer: string, account: string): string => native;
 
 // The code at an instant: for tests, and for showing what to expect.
 // Checking one is `verify`.
-export constant code = (self: Totp, at: Timestamp = Timestamp.now()): string => native;
+export constant generateCode = (self: Totp, at: Timestamp = Timestamp.now()): string => native;
 
 // The time step `code` belongs to, or `null` if it's wrong. `after` is
 // the step this user's last accepted code matched, or `null` for none:

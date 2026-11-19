@@ -1,8 +1,8 @@
-// feature: a stateless signed token (a JWT, HS256) built in plain Skate from the standard library's primitives (`hmac`, `equalInConstantTime`, base64url, `Json`): it reads jwt.io's example token, writes the same one, and refuses another key, a changed payload and another algorithm
+// feature: a stateless signed token (a JWT, HS256) built in plain Skate from the standard library's primitives (`computeHmac`, `isEqualInConstantTime`, base64url, `Json`): it reads jwt.io's example token, writes the same one, and refuses another key, a changed payload and another algorithm
 // describes: "Cookies, locks and sessions"
 // expect: { changed: 'refused', otherAlgorithm: 'refused', otherKey: 'refused', read: 'John Doe 1516239022', written: 'same' }
 
-import @skate.crypto [equalInConstantTime, hmac];
+import @skate.crypto [isEqualInConstantTime, computeHmac];
 import @skate.http [Forbidden];
 import @skate.json [Json];
 
@@ -18,7 +18,7 @@ constant decoded = (text: string): Result<bytes, Forbidden> =>
 // `claims` signed with `key`.
 constant sign = (key: Secret<bytes>, claims: Claims): string => {
     constant signed = `{encoded(bytes('{"alg":"HS256","typ":"JWT"}'))}.{encoded(bytes(Json.encode(claims)))}`;
-    return `{signed}.{encoded(hmac(key, bytes(signed), 'sha256'))}`;
+    return `{signed}.{encoded(computeHmac(key, bytes(signed), 'sha256'))}`;
 };
 
 // The claims of a token `key` signed.
@@ -29,7 +29,8 @@ constant verify = (key: Secret<bytes>, token: string): Result<Claims, Forbidden>
     constant signed = `{parts[0] ?? ''}.{parts[1] ?? ''}`;
     constant signature = try decoded(parts[2] ?? '');
     // Checked, in constant time, before anything in the token is read.
-    fail refused if (equalInConstantTime(hmac(key, bytes(signed), 'sha256'), signature) == false);
+    fail refused if (isEqualInConstantTime(computeHmac(key, bytes(signed), 'sha256'), signature) ==
+        false);
     // The algorithm is the one this code uses, never one the token picks.
     constant headerText = string(try decoded(parts[0] ?? '')) ?? fail refused;
     constant header = try Json.decode(Header, headerText).catch((error) => failure(refused));
@@ -57,7 +58,7 @@ export constant main = (): {
     // The same claims under an `alg` other than HS256, signed correctly:
     // refused all the same.
     constant other = `{encoded(bytes('{"alg":"HS512","typ":"JWT"}'))}.{(example.split('.'))[1] ?? ''}`;
-    constant otherSigned = `{other}.{encoded(hmac(key, bytes(other), 'sha256'))}`;
+    constant otherSigned = `{other}.{encoded(computeHmac(key, bytes(other), 'sha256'))}`;
     return {
         read: outcome(verify(key, example)),
         written: (sign(key, Claims({ sub: '1234567890', name: 'John Doe', iat: 1516239022 })) ==

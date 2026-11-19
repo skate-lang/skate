@@ -4073,7 +4073,7 @@ pub(crate) fn secret_compared(
             format!("{value}.reveal()")
         }
     };
-    let call = format!("equalInConstantTime({}, {})", side(left), side(right));
+    let call = format!("isEqualInConstantTime({}, {})", side(left), side(right));
     let call = if op == "==" {
         call
     } else {
@@ -4083,7 +4083,7 @@ pub(crate) fn secret_compared(
         .primary(span(file, at), "this compares a secret")
         .note("`==` stops at the first difference, so how long it takes tells an attacker how much of a guess was right.")
         .help(format!(
-            "compare in constant time, after `import @skate.crypto [equalInConstantTime];`: `{call}`"
+            "compare in constant time, after `import @skate.crypto [isEqualInConstantTime];`: `{call}`"
         ))
 }
 

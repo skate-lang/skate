@@ -20,7 +20,7 @@ fn reveal(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 }
 
 /// What a secret holds, for the natives that take one (`hashPassword`,
-/// `hmac`, keys); any other value is itself.
+/// `computeHmac`, keys); any other value is itself.
 pub(crate) fn revealed(value: &Value) -> Value {
     match value {
         Value::Secret(inner) => inner.0.clone(),

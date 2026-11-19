@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "hexadecimal, base64 and base32 both ways (`bytes.fromHex`, `toHex`, `bytes.fromBase64`, `toBase64`, `bytes.fromBase32`, `toBase32`), and `bytes.random`; a refusal never repeats the text"
+description: "hexadecimal, base64 and base32 both ways (`bytes.fromHex`, `toHex`, `bytes.fromBase64`, `toBase64`, `bytes.fromBase32`, `toBase32`), and `bytes.generateRandom`; a refusal never repeats the text"
 ---
 fn index.parsed (src/index.sk8) params=1 captures=0 frame=8
     ; r0=hex r1=result
@@ -216,16 +216,16 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=72
    66  LoadConst r41, "MZ======"            ; 65:40
    67  Call r41, index.base32Problem        ; 65:26
    68  Move r17, r41
-   69  LoadInt r48, 32                      ; 67:32
-   70  Call r48, @skate.bytes.bytes.random  ; 67:19
+   69  LoadInt r48, 32                      ; 67:40
+   70  Call r48, @skate.bytes.bytes.generateRandom ; 67:19
    71  Move r47, r48
    72  Call r47, @skate.bytes.bytes.length
    73  Move r46, r47
    74  ToText r45, r46, s64
    75  LoadConst r49, " "                   ; 67:17
    76  ConcatStr r44, r45, r49
-   77  LoadInt r53, 32                      ; 67:58
-   78  Call r53, @skate.bytes.bytes.random  ; 67:45
+   77  LoadInt r53, 32                      ; 67:74
+   78  Call r53, @skate.bytes.bytes.generateRandom ; 67:53
    79  Move r52, r53
    80  Call r52, @skate.bytes.bytes.length
    81  Move r51, r52
@@ -233,17 +233,17 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=72
    83  ConcatStr r43, r44, r50              ; 67:17
    84  LoadConst r54, " "
    85  ConcatStr r42, r43, r54
-   86  LoadInt r58, 32                      ; 67:85
-   87  Call r58, @skate.bytes.bytes.random  ; 67:72
+   86  LoadInt r58, 32                      ; 67:109
+   87  Call r58, @skate.bytes.bytes.generateRandom ; 67:88
    88  Move r57, r58
-   89  LoadInt r60, 32                      ; 67:105
-   90  Call r60, @skate.bytes.bytes.random  ; 67:92
+   89  LoadInt r60, 32                      ; 67:137
+   90  Call r60, @skate.bytes.bytes.generateRandom ; 67:116
    91  Move r59, r60
-   92  Eq r56, r57, r59                     ; 67:72
-   93  JumpIfFalse r56, -> 96               ; 67:71
-   94  LoadConst r55, "equal"               ; 67:112
-   95  Jump -> 97                           ; 67:71
-   96  LoadConst r55, "different"           ; 67:122
+   92  Eq r56, r57, r59                     ; 67:88
+   93  JumpIfFalse r56, -> 96               ; 67:87
+   94  LoadConst r55, "equal"               ; 67:144
+   95  Jump -> 97                           ; 67:87
+   96  LoadConst r55, "different"           ; 67:154
    97  ConcatStr r18, r42, r55              ; 67:17
    98  Move r61, r9                         ; 53:14
    99  Move r62, r14                        ; 62:17

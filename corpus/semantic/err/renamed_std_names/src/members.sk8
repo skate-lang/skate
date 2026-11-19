@@ -1,5 +1,6 @@
 // Members of the standard library's types by the names they had before
 // every function's name started with a verb: each is renamed in place.
+import @skate.crypto [Totp];
 import @skate.json [Json];
 import @skate.sql [Database, sql];
 
@@ -9,3 +10,6 @@ constant maybe = (db: Database): string | null => db.oneOrNull(string, sql`SELEC
 constant name = (json: Json): string => json['name']?.as(string) ?? '';
 constant wrapped = (count: integer): Json => Json.from(count);
 constant hidden = (password: string): Secret<string> => Secret.of(password);
+constant salt = (): bytes => bytes.random(16);
+constant code = (totp: Totp): string => totp.code();
+constant link = (totp: Totp): string => totp.setupLink('Shop', 'ann');

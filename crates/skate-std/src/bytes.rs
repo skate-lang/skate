@@ -16,7 +16,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.bytes.bytes.toBase64", to_base64),
     ("@skate.bytes.bytes.fromBase32", from_base32),
     ("@skate.bytes.bytes.toBase32", to_base32),
-    ("@skate.bytes.bytes.random", random),
+    ("@skate.bytes.bytes.generateRandom", random),
 ];
 
 /// The bytes a `bytes` argument holds, borrowed: a large one (an
@@ -413,13 +413,13 @@ fn to_base32(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::str(encode_base32(data(vm, args)?)))
 }
 
-/// `bytes.random(length)`: from the cryptographic library's generator,
+/// `bytes.generateRandom(length)`: from the cryptographic library's generator,
 /// the only one there is.
 fn random(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let length = vm.arg(args, 0).as_int();
     let Ok(length) = usize::try_from(length) else {
         return Err(panic(format!(
-            "`bytes.random` can't make a negative number of bytes ({length})"
+            "`bytes.generateRandom` can't make a negative number of bytes ({length})"
         )));
     };
     Ok(Value::bytes(crate::crypto::random(length)?))

@@ -541,7 +541,7 @@ fn index.limit(): string {
         let arg1%1: Headers = call index.connect#default.headers(arg0%0)
         call index.connect(arg0%0, arg1%1)
     }
-    let fits%3: bytes = call @skate.bytes.bytes.random(4096: integer)
+    let fits%3: bytes = call @skate.bytes.bytes.generateRandom(4096: integer)
     call @skate.test.WebSocketClient.sendBytes(client%2, fits%3)
     let echo%5: bytes = or_else({
         let entry%4: Result<bytes, IndexOutOfRange> = get(call @skate.test.WebSocketClient.receivedBytes(client%2), 0: integer)
@@ -549,7 +549,7 @@ fn index.limit(): string {
     }, panic("an echo"))
     let same%6: string = if(equal(echo%5, fits%3), "same", "changed")
     let open%7: integer = call index.code(client%2)
-    call @skate.test.WebSocketClient.sendBytes(client%2, call @skate.bytes.bytes.random(4097: integer))
+    call @skate.test.WebSocketClient.sendBytes(client%2, call @skate.bytes.bytes.generateRandom(4097: integer))
     return add(add(add(add(add(add(call index.all(client%2), " "), same%6), " "), to_text(open%7)), " | "), to_text(call index.code(client%2)))
 }
 

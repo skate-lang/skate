@@ -1,9 +1,9 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a stateless signed token (a JWT, HS256) built in plain Skate from the standard library's primitives (`hmac`, `equalInConstantTime`, base64url, `Json`): it reads jwt.io's example token, writes the same one, and refuses another key, a changed payload and another algorithm"
+description: "a stateless signed token (a JWT, HS256) built in plain Skate from the standard library's primitives (`computeHmac`, `isEqualInConstantTime`, base64url, `Json`): it reads jwt.io's example token, writes the same one, and refuses another key, a changed payload and another algorithm"
 ---
 SOURCE_FILE
-  COMMENT "// feature: a stateless signed token (a JWT, HS256) built in plain Skate from the standard library's primitives (`hmac`, `equalInConstantTime`, base64url, `Json`): it reads jwt.io's example token, writes the same one, and refuses another key, a changed payload and another algorithm"
+  COMMENT "// feature: a stateless signed token (a JWT, HS256) built in plain Skate from the standard library's primitives (`computeHmac`, `isEqualInConstantTime`, base64url, `Json`): it reads jwt.io's example token, writes the same one, and refuses another key, a changed payload and another algorithm"
   WHITESPACE "\n"
   COMMENT "// describes: \"Cookies, locks and sessions\""
   WHITESPACE "\n"
@@ -23,12 +23,12 @@ SOURCE_FILE
       L_BRACK "["
       IMPORT_ITEM
         NAME_REF
-          IDENT "equalInConstantTime"
+          IDENT "isEqualInConstantTime"
       COMMA ","
       WHITESPACE " "
       IMPORT_ITEM
         NAME_REF
-          IDENT "hmac"
+          IDENT "computeHmac"
       R_BRACK "]"
     SEMICOLON ";"
   WHITESPACE "\n"
@@ -437,7 +437,7 @@ SOURCE_FILE
                     L_PAREN "("
                     CALL_EXPR
                       NAME_REF
-                        IDENT "hmac"
+                        IDENT "computeHmac"
                       ARG_LIST
                         L_PAREN "("
                         NAME_REF
@@ -708,12 +708,12 @@ SOURCE_FILE
               BIN_EXPR
                 CALL_EXPR
                   NAME_REF
-                    IDENT "equalInConstantTime"
+                    IDENT "isEqualInConstantTime"
                   ARG_LIST
                     L_PAREN "("
                     CALL_EXPR
                       NAME_REF
-                        IDENT "hmac"
+                        IDENT "computeHmac"
                       ARG_LIST
                         L_PAREN "("
                         NAME_REF
@@ -740,7 +740,7 @@ SOURCE_FILE
                     R_PAREN ")"
                 WHITESPACE " "
                 EQ2 "=="
-                WHITESPACE " "
+                WHITESPACE "\n        "
                 LITERAL
                   FALSE_KW "false"
               R_PAREN ")"
@@ -1305,7 +1305,7 @@ SOURCE_FILE
                   L_PAREN "("
                   CALL_EXPR
                     NAME_REF
-                      IDENT "hmac"
+                      IDENT "computeHmac"
                     ARG_LIST
                       L_PAREN "("
                       NAME_REF

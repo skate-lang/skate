@@ -115,11 +115,11 @@ pub fn foreign(name: &str) -> Option<Foreign> {
             None,
         ),
         "sha1" | "SHA1" => (
-            "SHA-1 alone isn't provided: collisions have been found. `hash(data, 'sha512')` from `@skate.crypto` is the digest; HMAC-SHA-1, which is still sound, is `hmac(key, data, 'sha1')`, for authenticator codes (`Totp`).",
+            "SHA-1 alone isn't provided: collisions have been found. `hash(data, 'sha512')` from `@skate.crypto` is the digest; HMAC-SHA-1, which is still sound, is `computeHmac(key, data, 'sha1')`, for authenticator codes (`Totp`).",
             None,
         ),
         "sha256" | "sha512" | "sha384" | "SHA256" | "SHA512" | "createHash" | "hashlib" => (
-            "Digests are one function with the algorithm named: `hash(data, 'sha512')`, or `hmac(key, data, 'sha256')`, from `@skate.crypto`.",
+            "Digests are one function with the algorithm named: `hash(data, 'sha512')`, or `computeHmac(key, data, 'sha256')`, from `@skate.crypto`.",
             None,
         ),
         "bcrypt" | "argon2" | "scrypt" | "password_hash" => (
@@ -347,6 +347,15 @@ const RENAMED: &[(&str, &str, &str)] = &[
     ("Json", "from", "fromData"),
     ("Json", "as", "readAs"),
     ("Secret", "of", "create"),
+    ("bytes", "random", "generateRandom"),
+    ("@skate.crypto", "hmac", "computeHmac"),
+    (
+        "@skate.crypto",
+        "equalInConstantTime",
+        "isEqualInConstantTime",
+    ),
+    ("Totp", "code", "generateCode"),
+    ("Totp", "setupLink", "createSetupLink"),
 ];
 
 /// What `old` is called now on `owner` (a type, or a standard-library

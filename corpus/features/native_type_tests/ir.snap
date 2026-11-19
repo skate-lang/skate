@@ -28,7 +28,7 @@ fn index.main(): { encryption: string, lock: string, signing: string, verifying:
     }
     let encryption%5: EncryptionKey = {
         let result%4: Result<EncryptionKey, InvalidKey> = call @skate.crypto.EncryptionKey.parse(call @skate.secret.Secret.create({
-            let arg0%2: bytes = call @skate.bytes.bytes.random(32: integer)
+            let arg0%2: bytes = call @skate.bytes.bytes.generateRandom(32: integer)
             let arg1%3: boolean = call @skate.bytes.toBase64#default.urlSafe(arg0%2)
             call @skate.bytes.bytes.toBase64(arg0%2, arg1%3)
         }))

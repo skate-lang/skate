@@ -1,4 +1,4 @@
-// feature: hexadecimal, base64 and base32 both ways (`bytes.fromHex`, `toHex`, `bytes.fromBase64`, `toBase64`, `bytes.fromBase32`, `toBase32`), and `bytes.random`; a refusal never repeats the text
+// feature: hexadecimal, base64 and base32 both ways (`bytes.fromHex`, `toHex`, `bytes.fromBase64`, `toBase64`, `bytes.fromBase32`, `toBase32`), and `bytes.generateRandom`; a refusal never repeats the text
 // describes: "Primitives and numbers"
 // expect: { bad: 'this isn\'t hexadecimal: the character at 2 is neither a hex digit nor a space, and only whitespace may separate bytes', base32: 'MZXW6===', base32Back: 'foo', base32Lowercase: 'this isn\'t base32: the character at 0 isn\'t in the alphabet', base32StrayBits: 'this isn\'t base32: the character at 1 carries bits the padding leaves no room for, so it means nothing', decoded: 'hello', notUtf8: 'the bytes aren\'t valid UTF-8: the first byte that isn\'t part of a character is at 0', padded: 'aGk=', random: '32 32 different', roundTrip: '89504e47', truncated: 'this isn\'t base64: it is 3 characters, and it comes in groups of four, padded with `=`' }
 
@@ -64,6 +64,6 @@ export constant main = (): {
         base32Lowercase: base32Problem('mzxw6==='),
         base32StrayBits: base32Problem('MZ======'),
         // Two draws of 32 bytes are each 32 long, and differ.
-        random: `{bytes.random(32).length} {bytes.random(32).length} {(bytes.random(32) == bytes.random(32)) ? 'equal' : 'different'}`,
+        random: `{bytes.generateRandom(32).length} {bytes.generateRandom(32).length} {(bytes.generateRandom(32) == bytes.generateRandom(32)) ? 'equal' : 'different'}`,
     };
 };

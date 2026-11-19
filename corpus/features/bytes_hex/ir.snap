@@ -1,12 +1,12 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "hexadecimal, base64 and base32 both ways (`bytes.fromHex`, `toHex`, `bytes.fromBase64`, `toBase64`, `bytes.fromBase32`, `toBase32`), and `bytes.random`; a refusal never repeats the text"
+description: "hexadecimal, base64 and base32 both ways (`bytes.fromHex`, `toHex`, `bytes.fromBase64`, `toBase64`, `bytes.fromBase32`, `toBase32`), and `bytes.generateRandom`; a refusal never repeats the text"
 ---
 fn index.parsed(hex%0: string): Result<bytes, InvalidHex> {
     return ok({
         let result%1: Result<bytes, InvalidHex> = call @skate.bytes.bytes.fromHex(hex%0)
         if is_failure(result%1) {
-            return propagate(result%1) @1217
+            return propagate(result%1) @1225
         }
         unwrap_ok(result%1)
     })
@@ -102,7 +102,7 @@ fn index.main(): { bad: string, base32: string, base32Back: string, base32Lowerc
         let written%15: string = call index.base32Problem("MZXW6===")
         let written%16: string = call index.base32Problem("mzxw6===")
         let written%17: string = call index.base32Problem("MZ======")
-        let written%18: string = add(add(add(add(to_text(call @skate.bytes.bytes.length(call @skate.bytes.bytes.random(32: integer))), " "), to_text(call @skate.bytes.bytes.length(call @skate.bytes.bytes.random(32: integer)))), " "), if(equal(call @skate.bytes.bytes.random(32: integer), call @skate.bytes.bytes.random(32: integer)), "equal", "different"))
+        let written%18: string = add(add(add(add(to_text(call @skate.bytes.bytes.length(call @skate.bytes.bytes.generateRandom(32: integer))), " "), to_text(call @skate.bytes.bytes.length(call @skate.bytes.bytes.generateRandom(32: integer)))), " "), if(equal(call @skate.bytes.bytes.generateRandom(32: integer), call @skate.bytes.bytes.generateRandom(32: integer)), "equal", "different"))
         record { written%9, written%14, written%15, written%16, written%17, written%12, written%10, written%11, written%18, written%8, written%13 }
     }
 }

@@ -4,8 +4,8 @@
 
 import @skate.crypto [
     hash,
-    hmac,
-    equalInConstantTime,
+    computeHmac,
+    isEqualInConstantTime,
     hashPassword,
     verifyPassword,
     EncryptionKey,
@@ -18,7 +18,11 @@ import @skate.timestamp [Timestamp];
 
 // RFC 4231's (and RFC 2202's) second test: key `Jefe`.
 constant jefe = (algorithm: 'sha1' | 'sha256' | 'sha512'): string =>
-    hmac(Secret.create(bytes('Jefe')), bytes('what do ya want for nothing?'), algorithm).toHex();
+    computeHmac(
+        Secret.create(bytes('Jefe')),
+        bytes('what do ya want for nothing?'),
+        algorithm,
+    ).toHex();
 
 // A password check as text, failures included.
 constant checked = (
@@ -93,9 +97,9 @@ export constant main = (): {
     constant sha512 = hash(bytes('abc'), 'sha512').toHex();
     // Equal; differing only in the last byte; a prefix.
     constant compare = [
-        equalInConstantTime(bytes('abcd'), bytes('abcd')),
-        equalInConstantTime(bytes('abcd'), bytes('abce')),
-        equalInConstantTime(bytes('abc'), bytes('abcd')),
+        isEqualInConstantTime(bytes('abcd'), bytes('abcd')),
+        isEqualInConstantTime(bytes('abcd'), bytes('abce')),
+        isEqualInConstantTime(bytes('abc'), bytes('abcd')),
     ].map((same) => `{same}`).join(' ');
     // Right; wrong only in case; no such account; right, but stored with
     // fewer iterations than this release uses; and a fresh hash.
@@ -127,7 +131,7 @@ export constant main = (): {
         1234567890,
         2000000000,
         20000000000,
-    ].map((seconds) => secret.code(Timestamp.fromSeconds(seconds))).join(' ');
+    ].map((seconds) => secret.generateCode(Timestamp.fromSeconds(seconds))).join(' ');
     constant at59 = Timestamp.fromSeconds(59);
     // Accepted once (step 1); refused again with `after = 1`; a wrong
     // code; and a code that isn't six digits.
@@ -160,7 +164,7 @@ export constant main = (): {
         totpCodes,
         totpReplay,
         drift,
-        setup: secret.setupLink('Guest book', 'ann@example.com'),
+        setup: secret.createSetupLink('Guest book', 'ann@example.com'),
         totpSecret: Totp.generate().toBase32().reveal().length,
         badSecret: secretProblem(bytes('1234567890123456789').toBase32()),
     };

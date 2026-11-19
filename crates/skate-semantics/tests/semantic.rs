@@ -909,6 +909,31 @@ fn an_old_standard_library_name_is_fixed_to_its_new_one() {
             "of",
             &["constant hidden = (password: string): Secret<string> => Secret.create(password);"],
         ),
+        (
+            "members.sk8",
+            "random",
+            &["constant salt = (): bytes => bytes.generateRandom(16);"],
+        ),
+        (
+            "members.sk8",
+            "code",
+            &["constant code = (totp: Totp): string => totp.generateCode();"],
+        ),
+        (
+            "members.sk8",
+            "setupLink",
+            &["constant link = (totp: Totp): string => totp.createSetupLink('Shop', 'ann');"],
+        ),
+        (
+            "crypto.sk8",
+            "hmac",
+            &["import @skate.crypto [computeHmac, equalInConstantTime];"],
+        ),
+        (
+            "crypto.sk8",
+            "equalInConstantTime",
+            &["import @skate.crypto [hmac, isEqualInConstantTime];"],
+        ),
     ] {
         assert_eq!(
             fixed(file, old),
