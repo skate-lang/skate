@@ -28,6 +28,8 @@ language as currently designed; this file lists what comes after it.
   commands (PHP's command-line role). A script may be declared in
   `skate.toml` (`[scripts.<name>]`) for a short name, grants of its own
   and a place in the `.sk8r`; an undeclared one runs from a checkout.
+  A script is a `.sk8` file that exports `main`; its parameters are the
+  command line, as in compiled mode.
 - **The request pipeline.** Typed middleware (for example,
   authentication producing a context with a `user`), prefix groups of
   routes. Routing and sessions are built (`docs/language.md` §12).
@@ -128,6 +130,11 @@ language as currently designed; this file lists what comes after it.
 
 ## Possible
 
+- **Top-level statements in a script.** A script's top level holding
+  statements, run top to bottom, as sugar for a `main` with no
+  parameters. Only if real scripts show `export constant main = …` as
+  ceremony, and only with statements and constants running in the
+  order written.
 - **A `*` in file allowlist entries.** Only in the last part of a path
   (`'/var/images/*.png'`), never crossing a `/` or matching a leading
   `.`, with capitals compared as everywhere else. A folder grant covers
