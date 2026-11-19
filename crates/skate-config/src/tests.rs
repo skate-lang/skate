@@ -1545,3 +1545,65 @@ fn rotate_log_and_keep_logs_come_together() {
         "{problems}"
     );
 }
+
+/// `[scripts.<name>]` declares a script: its file, and grants that add to
+/// the profile's for that script only, never to the profile itself.
+#[test]
+fn a_script_is_declared_with_its_own_grants() {
+    let (config, problems) = check(
+        "[files]\nread = ['templates/']\n\n[network]\ndestinations = ['https://api.stripe.com']\n\n\
+         [scripts.prune]\nentrypoint = 'scripts/prune.sk8'\n\n\
+         [scripts.export]\nentrypoint = 'scripts/export.sk8'\n\n\
+         [scripts.export.files]\nwrite = ['exports/']\n\n\
+         [scripts.export.network]\ndestinations = ['https://reports.example.com']\n",
+    );
+    assert_eq!(problems, "");
+    let names: Vec<&str> = config.scripts.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["prune", "export"]);
+    let export = config.script("export").expect("declared");
+    assert_eq!(export.entrypoint, "scripts/export.sk8");
+    let production = config.profile("production").expect("built in");
+    let for_export = production.for_script(export);
+    let texts = |list: &[FileEntry]| list.iter().map(FileEntry::text).collect::<Vec<_>>();
+    assert_eq!(texts(&for_export.files.read), ["templates/"]);
+    assert_eq!(texts(&for_export.files.write), ["exports/"]);
+    let destinations: Vec<String> = for_export
+        .destinations
+        .iter()
+        .map(Destination::text)
+        .collect();
+    assert_eq!(
+        destinations,
+        ["https://api.stripe.com", "https://reports.example.com"]
+    );
+    // The other script, and the profile itself, have only the program's.
+    let for_prune = production.for_script(config.script("prune").expect("declared"));
+    assert_eq!(texts(&for_prune.files.write), Vec::<String>::new());
+    assert_eq!(texts(&production.files.write), Vec::<String>::new());
+    assert_eq!(production.destinations.len(), 1);
+}
+
+/// A script's name can't hold `.` or `/` (`skate run` would read it as
+/// a path), it needs an `entrypoint`, and its table holds nothing else.
+#[test]
+fn a_script_table_says_what_it_gets_wrong() {
+    let (config, problems) = check("[scripts.'old.prune']\nentrypoint = 'scripts/prune.sk8'\n");
+    assert!(
+        problems.starts_with(
+            "error[E0703]: name the script `old-prune`: a script's name can't hold `.` or `/`"
+        ),
+        "{problems}"
+    );
+    assert!(config.scripts.is_empty());
+    let (_, problems) = check("[scripts.prune]\n");
+    assert!(
+        problems.starts_with(
+            "error[E0703]: give `[scripts.prune]` its file: `entrypoint = 'scripts/prune.sk8'`"
+        ),
+        "{problems}"
+    );
+    let (_, problems) =
+        check("[scripts.prune]\nentrypoint = 'scripts/prune.sk8'\nlimits = { memory = '1GB' }\n");
+    assert!(problems.contains("`limits`"), "{problems}");
+    assert!(problems.contains("`entrypoint`"), "{problems}");
+}

@@ -99,6 +99,34 @@ const QUEUE: &[Setting] = &[
     },
 ];
 
+/// `[scripts.<name>]`: a script `skate run` knows by a short name, built
+/// into the `.sk8r` with the app.
+pub(crate) const SCRIPTS: &str = "scripts";
+
+/// `[scripts.<name>] entrypoint`: the script's file. Required.
+pub(crate) const SCRIPT_ENTRYPOINT: Setting = Setting {
+    name: "entrypoint",
+    kind: Kind::Path,
+    default: None,
+    development: None,
+    doc: "The script's file, relative to `[project] source`, as `entrypoint` is:\na `.sk8` file that exports `main`.",
+};
+
+/// What a declared script may do beyond the program's own grants, for
+/// that script only.
+pub(crate) const SCRIPT_SECTIONS: &[Section] = &[
+    Section {
+        name: "files",
+        doc: "Files this script may also open, added to `[files]` and the profile's\nown when it runs.",
+        settings: &[READ, WRITE],
+    },
+    Section {
+        name: "network",
+        doc: "Where this script may also connect, added to `[network]` and the\nprofile's own when it runs.",
+        settings: &[DESTINATIONS],
+    },
+];
+
 /// The sections at the top of the file: what the program is, the same in
 /// every deployment. `[profiles]` is read on its own.
 pub(crate) const SECTIONS: &[Section] = &[
@@ -486,6 +514,24 @@ pub(crate) fn example() -> String {
     out.push_str(&format!(
         "[profiles.{PRODUCTION}.parameters]\n# payments = 'live'\n"
     ));
+    out.push('\n');
+    comment(
+        &mut out,
+        "A script `skate run` knows by name (`skate run prune`), built into the\n`.sk8r` with the app. Its grants add to the program's for that script\nonly. A script that isn't declared still runs from a checkout, by its\npath, with the program's grants.",
+    );
+    out.push_str(&format!("# [{SCRIPTS}.prune]\n"));
+    comment(&mut out, SCRIPT_ENTRYPOINT.doc);
+    out.push_str("# entrypoint = 'scripts/prune.sk8'\n");
+    for section in SCRIPT_SECTIONS {
+        out.push('\n');
+        comment(&mut out, section.doc);
+        out.push_str(&format!("# [{SCRIPTS}.prune.{}]\n", section.name));
+        let example = match section.name {
+            "files" => "# write = ['exports/']",
+            _ => "# destinations = ['https://api.example.com']",
+        };
+        out.push_str(&format!("{example}\n"));
+    }
     out.push('\n');
     comment(
         &mut out,

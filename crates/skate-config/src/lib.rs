@@ -41,7 +41,7 @@ use toml::de::{DeTable, DeValue};
 
 use schema::{
     DAEMON, DEVELOPMENT, EVENT_STREAMS, Kind, PRODUCTION, PROFILE_SECTIONS, PROFILE_SETTINGS,
-    SECTIONS, Section, Setting, WEBSOCKETS,
+    SCRIPT_ENTRYPOINT, SCRIPT_SECTIONS, SCRIPTS, SECTIONS, Section, Setting, WEBSOCKETS,
 };
 
 pub use skate_log::Level;
@@ -62,12 +62,36 @@ pub struct Config {
     /// `development` and `production` first, then the profiles the file
     /// declares, in its order.
     pub profiles: Vec<Profile>,
+    /// `[scripts.<name>]`, in the file's order.
+    pub scripts: Vec<Script>,
+}
+
+/// `[scripts.<name>]`: a script `skate run` knows by name, with what it
+/// may do beyond the program's own grants.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Script {
+    /// `prune` in `[scripts.prune]`.
+    pub name: String,
+    /// Its file, as written: relative to `[project] source`.
+    pub entrypoint: String,
+    /// Where `entrypoint`'s value is written, for a message about it.
+    pub entrypoint_at: Range<usize>,
+    /// `[scripts.<name>.files]`: files it may open besides the
+    /// program's.
+    pub files: FileGrants,
+    /// `[scripts.<name>.network] destinations`, besides the program's.
+    pub destinations: Vec<Destination>,
 }
 
 impl Config {
     /// The profile of this name, if there is one.
     pub fn profile(&self, name: &str) -> Option<&Profile> {
         self.profiles.iter().find(|profile| profile.name == name)
+    }
+
+    /// The script declared under this name, if there is one.
+    pub fn script(&self, name: &str) -> Option<&Script> {
+        self.scripts.iter().find(|script| script.name == name)
     }
 
     /// The names of every profile, for a message listing them.
@@ -505,6 +529,29 @@ pub enum ParameterKind {
 }
 
 impl Profile {
+    /// The profile as `script` runs under it: its files and destinations
+    /// added to the profile's, for that script only.
+    pub fn for_script(&self, script: &Script) -> Profile {
+        let mut profile = self.clone();
+        for (all, own) in [
+            (&mut profile.files.read, &script.files.read),
+            (&mut profile.files.write, &script.files.write),
+        ] {
+            for entry in own {
+                if !all
+                    .iter()
+                    .any(|e| e.path == entry.path && e.folder == entry.folder)
+                {
+                    all.push(entry.clone());
+                }
+            }
+        }
+        profile
+            .destinations
+            .extend(script.destinations.iter().cloned());
+        profile
+    }
+
     /// Whether this is the built-in `development` profile, the only one
     /// whose error pages show the details: no other profile can turn
     /// them on, so a declared one can't put them in front of the public.
@@ -998,6 +1045,8 @@ struct Reader {
     written: HashSet<String>,
     /// The profiles the file names, with where their names are.
     declared: Vec<(String, Range<usize>)>,
+    /// The scripts the file declares, with where their names are.
+    scripts: Vec<(String, Range<usize>)>,
     /// Where each setting's value is written, by path, for a check that
     /// reads two settings together.
     value_at: HashMap<String, Range<usize>>,
@@ -1019,6 +1068,7 @@ impl Reader {
             values: HashMap::new(),
             written: HashSet::new(),
             declared: Vec::new(),
+            scripts: Vec::new(),
             value_at: HashMap::new(),
             parameters: HashMap::new(),
             package: None,
@@ -1046,6 +1096,18 @@ impl Reader {
                         value.span(),
                         name,
                         "a table of profiles, such as `[profiles.production.server]`",
+                        other,
+                    ),
+                }
+                continue;
+            }
+            if name == SCRIPTS {
+                match value.get_ref() {
+                    DeValue::Table(scripts) => self.read_scripts(scripts),
+                    other => self.wrong_type(
+                        value.span(),
+                        name,
+                        "a table of scripts, such as `[scripts.prune]` with `entrypoint = 'scripts/prune.sk8'` below it",
                         other,
                     ),
                 }
@@ -1083,7 +1145,7 @@ impl Reader {
             }
             let Some(section) = SECTIONS.iter().find(|s| s.name == name) else {
                 let mut names: Vec<&str> = SECTIONS.iter().map(|s| s.name).collect();
-                names.extend(["package", "dependencies", "packages", "profiles"]);
+                names.extend(["package", "dependencies", "packages", "profiles", SCRIPTS]);
                 self.unknown(key.span(), name, None, &names);
                 continue;
             };
@@ -1160,6 +1222,78 @@ impl Reader {
                         other,
                     ),
                 }
+            }
+        }
+    }
+
+    /// `[scripts]`: each key a script, holding its `entrypoint` and the
+    /// sections of [`SCRIPT_SECTIONS`].
+    fn read_scripts(&mut self, table: &DeTable<'_>) {
+        for (key, value) in table {
+            let name = key.get_ref().as_ref().to_string();
+            if name.is_empty() || name.contains(['.', '/']) {
+                let fixed = name.replace(['.', '/'], "-");
+                let fixed = if fixed.is_empty() { "prune" } else { &fixed };
+                self.diagnostics.push(
+                    Diagnostic::error(
+                        "E0703",
+                        format!("name the script `{fixed}`: a script's name can't hold `.` or `/`"),
+                    )
+                    .primary(self.span(key.span()), "the script's name")
+                    .note("`skate run` reads a name with a `/` or ending in `.sk8` as a path to a file, so a name may hold neither, nor a `.`.")
+                    .help(format!("call it `[scripts.{fixed}]`")),
+                );
+                continue;
+            }
+            let path = format!("{SCRIPTS}.{name}");
+            let DeValue::Table(inner) = value.get_ref() else {
+                self.wrong_type(
+                    value.span(),
+                    &name,
+                    &format!("a script's settings, `[{path}]` with `entrypoint = 'scripts/{name}.sk8'` below it"),
+                    value.get_ref(),
+                );
+                continue;
+            };
+            self.scripts.push((name.clone(), key.span()));
+            for (key, value) in inner {
+                let setting = key.get_ref().as_ref();
+                if setting == SCRIPT_ENTRYPOINT.name {
+                    let at = format!("{path}.{setting}");
+                    self.written.insert(at.clone());
+                    self.value_at.insert(at.clone(), value.span());
+                    if let Some(value) = self.value(&SCRIPT_ENTRYPOINT, value) {
+                        self.values.insert(at, value);
+                    }
+                    continue;
+                }
+                let Some(section) = SCRIPT_SECTIONS.iter().find(|s| s.name == setting) else {
+                    let mut names: Vec<&str> = vec![SCRIPT_ENTRYPOINT.name];
+                    names.extend(SCRIPT_SECTIONS.iter().map(|s| s.name));
+                    self.unknown(key.span(), setting, Some(&path), &names);
+                    continue;
+                };
+                let section_path = format!("{path}.{setting}");
+                match value.get_ref() {
+                    DeValue::Table(table) => self.settings(table, &section_path, section.settings),
+                    other => self.wrong_type(
+                        value.span(),
+                        setting,
+                        &format!("a section, `[{section_path}]`, with its settings below it"),
+                        other,
+                    ),
+                }
+            }
+            if !self.written.contains(&format!("{path}.entrypoint")) {
+                self.diagnostics.push(
+                    Diagnostic::error(
+                        "E0703",
+                        format!("give `[{path}]` its file: `entrypoint = 'scripts/{name}.sk8'`"),
+                    )
+                    .primary(self.span(key.span()), "no `entrypoint`")
+                    .note("A declared script names the file it runs, relative to `[project] source`.")
+                    .help(format!("add `entrypoint = 'scripts/{name}.sk8'` under `[{path}]`, naming the script's file")),
+                );
             }
         }
     }
@@ -2168,12 +2302,47 @@ impl Reader {
             }
         }
         let profiles = names.into_iter().map(|name| self.profile(name)).collect();
+        // In the file's order, whatever order the table gives.
+        let mut declared = self.scripts.clone();
+        declared.sort_by_key(|(_, at)| at.start);
+        let scripts = declared
+            .iter()
+            .filter_map(|(name, _)| {
+                let path = |rest: &str| format!("{SCRIPTS}.{name}.{rest}");
+                let Some(Value::Text(entrypoint)) = self.values.get(&path("entrypoint")) else {
+                    return None;
+                };
+                let files = |access: &str| match self.values.get(&path(&format!("files.{access}")))
+                {
+                    Some(Value::Files(list)) => list.clone(),
+                    _ => Vec::new(),
+                };
+                Some(Script {
+                    name: name.clone(),
+                    entrypoint: entrypoint.clone(),
+                    entrypoint_at: self
+                        .value_at
+                        .get(&path("entrypoint"))
+                        .cloned()
+                        .unwrap_or_default(),
+                    files: FileGrants {
+                        read: files("read"),
+                        write: files("write"),
+                    },
+                    destinations: match self.values.get(&path("network.destinations")) {
+                        Some(Value::Destinations(list)) => list.clone(),
+                        _ => Vec::new(),
+                    },
+                })
+            })
+            .collect();
         Config {
             project,
             package: self.package.clone(),
             dependencies: self.dependencies.clone(),
             package_policy: self.package_policy.clone(),
             profiles,
+            scripts,
         }
     }
 
