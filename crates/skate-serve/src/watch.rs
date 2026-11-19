@@ -69,9 +69,10 @@ fn fingerprint(path: &Path) -> Option<u64> {
     Some(hasher.finish())
 }
 
-/// The files `embedFile` read for `compiled`, as paths: each from the
-/// project's folder, which is where a project's own `embedFile` paths
-/// start. A path a package embeds starts from the package's folder, in
+/// The files `embedFile` and `addMessages` read for `compiled`, as
+/// paths: each embedded file from the project's folder, which is where a
+/// project's own `embedFile` paths start, and each catalog from the
+/// folder its prefix starts from. A path a package embeds starts from the package's folder, in
 /// the package cache, which doesn't change; one that happens to name a
 /// file in the project's folder too is watched there, which costs a
 /// rebuild that changes nothing.
@@ -83,11 +84,20 @@ pub(crate) fn embedded(
         return Vec::new();
     };
     let root = std::path::absolute(root).unwrap_or_else(|_| root.clone());
+    let catalogs = program.into_iter().flat_map(|program| {
+        program
+            .catalogs
+            .iter()
+            .map(|catalog| catalog.root.join(&program.files.get(catalog.id).name))
+    });
     compiled
         .code
         .embedded
         .iter()
         .map(|file| root.join(&file.path))
+        // The message catalogs `addMessages` read, built in as an
+        // embedded file is.
+        .chain(catalogs)
         .filter(|path| path.is_file())
         .collect()
 }
