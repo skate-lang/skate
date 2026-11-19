@@ -397,6 +397,66 @@ fn a_declared_script_has_its_name_its_grants_and_the_profiles_directory() {
     );
 }
 
+const APP_INDEX: &str = "import @skate.http [Application, Request, Response];
+import @skate.sql [sql, Database];
+
+export type Context = { db: Database };
+
+constant respond = (context: Context, request: Request, response: Response): Response =>
+    response.setText('served');
+
+// Starting the app would stop here: a script must never start it.
+constant start = (context: Context): Result<void, Error> => {
+    panic('onStart ran');
+};
+
+export constant app = Application.create(
+    context = Context({ db: try Database.configure('sqlite:app.sqlite') }),
+    onRequest = respond,
+    onStart = start,
+);
+";
+
+const MIGRATE: &str = "import @skate.io [print];
+import @skate.sql [sql];
+import index [app];
+
+export constant main = (): Result<void, Error> => {
+    constant db = app.context.db;
+    try db.execute(sql`CREATE TABLE IF NOT EXISTS entries (id INTEGER PRIMARY KEY)`);
+    try db.execute(sql`INSERT INTO entries DEFAULT VALUES`);
+    constant count = try db.one(integer, sql`SELECT count(*) FROM entries`);
+    print(`{count} entries`);
+};
+";
+
+/// A script imports the app and uses its database through
+/// `app.context`, the migration case: the app's top-level values are
+/// computed, its `onStart` never runs, and the database is the one the
+/// server opens, in the profile's working directory.
+#[test]
+fn a_script_uses_the_apps_handles_without_starting_it() {
+    let dir = project(
+        "[scripts.migrate]\nentrypoint = 'scripts/migrate.sk8'\n\n[files]\nwrite = ['app.sqlite']\n",
+        &[
+            ("src/index.sk8", APP_INDEX),
+            ("src/scripts/migrate.sk8", MIGRATE),
+        ],
+    );
+    let output = run(dir.path(), &["migrate"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "1 entries\n");
+    assert!(
+        !stderr(&output).contains("onStart ran"),
+        "{}",
+        stderr(&output)
+    );
+    let output = run(dir.path(), &["migrate"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "2 entries\n");
+    assert!(dir.path().join("app.sqlite").is_file());
+}
+
 /// A built program runs its declared scripts by name, under the
 /// `skate.toml` built into it, from the folder holding it: the same
 /// database the source run wrote. A script it doesn't hold is refused,
