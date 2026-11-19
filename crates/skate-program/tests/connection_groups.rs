@@ -88,7 +88,7 @@ constant longest = ''.padEnd(85, '€');
 export constant fits = (): string => {
     constant client = joined(longest);
     app.context.groups.sendText(longest, 'in');
-    return `{client.received().join(',')} {app.context.groups.count(longest)}`;
+    return `{client.received.join(',')} {app.context.groups.count(longest)}`;
 };
 
 // The connection's function panics adding it: it fails as any panic in

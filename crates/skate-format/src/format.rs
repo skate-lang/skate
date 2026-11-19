@@ -1038,7 +1038,7 @@ fn arrow_body(value: &SyntaxNode, body: Doc) -> Doc {
 /// A record or array literal last, after simple arguments: its opener,
 /// for `HugLast`. Simple means names, literals and field reads, with no
 /// call, lambda, record or array inside: `send(url, {` reads as one
-/// thing, while `assertEqual(logged().map(…), [` hides the data at the
+/// thing, while `assertEqual(readLog().map(…), [` hides the data at the
 /// end of a long line, so it keeps one argument per line. (Alone, a
 /// literal is `hugs_arguments`'s.)
 fn hugs_last_literal(list: &SyntaxNode) -> Option<&'static str> {

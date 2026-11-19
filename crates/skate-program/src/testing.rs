@@ -57,7 +57,7 @@ fn run_file(loaded: &Loaded, file: String, function: u32, limits: Limits) -> Fil
     let mut run = loaded.run(limits);
     run.set_host(Box::new(Recorder::default()));
     // Kept, every level, whatever `skate.toml` says: a test's entries
-    // are read with `logged()` and shown when it fails.
+    // are read with `readLog()` and shown when it fails.
     run.vm_mut()
         .set_logging(skate_vm::Logging::Capture(Vec::new()));
     let stopped = run.call(function, Vec::new()).err();

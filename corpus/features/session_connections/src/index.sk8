@@ -42,7 +42,7 @@ import @skate.test [
     createResponse,
     EventStreamClient,
     interceptChannels,
-    logged,
+    readLog,
     loseMessages,
     WebSocketClient,
 ];
@@ -315,7 +315,7 @@ constant keyFor = (cookie: string): string =>
 constant connect = (tag: string, cookie: string): WebSocketClient =>
     connectWebSocket(app, asking('GET', `/socket?tag={tag}`, cookie));
 
-constant heard = (client: WebSocketClient): string => `[{client.received().join(' | ')}]`;
+constant heard = (client: WebSocketClient): string => `[{client.received.join(' | ')}]`;
 
 // How a client closed, or `open`.
 constant howClosed = (client: WebSocketClient): string => {
@@ -333,7 +333,7 @@ constant written = (): string => {
 constant pass = (span: Duration): void => advanceTime(span);
 
 constant warnings = (): integer =>
-    logged().filter((entry) =>
+    readLog().filter((entry) =>
         entry.level == 'warning' && entry.message.startsWith('sessions:')).length;
 
 // ---- the cases, one after another ----
@@ -378,7 +378,7 @@ constant busy = (): string => {
     socket.sendText('insist:Cyrus');
     constant code = socket.closed?.code ?? 0;
     holder.release();
-    constant failed = logged().find((entry) => entry.message.contains('`onTextMessage` failed')) ??
+    constant failed = readLog().find((entry) => entry.message.contains('`onTextMessage` failed')) ??
         panic('logged');
     written();
     return `{heard(socket)} {code} {whoIs(cy)} | {failed.level}: {failed.message}`;
@@ -500,7 +500,7 @@ constant outage = (): string => {
     pass(Duration.fromMinutes(1));
     constant third = `{howClosed(socket)}, {warnings() - before} warnings`;
     backend.down.set(false);
-    constant warned = logged().find((entry) => entry.message.startsWith('sessions: couldn')) ??
+    constant warned = readLog().find((entry) => entry.message.startsWith('sessions: couldn')) ??
         panic('warned');
     socket.close();
     written();
@@ -578,7 +578,7 @@ constant streams = (): string => {
     constant oto = signedIn('Oto');
     constant n = open('nia', nia);
     constant o = open('oto', oto);
-    constant first = `[{n.received().join(' | ')}] [{o.received().join(' | ')}]`;
+    constant first = `[{n.received.join(' | ')}] [{o.received.join(' | ')}]`;
     ask('POST', '/signout', nia);
     constant out = `nia {streamState(n)}, oto {streamState(o)} | {written()}`;
     o.close();

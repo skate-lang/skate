@@ -1,6 +1,6 @@
 import @skate.redis [redis, CommandError, Redis, RedisCommand, RedisError];
 import @skate.errors [ConnectError, DecodeError];
-import @skate.test [describe, test, assert, assertEqual, logged];
+import @skate.test [describe, test, assert, assertEqual, readLog];
 import @skate.timestamp [Duration];
 import index [host, server];
 
@@ -564,7 +564,7 @@ describe('pipelines', () => {
         cache.pipeline(Pair, [redis`INCR {key}`, redis`INCRBY {key} 2`], atomic = true) ??
             panic('pair');
         said(piped([redis`SET {key} {value}`, redis`LPUSH {key} {value}`]));
-        constant entries = logged();
+        constant entries = readLog();
         assertEqual(entries.length, 3);
         assert((entries[1]?.message ?? '').startsWith(`MULTI,INCR,INCRBY,EXEC redis://{host()} `));
         assertEqual(entries[1]?.level, 'debug');
@@ -582,7 +582,7 @@ describe('logging', () => {
         constant value = 'logged-value';
         run(redis`SET {key} {value}`);
         said(asInteger(redis`LPUSH {key} {value}`));
-        constant entries = logged();
+        constant entries = readLog();
         assertEqual(entries.length, 2);
         assertEqual(entries[0]?.level, 'debug');
         constant done = entries[0]?.message ?? '';

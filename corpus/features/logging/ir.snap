@@ -14,11 +14,11 @@ fn index.handle(context%0: Context, count%1: integer): void {
 
 fn index.main(): Seen {
     call index.handle(Context { index.quiet }, 3: integer)
-    let quietly%0: string = if(equal(call @skate.array.$Item[].length(call @skate.test.logged()), 0: integer), "nothing logged", "something logged")
+    let quietly%0: string = if(equal(call @skate.array.$Item[].length(call @skate.test.readLog()), 0: integer), "nothing logged", "something logged")
     call index.handle(Context { @skate.log.log }, 3: integer)
     call @skate.log.log(coerce("info" to Level), "direct")
     call @skate.log.log(coerce("error" to Level), "a \\ b")
-    let entries%1: LogEntry[] = call @skate.test.logged()
+    let entries%1: LogEntry[] = call @skate.test.readLog()
     return {
         let written%2: string = call @skate.array.string[].join(call @skate.array.$Item[].map(entries%1, coerce(closure index.main#1 [] to (item: LogEntry) => string)), "|")
         let written%3: string = quietly%0

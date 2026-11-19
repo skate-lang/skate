@@ -353,7 +353,7 @@ pub fn run_project(config: &Path) -> Result<String, String> {
                 .ok_or("no `main` in src/index.sk8")?;
             let mut run = loaded.run(limits);
             // Kept rather than written, so a case reads its own entries
-            // with `logged()` and its expectation says what they were.
+            // with `readLog()` and its expectation says what they were.
             run.vm_mut()
                 .set_logging(skate_vm::Logging::Capture(Vec::new()));
             // What it writes to standard output and error is kept too,

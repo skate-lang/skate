@@ -600,7 +600,7 @@ fn index.all (src/index.sk8) params=1 captures=0 frame=5
     0  Move r4, r0                          ; 380:53
     1  Call r4, @skate.test.WebSocketClient.received
     2  Move r2, r4
-    3  LoadConst r3, " | "                  ; 380:76
+    3  LoadConst r3, " | "                  ; 380:74
     4  Call r2, @skate.array.string[].join  ; 380:53
     5  Move r1, r2
     6  Return r1
@@ -610,11 +610,11 @@ fn index.allBytes (src/index.sk8) params=1 captures=0 frame=8
     0  Move r6, r0                          ; 385:5
     1  Call r6, @skate.test.WebSocketClient.receivedBytes
     2  Move r4, r6
-    3  MakeClosure r7, index.allBytes#1     ; 385:32
+    3  MakeClosure r7, index.allBytes#1     ; 385:30
     4  Move r5, r7
     5  Call r4, @skate.array.$Item[].map    ; 385:5
     6  Move r2, r4
-    7  LoadConst r3, " "                    ; 385:67
+    7  LoadConst r3, " "                    ; 385:65
     8  Call r2, @skate.array.string[].join  ; 385:5
     9  Move r1, r2
    10  Return r1
@@ -776,16 +776,16 @@ fn index.failed (src/index.sk8) params=0 captures=0 frame=21
    13  LoadConst r6, "fail"                 ; 425:21
    14  Call r5, @skate.test.WebSocketClient.sendText ; 425:5
    15  Move r4, r5
-   16  Call r6, @skate.test.logged          ; 426:22
+   16  Call r6, @skate.test.readLog         ; 426:22
    17  Move r4, r6
-   18  MakeClosure r7, index.failed#1       ; 426:36
+   18  MakeClosure r7, index.failed#1       ; 426:37
    19  Move r5, r7
    20  Call r4, @skate.array.$Item[].find   ; 426:22
    21  Move r3, r4
    22  IsNull r8, r3
    23  JumpIfFalse r8, -> 26
-   24  LoadConst r9, "logged"               ; 426:80
-   25  Panic r9                             ; 426:74
+   24  LoadConst r9, "logged"               ; 426:81
+   25  Panic r9                             ; 426:75
    26  Move r12, r2                         ; 427:19
    27  Call r12, index.code                 ; 427:14
    28  Move r11, r12
@@ -828,16 +828,16 @@ fn index.big (src/index.sk8) params=0 captures=0 frame=16
    17  Move r7, r8
    18  Call r6, @skate.test.WebSocketClient.sendText ; 433:5
    19  Move r5, r6
-   20  Call r7, @skate.test.logged          ; 434:22
+   20  Call r7, @skate.test.readLog         ; 434:22
    21  Move r5, r7
-   22  MakeClosure r8, index.big#1          ; 434:36
+   22  MakeClosure r8, index.big#1          ; 434:37
    23  Move r6, r8
    24  Call r5, @skate.array.$Item[].find   ; 434:22
    25  Move r3, r5
    26  IsNull r9, r3
    27  JumpIfFalse r9, -> 30
-   28  LoadConst r10, "logged"              ; 434:89
-   29  Panic r10                            ; 434:83
+   28  LoadConst r10, "logged"              ; 434:90
+   29  Panic r10                            ; 434:84
    30  GetField r6, r3, .message, #1        ; 435:23
    31  LoadConst r7, "`websockets.state` allows (1KB)" ; 435:46
    32  Call r6, @skate.string.string.contains ; 435:23
@@ -1374,45 +1374,45 @@ fn index.unhandled (src/index.sk8) params=0 captures=0 frame=21
    16  LoadGlobal r9, g16 notText           ; 534:22
    17  Call r8, @skate.test.WebSocketClient.sendBytes ; 534:5
    18  Move r7, r8
-   19  Call r9, @skate.test.logged          ; 535:22
+   19  Call r9, @skate.test.readLog         ; 535:22
    20  Move r7, r9
-   21  MakeClosure r10, index.unhandled#1   ; 535:36
+   21  MakeClosure r10, index.unhandled#1   ; 535:37
    22  Move r8, r10
    23  Call r7, @skate.array.$Item[].find   ; 535:22
    24  Move r4, r7
    25  IsNull r11, r4
    26  JumpIfFalse r11, -> 29
-   27  LoadConst r12, "logged"              ; 536:15
-   28  Panic r12                            ; 536:9
-   29  GetField r8, r4, .message, #1        ; 537:23
-   30  LoadConst r9, "has no `onBinaryMessage`" ; 537:46
-   31  Call r8, @skate.string.string.contains ; 537:23
+   27  LoadConst r12, "logged"              ; 537:15
+   28  Panic r12                            ; 537:9
+   29  GetField r8, r4, .message, #1        ; 538:23
+   30  LoadConst r9, "has no `onBinaryMessage`" ; 538:46
+   31  Call r8, @skate.string.string.contains ; 538:23
    32  Move r7, r8
-   33  JumpIfFalse r7, -> 36                ; 537:22
-   34  LoadConst r5, "naming onBinaryMessage" ; 538:11
-   35  Jump -> 37                           ; 537:22
-   36  GetField r5, r4, .message, #1        ; 539:11
-   37  Call r8, index.written               ; 540:5
+   33  JumpIfFalse r7, -> 36                ; 538:22
+   34  LoadConst r5, "naming onBinaryMessage" ; 539:11
+   35  Jump -> 37                           ; 538:22
+   36  GetField r5, r4, .message, #1        ; 540:11
+   37  Call r8, index.written               ; 541:5
    38  Move r7, r8
-   39  LoadInt r8, 0                        ; 541:40
-   40  Eq r7, r3, r8                        ; 541:24
-   41  JumpIfFalse r7, -> 44                ; 541:23
-   42  LoadConst r6, "open"                 ; 541:45
-   43  Jump -> 45                           ; 541:23
-   44  LoadConst r6, "closed"               ; 541:54
-   45  Copy r14, r2                         ; 542:18
-   46  Call r14, index.all                  ; 542:14
+   39  LoadInt r8, 0                        ; 542:40
+   40  Eq r7, r3, r8                        ; 542:24
+   41  JumpIfFalse r7, -> 44                ; 542:23
+   42  LoadConst r6, "open"                 ; 542:45
+   43  Jump -> 45                           ; 542:23
+   44  LoadConst r6, "closed"               ; 542:54
+   45  Copy r14, r2                         ; 543:18
+   46  Call r14, index.all                  ; 543:14
    47  Move r13, r14
-   48  LoadConst r15, " "                   ; 542:12
+   48  LoadConst r15, " "                   ; 543:12
    49  ConcatStr r12, r13, r15
    50  ConcatStr r11, r12, r6
    51  LoadConst r16, " then "
    52  ConcatStr r10, r11, r16
-   53  Move r19, r2                         ; 542:47
-   54  Call r19, index.code                 ; 542:42
+   53  Move r19, r2                         ; 543:47
+   54  Call r19, index.code                 ; 543:42
    55  Move r18, r19
    56  ToText r17, r18, s64
-   57  ConcatStr r9, r10, r17               ; 542:12
+   57  ConcatStr r9, r10, r17               ; 543:12
    58  LoadConst r20, ", "
    59  ConcatStr r8, r9, r20
    60  ConcatStr r7, r8, r5
@@ -1420,26 +1420,26 @@ fn index.unhandled (src/index.sk8) params=0 captures=0 frame=21
 
 fn index.limit (src/index.sk8) params=0 captures=0 frame=23
     ; r0=arg0 r1=arg1 r2=client r3=fits r4=entry r5=echo r6=same r7=open
-    0  LoadConst r0, "/measure"             ; 548:31
+    0  LoadConst r0, "/measure"             ; 549:31
     1  Copy r8, r0
-    2  Call r8, index.connect#default.headers ; 548:23
+    2  Call r8, index.connect#default.headers ; 549:23
     3  Move r1, r8
-    4  Move r9, r0                          ; 548:31
-    5  Move r10, r1                         ; 548:23
+    4  Move r9, r0                          ; 549:31
+    5  Move r10, r1                         ; 549:23
     6  Call r9, index.connect
     7  Move r2, r9
-    8  LoadInt r8, 4096                     ; 549:34
-    9  Call r8, @skate.bytes.bytes.random   ; 549:21
+    8  LoadInt r8, 4096                     ; 550:34
+    9  Call r8, @skate.bytes.bytes.random   ; 550:21
    10  Move r3, r8
-   11  Copy r9, r2                          ; 550:5
-   12  Copy r10, r3                         ; 550:22
-   13  Call r9, @skate.test.WebSocketClient.sendBytes ; 550:5
+   11  Copy r9, r2                          ; 551:5
+   12  Copy r10, r3                         ; 551:22
+   13  Call r9, @skate.test.WebSocketClient.sendBytes ; 551:5
    14  Move r8, r9
-   15  Copy r9, r2                          ; 551:21
+   15  Copy r9, r2                          ; 552:21
    16  Call r9, @skate.test.WebSocketClient.receivedBytes
    17  Move r8, r9
-   18  LoadInt r10, 0                       ; 551:44
-   19  IndexGet r4, r8, r10                 ; 551:21
+   18  LoadInt r10, 0                       ; 552:42
+   19  IndexGet r4, r8, r10                 ; 552:21
    20  IsFailure r11, r4
    21  JumpIfFalse r11, -> 24
    22  LoadNull r5
@@ -1447,95 +1447,95 @@ fn index.limit (src/index.sk8) params=0 captures=0 frame=23
    24  UnwrapOk r5, r4
    25  IsNull r12, r5
    26  JumpIfFalse r12, -> 29
-   27  LoadConst r13, "an echo"             ; 551:56
-   28  Panic r13                            ; 551:50
-   29  Eq r8, r5, r3                        ; 552:22
-   30  JumpIfFalse r8, -> 33                ; 552:21
-   31  LoadConst r6, "same"                 ; 552:38
-   32  Jump -> 34                           ; 552:21
-   33  LoadConst r6, "changed"              ; 552:47
-   34  Copy r8, r2                          ; 553:26
-   35  Call r8, index.code                  ; 553:21
+   27  LoadConst r13, "an echo"             ; 552:54
+   28  Panic r13                            ; 552:48
+   29  Eq r8, r5, r3                        ; 553:22
+   30  JumpIfFalse r8, -> 33                ; 553:21
+   31  LoadConst r6, "same"                 ; 553:38
+   32  Jump -> 34                           ; 553:21
+   33  LoadConst r6, "changed"              ; 553:47
+   34  Copy r8, r2                          ; 554:26
+   35  Call r8, index.code                  ; 554:21
    36  Move r7, r8
-   37  Copy r9, r2                          ; 554:5
-   38  LoadInt r11, 4097                    ; 554:35
-   39  Call r11, @skate.bytes.bytes.random  ; 554:22
+   37  Copy r9, r2                          ; 555:5
+   38  LoadInt r11, 4097                    ; 555:35
+   39  Call r11, @skate.bytes.bytes.random  ; 555:22
    40  Move r10, r11
-   41  Call r9, @skate.test.WebSocketClient.sendBytes ; 554:5
+   41  Call r9, @skate.test.WebSocketClient.sendBytes ; 555:5
    42  Move r8, r9
-   43  Copy r15, r2                         ; 555:18
-   44  Call r15, index.all                  ; 555:14
+   43  Copy r15, r2                         ; 556:18
+   44  Call r15, index.all                  ; 556:14
    45  Move r14, r15
-   46  LoadConst r16, " "                   ; 555:12
+   46  LoadConst r16, " "                   ; 556:12
    47  ConcatStr r13, r14, r16
    48  ConcatStr r12, r13, r6
    49  LoadConst r17, " "
    50  ConcatStr r11, r12, r17
-   51  ToText r18, r7, s64                  ; 555:35
-   52  ConcatStr r10, r11, r18              ; 555:12
+   51  ToText r18, r7, s64                  ; 556:35
+   52  ConcatStr r10, r11, r18              ; 556:12
    53  LoadConst r19, " | "
    54  ConcatStr r9, r10, r19
-   55  Move r22, r2                         ; 555:49
-   56  Call r22, index.code                 ; 555:44
+   55  Move r22, r2                         ; 556:49
+   56  Call r22, index.code                 ; 556:44
    57  Move r21, r22
    58  ToText r20, r21, s64
-   59  ConcatStr r8, r9, r20                ; 555:12
+   59  ConcatStr r8, r9, r20                ; 556:12
    60  Return r8
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=35
     ; r0=countedSeen r1=normalSeen r2=awaySeen r3=orderSeen r4=failedSeen r5=bigSeen r6=pushSeen r7=lateSeen r8=originsSeen r9=protocolsSeen r10=whoSeen r11=jsonSeen r12=wrappedSeen r13=echoedSeen r14=mixedSeen r15=unhandledSeen r16=limitSeen
-    0  Call r17, index.counted              ; 578:28
+    0  Call r17, index.counted              ; 579:28
     1  Move r0, r17
-    2  Call r17, index.normal               ; 579:27
+    2  Call r17, index.normal               ; 580:27
     3  Move r1, r17
-    4  Call r17, index.away                 ; 580:25
+    4  Call r17, index.away                 ; 581:25
     5  Move r2, r17
-    6  Call r17, index.order                ; 581:26
+    6  Call r17, index.order                ; 582:26
     7  Move r3, r17
-    8  Call r17, index.failed               ; 582:27
+    8  Call r17, index.failed               ; 583:27
     9  Move r4, r17
-   10  Call r17, index.big                  ; 583:24
+   10  Call r17, index.big                  ; 584:24
    11  Move r5, r17
-   12  Call r17, index.push                 ; 584:25
+   12  Call r17, index.push                 ; 585:25
    13  Move r6, r17
-   14  Call r17, index.late                 ; 585:25
+   14  Call r17, index.late                 ; 586:25
    15  Move r7, r17
-   16  Call r17, index.origins              ; 586:28
+   16  Call r17, index.origins              ; 587:28
    17  Move r8, r17
-   18  Call r17, index.protocols            ; 587:30
+   18  Call r17, index.protocols            ; 588:30
    19  Move r9, r17
-   20  Call r17, index.who                  ; 588:24
+   20  Call r17, index.who                  ; 589:24
    21  Move r10, r17
-   22  Call r17, index.json                 ; 589:25
+   22  Call r17, index.json                 ; 590:25
    23  Move r11, r17
-   24  Call r17, index.wrapped              ; 590:28
+   24  Call r17, index.wrapped              ; 591:28
    25  Move r12, r17
-   26  Call r17, index.echoed               ; 591:27
+   26  Call r17, index.echoed               ; 592:27
    27  Move r13, r17
-   28  Call r17, index.mixed                ; 592:26
+   28  Call r17, index.mixed                ; 593:26
    29  Move r14, r17
-   30  Call r17, index.unhandled            ; 593:30
+   30  Call r17, index.unhandled            ; 594:30
    31  Move r15, r17
-   32  Call r17, index.limit                ; 594:26
+   32  Call r17, index.limit                ; 595:26
    33  Move r16, r17
-   34  Move r18, r2                         ; 596:15
-   35  Move r19, r5                         ; 597:14
-   36  Move r20, r0                         ; 598:18
-   37  Move r21, r13                        ; 599:17
-   38  Move r22, r4                         ; 600:17
-   39  Move r23, r11                        ; 601:15
-   40  Move r24, r7                         ; 602:15
-   41  Move r25, r16                        ; 603:16
-   42  Move r26, r14                        ; 604:16
-   43  Move r27, r1                         ; 605:17
-   44  Move r28, r3                         ; 606:16
-   45  Move r29, r8                         ; 607:18
-   46  Move r30, r9                         ; 608:20
-   47  Move r31, r6                         ; 609:15
-   48  Move r32, r15                        ; 610:20
-   49  Move r33, r10                        ; 611:14
-   50  Move r34, r12                        ; 612:18
-   51  MakeRecord r17, { away: string, big: string, counted: string, echoed: string, failed: string, json: string, late: string, limit: string, mixed: string, normal: string, order: string, origins: string, protocols: string, push: string, unhandled: string, who: string, wrapped: string }, r18 ; 595:12
+   34  Move r18, r2                         ; 597:15
+   35  Move r19, r5                         ; 598:14
+   36  Move r20, r0                         ; 599:18
+   37  Move r21, r13                        ; 600:17
+   38  Move r22, r4                         ; 601:17
+   39  Move r23, r11                        ; 602:15
+   40  Move r24, r7                         ; 603:15
+   41  Move r25, r16                        ; 604:16
+   42  Move r26, r14                        ; 605:16
+   43  Move r27, r1                         ; 606:17
+   44  Move r28, r3                         ; 607:16
+   45  Move r29, r8                         ; 608:18
+   46  Move r30, r9                         ; 609:20
+   47  Move r31, r6                         ; 610:15
+   48  Move r32, r15                        ; 611:20
+   49  Move r33, r10                        ; 612:14
+   50  Move r34, r12                        ; 613:18
+   51  MakeRecord r17, { away: string, big: string, counted: string, echoed: string, failed: string, json: string, late: string, limit: string, mixed: string, normal: string, order: string, origins: string, protocols: string, push: string, unhandled: string, who: string, wrapped: string }, r18 ; 596:12
    52  Return r17
 
 fn index.empty (src/index.sk8) params=0 captures=0 frame=2
@@ -2028,11 +2028,11 @@ fn index.app (src/index.sk8) params=0 captures=0 frame=10
 
 fn index.allBytes#1 (src/index.sk8) params=1 captures=0 frame=7
     ; r0=data
-    0  LoadConst r3, "["                    ; 385:42
-    1  Move r5, r0                          ; 385:45
+    0  LoadConst r3, "["                    ; 385:40
+    1  Move r5, r0                          ; 385:43
     2  Call r5, @skate.bytes.bytes.toHex
     3  Move r4, r5
-    4  ConcatStr r2, r3, r4                 ; 385:42
+    4  ConcatStr r2, r3, r4                 ; 385:40
     5  LoadConst r6, "]"
     6  ConcatStr r1, r2, r6
     7  Return r1
@@ -2048,23 +2048,23 @@ fn index.connect#default.headers (src/index.sk8) params=1 captures=0 frame=5
 
 fn index.failed#1 (src/index.sk8) params=1 captures=0 frame=4
     ; r0=entry
-    0  GetField r2, r0, .level, #0          ; 426:47
-    1  LoadConst r3, "error"                ; 426:62
-    2  Eq r1, r2, r3                        ; 426:47
+    0  GetField r2, r0, .level, #0          ; 426:48
+    1  LoadConst r3, "error"                ; 426:63
+    2  Eq r1, r2, r3                        ; 426:48
     3  Return r1
 
 fn index.big#1 (src/index.sk8) params=1 captures=0 frame=4
     ; r0=entry
-    0  GetField r2, r0, .message, #1        ; 434:47
-    1  LoadConst r3, "state"                ; 434:70
-    2  Call r2, @skate.string.string.contains ; 434:47
+    0  GetField r2, r0, .message, #1        ; 434:48
+    1  LoadConst r3, "state"                ; 434:71
+    2  Call r2, @skate.string.string.contains ; 434:48
     3  Move r1, r2
     4  Return r1
 
 fn index.unhandled#1 (src/index.sk8) params=1 captures=0 frame=4
     ; r0=entry
-    0  GetField r2, r0, .message, #1        ; 535:47
-    1  LoadConst r3, "a binary message arrived" ; 535:70
-    2  Call r2, @skate.string.string.contains ; 535:47
+    0  GetField r2, r0, .message, #1        ; 536:9
+    1  LoadConst r3, "a binary message arrived" ; 536:32
+    2  Call r2, @skate.string.string.contains ; 536:9
     3  Move r1, r2
     4  Return r1

@@ -3,7 +3,7 @@
 // expect: Seen { asSent: 'POST https://api.example.com/v1/charges?expand=card Bearer sk_test cookie:none host:api.example.com', charge: 'ch_1 2000', declined: 'https://api.example.com answered 402 Payment Required: card_declined', misshapen: '`/code` should be `string`, but it\'s missing', listed: 'configured', requests: 3, unlisted: '`https://evil.example.com` isn\'t in `skate.toml`\'s `[network] destinations`, so the program may not send to it: add `\'https://evil.example.com\'` there' }
 
 import @skate.http [Headers, HttpClient, Query, Request, Response, StatusError];
-import @skate.test [intercept, requested];
+import @skate.test [intercept, readRequests];
 
 type Charge = { id: string, amount: integer };
 type Declined = { code: string };
@@ -63,7 +63,7 @@ constant run = (): Result<Seen, Error> => {
         failed: Error => failed.message,
         HttpClient => 'configured',
     };
-    constant first = requested()[0] ?? panic('one was sent');
+    constant first = readRequests()[0] ?? panic('one was sent');
     return ok(
         Seen({
             asSent: `{first.method} {first.url} {first.headers.get('authorization') ?? ''} cookie:{first.headers.get('cookie') ?? 'none'} host:{first.headers.get('host') ?? ''}`,
@@ -71,7 +71,7 @@ constant run = (): Result<Seen, Error> => {
             declined,
             misshapen,
             listed,
-            requests: requested().length,
+            requests: readRequests().length,
             unlisted,
         }),
     );

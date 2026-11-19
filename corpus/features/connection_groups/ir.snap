@@ -229,7 +229,7 @@ fn index.slow(): string {
     call @skate.test.WebSocketClient.received(quinn%1)
     call @skate.http.ConnectionGroups.sendText(g18, "s", call @skate.string.string.padEnd("", 30: integer, "b"))
     let closedCode%2: integer = call index.code(pat%0)
-    let warned%3: LogEntry = or_else(call @skate.array.$Item[].find(call @skate.test.logged(), coerce(closure index.slow#1 [] to (item: LogEntry) => boolean)), panic("logged"))
+    let warned%3: LogEntry = or_else(call @skate.array.$Item[].find(call @skate.test.readLog(), coerce(closure index.slow#1 [] to (item: LogEntry) => boolean)), panic("logged"))
     return add(add(add(add(add(add(add(add(add(add(add(add(to_text(closedCode%2), " "), call index.seen(pat%0)), " "), call index.seen(quinn%1)), " "), to_text(call @skate.http.ConnectionGroups.count(g18, "s"))), " | "), call index.written()), " | "), to_text(warned%3.level#0)), ": "), warned%3.message#1)
 }
 

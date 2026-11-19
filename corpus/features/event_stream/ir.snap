@@ -43,21 +43,21 @@ fn index.sendLines(context%0: Context, stream%1: EventStream, state%2: {}): Resu
     {
         let result%3: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, "a\nb")
         if is_failure(result%3) {
-            return propagate(result%3) @4067
+            return propagate(result%3) @4068
         }
         unwrap_ok(result%3)
     }
     {
         let result%4: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, "a\n")
         if is_failure(result%4) {
-            return propagate(result%4) @4100
+            return propagate(result%4) @4101
         }
         unwrap_ok(result%4)
     }
     {
         let result%5: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, "")
         if is_failure(result%5) {
-            return propagate(result%5) @4132
+            return propagate(result%5) @4133
         }
         unwrap_ok(result%5)
     }
@@ -68,7 +68,7 @@ fn index.snapshot(context%0: Context, stream%1: EventStream, state%2: {}): Resul
     {
         let result%3: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, "at 0")
         if is_failure(result%3) {
-            return propagate(result%3) @4355
+            return propagate(result%3) @4356
         }
         unwrap_ok(result%3)
     }
@@ -89,7 +89,7 @@ fn index.leave(context%0: Context, stream%1: EventStream, state%2: Count): Resul
     {
         let result%3: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, "bye")
         if is_failure(result%3) {
-            return propagate(result%3) @5099
+            return propagate(result%3) @5100
         }
         unwrap_ok(result%3)
     }
@@ -105,7 +105,7 @@ fn index.leave(context%0: Context, stream%1: EventStream, state%2: Count): Resul
 
 fn index.failing(context%0: Context, stream%1: EventStream, state%2: Count): Result<Count, Error> {
     return coerce({
-        return failure(coerce(SimpleError { "the disk is full" } to Error)) @5468
+        return failure(coerce(SimpleError { "the disk is full" } to Error)) @5469
         null
     } to Result<Count, Error>)
 }
@@ -123,7 +123,7 @@ fn index.json(context%0: Context, stream%1: EventStream, state%2: {}): Result<{}
     {
         let result%3: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendJson(stream%1, record { 3: integer }, type { done: integer })
         if is_failure(result%3) {
-            return propagate(result%3) @6089
+            return propagate(result%3) @6090
         }
         unwrap_ok(result%3)
     }
@@ -136,14 +136,14 @@ fn index.whoAsks(context%0: Context, stream%1: EventStream, state%2: {}): Result
     {
         let result%5: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, add(add(add(add(asked%3.url#3.path#3, " "), name%4), " "), or_else(call @skate.http.Headers.get(asked%3.headers#0, "x-name"), "")))
         if is_failure(result%5) {
-            return propagate(result%5) @6398
+            return propagate(result%5) @6399
         }
         unwrap_ok(result%5)
     }
     {
         let result%6: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, call @skate.http.EventStream.id(stream%1))
         if is_failure(result%6) {
-            return propagate(result%6) @6486
+            return propagate(result%6) @6487
         }
         unwrap_ok(result%6)
     }
@@ -297,7 +297,7 @@ fn index.failed(): string {
         let arg1%1: Headers = call index.connect#default.headers(arg0%0)
         call index.connect(arg0%0, arg1%1)
     }
-    let entry%3: LogEntry = or_else(call @skate.array.$Item[].find(call @skate.test.logged(), coerce(closure index.failed#1 [] to (item: LogEntry) => boolean)), panic("logged"))
+    let entry%3: LogEntry = or_else(call @skate.array.$Item[].find(call @skate.test.readLog(), coerce(closure index.failed#1 [] to (item: LogEntry) => boolean)), panic("logged"))
     return add(add(add(add(add(add(add(add(to_text(call @skate.test.EventStreamClient.closed(client%2)), " "), call index.seen(client%2)), " | "), call index.written()), " | "), to_text(entry%3.level#0)), ": "), entry%3.message#1)
 }
 
@@ -307,7 +307,7 @@ fn index.big(): string {
         let arg1%1: Headers = call index.connect#default.headers(arg0%0)
         call index.connect(arg0%0, arg1%1)
     }
-    let entry%3: LogEntry = or_else(call @skate.array.$Item[].find(call @skate.test.logged(), coerce(closure index.big#1 [] to (item: LogEntry) => boolean)), panic("logged"))
+    let entry%3: LogEntry = or_else(call @skate.array.$Item[].find(call @skate.test.readLog(), coerce(closure index.big#1 [] to (item: LogEntry) => boolean)), panic("logged"))
     let named%4: string = if(call @skate.string.string.contains(entry%3.message#1, "`websockets.state` allows (1KB)"), "naming websockets.state", entry%3.message#1)
     return add(add(add(add(to_text(call @skate.test.EventStreamClient.closed(client%2)), " | "), call index.written()), " | "), named%4)
 }
@@ -365,7 +365,7 @@ fn index.slow(): string {
     call @skate.test.EventStreamClient.received(quickly%5)
     call @skate.http.ConnectionGroups.sendText(g19, "s", call @skate.string.string.padEnd("", 30: integer, "b"))
     let ended%6: boolean = call @skate.test.EventStreamClient.closed(slowly%2)
-    let warned%7: LogEntry = or_else(call @skate.array.$Item[].find(call @skate.test.logged(), coerce(closure index.slow#1 [] to (item: LogEntry) => boolean)), panic("logged"))
+    let warned%7: LogEntry = or_else(call @skate.array.$Item[].find(call @skate.test.readLog(), coerce(closure index.slow#1 [] to (item: LogEntry) => boolean)), panic("logged"))
     return add(add(add(add(add(add(add(add(to_text(ended%6), " "), call index.seen(slowly%2)), " "), call index.seen(quickly%5)), " | "), to_text(warned%7.level#0)), ": "), warned%7.message#1)
 }
 

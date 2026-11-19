@@ -337,7 +337,11 @@ pub fn foreign_member(collection: Collection, name: &str) -> Option<ForeignMembe
 /// before the rename is a mechanical edit from working. Members that
 /// became properties need no entry: calling a property already says to
 /// drop the `()`.
-const RENAMED: &[(&str, &str, &str)] = &[("@skate.test", "it", "test")];
+const RENAMED: &[(&str, &str, &str)] = &[
+    ("@skate.test", "it", "test"),
+    ("@skate.test", "logged", "readLog"),
+    ("@skate.test", "requested", "readRequests"),
+];
 
 /// What `old` is called now on `owner` (a type, or a standard-library
 /// file for a top-level function), when it was renamed.

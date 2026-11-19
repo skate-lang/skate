@@ -265,9 +265,9 @@ fn a_record_or_array_last_hugs_after_simple_arguments() {
     );
     assert_eq!(
         fmt(
-            "constant same = assertEqual(logged().map((entry) => entry.message), ['debug: entries read: 1', 'debug: more']);\n"
+            "constant same = assertEqual(readLog().map((entry) => entry.message), ['debug: entries read: 1', 'debug: more']);\n"
         ),
-        "constant same = assertEqual(\n    logged().map((entry) => entry.message),\n    ['debug: entries read: 1', 'debug: more'],\n);\n"
+        "constant same = assertEqual(\n    readLog().map((entry) => entry.message),\n    ['debug: entries read: 1', 'debug: more'],\n);\n"
     );
     assert_eq!(
         fmt(

@@ -261,7 +261,7 @@ fn index.malformed(): string {
         let result%5: Result<void, PublishError> = call @skate.broadcast.Broadcast.sendText(g25, "m", "after")
         if(is_failure(result%5), panic("sent", cause: result%5), unwrap_ok(result%5))
     }
-    let entry%6: LogEntry = or_else(call @skate.array.$Item[].find(call @skate.test.logged(), coerce(closure index.malformed#1 [] to (item: LogEntry) => boolean)), panic("logged"))
+    let entry%6: LogEntry = or_else(call @skate.array.$Item[].find(call @skate.test.readLog(), coerce(closure index.malformed#1 [] to (item: LogEntry) => boolean)), panic("logged"))
     let head%8: string = or_else({
         let entry%7: Result<string, IndexOutOfRange> = get(call @skate.string.string.split(entry%6.message#1, ":", coerce(2: integer to integer | null)), 0: integer)
         if(is_failure(entry%7), coerce(null to string | null), coerce(unwrap_ok(entry%7) to string | null))

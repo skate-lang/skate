@@ -35,7 +35,7 @@ import @skate.test [
     connectWebSocket,
     createResponse,
     EventStreamClient,
-    logged,
+    readLog,
 ];
 
 constant empty: string[] = [];
@@ -243,7 +243,7 @@ constant written = (): string => {
     return lines;
 };
 
-constant seen = (client: EventStreamClient): string => `[{client.received().join(' | ')}]`;
+constant seen = (client: EventStreamClient): string => `[{client.received.join(' | ')}]`;
 
 // The response's head, as the server sends it.
 constant head = (): string => {
@@ -255,7 +255,7 @@ constant head = (): string => {
 // Three events, each line break shown as `/`: two events for `a\nb`, or
 // `a` for `a\n`, would be wrong.
 constant linesSent = (): string => {
-    constant received = connect('/lines').received();
+    constant received = connect('/lines').received;
     constant shown = received.map((text: string): string => `[{text.split('\n').join('/')}]`);
     return `{received.length} {shown.join(' ')}`;
 };
@@ -291,7 +291,7 @@ constant grouped = (): string => {
     constant socket = connectWebSocket(app, Request.create('GET', '/socket?group=mixed'));
     constant stream = connect('/mixed?name=mixed');
     groups.sendText('mixed', 'both');
-    constant both = `[{socket.received().join(' | ')}] {seen(stream)}`;
+    constant both = `[{socket.received.join(' | ')}] {seen(stream)}`;
     groups.close('mixed');
     return `{apart} | {both} | {stream.closed} {b.closed} | {written()}`;
 };
@@ -305,13 +305,13 @@ constant closing = (): string => {
 
 constant failed = (): string => {
     constant client = connect('/fails?name=failing');
-    constant entry = logged().find((entry) => entry.level == 'error') ?? panic('logged');
+    constant entry = readLog().find((entry) => entry.level == 'error') ?? panic('logged');
     return `{client.closed} {seen(client)} | {written()} | {entry.level}: {entry.message}`;
 };
 
 constant big = (): string => {
     constant client = connect('/big?name=big');
-    constant entry = logged().find((entry) => entry.message.contains('state')) ?? panic('logged');
+    constant entry = readLog().find((entry) => entry.message.contains('state')) ?? panic('logged');
     constant named = (entry.message.contains('`websockets.state` allows (1KB)'))
         ? 'naming websockets.state'
         : entry.message;
@@ -324,8 +324,8 @@ constant jsonSent = (): string => seen(connect('/json'));
 constant who = (): string => {
     constant ann = connect('/who?name=ann', Headers({ 'x-name': 'Ann' }));
     constant bob = connect('/who?name=bob', Headers({ 'x-name': 'Bob' }));
-    constant a = ann.received();
-    constant b = bob.received();
+    constant a = ann.received;
+    constant b = bob.received;
     constant apart = (a[1] == b[1]) ? 'shared' : 'apart';
     return `{a[0] ?? ''} | {b[0] ?? ''} | {apart}`;
 };
@@ -343,10 +343,10 @@ constant slow = (): string => {
     constant slowly = connect('/events?group=s&name=slow');
     constant quickly = connect('/events?group=s');
     groups.sendText('s', ''.padEnd(30, 'a'));
-    quickly.received();
+    quickly.received;
     groups.sendText('s', ''.padEnd(30, 'b'));
     constant ended = slowly.closed;
-    constant warned = logged().find((entry) => entry.message.contains('eventStreams.buffer')) ??
+    constant warned = readLog().find((entry) => entry.message.contains('eventStreams.buffer')) ??
         panic('logged');
     return `{ended} {seen(slowly)} {seen(quickly)} | {warned.level}: {warned.message}`;
 };

@@ -1,8 +1,8 @@
 import @skate.http [Request, Response];
-import @skate.test [assert, assertEqual, intercept, test, logged, requested];
+import @skate.test [assert, assertEqual, intercept, test, readLog, readRequests];
 import index [charge, payments];
 
-// The handler stands in for the service, and `requested()` shows what
+// The handler stands in for the service, and `readRequests()` shows what
 // the client sent: its own header added to the request.
 test('charges through the payments service', () => {
     intercept(
@@ -11,11 +11,11 @@ test('charges through the payments service', () => {
             response.setJson({ id: `ch_{string(request.body) ?? panic('text')}` }),
     );
     assertEqual(charge(2000) ?? panic('charged'), 'ch_amount=2000');
-    constant sent = requested()[0] ?? panic('one request');
+    constant sent = readRequests()[0] ?? panic('one request');
     assertEqual(sent.headers.get('authorization'), 'Bearer sk_test');
     assertEqual(`{sent.url}`, 'https://api.example.com/v1/charges');
     // Each exchange is logged: method, destination, status, duration.
-    constant entry = logged()[0] ?? panic('one entry');
+    constant entry = readLog()[0] ?? panic('one entry');
     assertEqual(entry.level, 'debug');
     assert(entry.message.startsWith('POST https://api.example.com 200 '));
 });
@@ -23,6 +23,6 @@ test('charges through the payments service', () => {
 // The last test's handler is gone, and a client with none never reaches
 // the network: the send stops the test.
 test('never sends without an intercept', () => {
-    assertEqual(requested().length, 0);
+    assertEqual(readRequests().length, 0);
     charge(10) ?? panic('charged');
 });

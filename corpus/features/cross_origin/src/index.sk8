@@ -3,7 +3,7 @@
 // expect: { allowedElsewhere: '405', answered: '403 {"title":"Forbidden","status":403,"detail":"this request came from another site"}', byHand: 'refused: this request came from another site', crossSite: '403', getElsewhere: '200', hostMatches: '200', logged: 'warning refused a cross-origin request: POST /entries (sec-fetch-site: cross-site)|warning refused a cross-origin request: DELETE /entries (origin: https://shop.example.com:8443)', neither: '200', none: '200', nowhere: '404', otherPort: '403', profileTrusted: '200', sameOrigin: '200', sibling: '403', trusted: '200', unchecked: '200' }
 
 import @skate.http [Headers, Method, Request, Response, Routes];
-import @skate.test [createResponse, logged];
+import @skate.test [createResponse, readLog];
 
 type Context = {};
 
@@ -62,7 +62,7 @@ export constant main = (): {
         pages,
         sent('DELETE', Map({ origin: 'https://shop.example.com:8443', host: 'shop.example.com' })),
     );
-    constant entries = logged();
+    constant entries = readLog();
     constant response = createResponse();
     constant refused = pages.dispatch({}, sent('POST', evil), response).catch((error) =>
         ok(response.answer(error, 'json')));

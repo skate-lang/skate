@@ -3,7 +3,7 @@
 // expect: Seen { entries: 'debug read 3 entries|warning 3 is many|info direct|error a \\ b', levels: 'debug,warning,info,error', quiet: 'nothing logged' }
 
 import @skate.log [Level, log, Log];
-import @skate.test [logged];
+import @skate.test [readLog];
 
 // What a handler is given: `log` is an ordinary function value, so a
 // context holds it beside the database.
@@ -25,13 +25,13 @@ type Seen = { entries: string, levels: string, quiet: string };
 
 export constant main = (): Seen => {
     handle({ log: quiet }, 3);
-    constant quietly = (logged().length == 0) ? 'nothing logged' : 'something logged';
+    constant quietly = (readLog().length == 0) ? 'nothing logged' : 'something logged';
     handle({ log }, 3);
     log('info', 'direct');
     // The message is kept as it was written, its backslash single:
     // escaping is the log's business when it writes the line.
     log('error', 'a \\ b');
-    constant entries = logged();
+    constant entries = readLog();
     return {
         entries: entries.map((entry) => `{entry.level} {entry.message}`).join('|'),
         quiet: quietly,

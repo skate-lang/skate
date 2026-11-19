@@ -13,13 +13,13 @@ fn index.NoEntry.status(self%0: NoEntry): integer {
 fn index.find(id%0: integer): Result<Response, Error> {
     if equal(id%0, 7: integer) {
         {
-            return failure(coerce(NoEntry { id%0 } to Error)) @720
+            return failure(coerce(NoEntry { id%0 } to Error)) @721
             null
         }
     }
     if equal(id%0, 0: integer) {
         {
-            return failure(coerce(SimpleError { "the disk is full" } to Error)) @759
+            return failure(coerce(SimpleError { "the disk is full" } to Error)) @760
             null
         }
     }
@@ -46,7 +46,7 @@ fn index.main(): { client: string, kept: string, logged: string[], server: strin
     return {
         let written%2: string = client%0
         let written%3: string = server%1
-        let written%4: string[] = call @skate.array.$Item[].map(call @skate.test.logged(), coerce(closure index.main#1 [] to (item: LogEntry) => string))
+        let written%4: string[] = call @skate.array.$Item[].map(call @skate.test.readLog(), coerce(closure index.main#1 [] to (item: LogEntry) => string))
         let written%5: string = call index.handle(3: integer)
         record { written%2, written%5, written%4, written%3 }
     }

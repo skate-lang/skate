@@ -8,7 +8,7 @@ import @skate.http [Headers, Request];
 import @skate.json [Json];
 import @skate.log [log];
 import @skate.sql [sql, Database];
-import @skate.test [advanceTime, assertEqual, createResponse, describe, test, logged];
+import @skate.test [advanceTime, assertEqual, createResponse, describe, test, readLog];
 import @skate.timestamp [Duration, Timestamp];
 import index [app, Context];
 
@@ -36,7 +36,7 @@ constant add = (context: Context, message: string, due: Timestamp): integer => {
 
 // What was sent, oldest first: the reminders the log says went.
 constant sent = (): string[] =>
-    logged().filter((entry) => entry.message.startsWith('reminder: ')).map((entry) =>
+    readLog().filter((entry) => entry.message.startsWith('reminder: ')).map((entry) =>
         entry.message);
 
 constant minutes = (count: integer): Duration => Duration.fromMinutes(count);

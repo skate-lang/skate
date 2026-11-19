@@ -8,7 +8,7 @@
 
 import @skate.errors [SimpleError];
 import @skate.process [Shared, Timers];
-import @skate.test [advanceTime, logged];
+import @skate.test [advanceTime, readLog];
 import @skate.timestamp [Duration, Timestamp];
 
 constant timers = Timers.create();
@@ -141,7 +141,7 @@ constant failed = (): string => {
     wait(1);
     constant once = shown(table);
     wait(60);
-    constant entry = logged().find((entry) => entry.level == 'error') ?? panic('logged');
+    constant entry = readLog().find((entry) => entry.level == 'error') ?? panic('logged');
     return `{once} {shown(table)} {entry.level}: {entry.message}`;
 };
 

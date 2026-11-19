@@ -25,7 +25,7 @@ export type LogEntry = { level: Level, message: string };
 // whatever `skate.toml` says. A test reads what its code logged here
 // rather than through a logger of its own, since a logger that kept
 // entries would need state Skate programs don't have.
-export constant logged = (): LogEntry[] => native;
+export constant readLog = (): LogEntry[] => native;
 
 // Answers `client`'s requests with `handler` for the rest of this test,
 // instead of the network: the handler gets each request as it would have
@@ -40,7 +40,7 @@ export constant intercept = (
 
 // Every request this test sent through an intercepted client, oldest
 // first, as it was sent: what a test checks a call was made with.
-export constant requested = (): Request[] => native;
+export constant readRequests = (): Request[] => native;
 
 // Moves this test's clock forward by `by`, running every timer that
 // comes due on the way, in order, each as a run of its own at its own
@@ -56,7 +56,7 @@ export constant advanceTime = (by: Duration): void => native;
 // what `upgrade` checks), and if it upgrades, the connection opens and
 // its handler's `onOpen` has run when this returns. Each `sendText` or
 // `sendBytes` runs the handler's function there and then, as a run of
-// its own, so what it sent is in `received()` (or `receivedBytes()`) on
+// its own, so what it sent is in `received` (or `receivedBytes`) on
 // the next line. What was sent to the connection from elsewhere (a
 // group's send, another connection's run) is read when the test next
 // uses the client, and a close sent that way closes it then, running
@@ -81,11 +81,11 @@ export constant sendText = (self: WebSocketClient, text: string): void => native
 export constant sendBytes = (self: WebSocketClient, data: bytes): void => native;
 
 // Every text message the server sent so far, oldest first.
-export constant received = (self: WebSocketClient): string[] => native;
+export property received = (self: WebSocketClient): string[] => native;
 
 // Every binary message the server sent so far, oldest first: the
-// counterpart of `received()`, as `sendBytes` is of `sendText`.
-export constant receivedBytes = (self: WebSocketClient): bytes[] => native;
+// counterpart of `received`, as `sendBytes` is of `sendText`.
+export property receivedBytes = (self: WebSocketClient): bytes[] => native;
 
 // Closes the connection from the client's side, and the handler's
 // `onClose` is told `code` and `reason`. Closing again does nothing.
@@ -122,7 +122,7 @@ export property response = (self: EventStreamClient): Response => native;
 
 // The data of every message the server sent so far, oldest first, as
 // the browser's `onmessage` would be given it.
-export constant received = (self: EventStreamClient): string[] => native;
+export property received = (self: EventStreamClient): string[] => native;
 
 // Closes the stream from the client's side, as a closed tab does, and
 // the handler's `onClose` runs. Closing again does nothing.

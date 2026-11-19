@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "an `HttpClient` sends a request to its destination with its own headers, a 2xx reply is the result, any other a `StatusError` holding the reply; `decodeJson` reads a reply's body; a destination not in `[http] destinations` is refused"
+description: "an `HttpClient` sends a request to its destination with its own headers, a 2xx reply is the result, any other a `StatusError` holding the reply; `decodeJson` reads a reply's body; a destination not in `[network] destinations` is refused"
 ---
 fn index.service (src/index.sk8) params=2 captures=0 frame=15
     ; r0=request r1=response
@@ -430,9 +430,9 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=114
   394  LoadConst r68, "configured"          ; 64:23
   395  Jump -> 397                          ; 62:25
   396  Unreachable
-  397  Call r72, @skate.test.requested      ; 66:22
+  397  Call r72, @skate.test.readRequests   ; 66:22
   398  Move r71, r72
-  399  LoadInt r73, 0                       ; 66:34
+  399  LoadInt r73, 0                       ; 66:37
   400  IndexGet r69, r71, r73               ; 66:22
   401  IsFailure r74, r69
   402  JumpIfFalse r74, -> 405
@@ -441,8 +441,8 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=114
   405  UnwrapOk r70, r69
   406  IsNull r75, r70
   407  JumpIfFalse r75, -> 410
-  408  LoadConst r76, "one was sent"        ; 66:46
-  409  Panic r76                            ; 66:40
+  408  LoadConst r76, "one was sent"        ; 66:49
+  409  Panic r76                            ; 66:43
   410  GetField r88, r70, .method, #2       ; 69:23
   411  ToText r87, r88, s64
   412  LoadConst r89, " "                   ; 69:21
@@ -490,7 +490,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=114
   454  Move r75, r35                        ; 71:13
   455  Move r76, r49                        ; 72:13
   456  Move r77, r58                        ; 73:13
-  457  Call r113, @skate.test.requested     ; 74:23
+  457  Call r113, @skate.test.readRequests  ; 74:23
   458  Move r112, r113
   459  Call r112, @skate.array.$Item[].length
   460  Move r78, r112

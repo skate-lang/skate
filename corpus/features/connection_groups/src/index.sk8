@@ -24,7 +24,7 @@ import @skate.http [
     WebSocketHandler,
 ];
 import @skate.process [Shared];
-import @skate.test [connectWebSocket, createResponse, logged, WebSocketClient];
+import @skate.test [connectWebSocket, createResponse, readLog, WebSocketClient];
 
 constant empty: string[] = [];
 
@@ -120,7 +120,7 @@ constant written = (): string => {
 };
 
 // Every message a client has had, in brackets, so none at all shows as `[]`.
-constant seen = (client: WebSocketClient): string => `[{client.received().join(' | ')}]`;
+constant seen = (client: WebSocketClient): string => `[{client.received.join(' | ')}]`;
 
 constant code = (client: WebSocketClient): integer => client.closed?.code ?? 0;
 
@@ -234,11 +234,11 @@ constant slow = (): string => {
     pat.sendText('join|s');
     quinn.sendText('join|s');
     groups.sendText('s', ''.padEnd(30, 'a'));
-    quinn.received();
+    quinn.received;
     groups.sendText('s', ''.padEnd(30, 'b'));
     // Looking at `pat` reads its close, and its `onClose` runs.
     constant closedCode = code(pat);
-    constant warned = logged().find((entry) => entry.message.contains(' closed 1013')) ??
+    constant warned = readLog().find((entry) => entry.message.contains(' closed 1013')) ??
         panic('logged');
     return `{closedCode} {seen(pat)} {seen(quinn)} {groups.count('s')} | {written()} | {warned.level}: {warned.message}`;
 };

@@ -11,12 +11,12 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.test.test", test),
     ("@skate.test.assert", assert),
     ("@skate.test.assertEqual", assert_equal),
-    ("@skate.test.logged", logged),
+    ("@skate.test.readLog", read_log),
 ];
 
 /// The entries the run captured, oldest first: none unless its host
 /// captures them, as the test runner does.
-fn logged(vm: &mut Vm<'_>, _args: Args) -> Result<Value, Trap> {
+fn read_log(vm: &mut Vm<'_>, _args: Args) -> Result<Value, Trap> {
     let entries = vm
         .logged()
         .to_vec()
@@ -72,7 +72,7 @@ fn test(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let mut full = recorder(vm)?.path.clone();
     full.push(name);
     let depth = vm.depth();
-    // Each test's entries are its own: `logged()` in it, and its report,
+    // Each test's entries are its own: `readLog()` in it, and its report,
     // see what it logged and nothing from before it.
     vm.take_logged();
     let outer = crate::client::enter_test();

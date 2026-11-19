@@ -5,7 +5,7 @@
 // The tests call the app's `onStart` and `onRequest` as the server
 // does, with requests the harness builds, so no server or network is
 // involved, and with a context of their own: a private database, and
-// `@skate.log`'s `log`, whose entries `skate test` keeps for `logged()`
+// `@skate.log`'s `log`, whose entries `skate test` keeps for `readLog()`
 // and shows under a test that fails.
 
 import @skate.http [Headers, Request, Response];
@@ -13,7 +13,7 @@ import @skate.json [Json];
 import @skate.log [log];
 import @skate.session [SessionStore];
 import @skate.sql [sql, Database];
-import @skate.test [describe, test, assert, assertEqual, logged, createResponse];
+import @skate.test [describe, test, assert, assertEqual, readLog, createResponse];
 import index [app, Context, Visitor];
 
 // A private, empty database. Connections are released after each `it`,
@@ -113,7 +113,7 @@ describe('the guestbook page', () => {
         constant description = 'A guestbook: read what visitors wrote, and sign it.';
         assert(text.contains(`<meta name="description" content="{description}">`));
     });
-    // `logged()` is what the code under test logged, oldest first, at
+    // `readLog()` is what the code under test logged, oldest first, at
     // every level: production would drop this `'debug'` entry, but a
     // test sees it.
     test('logs how many entries it read', () => {
@@ -121,7 +121,7 @@ describe('the guestbook page', () => {
         post(db, '{"title": "Hello", "body": "First!"}');
         get(db, '/');
         assertEqual(
-            logged().map((entry) => `{entry.level}: {entry.message}`),
+            readLog().map((entry) => `{entry.level}: {entry.message}`),
             ['debug: entries read: 1'],
         );
     });
@@ -195,7 +195,7 @@ describe('signing', () => {
             readProblem(refused).errors?.map((issue) => `{issue.pointer} {issue.detail}`),
             ['/body should be `string`, but it\'s missing'],
         );
-        assertEqual(logged().length, 0);
+        assertEqual(readLog().length, 0);
     });
     test('refuses text that isn\'t JSON', () => {
         constant refused = post(createDatabase(), '{"title": "Hello",}');
@@ -380,7 +380,7 @@ describe('the app', () => {
         constant db = createEmptyDatabase();
         assertEqual(get(db, '/').status, 500);
         assertEqual(post(db, '{"title": "Hello", "body": "First!"}').status, 500);
-        constant errors = logged();
+        constant errors = readLog();
         assertEqual(errors.map((entry) => entry.level), ['error', 'error']);
         assert(errors.every((entry) => entry.message.contains('no such table: entries')));
     });

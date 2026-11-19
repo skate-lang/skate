@@ -133,7 +133,7 @@ fn a_state_over_the_limit_is_logged_naming_the_setting() {
 
 const REASONS: &str =
     "import @skate.http [Application, Request, Response, WebSocket, WebSocketHandler];
-import @skate.test [connectWebSocket, logged];
+import @skate.test [connectWebSocket, readLog];
 
 // Closes with 41 `€` (three bytes each, 123 in all), or 42 when told.
 constant closing = (context: {}, socket: WebSocket, state: {}, text: string): Result<{}, Error> => {
@@ -157,7 +157,7 @@ constant closedWith = (signs: string): string => {
 export constant main = (): string => {
     constant fits = closedWith('41');
     constant over = closedWith('42');
-    constant entry = logged().find((entry) => entry.level == 'error') ?? panic('logged');
+    constant entry = readLog().find((entry) => entry.level == 'error') ?? panic('logged');
     return `{fits} / {over} / {entry.message}`;
 };
 
@@ -216,7 +216,7 @@ export constant app = Application.create(context = {}, onRequest = respond);
 constant after = (text: string): string => {
     constant client = connectWebSocket(app, Request.create('GET', '/'));
     client.sendText(text);
-    return `{client.closed?.code ?? 0}/{client.received().length}`;
+    return `{client.closed?.code ?? 0}/{client.received.length}`;
 };
 
 export constant main = (): string =>

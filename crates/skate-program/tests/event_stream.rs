@@ -161,7 +161,7 @@ export constant main = (): string => {
 };
 
 export constant reads = (): integer =>
-    connectEventStream(app, Request.create('GET', '/')).received().length;
+    connectEventStream(app, Request.create('GET', '/')).received.length;
 ";
 
 /// A response whose body is set again after `setEventStream` is the

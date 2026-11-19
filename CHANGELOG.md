@@ -104,7 +104,10 @@ do for you.
 - **Every standard-library function's name starts with a verb.** An old
   name is refused where it's imported (E0202) or used (E0206, E0325),
   with its new name as the fix:
-  - `@skate.test`: `it` is `test`.
+  - `@skate.test`: `it` is `test`, `logged()` is `readLog()` and
+    `requested()` is `readRequests()`. A test client's `received` and
+    `receivedBytes` are properties, read without `()` (E0422 removes
+    them), as `closed` and `response` are.
 
 ### Other changes
 

@@ -513,16 +513,16 @@ fn index.failed (src/index.sk8) params=0 captures=0 frame=18
    37  PanicWithCause r11, r5               ; 152:26
    38  Jump -> 40                           ; 152:5
    39  UnwrapOk r7, r5
-   40  Call r9, @skate.test.logged          ; 153:22
+   40  Call r9, @skate.test.readLog         ; 153:22
    41  Move r7, r9
-   42  MakeClosure r10, index.failed#1      ; 153:36
+   42  MakeClosure r10, index.failed#1      ; 153:37
    43  Move r8, r10
    44  Call r7, @skate.array.$Item[].find   ; 153:22
    45  Move r6, r7
    46  IsNull r11, r6
    47  JumpIfFalse r11, -> 50
-   48  LoadConst r12, "logged"              ; 153:80
-   49  Panic r12                            ; 153:74
+   48  LoadConst r12, "logged"              ; 153:81
+   49  Panic r12                            ; 153:75
    50  Move r12, r0                         ; 154:20
    51  Call r12, index.shown                ; 154:14
    52  Move r11, r12
@@ -1232,9 +1232,9 @@ fn index.replaced#2 (src/index.sk8) params=2 captures=0 frame=5
 
 fn index.failed#1 (src/index.sk8) params=1 captures=0 frame=4
     ; r0=entry
-    0  GetField r2, r0, .level, #0          ; 153:47
-    1  LoadConst r3, "error"                ; 153:62
-    2  Eq r1, r2, r3                        ; 153:47
+    0  GetField r2, r0, .level, #0          ; 153:48
+    1  LoadConst r3, "error"                ; 153:63
+    2  Eq r1, r2, r3                        ; 153:48
     3  Return r1
 
 fn index.lost#1 (src/index.sk8) params=2 captures=0 frame=7

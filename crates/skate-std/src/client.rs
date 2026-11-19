@@ -32,7 +32,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.HttpClient.send", send),
     ("@skate.http.Response.decodeJson", response_json),
     ("@skate.test.intercept", intercept),
-    ("@skate.test.requested", requested),
+    ("@skate.test.readRequests", read_requests),
 ];
 
 static DESTINATIONS: RwLock<Vec<Destination>> = RwLock::new(Vec::new());
@@ -768,9 +768,9 @@ fn intercept(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::Null)
 }
 
-/// `requested()`: every request sent through an intercepted client, as it
+/// `readRequests()`: every request sent through an intercepted client, as it
 /// was sent, oldest first.
-fn requested(_: &mut Vm<'_>, _: Args) -> Result<Value, Trap> {
+fn read_requests(_: &mut Vm<'_>, _: Args) -> Result<Value, Trap> {
     let all = REQUESTED.with(|r| r.borrow().clone());
     Ok(Value::array(all))
 }

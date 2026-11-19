@@ -4,7 +4,7 @@
 
 import @skate.http [HttpError, Response, Status];
 import @skate.errors [SimpleError];
-import @skate.test [logged, createResponse];
+import @skate.test [readLog, createResponse];
 
 type NoEntry extends HttpError = {
     id: integer,
@@ -31,7 +31,7 @@ export constant main = (): { client: string, server: string, logged: string[], k
     return {
         client,
         server,
-        logged: logged().map((entry) => `{entry.level}: {entry.message}`),
+        logged: readLog().map((entry) => `{entry.level}: {entry.message}`),
         kept: handle(3),
     };
 };

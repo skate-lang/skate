@@ -13,7 +13,7 @@ import @skate.http [
     Request,
     Response,
 ];
-import @skate.test [createResponse, logged];
+import @skate.test [createResponse, readLog];
 
 type NewEntry = { name: string, message: string };
 
@@ -66,7 +66,7 @@ export constant main = (): {
         statusOf(Conflict({ reason: 'taken' })),
     ];
     // Anything that isn't an `HttpError` is a bare 500 either way, its
-    // message logged and never sent. Answered before `logged()` reads
+    // message logged and never sent. Answered before `readLog()` reads
     // the log, which a record's fields wouldn't promise.
     constant serverText = sent(createResponse().answer(full));
     constant serverJson = sent(createResponse().answer(full, 'json'));
@@ -78,6 +78,6 @@ export constant main = (): {
         invalid: invalid(),
         serverText,
         serverJson,
-        logged: logged().map((entry) => `{entry.level}: {entry.message}`),
+        logged: readLog().map((entry) => `{entry.level}: {entry.message}`),
     };
 };

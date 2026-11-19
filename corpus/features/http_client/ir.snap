@@ -21,7 +21,7 @@ fn index.run(): Result<Seen, Error> {
             call @skate.http.HttpClient.configure(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4, arg5%5)
         }
         if is_failure(result%6) {
-            return propagate(result%6) @1564
+            return propagate(result%6) @1567
         }
         unwrap_ok(result%6)
     }
@@ -37,7 +37,7 @@ fn index.run(): Result<Seen, Error> {
             call @skate.http.Request.create(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12, arg5%13, type {})
         }, "cookie", "session=visitor"), record { 2000: integer }, type { amount: integer }))
         if is_failure(result%14) {
-            return propagate(result%14) @1808
+            return propagate(result%14) @1811
         }
         unwrap_ok(result%14)
     }
@@ -49,7 +49,7 @@ fn index.run(): Result<Seen, Error> {
             call @skate.http.Response.decodeJson(arg0%16, arg1%17, arg2%18)
         }
         if is_failure(result%19) {
-            return propagate(result%19) @2019
+            return propagate(result%19) @2022
         }
         unwrap_ok(result%19)
     }
@@ -91,7 +91,7 @@ fn index.run(): Result<Seen, Error> {
             call @skate.http.Request.create(arg0%36, arg1%37, arg2%38, arg3%39, arg4%40, arg5%41, type {})
         })
         if is_failure(result%42) {
-            return propagate(result%42) @2484
+            return propagate(result%42) @2487
         }
         unwrap_ok(result%42)
     }
@@ -139,10 +139,10 @@ fn index.run(): Result<Seen, Error> {
         }, if(test(matched%66 is HttpClient), "configured", unreachable))
     }
     let first%70: Request = or_else({
-        let entry%69: Result<Request, IndexOutOfRange> = get(call @skate.test.requested(), 0: integer)
+        let entry%69: Result<Request, IndexOutOfRange> = get(call @skate.test.readRequests(), 0: integer)
         if(is_failure(entry%69), coerce(null to Request | null), coerce(unwrap_ok(entry%69) to Request | null))
     }, panic("one was sent"))
-    return ok(Seen { add(add(add(add(add(add(add(add(to_text(first%70.method#2), " "), call @skate.http.@toString(first%70.url#3)), " "), or_else(call @skate.http.Headers.get(first%70.headers#0, "authorization"), "")), " cookie:"), or_else(call @skate.http.Headers.get(first%70.headers#0, "cookie"), "none")), " host:"), or_else(call @skate.http.Headers.get(first%70.headers#0, "host"), "")), add(add(charge%20.id#0, " "), to_text(charge%20.amount#1)), declined%35, misshapen%49, listed%58, call @skate.array.$Item[].length(call @skate.test.requested()), unlisted%68 })
+    return ok(Seen { add(add(add(add(add(add(add(add(to_text(first%70.method#2), " "), call @skate.http.@toString(first%70.url#3)), " "), or_else(call @skate.http.Headers.get(first%70.headers#0, "authorization"), "")), " cookie:"), or_else(call @skate.http.Headers.get(first%70.headers#0, "cookie"), "none")), " host:"), or_else(call @skate.http.Headers.get(first%70.headers#0, "host"), "")), add(add(charge%20.id#0, " "), to_text(charge%20.amount#1)), declined%35, misshapen%49, listed%58, call @skate.array.$Item[].length(call @skate.test.readRequests()), unlisted%68 })
 }
 
 fn index.main(): Seen {

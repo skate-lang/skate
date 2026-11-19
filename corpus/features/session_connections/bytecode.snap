@@ -882,7 +882,7 @@ fn index.heard (src/index.sk8) params=1 captures=0 frame=9
     1  Move r7, r0                          ; 318:58
     2  Call r7, @skate.test.WebSocketClient.received
     3  Move r5, r7
-    4  LoadConst r6, " | "                  ; 318:81
+    4  LoadConst r6, " | "                  ; 318:79
     5  Call r5, @skate.array.string[].join  ; 318:58
     6  Move r4, r5
     7  ConcatStr r2, r3, r4                 ; 318:55
@@ -935,9 +935,9 @@ fn index.pass (src/index.sk8) params=1 captures=0 frame=3
     3  ReturnNull
 
 fn index.warnings (src/index.sk8) params=0 captures=0 frame=6
-    0  Call r4, @skate.test.logged          ; 336:5
+    0  Call r4, @skate.test.readLog         ; 336:5
     1  Move r2, r4
-    2  MakeClosure r5, index.warnings#1     ; 336:21
+    2  MakeClosure r5, index.warnings#1     ; 336:22
     3  Move r3, r5
     4  Call r2, @skate.array.$Item[].filter ; 336:5
     5  Move r1, r2
@@ -1137,9 +1137,9 @@ fn index.busy (src/index.sk8) params=0 captures=0 frame=29
    47  Move r10, r5                         ; 380:5
    48  Call r10, @skate.session.Session.release
    49  Move r9, r10
-   50  Call r11, @skate.test.logged         ; 381:23
+   50  Call r11, @skate.test.readLog        ; 381:23
    51  Move r9, r11
-   52  MakeClosure r12, index.busy#1        ; 381:37
+   52  MakeClosure r12, index.busy#1        ; 381:38
    53  Move r10, r12
    54  Call r9, @skate.array.$Item[].find   ; 381:23
    55  Move r8, r9
@@ -1680,9 +1680,9 @@ fn index.outage (src/index.sk8) params=0 captures=0 frame=31
   104  LoadBool r15, false                  ; 502:22
   105  Call r14, @skate.process.Shared.set  ; 502:5
   106  Move r13, r14
-  107  Call r15, @skate.test.logged         ; 503:23
+  107  Call r15, @skate.test.readLog        ; 503:23
   108  Move r13, r15
-  109  MakeClosure r16, index.outage#1      ; 503:37
+  109  MakeClosure r16, index.outage#1      ; 503:38
   110  Move r14, r16
   111  Call r13, @skate.array.$Item[].find  ; 503:23
   112  Move r9, r13
@@ -2053,17 +2053,17 @@ fn index.streams (src/index.sk8) params=0 captures=0 frame=36
    31  Copy r28, r8                         ; 581:25
    32  Call r28, @skate.test.EventStreamClient.received
    33  Move r26, r28
-   34  LoadConst r27, " | "                 ; 581:43
+   34  LoadConst r27, " | "                 ; 581:41
    35  Call r26, @skate.array.string[].join ; 581:25
    36  Move r25, r26
    37  ConcatStr r23, r24, r25              ; 581:22
    38  LoadConst r29, "] ["
    39  ConcatStr r22, r23, r29
-   40  Copy r33, r9                         ; 581:54
+   40  Copy r33, r9                         ; 581:52
    41  Call r33, @skate.test.EventStreamClient.received
    42  Move r31, r33
-   43  LoadConst r32, " | "                 ; 581:72
-   44  Call r31, @skate.array.string[].join ; 581:54
+   43  LoadConst r32, " | "                 ; 581:68
+   44  Call r31, @skate.array.string[].join ; 581:52
    45  Move r30, r31
    46  ConcatStr r21, r22, r30              ; 581:22
    47  LoadConst r34, "]"
@@ -2537,17 +2537,17 @@ fn index.updated#1 (src/index.sk8) params=1 captures=0 frame=4
 
 fn index.busy#1 (src/index.sk8) params=1 captures=0 frame=4
     ; r0=entry
-    0  GetField r2, r0, .message, #1        ; 381:48
-    1  LoadConst r3, "`onTextMessage` failed" ; 381:71
-    2  Call r2, @skate.string.string.contains ; 381:48
+    0  GetField r2, r0, .message, #1        ; 381:49
+    1  LoadConst r3, "`onTextMessage` failed" ; 381:72
+    2  Call r2, @skate.string.string.contains ; 381:49
     3  Move r1, r2
     4  Return r1
 
 fn index.outage#1 (src/index.sk8) params=1 captures=0 frame=4
     ; r0=entry
-    0  GetField r2, r0, .message, #1        ; 503:48
-    1  LoadConst r3, "sessions: couldn"     ; 503:73
-    2  Call r2, @skate.string.string.startsWith ; 503:48
+    0  GetField r2, r0, .message, #1        ; 503:49
+    1  LoadConst r3, "sessions: couldn"     ; 503:74
+    2  Call r2, @skate.string.string.startsWith ; 503:49
     3  Move r1, r2
     4  Return r1
 

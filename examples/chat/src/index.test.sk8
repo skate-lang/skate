@@ -51,9 +51,9 @@ describe('the chat', () => {
         ann.sendText('hello');
         bob.sendText('hi, "Ann"');
         constant both = ['{"from":"Ann","text":"hello"}', '{"from":"Bob","text":"hi, \\"Ann\\""}'];
-        assertEqual(ann.received(), both);
-        assertEqual(bob.received(), both);
-        assertEqual(cy.received(), []);
+        assertEqual(ann.received, both);
+        assertEqual(bob.received, both);
+        assertEqual(cy.received, []);
     });
 
     test('refuses a visitor who has not said who they are', () => {
@@ -70,7 +70,7 @@ describe('the chat', () => {
         constant again = join('garden', cookie);
         constant bob = join('lobby', signIn('Bob'));
         ann.sendText('bye');
-        assertEqual(bob.received(), ['{"from":"Ann","text":"bye"}']);
+        assertEqual(bob.received, ['{"from":"Ann","text":"bye"}']);
         assertEqual(ask('POST', '/signout', cookie).status, 200);
         assertEqual(ann.closed, ended);
         assertEqual(again.closed, ended);
@@ -92,9 +92,9 @@ describe('the chat', () => {
             said += 1;
         }
         assertEqual(ann.closed, null);
-        assertEqual(ann.received().length, 1000);
+        assertEqual(ann.received.length, 1000);
         ann.sendText('one more');
         assertEqual(ann.closed, Closed({ code: 1008, reason: 'too many lines' }));
-        assertEqual(ann.received().length, 1000);
+        assertEqual(ann.received.length, 1000);
     });
 });

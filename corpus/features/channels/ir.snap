@@ -182,13 +182,13 @@ fn index.fussy(into%0: Seen, message%1: ChannelMessage): Result<void, Error> {
     {
         let result%2: Result<void, Error> = call index.note(into%0, message%1.text#1)
         if is_failure(result%2) {
-            return propagate(result%2) @7275
+            return propagate(result%2) @7276
         }
         unwrap_ok(result%2)
     }
     if equal(message%1.text#1, "bad") {
         {
-            return failure(coerce(SimpleError { "bad news" } to Error)) @7346
+            return failure(coerce(SimpleError { "bad news" } to Error)) @7347
             null
         }
     }
@@ -211,7 +211,7 @@ fn index.failed(): string {
         let result%5: Result<void, PublishError> = call @skate.channel.Channel.publish(f%1, "good")
         if(is_failure(result%5), panic("published", cause: result%5), unwrap_ok(result%5))
     }
-    let entry%6: LogEntry = or_else(call @skate.array.$Item[].find(call @skate.test.logged(), coerce(closure index.failed#1 [] to (item: LogEntry) => boolean)), panic("logged"))
+    let entry%6: LogEntry = or_else(call @skate.array.$Item[].find(call @skate.test.readLog(), coerce(closure index.failed#1 [] to (item: LogEntry) => boolean)), panic("logged"))
     return add(add(add(add(call index.shown(table%0), " "), to_text(entry%6.level#0)), ": "), entry%6.message#1)
 }
 

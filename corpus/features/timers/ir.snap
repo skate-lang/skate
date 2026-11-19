@@ -27,12 +27,12 @@ fn index.appendThenFail(note%0: Note): Result<void, Error> {
     {
         let result%1: Result<void, Error> = call index.append(note%0)
         if is_failure(result%1) {
-            return propagate(result%1) @1661
+            return propagate(result%1) @1662
         }
         unwrap_ok(result%1)
     }
     {
-        return failure(coerce(SimpleError { "the disk is full" } to Error)) @1683
+        return failure(coerce(SimpleError { "the disk is full" } to Error)) @1684
         null
     }
 }
@@ -131,7 +131,7 @@ fn index.failed(): string {
     call index.wait(1: integer)
     let once%1: string = call index.shown(table%0)
     call index.wait(60: integer)
-    let entry%2: LogEntry = or_else(call @skate.array.$Item[].find(call @skate.test.logged(), coerce(closure index.failed#1 [] to (item: LogEntry) => boolean)), panic("logged"))
+    let entry%2: LogEntry = or_else(call @skate.array.$Item[].find(call @skate.test.readLog(), coerce(closure index.failed#1 [] to (item: LogEntry) => boolean)), panic("logged"))
     return add(add(add(add(add(add(once%1, " "), call index.shown(table%0)), " "), to_text(entry%2.level#0)), ": "), entry%2.message#1)
 }
 

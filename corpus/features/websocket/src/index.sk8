@@ -24,7 +24,7 @@ import @skate.http [
     WebSocketHandler,
 ];
 import @skate.process [Shared];
-import @skate.test [connectWebSocket, logged, WebSocketClient];
+import @skate.test [connectWebSocket, readLog, WebSocketClient];
 
 constant empty: string[] = [];
 
@@ -377,12 +377,12 @@ constant written = (): string => {
     return lines;
 };
 
-constant all = (client: WebSocketClient): string => client.received().join(' | ');
+constant all = (client: WebSocketClient): string => client.received.join(' | ');
 
 // Each binary message received, in hex, in brackets so that an empty one
 // shows: `[00ff80] []`.
 constant allBytes = (client: WebSocketClient): string =>
-    client.receivedBytes().map((data) => `[{data.toHex()}]`).join(' ');
+    client.receivedBytes.map((data) => `[{data.toHex()}]`).join(' ');
 
 constant code = (client: WebSocketClient): integer => client.closed?.code ?? 0;
 
@@ -423,7 +423,7 @@ constant failed = (): string => {
     constant client = connect('/fails');
     client.sendText('one');
     client.sendText('fail');
-    constant entry = logged().find((entry) => entry.level == 'error') ?? panic('logged');
+    constant entry = readLog().find((entry) => entry.level == 'error') ?? panic('logged');
     return `{code(client)} {written()} | {entry.level}: {entry.message}`;
 };
 
@@ -431,7 +431,7 @@ constant big = (): string => {
     constant client = connect('/big');
     client.sendText('short');
     client.sendText(''.padEnd(2000, 'x'));
-    constant entry = logged().find((entry) => entry.message.contains('state')) ?? panic('logged');
+    constant entry = readLog().find((entry) => entry.message.contains('state')) ?? panic('logged');
     constant named = (entry.message.contains('`websockets.state` allows (1KB)'))
         ? 'naming websockets.state'
         : entry.message;
@@ -482,8 +482,8 @@ constant who = (): string => {
     ann.sendText('2');
     ann.close();
     bob.close();
-    constant a = ann.received();
-    constant b = bob.received();
+    constant a = ann.received;
+    constant b = bob.received;
     constant kept = (a[1] == a[3]) ? 'same' : 'changed';
     constant apart = (a[1] == b[1]) ? 'shared' : 'apart';
     return `{a[2] ?? ''} | {b[0] ?? ''} | {kept} | {apart} | {written()}`;
@@ -532,7 +532,8 @@ constant unhandled = (): string => {
     client.sendText('a');
     constant closedBefore = code(client);
     client.sendBytes(notText);
-    constant entry = logged().find((entry) => entry.message.contains('a binary message arrived')) ??
+    constant entry = readLog().find((entry) =>
+        entry.message.contains('a binary message arrived')) ??
         panic('logged');
     constant named = (entry.message.contains('has no `onBinaryMessage`'))
         ? 'naming onBinaryMessage'
@@ -548,7 +549,7 @@ constant limit = (): string => {
     constant client = connect('/measure');
     constant fits = bytes.random(4096);
     client.sendBytes(fits);
-    constant echo = client.receivedBytes()[0] ?? panic('an echo');
+    constant echo = client.receivedBytes[0] ?? panic('an echo');
     constant same = (echo == fits) ? 'same' : 'changed';
     constant open = code(client);
     client.sendBytes(bytes.random(4097));

@@ -12,7 +12,7 @@ import @skate.errors [SimpleError];
 import @skate.process [Shared];
 import @skate.redis [Redis];
 import @skate.sql [Database];
-import @skate.test [interceptChannels, logged, loseMessages];
+import @skate.test [interceptChannels, readLog, loseMessages];
 
 constant cache = Redis.configure('redis://127.0.0.1:1') ?? panic('configured');
 constant other = Redis.configure('redis://127.0.0.1:2') ?? panic('configured');
@@ -150,7 +150,7 @@ constant failed = (): string => {
     f.subscribe(writer(table), fussy, missed);
     f.publish('bad') ?? panic('published');
     f.publish('good') ?? panic('published');
-    constant entry = logged().find((entry) => entry.level == 'error') ?? panic('logged');
+    constant entry = readLog().find((entry) => entry.level == 'error') ?? panic('logged');
     return `{shown(table)} {entry.level}: {entry.message}`;
 };
 

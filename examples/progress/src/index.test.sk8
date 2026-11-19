@@ -68,17 +68,14 @@ describe('the progress bar', () => {
         start();
         constant importId = queueQuietly();
         constant page = watch(importId);
-        assertEqual(page.received(), ['{"done":0,"total":25}']);
+        assertEqual(page.received, ['{"done":0,"total":25}']);
         app.context.batchQueued.publish('') ?? panic('published');
-        assertEqual(
-            page.received(),
-            [
-                '{"done":0,"total":25}',
-                '{"done":10,"total":25}',
-                '{"done":20,"total":25}',
-                '{"done":25,"total":25}',
-            ],
-        );
+        assertEqual(page.received, [
+            '{"done":0,"total":25}',
+            '{"done":10,"total":25}',
+            '{"done":20,"total":25}',
+            '{"done":25,"total":25}',
+        ]);
     });
 
     test('works an import as soon as it is posted, and a page opened later starts there', () => {
@@ -95,7 +92,7 @@ describe('the progress bar', () => {
         );
         assertEqual(posted.status, 201);
         assertEqual(readText(posted), '{"id":1}');
-        assertEqual(watch(1).received(), ['{"done":12,"total":12}']);
+        assertEqual(watch(1).received, ['{"done":12,"total":12}']);
     });
 
     test('finds the batches nobody was told about within a minute', () => {
@@ -103,10 +100,10 @@ describe('the progress bar', () => {
         constant importId = queueQuietly();
         constant page = watch(importId);
         advanceTime(Duration.fromSeconds(59));
-        assertEqual(page.received(), ['{"done":0,"total":25}']);
+        assertEqual(page.received, ['{"done":0,"total":25}']);
         advanceTime(Duration.fromSeconds(1));
-        assertEqual(page.received().length, 4);
-        assertEqual(page.received()[3], '{"done":25,"total":25}');
+        assertEqual(page.received.length, 4);
+        assertEqual(page.received[3], '{"done":25,"total":25}');
     });
 
     test('ends every stream when figures may have been lost, and a new one starts afresh', () => {
@@ -120,7 +117,7 @@ describe('the progress bar', () => {
         // the figure as it stands.
         app.context.batchQueued.publish('') ??
             panic('published');
-        assertEqual(watch(importId).received(), ['{"done":25,"total":25}']);
+        assertEqual(watch(importId).received, ['{"done":25,"total":25}']);
     });
 
     test('serves the page, and refuses an import there is none of', () => {
