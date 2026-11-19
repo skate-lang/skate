@@ -180,9 +180,12 @@ fn triple_quoted_strings() {
     ));
 }
 
+/// `#!` as the first two bytes is a comment, with no error; anywhere
+/// else, even after one space, it's a `#` comment (E0013).
 #[test]
 fn shebang_only_on_the_first_line() {
-    insta::assert_snapshot!(dump("#!/usr/bin/env skate\nx;\n#!again"));
+    insta::assert_snapshot!(dump("#!/usr/bin/env skate-run\nx;\n#!again"));
+    insta::assert_snapshot!(dump(" #!/usr/bin/env skate-run\nx;"));
 }
 
 #[test]
