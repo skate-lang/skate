@@ -257,6 +257,17 @@ fn served_codes(example: &str) -> Vec<String> {
     codes
 }
 
+/// The diagnostic codes a `.mf2` message file with this text produces.
+fn message_file_codes(example: &str) -> Vec<String> {
+    let text = format!("{}\n", example.trim_end());
+    let file = skate_diagnostics::Files::new().add("i18n/pages.en.mf2", text.as_str());
+    skate_mf2::parse_resource(&text, file)
+        .1
+        .into_iter()
+        .map(|diagnostic| diagnostic.code)
+        .collect()
+}
+
 /// The diagnostic codes `skate.toml` with this text produces.
 fn config_codes(example: &str) -> Vec<String> {
     let file = skate_diagnostics::Files::new().add("skate.toml", example);
@@ -527,8 +538,12 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
         let scripts = matches!(&code[..], "E0737" | "E0738");
         // `skate init`'s, from what's on disk and what was typed.
         let init = matches!(&code[..], "E0730" | "E0731" | "E0732" | "E0733" | "E0734");
+        // A message file's own, from its text alone.
+        let message_file = matches!(&code[..], "E0740" | "E0741" | "E0742" | "E0743" | "E0744");
         let codes_for = |example: &str, semantic: bool| {
-            if init {
+            if message_file {
+                message_file_codes(example)
+            } else if init {
                 init_codes(example)
             } else if scripts {
                 script_codes(example)
