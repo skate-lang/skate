@@ -1555,13 +1555,25 @@ fn a_script_is_declared_with_its_own_grants() {
          [scripts.prune]\nentrypoint = 'scripts/prune.sk8'\n\n\
          [scripts.export]\nentrypoint = 'scripts/export.sk8'\n\n\
          [scripts.export.files]\nwrite = ['exports/']\n\n\
-         [scripts.export.network]\ndestinations = ['https://reports.example.com']\n",
+         [scripts.export.network]\ndestinations = ['https://reports.example.com']\n\n\
+         [scripts.export.daemon]\nlogFile = 'export.log'\n",
     );
     assert_eq!(problems, "");
     let names: Vec<&str> = config.scripts.iter().map(|s| s.name.as_str()).collect();
     assert_eq!(names, ["prune", "export"]);
     let export = config.script("export").expect("declared");
     assert_eq!(export.entrypoint, "scripts/export.sk8");
+    assert_eq!(
+        export.daemon,
+        ScriptDaemon {
+            log_file: Some("export.log".to_string()),
+            pid_file: None,
+        }
+    );
+    assert_eq!(
+        config.script("prune").expect("declared").daemon,
+        ScriptDaemon::default()
+    );
     let production = config.profile("production").expect("built in");
     let for_export = production.for_script(export);
     let texts = |list: &[FileEntry]| list.iter().map(FileEntry::text).collect::<Vec<_>>();

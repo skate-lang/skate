@@ -81,6 +81,17 @@ pub struct Script {
     pub files: FileGrants,
     /// `[scripts.<name>.network] destinations`, besides the program's.
     pub destinations: Vec<Destination>,
+    /// `[scripts.<name>.daemon]`: where `skate run -d` keeps its files,
+    /// as written.
+    pub daemon: ScriptDaemon,
+}
+
+/// `[scripts.<name>.daemon]`, each file as written: relative to the
+/// profile's `workingDirectory`, or absolute.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ScriptDaemon {
+    pub log_file: Option<String>,
+    pub pid_file: Option<String>,
 }
 
 impl Config {
@@ -2332,6 +2343,17 @@ impl Reader {
                     destinations: match self.values.get(&path("network.destinations")) {
                         Some(Value::Destinations(list)) => list.clone(),
                         _ => Vec::new(),
+                    },
+                    daemon: {
+                        let file =
+                            |key: &str| match self.values.get(&path(&format!("{DAEMON}.{key}"))) {
+                                Some(Value::Text(text)) => Some(text.clone()),
+                                _ => None,
+                            };
+                        ScriptDaemon {
+                            log_file: file("logFile"),
+                            pid_file: file("pidFile"),
+                        }
                     },
                 })
             })

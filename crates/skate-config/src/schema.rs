@@ -125,6 +125,26 @@ pub(crate) const SCRIPT_SECTIONS: &[Section] = &[
         doc: "Where this script may also connect, added to `[network]` and the\nprofile's own when it runs.",
         settings: &[DESTINATIONS],
     },
+    Section {
+        name: DAEMON,
+        doc: "Where `skate run -d` keeps this script's files, relative to the\nprofile's `workingDirectory`. Without them, `-d` takes `--log` and\n`--pid-file`; with them, those flags are refused.",
+        settings: &[
+            Setting {
+                name: "logFile",
+                kind: Kind::File("/var/log/app/prune.log"),
+                default: None,
+                development: None,
+                doc: "Where the script writes its log and its standard output and error in\nthe background, adding to the end. Its last line says how it ended.",
+            },
+            Setting {
+                name: "pidFile",
+                kind: Kind::File("/run/app/prune.pid"),
+                default: None,
+                development: None,
+                doc: "The file holding the script's process id while it runs, locked, so\na second launch is refused while the first runs.",
+            },
+        ],
+    },
 ];
 
 /// The sections at the top of the file: what the program is, the same in
@@ -528,7 +548,8 @@ pub(crate) fn example() -> String {
         out.push_str(&format!("# [{SCRIPTS}.prune.{}]\n", section.name));
         let example = match section.name {
             "files" => "# write = ['exports/']",
-            _ => "# destinations = ['https://api.example.com']",
+            "network" => "# destinations = ['https://api.example.com']",
+            _ => "# logFile = 'prune.log'\n# pidFile = 'prune.pid'",
         };
         out.push_str(&format!("{example}\n"));
     }
