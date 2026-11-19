@@ -39,7 +39,9 @@ corpus/features/loop_control/
   proves, in double quotes, as many as apply. They're checked: renaming a
   section, or describing a feature nothing covers, fails here instead of
   going unnoticed.
-- **`expect`** is the text `main`'s result renders as. For code the
+- **`expect`** is the text `main`'s result renders as, followed by what
+  it wrote to standard output and standard error, if anything, each as
+  a quoted string: `null stdout: "one\ntwo\n" stderr: "three\n"`. For code the
   language turns down, it's `error E0123` instead, and the case's
   diagnostics are snapshotted as `diagnostics.snap`.
 

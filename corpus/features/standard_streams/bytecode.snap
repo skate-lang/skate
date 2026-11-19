@@ -1,0 +1,134 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`print`, and `stdout` and `stderr` as `Writer`s from `@skate.io`, one a program's own type implements too"
+---
+fn index.Prefixed.write (src/index.sk8) params=2 captures=0 frame=11
+    ; r0=self r1=data r2=result r3=result
+    0  LoadGlobal r5, g15 stdout            ; 12:9
+    1  GetField r7, r0, .prefix, #0         ; 12:28
+    2  CallNative r7, native bytes_from_text, 1 ; 12:22
+    3  Move r6, r7
+    4  Call r5, @skate.io.Stdout.write      ; 12:9
+    5  Move r2, r5
+    6  IsFailure r8, r2                     ; 12:5
+    7  JumpIfFalse r8, -> 12
+    8  Move r10, r2
+    9  AppendTrace r10, site 12:5
+   10  Return r10
+   11  Return r9
+   12  UnwrapOk r4, r2
+   13  LoadGlobal r5, g15 stdout            ; 13:9
+   14  Move r6, r1                          ; 13:22
+   15  Call r5, @skate.io.Stdout.write      ; 13:9
+   16  Move r3, r5
+   17  IsFailure r7, r3                     ; 13:5
+   18  JumpIfFalse r7, -> 23
+   19  Move r9, r3
+   20  AppendTrace r9, site 13:5
+   21  Return r9
+   22  Return r8
+   23  UnwrapOk r4, r3
+   24  ReturnNull
+
+fn index.Prefixed.flush (src/index.sk8) params=1 captures=0 frame=3
+    ; r0=self
+    0  LoadGlobal r2, g15 stdout            ; 16:71
+    1  Call r2, @skate.io.Stdout.flush
+    2  Move r1, r2
+    3  Return r1
+
+fn index.greet (src/index.sk8) params=2 captures=0 frame=10
+    ; r0=out r1=name r2=result
+    0  Move r4, r0                          ; 20:9
+    1  LoadConst r6, "hello, "              ; 20:23
+    2  ConcatStr r5, r6, r1
+    3  Call r4, @skate.io.Writer.writeLine  ; 20:9
+    4  Move r2, r4
+    5  IsFailure r7, r2                     ; 20:5
+    6  JumpIfFalse r7, -> 11
+    7  Move r9, r2
+    8  AppendTrace r9, site 20:5
+    9  Return r9
+   10  Return r8
+   11  UnwrapOk r3, r2
+   12  ReturnNull
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=13
+    ; r0=result r1=result r2=result r3=result r4=result r5=result
+    0  LoadConst r7, "one"                  ; 24:11
+    1  Call r7, @skate.io.print             ; 24:5
+    2  Move r6, r7
+    3  LoadGlobal r7, g15 stdout            ; 26:9
+    4  LoadConst r9, "tw"                   ; 26:28
+    5  CallNative r9, native bytes_from_text, 1 ; 26:22
+    6  Move r8, r9
+    7  Call r7, @skate.io.Stdout.write      ; 26:9
+    8  Move r0, r7
+    9  IsFailure r10, r0                    ; 26:5
+   10  JumpIfFalse r10, -> 15
+   11  Move r12, r0
+   12  AppendTrace r12, site 26:5
+   13  Return r12
+   14  Return r11
+   15  UnwrapOk r6, r0
+   16  LoadGlobal r7, g15 stdout            ; 27:9
+   17  LoadConst r9, "o\n"                  ; 27:28
+   18  CallNative r9, native bytes_from_text, 1 ; 27:22
+   19  Move r8, r9
+   20  Call r7, @skate.io.Stdout.write      ; 27:9
+   21  Move r1, r7
+   22  IsFailure r10, r1                    ; 27:5
+   23  JumpIfFalse r10, -> 28
+   24  Move r12, r1
+   25  AppendTrace r12, site 27:5
+   26  Return r12
+   27  Return r11
+   28  UnwrapOk r6, r1
+   29  LoadGlobal r7, g16 stderr            ; 28:9
+   30  LoadConst r8, "three"                ; 28:26
+   31  Call r7, @skate.io.Writer.writeLine  ; 28:9
+   32  Move r2, r7
+   33  IsFailure r9, r2                     ; 28:5
+   34  JumpIfFalse r9, -> 39
+   35  Move r11, r2
+   36  AppendTrace r11, site 28:5
+   37  Return r11
+   38  Return r10
+   39  UnwrapOk r6, r2
+   40  LoadGlobal r7, g15 stdout            ; 29:15
+   41  LoadConst r8, "four"                 ; 29:23
+   42  Call r7, index.greet                 ; 29:9
+   43  Move r3, r7
+   44  IsFailure r9, r3                     ; 29:5
+   45  JumpIfFalse r9, -> 50
+   46  Move r11, r3
+   47  AppendTrace r11, site 29:5
+   48  Return r11
+   49  Return r10
+   50  UnwrapOk r6, r3
+   51  LoadConst r9, "> "                   ; 30:34
+   52  MakeRecord r7, Prefixed, r9          ; 30:24
+   53  LoadConst r8, "five"                 ; 30:43
+   54  Call r7, index.greet                 ; 30:9
+   55  Move r4, r7
+   56  IsFailure r10, r4                    ; 30:5
+   57  JumpIfFalse r10, -> 62
+   58  Move r12, r4
+   59  AppendTrace r12, site 30:5
+   60  Return r12
+   61  Return r11
+   62  UnwrapOk r6, r4
+   63  LoadConst r7, "tab\there"            ; 31:11
+   64  Call r7, @skate.io.print             ; 31:5
+   65  Move r6, r7
+   66  LoadGlobal r7, g15 stdout            ; 32:9
+   67  Call r7, @skate.io.Stdout.flush
+   68  Move r5, r7
+   69  IsFailure r8, r5                     ; 32:5
+   70  JumpIfFalse r8, -> 75
+   71  Move r10, r5
+   72  AppendTrace r10, site 32:5
+   73  Return r10
+   74  Return r9
+   75  UnwrapOk r6, r5
+   76  ReturnNull

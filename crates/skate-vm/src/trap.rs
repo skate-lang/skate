@@ -38,6 +38,12 @@ pub enum TrapKind {
     HandlerFailure,
     /// A value a top-level constant can't keep (an iterator).
     CantFreeze,
+    /// Standard output's reader has gone (`EPIPE`): the run stops
+    /// quietly, as a command-line tool does when `head` has read enough.
+    OutputClosed,
+    /// The host asked the run to stop (SIGINT or SIGTERM under `skate
+    /// run`): it stops at its next step, as at its time limit.
+    Interrupted,
 }
 
 /// A source location in a stack trace.

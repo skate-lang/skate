@@ -1,0 +1,57 @@
+// Standard output and standard error, and `Writer`, the requirement
+// anything written to meets.
+// `import @skate.io [print, stdout, stderr, Writer, WriteError];`
+//
+// `print(text)` says something: a line on standard output, with nothing
+// to check. `stdout.writeLine(text)` writes to a stream and says how it
+// went, and is what code taking any `Writer` calls.
+//
+// Standard output is line-buffered and standard error isn't buffered at
+// all, wherever the program runs: what is written appears once its line
+// is whole, in the order it was written, in a terminal, a pipe or a file
+// alike. A line is never split by the log, which writes to standard
+// error a whole entry at a time under the same lock.
+
+// Writing failed: `target` is where the bytes were going (`'standard
+// output'`), `reason` what the operating system said.
+export type WriteError extends Error = {
+    target: string,
+    reason: string,
+    getter message: string = (self) => `couldn't write to {self.target}: {self.reason}`,
+};
+
+// Somewhere bytes can be written. `write` takes all of `data` or fails;
+// `flush` sends on anything held back.
+export type Writer = {
+    write: (self: Self, data: bytes) => Result<void, WriteError>,
+    flush: (self: Self) => Result<void, WriteError>,
+};
+
+// `text` and a newline, written to any `Writer`.
+export constant writeLine = (self: Writer, text: string): Result<void, WriteError> =>
+    self.write(bytes(text + '\n'));
+
+// The process's standard output, `stdout`. Line-buffered: a write shows
+// once it ends a line, or when `flush` is called, or as the run ends.
+export type Stdout extends Writer = {};
+
+export constant write = (self: Stdout, data: bytes): Result<void, WriteError> => native;
+export constant flush = (self: Stdout): Result<void, WriteError> => native;
+
+// The process's standard error, `stderr`, where the log goes too. Not
+// buffered: each write is written at once.
+export type Stderr extends Writer = {};
+
+export constant write = (self: Stderr, data: bytes): Result<void, WriteError> => native;
+export constant flush = (self: Stderr): Result<void, WriteError> => native;
+
+export constant stdout = Stdout({});
+export constant stderr = Stderr({});
+
+// Writes `text` and a newline to standard output, with nothing to check.
+// If whoever reads the output has gone (`skate run export | head`), the
+// run stops quietly, as command-line tools do; any other failure (a full
+// disk behind a redirect) stops it as a panic does. In a server it
+// writes to the process's standard output, beside the log rather than
+// in it: for debugging, where `log` is what the operator reads.
+export constant print = (text: string): void => native;

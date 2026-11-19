@@ -1,0 +1,81 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`print`, and `stdout` and `stderr` as `Writer`s from `@skate.io`, one a program's own type implements too"
+---
+fn index.Prefixed.write(self%0: Prefixed, data%1: bytes): Result<void, WriteError> {
+    {
+        let result%2: Result<void, WriteError> = call @skate.io.Stdout.write(g15, bytes_from_text(self%0.prefix#0))
+        if is_failure(result%2) {
+            return propagate(result%2) @601
+        }
+        unwrap_ok(result%2)
+    }
+    {
+        let result%3: Result<void, WriteError> = call @skate.io.Stdout.write(g15, data%1)
+        if is_failure(result%3) {
+            return propagate(result%3) @643
+        }
+        unwrap_ok(result%3)
+    }
+}
+
+fn index.Prefixed.flush(self%0: Prefixed): Result<void, WriteError> {
+    return call @skate.io.Stdout.flush(g15)
+}
+
+fn index.greet(out%0: Writer, name%1: string): Result<void, WriteError> {
+    {
+        let result%2: Result<void, WriteError> = call @skate.io.Writer.writeLine(out%0, add("hello, ", name%1))
+        if is_failure(result%2) {
+            return propagate(result%2) @908
+        }
+        unwrap_ok(result%2)
+    }
+}
+
+fn index.main(): Result<void, WriteError> {
+    call @skate.io.print("one")
+    {
+        let result%0: Result<void, WriteError> = call @skate.io.Stdout.write(g15, bytes_from_text("tw"))
+        if is_failure(result%0) {
+            return propagate(result%0) @1093
+        }
+        unwrap_ok(result%0)
+    }
+    {
+        let result%1: Result<void, WriteError> = call @skate.io.Stdout.write(g15, bytes_from_text("o\n"))
+        if is_failure(result%1) {
+            return propagate(result%1) @1128
+        }
+        unwrap_ok(result%1)
+    }
+    {
+        let result%2: Result<void, WriteError> = call @skate.io.Writer.writeLine(coerce(g16 to Writer), "three")
+        if is_failure(result%2) {
+            return propagate(result%2) @1164
+        }
+        unwrap_ok(result%2)
+    }
+    {
+        let result%3: Result<void, WriteError> = call index.greet(coerce(g15 to Writer), "four")
+        if is_failure(result%3) {
+            return propagate(result%3) @1199
+        }
+        unwrap_ok(result%3)
+    }
+    {
+        let result%4: Result<void, WriteError> = call index.greet(coerce(Prefixed { "> " } to Writer), "five")
+        if is_failure(result%4) {
+            return propagate(result%4) @1230
+        }
+        unwrap_ok(result%4)
+    }
+    call @skate.io.print("tab\there")
+    {
+        let result%5: Result<void, WriteError> = call @skate.io.Stdout.flush(g15)
+        if is_failure(result%5) {
+            return propagate(result%5) @1305
+        }
+        unwrap_ok(result%5)
+    }
+}

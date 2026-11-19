@@ -136,7 +136,11 @@ impl Header {
         let mut feature = None;
         let mut describes = Vec::new();
         let mut expect = None;
-        for line in text.lines() {
+        // A `#!` line comes first in a script that has one; the header
+        // follows it.
+        let mut lines = text.lines().peekable();
+        lines.next_if(|line| line.starts_with("#!"));
+        for line in lines {
             let Some(comment) = line.strip_prefix("//") else {
                 break;
             };
@@ -352,10 +356,19 @@ pub fn run_project(config: &Path) -> Result<String, String> {
             // with `logged()` and its expectation says what they were.
             run.vm_mut()
                 .set_logging(skate_vm::Logging::Capture(Vec::new()));
-            let value = run
-                .call(main, Vec::new())
-                .map_err(|trap| trap.to_string())?;
-            Ok(run.render(&value))
+            // What it writes to standard output and error is kept too,
+            // and follows the result in the expectation, so a case that
+            // prints says exactly what, in order.
+            skate_std::io::capture();
+            let value = run.call(main, Vec::new());
+            let written = skate_std::io::captured();
+            let mut result = run.render(&value.map_err(|trap| trap.to_string())?);
+            for (stream, bytes) in [("stdout", &written.stdout), ("stderr", &written.stderr)] {
+                if !bytes.is_empty() {
+                    result.push_str(&format!(" {stream}: {:?}", String::from_utf8_lossy(bytes)));
+                }
+            }
+            Ok(result)
         })
         .expect("a thread")
         .join()

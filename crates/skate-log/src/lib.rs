@@ -194,6 +194,16 @@ pub fn escape(text: &str, out: &mut String) {
     }
 }
 
+/// The lock a whole line written to standard output or standard error
+/// is written under, by the log and by `@skate.io`'s streams alike, so
+/// neither splits the other's line when both reach one terminal.
+pub fn lines() -> std::sync::MutexGuard<'static, ()> {
+    static LINES: Mutex<()> = Mutex::new(());
+    LINES
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 /// Where entries go, and from which level.
 pub struct Log {
     /// A [`Level`] as its position, so a reload can change it while
@@ -240,6 +250,7 @@ impl Log {
             return;
         }
         let text = format(jiff::Timestamp::now(), entry);
+        let _line = lines();
         let mut out = self
             .out
             .lock()

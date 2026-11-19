@@ -22,6 +22,7 @@ pub use files::{Files, set_files};
 pub mod groups;
 pub mod http;
 pub mod image;
+pub mod io;
 pub mod json;
 pub mod lock;
 mod log;
@@ -70,6 +71,7 @@ pub fn natives() -> NativeTable {
         .chain(groups::NATIVES)
         .chain(http::NATIVES)
         .chain(image::NATIVES)
+        .chain(io::NATIVES)
         .chain(json::NATIVES)
         .chain(lock::NATIVES)
         .chain(log::NATIVES)
