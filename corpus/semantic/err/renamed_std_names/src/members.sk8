@@ -4,6 +4,7 @@ import @skate.crypto [Totp];
 import @skate.http [Request];
 import @skate.json [Json];
 import @skate.process [Environment, ProfileParameters];
+import @skate.regex [regex];
 import @skate.sql [Database, sql];
 
 constant everyone = (db: Database): string[] => db.all(string, sql`SELECT name FROM users`) ?? [];
@@ -22,3 +23,6 @@ constant half = (count: integer): integer => count.quotient(2);
 constant cookies = (request: Request): string[] => request.headers.all('cookie');
 constant tags = (request: Request): string[] => request.url.query.all('tag');
 constant names = (prices: Map<string, decimal>): string[] => prices.keys().toArray();
+constant whole = (text: string): boolean => regex`[a-z]+`.wholeMatch(text) != null;
+constant digit = (text: string): boolean => regex`[0-9]`.firstMatch(text) != null;
+constant digits = (text: string): integer => regex`[0-9]`.allMatches(text).length;

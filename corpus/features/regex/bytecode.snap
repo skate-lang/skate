@@ -23,15 +23,15 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=358
     0  LoadConst r0, ".*"                   ; 42:21
     1  LoadGlobal r56, g15 isoDate          ; 44:22
     2  LoadConst r57, "é 2026-11-11!"      ; 44:41
-    3  Call r56, @skate.regex.Regex.firstMatch ; 44:22
+    3  Call r56, @skate.regex.Regex.matchFirst ; 44:22
     4  Move r1, r56
     5  LoadGlobal r56, g16 signed           ; 45:23
     6  LoadConst r57, "42"                  ; 45:41
-    7  Call r56, @skate.regex.Regex.wholeMatch ; 45:23
+    7  Call r56, @skate.regex.Regex.matchWhole ; 45:23
     8  Move r2, r56
     9  LoadGlobal r56, g16 signed           ; 46:24
    10  LoadConst r57, "-42"                 ; 46:42
-   11  Call r56, @skate.regex.Regex.wholeMatch ; 46:24
+   11  Call r56, @skate.regex.Regex.matchWhole ; 46:24
    12  Move r3, r56
    13  LoadConst r61, "v(?:"                ; 48:24
    14  LoadGlobal r63, g17 Regex.semanticVersion ; 48:32
@@ -44,7 +44,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=358
    21  Call r58, @skate.regex.literal
    22  Move r56, r58
    23  LoadConst r57, "v1.0.0-beta+exp.sha.5114f85" ; 48:67
-   24  Call r56, @skate.regex.Regex.wholeMatch ; 48:24
+   24  Call r56, @skate.regex.Regex.matchWhole ; 48:24
    25  Move r4, r56
    26  LoadConst r56, "a"                   ; 49:24
    27  LoadInt r57, 63                      ; 49:35
@@ -58,7 +58,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=358
    35  Move r6, r56
    36  LoadGlobal r59, g15 isoDate          ; 53:17
    37  LoadConst r60, "due 2026-11-11"      ; 53:36
-   38  Call r59, @skate.regex.Regex.wholeMatch ; 53:17
+   38  Call r59, @skate.regex.Regex.matchWhole ; 53:17
    39  Move r58, r59
    40  LoadNull r61                         ; 53:57
    41  Eq r57, r58, r61                     ; 53:17
@@ -265,11 +265,11 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=358
   242  LoadConst r180, type {}
   243  Call r179, @skate.regex.literal
   244  Move r176, r179
-  245  LoadConst r177, "1 22 333"           ; 63:36
-  246  LoadInt r178, 2                      ; 63:56
-  247  Call r176, @skate.regex.Regex.allMatches ; 63:14
+  245  LoadConst r177, "1 22 333"           ; 63:34
+  246  LoadInt r178, 2                      ; 63:54
+  247  Call r176, @skate.regex.Regex.matchAll ; 63:14
   248  Move r174, r176
-  249  MakeClosure r181, index.main#1       ; 63:63
+  249  MakeClosure r181, index.main#1       ; 63:61
   250  Move r175, r181
   251  Call r174, @skate.array.$Item[].map  ; 63:14
   252  Move r41, r174
@@ -564,5 +564,5 @@ fn index.checks#1 (src/index.sk8) params=1 captures=1 frame=6
 
 fn index.main#1 (src/index.sk8) params=1 captures=0 frame=2
     ; r0=found
-    0  GetField r1, r0, .text, #0           ; 63:74
+    0  GetField r1, r0, .text, #0           ; 63:72
     1  Return r1

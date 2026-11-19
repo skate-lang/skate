@@ -41,16 +41,16 @@ export constant main = (): {
     // A hole's text is matched exactly: `.*` here is a dot and a star.
     constant dots = '.*';
     // `start` counts characters: the `é` before is one.
-    constant first = isoDate.firstMatch('é 2026-11-11!');
-    constant absent = signed.wholeMatch('42');
-    constant present = signed.wholeMatch('-42');
+    constant first = isoDate.matchFirst('é 2026-11-11!');
+    constant absent = signed.matchWhole('42');
+    constant present = signed.matchWhole('-42');
     // A spliced pattern brings its groups.
-    constant version = regex`v{Regex.semanticVersion}`.wholeMatch('v1.0.0-beta+exp.sha.5114f85');
+    constant version = regex`v{Regex.semanticVersion}`.matchWhole('v1.0.0-beta+exp.sha.5114f85');
     constant label63 = 'a'.padEnd(63, 'b');
     constant label64 = 'a'.padEnd(64, 'b');
     return {
         // Only part of the text is a date, so the whole doesn't match.
-        whole: (isoDate.wholeMatch('due 2026-11-11') == null) ? 'none' : 'found',
+        whole: (isoDate.matchWhole('due 2026-11-11') == null) ? 'none' : 'found',
         first: `{first?.text ?? ''} at {first?.start ?? -1} year {first?.groups?.year ?? ''}`,
         // `\d` is ASCII; `\p\{Nd}` is a digit in any script.
         digits: `{regex`\d+`.matches('١٢٣')} {regex`\p\{Nd}+`.matches('١٢٣')} {regex`[\d]+`.matches('42')} {regex`\D+`.matches('١٢٣')}`,
@@ -60,7 +60,7 @@ export constant main = (): {
         replaced: regex`x`.replace('axbxc', '$1\\'),
         // A replacement may name some of the groups; `limit` stops early.
         rearranged: isoDate.replace('on 2026-11-11 and 2027-01-02', `{$day}.{$month}`, limit = 1),
-        all: regex`\d+`.allMatches('1 22 333', limit = 2).map((found) => found.text),
+        all: regex`\d+`.matchAll('1 22 333', limit = 2).map((found) => found.text),
         split: regex`\s*,\s*`.split('a , b,c'),
         splitLimit: regex`,`.split('a,b,c', limit = 2),
         version: `{version?.groups?.major ?? ''}.{version?.groups?.minor ?? ''}.{version?.groups?.patch ?? ''} {version?.groups?.prerelease ?? 'null'} {version?.groups?.build ?? 'null'}`,

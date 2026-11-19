@@ -21,9 +21,9 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.regex.literal", literal),
     ("@skate.regex.escapeText", escape_text),
     ("@skate.regex.Regex.source", source),
-    ("@skate.regex.Regex.wholeMatch", whole_match),
-    ("@skate.regex.Regex.firstMatch", first_match),
-    ("@skate.regex.Regex.allMatches", all_matches),
+    ("@skate.regex.Regex.matchWhole", whole_match),
+    ("@skate.regex.Regex.matchFirst", first_match),
+    ("@skate.regex.Regex.matchAll", all_matches),
     ("@skate.regex.Regex.matches", matches),
     ("@skate.regex.Regex.replace", replace),
     ("@skate.regex.Regex.split", split),
@@ -180,7 +180,7 @@ fn first_match(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 fn all_matches(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let pattern = this(vm, args)?;
     let text = vm.arg(args, 1).as_str().to_string();
-    let limit = crate::string::limit(vm, args, 2, "allMatches")?.unwrap_or(usize::MAX);
+    let limit = crate::string::limit(vm, args, 2, "matchAll")?.unwrap_or(usize::MAX);
     let all: Vec<Value> = pattern
         .search
         .captures_iter(&text)

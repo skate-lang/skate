@@ -983,6 +983,23 @@ fn an_old_standard_library_name_is_fixed_to_its_new_one() {
                 "constant names = (prices: Map<string, decimal>): string[] => prices.keys.toArray();",
             ],
         ),
+        (
+            "members.sk8",
+            "wholeMatch",
+            &[
+                "constant whole = (text: string): boolean => regex`[a-z]+`.matchWhole(text) != null;",
+            ],
+        ),
+        (
+            "members.sk8",
+            "firstMatch",
+            &["constant digit = (text: string): boolean => regex`[0-9]`.matchFirst(text) != null;"],
+        ),
+        (
+            "members.sk8",
+            "allMatches",
+            &["constant digits = (text: string): integer => regex`[0-9]`.matchAll(text).length;"],
+        ),
     ] {
         assert_eq!(
             fixed(file, old),

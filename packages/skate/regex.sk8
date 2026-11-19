@@ -20,21 +20,21 @@ export constant regex = native;
 export type Match<$Groups> = { text: string, start: integer, groups: $Groups };
 
 // The match when the whole of `text` fits the pattern, or `null`.
-export constant wholeMatch = (self: Regex<$Groups>, text: string): Match<$Groups> | null => native;
+export constant matchWhole = (self: Regex<$Groups>, text: string): Match<$Groups> | null => native;
 
 // The first match anywhere in `text`, or `null`.
-export constant firstMatch = (self: Regex<$Groups>, text: string): Match<$Groups> | null => native;
+export constant matchFirst = (self: Regex<$Groups>, text: string): Match<$Groups> | null => native;
 
 // Every match in `text`, in order and not overlapping; with a `limit`,
 // at most that many.
-export constant allMatches = (
+export constant matchAll = (
     self: Regex<$Groups>,
     text: string,
     limit: integer | null = null,
 ): Match<$Groups>[] => native;
 
 // Whether the whole of `text` fits: what a rule wants. Whether it occurs
-// anywhere is `firstMatch(text) != null`.
+// anywhere is `matchFirst(text) != null`.
 export constant matches = (self: Regex<$Groups>, text: string): boolean => native;
 
 // `text` with each match replaced by `to`; with a `limit`, only the first
@@ -58,7 +58,7 @@ export constant split = (
 
 // Patterns for common formats, each following the standard it names and
 // matching only what that standard says (use them with `matches` or
-// `wholeMatch` to test a whole field, or splice one into a pattern of
+// `matchWhole` to test a whole field, or splice one into a pattern of
 // your own: `` regex`mailto:{Regex.email}` ``). Some formats aren't here
 // because a pattern can't tell: a URL, a date, an IPv6 address, a card
 // or postal number. Those need a parser.

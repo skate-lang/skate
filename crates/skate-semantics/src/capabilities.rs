@@ -281,13 +281,13 @@ pub const NEEDS_NONE: &[&str] = &[
     // @skate.regex
     "@skate.regex.escapeText",
     "@skate.regex.literal",
-    "@skate.regex.Regex.allMatches",
-    "@skate.regex.Regex.firstMatch",
+    "@skate.regex.Regex.matchAll",
+    "@skate.regex.Regex.matchFirst",
     "@skate.regex.Regex.matches",
     "@skate.regex.Regex.replace",
     "@skate.regex.Regex.source",
     "@skate.regex.Regex.split",
-    "@skate.regex.Regex.wholeMatch",
+    "@skate.regex.Regex.matchWhole",
     // @skate.secret
     "@skate.secret.Secret.create",
     "@skate.secret.Secret.reveal",

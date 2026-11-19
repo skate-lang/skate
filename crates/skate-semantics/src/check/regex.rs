@@ -317,7 +317,7 @@ impl Checker<'_> {
                 self.analysis.lints.push(
                     Diagnostic::warning("L0010", "this pattern can match empty text")
                         .primary(span(file, trimmed_range(node)), "matches `''`")
-                        .note("`wholeMatch` and `matches` then accept an empty field, and `split` cuts between every character.")
+                        .note("`matchWhole` and `matches` then accept an empty field, and `split` cuts between every character.")
                         .help("require at least one character, for example `+` instead of `*`"),
                 );
             }
@@ -481,7 +481,7 @@ fn syntax_error(file: FileId, range: Range<usize>, kind: &ast::ErrorKind) -> Dia
         )
         .primary(span(file, range), "a lookaround")
         .note("A pattern runs in time proportional to the text whatever it holds, so no input can make it hang. Looking ahead or behind without consuming text rules that out.")
-        .help("check each requirement with a pattern of its own, for example `` regex`[0-9]`.firstMatch(text) != null `` for \"has a digit\""),
+        .help("check each requirement with a pattern of its own, for example `` regex`[0-9]`.matchFirst(text) != null `` for \"has a digit\""),
         ast::ErrorKind::UnsupportedBackreference => Diagnostic::error(
             "E0682",
             "a pattern can't refer back to a group",

@@ -129,6 +129,8 @@ do for you.
   - `keys` and `values` on a `Map`, `values` on a `Set`, and `keys` on
     `Headers` and `Query` are properties, read without `()` (E0422
     removes them), as `json.keys` and `length` already were.
+  - `@skate.regex`: `wholeMatch`, `firstMatch` and `allMatches` are
+    `matchWhole`, `matchFirst` and `matchAll`.
 
 ### Other changes
 

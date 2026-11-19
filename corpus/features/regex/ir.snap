@@ -21,14 +21,14 @@ fn index.checks(pattern%0: Regex<$Groups>, texts%1: string[]): string {
 
 fn index.main(): { all: string[], digits: string, e164: string, email: string, escaped: string, first: string, hexColor: string, hostname: string, ipv4: string, ipv4Cidr: string, ipv6: string, ipv6Cidr: string, optional: string, rearranged: string, replaced: string, semanticVersion: string, slug: string, split: string[], splitLimit: string[], uuid: string, version: string, whole: string } {
     let dots%0: string = ".*"
-    let first%1: Match<{ day: string, month: string, year: string }> | null = call @skate.regex.Regex.firstMatch(g15, "é 2026-11-11!")
-    let absent%2: Match<{ digits: string, sign: string | null }> | null = call @skate.regex.Regex.wholeMatch(g16, "42")
-    let present%3: Match<{ digits: string, sign: string | null }> | null = call @skate.regex.Regex.wholeMatch(g16, "-42")
-    let version%4: Match<{ build: string | null, major: string, minor: string, patch: string, prerelease: string | null }> | null = call @skate.regex.Regex.wholeMatch(call @skate.regex.literal(add(add("v(?:", call @skate.regex.Regex.source(g17)), ")"), type { build: string | null, major: string, minor: string, patch: string, prerelease: string | null }), "v1.0.0-beta+exp.sha.5114f85")
+    let first%1: Match<{ day: string, month: string, year: string }> | null = call @skate.regex.Regex.matchFirst(g15, "é 2026-11-11!")
+    let absent%2: Match<{ digits: string, sign: string | null }> | null = call @skate.regex.Regex.matchWhole(g16, "42")
+    let present%3: Match<{ digits: string, sign: string | null }> | null = call @skate.regex.Regex.matchWhole(g16, "-42")
+    let version%4: Match<{ build: string | null, major: string, minor: string, patch: string, prerelease: string | null }> | null = call @skate.regex.Regex.matchWhole(call @skate.regex.literal(add(add("v(?:", call @skate.regex.Regex.source(g17)), ")"), type { build: string | null, major: string, minor: string, patch: string, prerelease: string | null }), "v1.0.0-beta+exp.sha.5114f85")
     let label63%5: string = call @skate.string.string.padEnd("a", 63: integer, "b")
     let label64%6: string = call @skate.string.string.padEnd("a", 64: integer, "b")
     return {
-        let written%34: string = if(equal(call @skate.regex.Regex.wholeMatch(g15, "due 2026-11-11"), null), "none", "found")
+        let written%34: string = if(equal(call @skate.regex.Regex.matchWhole(g15, "due 2026-11-11"), null), "none", "found")
         let written%35: string = add(add(add(add(or_else({
             let value%7: Match<{ day: string, month: string, year: string }> | null = first%1
             if(test(value%7 is null), coerce(null to string | null), coerce(downcast(value%7 to Match<{ day: string, month: string, year: string }>).text#0 to string | null))
@@ -71,7 +71,7 @@ fn index.main(): { all: string[], digits: string, e164: string, email: string, e
             call @skate.regex.Regex.replace(arg0%17, arg1%18, arg2%19, arg3%20)
         }
         let written%40: string = call @skate.regex.Regex.replace(g15, "on 2026-11-11 and 2027-01-02", coerce(template($day, ".", $month) to Text<{ day: string, month: string, year: string }>), coerce(1: integer to integer | null))
-        let written%41: string[] = call @skate.array.$Item[].map(call @skate.regex.Regex.allMatches(call @skate.regex.literal("[0-9]+", type {}), "1 22 333", coerce(2: integer to integer | null)), coerce(closure index.main#1 [] to (item: Match<{}>) => string))
+        let written%41: string[] = call @skate.array.$Item[].map(call @skate.regex.Regex.matchAll(call @skate.regex.literal("[0-9]+", type {}), "1 22 333", coerce(2: integer to integer | null)), coerce(closure index.main#1 [] to (item: Match<{}>) => string))
         let written%42: string[] = {
             let arg0%21: Regex<{}> = call @skate.regex.literal("\\s*,\\s*", type {})
             let arg1%22: string = "a , b,c"
