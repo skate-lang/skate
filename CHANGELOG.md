@@ -87,6 +87,17 @@ do for you.
   end on `skate:session-ended` on that server, and under `skate test`
   a publish that isn't intercepted stops the test, as any channel's
   does.
+- **Hidden characters that change how a line displays are refused**
+  (E0017): the direction controls U+202A to U+202E and U+2066 to
+  U+2069, and control characters other than tab and line breaks,
+  anywhere in a file, strings and comments included. A file holding
+  one was accepted and is now refused. In a comment, `skate check
+  --write` removes it; in a string, write it as an escape
+  (`'\u{202E}'`), and in a template as a hole holding one
+  (`` `x{'\u{202E}'}y` ``). Any other invisible character in code,
+  such as a zero-width space, is refused too (E0018), and `skate check
+  --write` removes it; in strings and comments it's still text. A byte
+  order mark that starts a file is skipped, and `skate fmt` removes it.
 
 ### Other changes
 
