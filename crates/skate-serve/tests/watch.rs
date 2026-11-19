@@ -537,6 +537,30 @@ fn a_burst_of_saves_makes_one_rebuild() {
     assert_eq!(server.lines("reloaded in ").len(), 1, "{}", server.log());
 }
 
+/// A `.sk8` file nothing imports isn't part of the program: saving one,
+/// even with a type error, rebuilds nothing, and the server goes on
+/// answering. Once the entrypoint imports it, it's built and watched.
+#[test]
+fn a_file_nothing_imports_rebuilds_nothing() {
+    let project = Project::new();
+    let _cleanup = Cleanup::of(&project);
+    let server = project.serve(Mode::Foreground, "development");
+    assert_eq!(project.text(), "one");
+
+    project.write("src/unused.sk8", "export constant word: integer = 'two';\n");
+    std::thread::sleep(QUIET);
+    assert_eq!(server.lines("reloaded in ").len(), 0, "{}", server.log());
+    assert_eq!(server.lines("rebuild "), Vec::<String>::new());
+    assert_eq!(project.text(), "one");
+
+    project.write("src/unused.sk8", "export constant word = 'two';\n");
+    std::thread::sleep(QUIET);
+    assert_eq!(server.lines("reloaded in ").len(), 0, "{}", server.log());
+    project.write("src/index.sk8", &index("import unused [word];\n", "word"));
+    server.wait_for("reloaded in ", 1);
+    assert_eq!(project.text(), "two");
+}
+
 /// A file written over and over beside `skate.toml` that the program
 /// doesn't read (a server in the background's log, a database) doesn't
 /// put a rebuild off.

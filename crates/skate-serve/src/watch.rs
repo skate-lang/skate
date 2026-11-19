@@ -3,9 +3,10 @@
 //! its watch mode). Production never watches, and there's no setting or
 //! flag: the built-in `development` profile does, always.
 //!
-//! The server watches `skate.toml`, every `.sk8` file under the source
-//! root (each is part of the program, so a new one is an import as soon
-//! as it's saved) and every file `embedFile` names. It watches the
+//! The server watches `skate.toml`, the folders under the source root
+//! (so a file saved there is seen, though it counts only once something
+//! the entrypoint reaches imports it) and every file `embedFile` names.
+//! A rebuild compiles only the files the entrypoint reaches. It watches the
 //! folders holding them rather than the files, through the system's own
 //! notifications (FSEvents, inotify, kqueue), so a save that writes a
 //! temporary file and renames it over the old one, or deletes the file
@@ -123,18 +124,29 @@ impl Sources {
         }
     }
 
-    /// What `skate.toml`, the `.sk8` files and `embedded` hold now.
+    /// What `skate.toml`, the `.sk8` files a build holds and `embedded`
+    /// hold now. The files are worked out again each time, from the
+    /// entrypoint's imports as they stand, so a save that imports a new
+    /// file brings it in and a file nothing imports is never a change.
+    /// With a `skate.toml` that can't be read, it's every file under the
+    /// source root.
     fn scan(&self, embedded: &[PathBuf]) -> Snapshot {
         let mut snapshot = Snapshot::default();
         snapshot.add(&self.config);
-        let project = Project {
-            root: self.root.clone(),
-            source_root: self.source_root.clone(),
-            entrypoint: PathBuf::new(),
-            dependencies: Vec::new(),
-            packages: Vec::new(),
-        };
-        for path in project.source_files().unwrap_or_default() {
+        let reachable =
+            Project::from_config(&self.config).and_then(|project| project.reachable_files());
+        let paths = reachable.unwrap_or_else(|_| {
+            Project {
+                root: self.root.clone(),
+                source_root: self.source_root.clone(),
+                entrypoint: PathBuf::new(),
+                dependencies: Vec::new(),
+                packages: Vec::new(),
+            }
+            .source_files()
+            .unwrap_or_default()
+        });
+        for path in paths {
             snapshot.add(&path);
         }
         for path in embedded {
