@@ -1,6 +1,6 @@
-// feature: `Routes`'s `dispatch` refuses a cross-origin request that changes something with 403, logging a warning: `GET` passes, `Sec-Fetch-Site` must say `same-origin` or `none`, without it `Origin`'s host must be `host` (port included), a request with neither header passes, `[http] trustedOrigins` (and a profile's additions) pass; `checkOrigin = false` turns it off and `request.checkOrigin()` checks by hand
+// feature: `Routes`'s `dispatch` refuses a cross-origin request that changes something with 403, logging a warning, once a route has taken it (a path no route has is 404, and one with no route for the method 405, neither logged): `GET` passes, `Sec-Fetch-Site` must say `same-origin` or `none`, without it `Origin`'s host must be `host` (port included), a request with neither header passes, `[http] trustedOrigins` (and a profile's additions) pass; `checkOrigin = false` turns it off and `request.checkOrigin()` checks by hand
 // describes: "Cross-origin requests"
-// expect: { answered: '403 {"title":"Forbidden","status":403,"detail":"this request came from another site"}', byHand: 'refused: this request came from another site', crossSite: '403', getElsewhere: '200', hostMatches: '200', logged: 'warning refused a cross-origin request: POST /entries (sec-fetch-site: cross-site)|warning refused a cross-origin request: DELETE /entries (origin: https://shop.example.com:8443)', neither: '200', none: '200', otherPort: '403', profileTrusted: '200', sameOrigin: '200', sibling: '403', trusted: '200', unchecked: '200' }
+// expect: { allowedElsewhere: '405', answered: '403 {"title":"Forbidden","status":403,"detail":"this request came from another site"}', byHand: 'refused: this request came from another site', crossSite: '403', getElsewhere: '200', hostMatches: '200', logged: 'warning refused a cross-origin request: POST /entries (sec-fetch-site: cross-site)|warning refused a cross-origin request: DELETE /entries (origin: https://shop.example.com:8443)', neither: '200', none: '200', nowhere: '404', otherPort: '403', profileTrusted: '200', sameOrigin: '200', sibling: '403', trusted: '200', unchecked: '200' }
 
 import @skate.http [Headers, Method, Request, Response, Routes];
 import @skate.test [createResponse, logged];
@@ -16,12 +16,16 @@ constant handleEntries = (
 constant pages = Routes.create(Context)
     .add('GET', '/entries', handleEntries)
     .add('POST', '/entries', handleEntries)
-    .add('DELETE', '/entries', handleEntries);
+    .add('DELETE', '/entries', handleEntries)
+    .add('GET', '/about', handleEntries);
 // An API no browser calls with cookies: the check is off for the table.
 constant api = Routes.create(Context, checkOrigin = false).add('POST', '/entries', handleEntries);
 
-constant sent = (method: Method, headers: Map<string, string>): Request =>
-    Request.create(method, '/entries', headers = Headers(headers));
+constant sent = (
+    method: Method,
+    headers: Map<string, string>,
+    path: string = '/entries',
+): Request => Request.create(method, path, headers = Headers(headers));
 
 constant status = (table: Routes<Context>, request: Request): string => {
     constant response = createResponse();
@@ -31,6 +35,7 @@ constant status = (table: Routes<Context>, request: Request): string => {
 };
 
 export constant main = (): {
+    allowedElsewhere: string,
     answered: string,
     byHand: string,
     crossSite: string,
@@ -39,6 +44,7 @@ export constant main = (): {
     logged: string,
     neither: string,
     none: string,
+    nowhere: string,
     otherPort: string,
     profileTrusted: string,
     sameOrigin: string,
@@ -47,6 +53,9 @@ export constant main = (): {
     unchecked: string,
 } => {
     constant evil = Map({ origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' });
+    // The route is found first: neither of these is refused, or logged.
+    constant nowhere = status(pages, sent('POST', evil, path = '/nowhere'));
+    constant allowedElsewhere = status(pages, sent('POST', evil, path = '/about'));
     // Two refusals, read from the log before anything else runs.
     constant crossSite = status(pages, sent('POST', evil));
     constant otherPort = status(
@@ -58,6 +67,7 @@ export constant main = (): {
     constant refused = pages.dispatch({}, sent('POST', evil), response).catch((error) =>
         ok(response.answer(error, 'json')));
     return {
+        allowedElsewhere,
         answered: `{refused.status} {string(refused.body) ?? panic('text')}`,
         byHand: match (sent('PUT', evil).checkOrigin()) {
             failed: Error => `refused: {failed.message}`,
@@ -75,6 +85,7 @@ export constant main = (): {
         logged: entries.map((entry) => `{entry.level} {entry.message}`).join('|'),
         neither: status(pages, sent('POST', Map())),
         none: status(pages, sent('POST', Map({ 'sec-fetch-site': 'none' }))),
+        nowhere,
         otherPort,
         profileTrusted: status(
             pages,

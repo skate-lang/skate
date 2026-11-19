@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`Routes`'s `dispatch` refuses a cross-origin request that changes something with 403, logging a warning: `GET` passes, `Sec-Fetch-Site` must say `same-origin` or `none`, without it `Origin`'s host must be `host` (port included), a request with neither header passes, `[http] trustedOrigins` (and a profile's additions) pass; `checkOrigin = false` turns it off and `request.checkOrigin()` checks by hand"
+description: "`Routes`'s `dispatch` refuses a cross-origin request that changes something with 403, logging a warning, once a route has taken it (a path no route has is 404, and one with no route for the method 405, neither logged): `GET` passes, `Sec-Fetch-Site` must say `same-origin` or `none`, without it `Origin`'s host must be `host` (port included), a request with neither header passes, `[http] trustedOrigins` (and a profile's additions) pass; `checkOrigin = false` turns it off and `request.checkOrigin()` checks by hand"
 ---
 SOURCE_FILE
-  COMMENT "// feature: `Routes`'s `dispatch` refuses a cross-origin request that changes something with 403, logging a warning: `GET` passes, `Sec-Fetch-Site` must say `same-origin` or `none`, without it `Origin`'s host must be `host` (port included), a request with neither header passes, `[http] trustedOrigins` (and a profile's additions) pass; `checkOrigin = false` turns it off and `request.checkOrigin()` checks by hand"
+  COMMENT "// feature: `Routes`'s `dispatch` refuses a cross-origin request that changes something with 403, logging a warning, once a route has taken it (a path no route has is 404, and one with no route for the method 405, neither logged): `GET` passes, `Sec-Fetch-Site` must say `same-origin` or `none`, without it `Origin`'s host must be `host` (port included), a request with neither header passes, `[http] trustedOrigins` (and a profile's additions) pass; `checkOrigin = false` turns it off and `request.checkOrigin()` checks by hand"
   WHITESPACE "\n"
   COMMENT "// describes: \"Cross-origin requests\""
   WHITESPACE "\n"
-  COMMENT "// expect: { answered: '403 {\"title\":\"Forbidden\",\"status\":403,\"detail\":\"this request came from another site\"}', byHand: 'refused: this request came from another site', crossSite: '403', getElsewhere: '200', hostMatches: '200', logged: 'warning refused a cross-origin request: POST /entries (sec-fetch-site: cross-site)|warning refused a cross-origin request: DELETE /entries (origin: https://shop.example.com:8443)', neither: '200', none: '200', otherPort: '403', profileTrusted: '200', sameOrigin: '200', sibling: '403', trusted: '200', unchecked: '200' }"
+  COMMENT "// expect: { allowedElsewhere: '405', answered: '403 {\"title\":\"Forbidden\",\"status\":403,\"detail\":\"this request came from another site\"}', byHand: 'refused: this request came from another site', crossSite: '403', getElsewhere: '200', hostMatches: '200', logged: 'warning refused a cross-origin request: POST /entries (sec-fetch-site: cross-site)|warning refused a cross-origin request: DELETE /entries (origin: https://shop.example.com:8443)', neither: '200', none: '200', nowhere: '404', otherPort: '403', profileTrusted: '200', sameOrigin: '200', sibling: '403', trusted: '200', unchecked: '200' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -190,15 +190,34 @@ SOURCE_FILE
               FIELD_EXPR
                 CALL_EXPR
                   FIELD_EXPR
-                    NAME_REF
-                      IDENT "Routes"
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "Routes"
+                        DOT "."
+                        NAME_REF
+                          IDENT "create"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "Context"
+                        R_PAREN ")"
+                    WHITESPACE "\n    "
                     DOT "."
                     NAME_REF
-                      IDENT "create"
+                      IDENT "add"
                   ARG_LIST
                     L_PAREN "("
+                    LITERAL
+                      STRING "'GET'"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'/entries'"
+                    COMMA ","
+                    WHITESPACE " "
                     NAME_REF
-                      IDENT "Context"
+                      IDENT "handleEntries"
                     R_PAREN ")"
                 WHITESPACE "\n    "
                 DOT "."
@@ -207,7 +226,7 @@ SOURCE_FILE
               ARG_LIST
                 L_PAREN "("
                 LITERAL
-                  STRING "'GET'"
+                  STRING "'POST'"
                 COMMA ","
                 WHITESPACE " "
                 LITERAL
@@ -224,7 +243,7 @@ SOURCE_FILE
           ARG_LIST
             L_PAREN "("
             LITERAL
-              STRING "'POST'"
+              STRING "'DELETE'"
             COMMA ","
             WHITESPACE " "
             LITERAL
@@ -241,11 +260,11 @@ SOURCE_FILE
       ARG_LIST
         L_PAREN "("
         LITERAL
-          STRING "'DELETE'"
+          STRING "'GET'"
         COMMA ","
         WHITESPACE " "
         LITERAL
-          STRING "'/entries'"
+          STRING "'/about'"
         COMMA ","
         WHITESPACE " "
         NAME_REF
@@ -318,6 +337,7 @@ SOURCE_FILE
     LAMBDA_EXPR
       PARAM_LIST
         L_PAREN "("
+        WHITESPACE "\n    "
         PARAM
           IDENT_PAT
             NAME
@@ -329,7 +349,7 @@ SOURCE_FILE
               NAME_REF
                 IDENT "Method"
         COMMA ","
-        WHITESPACE " "
+        WHITESPACE "\n    "
         PARAM
           IDENT_PAT
             NAME
@@ -351,6 +371,26 @@ SOURCE_FILE
                   NAME_REF
                     IDENT "string"
                 GT ">"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "path"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+          WHITESPACE " "
+          DEFAULT
+            EQ "="
+            WHITESPACE " "
+            LITERAL
+              STRING "'/entries'"
+        COMMA ","
+        WHITESPACE "\n"
         R_PAREN ")"
       RET_TYPE
         COLON ":"
@@ -360,7 +400,7 @@ SOURCE_FILE
             IDENT "Request"
       WHITESPACE " "
       FAT_ARROW "=>"
-      WHITESPACE "\n    "
+      WHITESPACE " "
       CALL_EXPR
         FIELD_EXPR
           NAME_REF
@@ -374,8 +414,8 @@ SOURCE_FILE
             IDENT "method"
           COMMA ","
           WHITESPACE " "
-          LITERAL
-            STRING "'/entries'"
+          NAME_REF
+            IDENT "path"
           COMMA ","
           WHITESPACE " "
           NAMED_ARG
@@ -578,6 +618,17 @@ SOURCE_FILE
           WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
+              IDENT "allowedElsewhere"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
               IDENT "answered"
             TYPE_ANNOTATION
               COLON ":"
@@ -656,6 +707,17 @@ SOURCE_FILE
           RECORD_TYPE_FIELD
             NAME
               IDENT "none"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "nowhere"
             TYPE_ANNOTATION
               COLON ":"
               WHITESPACE " "
@@ -772,6 +834,94 @@ SOURCE_FILE
                     STRING "'cross-site'"
                 WHITESPACE " "
                 R_CURLY "}"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// The route is found first: neither of these is refused, or logged."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "nowhere"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "status"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "pages"
+              COMMA ","
+              WHITESPACE " "
+              CALL_EXPR
+                NAME_REF
+                  IDENT "sent"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'POST'"
+                  COMMA ","
+                  WHITESPACE " "
+                  NAME_REF
+                    IDENT "evil"
+                  COMMA ","
+                  WHITESPACE " "
+                  NAMED_ARG
+                    NAME_REF
+                      IDENT "path"
+                    WHITESPACE " "
+                    EQ "="
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'/nowhere'"
+                  R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "allowedElsewhere"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "status"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "pages"
+              COMMA ","
+              WHITESPACE " "
+              CALL_EXPR
+                NAME_REF
+                  IDENT "sent"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'POST'"
+                  COMMA ","
+                  WHITESPACE " "
+                  NAME_REF
+                    IDENT "evil"
+                  COMMA ","
+                  WHITESPACE " "
+                  NAMED_ARG
+                    NAME_REF
+                      IDENT "path"
+                    WHITESPACE " "
+                    EQ "="
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'/about'"
+                  R_PAREN ")"
               R_PAREN ")"
           SEMICOLON ";"
         WHITESPACE "\n    "
@@ -994,6 +1144,11 @@ SOURCE_FILE
             WHITESPACE " "
             OBJECT_EXPR
               L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "allowedElsewhere"
+              COMMA ","
               WHITESPACE "\n        "
               OBJECT_FIELD
                 NAME_REF
@@ -1350,6 +1505,11 @@ SOURCE_FILE
                             R_PAREN ")"
                         R_PAREN ")"
                     R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "nowhere"
               COMMA ","
               WHITESPACE "\n        "
               OBJECT_FIELD

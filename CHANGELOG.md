@@ -132,6 +132,11 @@ do for you.
   the path's segments, and a path no route's first segment matches is
   turned away without trying any. Which route takes a request is
   unchanged.
+- **`dispatch` checks a request's origin once a route has taken it**,
+  not before: a cross-origin request for a path no route has is now
+  `NotFound` (404), and one for a method the path has no route for
+  `MethodNotAllowed` (405), rather than `Forbidden` (403), and neither
+  is logged as a refusal.
 - **Under the development profile, `skate serve` watches the project
   and rebuilds on every change**: `skate.toml`, the `.sk8` files under
   the source root (a new import needs no restart) and the files

@@ -374,12 +374,15 @@ fn index_of(vm: &Vm<'_>, routes: &Value) -> Result<Rc<Index>, Trap> {
     Ok(index)
 }
 
-/// `routes.dispatch(context, request, response)` once the origin is
-/// checked (`routeRequest`): the handler of the most specific route that
-/// takes the request, found in the table's tree; one whose values don't
-/// fit is passed over, so a less specific route may take the path.
-/// Otherwise a failed `MethodNotAllowed` when a route has the path for
-/// other methods, or a failed `NotFound`.
+/// `routes.dispatch(context, request, response)` (`routeRequest`): the
+/// handler of the most specific route that takes the request, found in
+/// the table's tree; one whose values don't fit is passed over, so a
+/// less specific route may take the path. Once a route has, the
+/// request's origin is checked with `check` (`request.checkOrigin()`),
+/// if the table checks it: after the match, so that a setting that
+/// travels with a route can decide for its route. Otherwise a failed
+/// `MethodNotAllowed` when a route has the path for other methods, or a
+/// failed `NotFound`.
 ///
 /// The matched values stay in this function between the match and the
 /// handler, never in a closure: when a route's handler is a chain of
@@ -391,6 +394,7 @@ fn dispatch(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let context = vm.arg(args, 1).clone();
     let request = vm.arg(args, 2).clone();
     let response = vm.arg(args, 3).clone();
+    let check = vm.arg(args, 4).clone();
     let index = index_of(vm, &routes)?;
     let asked = vm.field(&request, "method").as_str().to_string();
     let url = vm.field(&request, "url");
@@ -405,6 +409,12 @@ fn dispatch(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     })?;
     let allowed = match found {
         Found::Route(i, params) => {
+            if matches!(vm.field(&routes, "checkOrigin"), Value::Bool(true)) {
+                let checked = vm.call_value(&check, vec![request.clone()])?;
+                if let Value::Failure(_) = checked {
+                    return Ok(checked);
+                }
+            }
             let handler = match vm.field(&routes, "handlers") {
                 Value::Array(handlers) => handlers[i].clone(),
                 _ => return Err(wrong("a `Routes` without its handlers")),

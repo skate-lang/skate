@@ -672,10 +672,10 @@ export constant fill = (self: Route<$Params>, values: $Params): string => native
 // two that could take the same path with neither more specific are
 // refused. A `GET` route answers `HEAD` too.
 //
-// `pages.dispatch(context, request, response)` checks where the request
-// came from (`checkOrigin`), then runs the handler, or fails with
-// `Forbidden`, `NotFound` or `MethodNotAllowed`, for `response.answer` to
-// send.
+// `pages.dispatch(context, request, response)` finds the route, checks
+// where the request came from (`checkOrigin`), then runs the handler, or
+// fails with `NotFound`, `MethodNotAllowed` or `Forbidden`, for
+// `response.answer` to send.
 // Build one with `Routes.create` and `add`, which check each route's
 // handler against its pattern; the fields are the table's workings.
 export type Routes<$Context> = {
@@ -776,30 +776,30 @@ constant namesTag = (header: string | null, tag: string): boolean => {
 };
 
 // The handler of the most specific route that takes the request, or a
-// `Forbidden` (`request.checkOrigin()` refused it, unless the table was
-// created with `checkOrigin = false`), a `NotFound` (no route has the
-// path) or a `MethodNotAllowed` (one does, for other methods). A route
-// whose values don't fit its types doesn't take the request, so a less
-// specific one may.
+// `NotFound` (no route has the path), a `MethodNotAllowed` (one does,
+// for other methods) or a `Forbidden` (a route has it, and
+// `request.checkOrigin()` refused it, unless the table was created with
+// `checkOrigin = false`). A route whose values don't fit its types
+// doesn't take the request, so a less specific one may.
 export constant dispatch = (
     self: Routes<$Context>,
     context: $Context,
     request: Request,
     response: Response,
-): Result<Response, Error> => {
-    if (self.checkOrigin) {
-        try request.checkOrigin();
-    }
-    return routeRequest(self, context, request, response);
-};
+): Result<Response, Error> => routeRequest(self, context, request, response, checkRouted);
 
-// `dispatch` once the request's origin is checked.
+// `dispatch`, given the origin check to make once a route has taken the
+// request and before its handler runs.
 constant routeRequest = (
     routes: Routes<$Context>,
     context: $Context,
     request: Request,
     response: Response,
+    check: (request: Request) => Result<void, Forbidden>,
 ): Result<Response, Error> => native;
+
+// `request.checkOrigin()`, for `routeRequest`.
+constant checkRouted = (request: Request): Result<void, Forbidden> => request.checkOrigin();
 
 // Refuses a request that changes something (any method but `GET`, `HEAD`
 // and `OPTIONS`) sent by another site's page: the browser would attach
@@ -810,7 +810,7 @@ constant routeRequest = (
 // one, `Origin`'s host must be the request's `host`. A request with
 // neither header isn't from a browser (a webhook, `curl`), so it passes.
 // A refusal is logged as a warning. `Routes`'s `dispatch` calls this for
-// every request; call it yourself when dispatching by hand.
+// every request a route takes; call it yourself when dispatching by hand.
 export constant checkOrigin = (self: Request<$Params>): Result<void, Forbidden> => {
     if (self.method == 'GET' || self.method == 'HEAD' || self.method == 'OPTIONS') {
         return ok();
