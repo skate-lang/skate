@@ -240,7 +240,7 @@ const VALUES: &[Value] = &[
         kind: "Iterator",
         decls: "",
         ty: "Iterator<integer>",
-        expr: "Set([1]).values()",
+        expr: "Set([1]).values",
     },
     Value {
         kind: "Result",

@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "arrays, maps and sets: transforming, searching, growing, shrinking and sorting"
+description: "arrays, maps and sets: transforming, searching, growing, shrinking and sorting, and a map's `keys` and `values` and a set's `values`, properties a `for` goes through in insertion order"
 ---
 SOURCE_FILE
-  COMMENT "// feature: arrays, maps and sets: transforming, searching, growing, shrinking and sorting"
+  COMMENT "// feature: arrays, maps and sets: transforming, searching, growing, shrinking and sorting, and a map's `keys` and `values` and a set's `values`, properties a `for` goes through in insertion order"
   WHITESPACE "\n"
   COMMENT "// describes: \"Collections and lookup\""
   WHITESPACE "\n"
-  COMMENT "// expect: { grown: '1,2,3/3/1,2', maps: '2/1.75/true/false', searched: '4/1/null/true', sets: '3/true/4/1/true', setsCompare: 'true/false', sorted: 'ada,bo,cy/1,2,9/9,2,1', transformed: '2,4,6/2/12' }"
+  COMMENT "// expect: { grown: '1,2,3/3/1,2', maps: '2/1.75/true/false', searched: '4/1/null/true', sets: '3/true/4/1/true', setsCompare: 'true/false', sorted: 'ada,bo,cy/1,2,9/9,2,1', transformed: '2,4,6/2/12', walked: 'tea;cake;/4.00/ba' }"
   WHITESPACE "\n\n"
   BINDING_DECL
     COMMENT "// `join` is a `self` function of `string[]`, so numbers are shown"
@@ -1743,6 +1743,322 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
+    COMMENT "// `keys` and `values` are properties, each an `Iterator` that a `for`"
+    WHITESPACE "\n"
+    COMMENT "// goes through in insertion order: the keys in the order they were"
+    WHITESPACE "\n"
+    COMMENT "// first set (not sorted, which would put `cake` first), and the values"
+    WHITESPACE "\n"
+    COMMENT "// as they are now (`tea`'s second price, not its first)."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "walked"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "prices"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "Map"
+            ARG_LIST
+              L_PAREN "("
+              OBJECT_EXPR
+                L_CURLY "{"
+                WHITESPACE " "
+                OBJECT_FIELD
+                  NAME_REF
+                    IDENT "tea"
+                  COLON ":"
+                  WHITESPACE " "
+                  LITERAL
+                    FRACTION_NUMBER "1.50"
+                WHITESPACE " "
+                R_CURLY "}"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "prices"
+              DOT "."
+              NAME_REF
+                IDENT "set"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'cake'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                FRACTION_NUMBER "2.25"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "prices"
+              DOT "."
+              NAME_REF
+                IDENT "set"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'tea'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                FRACTION_NUMBER "1.75"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "keys"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            STRING "''"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        FOR_STMT
+          FOR_KW "for"
+          WHITESPACE " "
+          L_PAREN "("
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "key"
+          WHITESPACE " "
+          IN_KW "in"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "prices"
+            DOT "."
+            NAME_REF
+              IDENT "keys"
+          R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            ASSIGN_STMT
+              NAME_REF
+                IDENT "keys"
+              WHITESPACE " "
+              EQ "="
+              WHITESPACE " "
+              BIN_EXPR
+                BIN_EXPR
+                  NAME_REF
+                    IDENT "keys"
+                  WHITESPACE " "
+                  PLUS "+"
+                  WHITESPACE " "
+                  NAME_REF
+                    IDENT "key"
+                WHITESPACE " "
+                PLUS "+"
+                WHITESPACE " "
+                LITERAL
+                  STRING "';'"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "total"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            FRACTION_NUMBER "0.00"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        FOR_STMT
+          FOR_KW "for"
+          WHITESPACE " "
+          L_PAREN "("
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "price"
+          WHITESPACE " "
+          IN_KW "in"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "prices"
+            DOT "."
+            NAME_REF
+              IDENT "values"
+          R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            ASSIGN_STMT
+              NAME_REF
+                IDENT "total"
+              WHITESPACE " "
+              EQ "="
+              WHITESPACE " "
+              BIN_EXPR
+                NAME_REF
+                  IDENT "total"
+                WHITESPACE " "
+                PLUS "+"
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "price"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "tags"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            STRING "''"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        FOR_STMT
+          FOR_KW "for"
+          WHITESPACE " "
+          L_PAREN "("
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "tag"
+          WHITESPACE " "
+          IN_KW "in"
+          WHITESPACE " "
+          FIELD_EXPR
+            CALL_EXPR
+              NAME_REF
+                IDENT "Set"
+              ARG_LIST
+                L_PAREN "("
+                ARRAY_EXPR
+                  L_BRACK "["
+                  LITERAL
+                    STRING "'b'"
+                  COMMA ","
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'a'"
+                  COMMA ","
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'b'"
+                  R_BRACK "]"
+                R_PAREN ")"
+            DOT "."
+            NAME_REF
+              IDENT "values"
+          R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            ASSIGN_STMT
+              NAME_REF
+                IDENT "tags"
+              WHITESPACE " "
+              EQ "="
+              WHITESPACE " "
+              BIN_EXPR
+                NAME_REF
+                  IDENT "tags"
+                WHITESPACE " "
+                PLUS "+"
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "tag"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            TEMPLATE_LITERAL
+              TEMPLATE_START "`"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                NAME_REF
+                  IDENT "keys"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT "/"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                NAME_REF
+                  IDENT "total"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT "/"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                NAME_REF
+                  IDENT "tags"
+                HOLE_END "}"
+              TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
     EXPORT_KW "export"
     WHITESPACE " "
     CONSTANT_KW "constant"
@@ -1832,6 +2148,17 @@ SOURCE_FILE
           RECORD_TYPE_FIELD
             NAME
               IDENT "setsCompare"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "walked"
             TYPE_ANNOTATION
               COLON ":"
               WHITESPACE " "
@@ -1965,6 +2292,19 @@ SOURCE_FILE
             CALL_EXPR
               NAME_REF
                 IDENT "setsCompare"
+              ARG_LIST
+                L_PAREN "("
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "walked"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "walked"
               ARG_LIST
                 L_PAREN "("
                 R_PAREN ")"

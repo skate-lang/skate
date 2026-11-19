@@ -68,8 +68,8 @@ export constant main = (): {
         added: twice.headers.getAll('set-cookie').join('/'),
         // `keys` is named as a `Map`'s is: a repeated name is one key,
         // in the order it first arrived.
-        keys: twice.headers.keys().join(','),
-        chained: `{chained.status}/{chained.headers.keys().join(',')}`,
+        keys: twice.headers.keys.join(','),
+        chained: `{chained.status}/{chained.headers.keys.join(',')}`,
         replaced: plain.headers.get('content-type') ?? 'none',
         removed: `{request.removeHeader('x-trace').headers.has('x-trace')}`,
         url: `{request.url.path}|{request.url.rawPath}|{request.url.query.get('tag') ?? 'none'}`,

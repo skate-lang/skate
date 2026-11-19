@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "arrays, maps and sets: transforming, searching, growing, shrinking and sorting"
+description: "arrays, maps and sets: transforming, searching, growing, shrinking and sorting, and a map's `keys` and `values` and a set's `values`, properties a `for` goes through in insertion order"
 ---
 fn index.shown(numbers%0: integer[]): string {
     return call @skate.array.string[].join(call @skate.array.$Item[].map(numbers%0, coerce(closure index.shown#1 [] to (item: integer) => string)), ",")
@@ -68,7 +68,41 @@ fn index.setsCompare(): string {
     return add(add(to_text(same%0), "/"), to_text(sized%1))
 }
 
-fn index.main(): { grown: string, maps: string, searched: string, sets: string, setsCompare: string, sorted: string, transformed: string } {
+fn index.walked(): string {
+    let mutable prices%0: Map<string, decimal> = map_from_record(record { 1.50: decimal })
+    call_mutating @skate.map.Map.set(prices%0, "cake", 2.25: decimal) into prices%0
+    call_mutating @skate.map.Map.set(prices%0, "tea", 1.75: decimal) into prices%0
+    let mutable keys%1: string = ""
+    let iterator%2: Iterator<string> = call @skate.map.Map.keys(prices%0)
+    loop {
+        if iterator_done(iterator%2) {
+            break
+        }
+        let key%3: string = iterator_next(iterator%2)
+        keys%1 = add(add(keys%1, key%3), ";")
+    }
+    let mutable total%4: decimal = 0.00: decimal
+    let iterator%5: Iterator<decimal> = call @skate.map.Map.values(prices%0)
+    loop {
+        if iterator_done(iterator%5) {
+            break
+        }
+        let price%6: decimal = iterator_next(iterator%5)
+        total%4 = add(total%4, price%6)
+    }
+    let mutable tags%7: string = ""
+    let iterator%8: Iterator<string> = call @skate.set.Set.values(set_from(["b", "a", "b"]: string[]))
+    loop {
+        if iterator_done(iterator%8) {
+            break
+        }
+        let tag%9: string = iterator_next(iterator%8)
+        tags%7 = add(tags%7, tag%9)
+    }
+    return add(add(add(add(keys%1, "/"), to_text(total%4)), "/"), tags%7)
+}
+
+fn index.main(): { grown: string, maps: string, searched: string, sets: string, setsCompare: string, sorted: string, transformed: string, walked: string } {
     return {
         let written%0: string = call index.transformed([1: integer, 2: integer, 3: integer]: integer[])
         let written%1: string = call index.searched([1: integer, 2: integer, 3: integer, 4: integer]: integer[])
@@ -77,7 +111,8 @@ fn index.main(): { grown: string, maps: string, searched: string, sets: string, 
         let written%4: string = call index.maps()
         let written%5: string = call index.sets()
         let written%6: string = call index.setsCompare()
-        record { written%2, written%4, written%1, written%5, written%6, written%3, written%0 }
+        let written%7: string = call index.walked()
+        record { written%2, written%4, written%1, written%5, written%6, written%3, written%0, written%7 }
     }
 }
 

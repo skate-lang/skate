@@ -301,3 +301,16 @@ help: write `getAll` (`skate check --write` can apply this)
 23 - constant tags = (request: Request): string[] => request.url.query.all('tag');
 23 + constant tags = (request: Request): string[] => request.url.query.getAll('tag');
    ╰╴
+
+error[E0422]: `keys` is a property, so it's read without `()`
+   ╭▸ src/members.sk8:24:69
+   │
+24 │ constant names = (prices: Map<string, decimal>): string[] => prices.keys().toArray();
+   │                                                                     ━━━━━━ called like a function
+   │
+   ╰ note: A property is a fact about a value, read like a field: `items.length`, `user.fullName`.
+help: remove the `()` (`skate check --write` can apply this)
+   ╭╴
+24 - constant names = (prices: Map<string, decimal>): string[] => prices.keys().toArray();
+24 + constant names = (prices: Map<string, decimal>): string[] => prices.keys.toArray();
+   ╰╴

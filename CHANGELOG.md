@@ -126,6 +126,9 @@ do for you.
     `3`), which `/=` on an `integer` now suggests.
   - `@skate.http`: `headers.all(name)` and `query.all(name)` are
     `getAll(name)`, beside `get`.
+  - `keys` and `values` on a `Map`, `values` on a `Set`, and `keys` on
+    `Headers` and `Query` are properties, read without `()` (E0422
+    removes them), as `json.keys` and `length` already were.
 
 ### Other changes
 

@@ -976,6 +976,13 @@ fn an_old_standard_library_name_is_fixed_to_its_new_one() {
             "query.all",
             &["constant tags = (request: Request): string[] => request.url.query.getAll('tag');"],
         ),
+        (
+            "members.sk8",
+            "prices.keys()",
+            &[
+                "constant names = (prices: Map<string, decimal>): string[] => prices.keys.toArray();",
+            ],
+        ),
     ] {
         assert_eq!(
             fixed(file, old),

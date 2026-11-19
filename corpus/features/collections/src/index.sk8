@@ -1,6 +1,6 @@
-// feature: arrays, maps and sets: transforming, searching, growing, shrinking and sorting
+// feature: arrays, maps and sets: transforming, searching, growing, shrinking and sorting, and a map's `keys` and `values` and a set's `values`, properties a `for` goes through in insertion order
 // describes: "Collections and lookup"
-// expect: { grown: '1,2,3/3/1,2', maps: '2/1.75/true/false', searched: '4/1/null/true', sets: '3/true/4/1/true', setsCompare: 'true/false', sorted: 'ada,bo,cy/1,2,9/9,2,1', transformed: '2,4,6/2/12' }
+// expect: { grown: '1,2,3/3/1,2', maps: '2/1.75/true/false', searched: '4/1/null/true', sets: '3/true/4/1/true', setsCompare: 'true/false', sorted: 'ada,bo,cy/1,2,9/9,2,1', transformed: '2,4,6/2/12', walked: 'tea;cake;/4.00/ba' }
 
 // `join` is a `self` function of `string[]`, so numbers are shown
 // first: a hole shows one number, not a list of them.
@@ -97,6 +97,29 @@ constant setsCompare = (): string => {
     return `{same}/{sized}`;
 };
 
+// `keys` and `values` are properties, each an `Iterator` that a `for`
+// goes through in insertion order: the keys in the order they were
+// first set (not sorted, which would put `cake` first), and the values
+// as they are now (`tea`'s second price, not its first).
+constant walked = (): string => {
+    mutable prices = Map({ tea: 1.50 });
+    prices.set('cake', 2.25);
+    prices.set('tea', 1.75);
+    mutable keys = '';
+    for (constant key in prices.keys) {
+        keys = keys + key + ';';
+    }
+    mutable total = 0.00;
+    for (constant price in prices.values) {
+        total = total + price;
+    }
+    mutable tags = '';
+    for (constant tag in Set(['b', 'a', 'b']).values) {
+        tags = tags + tag;
+    }
+    return `{keys}/{total}/{tags}`;
+};
+
 export constant main = (): {
     transformed: string,
     searched: string,
@@ -105,6 +128,7 @@ export constant main = (): {
     maps: string,
     sets: string,
     setsCompare: string,
+    walked: string,
 } => ({
     transformed: transformed([1, 2, 3]),
     searched: searched([1, 2, 3, 4]),
@@ -113,4 +137,5 @@ export constant main = (): {
     maps: maps(),
     sets: sets(),
     setsCompare: setsCompare(),
+    walked: walked(),
 });
