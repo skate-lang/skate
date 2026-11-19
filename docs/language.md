@@ -235,7 +235,7 @@ type Page<$Item> = { items: $Item[], total: integer };
 - **A type variable may have a default**, used where the type is written without that argument: with `type Page<$Item, $Meta = {}>`, `Page<integer>` is `Page<integer, {}>`. A default may name an earlier variable (`type Pair<$Key, $Value = $Key>`). Since arguments are given by position, only trailing variables can have one, and an alias, which takes no arguments, can't (E0353). The standard library's `Request<$Params = {}>` is why: a request no route has matched is plain `Request`.
 - **A generic record is a subtype of what it extends, with its own arguments put in:** where `type Page<$Item> extends Listing<$Item>`, a `Page<integer>` is a `Listing<integer>` (not a `Listing<string>`), and a `Box<integer>` is a `Base` when `Box<$T> extends Base`.
 - Constraints use `extends`, with a type or a set of hooks (`$Item extends { @compare }`), written where the variable first appears. A type can bundle hooks for reuse: `type Ordered = { @compare };`. Named types satisfy anonymous shape constraints and hook bundles structurally; built-in types have their operators' hooks (an integer has no generic `@divide`, because `7 / 2` is a `decimal`). Inside the function, values of the variable support the operators its hooks name, on two values of the variable's type.
-- The type system is deliberately small: no conditional or mapped types, no `keyof`, no type-level functions.
+- The type system is deliberately small: no conditional or mapped types, no `keyof`, no type-level functions. An alias that takes type arguments (`type Handler<$Context> = …`, filled in where it's used and computing nothing) is **(later)**.
 
 ### Special types
 
