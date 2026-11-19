@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a partial catalog's message using a placeholder no complete catalog's message takes is refused"
+---
+error[E0751]: in `welcome`, `i18n/pages.de.mf2` uses `$nmae`, which no complete catalog's message takes
+  ╭▸ i18n/pages.de.mf2:4:24
+  │
+4 │ welcome = Willkommen, {$nmae}!
+  │                        ━━━━━ code doesn't fill this
+  │
+  ├ note: Code fills the placeholders the complete catalogs' messages take, so a partial catalog's message can only use those.
+  ╰ help: use one of the message's placeholders, such as `{$name}`, or add `$nmae` to the complete catalogs' message first

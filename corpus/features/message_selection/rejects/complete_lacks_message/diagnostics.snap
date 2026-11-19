@@ -1,0 +1,17 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: a complete catalog without a message another complete catalog has is refused
+---
+error[E0753]: `i18n/pages.fr.mf2` has no `sign`, which `i18n/pages.en.mf2` has
+  ╭▸ i18n/pages.fr.mf2:1:1
+  │
+1 │ @locale fr
+  │ ━━━━━━━━━━ `fr` must hold every message
+  │
+  ⸬  i18n/pages.en.mf2:5:1
+  │
+5 │ sign = Sign the book
+  │ ──── here
+  │
+  ├ note: `fr` is listed in `complete`, so its catalogs hold every message, and visitors who read it never see another language's text.
+  ╰ help: add `sign = …` to `i18n/pages.fr.mf2`, translated; or, while it's being translated, take `'fr'` out of `complete` and it is served as partial

@@ -1,0 +1,97 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a message using a function, an option or a declaration Skate doesn't format is refused where it's written"
+---
+SOURCE_FILE
+  COMMENT "// feature: a message using a function, an option or a declaration Skate doesn't format is refused where it's written"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Translated messages\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0745"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "i18n"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Translator"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "translator"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "Translator"
+            DOT "."
+            NAME_REF
+              IDENT "create"
+          ARG_LIST
+            L_PAREN "("
+            LITERAL
+              STRING "'en'"
+            COMMA ","
+            WHITESPACE " "
+            ARRAY_EXPR
+              L_BRACK "["
+              LITERAL
+                STRING "'en'"
+              R_BRACK "]"
+            R_PAREN ")"
+        DOT "."
+        NAME_REF
+          IDENT "addMessages"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'i18n/pages'"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      LITERAL
+        STRING "'never called'"
+    SEMICOLON ";"
+  WHITESPACE "\n"

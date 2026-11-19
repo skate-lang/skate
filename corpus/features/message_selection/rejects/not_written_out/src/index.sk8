@@ -1,0 +1,20 @@
+// feature: a translator's languages, prefix or chain not written out where the compiler can read them are refused
+// describes: "Translated messages"
+// expect: error E0756
+
+import @skate.i18n [Translator];
+
+constant english = 'en';
+constant prefix = 'i18n/pages';
+constant byName = Translator.create(english, ['en']);
+constant listed = Translator.create('en', ['en'], { gsw: english });
+constant fromName = Translator.create('en', ['en']).addMessages(prefix);
+
+// Called later, with languages the compiler can't see.
+constant made = Translator.create;
+
+// A translator passed in can't be traced to its `create`.
+constant extend = (translator: Translator<{ locale: string }>): Translator<{ locale: string }> =>
+    translator.addMessages('i18n/pages');
+
+export constant main = (): string => 'never called';

@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a prefix no catalog's name starts with is refused, listing the catalogs beside it"
+---
+error[E0757]: no catalogs are named `i18n/page.<locale>.mf2`
+  ╭▸ src/index.sk8:7:67
+  │
+7 │ constant translator = Translator.create('en', ['en']).addMessages('i18n/page');
+  │                                                                   ━━━━━━━━━━━ nothing found
+  │
+  ├ note: `addMessages('i18n/page')` reads every `page.<locale>.mf2` in `i18n/`, from the folder holding `skate.toml`.
+  ╰ help: `i18n/` holds `pages.en.mf2`: give the prefix those names start with

@@ -1,0 +1,25 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "two keys read by one name, by their hyphens or as a message and a section, are refused naming both"
+---
+error[E0747]: `greeting-casual` and `greetingCasual` can't both be read in code
+  ╭▸ i18n/pages.en.mf2:5:1
+  │
+4 │ greeting-casual = Hi
+  │ ─────────────── and this one
+5 │ greetingCasual = Hey
+  │ ━━━━━━━━━━━━━━ this key
+  │
+  ├ note: both are read by the name `t.greetingCasual` (a hyphen is dropped and the next letter made a capital), so code couldn't tell them apart.
+  ╰ help: rename one of them, in every catalog: `greetingCasual-other` or `greeting-casual-other`
+
+error[E0747]: `button` and `button.save` can't both be read in code
+  ╭▸ i18n/pages.en.mf2:7:1
+  │
+6 │ button = Buttons
+  │ ────── and this one
+7 │ button.save = Save
+  │ ━━━━━━━━━━━ this key
+  │
+  ├ note: one is a message and the other a section, by the name `t.button` (a hyphen is dropped and the next letter made a capital), so code couldn't tell them apart.
+  ╰ help: rename one of them, in every catalog: `button.save-other` or `button-other`

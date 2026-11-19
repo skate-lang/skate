@@ -1,0 +1,1137 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a translated message chooses its variant by a plural category (English, French where 0 is `one`, Polish with `few`) or by a string, an exact number first, and may be filled a placeholder at a time"
+---
+SOURCE_FILE
+  COMMENT "// feature: a translated message chooses its variant by a plural category (English, French where 0 is `one`, Polish with `few`) or by a string, an exact number first, and may be filled a placeholder at a time"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Translated messages\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { enMine: 'You signed once, Ada.', enNone: 'No entries yet.', enOne: '1 entry', enStarOne: '1 star', enStarsOnePointZero: '1.0 stars', enTheirs: 'Bo signed 3 times.', enTwo: '2 entries', frHalf: '1.5 étoile', frMine: 'Vous avez signé 2 fois, Ada.', frNone: '0 entrée', frTitle: 'Livre d’or', frTwo: '2 entrées', plFive: '5 wpisów', plFour: '4 wpisy', plHalf: '1.5 gwiazdki', plLocale: 'pl', plOne: '1 wpis', plTwelve: '12 wpisów', plTwentyTwo: '22 wpisy', unmatched: 'en' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "i18n"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Translator"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "translator"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "Translator"
+            DOT "."
+            NAME_REF
+              IDENT "create"
+          ARG_LIST
+            L_PAREN "("
+            LITERAL
+              STRING "'en'"
+            COMMA ","
+            WHITESPACE " "
+            ARRAY_EXPR
+              L_BRACK "["
+              LITERAL
+                STRING "'en'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'fr'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'pl'"
+              R_BRACK "]"
+            R_PAREN ")"
+        DOT "."
+        NAME_REF
+          IDENT "addMessages"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'i18n/guestbook'"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "enMine"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "enNone"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "enOne"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "enStarOne"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "enStarsOnePointZero"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "enTheirs"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "enTwo"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "frHalf"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "frMine"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "frNone"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "frTitle"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "frTwo"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "plFive"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "plFour"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "plHalf"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "plLocale"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "plOne"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "plTwelve"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "plTwentyTwo"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "unmatched"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "en"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "translator"
+              DOT "."
+              NAME_REF
+                IDENT "matchLocale"
+            ARG_LIST
+              L_PAREN "("
+              NAMED_ARG
+                NAME_REF
+                  IDENT "preferred"
+                WHITESPACE " "
+                EQ "="
+                WHITESPACE " "
+                LITERAL
+                  STRING "'en'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "fr"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "translator"
+              DOT "."
+              NAME_REF
+                IDENT "matchLocale"
+            ARG_LIST
+              L_PAREN "("
+              NAMED_ARG
+                NAME_REF
+                  IDENT "preferred"
+                WHITESPACE " "
+                EQ "="
+                WHITESPACE " "
+                LITERAL
+                  STRING "'fr'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "pl"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "translator"
+              DOT "."
+              NAME_REF
+                IDENT "matchLocale"
+            ARG_LIST
+              L_PAREN "("
+              NAMED_ARG
+                NAME_REF
+                  IDENT "preferred"
+                WHITESPACE " "
+                EQ "="
+                WHITESPACE " "
+                LITERAL
+                  STRING "'pl'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// The count first, then who and the name: the variant is chosen"
+          WHITESPACE "\n    "
+          COMMENT "// once both selectors have their values."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "once"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "en"
+                DOT "."
+                NAME_REF
+                  IDENT "signed"
+              DOT "."
+              NAME_REF
+                IDENT "fill"
+            ARG_LIST
+              L_PAREN "("
+              OBJECT_EXPR
+                L_CURLY "{"
+                WHITESPACE " "
+                OBJECT_FIELD
+                  NAME_REF
+                    IDENT "count"
+                  COLON ":"
+                  WHITESPACE " "
+                  LITERAL
+                    INT_NUMBER "1"
+                WHITESPACE " "
+                R_CURLY "}"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// `0` is matched exactly before English's `other`."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "enNone"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "en"
+                      DOT "."
+                      NAME_REF
+                        IDENT "entryCount"
+                    DOT "."
+                    NAME_REF
+                      IDENT "fill"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "count"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "0"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "enOne"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "en"
+                      DOT "."
+                      NAME_REF
+                        IDENT "entryCount"
+                    DOT "."
+                    NAME_REF
+                      IDENT "fill"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "count"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "1"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "enTwo"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "en"
+                      DOT "."
+                      NAME_REF
+                        IDENT "entryCount"
+                    DOT "."
+                    NAME_REF
+                      IDENT "fill"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "count"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "2"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// French counts 0 as `one`, and 1.5 too."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "frNone"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "fr"
+                      DOT "."
+                      NAME_REF
+                        IDENT "entryCount"
+                    DOT "."
+                    NAME_REF
+                      IDENT "fill"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "count"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "0"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "frTwo"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "fr"
+                      DOT "."
+                      NAME_REF
+                        IDENT "entryCount"
+                    DOT "."
+                    NAME_REF
+                      IDENT "fill"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "count"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "2"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "frHalf"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "fr"
+                      DOT "."
+                      NAME_REF
+                        IDENT "stars"
+                    DOT "."
+                    NAME_REF
+                      IDENT "fill"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "rating"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          FRACTION_NUMBER "1.5"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// Polish: `few` for 2 to 4 and 22, but `many` for 5 and 12."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "plOne"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "pl"
+                      DOT "."
+                      NAME_REF
+                        IDENT "entryCount"
+                    DOT "."
+                    NAME_REF
+                      IDENT "fill"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "count"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "1"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "plFour"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "pl"
+                      DOT "."
+                      NAME_REF
+                        IDENT "entryCount"
+                    DOT "."
+                    NAME_REF
+                      IDENT "fill"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "count"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "4"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "plFive"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "pl"
+                      DOT "."
+                      NAME_REF
+                        IDENT "entryCount"
+                    DOT "."
+                    NAME_REF
+                      IDENT "fill"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "count"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "5"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "plTwelve"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "pl"
+                      DOT "."
+                      NAME_REF
+                        IDENT "entryCount"
+                    DOT "."
+                    NAME_REF
+                      IDENT "fill"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "count"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "12"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "plTwentyTwo"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "pl"
+                      DOT "."
+                      NAME_REF
+                        IDENT "entryCount"
+                    DOT "."
+                    NAME_REF
+                      IDENT "fill"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "count"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "22"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "plHalf"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "pl"
+                      DOT "."
+                      NAME_REF
+                        IDENT "stars"
+                    DOT "."
+                    NAME_REF
+                      IDENT "fill"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "rating"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          FRACTION_NUMBER "1.5"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// A `decimal`'s places count: `1.0` is `other` in English."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "enStarOne"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "en"
+                      DOT "."
+                      NAME_REF
+                        IDENT "stars"
+                    DOT "."
+                    NAME_REF
+                      IDENT "fill"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "rating"
+                        COLON ":"
+                        WHITESPACE " "
+                        CALL_EXPR
+                          NAME_REF
+                            IDENT "decimal"
+                          ARG_LIST
+                            L_PAREN "("
+                            LITERAL
+                              INT_NUMBER "1"
+                            R_PAREN ")"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "enStarsOnePointZero"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "en"
+                      DOT "."
+                      NAME_REF
+                        IDENT "stars"
+                    DOT "."
+                    NAME_REF
+                      IDENT "fill"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "rating"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          FRACTION_NUMBER "1.0"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "enMine"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "once"
+                    DOT "."
+                    NAME_REF
+                      IDENT "fill"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "who"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'me'"
+                      COMMA ","
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "name"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'Ada'"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "enTheirs"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "en"
+                      DOT "."
+                      NAME_REF
+                        IDENT "signed"
+                    DOT "."
+                    NAME_REF
+                      IDENT "fill"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "who"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'Bo'"
+                      COMMA ","
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "count"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "3"
+                      COMMA ","
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "name"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'Bo'"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "frMine"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "fr"
+                      DOT "."
+                      NAME_REF
+                        IDENT "signed"
+                    DOT "."
+                    NAME_REF
+                      IDENT "fill"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "count"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "2"
+                      COMMA ","
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "who"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'me'"
+                      COMMA ","
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "name"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'Ada'"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "frTitle"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "fr"
+                  DOT "."
+                  NAME_REF
+                    IDENT "title"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "plLocale"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "pl"
+                  DOT "."
+                  NAME_REF
+                    IDENT "locale"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "unmatched"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "translator"
+                      DOT "."
+                      NAME_REF
+                        IDENT "matchLocale"
+                    ARG_LIST
+                      L_PAREN "("
+                      NAMED_ARG
+                        NAME_REF
+                          IDENT "preferred"
+                        WHITESPACE " "
+                        EQ "="
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'de'"
+                      R_PAREN ")"
+                  DOT "."
+                  NAME_REF
+                    IDENT "locale"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

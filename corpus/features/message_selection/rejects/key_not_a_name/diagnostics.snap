@@ -1,0 +1,39 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a key that code can't name, starting with a digit, outside ASCII, escaped or with a stray hyphen, is refused with a rename"
+---
+error[E0746]: the key `2fa` can't be read as a name in code
+  ╭▸ i18n/pages.en.mf2:4:1
+  │
+4 │ 2fa = Enter the code
+  │ ━━━ starts with a digit
+  │
+  ├ note: A name in code can't start with a digit.
+  ╰ help: rename it so it starts with a letter: `two-fa`
+
+error[E0746]: the key `café` can't be read as a name in code
+  ╭▸ i18n/pages.en.mf2:5:1
+  │
+5 │ café = Coffee
+  │ ━━━━ has a letter outside ASCII
+  │
+  ├ note: Names in code are ASCII for now, so a key with other letters has no name to be read by.
+  ╰ help: rename it with ASCII letters, digits, `_` and `-`
+
+error[E0746]: the key `button\:save` can't be read as a name in code
+  ╭▸ i18n/pages.en.mf2:6:1
+  │
+6 │ button\:save = Save
+  │ ━━━━━━━━━━━━ uses an escape
+  │
+  ├ note: An escaped character (`\:`, `\.`) can't be part of a name in code.
+  ╰ help: rename it with letters, digits, `_` and `-` only
+
+error[E0746]: the key `-draft` can't be read as a name in code
+  ╭▸ i18n/pages.en.mf2:7:1
+  │
+7 │ -draft = Draft
+  │ ━━━━━━ has a hyphen at its start or end, or two together
+  │
+  ├ note: A hyphen in a key is dropped and the letter after it made a capital (`greeting-casual` is `greetingCasual`), which needs a letter on each side.
+  ╰ help: rename it with one hyphen between words: `draft`

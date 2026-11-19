@@ -1,0 +1,123 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a translated message chooses its variant by a plural category (English, French where 0 is `one`, Polish with `few`) or by a string, an exact number first, and may be filled a placeholder at a time"
+---
+global g15 translator: Translator<{ entryCount: Text<{ count: integer }>, locale: string, signed: Text<{ count: integer, name: string, who: string }>, stars: Text<{ rating: decimal }>, title: string }> = index.translator
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, UpgradeRequired => @skate.http.UpgradeRequired.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, UpgradeRequired => @skate.http.UpgradeRequired.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, WebSocketClosed => @skate.http.WebSocketClosed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, EventStreamClosed => @skate.http.EventStreamClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, LockBusy => @skate.lock.LockBusy.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r3 Writer.write: Stdout => @skate.io.Stdout.write, Stderr => @skate.io.Stderr.write
+dispatch r4 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r5 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r6 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r7 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r8 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+fn index.main(): { enMine: string, enNone: string, enOne: string, enStarOne: string, enStarsOnePointZero: string, enTheirs: string, enTwo: string, frHalf: string, frMine: string, frNone: string, frTitle: string, frTwo: string, plFive: string, plFour: string, plHalf: string, plLocale: string, plOne: string, plTwelve: string, plTwentyTwo: string, unmatched: string } {
+    let en%3: { entryCount: Text<{ count: integer }>, locale: string, signed: Text<{ count: integer, name: string, who: string }>, stars: Text<{ rating: decimal }>, title: string } = {
+        let arg0%0: Translator<{ entryCount: Text<{ count: integer }>, locale: string, signed: Text<{ count: integer, name: string, who: string }>, stars: Text<{ rating: decimal }>, title: string }> = g15
+        let arg2%1: string | null = coerce("en" to string | null)
+        let arg1%2: string | null = call @skate.i18n.matchLocale#default.header(arg0%0)
+        call @skate.i18n.bindLocale(arg0%0, arg1%2, arg2%1, type { entryCount: Text<{ count: integer }>, locale: string, signed: Text<{ count: integer, name: string, who: string }>, stars: Text<{ rating: decimal }>, title: string })
+    }
+    let fr%7: { entryCount: Text<{ count: integer }>, locale: string, signed: Text<{ count: integer, name: string, who: string }>, stars: Text<{ rating: decimal }>, title: string } = {
+        let arg0%4: Translator<{ entryCount: Text<{ count: integer }>, locale: string, signed: Text<{ count: integer, name: string, who: string }>, stars: Text<{ rating: decimal }>, title: string }> = g15
+        let arg2%5: string | null = coerce("fr" to string | null)
+        let arg1%6: string | null = call @skate.i18n.matchLocale#default.header(arg0%4)
+        call @skate.i18n.bindLocale(arg0%4, arg1%6, arg2%5, type { entryCount: Text<{ count: integer }>, locale: string, signed: Text<{ count: integer, name: string, who: string }>, stars: Text<{ rating: decimal }>, title: string })
+    }
+    let pl%11: { entryCount: Text<{ count: integer }>, locale: string, signed: Text<{ count: integer, name: string, who: string }>, stars: Text<{ rating: decimal }>, title: string } = {
+        let arg0%8: Translator<{ entryCount: Text<{ count: integer }>, locale: string, signed: Text<{ count: integer, name: string, who: string }>, stars: Text<{ rating: decimal }>, title: string }> = g15
+        let arg2%9: string | null = coerce("pl" to string | null)
+        let arg1%10: string | null = call @skate.i18n.matchLocale#default.header(arg0%8)
+        call @skate.i18n.bindLocale(arg0%8, arg1%10, arg2%9, type { entryCount: Text<{ count: integer }>, locale: string, signed: Text<{ count: integer, name: string, who: string }>, stars: Text<{ rating: decimal }>, title: string })
+    }
+    let once%13: Text<{ name: string, who: string }> = {
+        let values%12: { count: integer } = record { 1: integer }
+        render(en%3.signed#2, count: to_text(values%12.count#0))
+    }
+    return {
+        let written%34: string = {
+            let values%14: { count: integer } = record { 0: integer }
+            render(en%3.entryCount#0, count: to_text(values%14.count#0))
+        }
+        let written%35: string = {
+            let values%15: { count: integer } = record { 1: integer }
+            render(en%3.entryCount#0, count: to_text(values%15.count#0))
+        }
+        let written%36: string = {
+            let values%16: { count: integer } = record { 2: integer }
+            render(en%3.entryCount#0, count: to_text(values%16.count#0))
+        }
+        let written%37: string = {
+            let values%17: { count: integer } = record { 0: integer }
+            render(fr%7.entryCount#0, count: to_text(values%17.count#0))
+        }
+        let written%38: string = {
+            let values%18: { count: integer } = record { 2: integer }
+            render(fr%7.entryCount#0, count: to_text(values%18.count#0))
+        }
+        let written%39: string = {
+            let values%19: { rating: decimal } = record { 1.5: decimal }
+            render(fr%7.stars#3, rating: to_text(values%19.rating#0))
+        }
+        let written%40: string = {
+            let values%20: { count: integer } = record { 1: integer }
+            render(pl%11.entryCount#0, count: to_text(values%20.count#0))
+        }
+        let written%41: string = {
+            let values%21: { count: integer } = record { 4: integer }
+            render(pl%11.entryCount#0, count: to_text(values%21.count#0))
+        }
+        let written%42: string = {
+            let values%22: { count: integer } = record { 5: integer }
+            render(pl%11.entryCount#0, count: to_text(values%22.count#0))
+        }
+        let written%43: string = {
+            let values%23: { count: integer } = record { 12: integer }
+            render(pl%11.entryCount#0, count: to_text(values%23.count#0))
+        }
+        let written%44: string = {
+            let values%24: { count: integer } = record { 22: integer }
+            render(pl%11.entryCount#0, count: to_text(values%24.count#0))
+        }
+        let written%45: string = {
+            let values%25: { rating: decimal } = record { 1.5: decimal }
+            render(pl%11.stars#3, rating: to_text(values%25.rating#0))
+        }
+        let written%46: string = {
+            let values%26: { rating: decimal } = record { 1: decimal }
+            render(en%3.stars#3, rating: to_text(values%26.rating#0))
+        }
+        let written%47: string = {
+            let values%27: { rating: decimal } = record { 1.0: decimal }
+            render(en%3.stars#3, rating: to_text(values%27.rating#0))
+        }
+        let written%48: string = {
+            let values%28: { name: string, who: string } = record { "Ada", "me" }
+            render(once%13, name: values%28.name#0, who: values%28.who#1)
+        }
+        let written%49: string = {
+            let values%29: { count: integer, name: string, who: string } = record { 3: integer, "Bo", "Bo" }
+            render(en%3.signed#2, count: to_text(values%29.count#0), name: values%29.name#1, who: values%29.who#2)
+        }
+        let written%50: string = {
+            let values%30: { count: integer, name: string, who: string } = record { 2: integer, "Ada", "me" }
+            render(fr%7.signed#2, count: to_text(values%30.count#0), name: values%30.name#1, who: values%30.who#2)
+        }
+        let written%51: string = fr%7.title#4
+        let written%52: string = pl%11.locale#1
+        let written%53: string = {
+            let arg0%31: Translator<{ entryCount: Text<{ count: integer }>, locale: string, signed: Text<{ count: integer, name: string, who: string }>, stars: Text<{ rating: decimal }>, title: string }> = g15
+            let arg2%32: string | null = coerce("de" to string | null)
+            let arg1%33: string | null = call @skate.i18n.matchLocale#default.header(arg0%31)
+            call @skate.i18n.bindLocale(arg0%31, arg1%33, arg2%32, type { entryCount: Text<{ count: integer }>, locale: string, signed: Text<{ count: integer, name: string, who: string }>, stars: Text<{ rating: decimal }>, title: string })
+        }.locale#1
+        record { written%48, written%34, written%35, written%46, written%47, written%49, written%36, written%39, written%50, written%37, written%51, written%38, written%42, written%41, written%45, written%52, written%40, written%43, written%44, written%53 }
+    }
+}
+
+fn index.translator(): Translator<{ entryCount: Text<{ count: integer }>, locale: string, signed: Text<{ count: integer, name: string, who: string }>, stars: Text<{ rating: decimal }>, title: string }> {
+    return call @skate.i18n.addCatalogs(call @skate.i18n.make("en", []: string[], []: string[]), ["en", "fr", "pl"]: string[], [["entryCount", "signed", "stars", "title"]: string[], ["entryCount", "signed", "stars", "title"]: string[], ["entryCount", "signed", "stars", "title"]: string[]]: string[][], [[template(select en $count plural("0": "No entries yet."; "one": $count, " entry"; *: $count, " entries")), template(select en $who exact $count plural("me" "one": "You signed once, ", $name, "."; "me" *: "You signed ", $count, " times, ", $name, "."; * "one": $name, " signed once."; * *: $name, " signed ", $count, " times.")), template(select en $rating plural("one": $rating, " star"; *: $rating, " stars")), "Guestbook"]: string[], [template(select fr $count plural("one": $count, " entrée"; *: $count, " entrées")), template(select fr $who exact $count plural("me" "one": "Vous avez signé une fois, ", $name, "."; "me" *: "Vous avez signé ", $count, " fois, ", $name, "."; * "one": $name, " a signé une fois."; * *: $name, " a signé ", $count, " fois.")), template(select fr $rating plural("one": $rating, " étoile"; *: $rating, " étoiles")), "Livre d’or"]: string[], [template(select pl $count plural("one": $count, " wpis"; "few": $count, " wpisy"; "many": $count, " wpisów"; *: $count, " wpisu")), template(select pl $who exact $count plural("me" "one": "Podpisałeś się raz, ", $name, "."; "me" *: "Podpisałeś się ", $count, " razy, ", $name, "."; * "one": $name, " podpisał się raz."; * *: $name, " podpisał się ", $count, " razy.")), template(select pl $rating plural("one": $rating, " gwiazdka"; "few": $rating, " gwiazdki"; "many": $rating, " gwiazdek"; *: $rating, " gwiazdki")), "Księga gości"]: string[]]: string[][])
+}

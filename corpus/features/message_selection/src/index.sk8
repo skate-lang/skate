@@ -1,0 +1,63 @@
+// feature: a translated message chooses its variant by a plural category (English, French where 0 is `one`, Polish with `few`) or by a string, an exact number first, and may be filled a placeholder at a time
+// describes: "Translated messages"
+// expect: { enMine: 'You signed once, Ada.', enNone: 'No entries yet.', enOne: '1 entry', enStarOne: '1 star', enStarsOnePointZero: '1.0 stars', enTheirs: 'Bo signed 3 times.', enTwo: '2 entries', frHalf: '1.5 étoile', frMine: 'Vous avez signé 2 fois, Ada.', frNone: '0 entrée', frTitle: 'Livre d’or', frTwo: '2 entrées', plFive: '5 wpisów', plFour: '4 wpisy', plHalf: '1.5 gwiazdki', plLocale: 'pl', plOne: '1 wpis', plTwelve: '12 wpisów', plTwentyTwo: '22 wpisy', unmatched: 'en' }
+
+import @skate.i18n [Translator];
+
+constant translator = Translator.create('en', ['en', 'fr', 'pl']).addMessages('i18n/guestbook');
+
+export constant main = (): {
+    enMine: string,
+    enNone: string,
+    enOne: string,
+    enStarOne: string,
+    enStarsOnePointZero: string,
+    enTheirs: string,
+    enTwo: string,
+    frHalf: string,
+    frMine: string,
+    frNone: string,
+    frTitle: string,
+    frTwo: string,
+    plFive: string,
+    plFour: string,
+    plHalf: string,
+    plLocale: string,
+    plOne: string,
+    plTwelve: string,
+    plTwentyTwo: string,
+    unmatched: string,
+} => {
+    constant en = translator.matchLocale(preferred = 'en');
+    constant fr = translator.matchLocale(preferred = 'fr');
+    constant pl = translator.matchLocale(preferred = 'pl');
+    // The count first, then who and the name: the variant is chosen
+    // once both selectors have their values.
+    constant once = en.signed.fill({ count: 1 });
+    return {
+        // `0` is matched exactly before English's `other`.
+        enNone: en.entryCount.fill({ count: 0 }),
+        enOne: en.entryCount.fill({ count: 1 }),
+        enTwo: en.entryCount.fill({ count: 2 }),
+        // French counts 0 as `one`, and 1.5 too.
+        frNone: fr.entryCount.fill({ count: 0 }),
+        frTwo: fr.entryCount.fill({ count: 2 }),
+        frHalf: fr.stars.fill({ rating: 1.5 }),
+        // Polish: `few` for 2 to 4 and 22, but `many` for 5 and 12.
+        plOne: pl.entryCount.fill({ count: 1 }),
+        plFour: pl.entryCount.fill({ count: 4 }),
+        plFive: pl.entryCount.fill({ count: 5 }),
+        plTwelve: pl.entryCount.fill({ count: 12 }),
+        plTwentyTwo: pl.entryCount.fill({ count: 22 }),
+        plHalf: pl.stars.fill({ rating: 1.5 }),
+        // A `decimal`'s places count: `1.0` is `other` in English.
+        enStarOne: en.stars.fill({ rating: decimal(1) }),
+        enStarsOnePointZero: en.stars.fill({ rating: 1.0 }),
+        enMine: once.fill({ who: 'me', name: 'Ada' }),
+        enTheirs: en.signed.fill({ who: 'Bo', count: 3, name: 'Bo' }),
+        frMine: fr.signed.fill({ count: 2, who: 'me', name: 'Ada' }),
+        frTitle: fr.title,
+        plLocale: pl.locale,
+        unmatched: translator.matchLocale(preferred = 'de').locale,
+    };
+};

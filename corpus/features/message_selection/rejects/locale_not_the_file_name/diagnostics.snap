@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a catalog whose `@locale` isn't the language its name ends with is refused"
+---
+error[E0749]: `i18n/pages.fr.mf2` says it's in `de`, but its name says `fr`
+  ╭▸ i18n/pages.fr.mf2:1:9
+  │
+1 │ @locale de
+  │         ━━ its name ends `.fr.mf2`
+  │
+  ├ note: A catalog's name says which language it's in, and so does its `@locale`: the two must agree, so a file copied for a new language can't keep the old one's.
+  ╰ help: if the file is in `fr`, write `@locale fr`; if it's in `de`, rename it to `i18n/pages.de.mf2`

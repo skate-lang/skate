@@ -1,0 +1,30 @@
+# The guestbook's messages that choose their words by a number or a word.
+@locale en
+---
+
+# How many entries the guestbook holds.
+entry-count =
+  .input {$count :integer}
+  .match $count
+  0   {{No entries yet.}}
+  one {{{$count} entry}}
+  *   {{{$count} entries}}
+
+# Who signed, and how often: the visitor themselves, or someone else.
+signed =
+  .input {$who :string}
+  .input {$count :integer}
+  .match $who $count
+  me one {{You signed once, {$name}.}}
+  me *   {{You signed {$count} times, {$name}.}}
+  *  one {{{$name} signed once.}}
+  *  *   {{{$name} signed {$count} times.}}
+
+# An entry's average rating, which can have a fraction.
+stars =
+  .input {$rating :number}
+  .match $rating
+  one {{{$rating} star}}
+  *   {{{$rating} stars}}
+
+title = Guestbook

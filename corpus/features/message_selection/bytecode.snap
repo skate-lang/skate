@@ -1,0 +1,406 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a translated message chooses its variant by a plural category (English, French where 0 is `one`, Polish with `few`) or by a string, an exact number first, and may be filled a placeholder at a time"
+---
+global g15 translator = index.translator
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=158
+    ; r0=arg0 r1=arg2 r2=arg1 r3=en r4=arg0 r5=arg2 r6=arg1 r7=fr r8=arg0 r9=arg2 r10=arg1 r11=pl r12=values r13=once r14=values r15=values r16=values r17=values r18=values r19=values r20=values r21=values r22=values r23=values r24=values r25=values r26=values r27=values r28=values r29=values r30=values r31=arg0 r32=arg2 r33=arg1 r34=written r35=written r36=written r37=written r38=written r39=written r40=written r41=written r42=written r43=written r44=written r45=written r46=written r47=written r48=written r49=written r50=written r51=written r52=written r53=written
+    0  LoadGlobal r0, g15 translator        ; 31:19
+    1  LoadConst r1, "en"                   ; 31:54
+    2  Copy r54, r0                         ; 31:19
+    3  Call r54, @skate.i18n.matchLocale#default.header
+    4  Move r2, r54
+    5  Move r55, r0
+    6  Move r56, r2
+    7  Move r57, r1                         ; 31:54
+    8  LoadConst r58, type { entryCount: Text<{ count: integer }>, locale: string, signed: Text<{ count: integer, name: string, who: string }>, stars: Text<{ rating: decimal }>, title: string } ; 31:19
+    9  Call r55, @skate.i18n.bindLocale
+   10  Move r3, r55
+   11  LoadGlobal r4, g15 translator        ; 32:19
+   12  LoadConst r5, "fr"                   ; 32:54
+   13  Copy r54, r4                         ; 32:19
+   14  Call r54, @skate.i18n.matchLocale#default.header
+   15  Move r6, r54
+   16  Move r55, r4
+   17  Move r56, r6
+   18  Move r57, r5                         ; 32:54
+   19  LoadConst r58, type { entryCount: Text<{ count: integer }>, locale: string, signed: Text<{ count: integer, name: string, who: string }>, stars: Text<{ rating: decimal }>, title: string } ; 32:19
+   20  Call r55, @skate.i18n.bindLocale
+   21  Move r7, r55
+   22  LoadGlobal r8, g15 translator        ; 33:19
+   23  LoadConst r9, "pl"                   ; 33:54
+   24  Copy r54, r8                         ; 33:19
+   25  Call r54, @skate.i18n.matchLocale#default.header
+   26  Move r10, r54
+   27  Move r55, r8
+   28  Move r56, r10
+   29  Move r57, r9                         ; 33:54
+   30  LoadConst r58, type { entryCount: Text<{ count: integer }>, locale: string, signed: Text<{ count: integer, name: string, who: string }>, stars: Text<{ rating: decimal }>, title: string } ; 33:19
+   31  Call r55, @skate.i18n.bindLocale
+   32  Move r11, r55
+   33  LoadInt r54, 1                       ; 36:45
+   34  MakeRecord r12, { count: integer }, r54 ; 36:36
+   35  GetField r55, r3, .signed, #2        ; 36:21
+   36  GetField r57, r12, .count, #0        ; 36:36
+   37  ToText r56, r57, s64
+   38  TemplateFill r55, "count", r56
+   39  Move r13, r55
+   40  LoadInt r55, 0                       ; 39:45
+   41  MakeRecord r14, { count: integer }, r55 ; 39:36
+   42  GetField r56, r3, .entryCount, #0    ; 39:17
+   43  GetField r58, r14, .count, #0        ; 39:36
+   44  ToText r57, r58, s64
+   45  TemplateFill r56, "count", r57
+   46  TemplateFinish r34, r56
+   47  LoadInt r59, 1                       ; 40:44
+   48  MakeRecord r15, { count: integer }, r59 ; 40:35
+   49  GetField r60, r3, .entryCount, #0    ; 40:16
+   50  GetField r62, r15, .count, #0        ; 40:35
+   51  ToText r61, r62, s64
+   52  TemplateFill r60, "count", r61
+   53  TemplateFinish r35, r60
+   54  LoadInt r63, 2                       ; 41:44
+   55  MakeRecord r16, { count: integer }, r63 ; 41:35
+   56  GetField r64, r3, .entryCount, #0    ; 41:16
+   57  GetField r66, r16, .count, #0        ; 41:35
+   58  ToText r65, r66, s64
+   59  TemplateFill r64, "count", r65
+   60  TemplateFinish r36, r64
+   61  LoadInt r67, 0                       ; 43:45
+   62  MakeRecord r17, { count: integer }, r67 ; 43:36
+   63  GetField r68, r7, .entryCount, #0    ; 43:17
+   64  GetField r70, r17, .count, #0        ; 43:36
+   65  ToText r69, r70, s64
+   66  TemplateFill r68, "count", r69
+   67  TemplateFinish r37, r68
+   68  LoadInt r71, 2                       ; 44:44
+   69  MakeRecord r18, { count: integer }, r71 ; 44:35
+   70  GetField r72, r7, .entryCount, #0    ; 44:16
+   71  GetField r74, r18, .count, #0        ; 44:35
+   72  ToText r73, r74, s64
+   73  TemplateFill r72, "count", r73
+   74  TemplateFinish r38, r72
+   75  LoadConst r75, 1.5d                  ; 45:41
+   76  MakeRecord r19, { rating: decimal }, r75 ; 45:31
+   77  GetField r76, r7, .stars, #3         ; 45:17
+   78  GetField r78, r19, .rating, #0       ; 45:31
+   79  ToText r77, r78, decimal
+   80  TemplateFill r76, "rating", r77
+   81  TemplateFinish r39, r76
+   82  LoadInt r79, 1                       ; 47:44
+   83  MakeRecord r20, { count: integer }, r79 ; 47:35
+   84  GetField r80, r11, .entryCount, #0   ; 47:16
+   85  GetField r82, r20, .count, #0        ; 47:35
+   86  ToText r81, r82, s64
+   87  TemplateFill r80, "count", r81
+   88  TemplateFinish r40, r80
+   89  LoadInt r83, 4                       ; 48:45
+   90  MakeRecord r21, { count: integer }, r83 ; 48:36
+   91  GetField r84, r11, .entryCount, #0   ; 48:17
+   92  GetField r86, r21, .count, #0        ; 48:36
+   93  ToText r85, r86, s64
+   94  TemplateFill r84, "count", r85
+   95  TemplateFinish r41, r84
+   96  LoadInt r87, 5                       ; 49:45
+   97  MakeRecord r22, { count: integer }, r87 ; 49:36
+   98  GetField r88, r11, .entryCount, #0   ; 49:17
+   99  GetField r90, r22, .count, #0        ; 49:36
+  100  ToText r89, r90, s64
+  101  TemplateFill r88, "count", r89
+  102  TemplateFinish r42, r88
+  103  LoadInt r91, 12                      ; 50:47
+  104  MakeRecord r23, { count: integer }, r91 ; 50:38
+  105  GetField r92, r11, .entryCount, #0   ; 50:19
+  106  GetField r94, r23, .count, #0        ; 50:38
+  107  ToText r93, r94, s64
+  108  TemplateFill r92, "count", r93
+  109  TemplateFinish r43, r92
+  110  LoadInt r95, 22                      ; 51:50
+  111  MakeRecord r24, { count: integer }, r95 ; 51:41
+  112  GetField r96, r11, .entryCount, #0   ; 51:22
+  113  GetField r98, r24, .count, #0        ; 51:41
+  114  ToText r97, r98, s64
+  115  TemplateFill r96, "count", r97
+  116  TemplateFinish r44, r96
+  117  LoadConst r99, 1.5d                  ; 52:41
+  118  MakeRecord r25, { rating: decimal }, r99 ; 52:31
+  119  GetField r100, r11, .stars, #3       ; 52:17
+  120  GetField r102, r25, .rating, #0      ; 52:31
+  121  ToText r101, r102, decimal
+  122  TemplateFill r100, "rating", r101
+  123  TemplateFinish r45, r100
+  124  LoadConst r103, 1d                   ; 54:52
+  125  MakeRecord r26, { rating: decimal }, r103 ; 54:34
+  126  GetField r104, r3, .stars, #3        ; 54:20
+  127  GetField r106, r26, .rating, #0      ; 54:34
+  128  ToText r105, r106, decimal
+  129  TemplateFill r104, "rating", r105
+  130  TemplateFinish r46, r104
+  131  LoadConst r107, 1.0d                 ; 55:54
+  132  MakeRecord r27, { rating: decimal }, r107 ; 55:44
+  133  GetField r108, r3, .stars, #3        ; 55:30
+  134  GetField r110, r27, .rating, #0      ; 55:44
+  135  ToText r109, r110, decimal
+  136  TemplateFill r108, "rating", r109
+  137  TemplateFinish r47, r108
+  138  LoadConst r111, "Ada"                ; 56:46
+  139  LoadConst r112, "me"                 ; 56:34
+  140  MakeRecord r28, { name: string, who: string }, r111 ; 56:27
+  141  Move r113, r13                       ; 56:17
+  142  GetField r114, r28, .name, #0        ; 56:27
+  143  TemplateFill r113, "name", r114
+  144  GetField r115, r28, .who, #1
+  145  TemplateFill r113, "who", r115
+  146  TemplateFinish r48, r113
+  147  LoadInt r116, 3                      ; 57:54
+  148  LoadConst r117, "Bo"                 ; 57:63
+  149  LoadConst r118, "Bo"                 ; 57:41
+  150  MakeRecord r29, { count: integer, name: string, who: string }, r116 ; 57:34
+  151  GetField r119, r3, .signed, #2       ; 57:19
+  152  GetField r121, r29, .count, #0       ; 57:34
+  153  ToText r120, r121, s64
+  154  TemplateFill r119, "count", r120
+  155  GetField r122, r29, .name, #1
+  156  TemplateFill r119, "name", r122
+  157  GetField r123, r29, .who, #2
+  158  TemplateFill r119, "who", r123
+  159  TemplateFinish r49, r119
+  160  LoadInt r124, 2                      ; 58:41
+  161  LoadConst r125, "Ada"                ; 58:61
+  162  LoadConst r126, "me"                 ; 58:49
+  163  MakeRecord r30, { count: integer, name: string, who: string }, r124 ; 58:32
+  164  GetField r127, r7, .signed, #2       ; 58:17
+  165  GetField r129, r30, .count, #0       ; 58:32
+  166  ToText r128, r129, s64
+  167  TemplateFill r127, "count", r128
+  168  GetField r130, r30, .name, #1
+  169  TemplateFill r127, "name", r130
+  170  GetField r131, r30, .who, #2
+  171  TemplateFill r127, "who", r131
+  172  TemplateFinish r50, r127
+  173  GetField r51, r7, .title, #4         ; 59:18
+  174  GetField r52, r11, .locale, #1       ; 60:19
+  175  LoadGlobal r31, g15 translator       ; 61:20
+  176  LoadConst r32, "de"                  ; 61:55
+  177  Copy r133, r31                       ; 61:20
+  178  Call r133, @skate.i18n.matchLocale#default.header
+  179  Move r33, r133
+  180  Move r134, r31
+  181  Move r135, r33
+  182  Move r136, r32                       ; 61:55
+  183  LoadConst r137, type { entryCount: Text<{ count: integer }>, locale: string, signed: Text<{ count: integer, name: string, who: string }>, stars: Text<{ rating: decimal }>, title: string } ; 61:20
+  184  Call r134, @skate.i18n.bindLocale
+  185  Move r132, r134
+  186  GetField r53, r132, .locale, #1
+  187  Move r138, r48                       ; 56:17
+  188  Move r139, r34                       ; 39:17
+  189  Move r140, r35                       ; 40:16
+  190  Move r141, r46                       ; 54:20
+  191  Move r142, r47                       ; 55:30
+  192  Move r143, r49                       ; 57:19
+  193  Move r144, r36                       ; 41:16
+  194  Move r145, r39                       ; 45:17
+  195  Move r146, r50                       ; 58:17
+  196  Move r147, r37                       ; 43:17
+  197  Move r148, r51                       ; 59:18
+  198  Move r149, r38                       ; 44:16
+  199  Move r150, r42                       ; 49:17
+  200  Move r151, r41                       ; 48:17
+  201  Move r152, r45                       ; 52:17
+  202  Move r153, r52                       ; 60:19
+  203  Move r154, r40                       ; 47:16
+  204  Move r155, r43                       ; 50:19
+  205  Move r156, r44                       ; 51:22
+  206  Move r157, r53                       ; 61:20
+  207  MakeRecord r54, { enMine: string, enNone: string, enOne: string, enStarOne: string, enStarsOnePointZero: string, enTheirs: string, enTwo: string, frHalf: string, frMine: string, frNone: string, frTitle: string, frTwo: string, plFive: string, plFour: string, plHalf: string, plLocale: string, plOne: string, plTwelve: string, plTwentyTwo: string, unmatched: string }, r138 ; 37:12
+  208  Return r54
+
+fn index.translator (src/index.sk8) params=0 captures=0 frame=55
+    ; r0=arg0 r1=arg1 r2=arg2
+    0  LoadConst r8, "en"                   ; 7:23
+    1  MakeArray r9, r11, 0
+    2  MakeArray r10, r12, 0
+    3  Call r8, @skate.i18n.make
+    4  Move r4, r8
+    5  LoadConst r13, "en"
+    6  LoadConst r14, "fr"
+    7  LoadConst r15, "pl"
+    8  MakeArray r5, r13, 3
+    9  LoadConst r19, "entryCount"
+   10  LoadConst r20, "signed"
+   11  LoadConst r21, "stars"
+   12  LoadConst r22, "title"
+   13  MakeArray r16, r19, 4
+   14  LoadConst r23, "entryCount"
+   15  LoadConst r24, "signed"
+   16  LoadConst r25, "stars"
+   17  LoadConst r26, "title"
+   18  MakeArray r17, r23, 4
+   19  LoadConst r27, "entryCount"
+   20  LoadConst r28, "signed"
+   21  LoadConst r29, "stars"
+   22  LoadConst r30, "title"
+   23  MakeArray r18, r27, 4
+   24  MakeArray r6, r16, 3
+   25  TemplateNew r34
+   26  TemplateSelect r34, select en $count plural
+   27  TemplateNew r38
+   28  TemplateText r38, "No entries yet."
+   29  TemplateVariant r34, keys "0", r38
+   30  TemplateNew r38
+   31  TemplateSlot r38, "count", text
+   32  TemplateText r38, " entry"
+   33  TemplateVariant r34, keys "one", r38
+   34  TemplateNew r38
+   35  TemplateSlot r38, "count", text
+   36  TemplateText r38, " entries"
+   37  TemplateVariant r34, keys *, r38
+   38  TemplateNew r35
+   39  TemplateSelect r35, select en $who exact, $count plural
+   40  TemplateNew r39
+   41  TemplateText r39, "You signed once, "
+   42  TemplateSlot r39, "name", text
+   43  TemplateText r39, "."
+   44  TemplateVariant r35, keys "me" "one", r39
+   45  TemplateNew r39
+   46  TemplateText r39, "You signed "
+   47  TemplateSlot r39, "count", text
+   48  TemplateText r39, " times, "
+   49  TemplateSlot r39, "name", text
+   50  TemplateText r39, "."
+   51  TemplateVariant r35, keys "me" *, r39
+   52  TemplateNew r39
+   53  TemplateSlot r39, "name", text
+   54  TemplateText r39, " signed once."
+   55  TemplateVariant r35, keys * "one", r39
+   56  TemplateNew r39
+   57  TemplateSlot r39, "name", text
+   58  TemplateText r39, " signed "
+   59  TemplateSlot r39, "count", text
+   60  TemplateText r39, " times."
+   61  TemplateVariant r35, keys * *, r39
+   62  TemplateNew r36
+   63  TemplateSelect r36, select en $rating plural
+   64  TemplateNew r40
+   65  TemplateSlot r40, "rating", text
+   66  TemplateText r40, " star"
+   67  TemplateVariant r36, keys "one", r40
+   68  TemplateNew r40
+   69  TemplateSlot r40, "rating", text
+   70  TemplateText r40, " stars"
+   71  TemplateVariant r36, keys *, r40
+   72  LoadConst r37, "Guestbook"
+   73  MakeArray r31, r34, 4
+   74  TemplateNew r41
+   75  TemplateSelect r41, select fr $count plural
+   76  TemplateNew r45
+   77  TemplateSlot r45, "count", text
+   78  TemplateText r45, " entrée"
+   79  TemplateVariant r41, keys "one", r45
+   80  TemplateNew r45
+   81  TemplateSlot r45, "count", text
+   82  TemplateText r45, " entrées"
+   83  TemplateVariant r41, keys *, r45
+   84  TemplateNew r42
+   85  TemplateSelect r42, select fr $who exact, $count plural
+   86  TemplateNew r46
+   87  TemplateText r46, "Vous avez signé une fois, "
+   88  TemplateSlot r46, "name", text
+   89  TemplateText r46, "."
+   90  TemplateVariant r42, keys "me" "one", r46
+   91  TemplateNew r46
+   92  TemplateText r46, "Vous avez signé "
+   93  TemplateSlot r46, "count", text
+   94  TemplateText r46, " fois, "
+   95  TemplateSlot r46, "name", text
+   96  TemplateText r46, "."
+   97  TemplateVariant r42, keys "me" *, r46
+   98  TemplateNew r46
+   99  TemplateSlot r46, "name", text
+  100  TemplateText r46, " a signé une fois."
+  101  TemplateVariant r42, keys * "one", r46
+  102  TemplateNew r46
+  103  TemplateSlot r46, "name", text
+  104  TemplateText r46, " a signé "
+  105  TemplateSlot r46, "count", text
+  106  TemplateText r46, " fois."
+  107  TemplateVariant r42, keys * *, r46
+  108  TemplateNew r43
+  109  TemplateSelect r43, select fr $rating plural
+  110  TemplateNew r47
+  111  TemplateSlot r47, "rating", text
+  112  TemplateText r47, " étoile"
+  113  TemplateVariant r43, keys "one", r47
+  114  TemplateNew r47
+  115  TemplateSlot r47, "rating", text
+  116  TemplateText r47, " étoiles"
+  117  TemplateVariant r43, keys *, r47
+  118  LoadConst r44, "Livre d’or"
+  119  MakeArray r32, r41, 4
+  120  TemplateNew r48
+  121  TemplateSelect r48, select pl $count plural
+  122  TemplateNew r52
+  123  TemplateSlot r52, "count", text
+  124  TemplateText r52, " wpis"
+  125  TemplateVariant r48, keys "one", r52
+  126  TemplateNew r52
+  127  TemplateSlot r52, "count", text
+  128  TemplateText r52, " wpisy"
+  129  TemplateVariant r48, keys "few", r52
+  130  TemplateNew r52
+  131  TemplateSlot r52, "count", text
+  132  TemplateText r52, " wpisów"
+  133  TemplateVariant r48, keys "many", r52
+  134  TemplateNew r52
+  135  TemplateSlot r52, "count", text
+  136  TemplateText r52, " wpisu"
+  137  TemplateVariant r48, keys *, r52
+  138  TemplateNew r49
+  139  TemplateSelect r49, select pl $who exact, $count plural
+  140  TemplateNew r53
+  141  TemplateText r53, "Podpisałeś się raz, "
+  142  TemplateSlot r53, "name", text
+  143  TemplateText r53, "."
+  144  TemplateVariant r49, keys "me" "one", r53
+  145  TemplateNew r53
+  146  TemplateText r53, "Podpisałeś się "
+  147  TemplateSlot r53, "count", text
+  148  TemplateText r53, " razy, "
+  149  TemplateSlot r53, "name", text
+  150  TemplateText r53, "."
+  151  TemplateVariant r49, keys "me" *, r53
+  152  TemplateNew r53
+  153  TemplateSlot r53, "name", text
+  154  TemplateText r53, " podpisał się raz."
+  155  TemplateVariant r49, keys * "one", r53
+  156  TemplateNew r53
+  157  TemplateSlot r53, "name", text
+  158  TemplateText r53, " podpisał się "
+  159  TemplateSlot r53, "count", text
+  160  TemplateText r53, " razy."
+  161  TemplateVariant r49, keys * *, r53
+  162  TemplateNew r50
+  163  TemplateSelect r50, select pl $rating plural
+  164  TemplateNew r54
+  165  TemplateSlot r54, "rating", text
+  166  TemplateText r54, " gwiazdka"
+  167  TemplateVariant r50, keys "one", r54
+  168  TemplateNew r54
+  169  TemplateSlot r54, "rating", text
+  170  TemplateText r54, " gwiazdki"
+  171  TemplateVariant r50, keys "few", r54
+  172  TemplateNew r54
+  173  TemplateSlot r54, "rating", text
+  174  TemplateText r54, " gwiazdek"
+  175  TemplateVariant r50, keys "many", r54
+  176  TemplateNew r54
+  177  TemplateSlot r54, "rating", text
+  178  TemplateText r54, " gwiazdki"
+  179  TemplateVariant r50, keys *, r54
+  180  LoadConst r51, "Księga gości"
+  181  MakeArray r33, r48, 4
+  182  MakeArray r7, r31, 3
+  183  Call r4, @skate.i18n.addCatalogs
+  184  Move r3, r4
+  185  Return r3

@@ -1,0 +1,39 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a message using a function, an option or a declaration Skate doesn't format is refused where it's written"
+---
+error[E0745]: in `signed`, Skate can't format the function `:date`
+  ╭▸ i18n/pages.en.mf2:4:27
+  │
+4 │ signed = Signed on {$day :date}
+  │                           ━━━━ not supported
+  │
+  ├ note: A message may use text, placeholders (`{$name}`, `{$count :integer}`, `{$price :number}`) and `.match`.
+  ╰ help: Dates wait for time zones: pass the date in as text the app has formatted, `{$signed}`.
+
+error[E0745]: in `price`, Skate can't format the function `:currency`
+  ╭▸ i18n/pages.en.mf2:5:19
+  │
+5 │ price = {$amount :currency}
+  │                   ━━━━━━━━ not supported
+  │
+  ├ note: A message may use text, placeholders (`{$name}`, `{$count :integer}`, `{$price :number}`) and `.match`.
+  ╰ help: Skate formats `:string`, `:integer` and `:number`: use one of them.
+
+error[E0745]: in `total`, Skate can't format the option `minimumFractionDigits`
+  ╭▸ i18n/pages.en.mf2:6:26
+  │
+6 │ total = {$amount :number minimumFractionDigits=2}
+  │                          ━━━━━━━━━━━━━━━━━━━━━━━ not supported
+  │
+  ├ note: A message may use text, placeholders (`{$name}`, `{$count :integer}`, `{$price :number}`) and `.match`.
+  ╰ help: Write `:number` without options: Skate formats it for the visitor's language.
+
+error[E0745]: in `doubled`, Skate can't format a `.local` declaration
+  ╭▸ i18n/pages.en.mf2:8:3
+  │
+8 │   .local $twice = {$count :integer}
+  │   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ not supported
+  │
+  ├ note: A message may use text, placeholders (`{$name}`, `{$count :integer}`, `{$price :number}`) and `.match`.
+  ╰ help: Declare what the message takes with `.input`, and format it where it's shown.

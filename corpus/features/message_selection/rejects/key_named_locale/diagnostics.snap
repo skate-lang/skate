@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a top-level message called `locale` is refused, since `t.locale` is the bound translator's language"
+---
+error[E0748]: a message can't be called `locale`
+  ╭▸ i18n/pages.en.mf2:4:1
+  │
+4 │ locale = English
+  │ ━━━━━━ `t.locale` is the bound translator's language
+  │
+  ├ note: A bound translator's `locale` field says which language it reads (`<html lang="{t.locale}">`), so no top-level message can have that name.
+  ╰ help: rename it, or put it in a section: `languageName`, or `[page]` then `locale`

@@ -1,0 +1,28 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a placeholder written as two kinds, in one message or across catalogs, is refused pointing at both"
+---
+error[E0750]: in `total`, `$n` is a `decimal` (`:number`) here and an `integer` (`:integer`) elsewhere
+  ╭▸ i18n/pages.en.mf2:5:27
+  │
+5 │ total = {$n :integer} of {$n :number}
+  │          ┬─               ━━ a `decimal` (`:number`)
+  │          │
+  │          an `integer` (`:integer`)
+  │
+  ├ note: Code fills a placeholder with one value, of one type, whichever language shows it.
+  ╰ help: write `$n` the same way in every catalog and message: `{$n :integer}`
+
+error[E0750]: in `entries`, `$count` is a `string` (`{$name}` or `:string`) here and an `integer` (`:integer`) elsewhere
+  ╭▸ i18n/pages.fr.mf2:4:12
+  │
+4 │ entries = {$count} entrées
+  │            ━━━━━━ a `string` (`{$name}` or `:string`)
+  │
+  ⸬  i18n/pages.en.mf2:4:12
+  │
+4 │ entries = {$count :integer} entries
+  │            ────── an `integer` (`:integer`)
+  │
+  ├ note: Code fills a placeholder with one value, of one type, whichever language shows it.
+  ╰ help: write `$count` the same way in every catalog and message: `{$count :integer}`
