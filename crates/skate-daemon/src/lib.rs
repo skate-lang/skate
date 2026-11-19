@@ -1,4 +1,5 @@
-//! A server in the background, and the files it keeps.
+//! A process in the background, and the files it keeps: what `skate
+//! serve -d` and `skate run -d` share.
 //!
 //! `skate serve -d` reads `skate.toml`, compiles and binds in the process
 //! that was started, then forks: the child leaves the terminal's session,
@@ -6,7 +7,9 @@
 //! computes the top-level constants and starts serving, and says through
 //! a pipe whether it's serving or why it couldn't. The parent waits for
 //! that and exits with it, so `skate serve -d && curl …` works, and a
-//! server that can't start is reported where it was started.
+//! server that can't start is reported where it was started. `skate
+//! run -d` does the same for a script, ready once `main` is about to be
+//! called.
 //!
 //! The pid file is held with an exclusive `flock` for as long as the
 //! server runs, in the foreground too, so a second server with the same
@@ -125,6 +128,15 @@ impl PidLock {
         self.file.set_len(0)?;
         self.file.rewind()?;
         writeln!(self.file, "{pid}")?;
+        self.file.flush()
+    }
+
+    /// Writes this process's id into the file, with nothing beside it: a
+    /// script in the background, which has no reload to check for.
+    pub fn write_pid_alone(&mut self) -> std::io::Result<()> {
+        self.file.set_len(0)?;
+        self.file.rewind()?;
+        writeln!(self.file, "{}", std::process::id())?;
         self.file.flush()
     }
 
@@ -281,11 +293,12 @@ pub enum Side {
     Child(Starting),
 }
 
-/// Forks, for a server in the background: refused by `skate_fork`
+/// Forks, for a process in the background: refused by `skate_fork`
 /// unless this process has one thread.
 pub fn fork() -> Result<Side, String> {
-    let (parent, child) = UnixStream::pair()
-        .map_err(|error| format!("couldn't make a pipe to the server: {error}"))?;
+    let (parent, child) = UnixStream::pair().map_err(|error| {
+        format!("couldn't make a pipe to the process in the background: {error}")
+    })?;
     let _ = std::io::stdout().flush();
     let _ = std::io::stderr().flush();
     match skate_fork::fork() {
@@ -301,7 +314,7 @@ pub fn fork() -> Result<Side, String> {
             Ok(Side::Child(Starting(child)))
         }
         Err(error) => Err(format!(
-            "couldn't fork: {error}. Until that's fixed, run the server in the foreground, under a supervisor such as systemd"
+            "couldn't fork: {error}. Until that's fixed, run it in the foreground, under a supervisor such as systemd"
         )),
     }
 }
@@ -330,7 +343,8 @@ impl Starting {
             .map_err(|error| format!("couldn't send the output to the log file: {error}"))
     }
 
-    /// Tells the waiting process the server is serving, at `address`.
+    /// Tells the waiting process the server is serving, at `address`, or
+    /// a script is about to run (its `address` is empty).
     pub fn ready(self, address: &str) {
         self.send(serde_json::json!({
             "ready": { "pid": std::process::id(), "address": address }

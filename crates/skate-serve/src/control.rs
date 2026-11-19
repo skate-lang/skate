@@ -93,8 +93,8 @@ fn reload(
     project: &Path,
     output: &Output,
 ) -> ExitCode {
-    use crate::daemon::{Probe, hang_up, probe, read_record, record_path};
     use crate::reload::{CodeError, compile, fixed, restart_only};
+    use skate_daemon::{Probe, hang_up, probe, read_record, record_path};
     let start = command("-d", &profile.name, project);
     let not_running = |why: String| {
         eprintln!(
@@ -206,7 +206,7 @@ fn reload(
 /// people or a JSON document, with the exit code saying it too.
 #[cfg(unix)]
 fn status(path: &Path, profile: &skate_config::Profile, output: &Output) -> ExitCode {
-    use crate::daemon::{Probe, probe};
+    use skate_daemon::{Probe, probe};
     let probed = match probe(path) {
         Ok(probed) => probed,
         Err(error) => {
@@ -342,7 +342,7 @@ fn timestamp(time: std::time::SystemTime) -> Option<String> {
 /// requests and stop: up to its `shutdown_timeout`, and a margin.
 #[cfg(unix)]
 fn stop(path: &Path, profile: &skate_config::Profile, project: &Path, output: &Output) -> ExitCode {
-    use crate::daemon::{Probe, probe, terminate};
+    use skate_daemon::{Probe, probe, terminate};
     let say = |message: &str| {
         if !output.quiet {
             eprintln!("{message}");

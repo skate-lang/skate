@@ -311,7 +311,7 @@ pub fn rotate_stale(log: &Path, every: LogInterval, now: i64) -> std::io::Result
 }
 
 /// Starts the log again at its path once it's been renamed:
-/// [`daemon::reopen_log`](crate::daemon::reopen_log) in the server.
+/// [`daemon::reopen_log`](skate_daemon::reopen_log) in the server.
 pub type Reopen = fn(&Path) -> std::io::Result<()>;
 
 /// The rotation's thread, told of each reload's settings.

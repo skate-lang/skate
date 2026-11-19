@@ -4,7 +4,7 @@
 
 mod control;
 #[cfg(unix)]
-mod daemon;
+use skate_daemon as daemon;
 mod problem;
 mod reload;
 #[cfg(unix)]

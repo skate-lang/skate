@@ -1,0 +1,22 @@
+[package]
+name = "skate-daemon"
+description = "A process in the background: the fork, the readiness pipe, the log file and the locked pid file `skate serve -d` and `skate run -d` share."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+skate-fork = { path = "../skate-fork" }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+rustix = { version = "1.1", features = ["fs", "process", "stdio"] }
+
+[lints]
+workspace = true
