@@ -48,6 +48,21 @@ struct Args {
     #[arg(long, value_name = "NAME", default_value = "production")]
     profile: String,
 
+    /// Run in the background, returning once the script is ready to run:
+    /// compiled, its arguments read and its top-level values computed
+    #[arg(short = 'd', long = "daemonize")]
+    daemonize: bool,
+
+    /// With `-d`: the file the script's log and output go to, when its
+    /// `[scripts.<name>.daemon]` names none
+    #[arg(long, value_name = "FILE")]
+    log: Option<PathBuf>,
+
+    /// With `-d`: a file holding the script's process id while it runs,
+    /// locked, when its `[scripts.<name>.daemon]` names none
+    #[arg(long = "pid-file", value_name = "FILE")]
+    pid_file: Option<PathBuf>,
+
     /// The script, then its arguments
     #[arg(
         value_name = "SCRIPT",
@@ -140,15 +155,100 @@ fn run(args: &Args, output: &Output) -> Result<(), Stop> {
             names.join(", ")
         )));
     };
-    let profile = match script
+    let declared = script
         .name
         .as_deref()
         .and_then(|name| found.config.script(name))
-    {
+        .cloned();
+    let profile = match &declared {
         Some(declared) => profile.for_script(declared),
         None => profile.clone(),
     };
-    execute(found, given, &profile, output)
+    let background = background(args, declared.as_ref(), &found.invoked)?;
+    execute(found, given, &profile, output, background)
+}
+
+/// Where a file of a script in the background was named: on the command
+/// line, from the shell's directory, or in its `[scripts.<name>.daemon]`
+/// table, from the profile's working directory.
+enum Named {
+    Shell(PathBuf),
+    Table(String),
+}
+
+impl Named {
+    fn resolve(&self, directory: &Path) -> PathBuf {
+        match self {
+            Named::Shell(path) => path.clone(),
+            Named::Table(text) => directory.join(text),
+        }
+    }
+}
+
+/// What `-d` asks for: where the log goes, and the pid file if any.
+struct Background {
+    log: Named,
+    pid_file: Option<Named>,
+}
+
+/// The files of a run in the background, from the flags and the
+/// script's table, one source for each: or a refusal.
+fn background(
+    args: &Args,
+    declared: Option<&skate_config::Script>,
+    invoked: &str,
+) -> Result<Option<Background>, Stop> {
+    let flags: [(&str, Option<&PathBuf>); 2] = [
+        ("--log", args.log.as_ref()),
+        ("--pid-file", args.pid_file.as_ref()),
+    ];
+    if !args.daemonize {
+        if let Some((flag, _)) = flags.iter().find(|(_, given)| given.is_some()) {
+            return Err(Stop::Usage(format!(
+                "`{flag}` is for a script in the background: add `-d`, `skate run -d {flag} <file> {invoked}`, or leave it out, and the output stays here"
+            )));
+        }
+        return Ok(None);
+    }
+    let table = declared.map(|script| &script.daemon);
+    let heading = declared.map(|script| format!("[scripts.{}.daemon]", script.name));
+    let here = std::env::current_dir().map_err(|e| Stop::Failed(e.to_string()))?;
+    let pick = |flag: &str, given: Option<&PathBuf>, key: &str, written: Option<&String>| match (
+        given, written,
+    ) {
+        (Some(_), Some(written)) => Err(Stop::Usage(format!(
+            "`{flag}` names a file `{}` already names, `{key} = '{written}'`: one place says where the files go. Leave out `{flag}`, or remove the line from `skate.toml` to name the file at each launch",
+            heading.clone().unwrap_or_default()
+        ))),
+        (Some(path), None) => Ok(Some(Named::Shell(here.join(path)))),
+        (None, Some(written)) => Ok(Some(Named::Table(written.clone()))),
+        (None, None) => Ok(None),
+    };
+    let log = pick(
+        "--log",
+        args.log.as_ref(),
+        "logFile",
+        table.and_then(|t| t.log_file.as_ref()),
+    )?;
+    let pid_file = pick(
+        "--pid-file",
+        args.pid_file.as_ref(),
+        "pidFile",
+        table.and_then(|t| t.pid_file.as_ref()),
+    )?;
+    let Some(log) = log else {
+        let stem = declared.map_or("script", |script| script.name.as_str());
+        let mut message = format!(
+            "name the file `skate run -d` writes to: `skate run -d --log {stem}.log {invoked}`. In the background the script has no terminal, so what it prints, its log and how it ended all go to that file"
+        );
+        if let Some(heading) = &heading {
+            message.push_str(&format!(
+                ", or name it once in `skate.toml`: `logFile = '{stem}.log'` under `{heading}`"
+            ));
+        }
+        return Err(Stop::Usage(message));
+    };
+    Ok(Some(Background { log, pid_file }))
 }
 
 /// What a bare `skate run` says, with the scripts the project here
@@ -441,6 +541,7 @@ fn execute(
     given: Vec<script::Given>,
     profile: &skate_config::Profile,
     output: &Output,
+    background: Option<Background>,
 ) -> Result<(), Stop> {
     let directory = if found.standalone {
         found.folder.clone()
@@ -490,7 +591,82 @@ fn execute(
         script::decode(&vm, &script, &given)
     };
     let read = read.map_err(|refusal| refused(&found, refusal))?;
-    let interrupt = watch_signals();
+    // In the background, from here: the parent waits until the script
+    // is ready, and says so, or why it couldn't start.
+    let mut starting = None;
+    let mut log_file = None;
+    let mut held: Option<skate_daemon::PidLock> = None;
+    if let Some(background) = &background {
+        let path = background.log.resolve(&directory);
+        let opened = skate_daemon::open_log(&path).map_err(|error| {
+            Stop::Failed(format!(
+                "couldn't open the log file {}: {error}",
+                path.display()
+            ))
+        })?;
+        let lock = match &background.pid_file {
+            Some(pid_file) => {
+                let pid_path = pid_file.resolve(&directory);
+                match skate_daemon::PidLock::lock(&pid_path) {
+                    Ok(lock) => Some(lock),
+                    Err(skate_daemon::LockError::Held(pid)) => {
+                        let who = pid.map_or_else(
+                            || "another process".to_string(),
+                            |pid| format!("process {pid}"),
+                        );
+                        return Err(Stop::Failed(format!(
+                            "{who} is already running with the pid file {}: wait for it to end, or stop it with `kill {}`",
+                            pid_path.display(),
+                            pid.map_or_else(|| "<pid>".to_string(), |pid| pid.to_string())
+                        )));
+                    }
+                    Err(skate_daemon::LockError::Io(error)) => {
+                        return Err(Stop::Failed(format!(
+                            "couldn't lock the pid file {}: {error}",
+                            pid_path.display()
+                        )));
+                    }
+                }
+            }
+            None => None,
+        };
+        match skate_daemon::fork().map_err(Stop::Failed)? {
+            skate_daemon::Side::Parent(waiting) => {
+                if let Some(lock) = lock {
+                    lock.disown();
+                }
+                return waited(waiting.wait(), &found.invoked, &path);
+            }
+            skate_daemon::Side::Child(child) => {
+                if let Err(message) = child.detach(opened, &directory) {
+                    child.refused("", &format!("error: {message}\n"));
+                    return Err(Stop::Reported(exit::FAILURE));
+                }
+                if let Some(mut lock) = lock {
+                    let _ = lock.write_pid_alone();
+                    // Held until the run ends, then removed.
+                    held = Some(lock);
+                }
+                starting = Some(child);
+                log_file = Some(path);
+            }
+        }
+    }
+    let started = std::time::Instant::now();
+    let interrupt = watch_signals(log_file.clone());
+    if background.is_some() {
+        log.write(
+            &Entry::new(
+                Level::Info,
+                &format!(
+                    "{file} started in the background (process {}, {})",
+                    std::process::id(),
+                    profile.name
+                ),
+            )
+            .reference(&reference),
+        );
+    }
     let loaded = skate_program::load_compiled_logging(
         found.compiled,
         found.program,
@@ -504,7 +680,14 @@ fn execute(
         Ok(loaded) => loaded,
         Err(LoadError::Trap(trap)) => {
             return Err(stopped(
-                &log, &reference, &file, "load", &trap, profile, output,
+                &log,
+                &reference,
+                &file,
+                "load",
+                &trap,
+                profile,
+                output,
+                &mut starting,
             ));
         }
         Err(error) => return Err(Stop::Failed(format!("{file} wasn't run: {error}"))),
@@ -512,7 +695,12 @@ fn execute(
     let mut one_worker = profile.clone();
     one_worker.server.workers = skate_config::Workers::Fixed(1);
     if let Err(refusal) = loaded.check_shared(&one_worker) {
-        report_check(&[*refusal], &skate_diagnostics::Files::new(), output);
+        let files = skate_diagnostics::Files::new();
+        report_check(&[(*refusal).clone()], &files, output);
+        if let Some(child) = starting.take() {
+            let (_, text) = skate_cli::rendered(&[*refusal], &files, output);
+            child.refused("", &text);
+        }
         return Err(Stop::Reported(exit::FAILURE));
     }
     skate_std::shared::set_budget(0, loaded.shared_budget(&one_worker, 1));
@@ -525,8 +713,14 @@ fn execute(
     let result = {
         let mut run = loaded.run(limits);
         run.vm_mut().set_logging(logging());
-        let ended = script::complete(&mut run, &loaded.code, &script, read)
-            .and_then(|values| run.call(main as u32, values));
+        let ended = script::complete(&mut run, &loaded.code, &script, read).and_then(|values| {
+            // Ready: compiled, its arguments read, its top-level values
+            // and defaults computed, and `main` about to be called.
+            if let Some(child) = starting.take() {
+                child.ready("");
+            }
+            run.call(main as u32, values)
+        });
         // A failure is read out of the run before it ends.
         match ended {
             Ok(value) => Ok(run.vm_mut().failure(&value)),
@@ -536,6 +730,8 @@ fn execute(
         // left open is rolled back.
     };
     let _ = interrupt;
+    // The pid file goes when the run has ended, before its last line.
+    drop(held);
     if !matches!(&result, Err(trap) if trap.kind == TrapKind::OutputClosed) {
         let _ = skate_std::io::flush_stdout();
     }
@@ -543,8 +739,22 @@ fn execute(
     if let Some(summary) = dropped.summary() {
         log.write(&Entry::new(Level::Warning, &summary).reference(&reference));
     }
+    let ended = |how: &str| {
+        if background.is_some() {
+            log.write(
+                &Entry::new(
+                    Level::Info,
+                    &format!("{file} ended: {how} after {}", elapsed(started)),
+                )
+                .reference(&reference),
+            );
+        }
+    };
     match result {
-        Ok(None) => Ok(()),
+        Ok(None) => {
+            ended("ok");
+            Ok(())
+        }
         Ok(Some(failure)) => {
             let message = format!(
                 "{file} failed: {}",
@@ -597,13 +807,62 @@ fn execute(
             Err(Stop::Reported(exit::FAILURE))
         }
         Err(trap) => Err(stopped(
-            &log, &reference, &file, "run", &trap, profile, output,
+            &log,
+            &reference,
+            &file,
+            "run",
+            &trap,
+            profile,
+            output,
+            &mut starting,
         )),
     }
 }
 
+/// How long a run took, as its last line in the background says it:
+/// `0.4s`, `14m 02s`, `2h 05m 09s`.
+fn elapsed(started: std::time::Instant) -> String {
+    let taken = started.elapsed();
+    let seconds = taken.as_secs();
+    if seconds < 60 {
+        return format!("{:.1}s", taken.as_secs_f64());
+    }
+    let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+    if hours == 0 {
+        format!("{minutes}m {seconds:02}s")
+    } else {
+        format!("{hours}h {minutes:02}m {seconds:02}s")
+    }
+}
+
+/// The process that started a script in the background: it says the
+/// script is running, or why it couldn't start, and exits with that.
+fn waited(outcome: skate_daemon::Outcome, invoked: &str, log: &Path) -> Result<(), Stop> {
+    match outcome {
+        skate_daemon::Outcome::Ready { pid, .. } => {
+            eprintln!(
+                "started {invoked} in the background: process {pid}, logging to {}",
+                log.display()
+            );
+            Ok(())
+        }
+        skate_daemon::Outcome::Refused { stdout, stderr } => {
+            print!("{stdout}");
+            eprint!("{stderr}");
+            Err(Stop::Reported(exit::FAILURE))
+        }
+        skate_daemon::Outcome::Gone => Err(Stop::Failed(format!(
+            "the script stopped before it was ready, without saying why: its log, {}, may",
+            log.display()
+        ))),
+    }
+}
+
 /// A trap that stopped the script, as an `error` entry: computing its
-/// top-level values (`load`), or running `main` (`run`).
+/// top-level values (`load`), or running `main` (`run`). In the
+/// background, before it was ready, the terminal it was started from is
+/// told too.
+#[allow(clippy::too_many_arguments)]
 fn stopped(
     log: &Log,
     reference: &Reference,
@@ -612,6 +871,7 @@ fn stopped(
     trap: &Trap,
     profile: &skate_config::Profile,
     output: &Output,
+    starting: &mut Option<skate_daemon::Starting>,
 ) -> Stop {
     if output.format == Format::Json {
         json_failure(stage, trap);
@@ -643,6 +903,13 @@ fn stopped(
             .reference(reference)
             .detail(&detail),
     );
+    if let Some(child) = starting.take() {
+        let mut text = format!("error: {message}\n");
+        for line in &detail {
+            text.push_str(&format!("  {line}\n"));
+        }
+        child.refused("", &text);
+    }
     Stop::Reported(exit::FAILURE)
 }
 
@@ -659,13 +926,25 @@ fn json_failure(stage: &str, trap: &Trap) {
 
 /// Watches for SIGINT and SIGTERM: the first stops the run at its next
 /// step, as a time limit would, and the second ends the process at once.
-fn watch_signals() -> Option<std::thread::JoinHandle<()>> {
-    use signal_hook::consts::{SIGINT, SIGTERM};
-    let mut signals = signal_hook::iterator::Signals::new([SIGINT, SIGTERM]).ok()?;
+/// In the background, SIGUSR1 opens `log_file` again, after log rotation
+/// has moved it away.
+fn watch_signals(log_file: Option<PathBuf>) -> Option<std::thread::JoinHandle<()>> {
+    use signal_hook::consts::{SIGINT, SIGTERM, SIGUSR1};
+    let mut watched = vec![SIGINT, SIGTERM];
+    if log_file.is_some() {
+        watched.push(SIGUSR1);
+    }
+    let mut signals = signal_hook::iterator::Signals::new(watched).ok()?;
     std::thread::Builder::new()
         .name("skate-signals".into())
         .spawn(move || {
             for signal in signals.forever() {
+                if signal == SIGUSR1 {
+                    if let Some(path) = &log_file {
+                        let _ = skate_daemon::reopen_log(path);
+                    }
+                    continue;
+                }
                 if SIGNALLED
                     .compare_exchange(0, signal, Ordering::SeqCst, Ordering::SeqCst)
                     .is_ok()

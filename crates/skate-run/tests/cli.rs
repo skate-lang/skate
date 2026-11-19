@@ -687,6 +687,241 @@ fn what_cant_be_run_is_refused() {
     );
 }
 
+const BACKFILL: &str = "import @skate.errors [SimpleError];
+import @skate.io [print];
+import @skate.timestamp [Duration, Timestamp];
+
+/// Fills `batches` batches, taking about `seconds` to do it.
+export constant main = (batches: integer, seconds: integer = 0, fails: boolean = false): Result<void, Error> => {
+    constant until = Timestamp.now() + Duration.fromSeconds(seconds);
+    mutable turns = 0;
+    while (Timestamp.now() < until) {
+        turns += 1;
+    }
+    mutable done = 0;
+    while (done < batches) {
+        done += 1;
+        print(`filled {done}`);
+    }
+    if (fails) {
+        fail SimpleError({ reason: 'the batch table is locked' });
+    }
+};
+";
+
+const BACKGROUND: &str = "[scripts.backfill]
+entrypoint = 'scripts/backfill.sk8'
+
+[scripts.backfill.daemon]
+logFile = 'backfill.log'
+pidFile = 'backfill.pid'
+";
+
+/// What the log at `path` holds once its last line says how the run
+/// ended: `ended: …`, or a failure's entry and its lines.
+fn finished_log(path: &Path) -> String {
+    let started = std::time::Instant::now();
+    loop {
+        let text = std::fs::read_to_string(path).unwrap_or_default();
+        if text.contains(" ended: ") || text.contains("help: `main` returned") {
+            return text;
+        }
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(20),
+            "the run didn't end:\n{text}"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+}
+
+/// `-d` returns once the script is ready, saying where it logs; the log
+/// holds its start line, what it printed and, last, how it ended. A
+/// failure's entry is the last line of a run that fails.
+#[test]
+fn a_script_in_the_background_logs_its_output_and_how_it_ended() {
+    let dir = project(BACKGROUND, &[("src/scripts/backfill.sk8", BACKFILL)]);
+    let output = run(dir.path(), &["-d", "backfill", "2"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let line = stderr(&output);
+    let log_path = dir.path().join("backfill.log");
+    assert!(
+        line.starts_with("started backfill in the background: process ")
+            && line.ends_with(&format!(
+                "logging to {}\n",
+                dir.path()
+                    .canonicalize()
+                    .unwrap()
+                    .join("backfill.log")
+                    .display()
+            )),
+        "{line}"
+    );
+    let pid: u32 = line["started backfill in the background: process ".len()..]
+        .split(',')
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    let log = finished_log(&log_path);
+    let lines: Vec<&str> = log.lines().collect();
+    assert_eq!(lines.len(), 4, "{log}");
+    assert_eq!(
+        &lines[0][46..],
+        format!("src/scripts/backfill.sk8 started in the background (process {pid}, production)")
+    );
+    assert_eq!(lines[1..3], ["filled 1", "filled 2"]);
+    assert!(
+        lines[3][46..].starts_with("src/scripts/backfill.sk8 ended: ok after "),
+        "{log}"
+    );
+
+    std::fs::remove_file(&log_path).unwrap();
+    let output = run(dir.path(), &["-d", "backfill", "1", "--fails"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let log = finished_log(&log_path);
+    let messages = messages(&log);
+    assert_eq!(
+        messages[2], "src/scripts/backfill.sk8 failed: the batch table is locked",
+        "{log}"
+    );
+    assert!(
+        messages
+            .last()
+            .unwrap()
+            .starts_with("  help: `main` returned"),
+        "{log}"
+    );
+}
+
+/// Ready means the arguments were read and the top-level values
+/// computed: a bad argument, or a value that stops, is reported in the
+/// terminal, and nothing is left running (the pid file is gone).
+#[test]
+fn a_script_that_cant_start_says_so_in_the_terminal() {
+    let dir = project(
+        BACKGROUND,
+        &[
+            ("src/scripts/backfill.sk8", BACKFILL),
+            (
+                "src/scripts/early.sk8",
+                "constant port: integer = panic('no port configured');\n\nexport constant main = (): void => {\n    constant copy = port;\n};\n",
+            ),
+        ],
+    );
+    let output = run(dir.path(), &["-d", "backfill", "lots"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(
+        stderr(&output).contains("Nothing was run."),
+        "{}",
+        stderr(&output)
+    );
+    assert!(!dir.path().join("backfill.log").exists());
+
+    let output = run(
+        dir.path(),
+        &[
+            "-d",
+            "--log",
+            "early.log",
+            "--pid-file",
+            "early.pid",
+            "src/scripts/early.sk8",
+        ],
+    );
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr(&output).starts_with("error: src/scripts/early.sk8 wasn't run: "),
+        "{}",
+        stderr(&output)
+    );
+    assert!(
+        stderr(&output).contains("no port configured"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(!dir.path().join("early.pid").exists());
+    let log = std::fs::read_to_string(dir.path().join("early.log")).unwrap();
+    assert!(log.contains("wasn't run"), "{log}");
+}
+
+/// A table's `pidFile` means one at a time: a second launch while the
+/// first runs is refused, naming the first's process id.
+#[test]
+fn a_held_pid_file_refuses_a_second_launch() {
+    let dir = project(BACKGROUND, &[("src/scripts/backfill.sk8", BACKFILL)]);
+    let output = run(dir.path(), &["-d", "backfill", "1", "--seconds", "3"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let pid = std::fs::read_to_string(dir.path().join("backfill.pid")).unwrap();
+    let pid = pid.trim();
+    let output = run(dir.path(), &["-d", "backfill", "1"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(
+        stderr(&output),
+        format!(
+            "error: process {pid} is already running with the pid file {}: wait for it to end, or stop it with `kill {pid}`\n",
+            dir.path()
+                .canonicalize()
+                .unwrap()
+                .join("backfill.pid")
+                .display()
+        )
+    );
+    let log = finished_log(&dir.path().join("backfill.log"));
+    assert_eq!(
+        log.matches(" started in the background").count(),
+        1,
+        "{log}"
+    );
+    assert!(!dir.path().join("backfill.pid").exists());
+}
+
+/// One source for each file: a flag for a file the script's table
+/// names is refused, naming the table's line. `--log` asks for `-d`, and
+/// `-d` for somewhere to log.
+#[test]
+fn a_flag_for_a_file_the_table_names_is_refused() {
+    let dir = project(
+        BACKGROUND,
+        &[
+            ("src/scripts/backfill.sk8", BACKFILL),
+            ("src/scripts/echo.sk8", ECHO),
+        ],
+    );
+    let output = run(dir.path(), &["-d", "--log", "other.log", "backfill", "1"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(
+        stderr(&output).starts_with(
+            "error: `--log` names a file `[scripts.backfill.daemon]` already names, `logFile = 'backfill.log'`"
+        ),
+        "{}",
+        stderr(&output)
+    );
+    let output = run(
+        dir.path(),
+        &["-d", "--pid-file", "other.pid", "backfill", "1"],
+    );
+    assert_eq!(output.status.code(), Some(2));
+    assert!(
+        stderr(&output).contains("`pidFile = 'backfill.pid'`"),
+        "{}",
+        stderr(&output)
+    );
+    let output = run(
+        dir.path(),
+        &["--log", "echo.log", "src/scripts/echo.sk8", "a", "b"],
+    );
+    assert_eq!(output.status.code(), Some(2));
+    assert!(stderr(&output).contains("add `-d`"), "{}", stderr(&output));
+    let output = run(dir.path(), &["-d", "src/scripts/echo.sk8", "a", "b"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(
+        stderr(&output).starts_with("error: name the file `skate run -d` writes to: `skate run -d --log script.log src/scripts/echo.sk8`"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(!dir.path().join("other.log").exists());
+}
+
 /// A file with no `skate.toml` above it runs on its own, with no grants.
 #[test]
 fn a_file_with_no_project_runs_on_its_own() {
