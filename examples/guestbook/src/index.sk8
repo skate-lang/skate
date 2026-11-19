@@ -10,6 +10,10 @@
 // back: the name is kept in a session, on the server, under a random
 // identifier in a cookie.
 //
+// The pages are in English or French, whichever the visitor's browser
+// asks for: the text is in `i18n/guestbook.en.mf2` and
+// `i18n/guestbook.fr.mf2`.
+//
 // Run it with `skate serve --profile development examples/guestbook/skate.toml`
 // (detailed error pages, and a log entry for every request), and its tests
 // (`index.test.sk8`) with `skate test examples/guestbook/skate.toml`.
@@ -21,6 +25,7 @@ import @skate.embed [embedFile];
 import @skate.errors [Validator];
 import @skate.http [Application, NotFound, Request, Response, Route, Routes, Status];
 import @skate.html [html, Html, Page];
+import @skate.i18n [Translator];
 import @skate.log [log, Log];
 import @skate.session [SessionStore];
 import @skate.sql [sql, Database];
@@ -69,6 +74,15 @@ export type Context = { db: Database, log: Log, sessions: SessionStore<Visitor> 
 constant entryRules = Validator.create(NewEntry)
     .require('/title', (entry) => entry.title.trim().length > 0, 'can\'t be empty')
     .require('/body', (entry) => entry.body.trim().length > 0, 'can\'t be empty');
+
+// The site's text in each language, from the message catalogs
+// `i18n/guestbook.<locale>.mf2`, read when the program is compiled:
+// English is the default, and both are complete, so every message is
+// checked to be in each. `translator.matchLocale(header = …)` gives the
+// messages in the language that suits a visitor best, as fields:
+// `t.title`, `t.form.sign`, and `t.entryCount`, a template filled with
+// `t.entryCount.fill({ count })`.
+constant translator = Translator.create('en', ['en', 'fr']).addMessages('i18n/guestbook');
 
 // The app's pages: a method, a pattern and a handler each. Patterns are
 // URL Pattern syntax, checked when the program is: `:id` is a parameter,
@@ -175,7 +189,10 @@ constant handleHome = (
     constant visitor = try context.sessions.read(request);
     // The helpers derive from the response held, rather than building
     // one, so the seed's defaults can't be stepped around.
-    return ok(response.setHtml(renderHome(entries, visitor)));
+    // The messages in the language the visitor's browser asks for first
+    // that the guestbook has (its `Accept-Language` header), or English.
+    constant t = translator.matchLocale(header = request.headers.get('accept-language'));
+    return ok(response.setHtml(renderHome(t, entries, visitor)));
 };
 
 // `GET /entries/:id`: one entry. The request's type says what the route
@@ -192,7 +209,8 @@ constant handleEntry = (
         sql`SELECT id, title, body FROM entries WHERE id = {request.params.id}`,
     ) ??
         fail NotFound({ reason: `no entry {request.params.id}` });
-    return ok(response.setHtml(renderEntryPage(entry)));
+    constant t = translator.matchLocale(header = request.headers.get('accept-language'));
+    return ok(response.setHtml(renderEntryPage(t, entry)));
 };
 
 // `POST /entries`: sign the guestbook, from the page's form or from
@@ -241,17 +259,39 @@ constant handleSigning = (
 // for where it is: a title like `<b>Hi</b>` shows as text, not markup.
 // There are no special loop or `if` tags: holes hold ordinary
 // expressions, and an `Html` value in a hole is inserted as markup.
-constant renderHome = (entries: Entry[], visitor: Visitor | null): Html =>
+//
+// Each takes the messages it uses as a record: a bound translator has
+// every message as a field, so it fits any record of some of them.
+//
+// A message with markup, `{#link}cookie{/link}`, is filled with the tag
+// for its words: the message says where the link is, the code what it
+// is, so a translation can't write HTML.
+constant renderHome = (
+    t: {
+        locale: string,
+        description: string,
+        title: string,
+        welcomeBack: Text<{ name: string }>,
+        entryCount: Text<{ count: integer }>,
+        privacy: Html<{ link: Html<{ content: Html }> }>,
+        form: { name: string, title: string, message: string, sign: string },
+    },
+    entries: Entry[],
+    visitor: Visitor | null,
+): Html =>
     renderPage(
-        'Guestbook',
-        html`{(visitor == null) ? html`` : html`<p class="lead">Welcome back, {visitor.name}!</p>`}
+        t,
+        t.title,
+        html`{(visitor == null) ? html`` : html`<p class="lead">{t.welcomeBack.fill({ name: visitor.name })}</p>`}
     <form method="post" action="/entries" class="vstack gap-3 mb-4">
-        <label class="form-label">Your name <input class="form-control" name="name" value="{visitor?.name ?? ''}"></label>
-        <label class="form-label">Title <input class="form-control" name="title" required></label>
-        <label class="form-label">Message <textarea class="form-control" name="body" required></textarea></label>
-        <button class="btn btn-primary align-self-start" type="submit">Sign</button>
+        <label class="form-label">{t.form.name} <input class="form-control" name="name" value="{visitor?.name ?? ''}"></label>
+        <label class="form-label">{t.form.title} <input class="form-control" name="title" required></label>
+        <label class="form-label">{t.form.message} <textarea class="form-control" name="body" required></textarea></label>
+        <button class="btn btn-primary align-self-start" type="submit">{t.form.sign}</button>
+        <p class="form-text">{t.privacy.fill({ link: html`<a href="https://developer.mozilla.org/docs/Web/HTTP/Guides/Cookies">{$content}</a>` })}</p>
     </form>
-    {(entries.length == 0) ? html`<p>Nobody has signed yet.</p>` : html`<ul class="list-group">{entries.map(renderLink)}</ul>`}`,
+    <p>{t.entryCount.fill({ count: entries.length })}</p>
+    {(entries.length == 0) ? html`` : html`<ul class="list-group">{entries.map(renderLink)}</ul>`}`,
     );
 
 // One entry's title, as a link built from its route: if the pattern
@@ -259,26 +299,33 @@ constant renderHome = (entries: Entry[], visitor: Visitor | null): Html =>
 constant renderLink = (entry: Entry): Html =>
     html`<li class="list-group-item"><a href="{entryRoute.fill({ id: entry.id })}">{entry.title}</a></li>`;
 
-constant renderEntryPage = (entry: Entry): Html =>
+constant renderEntryPage = (
+    t: { locale: string, description: string, back: string },
+    entry: Entry,
+): Html =>
     renderPage(
+        t,
         entry.title,
         html`<p>{entry.body}</p>
-    <a class="btn btn-outline-secondary" href="/">Back to the guestbook</a>`,
+    <a class="btn btn-outline-secondary" href="/">{t.back}</a>`,
     );
 
-// What every page shares, made once when the program loads: the whole
-// document around a page (`Page.create` from `@skate.html`), with
+// What every page shares: the whole document around a page
+// (`Page.create` from `@skate.html`) in the visitor's language, with
 // Bootstrap, the icon and the description search engines show. Each
 // page finishes it with its own title and body; until `finish`, the
 // head stays open for more.
-constant page = Page.create(favicon = '/favicon.svg')
+constant renderPage = (
+    t: { locale: string, description: string },
+    title: string,
+    content: Html,
+): Html => Page.create(language = t.locale, favicon = '/favicon.svg')
     .addStylesheet('/bootstrap.min.css')
-    .addMeta('description', 'A guestbook: read what visitors wrote, and sign it.');
-
-constant renderPage = (title: string, content: Html): Html => page.finish({
-    title,
-    body: html`<main class="container py-4">
+    .addMeta('description', t.description)
+    .finish({
+        title,
+        body: html`<main class="container py-4">
     <h1 class="mb-4">{title}</h1>
     {content}
 </main>`,
-});
+    });

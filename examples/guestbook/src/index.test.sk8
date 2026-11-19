@@ -40,10 +40,10 @@ constant createDatabase = (): Database => {
 // taking the URL apart into a path and a query, and `createResponse()`
 // the seed response the server hands `onRequest`. `cookie` is what a
 // browser sends back: see `cookieOf`.
-constant get = (db: Database, path: string, cookie: string = ''): Response =>
+constant get = (db: Database, path: string, cookie: string = '', language: string = ''): Response =>
     app.onRequest(
         contextOf(db),
-        Request.create('GET', path, headers = Headers({ cookie })),
+        Request.create('GET', path, headers = Headers({ cookie, 'accept-language': language })),
         createResponse(),
     );
 
@@ -252,7 +252,10 @@ describe('remembering a signer', () => {
         // no `Secure`, and no `__Host-` name, which needs it.
         assertEqual((signed.headers.get('set-cookie') ?? '').contains('Secure'), false);
         constant page = readText(get(db, '/', cookie = cookie));
-        assert(page.contains('<p class="lead">Welcome back, Ada &lt;L&gt;!</p>'));
+        // A translated message isolates the name it's given (U+2068 …
+        // U+2069), as MessageFormat does, so a name in a right-to-left
+        // script can't reorder the sentence around it.
+        assert(page.contains('<p class="lead">Welcome back, \u{2068}Ada &lt;L&gt;\u{2069}!</p>'));
         assert(page.contains('<input class="form-control" name="name" value="Ada &lt;L&gt;">'));
     });
     it('keeps the latest name, under the cookie it has', () => {
@@ -261,7 +264,11 @@ describe('remembering a signer', () => {
         constant again = postForm(db, 'title=Hi&body=Again&name=Grace', cookie = cookie);
         // The session is the same one, so its cookie isn't set again.
         assertEqual(again.headers.get('set-cookie'), null);
-        assert(readText(get(db, '/', cookie = cookie)).contains('Welcome back, Grace!'));
+        assert(
+            readText(
+                get(db, '/', cookie = cookie),
+            ).contains('Welcome back, \u{2068}Grace\u{2069}!'),
+        );
     });
     it('greets nobody without a session', () => {
         constant db = createDatabase();
@@ -280,7 +287,11 @@ describe('remembering a signer', () => {
         constant db = createDatabase();
         constant signed = post(db, '{"title": "Hi", "body": "Hello", "name": "Ada"}');
         assertEqual(signed.status, 201);
-        assert(readText(get(db, '/', cookie = cookieOf(signed))).contains('Welcome back, Ada!'));
+        assert(
+            readText(
+                get(db, '/', cookie = cookieOf(signed)),
+            ).contains('Welcome back, \u{2068}Ada\u{2069}!'),
+        );
     });
     it('ignores a cookie it never issued', () => {
         constant db = createDatabase();
@@ -380,5 +391,58 @@ describe('the app', () => {
         post(db, '{"title": "Hello", "body": "First!"}');
         app.onStart(contextOf(db)) ?? panic('start again');
         assert(readText(get(db, '/entries/1')).contains('<p>First!</p>'));
+    });
+});
+
+// The pages are in the language the visitor's browser asks for first
+// that the guestbook has: English or French.
+describe('the guestbook in French', () => {
+    it('is chosen by the browser\'s languages, and said in <html lang>', () => {
+        constant page = readText(
+            get(createDatabase(), '/', language = 'de-CH, fr;q=0.8, en;q=0.5'),
+        );
+        assert(page.contains('<html lang="fr">'));
+        assert(page.contains('<title>Livre d’or</title>'));
+        assert(
+            page.contains(
+                '<button class="btn btn-primary align-self-start" type="submit">Signer</button>',
+            ),
+        );
+    });
+    it('falls back to English for a language it doesn\'t have', () => {
+        constant page = readText(get(createDatabase(), '/', language = 'de'));
+        assert(page.contains('<html lang="en">'));
+        assert(page.contains('<title>Guestbook</title>'));
+    });
+    // French counts 0 and 1 as `one`; 0 has words of its own, and the
+    // count is written as French writes numbers.
+    it('counts the entries as French does', () => {
+        constant db = createDatabase();
+        assert(
+            readText(get(db, '/', language = 'fr')).contains('<p>Personne n’a encore signé.</p>'),
+        );
+        post(db, '{"title": "Salut", "body": "Bravo"}');
+        assert(readText(get(db, '/', language = 'fr')).contains('<p>1 visiteur a signé.</p>'));
+        post(db, '{"title": "Encore", "body": "Merci"}');
+        assert(readText(get(db, '/', language = 'fr')).contains('<p>2 visiteurs ont signé.</p>'));
+        assert(readText(get(db, '/')).contains('<p>2 visitors have signed.</p>'));
+    });
+    // The message marks where the link is; the code writes the tag.
+    it('links a word inside a sentence', () => {
+        constant page = readText(get(createDatabase(), '/', language = 'fr'));
+        assert(
+            page.contains(
+                'Votre nom est gardé dans un <a href="https://developer.mozilla.org/docs/Web/HTTP/Guides/Cookies">cookie</a>, pour la prochaine fois.',
+            ),
+        );
+    });
+    it('greets a returning visitor in French', () => {
+        constant db = createDatabase();
+        constant cookie = cookieOf(postForm(db, 'title=Hi&body=Hello&name=Ada'));
+        assert(
+            readText(
+                get(db, '/', cookie = cookie, language = 'fr'),
+            ).contains('Bon retour, \u{2068}Ada\u{2069} !'),
+        );
     });
 });
