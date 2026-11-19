@@ -3,16 +3,16 @@ source: crates/skate-syntax/tests/corpus.rs
 expression: "format!(\"{diagnostics}\\n----- tree -----\\n{}\", parse.debug_tree())"
 input_file: corpus/err/lexer_habits.sk8
 ---
-error[E0024]: Skate files don't start with a `#!` line
-  ╭▸ lexer_habits.sk8:1:1
+error[E0013]: Skate comments start with `//`, not `#`
+  ╭▸ lexer_habits.sk8:1:2
   │
-1 │ #!/usr/bin/env skate
-  │ ━━━━━━━━━━━━━━━━━━━━ shebang line
-  │
-  ╰ note: A `.sk8` file isn't run as a script: `skate` reads it directly, so a `#!` line has no use.
-help: remove the line
+1 │  #!/usr/bin/env skate
+  │  ━━━━━━━━━━━━━━━━━━━━ `#` comment
+  ╰╴
+help: use `//` (`skate check --write` can apply this)
   ╭╴
-1 - #!/usr/bin/env skate
+1 -  #!/usr/bin/env skate
+1 +  //!/usr/bin/env skate
   ╰╴
 
 error[E0013]: Skate comments start with `//`, not `#`
@@ -200,207 +200,208 @@ help: turn it into line comments (`skate check --write` can apply this)
 
 
 ----- tree -----
-SOURCE_FILE@0..402
-  BINDING_DECL@0..57
-    COMMENT@0..20 "#!/usr/bin/env skate"
-    WHITESPACE@20..21 "\n"
-    COMMENT@21..37 "# a hash comment"
-    WHITESPACE@37..38 "\n"
-    CONSTANT_KW@38..46 "constant"
-    WHITESPACE@46..47 " "
-    IDENT_PAT@47..51
-      NAME@47..51
-        IDENT@47..51 "half"
-    WHITESPACE@51..52 " "
-    EQ@52..53 "="
-    WHITESPACE@53..54 " "
-    LITERAL@54..56
-      FRACTION_NUMBER@54..56 ".5"
-    SEMICOLON@56..57 ";"
-  WHITESPACE@57..58 "\n"
-  BINDING_DECL@58..78
-    CONSTANT_KW@58..66 "constant"
-    WHITESPACE@66..67 " "
-    IDENT_PAT@67..72
-      NAME@67..72
-        IDENT@67..72 "whole"
-    WHITESPACE@72..73 " "
-    EQ@73..74 "="
-    WHITESPACE@74..75 " "
-    LITERAL@75..77
-      FRACTION_NUMBER@75..77 "1."
-    SEMICOLON@77..78 ";"
-  WHITESPACE@78..79 "\n"
-  BINDING_DECL@79..100
-    CONSTANT_KW@79..87 "constant"
-    WHITESPACE@87..88 " "
-    IDENT_PAT@88..92
-      NAME@88..92
-        IDENT@88..92 "mask"
-    WHITESPACE@92..93 " "
-    EQ@93..94 "="
-    WHITESPACE@94..95 " "
-    NAME_REF@95..100
-      IDENT@95..100 "flags"
-  WHITESPACE@100..101 " "
-  ERROR@101..102
-    ERROR@101..102 "^"
-  WHITESPACE@102..103 " "
-  EXPR_STMT@103..105
-    LITERAL@103..104
-      INT_NUMBER@103..104 "1"
-    SEMICOLON@104..105 ";"
-  WHITESPACE@105..106 "\n"
-  BINDING_DECL@106..132
-    CONSTANT_KW@106..114 "constant"
-    WHITESPACE@114..115 " "
-    IDENT_PAT@115..122
-      NAME@115..122
-        IDENT@115..122 "flipped"
-    WHITESPACE@122..123 " "
-    EQ@123..124 "="
-    WHITESPACE@124..125 " "
-    ERROR@125..131
-      ERROR@125..126 "~"
-      IDENT@126..131 "flags"
-    SEMICOLON@131..132 ";"
-  WHITESPACE@132..133 "\n"
-  BINDING_DECL@133..150
-    CONSTANT_KW@133..141 "constant"
-    WHITESPACE@141..142 " "
-    IDENT_PAT@142..146
-      NAME@142..146
-        IDENT@142..146 "path"
-    WHITESPACE@146..147 " "
-    EQ@147..148 "="
-    WHITESPACE@148..149 " "
-    NAME_REF@149..150
-      IDENT@149..150 "a"
-  WHITESPACE@150..151 " "
-  ERROR@151..152
-    ERROR@151..152 "\\"
-  WHITESPACE@152..153 " "
-  EXPR_STMT@153..155
-    NAME_REF@153..154
-      IDENT@153..154 "b"
-    SEMICOLON@154..155 ";"
-  WHITESPACE@155..156 "\n"
-  BINDING_DECL@156..176
-    CONSTANT_KW@156..164 "constant"
-    WHITESPACE@164..165 " "
-    IDENT_PAT@165..168
-      NAME@165..168
-        IDENT@165..168 "hex"
-    WHITESPACE@168..169 " "
-    EQ@169..170 "="
-    WHITESPACE@170..171 " "
-    LITERAL@171..175
-      INT_NUMBER@171..175 "0XFF"
-    SEMICOLON@175..176 ";"
-  WHITESPACE@176..177 "\n"
-  BINDING_DECL@177..200
-    CONSTANT_KW@177..185 "constant"
-    WHITESPACE@185..186 " "
-    IDENT_PAT@186..191
-      NAME@186..191
-        IDENT@186..191 "price"
-    WHITESPACE@191..192 " "
-    EQ@192..193 "="
-    WHITESPACE@193..194 " "
-    LITERAL@194..199
-      STRING@194..199 "'\\$5'"
-    SEMICOLON@199..200 ";"
-  WHITESPACE@200..201 "\n"
-  BINDING_DECL@201..234
-    CONSTANT_KW@201..209 "constant"
-    WHITESPACE@209..210 " "
-    IDENT_PAT@210..216
-      NAME@210..216
-        IDENT@210..216 "folder"
-    WHITESPACE@216..217 " "
-    EQ@217..218 "="
-    WHITESPACE@218..219 " "
-    LITERAL@219..233
-      STRING@219..233 "'C:\\new\\users'"
-    SEMICOLON@233..234 ";"
-  WHITESPACE@234..235 "\n"
-  BINDING_DECL@235..258
-    CONSTANT_KW@235..243 "constant"
-    WHITESPACE@243..244 " "
-    IDENT_PAT@244..251
-      NAME@244..251
-        IDENT@244..251 "message"
-    WHITESPACE@251..252 " "
-    EQ@252..253 "="
-    WHITESPACE@253..254 " "
-    LITERAL@254..258
-      STRING@254..258 "'it'"
-  EXPR_STMT@258..259
-    NAME_REF@258..259
-      IDENT@258..259 "s"
-  WHITESPACE@259..260 " "
-  EXPR_STMT@260..264
-    NAME_REF@260..264
-      IDENT@260..264 "fine"
-  EXPR_STMT@264..266
-    LITERAL@264..266
-      STRING@264..266 "';"
-  WHITESPACE@266..267 "\n"
-  BINDING_DECL@267..299
-    CONSTANT_KW@267..275 "constant"
-    WHITESPACE@275..276 " "
-    IDENT_PAT@276..284
-      NAME@276..284
-        IDENT@276..284 "greeting"
-    WHITESPACE@284..285 " "
-    EQ@285..286 "="
-    WHITESPACE@286..287 " "
-    LITERAL@287..298
-      STRING@287..298 "“hello”"
-    SEMICOLON@298..299 ";"
-  WHITESPACE@299..300 "\n"
-  BINDING_DECL@300..334
-    CONSTANT_KW@300..308 "constant"
-    WHITESPACE@308..309 " "
-    IDENT_PAT@309..312
-      NAME@309..312
-        IDENT@309..312 "doc"
-    WHITESPACE@312..313 " "
-    EQ@313..314 "="
-    WHITESPACE@314..315 " "
-    LITERAL@315..333
-      STRING@315..333 "\"\"\"A docstring.\"\"\""
-    SEMICOLON@333..334 ";"
-  WHITESPACE@334..335 "\n"
-  BINDING_DECL@335..356
-    CONSTANT_KW@335..343 "constant"
-    WHITESPACE@343..344 " "
-    IDENT_PAT@344..345
-      NAME@344..345
-        IDENT@344..345 "y"
-    WHITESPACE@345..346 " "
-    EQ@346..347 "="
-    WHITESPACE@347..348 " "
-    FIELD_EXPR@348..354
-      NAME_REF@348..353
-        IDENT@348..353 "point"
-      DOT@353..354 "."
-    ERROR@354..355
-      INT_NUMBER@354..355 "5"
-    SEMICOLON@355..356 ";"
-  WHITESPACE@356..357 "\n"
-  BINDING_DECL@357..401
-    COMMENT@357..379 "/**\n * The answer.\n */"
-    WHITESPACE@379..380 "\n"
-    CONSTANT_KW@380..388 "constant"
-    WHITESPACE@388..389 " "
-    IDENT_PAT@389..395
-      NAME@389..395
-        IDENT@389..395 "answer"
-    WHITESPACE@395..396 " "
-    EQ@396..397 "="
-    WHITESPACE@397..398 " "
-    LITERAL@398..400
-      INT_NUMBER@398..400 "42"
-    SEMICOLON@400..401 ";"
-  WHITESPACE@401..402 "\n"
+SOURCE_FILE@0..403
+  WHITESPACE@0..1 " "
+  BINDING_DECL@1..58
+    COMMENT@1..21 "#!/usr/bin/env skate"
+    WHITESPACE@21..22 "\n"
+    COMMENT@22..38 "# a hash comment"
+    WHITESPACE@38..39 "\n"
+    CONSTANT_KW@39..47 "constant"
+    WHITESPACE@47..48 " "
+    IDENT_PAT@48..52
+      NAME@48..52
+        IDENT@48..52 "half"
+    WHITESPACE@52..53 " "
+    EQ@53..54 "="
+    WHITESPACE@54..55 " "
+    LITERAL@55..57
+      FRACTION_NUMBER@55..57 ".5"
+    SEMICOLON@57..58 ";"
+  WHITESPACE@58..59 "\n"
+  BINDING_DECL@59..79
+    CONSTANT_KW@59..67 "constant"
+    WHITESPACE@67..68 " "
+    IDENT_PAT@68..73
+      NAME@68..73
+        IDENT@68..73 "whole"
+    WHITESPACE@73..74 " "
+    EQ@74..75 "="
+    WHITESPACE@75..76 " "
+    LITERAL@76..78
+      FRACTION_NUMBER@76..78 "1."
+    SEMICOLON@78..79 ";"
+  WHITESPACE@79..80 "\n"
+  BINDING_DECL@80..101
+    CONSTANT_KW@80..88 "constant"
+    WHITESPACE@88..89 " "
+    IDENT_PAT@89..93
+      NAME@89..93
+        IDENT@89..93 "mask"
+    WHITESPACE@93..94 " "
+    EQ@94..95 "="
+    WHITESPACE@95..96 " "
+    NAME_REF@96..101
+      IDENT@96..101 "flags"
+  WHITESPACE@101..102 " "
+  ERROR@102..103
+    ERROR@102..103 "^"
+  WHITESPACE@103..104 " "
+  EXPR_STMT@104..106
+    LITERAL@104..105
+      INT_NUMBER@104..105 "1"
+    SEMICOLON@105..106 ";"
+  WHITESPACE@106..107 "\n"
+  BINDING_DECL@107..133
+    CONSTANT_KW@107..115 "constant"
+    WHITESPACE@115..116 " "
+    IDENT_PAT@116..123
+      NAME@116..123
+        IDENT@116..123 "flipped"
+    WHITESPACE@123..124 " "
+    EQ@124..125 "="
+    WHITESPACE@125..126 " "
+    ERROR@126..132
+      ERROR@126..127 "~"
+      IDENT@127..132 "flags"
+    SEMICOLON@132..133 ";"
+  WHITESPACE@133..134 "\n"
+  BINDING_DECL@134..151
+    CONSTANT_KW@134..142 "constant"
+    WHITESPACE@142..143 " "
+    IDENT_PAT@143..147
+      NAME@143..147
+        IDENT@143..147 "path"
+    WHITESPACE@147..148 " "
+    EQ@148..149 "="
+    WHITESPACE@149..150 " "
+    NAME_REF@150..151
+      IDENT@150..151 "a"
+  WHITESPACE@151..152 " "
+  ERROR@152..153
+    ERROR@152..153 "\\"
+  WHITESPACE@153..154 " "
+  EXPR_STMT@154..156
+    NAME_REF@154..155
+      IDENT@154..155 "b"
+    SEMICOLON@155..156 ";"
+  WHITESPACE@156..157 "\n"
+  BINDING_DECL@157..177
+    CONSTANT_KW@157..165 "constant"
+    WHITESPACE@165..166 " "
+    IDENT_PAT@166..169
+      NAME@166..169
+        IDENT@166..169 "hex"
+    WHITESPACE@169..170 " "
+    EQ@170..171 "="
+    WHITESPACE@171..172 " "
+    LITERAL@172..176
+      INT_NUMBER@172..176 "0XFF"
+    SEMICOLON@176..177 ";"
+  WHITESPACE@177..178 "\n"
+  BINDING_DECL@178..201
+    CONSTANT_KW@178..186 "constant"
+    WHITESPACE@186..187 " "
+    IDENT_PAT@187..192
+      NAME@187..192
+        IDENT@187..192 "price"
+    WHITESPACE@192..193 " "
+    EQ@193..194 "="
+    WHITESPACE@194..195 " "
+    LITERAL@195..200
+      STRING@195..200 "'\\$5'"
+    SEMICOLON@200..201 ";"
+  WHITESPACE@201..202 "\n"
+  BINDING_DECL@202..235
+    CONSTANT_KW@202..210 "constant"
+    WHITESPACE@210..211 " "
+    IDENT_PAT@211..217
+      NAME@211..217
+        IDENT@211..217 "folder"
+    WHITESPACE@217..218 " "
+    EQ@218..219 "="
+    WHITESPACE@219..220 " "
+    LITERAL@220..234
+      STRING@220..234 "'C:\\new\\users'"
+    SEMICOLON@234..235 ";"
+  WHITESPACE@235..236 "\n"
+  BINDING_DECL@236..259
+    CONSTANT_KW@236..244 "constant"
+    WHITESPACE@244..245 " "
+    IDENT_PAT@245..252
+      NAME@245..252
+        IDENT@245..252 "message"
+    WHITESPACE@252..253 " "
+    EQ@253..254 "="
+    WHITESPACE@254..255 " "
+    LITERAL@255..259
+      STRING@255..259 "'it'"
+  EXPR_STMT@259..260
+    NAME_REF@259..260
+      IDENT@259..260 "s"
+  WHITESPACE@260..261 " "
+  EXPR_STMT@261..265
+    NAME_REF@261..265
+      IDENT@261..265 "fine"
+  EXPR_STMT@265..267
+    LITERAL@265..267
+      STRING@265..267 "';"
+  WHITESPACE@267..268 "\n"
+  BINDING_DECL@268..300
+    CONSTANT_KW@268..276 "constant"
+    WHITESPACE@276..277 " "
+    IDENT_PAT@277..285
+      NAME@277..285
+        IDENT@277..285 "greeting"
+    WHITESPACE@285..286 " "
+    EQ@286..287 "="
+    WHITESPACE@287..288 " "
+    LITERAL@288..299
+      STRING@288..299 "“hello”"
+    SEMICOLON@299..300 ";"
+  WHITESPACE@300..301 "\n"
+  BINDING_DECL@301..335
+    CONSTANT_KW@301..309 "constant"
+    WHITESPACE@309..310 " "
+    IDENT_PAT@310..313
+      NAME@310..313
+        IDENT@310..313 "doc"
+    WHITESPACE@313..314 " "
+    EQ@314..315 "="
+    WHITESPACE@315..316 " "
+    LITERAL@316..334
+      STRING@316..334 "\"\"\"A docstring.\"\"\""
+    SEMICOLON@334..335 ";"
+  WHITESPACE@335..336 "\n"
+  BINDING_DECL@336..357
+    CONSTANT_KW@336..344 "constant"
+    WHITESPACE@344..345 " "
+    IDENT_PAT@345..346
+      NAME@345..346
+        IDENT@345..346 "y"
+    WHITESPACE@346..347 " "
+    EQ@347..348 "="
+    WHITESPACE@348..349 " "
+    FIELD_EXPR@349..355
+      NAME_REF@349..354
+        IDENT@349..354 "point"
+      DOT@354..355 "."
+    ERROR@355..356
+      INT_NUMBER@355..356 "5"
+    SEMICOLON@356..357 ";"
+  WHITESPACE@357..358 "\n"
+  BINDING_DECL@358..402
+    COMMENT@358..380 "/**\n * The answer.\n */"
+    WHITESPACE@380..381 "\n"
+    CONSTANT_KW@381..389 "constant"
+    WHITESPACE@389..390 " "
+    IDENT_PAT@390..396
+      NAME@390..396
+        IDENT@390..396 "answer"
+    WHITESPACE@396..397 " "
+    EQ@397..398 "="
+    WHITESPACE@398..399 " "
+    LITERAL@399..401
+      INT_NUMBER@399..401 "42"
+    SEMICOLON@401..402 ";"
+  WHITESPACE@402..403 "\n"

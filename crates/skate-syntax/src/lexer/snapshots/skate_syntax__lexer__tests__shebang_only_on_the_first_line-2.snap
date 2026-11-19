@@ -1,0 +1,11 @@
+---
+source: crates/skate-syntax/src/lexer/tests.rs
+expression: "dump(\" #!/usr/bin/env skate-run\\nx;\")"
+---
+WHITESPACE " "
+COMMENT "#!/usr/bin/env skate-run"
+WHITESPACE "\n"
+IDENT "x"
+SEMICOLON ";"
+error E0013 at 1..25: Skate comments start with `//`, not `#`
+  fix (mechanical): use `//` — 1..2 => "//"
