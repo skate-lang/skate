@@ -901,6 +901,7 @@ fn run(
             "not starting: no thread to hand the program's channel messages over on: {error}"
         ));
     }
+    let announcements = compiled.code.announcements.clone();
     let loaded = match skate_program::load_compiled(
         compiled,
         program,
@@ -915,6 +916,12 @@ fn run(
             return startup.load_failed(error);
         }
     };
+    // Languages served with gaps that show the default's text, loudly.
+    for lines in &announcements {
+        if let Some((headline, detail)) = lines.split_first() {
+            log.write(&Entry::new(Level::Warning, headline).detail(detail));
+        }
+    }
     // What the workers will keep between requests, once, before any
     // request can be the one that finds there isn't room.
     match loaded.check_shared(&profile) {

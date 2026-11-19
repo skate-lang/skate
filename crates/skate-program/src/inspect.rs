@@ -32,6 +32,10 @@ pub struct Inspection {
     pub destinations: Vec<String>,
     pub packages: Vec<Package>,
     pub embedded: Vec<Embedded>,
+    /// The languages a translator serves with gaps that show the
+    /// default's text, each the warning logged as the program starts:
+    /// its headline, then its lines.
+    pub partial_translations: Vec<Vec<String>>,
     pub profiles: Vec<ProfileReport>,
 }
 
@@ -183,6 +187,7 @@ pub fn inspect(compiled: &Compiled, config: &Config, name: &str) -> Inspection {
                 sha256: f.hash.iter().map(|b| format!("{b:02x}")).collect(),
             })
             .collect(),
+        partial_translations: compiled.code.announcements.clone(),
         // The one `skate serve` runs without `--profile` first.
         profiles: config
             .profiles
@@ -342,6 +347,12 @@ impl Inspection {
                     .join("\n               ")
             }
         ));
+        for (i, lines) in self.partial_translations.iter().enumerate() {
+            let label = if i == 0 { "Translations" } else { "" };
+            if let Some((headline, _)) = lines.split_first() {
+                out.push_str(&format!("{label:<14} {headline}\n"));
+            }
+        }
         out.push('\n');
         for (i, profile) in self.profiles.iter().enumerate() {
             let label = if i == 0 { "Profiles" } else { "" };

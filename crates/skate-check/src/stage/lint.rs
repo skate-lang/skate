@@ -19,9 +19,17 @@ pub fn run(validated: &Validated) -> Linted {
     if !validated.valid {
         return Linted::NotRun("lints need a program with no errors");
     }
+    // A message catalog's warnings are reported with the files that
+    // read it.
+    let catalogs: Vec<skate_diagnostics::FileId> = validated
+        .ids
+        .values()
+        .flat_map(|id| program.catalogs_read_by(*id))
+        .collect();
     let wanted = |d: &Diagnostic| {
-        d.primary_span()
-            .is_some_and(|span| validated.ids.values().any(|id| *id == span.file))
+        d.primary_span().is_some_and(|span| {
+            validated.ids.values().any(|id| *id == span.file) || catalogs.contains(&span.file)
+        })
     };
     Linted::Ran(
         skate_lint::lint(program, analysis)

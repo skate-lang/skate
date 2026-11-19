@@ -182,6 +182,12 @@ struct Checker<'a> {
     /// that type them.
     #[allow(clippy::type_complexity)]
     groups: HashMap<(std::path::PathBuf, String, Vec<String>), std::rc::Rc<i18n::Group>>,
+    /// The bound translator's records, the whole and each section, by
+    /// type: what reading a field of one finds, for the editor.
+    message_views: HashMap<TypeId, (std::rc::Rc<i18n::MessageView>, Vec<String>)>,
+    /// The translators checked whole, by where `create` is and the
+    /// groups added.
+    checked_translators: std::collections::HashSet<(FileId, usize, Vec<String>)>,
 }
 
 pub(crate) fn check(
@@ -217,6 +223,8 @@ pub(crate) fn check(
         embedded_roots: Vec::new(),
         translator_call_at: None,
         groups: HashMap::new(),
+        checked_translators: std::collections::HashSet::new(),
+        message_views: HashMap::new(),
     };
     for (file, parse) in parsed {
         for decl in parse
@@ -3969,6 +3977,7 @@ impl Checker<'_> {
             .any(|e| e.kind() == QUESTION_DOT);
         let value = self.infer(&base);
         let name = name_text(&name_node);
+        self.note_message_use(value.ty, &name, &name_node);
         let mut base_ty = value.ty;
         let types = &mut self.sig.types;
         if types.involves_error(base_ty) {

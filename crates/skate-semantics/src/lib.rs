@@ -147,6 +147,22 @@ pub struct Analysis {
     pub locals: Vec<(FileId, Range<usize>)>,
     /// Every documentable item, with its doc comment and resolved links.
     pub docs: docs::Docs,
+    /// Each translated message read in code (`t.welcomeBack`), for the
+    /// editor: where it's defined and what hover shows.
+    pub messages: Vec<MessageUse>,
+}
+
+/// A translated message read in code.
+#[derive(Debug, Clone)]
+pub struct MessageUse {
+    pub file: FileId,
+    /// The field's name, as written: `welcomeBack`.
+    pub range: Range<usize>,
+    /// Its key in the default language's catalog.
+    pub defined: (FileId, Range<usize>),
+    /// Hover's Markdown: the default's text and translator's note, then
+    /// where else the message stands.
+    pub hover: String,
 }
 
 /// A client's destination as the program writes it, and where.
@@ -230,9 +246,20 @@ impl Analysis {
             .next()
     }
 
+    /// The translated message read at `offset`, if one is.
+    pub fn message_at(&self, file: FileId, offset: usize) -> Option<&MessageUse> {
+        self.messages
+            .iter()
+            .find(|m| m.file == file && m.range.start <= offset && offset < m.range.end)
+    }
+
     /// Where the name at `offset` is defined: a file and the range of the
-    /// declared name. Also works on the declaration itself.
+    /// declared name. Also works on the declaration itself. A translated
+    /// message's is its key, in the default language's catalog.
     pub fn definition_at(&self, file: FileId, offset: usize) -> Option<(FileId, Range<usize>)> {
+        if let Some(message) = self.message_at(file, offset) {
+            return Some(message.defined.clone());
+        }
         if let Some((_, resolution)) = self.name_at(file, offset) {
             return match resolution {
                 Resolution::Def(id) => {

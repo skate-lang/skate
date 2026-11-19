@@ -667,6 +667,7 @@ fn execute(
             .reference(&reference),
         );
     }
+    let announcements = found.compiled.code.announcements.clone();
     let loaded = skate_program::load_compiled_logging(
         found.compiled,
         found.program,
@@ -692,6 +693,16 @@ fn execute(
         }
         Err(error) => return Err(Stop::Failed(format!("{file} wasn't run: {error}"))),
     };
+    // Languages served with gaps that show the default's text, loudly.
+    for lines in &announcements {
+        if let Some((headline, detail)) = lines.split_first() {
+            log.write(
+                &Entry::new(Level::Warning, headline)
+                    .detail(detail)
+                    .reference(&reference),
+            );
+        }
+    }
     let mut one_worker = profile.clone();
     one_worker.server.workers = skate_config::Workers::Fixed(1);
     if let Err(refusal) = loaded.check_shared(&one_worker) {

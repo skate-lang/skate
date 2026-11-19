@@ -30,6 +30,9 @@ pub enum Kind {
     Integer,
     /// `{$price :number}`: a `decimal`.
     Decimal,
+    /// `{#link}…{/link}`: an `Html<{ content: Html }>`, given the words
+    /// it wraps as `content`.
+    Markup,
 }
 
 impl Kind {
@@ -40,6 +43,7 @@ impl Kind {
             Kind::String => "a `string` (`{$name}` or `:string`)",
             Kind::Integer => "an `integer` (`:integer`)",
             Kind::Decimal => "a `decimal` (`:number`)",
+            Kind::Markup => "markup (`{#…}…{/…}`)",
         }
     }
 
@@ -49,6 +53,7 @@ impl Kind {
             Kind::String => "string",
             Kind::Integer => "integer",
             Kind::Decimal => "decimal",
+            Kind::Markup => "Html<{ content: Html }>",
         }
     }
 
@@ -71,7 +76,9 @@ pub struct Placeholder {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Piece {
     Text(String),
-    Placeholder(String),
+    Placeholder(String, Kind),
+    /// `{#link}…{/link}` and the pieces it wraps.
+    Wrap(String, Vec<Piece>),
     /// `.match`: each selector's placeholder and whether it's a number
     /// (chosen by plural category), then the variants, each a key per
     /// selector (`None` for `*`) and its pieces.
@@ -97,6 +104,12 @@ pub struct Message {
     pub placeholders: Vec<Placeholder>,
     /// Its text, or `None` when it couldn't be read (and was reported).
     pub pieces: Option<Vec<Piece>>,
+    /// The message as MF2 reads it, for a reader: `Welcome back, {$name}!`.
+    pub text: String,
+    /// Where its value starts, in the file.
+    pub value_at: usize,
+    /// The lints its comment acknowledges: `# allow L0015: why`.
+    pub allows: Vec<String>,
 }
 
 impl Message {
@@ -119,6 +132,9 @@ pub struct Catalog {
     /// Where its `@locale` is, or the start of the file.
     pub head: Range<usize>,
     pub messages: Vec<Message>,
+    /// The keys whose gap here a comment acknowledges:
+    /// `# allow L0016 entry.count: drafted in English for now`.
+    pub allowed_gaps: Vec<String>,
 }
 
 impl Catalog {
@@ -149,6 +165,7 @@ pub fn read_catalog(
         name: name.to_string(),
         head,
         messages,
+        allowed_gaps: find_allowed_gaps(&resource),
     };
     (catalog, diagnostics)
 }
@@ -216,7 +233,23 @@ fn read_entry(entry: &Entry, file: FileId, diagnostics: &mut Vec<Diagnostic>) ->
             }
         }
     }
-    let note = entry.comment.as_ref().map(|c| c.read_text());
+    let comment = entry
+        .comment
+        .as_ref()
+        .map(|c| c.read_text())
+        .unwrap_or_default();
+    let allows: Vec<String> = comment
+        .lines()
+        .filter_map(read_allow)
+        .map(|(code, _)| code)
+        .collect();
+    // The note for whoever translates it, without the `# allow` lines.
+    let note = comment
+        .lines()
+        .filter(|line| read_allow(line).is_none())
+        .collect::<Vec<_>>()
+        .join("\n");
+    let note = (!note.trim().is_empty()).then_some(note);
     let mut reader = MessageReader {
         file,
         key: &written,
@@ -238,7 +271,53 @@ fn read_entry(entry: &Entry, file: FileId, diagnostics: &mut Vec<Diagnostic>) ->
         note,
         placeholders,
         pieces,
+        text: entry.value.text.clone(),
+        value_at: entry.value.range.start,
+        allows,
     })
+}
+
+/// `allow L0015: the reason` (a comment's text, after `#`): the code,
+/// and the rest. A reason is required: an `allow` without one is no
+/// acknowledgement.
+fn read_allow(line: &str) -> Option<(String, String)> {
+    let rest = line.trim().strip_prefix("allow ")?;
+    let (code, reason) = rest.split_once(':')?;
+    let code = code.trim();
+    let reason = reason.trim();
+    (!reason.is_empty() && code.starts_with('L')).then(|| (code.to_string(), reason.to_string()))
+}
+
+/// The keys a catalog's comments acknowledge a gap for, anywhere in the
+/// file: `# allow L0016 entry.count: drafted in English for now`.
+fn find_allowed_gaps(resource: &Resource) -> Vec<String> {
+    let mut comments: Vec<String> = resource
+        .head
+        .comments
+        .iter()
+        .map(|c| c.read_text())
+        .collect();
+    for item in &resource.items {
+        match item {
+            skate_mf2::resource::Item::Comment(comment) => comments.push(comment.read_text()),
+            skate_mf2::resource::Item::Entry(entry) => {
+                comments.extend(entry.comment.as_ref().map(|c| c.read_text()));
+            }
+            skate_mf2::resource::Item::Section(section) => {
+                comments.extend(section.comment.as_ref().map(|c| c.read_text()));
+            }
+            _ => {}
+        }
+    }
+    comments
+        .iter()
+        .flat_map(|text| text.lines().map(str::to_string).collect::<Vec<_>>())
+        .filter_map(|line| read_allow(&line))
+        .filter_map(|(code, _)| {
+            code.strip_prefix("L0016 ")
+                .map(|key| key.trim().to_string())
+        })
+        .collect()
 }
 
 /// Why a part of a key can't be a name.
@@ -414,6 +493,9 @@ impl MessageReader<'_> {
     }
 
     fn read_pattern(&mut self, pattern: &Pattern) -> Vec<Piece> {
+        // The markup opened and not yet closed, each with the pieces
+        // before it; the innermost last.
+        let mut open: Vec<(&skate_mf2::message::Markup, Vec<Piece>)> = Vec::new();
         let mut pieces = Vec::new();
         for part in &pattern.parts {
             match part {
@@ -427,13 +509,61 @@ impl MessageReader<'_> {
                     }
                 }
                 Part::Markup(markup) => {
-                    self.unsupported(
-                        markup.range.clone(),
-                        "markup",
-                        "Write the message's text without `{#…}` and `{/…}` for now.",
-                    );
+                    if let Some(option) = markup.options.first() {
+                        self.unsupported(
+                            option.range.clone(),
+                            &format!("an option on markup, `{}`", option.name),
+                            "Write the markup without options: the code that fills it writes the tag.",
+                        );
+                    }
+                    let name = markup.name.to_string();
+                    match markup.kind {
+                        skate_mf2::message::MarkupKind::Open => {
+                            open.push((markup, std::mem::take(&mut pieces)));
+                        }
+                        skate_mf2::message::MarkupKind::Close => match open.pop() {
+                            Some((opening, before)) if opening.name.to_string() == name => {
+                                self.note(&name, Kind::Markup, opening.name.range.clone());
+                                let inner = std::mem::replace(&mut pieces, before);
+                                pieces.push(Piece::Wrap(name, inner));
+                            }
+                            Some((opening, _)) => {
+                                let other = opening.name.to_string();
+                                self.unsupported(
+                                        markup.range.clone(),
+                                        &format!("`{{/{name}}}` while `{{#{other}}}` is open"),
+                                        &format!("Close `{{#{other}}}` with `{{/{other}}}` first: markup nests."),
+                                    );
+                                return Vec::new();
+                            }
+                            None => {
+                                self.unsupported(
+                                    markup.range.clone(),
+                                    &format!("`{{/{name}}}` with no `{{#{name}}}` before it"),
+                                    &format!(
+                                        "Open it where the words it wraps start: `{{#{name}}}`."
+                                    ),
+                                );
+                            }
+                        },
+                        skate_mf2::message::MarkupKind::Standalone => {
+                            self.unsupported(
+                                markup.range.clone(),
+                                &format!("markup that wraps nothing, `{{#{name}/}}`"),
+                                "Wrap the words it marks, `{#link}the rules{/link}`, or leave it to the code around the message.",
+                            );
+                        }
+                    }
                 }
             }
+        }
+        if let Some((opening, _)) = open.pop() {
+            let name = opening.name.to_string();
+            self.unsupported(
+                opening.range.clone(),
+                &format!("`{{#{name}}}` that isn't closed"),
+                &format!("Close it where the words it wraps end: `{{/{name}}}`."),
+            );
         }
         pieces
     }
@@ -451,7 +581,7 @@ impl MessageReader<'_> {
                     (None, None) => Kind::String,
                 };
                 self.note(&variable.name, kind, variable.range.clone());
-                Some(Piece::Placeholder(variable.name.clone()))
+                Some(Piece::Placeholder(variable.name.clone(), kind))
             }
             Some(Operand::Literal(literal)) => {
                 if kind.is_some_and(|k| k != Kind::String) {
@@ -594,7 +724,7 @@ fn kind_clash(
     .help(format!(
         "write `${name}` the same way in every catalog and message: `{{${name} :{}}}`",
         match first {
-            Kind::String => "string",
+            Kind::String | Kind::Markup => "string",
             Kind::Integer => "integer",
             Kind::Decimal => "number",
         }
@@ -609,6 +739,13 @@ pub struct Typed {
     pub written: String,
     /// Each placeholder and its kind, by name.
     pub placeholders: BTreeMap<String, Kind>,
+}
+
+impl Typed {
+    /// Whether it's a page (`Html`) rather than text: it has markup.
+    pub fn is_html(&self) -> bool {
+        self.placeholders.values().any(|kind| *kind == Kind::Markup)
+    }
 }
 
 /// The messages of a group of catalogs (one prefix), typed by its
@@ -834,8 +971,14 @@ pub fn build_parts(pieces: &[Piece], locale: &str, html: bool) -> Vec<TemplatePa
                 TemplatePart::Text(escaped)
             }
             Piece::Text(text) => TemplatePart::Text(text.clone()),
-            Piece::Placeholder(name) => {
-                TemplatePart::Placeholder(name.clone(), html.then(element_text))
+            Piece::Placeholder(name, kind) => TemplatePart::Format {
+                name: name.clone(),
+                slot: html.then(element_text),
+                locale: locale.to_string(),
+                number: kind.is_number(),
+            },
+            Piece::Wrap(name, inner) => {
+                TemplatePart::Wrap(name.clone(), build_parts(inner, locale, html))
             }
             Piece::Select {
                 selectors,
@@ -861,5 +1004,188 @@ fn element_text() -> Slot {
         context: skate_html::Context::Text,
         whole: None,
         attribute: None,
+    }
+}
+
+/// L0015: a placeholder some complete catalogs' message takes and
+/// others' doesn't. The message's type takes it, so every `fill` gives
+/// it; a catalog that leaves it out may be right (only French agrees an
+/// adjective with `$gender`) or have a typo (`{$nmae}`), so it's a
+/// warning that `# allow L0015: why` above the message acknowledges.
+pub fn find_partial_placeholders(catalogs: &[Catalog], complete: &[String]) -> Vec<Diagnostic> {
+    let full: Vec<&Catalog> = catalogs
+        .iter()
+        .filter(|c| complete.iter().any(|t| same_locale(t, &c.locale)))
+        .collect();
+    let mut lints = Vec::new();
+    let mut done: Vec<(String, String)> = Vec::new();
+    for catalog in &full {
+        for message in catalog.messages.iter().filter(|m| m.pieces.is_some()) {
+            for placeholder in &message.placeholders {
+                let key = (message.written.clone(), placeholder.name.clone());
+                if done.contains(&key) {
+                    continue;
+                }
+                done.push(key);
+                let lacking: Vec<&str> = full
+                    .iter()
+                    .filter_map(|c| c.find(&message.written).map(|m| (c, m)))
+                    .filter(|(_, m)| {
+                        m.pieces.is_some()
+                            && !m.placeholders.iter().any(|p| p.name == placeholder.name)
+                    })
+                    .map(|(c, _)| c.locale.as_str())
+                    .collect();
+                if lacking.is_empty() {
+                    continue;
+                }
+                let allowed = full
+                    .iter()
+                    .filter_map(|c| c.find(&message.written))
+                    .any(|m| m.allows.iter().any(|code| code == "L0015"));
+                if allowed {
+                    continue;
+                }
+                let name = &placeholder.name;
+                lints.push(
+                    Diagnostic::warning(
+                        "L0015",
+                        format!(
+                            "`{}` takes `${name}` in `{}` but not in {}",
+                            message.written,
+                            catalog.locale,
+                            list_names(&lacking)
+                        ),
+                    )
+                    .primary(span(catalog.file, placeholder.range.clone()), "only some catalogs have this")
+                    .note("Code fills every placeholder any complete catalog's message takes, so a language that needs one more fact can have it; a misspelt placeholder looks the same, so it's pointed out.")
+                    .help(format!(
+                        "if it's misspelt, correct it; if only some languages need it, say so above the message in `{}`: `# allow L0015: {} needs ${name} for …`",
+                        catalog.name, catalog.locale
+                    )),
+                );
+            }
+        }
+    }
+    lints
+}
+
+/// L0017: a plural message without a variant for a category its
+/// language needs: Polish `few` (2–4 items) shows the `*` variant's
+/// words, which are wrong for them. A category no count below a million
+/// reaches (French `many`) isn't needed: `*` covers it.
+pub fn find_missing_categories(catalog: &Catalog) -> Vec<Diagnostic> {
+    let needed: Vec<(&str, u64)> = skate_mf2::plural::list_categories(&catalog.locale)
+        .into_iter()
+        .filter(|c| *c != "other")
+        .filter_map(|c| {
+            skate_mf2::plural::find_smallest_integer(&catalog.locale, c).map(|n| (c, n))
+        })
+        .collect();
+    let mut lints = Vec::new();
+    for message in &catalog.messages {
+        if message.allows.iter().any(|code| code == "L0017") {
+            continue;
+        }
+        let Some(pieces) = &message.pieces else {
+            continue;
+        };
+        for piece in pieces {
+            let Piece::Select {
+                selectors,
+                variants,
+            } = piece
+            else {
+                continue;
+            };
+            for (i, (name, plural)) in selectors.iter().enumerate() {
+                if !plural {
+                    continue;
+                }
+                let missing: Vec<&(&str, u64)> = needed
+                    .iter()
+                    .filter(|(category, _)| {
+                        !variants.iter().any(|(keys, _)| {
+                            keys.get(i).and_then(|k| k.as_deref()) == Some(*category)
+                        })
+                    })
+                    .collect();
+                if missing.is_empty() {
+                    continue;
+                }
+                let shown: Vec<String> = missing
+                    .iter()
+                    .map(|(category, n)| format!("`{category}` ({n}, …)"))
+                    .collect();
+                let first = missing[0].0;
+                lints.push(
+                    Diagnostic::warning(
+                        "L0017",
+                        format!(
+                            "`{}` in `{}` has no variant for {}",
+                            message.written,
+                            catalog.locale,
+                            list_names(&shown.iter().map(String::as_str).collect::<Vec<_>>())
+                        ),
+                    )
+                    .primary(span(catalog.file, message.key_range.clone()), format!("`${name}` chooses by plural category"))
+                    .note(format!(
+                        "`{}` puts some counts in each of these categories, and they'd be shown the `*` variant's words, which its grammar usually gets wrong for them.",
+                        catalog.locale
+                    ))
+                    .help(format!(
+                        "add a variant for each, with its words: `{first} {{{{…}}}}`; if `*` is right for them, say so above the message: `# allow L0017: …`"
+                    )),
+                );
+            }
+        }
+    }
+    lints
+}
+
+/// E0753 for a complete language with no catalog in a group at all.
+pub fn find_missing_catalogs(
+    catalogs: &[Catalog],
+    complete: &[String],
+    prefix: &str,
+) -> Vec<Diagnostic> {
+    let Some(first) = catalogs.first() else {
+        return Vec::new();
+    };
+    complete
+        .iter()
+        .filter(|locale| !catalogs.iter().any(|c| same_locale(&c.locale, locale)))
+        .map(|locale| {
+            Diagnostic::error(
+                "E0753",
+                format!("`{prefix}` has no catalog for `{locale}`, which is complete"),
+            )
+            .primary(span(first.file, first.head.clone()), format!("no `{prefix}.{locale}.mf2` beside this"))
+            .note(format!(
+                "`{locale}` is listed in `complete`, so it holds every message of every group, and its visitors never see another language's text."
+            ))
+            .help(format!(
+                "add `{prefix}.{locale}.mf2`, starting `@locale {locale}` and `---`, with every message translated; or take `'{locale}'` out of `complete`"
+            ))
+        })
+        .collect()
+}
+
+/// `fr`, `fr and de`, `fr, de and it`, each in backticks.
+fn list_names(names: &[&str]) -> String {
+    let quoted: Vec<String> = names
+        .iter()
+        .map(|n| {
+            if n.starts_with('`') {
+                n.to_string()
+            } else {
+                format!("`{n}`")
+            }
+        })
+        .collect();
+    match quoted.as_slice() {
+        [] => String::new(),
+        [one] => one.clone(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
     }
 }

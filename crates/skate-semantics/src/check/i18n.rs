@@ -37,6 +37,19 @@ pub(super) struct TranslatorInfo {
     pub fallback: Vec<(String, String)>,
     /// What each `addMessages` added, in order.
     pub groups: Vec<Rc<Group>>,
+    /// Where `Translator.create` is called, and its `fallback` argument.
+    pub at: (FileId, Range<usize>),
+    pub fallback_at: Option<Range<usize>>,
+}
+
+/// What the editor shows of a translator's messages, by path: the
+/// default catalog's key, text and note, and the languages that have the
+/// message and lack it.
+#[derive(Debug, Default)]
+pub(super) struct MessageView {
+    /// Each message's path, its key's place, and hover's text.
+    #[allow(clippy::type_complexity)]
+    pub messages: Vec<(Vec<String>, (FileId, Range<usize>), String)>,
 }
 
 /// The catalogs one prefix reads, typed by the complete ones.
@@ -47,6 +60,9 @@ pub(super) struct Group {
     pub typed: Vec<Typed>,
     /// Reported where `addMessages` is called.
     pub diagnostics: Vec<Diagnostic>,
+    /// The warnings that need only the group: a placeholder in some
+    /// complete catalogs (L0015), a plural category missing (L0017).
+    pub lints: Vec<Diagnostic>,
 }
 
 impl Checker<'_> {
@@ -88,7 +104,7 @@ impl Checker<'_> {
         match kind {
             I18nCall::Create => self.lower_create(node, call),
             I18nCall::AddMessages => self.lower_add_messages(node, call, receiver),
-            I18nCall::MatchLocale => self.lower_match_locale(node, call),
+            I18nCall::MatchLocale => self.lower_match_locale(node, call, receiver),
         }
     }
 
@@ -104,6 +120,7 @@ impl Checker<'_> {
             }
         };
         self.check_create(node, &info);
+        self.check_fallback_cycle(&info);
         let Some(make) = self.i18n_function("make") else {
             return call;
         };
@@ -196,6 +213,8 @@ impl Checker<'_> {
             complete,
             fallback,
             groups: Vec::new(),
+            at: (file, trimmed_range(node)),
+            fallback_at: slots[2].as_ref().map(trimmed_range),
         })
     }
 
@@ -297,11 +316,17 @@ impl Checker<'_> {
         }
         let (typed, mut problems) = i18n::type_messages(&catalogs, complete);
         diagnostics.append(&mut problems);
+        diagnostics.extend(i18n::find_missing_catalogs(&catalogs, complete, prefix));
+        let mut lints = i18n::find_partial_placeholders(&catalogs, complete);
+        for catalog in &catalogs {
+            lints.extend(i18n::find_missing_categories(catalog));
+        }
         let group = Rc::new(Group {
             prefix: prefix.to_string(),
             catalogs,
             typed,
             diagnostics,
+            lints,
         });
         self.groups.insert(key, group.clone());
         Some(group)
@@ -372,6 +397,7 @@ impl Checker<'_> {
         for diagnostic in &group.diagnostics {
             self.analysis.diagnostics.push(diagnostic.clone());
         }
+        self.analysis.lints.extend(group.lints.iter().cloned());
         if group.catalogs.is_empty() {
             self.analysis.diagnostics.push(no_catalogs(
                 file,
@@ -426,6 +452,8 @@ impl Checker<'_> {
         // messages is checked as well; a program with errors never runs.
         info.groups.push(group.clone());
         let messages = self.messages_type(&info);
+        let view = std::rc::Rc::new(self.view_messages(&info));
+        self.register_view(messages, &view, Vec::new());
         let ty = match self.sig.types.kind(call.ty).clone() {
             TypeKind::Named(decl, _) => {
                 self.sig.types.intern(TypeKind::Named(decl, vec![messages]))
@@ -459,8 +487,8 @@ impl Checker<'_> {
                 let Some(pieces) = &message.pieces else {
                     continue;
                 };
-                let html = false;
-                let ty = self.message_type(typed, html);
+                let html = typed.is_html();
+                let ty = self.message_type(typed);
                 let parts = i18n::build_parts(pieces, &catalog.locale, html);
                 let open = !typed.placeholders.is_empty();
                 let value = if open {
@@ -514,9 +542,31 @@ impl Checker<'_> {
         self.make(node, ExprKind::Call { callee: add, args }, ty)
     }
 
+    /// `Html<{ content: Html }>`: what a markup element is filled with.
+    pub(super) fn wrapping_type(&mut self) -> TypeId {
+        let html = self
+            .sig
+            .types
+            .intern(TypeKind::Html(self.sig.types.empty_record));
+        let record = self.sig.types.intern(TypeKind::Record(vec![Field {
+            name: "content".to_string(),
+            ty: html,
+        }]));
+        self.sig.types.intern(TypeKind::Html(record))
+    }
+
     /// `translator.matchLocale(…)`: `bindLocale`, given the bound
     /// translator's type.
-    fn lower_match_locale(&mut self, node: &SyntaxNode, call: Expr) -> Expr {
+    fn lower_match_locale(
+        &mut self,
+        node: &SyntaxNode,
+        call: Expr,
+        receiver: Option<&SyntaxNode>,
+    ) -> Expr {
+        let file = self.file();
+        if let Some(info) = receiver.and_then(|r| self.translator_info(file, r)) {
+            self.check_translator(&info);
+        }
         let Some(bind) = self.i18n_function("bindLocale") else {
             return call;
         };
@@ -558,7 +608,7 @@ impl Checker<'_> {
         let mut entries: Vec<(Vec<String>, TypeId)> = Vec::new();
         for group in &info.groups {
             for typed in &group.typed {
-                let ty = self.message_type(typed, false);
+                let ty = self.message_type(typed);
                 entries.push((typed.path.clone(), ty));
             }
         }
@@ -597,9 +647,10 @@ impl Checker<'_> {
         self.sig.types.intern(TypeKind::Record(fields))
     }
 
-    /// One message's type: a `Text` (or `Html`) template of its
-    /// placeholders.
-    fn message_type(&mut self, typed: &Typed, html: bool) -> TypeId {
+    /// One message's type: a `Text` template of its placeholders, or
+    /// an `Html` one when it has markup, each markup element taking an
+    /// `Html<{ content: Html }>`.
+    fn message_type(&mut self, typed: &Typed) -> TypeId {
         let fields: Vec<Field> = typed
             .placeholders
             .iter()
@@ -609,11 +660,12 @@ impl Checker<'_> {
                     Kind::String => self.sig.types.string,
                     Kind::Integer => self.sig.types.integer,
                     Kind::Decimal => self.sig.types.decimal,
+                    Kind::Markup => self.wrapping_type(),
                 },
             })
             .collect();
         let record = self.sig.types.intern(TypeKind::Record(fields));
-        if html {
+        if typed.is_html() {
             self.sig.types.intern(TypeKind::Html(record))
         } else {
             self.sig.types.intern(TypeKind::Text(record))
@@ -740,4 +792,381 @@ pub(super) fn create_as_value(file: FileId, at: Range<usize>) -> Diagnostic {
         .primary(span(file, at), "used as a value")
         .note("A translator's languages are read when the program is compiled, so the compiler has to see them in each call.")
         .help("call it where the translator is built: `Translator.create('en', ['en', 'fr'])`")
+}
+
+impl Checker<'_> {
+    /// What a whole translator is checked for, once its every group is
+    /// known: where it's bound with `matchLocale`. Once per chain.
+    ///
+    /// - a `fallback` target that isn't served (E0759), and an entry that
+    ///   changes nothing (L0018);
+    /// - each served language not in `complete` whose gaps fall through
+    ///   to the default without a `fallback` entry saying so: each gap a
+    ///   missing translation (L0016), and the language announced when
+    ///   the program starts.
+    pub(super) fn check_translator(&mut self, info: &TranslatorInfo) {
+        let key = (
+            info.at.0,
+            info.at.1.start,
+            info.groups
+                .iter()
+                .map(|g| g.prefix.clone())
+                .collect::<Vec<_>>(),
+        );
+        if !self.checked_translators.insert(key) {
+            return;
+        }
+        let mut served: Vec<String> = Vec::new();
+        for group in &info.groups {
+            for catalog in &group.catalogs {
+                if !served.iter().any(|s| i18n::same_locale(s, &catalog.locale)) {
+                    served.push(catalog.locale.clone());
+                }
+            }
+        }
+        let (file, at) = info.at.clone();
+        let fallback_at = info.fallback_at.clone().unwrap_or(at.clone());
+        let is_complete = |tag: &str| info.complete.iter().any(|c| i18n::same_locale(c, tag));
+        for (from, to) in &info.fallback {
+            if !served.iter().any(|s| i18n::same_locale(s, to)) {
+                self.analysis.diagnostics.push(
+                    Diagnostic::error(
+                        "E0759",
+                        format!("`fallback` sends `{from}` to `{to}`, which isn't served"),
+                    )
+                    .primary(span(file, fallback_at.clone()), format!("no catalog is in `{to}`"))
+                    .note("A fallback entry names a language whose catalogs fill in for another, so it has to be one this translator serves.")
+                    .help(format!(
+                        "name one of the served languages: {}",
+                        served.iter().map(|s| format!("`{s}`")).collect::<Vec<_>>().join(", ")
+                    )),
+                );
+                continue;
+            }
+            let changes_nothing = if is_complete(from) {
+                Some(format!(
+                    "`{from}` is complete, so it has every message and never falls back"
+                ))
+            } else if i18n::same_locale(from, to) {
+                Some(format!("`{from}` is sent to itself"))
+            } else if from
+                .to_ascii_lowercase()
+                .starts_with(&format!("{}-", to.to_ascii_lowercase()))
+            {
+                Some(format!(
+                    "`{from}` takes what it lacks from `{to}` anyway, being a region of it"
+                ))
+            } else {
+                None
+            };
+            if let Some(why) = changes_nothing {
+                self.analysis.lints.push(
+                    Diagnostic::warning(
+                        "L0018",
+                        format!("the fallback entry `{from}: '{to}'` changes nothing"),
+                    )
+                    .primary(span(file, fallback_at.clone()), "this entry has no effect")
+                    .note(format!("{why}."))
+                    .help(format!(
+                        "remove `{}: '{to}'` from `fallback`",
+                        quote_key(from)
+                    )),
+                );
+            }
+        }
+        let locales = served.clone();
+        let chooser = skate_mf2::locale::Served {
+            locales: &locales,
+            fallback: &info.fallback,
+            default: &info.default,
+        };
+        for group in &info.groups {
+            let Some(first) = group.catalogs.first() else {
+                continue;
+            };
+            for partial in served.iter().filter(|s| !is_complete(s)) {
+                let own = group
+                    .catalogs
+                    .iter()
+                    .find(|c| i18n::same_locale(&c.locale, partial));
+                let chosen = chooser.list_chosen_chain(partial);
+                let filled_by_choice = |written: &str| {
+                    chosen.iter().skip(1).any(|locale| {
+                        group.catalogs.iter().any(|c| {
+                            i18n::same_locale(&c.locale, locale) && c.find(written).is_some()
+                        })
+                    })
+                };
+                let gaps: Vec<&Typed> = group
+                    .typed
+                    .iter()
+                    .filter(|t| own.is_none_or(|c| c.find(&t.written).is_none()))
+                    .filter(|t| !filled_by_choice(&t.written))
+                    .collect();
+                if gaps.is_empty() {
+                    continue;
+                }
+                let default_catalog = group
+                    .catalogs
+                    .iter()
+                    .find(|c| i18n::same_locale(&c.locale, &info.default));
+                let file_name = format!("{}.{partial}.mf2", group.prefix);
+                let language = skate_mf2::locale::name_language(partial);
+                let default_language = skate_mf2::locale::name_language(&info.default);
+                match own {
+                    Some(catalog) => {
+                        for gap in gaps
+                            .iter()
+                            .filter(|g| !catalog.allowed_gaps.contains(&g.written))
+                        {
+                            let text = default_catalog
+                                .and_then(|c| c.find(&gap.written))
+                                .map(|m| m.text.lines().next().unwrap_or_default().to_string())
+                                .unwrap_or_default();
+                            self.analysis.lints.push(
+                                Diagnostic::warning(
+                                    "L0016",
+                                    format!("`{}` has no `{}`", catalog.name, gap.written),
+                                )
+                                .primary(
+                                    span(catalog.file, catalog.head.clone()),
+                                    format!("{language} visitors see it in {default_language}"),
+                                )
+                                .note(format!(
+                                    "`{partial}` isn't complete, so a message it lacks is shown in the default language, {default_language}."
+                                ))
+                                .help(format!(
+                                    "translate it into `{}`: `{} = {text}`; or name the language that should fill {language}'s gaps, `fallback = {{ {}: '…' }}`; or acknowledge it in the file: `# allow L0016 {}: why`",
+                                    catalog.name,
+                                    gap.written,
+                                    quote_key(partial),
+                                    gap.written
+                                )),
+                            );
+                        }
+                    }
+                    None => {
+                        self.analysis.lints.push(
+                            Diagnostic::warning(
+                                "L0016",
+                                format!("`{}` has no {language} catalog", group.prefix),
+                            )
+                            .primary(
+                                span(first.file, first.head.clone()),
+                                format!("no `{file_name}` beside this"),
+                            )
+                            .note(format!(
+                                "`{partial}` is served from another group's catalog, so its visitors see this group's {} messages in {default_language}.",
+                                group.typed.len()
+                            ))
+                            .help(format!(
+                                "add `{file_name}`, or name the language that should fill {language}'s gaps: `fallback = {{ {}: '…' }}`",
+                                quote_key(partial)
+                            )),
+                        );
+                    }
+                }
+                let total = group.typed.len().max(1);
+                let translated = group.typed.len() - gaps.len();
+                let percent = translated * 100 / total;
+                let other = info.complete.iter().find(|c| {
+                    !i18n::same_locale(c, &info.default) && !i18n::same_locale(c, partial)
+                });
+                let mut lines = vec![
+                    format!("{language} is served with only {percent}% of its messages translated"),
+                    format!(
+                        "{} of {} messages in {file_name} are missing, so {language} visitors",
+                        gaps.len(),
+                        group.typed.len()
+                    ),
+                    format!("see them in {default_language} (the default) instead."),
+                    "To fix it, do one of:".to_string(),
+                    format!(
+                        "  - translate the missing messages (`skate check --translations --locale {partial}`"
+                    ),
+                    format!("    lists them with the {default_language} text);"),
+                ];
+                if let Some(other) = other {
+                    lines.push(format!(
+                        "  - if another language should fill the gaps, name it: fallback = {{ {}: '{other}' }};",
+                        quote_key(partial)
+                    ));
+                }
+                lines.push(format!(
+                    "  - if {default_language} is acceptable here, say so: fallback = {{ {}: '{}' }};",
+                    quote_key(partial),
+                    info.default
+                ));
+                lines.push(format!(
+                    "  - if {language} isn't ready to be served, move {file_name} out of the"
+                ));
+                lines.push("    folder addMessages reads.".to_string());
+                if !self.module.announcements.contains(&lines) {
+                    self.module.announcements.push(lines);
+                }
+            }
+        }
+    }
+
+    /// E0758: a `fallback` map whose entries lead back to where they
+    /// started. Reported once, for the first entry on the circle.
+    pub(super) fn check_fallback_cycle(&mut self, info: &TranslatorInfo) {
+        let (file, at) = info.at.clone();
+        let at = info.fallback_at.clone().unwrap_or(at);
+        let mut reported: Vec<String> = Vec::new();
+        for (start, _) in &info.fallback {
+            if reported.iter().any(|r| i18n::same_locale(r, start)) {
+                continue;
+            }
+            let mut path = vec![start.clone()];
+            let mut current = start.clone();
+            let mut circle = false;
+            while let Some((_, to)) = info
+                .fallback
+                .iter()
+                .find(|(from, _)| i18n::same_locale(from, &current))
+            {
+                path.push(to.clone());
+                if i18n::same_locale(to, start) {
+                    circle = true;
+                    break;
+                }
+                if path.len() > info.fallback.len() + 1 {
+                    break;
+                }
+                current = to.clone();
+            }
+            if !circle {
+                continue;
+            }
+            reported.extend(path.iter().cloned());
+            self.analysis.diagnostics.push(
+                Diagnostic::error(
+                    "E0758",
+                    format!("`fallback` goes round in a circle: {}", path.join(" → ")),
+                )
+                .primary(span(file, at.clone()), "these entries lead back to where they start")
+                .note("Each fallback entry names where a language's gaps are filled from, and every chain has to end, at the default language if nowhere else.")
+                .help(format!(
+                    "remove one of the entries, or point it at a complete language: `{}: '{}'`",
+                    quote_key(start),
+                    info.default
+                )),
+            );
+        }
+    }
+}
+
+/// A tag as a record key: `gsw`, or `'de-CH'` in quotes.
+fn quote_key(tag: &str) -> String {
+    if tag.chars().all(|c| c.is_ascii_alphanumeric()) {
+        tag.to_string()
+    } else {
+        format!("'{tag}'")
+    }
+}
+
+impl Checker<'_> {
+    /// What hover and go-to-definition show of each message.
+    fn view_messages(&self, info: &TranslatorInfo) -> MessageView {
+        let mut view = MessageView::default();
+        let mut served: Vec<String> = Vec::new();
+        for group in &info.groups {
+            for catalog in &group.catalogs {
+                if !served.iter().any(|s| i18n::same_locale(s, &catalog.locale)) {
+                    served.push(catalog.locale.clone());
+                }
+            }
+        }
+        for group in &info.groups {
+            for typed in &group.typed {
+                let default = group
+                    .catalogs
+                    .iter()
+                    .find(|c| i18n::same_locale(&c.locale, &info.default))
+                    .and_then(|c| c.find(&typed.written).map(|m| (c, m)))
+                    .or_else(|| {
+                        group
+                            .catalogs
+                            .iter()
+                            .find_map(|c| c.find(&typed.written).map(|m| (c, m)))
+                    });
+                let Some((catalog, message)) = default else {
+                    continue;
+                };
+                let mut hover = format!(
+                    "`{}` in {} ({})\n\n```mf2\n{}\n```",
+                    typed.written, catalog.name, catalog.locale, message.text
+                );
+                if let Some(note) = &message.note {
+                    hover.push_str("\n\n");
+                    hover.push_str(note);
+                }
+                let (has, lacks): (Vec<&String>, Vec<&String>) = served
+                    .iter()
+                    .filter(|s| !i18n::same_locale(s, &catalog.locale))
+                    .partition(|s| {
+                        group.catalogs.iter().any(|c| {
+                            i18n::same_locale(&c.locale, s) && c.find(&typed.written).is_some()
+                        })
+                    });
+                let join = |list: &[&String]| {
+                    list.iter()
+                        .map(|s| s.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                };
+                let mut stands = Vec::new();
+                if !has.is_empty() {
+                    stands.push(format!("Also in {}", join(&has)));
+                }
+                if !lacks.is_empty() {
+                    stands.push(format!("missing in {}", join(&lacks)));
+                }
+                if !stands.is_empty() {
+                    hover.push_str("\n\n");
+                    hover.push_str(&stands.join("; "));
+                }
+                view.messages.push((
+                    typed.path.clone(),
+                    (catalog.file, message.key_range.clone()),
+                    hover,
+                ));
+            }
+        }
+        view
+    }
+
+    /// Notes the record `ty` and its sections as a translator's.
+    fn register_view(&mut self, ty: TypeId, view: &std::rc::Rc<MessageView>, prefix: Vec<String>) {
+        self.message_views
+            .insert(ty, (view.clone(), prefix.clone()));
+        for field in self.sig.types.fields(ty).unwrap_or_default() {
+            if matches!(self.sig.types.kind(field.ty), TypeKind::Record(_)) {
+                let mut path = prefix.clone();
+                path.push(field.name.clone());
+                self.register_view(field.ty, view, path);
+            }
+        }
+    }
+
+    /// A field read on a bound translator (or a section of one) that is
+    /// a message: noted for the editor.
+    pub(super) fn note_message_use(&mut self, base: TypeId, name: &str, name_node: &SyntaxNode) {
+        let Some((view, prefix)) = self.message_views.get(&base) else {
+            return;
+        };
+        let mut path = prefix.clone();
+        path.push(name.to_string());
+        let Some((_, defined, hover)) = view.messages.iter().find(|(p, _, _)| *p == path) else {
+            return;
+        };
+        let use_ = crate::MessageUse {
+            file: self.file(),
+            range: name_range(name_node),
+            defined: defined.clone(),
+            hover: hover.clone(),
+        };
+        self.analysis.messages.push(use_);
+    }
 }
