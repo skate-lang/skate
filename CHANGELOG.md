@@ -102,15 +102,23 @@ do for you.
 ### Other changes
 
 - **Translated messages, `@skate.i18n`.** `Translator.create(default,
-  complete).addMessages('i18n/pages')` reads the `.mf2` message
-  catalogs `i18n/pages.<locale>.mf2` when the program is compiled,
-  checking every message across the languages, and
-  `translator.matchLocale(preferred = 'fr')` gives the messages in one
-  language as typed templates: `t.entry.count.fill({ count })`. A
-  message's `.match` chooses its variant by the language's plural
-  rules (CLDR, through ICU4X) or by a string, and may be filled one
-  placeholder at a time: the variant is chosen once every value it's
-  chosen by is given.
+  complete, fallback).addMessages('i18n/pages')` reads the `.mf2`
+  message catalogs `i18n/pages.<locale>.mf2` when the program is
+  compiled, checking every message across the languages, and
+  `translator.matchLocale(header = …, preferred = …)` gives the
+  messages in the language that suits a visitor (`Accept-Language`
+  with likely scripts, `fallback`, then the default) as typed
+  templates: `t.entry.count.fill({ count })`. A message's `.match`
+  chooses its variant by the language's plural rules (CLDR, through
+  ICU4X) or by a string, and may be filled one placeholder at a time;
+  numbers are written as the language writes them, placeholders are
+  isolated as MessageFormat does, and markup is filled with the code's
+  own tag (`` link: html`<a href="/rules">{$content}</a>` ``). A
+  language served with gaps is announced when the program starts.
+- Rendered strings (test failures, `skate run`'s result, a value in an
+  error report) show characters a reader can't see, such as the
+  isolates a translated message puts around a placeholder, as escapes:
+  `'\u{2068}Ada\u{2069}'`.
 - **`skate run` runs a script**: a `.sk8` file that exports `main`,
   named by its path, by its name under `[scripts.<name>]` in
   `skate.toml`, or by name in a `.sk8r` (`skate run app.sk8r prune`).

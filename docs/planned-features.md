@@ -53,14 +53,12 @@ language as currently designed; this file lists what comes after it.
   depends on which files are imported. An implementation written outside
   the type's file has only its public API to work from, which is why
   `Timestamp` exports the microsecond pair.
-- **Translated messages, `@skate.i18n`.** Catalogs are read into a
-  program as typed messages that choose their variants by plural
-  category or string (`docs/language.md` §12, *Translated messages*);
-  next, a visitor's language matched from `Accept-Language`, a
-  fallback map, numbers formatted for the language, markup in a
-  message, and `skate check --translations` to report what each
-  language lacks. Dates wait for time zones, and template literals
-  could gain selection too.
+- **Translated messages, `@skate.i18n`.** Built (`docs/language.md`
+  §12, *Translated messages*); next, `skate check --translations` to
+  report what each language lacks. Later: dates (they wait for time
+  zones), `:currency` and `:percent`, Unicode names for keys outside
+  ASCII, exchange with translation platforms (XLIFF), and selection
+  in template literals.
 - **Building URLs**: a `Url` from its parts with its query string
   encoded, for redirects and links. Reading one is built (`Url.parse`,
   `docs/language.md` §12).
