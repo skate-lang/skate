@@ -45,6 +45,9 @@ pub struct Code {
     /// compiled: what `Constant::Embedded` indexes. Nothing is read from
     /// disk for them while the program runs.
     pub embedded: Vec<EmbeddedFile>,
+    /// The languages a translator serves partly, unannounced: each a
+    /// warning to log as the program starts, its headline first.
+    pub announcements: Vec<Vec<String>>,
 }
 
 /// A file made part of the program.
@@ -187,6 +190,14 @@ pub enum Constant {
     /// A variant's keys for a [`crate::Op::TemplateVariant`], one per
     /// selector: `None` for `*`.
     Keys(Vec<Option<String>>),
+    /// A translated message's placeholder for a
+    /// [`crate::Op::TemplateFormat`]: its name, the message's language,
+    /// and whether it's a number.
+    Format {
+        name: String,
+        locale: String,
+        number: bool,
+    },
 }
 
 /// A `decimal` as a 96-bit coefficient and a scale (0 to 28): the

@@ -58,7 +58,14 @@ fn write(code: &Code, value: &Value, out: &mut String) {
         Value::Decimal(d) => out.push_str(&d.decimal().to_string()),
         Value::Str(s) => {
             out.push('\'');
-            out.push_str(&s.replace('\\', "\\\\").replace('\'', "\\'"));
+            for c in s.chars() {
+                match c {
+                    '\\' => out.push_str("\\\\"),
+                    '\'' => out.push_str("\\'"),
+                    c if is_invisible(c) => out.push_str(&format!("\\u{{{:x}}}", u32::from(c))),
+                    c => out.push(c),
+                }
+            }
             out.push('\'');
         }
         // No literal syntax, so this renders as the call that would
@@ -187,6 +194,20 @@ fn write(code: &Code, value: &Value, out: &mut String) {
                         out.push_str(name);
                         out.push('}');
                     }
+                    crate::value::Piece::Format(format) => {
+                        out.push_str("{$");
+                        out.push_str(&format.name);
+                        out.push('}');
+                    }
+                    crate::value::Piece::Wrap(wrap) => {
+                        out.push_str("{#");
+                        out.push_str(&wrap.name);
+                        out.push('}');
+                        out.push_str(&render_template_names(&wrap.content));
+                        out.push_str("{/");
+                        out.push_str(&wrap.name);
+                        out.push('}');
+                    }
                     // Shown by what it waits for: its selectors' values.
                     crate::value::Piece::Select(selection) => {
                         out.push_str("{.match");
@@ -259,6 +280,26 @@ pub fn redact_url(url: &str) -> String {
         Some((user, _)) => format!("{scheme}://{user}:…@{host}{tail}"),
         None => url.to_string(),
     }
+}
+
+/// A character a reader can't see, or can't tell from a space, which a
+/// rendered string shows as an escape (`\u{2068}`), as the log does:
+/// controls other than a line break and a tab, the bidirectional
+/// marks, overrides and isolates a translated message's placeholders
+/// sit between, zero-width characters, and the no-break spaces numbers
+/// are written with.
+fn is_invisible(c: char) -> bool {
+    matches!(c,
+        '\u{0}'..='\u{8}'
+        | '\u{b}'..='\u{1f}'
+        | '\u{7f}'..='\u{a0}'
+        | '\u{ad}'
+        | '\u{61c}'
+        | '\u{2007}'
+        | '\u{200b}'..='\u{200f}'
+        | '\u{202a}'..='\u{202f}'
+        | '\u{2060}'..='\u{2069}'
+        | '\u{feff}')
 }
 
 /// A selector's value as a template shows it: its open placeholders.

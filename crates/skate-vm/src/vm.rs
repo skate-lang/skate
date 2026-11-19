@@ -21,8 +21,8 @@ use crate::frozen::{self, FrozenGlobals, FrozenValue};
 use crate::heap;
 use crate::trap::{FailureReport, Location, Trap, TrapKind};
 use crate::value::{
-    Closure, Dec, Failure, IterSource, Key, Piece, Query, Selection, Selector, Shared, SqlPiece,
-    Template, Value, Variant, equal,
+    Closure, Dec, Failure, Format, IterSource, Key, Piece, Query, Selection, Selector, Shared,
+    SqlPiece, Template, Value, Variant, Wrap, equal,
 };
 
 /// A function implemented in Rust: the standard library's `native`
@@ -1473,6 +1473,16 @@ impl<'c> Vm<'c> {
                     template_variant(&mut reg!(d), &self.code.constants[index], &pattern);
                     self.check_memory()?;
                 }
+                Op::TemplateFormat { d, k, s } => {
+                    let index = (f.consts.start + u32::from(k.0)) as usize;
+                    template_format(&mut reg!(d), &self.code.constants[index], s);
+                }
+                Op::TemplateWrap { d, k, a } => {
+                    let name = self.constant((f.consts.start + u32::from(k.0)) as usize);
+                    let content = reg!(a).clone();
+                    template_wrap(&mut reg!(d), name.as_str(), &content);
+                    self.check_memory()?;
+                }
                 Op::TemplateFill { t, k, v } | Op::TemplateFillMarkup { t, k, v } => {
                     let name = self.constant((f.consts.start + u32::from(k.0)) as usize);
                     let value = reg!(v).clone();
@@ -1608,7 +1618,10 @@ impl<'c> Vm<'c> {
             Constant::Decimal(bits) => Value::Decimal(Dec::from_bits(*bits)),
             Constant::Str(s) => Value::str(s.clone()),
             Constant::Type(ty) => Value::Type(Rc::new(ty.clone())),
-            Constant::Fill { .. } | Constant::Selection { .. } | Constant::Keys(_) => {
+            Constant::Fill { .. }
+            | Constant::Selection { .. }
+            | Constant::Keys(_)
+            | Constant::Format { .. } => {
                 // Only `SqlFill`, `TemplateSelect` and `TemplateVariant`
                 // name these, and they read the constant themselves:
                 // nothing loads one into a register.
@@ -1820,6 +1833,51 @@ fn template_select(target: &mut Value, constant: &Constant) {
         })));
 }
 
+/// Adds a translated message's placeholder.
+#[inline(never)]
+fn template_format(target: &mut Value, constant: &Constant, slot: SlotId) {
+    let (
+        Value::Template(template),
+        Constant::Format {
+            name,
+            locale,
+            number,
+        },
+    ) = (target, constant)
+    else {
+        return;
+    };
+    heap::edit(template)
+        .pieces
+        .push(Piece::Format(Box::new(Format {
+            name: name.clone(),
+            slot,
+            locale: locale.clone(),
+            number: *number,
+        })));
+}
+
+/// Adds a translated message's markup around `content`: a template, or
+/// text with no placeholders.
+#[inline(never)]
+fn template_wrap(target: &mut Value, name: &str, content: &Value) {
+    let Value::Template(template) = target else {
+        return;
+    };
+    let content = match content {
+        Value::Template(other) => (***other).clone(),
+        text => {
+            let mut only = Template::default();
+            only.push_text(text.as_str());
+            only
+        }
+    };
+    heap::edit(template).pieces.push(Piece::Wrap(Box::new(Wrap {
+        name: name.to_string(),
+        content,
+    })));
+}
+
 /// Adds a variant to the last selection: its keys, and its text (a
 /// `string`, or a template).
 #[inline(never)]
@@ -1917,10 +1975,16 @@ fn template_fill(
             heap::edit(template).splice(name, other);
             return blocked;
         }
-        heap::edit(template).fill(name, |slot, out| {
+        heap::edit(template).fill(name, |slot, shown, out| {
             if markup || slot == SlotId::NONE {
-                out.push_str(value.as_str());
-            } else if let Some(value) = write_slot(code, slot, value, out) {
+                out.push_str(shown.unwrap_or(value.as_str()));
+                return;
+            }
+            let written = match shown {
+                Some(text) => write_slot(code, slot, &Value::str(text), out),
+                None => write_slot(code, slot, value, out),
+            };
+            if let Some(value) = written {
                 blocked.push((slot, value));
             }
         });

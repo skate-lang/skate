@@ -799,6 +799,13 @@ impl Types {
             .any(|decl| decl.ancestors.contains(a) && decl.ancestors.contains(b))
     }
 
+    /// Whether `ty` is a page template with placeholders of its own,
+    /// `Html<{ content: Html }>`: the type of a translated message's
+    /// markup, which the message fills with the words it wraps.
+    pub fn is_wrapping(&self, ty: TypeId) -> bool {
+        matches!(self.kind(ty), TypeKind::Html(params) if *params != self.empty_record)
+    }
+
     pub fn fits(&mut self, sub: TypeId, sup: TypeId) -> bool {
         if sub == sup {
             return true;
@@ -843,11 +850,18 @@ impl Types {
                 let (Some(have), Some(wanted)) = (self.fields(*a), self.fields(*b)) else {
                     return false;
                 };
+                // Markup (`Html<{ content: Html }>`) only as itself: any
+                // other placeholder given a template would leave its
+                // `content` open.
                 have.len() == wanted.len()
                     && wanted.iter().all(|w| {
-                        have.iter()
-                            .find(|h| h.name == w.name)
-                            .is_some_and(|h| self.fits(w.ty, h.ty))
+                        have.iter().find(|h| h.name == w.name).is_some_and(|h| {
+                            if self.is_wrapping(w.ty) || self.is_wrapping(h.ty) {
+                                w.ty == h.ty
+                            } else {
+                                self.fits(w.ty, h.ty)
+                            }
+                        })
                     })
             }
             (TypeKind::Array(a), TypeKind::Array(b))

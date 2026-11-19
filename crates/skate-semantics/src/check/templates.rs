@@ -166,7 +166,10 @@ impl Checker<'_> {
                 }
                 // Only templates with no placeholders are joined, and a
                 // selection is chosen by placeholders.
-                TemplatePart::Placeholder(..) | TemplatePart::Select(_) => {}
+                TemplatePart::Placeholder(..)
+                | TemplatePart::Select(_)
+                | TemplatePart::Format { .. }
+                | TemplatePart::Wrap(..) => {}
             }
         }
         if !text.is_empty() || pieces.is_empty() {
@@ -227,11 +230,17 @@ impl Checker<'_> {
         if existing == ty {
             return true;
         }
+        // A message's markup takes a template it puts its words in; a
+        // placeholder of any other type would take one and leave its
+        // `content` open, so the two can't be one placeholder.
+        let wrapping = self.sig.types.is_wrapping(existing) || self.sig.types.is_wrapping(ty);
         let (old_general, new_general) = (
             self.general_placeholder(existing),
             self.general_placeholder(ty),
         );
-        let merged = if old_general && new_general {
+        let merged = if wrapping {
+            None
+        } else if old_general && new_general {
             // Both are what HTML accepts in general, one in text and one in
             // an attribute: the attribute's, which can't take markup, wins.
             Some(if self.takes_markup(existing) {
@@ -265,6 +274,18 @@ impl Checker<'_> {
             &second,
         ));
         false
+    }
+
+    /// Whether `ty` is a page template whose only placeholder is
+    /// `content`, in element text, where a message's words can go.
+    fn wraps_content(&mut self, ty: TypeId) -> bool {
+        let Some((Language::Html, params)) = Language::of(&self.sig.types, ty) else {
+            return false;
+        };
+        match self.sig.types.fields(params).as_deref() {
+            Some([content]) => content.name == "content" && self.takes_markup(content.ty),
+            _ => false,
+        }
     }
 
     /// Whether a placeholder's type is the one no annotation gave: what
@@ -481,6 +502,46 @@ impl Checker<'_> {
                 && self.markup_refused(field.ty, wanted, &at, &field.name)
             {
                 failed = true;
+                continue;
+            }
+            // A translated message's markup, `Html<{ content: Html }>`:
+            // filled with a page template whose `{$content}` the message
+            // gives the words it wraps, so nothing the value brings stays
+            // open.
+            if language == Language::Html
+                && let Some(wanted) = wanted
+                && self.sig.types.is_wrapping(wanted)
+            {
+                if !self.wraps_content(field.ty) {
+                    let found = self.sig.types.display(field.ty);
+                    self.analysis.diagnostics.push(errors::not_wrapping(
+                        file,
+                        trimmed_range(&at),
+                        &field.name,
+                        &found,
+                    ));
+                    failed = true;
+                    continue;
+                }
+                filled.push(Filling {
+                    name: field.name.clone(),
+                    value: Expr {
+                        kind: ExprKind::GetField(
+                            Box::new(Expr {
+                                kind: ExprKind::Local(temp),
+                                ty: record_ty,
+                                span,
+                            }),
+                            FieldRef {
+                                index: index as u32,
+                                name: field.name.clone(),
+                            },
+                        ),
+                        ty: field.ty,
+                        span,
+                    },
+                    markup: true,
+                });
                 continue;
             }
             // A template of the same language is put in as code, as in a

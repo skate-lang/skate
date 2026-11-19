@@ -928,6 +928,29 @@ impl Emitter<'_, '_> {
                     };
                     self.push(Op::TemplateSlot { d, k, s });
                 }
+                TemplatePart::Format {
+                    name,
+                    slot,
+                    locale,
+                    number,
+                } => {
+                    let k = self.constant(Constant::Format {
+                        name: name.clone(),
+                        locale: locale.clone(),
+                        number: *number,
+                    });
+                    let s = match slot {
+                        Some(slot) => SlotId(self.c.slot(slot)),
+                        None => SlotId::NONE,
+                    };
+                    self.push(Op::TemplateFormat { d, k, s });
+                }
+                TemplatePart::Wrap(name, parts) => {
+                    let a = self.temp();
+                    self.template_into(parts, a);
+                    let k = self.constant(Constant::Str(name.clone()));
+                    self.push(Op::TemplateWrap { d, k, a });
+                }
                 TemplatePart::Select(selection) => {
                     let k = self.constant(Constant::Selection {
                         locale: selection.locale.clone(),

@@ -3183,6 +3183,20 @@ pub(crate) fn placeholder_clash(
     .help(format!("give both the same type, or rename one so they're two placeholders, such as `{{$other{capitalised}}}`"))
 }
 
+/// E0760: a translated message's markup given something other than a
+/// page template whose `{$content}` is in element text.
+pub(crate) fn not_wrapping(file: FileId, at: Range<usize>, name: &str, found: &str) -> Diagnostic {
+    Diagnostic::error(
+        "E0760",
+        format!("`{name}` is markup in the message, so it takes a page template with `{{$content}}` in it"),
+    )
+    .primary(span(file, at), format!("this is `{found}`"))
+    .note(format!(
+        "`{{#{name}}}…{{/{name}}}` marks words of the message; the code writes the tag around them, as an `html` template whose `{{$content}}` the message fills with those words. So `{{$content}}` is its only placeholder, and in element text, where words go."
+    ))
+    .help(format!("give it the tag, with `{{$content}}` where the words go: `{name}: html`<a href=\"/rules\">{{$content}}</a>``"))
+}
+
 /// E0602: `fill` given a name the template has no placeholder for.
 pub(crate) fn fill_keys(file: FileId, at: Range<usize>, extra: &[String]) -> Diagnostic {
     let list = extra

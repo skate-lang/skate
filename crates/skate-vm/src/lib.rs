@@ -19,8 +19,9 @@ pub use frozen::{FrozenGlobals, FrozenValue, SharedSizes};
 pub use render::{redact_url, render, text};
 pub use trap::{FailureReport, Location, Trap, TrapKind};
 pub use value::{
-    Blob, Closure, Dec, Failure, Handle, Iter, IterSource, Json, Key, Piece, Query, Record,
-    Resource, Selection, Selector, Shared, SqlPiece, Template, Value, Variant, equal, unshare,
+    Blob, Closure, Dec, Failure, Format, Handle, Iter, IterSource, Json, Key, Piece, Query, Record,
+    Resource, Selection, Selector, Shared, SqlPiece, Template, Value, Variant, Wrap, equal,
+    unshare,
 };
 pub use vm::{
     Args, BlockedUrl, Limits, Logged, Logging, NativeFn, NativeTable, RefusedBody, Vm, interrupt,

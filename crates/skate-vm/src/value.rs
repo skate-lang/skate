@@ -329,6 +329,53 @@ pub enum Piece {
     /// A choice between variants, made once every selector has a value:
     /// a translated message's `.match`.
     Select(Box<Selection>),
+    /// A translated message's placeholder: its value written for the
+    /// message's language and isolated from the text around it, as MF2
+    /// does by default, before its slot writes it.
+    Format(Box<Format>),
+    /// A translated message's markup, `{#link}…{/link}`: filled with a
+    /// template whose `{$content}` is given the words it wraps.
+    Wrap(Box<Wrap>),
+}
+
+/// How a translated message shows a placeholder's value.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Format {
+    pub name: String,
+    pub slot: SlotId,
+    /// The message's language.
+    pub locale: String,
+    /// A number (`:integer`, `:number`), written with the language's
+    /// digits and separators; else text.
+    pub number: bool,
+}
+
+impl Format {
+    /// `value` (as Skate shows it) as the message shows it: a number in
+    /// the language's form, and isolated by MF2's default strategy. Text
+    /// is of no known direction, so it's always between U+2068 FIRST
+    /// STRONG ISOLATE and U+2069 POP DIRECTIONAL ISOLATE; a number is
+    /// left to right, so it's isolated (U+2066 LEFT-TO-RIGHT ISOLATE)
+    /// only in a right-to-left message.
+    pub fn show(&self, value: &str) -> String {
+        if !self.number {
+            return format!("\u{2068}{value}\u{2069}");
+        }
+        let written = skate_mf2::locale::format_number(&self.locale, value)
+            .unwrap_or_else(|| value.to_string());
+        if skate_mf2::locale::is_right_to_left(&self.locale) {
+            format!("\u{2066}{written}\u{2069}")
+        } else {
+            written
+        }
+    }
+}
+
+/// Markup in a translated message: the words it wraps.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Wrap {
+    pub name: String,
+    pub content: Template,
 }
 
 /// Variants of a template, one of which stands in its place once the
@@ -395,21 +442,31 @@ impl Template {
     }
 
     /// Fills the placeholders named `name`, each with what `write`
-    /// writes for its slot. Inside a selection it fills the selectors
-    /// and every variant, and the selection becomes its variant once
-    /// every selector has a value.
-    pub fn fill(&mut self, name: &str, mut write: impl FnMut(SlotId, &mut String)) {
+    /// writes for its slot: the value, or the text given in its place.
+    /// A translated message's placeholder is given the value as the
+    /// message shows it ([`Format::show`]). Inside a selection it fills
+    /// the selectors and every variant, and the selection becomes its
+    /// variant once every selector has a value.
+    pub fn fill(&mut self, name: &str, mut write: impl FnMut(SlotId, Option<&str>, &mut String)) {
         self.fill_with(name, &mut write);
     }
 
-    fn fill_with(&mut self, name: &str, write: &mut dyn FnMut(SlotId, &mut String)) {
+    fn fill_with(&mut self, name: &str, write: &mut dyn FnMut(SlotId, Option<&str>, &mut String)) {
         let pieces = std::mem::take(&mut self.pieces);
         let mut text = String::new();
         for piece in pieces {
             match piece {
                 Piece::Placeholder(n, slot) if n == name => {
                     text.clear();
-                    write(slot, &mut text);
+                    write(slot, None, &mut text);
+                    self.push_text(&text);
+                }
+                Piece::Format(format) if format.name == name => {
+                    let mut value = String::new();
+                    write(SlotId::NONE, None, &mut value);
+                    let shown = format.show(&value);
+                    text.clear();
+                    write(format.slot, Some(&shown), &mut text);
                     self.push_text(&text);
                 }
                 Piece::Text(t) => self.push_text(&t),
@@ -421,6 +478,10 @@ impl Template {
                         variant.pattern.fill_with(name, write);
                     }
                     self.push_selection(selection);
+                }
+                Piece::Wrap(mut wrap) => {
+                    wrap.content.fill_with(name, write);
+                    self.pieces.push(Piece::Wrap(wrap));
                 }
                 other => self.pieces.push(other),
             }
@@ -436,6 +497,24 @@ impl Template {
         for piece in pieces {
             match piece {
                 Piece::Placeholder(n, _) if n == name => self.append(other),
+                // A text placeholder given a template: the template, in
+                // the isolates its value would have had.
+                Piece::Format(format) if format.name == name => {
+                    self.push_text("\u{2068}");
+                    self.append(other);
+                    self.push_text("\u{2069}");
+                }
+                // Markup given its template: the template, with the words
+                // it wraps as its `content`.
+                Piece::Wrap(wrap) if wrap.name == name => {
+                    let mut wrapped = other.clone();
+                    wrapped.splice("content", &wrap.content);
+                    self.append(&wrapped);
+                }
+                Piece::Wrap(mut wrap) => {
+                    wrap.content.splice(name, other);
+                    self.pieces.push(Piece::Wrap(wrap));
+                }
                 Piece::Text(t) => self.push_text(&t),
                 Piece::Select(mut selection) => {
                     for selector in &mut selection.selectors {
@@ -457,7 +536,9 @@ impl Template {
         for piece in &self.pieces {
             match piece {
                 Piece::Text(text) => out.push_str(text),
-                Piece::Placeholder(..) | Piece::Select(_) => return None,
+                Piece::Placeholder(..) | Piece::Select(_) | Piece::Format(_) | Piece::Wrap(_) => {
+                    return None;
+                }
             }
         }
         Some(out)
@@ -472,7 +553,7 @@ impl Template {
         let mut filled = self.clone();
         for name in &names {
             let value = lookup(name).unwrap_or_default();
-            filled.fill(name, |_, out| out.push_str(value));
+            filled.fill(name, |_, shown, out| out.push_str(shown.unwrap_or(value)));
         }
         filled.finish().unwrap_or_default()
     }
@@ -496,6 +577,17 @@ impl Template {
                         variant.pattern.list_names(names);
                     }
                 }
+                Piece::Format(format) => {
+                    if !names.contains(&format.name) {
+                        names.push(format.name.clone());
+                    }
+                }
+                Piece::Wrap(wrap) => {
+                    if !names.contains(&wrap.name) {
+                        names.push(wrap.name.clone());
+                    }
+                    wrap.content.list_names(names);
+                }
             }
         }
     }
@@ -507,6 +599,12 @@ impl Template {
             .iter()
             .map(|piece| match piece {
                 Piece::Text(text) | Piece::Placeholder(text, _) => text.len(),
+                Piece::Format(format) => {
+                    size_of::<Format>() + format.name.len() + format.locale.len()
+                }
+                Piece::Wrap(wrap) => {
+                    size_of::<Wrap>() + wrap.name.len() + wrap.content.measure_text()
+                }
                 Piece::Select(selection) => {
                     selection.locale.len()
                         + selection
@@ -1176,18 +1274,18 @@ mod tests {
         template.list_names(&mut names);
         assert_eq!(names, ["n"]);
         let mut one = template.clone();
-        one.fill("n", |_, out| out.push('1'));
+        one.fill("n", |_, _, out| out.push('1'));
         assert_eq!(one.finish().as_deref(), Some("1 entry"));
-        template.fill("n", |_, out| out.push_str("11"));
+        template.fill("n", |_, _, out| out.push_str("11"));
         assert_eq!(template.finish().as_deref(), Some("11 entries"));
     }
 
     #[test]
     fn a_selection_is_chosen_only_once_every_selector_has_a_value() {
         let mut template = entries();
-        template.fill("other", |_, out| out.push('x'));
+        template.fill("other", |_, _, out| out.push('x'));
         assert!(matches!(template.pieces.as_slice(), [Piece::Select(_)]));
-        template.fill("count", |_, out| out.push('1'));
+        template.fill("count", |_, _, out| out.push('1'));
         assert_eq!(template.pieces, [Piece::Text("1 entry".into())]);
     }
 }

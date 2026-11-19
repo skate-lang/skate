@@ -103,6 +103,7 @@ impl<'a> Compiler<'a> {
                 .error_message
                 .map(|r| skate_bytecode::RequirementId(r.0 as u16)),
         };
+        self.code.announcements = self.module.announcements.clone();
         self.code.embedded = self
             .module
             .embedded

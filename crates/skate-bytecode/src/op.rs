@@ -393,6 +393,12 @@ define_ops! {
     /// constant `k` (a [`crate::Constant::Keys`]), and its text, the
     /// `string` or template in `a`.
     TemplateVariant { d: Reg, k: Konst, a: Reg }
+    /// Adds a translated message's placeholder, the constant `k` (a
+    /// [`crate::Constant::Format`]), written in the HTML slot `s`.
+    TemplateFormat { d: Reg, k: Konst, s: SlotId }
+    /// Adds a translated message's markup, named by the constant `k`,
+    /// wrapping the template (or markup) in `a`.
+    TemplateWrap { d: Reg, k: Konst, a: Reg }
     /// The value in `a` written in the HTML slot `s`, escaped for it: a
     /// `string`.
     Escape { d: Reg, a: Reg, s: SlotId }

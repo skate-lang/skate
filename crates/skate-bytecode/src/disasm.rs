@@ -223,6 +223,14 @@ fn constant_text(code: &Code, constant: &Constant) -> String {
                 .collect();
             format!("select {locale} {}", shown.join(", "))
         }
+        Constant::Format {
+            name,
+            locale,
+            number,
+        } => {
+            let kind = if *number { "number" } else { "text" };
+            format!("format ${name} {kind} {locale}")
+        }
         Constant::Keys(keys) => {
             let shown: Vec<String> = keys
                 .iter()

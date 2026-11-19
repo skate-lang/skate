@@ -57,6 +57,10 @@ pub struct Module {
     /// The files `embedFile` made part of the program, each once, read
     /// when it was checked: what `ExprKind::EmbeddedFile` indexes.
     pub embedded: Vec<crate::embed::Embedded>,
+    /// The languages a translator serves with gaps that fall to the
+    /// default unannounced, each the warning the program logs as it
+    /// starts: a headline, then the lines that explain it.
+    pub announcements: Vec<Vec<String>>,
 }
 
 #[derive(Debug)]
@@ -419,6 +423,19 @@ pub enum TemplatePart {
     /// A choice between variants by placeholders' values: a translated
     /// message's `.match`.
     Select(Selection),
+    /// A translated message's placeholder: its value written for the
+    /// message's language (a number in its form) and isolated from the
+    /// text around it; in an HTML message, with where it is.
+    Format {
+        name: String,
+        slot: Option<Slot>,
+        locale: String,
+        number: bool,
+    },
+    /// A translated message's markup, `{#link}…{/link}`, around the
+    /// parts it wraps: filled with a page template whose `{$content}`
+    /// takes them.
+    Wrap(String, Vec<TemplatePart>),
 }
 
 /// A translated message's `.match`: its selectors, by placeholder, and
@@ -768,6 +785,23 @@ impl Printer<'_> {
                     if let Some(slot) = slot {
                         self.slot(slot);
                     }
+                }
+                TemplatePart::Format {
+                    name,
+                    slot,
+                    locale,
+                    number,
+                } => {
+                    let kind = if *number { "number" } else { "text" };
+                    let _ = write!(self.out, "format ${name} {kind} {locale}");
+                    if let Some(slot) = slot {
+                        self.slot(slot);
+                    }
+                }
+                TemplatePart::Wrap(name, parts) => {
+                    let _ = write!(self.out, "wrap ${name}(");
+                    self.template_parts(parts, depth);
+                    self.out.push(')');
                 }
                 TemplatePart::Select(selection) => {
                     let _ = write!(self.out, "select {}", selection.locale);
