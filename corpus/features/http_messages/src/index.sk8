@@ -64,8 +64,8 @@ export constant main = (): {
         .removeHeader('content-type');
     return {
         folded: request.headers.get('CONTENT-TYPE') ?? 'none',
-        missing: `{request.headers.get('accept') ?? 'none'}/{request.headers.has('accept')}/{request.headers.all('accept').length}`,
-        added: twice.headers.all('set-cookie').join('/'),
+        missing: `{request.headers.get('accept') ?? 'none'}/{request.headers.has('accept')}/{request.headers.getAll('accept').length}`,
+        added: twice.headers.getAll('set-cookie').join('/'),
         // `keys` is named as a `Map`'s is: a repeated name is one key,
         // in the order it first arrived.
         keys: twice.headers.keys().join(','),

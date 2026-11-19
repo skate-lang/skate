@@ -964,6 +964,18 @@ fn an_old_standard_library_name_is_fixed_to_its_new_one() {
             "count.quotient",
             &["constant half = (count: integer): integer => count.divideWhole(2);"],
         ),
+        (
+            "members.sk8",
+            "headers.all",
+            &[
+                "constant cookies = (request: Request): string[] => request.headers.getAll('cookie');",
+            ],
+        ),
+        (
+            "members.sk8",
+            "query.all",
+            &["constant tags = (request: Request): string[] => request.url.query.getAll('tag');"],
+        ),
     ] {
         assert_eq!(
             fixed(file, old),

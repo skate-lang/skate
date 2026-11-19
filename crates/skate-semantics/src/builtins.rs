@@ -360,6 +360,8 @@ const RENAMED: &[(&str, &str, &str)] = &[
     ("ProfileParameters", "all", "read"),
     ("@skate.process", "profileName", "readProfileName"),
     ("integer", "quotient", "divideWhole"),
+    ("Headers", "all", "getAll"),
+    ("Query", "all", "getAll"),
 ];
 
 /// What `old` is called now on `owner` (a type, or a standard-library

@@ -78,7 +78,7 @@ fn index.main(): { aged: string, encoded: string, read: string, written: string[
             let entry%53: Result<string, MissingKey> = get(cookies%7, "bad")
             if(is_failure(entry%53), coerce(null to string | null), coerce(unwrap_ok(entry%53) to string | null))
         }, "none")), " | "), to_text(call @skate.map.Map.length(cookies%7))), " cookies")
-        let written%56: string[] = call @skate.http.Headers.all(response%40.headers#0, "set-cookie")
+        let written%56: string[] = call @skate.http.Headers.getAll(response%40.headers#0, "set-cookie")
         let written%57: string = or_else(call @skate.http.Headers.get(aged%50.headers#0, "set-cookie"), "")
         record { written%57, written%54, written%55, written%56 }
     }

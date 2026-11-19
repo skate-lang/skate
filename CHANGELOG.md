@@ -124,6 +124,8 @@ do for you.
     `profileName()` is `readProfileName()`.
   - `@skate.number`: `quotient` is `divideWhole` (`7.divideWhole(2)` is
     `3`), which `/=` on an `integer` now suggests.
+  - `@skate.http`: `headers.all(name)` and `query.all(name)` are
+    `getAll(name)`, beside `get`.
 
 ### Other changes
 

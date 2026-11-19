@@ -14,7 +14,7 @@ export type Method = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPT
 
 // A message's header names and values. A name may repeat -- and
 // `set-cookie` must, since it can't be joined with commas -- so `get`
-// gives the first value and `all` gives every one. Names are lowercase
+// gives the first value and `getAll` gives every one. Names are lowercase
 // and matched without case. Headers are read here and changed through
 // the message they belong to, with `setHeader`, `addHeader` and
 // `removeHeader`, so there is one way to change one.
@@ -23,7 +23,7 @@ export type Headers = native;
 // The first value sent under `name`, or `null` when there is none.
 export constant get = (self: Headers, name: string): string | null => native;
 // Every value sent under `name`, in the order they arrived.
-export constant all = (self: Headers, name: string): string[] => native;
+export constant getAll = (self: Headers, name: string): string[] => native;
 // Whether anything was sent under `name`.
 export constant has = (self: Headers, name: string): boolean => native;
 // Every name it holds, lowercase, in the order it first arrived. Named
@@ -36,9 +36,9 @@ export constant keys = (self: Headers): string[] => native;
 constant Headers.from = (entries: Map<string, string>): Headers => native;
 
 // A URL's query parameters. A name may repeat (`?tag=a&tag=b`), so `get`
-// gives the first value and `all` gives every one. **A trailing `[]` is
+// gives the first value and `getAll` gives every one. **A trailing `[]` is
 // stripped from a name**, so `?filter[]=a&filter[]=b` and
-// `?filter=a&filter=b` both give `all('filter')` two values. Names are
+// `?filter=a&filter=b` both give `getAll('filter')` two values. Names are
 // case-sensitive, unlike header names, which is why this is its own
 // type.
 export type Query = native;
@@ -46,7 +46,7 @@ export type Query = native;
 // The first value given for `name`, or `null` when there is none.
 export constant get = (self: Query, name: string): string | null => native;
 // Every value given for `name`, in the order they arrived.
-export constant all = (self: Query, name: string): string[] => native;
+export constant getAll = (self: Query, name: string): string[] => native;
 // Whether anything was given for `name`.
 export constant has = (self: Query, name: string): boolean => native;
 // Every name it holds, in the order it first arrived.
@@ -151,7 +151,7 @@ export type Request<$Params = {}> extends Message = {
 // Every `cookie` header's `name=value` pairs, the first of each name.
 constant readCookies = (headers: Headers): Map<string, string> => {
     mutable found: Map<string, string> = Map();
-    for (constant header in headers.all('cookie')) {
+    for (constant header in headers.getAll('cookie')) {
         for (constant pair in header.split(';')) {
             constant parts = pair.trim().split('=', limit = 2);
             constant name = parts[0] ?? '';
@@ -514,7 +514,7 @@ constant withoutCookie = (
     path: string,
     domain: string | null,
 ): Response => {
-    constant lines = response.headers.all('set-cookie');
+    constant lines = response.headers.getAll('set-cookie');
     mutable kept = response.removeHeader('set-cookie');
     for (constant line in lines) {
         if (sameCookie(line, name, path, domain) == false) {

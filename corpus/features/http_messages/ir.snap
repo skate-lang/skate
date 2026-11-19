@@ -31,8 +31,8 @@ fn index.main(): { added: string, body: string, chained: string, folded: string,
     let chained%8: Response = call @skate.http.$M extends Message.removeHeader(call @skate.http.$M extends Message.addHeader(call @skate.http.$M extends Message.setHeader(Response { call @skate.http.Headers.from(map_from_record(record {  })), bytes_from_text(""), 201: integer }, "content-type", "text/plain"), "set-cookie", "a"), "content-type")
     return {
         let written%10: string = or_else(call @skate.http.Headers.get(request%5.headers#0, "CONTENT-TYPE"), "none")
-        let written%11: string = add(add(add(add(or_else(call @skate.http.Headers.get(request%5.headers#0, "accept"), "none"), "/"), to_text(call @skate.http.Headers.has(request%5.headers#0, "accept"))), "/"), to_text(call @skate.array.$Item[].length(call @skate.http.Headers.all(request%5.headers#0, "accept"))))
-        let written%12: string = call @skate.array.string[].join(call @skate.http.Headers.all(twice%6.headers#0, "set-cookie"), "/")
+        let written%11: string = add(add(add(add(or_else(call @skate.http.Headers.get(request%5.headers#0, "accept"), "none"), "/"), to_text(call @skate.http.Headers.has(request%5.headers#0, "accept"))), "/"), to_text(call @skate.array.$Item[].length(call @skate.http.Headers.getAll(request%5.headers#0, "accept"))))
+        let written%12: string = call @skate.array.string[].join(call @skate.http.Headers.getAll(twice%6.headers#0, "set-cookie"), "/")
         let written%13: string = call @skate.array.string[].join(call @skate.http.Headers.keys(twice%6.headers#0), ",")
         let written%14: string = add(add(to_text(chained%8.status#2), "/"), call @skate.array.string[].join(call @skate.http.Headers.keys(chained%8.headers#0), ","))
         let written%15: string = or_else(call @skate.http.Headers.get(plain%7.headers#0, "content-type"), "none")

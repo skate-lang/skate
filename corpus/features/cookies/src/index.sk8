@@ -31,7 +31,7 @@ export constant main = (): { encoded: string, read: string, written: string[], a
     return {
         encoded: `Url.encodeComponent: {Url.encodeComponent('café ;/~')} back: {Url.decodeComponent('caf%C3%A9%20%3B%2F~') ?? '-'} broken: {Url.decodeComponent('%zz') ?? 'none'}`,
         read: `{cookies['a'] ?? '-'} | {cookies['theme'] ?? '-'} | {cookies['bad'] ?? 'none'} | {cookies.length} cookies`,
-        written: response.headers.all('set-cookie'),
+        written: response.headers.getAll('set-cookie'),
         aged: aged.headers.get('set-cookie') ?? '',
     };
 };

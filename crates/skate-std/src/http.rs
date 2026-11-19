@@ -17,12 +17,12 @@ pub const METHODS: &[&str] = &[
 
 pub(crate) const NATIVES: Natives = &[
     ("@skate.http.Headers.get", headers_get),
-    ("@skate.http.Headers.all", headers_all),
+    ("@skate.http.Headers.getAll", headers_get_all),
     ("@skate.http.Headers.has", headers_has),
     ("@skate.http.Headers.keys", headers_keys),
     ("@skate.http.Headers.from", headers_from),
     ("@skate.http.Query.get", query_get),
-    ("@skate.http.Query.all", query_all),
+    ("@skate.http.Query.getAll", query_get_all),
     ("@skate.http.Query.has", query_has),
     ("@skate.http.Query.keys", query_keys),
     ("@skate.http.Query.from", query_from),
@@ -156,7 +156,7 @@ fn headers_get(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     first(vm, args, Fields::Headers)
 }
 
-fn headers_all(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+fn headers_get_all(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     every(vm, args, Fields::Headers)
 }
 
@@ -176,7 +176,7 @@ fn query_get(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     first(vm, args, Fields::Query)
 }
 
-fn query_all(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+fn query_get_all(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     every(vm, args, Fields::Query)
 }
 

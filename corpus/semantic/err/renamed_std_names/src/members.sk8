@@ -1,6 +1,7 @@
 // Members of the standard library's types by the names they had before
 // every function's name started with a verb: each is renamed in place.
 import @skate.crypto [Totp];
+import @skate.http [Request];
 import @skate.json [Json];
 import @skate.process [Environment, ProfileParameters];
 import @skate.sql [Database, sql];
@@ -18,3 +19,5 @@ constant variables = (): Environment => Environment.all();
 constant parameters = (): ProfileParameters => ProfileParameters.all();
 constant profile = (): string => profileName();
 constant half = (count: integer): integer => count.quotient(2);
+constant cookies = (request: Request): string[] => request.headers.all('cookie');
+constant tags = (request: Request): string[] => request.url.query.all('tag');
