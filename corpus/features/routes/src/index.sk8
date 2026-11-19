@@ -1,6 +1,6 @@
-// feature: a query decodes into a type with every issue named by parameter (400); a route table picks the most specific route whatever the order, reads typed values from the raw path, falls back past a value that doesn't fit, and answers 404, 405 with `allow`, and HEAD; a route fills a path and matches by hand
+// feature: a query decodes into a type with every issue named by parameter (400); a route table picks the most specific route whatever the order, reads typed values from the raw path, falls back past a value that doesn't fit (to a repeat beside it, or a wildcard a level up), takes optional parts and trailing slashes as the pattern says, and answers 404, 405 with `allow`, and HEAD; a route fills a path and matches by hand
 // describes: "Web runtime model"
-// expect: { backedOut: '200 comments on new', badQuery: '400 {"title":"Bad Request","status":400,"detail":"`page` should be `integer`, but it\'s the string \\"two\\"","errors":[{"parameter":"page","detail":"should be `integer`, but it\'s the string \\"two\\""}]}', byHand: 'edit 5 / no match', canonical: '404', encoded: '200 entry a/b', fallBack: '200 file abc', filled: '/entries/a%2Fb /posts /posts/hi /tags/a/b', head: '200 home', literalFirst: '200 new form', notFound: '404', paramFirst: '200 new form', query: 'page 2 tags a+b', repeated: '200 tags a+b', typed: '200 entry 42', wrongMethod: '405 GET, HEAD, POST', wrongMethodJson: '405 {"title":"Method Not Allowed","status":405,"detail":"this page answers GET, HEAD, POST"}', year: '200 year 2026' }
+// expect: { backedOut: '200 comments on new', badQuery: '400 {"title":"Bad Request","status":400,"detail":"`page` should be `integer`, but it\'s the string \\"two\\"","errors":[{"parameter":"page","detail":"should be `integer`, but it\'s the string \\"two\\""}]}', byHand: 'edit 5 / no match', canonical: '404', docsPage: '200 docs page 7', encoded: '200 entry a/b', fallBack: '200 file abc', filled: '/entries/a%2Fb /posts /posts/hi /tags/a/b', guides: '200 guide v1 / 200 any guide', head: '200 home', literalFirst: '200 new form', notFound: '404', paramFirst: '200 new form', posts: '200 post index / 200 post hi', query: 'page 2 tags a+b', repeated: '200 tags a+b', shopItem: '200 item 7 in books', throughTail: '200 docs intro', trailing: '200 feed / 200 feed / 404', typed: '200 entry 42', upALevel: '200 shop /shop/books/abc', wrongMethod: '405 GET, HEAD, POST', wrongMethodJson: '405 {"title":"Method Not Allowed","status":405,"detail":"this page answers GET, HEAD, POST"}', year: '200 year 2026' }
 
 import @skate.http [Request, Response, Route, Routes];
 import @skate.test [createResponse];
@@ -83,6 +83,65 @@ constant pages = Routes.create(Context)
     .add('GET', '/files/:id', handleFileId)
     .add('GET', '/files/*', handleFile);
 
+constant handleDocPage = (
+    context: Context,
+    request: Request<{ page: integer }>,
+    response: Response,
+): Result<Response, Error> => ok(response.setText(`docs page {request.params.page}`));
+constant handleDocPath = (
+    context: Context,
+    request: Request<{ path: string[] }>,
+    response: Response,
+): Result<Response, Error> => ok(response.setText(`docs {request.params.path.join('/')}`));
+constant handleShopItem = (
+    context: Context,
+    request: Request<{ category: string, id: integer }>,
+    response: Response,
+): Result<Response, Error> =>
+    ok(response.setText(`item {request.params.id} in {request.params.category}`));
+constant handleShop = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => ok(response.setText(`shop {request.url.path}`));
+constant handlePost = (
+    context: Context,
+    request: Request<{ slug: string | null }>,
+    response: Response,
+): Result<Response, Error> => ok(response.setText(`post {request.params.slug ?? 'index'}`));
+constant handleFeed = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => ok(response.setText('feed'));
+constant handleGuide = (
+    context: Context,
+    request: Request<{ version: string }>,
+    response: Response,
+): Result<Response, Error> => ok(response.setText(`guide {request.params.version}`));
+constant handleAnyGuide = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => ok(response.setText('any guide'));
+
+// `:page` and `:id` are integers, so a segment that isn't one passes
+// them over: `/docs/intro` to the repeat beside `:page`, and
+// `/shop/books/abc` to the wildcard a level up.
+constant fallThrough = Routes.create(Context)
+    .add('GET', '/docs/:page', handleDocPage)
+    .add('GET', '/docs/:path+', handleDocPath)
+    .add('GET', '/shop/:category/:id', handleShopItem)
+    .add('GET', '/shop/*', handleShop)
+    .add('GET', '/posts{/:slug}?', handlePost)
+    .add('GET', '/feed{/}?', handleFeed)
+    .add('GET', '/plain', handleFeed)
+    // The route, not the path's shape, is what's more specific:
+    // `/guide/:version/*` takes `/guide/v1/intro`, though the other
+    // spells `v1` out.
+    .add('GET', '/guide{/v1}?/*', handleAnyGuide)
+    .add('GET', '/guide/:version/*', handleGuide);
+
 constant run = (
     table: Routes<Context>,
     method: 'GET' | 'POST' | 'HEAD' | 'DELETE',
@@ -124,16 +183,23 @@ export constant main = (): {
     badQuery: string,
     byHand: string,
     canonical: string,
+    docsPage: string,
     encoded: string,
     fallBack: string,
     filled: string,
+    guides: string,
     head: string,
     literalFirst: string,
     notFound: string,
     paramFirst: string,
+    posts: string,
     query: string,
     repeated: string,
+    shopItem: string,
+    throughTail: string,
+    trailing: string,
     typed: string,
+    upALevel: string,
     wrongMethod: string,
     wrongMethodJson: string,
     year: string,
@@ -157,6 +223,17 @@ export constant main = (): {
         repeated: run(pages, 'GET', '/tags/a/b'),
         year: run(pages, 'GET', '/years/2026'),
         fallBack: run(pages, 'GET', '/files/abc'),
+        docsPage: run(fallThrough, 'GET', '/docs/7'),
+        throughTail: run(fallThrough, 'GET', '/docs/intro'),
+        shopItem: run(fallThrough, 'GET', '/shop/books/7'),
+        upALevel: run(fallThrough, 'GET', '/shop/books/abc'),
+        posts: `{run(fallThrough, 'GET', '/posts')} / {run(fallThrough, 'GET', '/posts/hi')}`,
+        trailing: [
+            run(fallThrough, 'GET', '/feed'),
+            run(fallThrough, 'GET', '/feed/'),
+            run(fallThrough, 'GET', '/plain/'),
+        ].join(' / '),
+        guides: `{run(fallThrough, 'GET', '/guide/v1/intro')} / {run(fallThrough, 'GET', '/guide/intro')}`,
         byHand: `{byHand('/entries/5/edit')} / {byHand('/entries/x/edit')}`,
         // A query decodes like a form, every issue named by its parameter.
         query: listing('/entries?page=2&tag=a&tag=b'),

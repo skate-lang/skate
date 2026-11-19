@@ -11,15 +11,20 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 use indexmap::IndexMap;
 use regex::Regex;
 use skate_bytecode::{TypeDesc, Width};
 use skate_route::{Pattern, Relation};
-use skate_vm::{Args, Json, Resource, Trap, Value, Vm};
+use skate_vm::heap::Counted;
+use skate_vm::{Args, Json, Record, Resource, Trap, Value, Vm};
 
 use crate::{Natives, panic, wrong};
+
+mod tree;
+
+use tree::{Found, Tree};
 
 pub(crate) const NATIVES: Natives = &[
     ("@skate.http.Route.create", create),
@@ -130,10 +135,12 @@ fn create(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 /// path doesn't match.
 fn captures(source: &str, raw_path: &str) -> Result<Option<Value>, Trap> {
     let pair = compiled(source)?;
-    let (pattern, regex) = (&pair.0, &pair.1);
-    let Some(found) = regex.captures(raw_path) else {
-        return Ok(None);
-    };
+    Ok(values(&pair.0, &pair.1, raw_path))
+}
+
+/// [`captures`] for a pattern already compiled.
+fn values(pattern: &Pattern, regex: &Regex, raw_path: &str) -> Option<Value> {
+    let found = regex.captures(raw_path)?;
     let mut object: IndexMap<String, Value> = IndexMap::new();
     for param in pattern.params() {
         let Some(text) = found.name(&param.name) else {
@@ -152,7 +159,29 @@ fn captures(source: &str, raw_path: &str) -> Result<Option<Value>, Trap> {
         };
         object.insert(param.name, value);
     }
-    Ok(Some(Value::json(Json::Object(object))))
+    Some(Value::json(Json::Object(object)))
+}
+
+/// The values read into the route's type, if they fit it.
+fn decoded(vm: &mut Vm<'_>, ty: &TypeDesc, values: &Value) -> Result<Option<Value>, Trap> {
+    let Ok(params) = crate::json::decode_path(vm, ty, values) else {
+        return Ok(None);
+    };
+    Ok(Some(crate::json::gated(vm, ty, params)?))
+}
+
+/// `request` with `params`, a route's values.
+fn with_params(vm: &Vm<'_>, request: &Value, url: Value, params: Value) -> Value {
+    vm.std_record(
+        "Request",
+        &[
+            ("method", vm.field(request, "method")),
+            ("url", url),
+            ("headers", vm.field(request, "headers")),
+            ("body", vm.field(request, "body")),
+            ("params", params),
+        ],
+    )
 }
 
 /// The request with the route's values in `params`, if the route takes
@@ -166,20 +195,10 @@ fn matched(vm: &mut Vm<'_>, route: &Value, request: &Value) -> Result<Option<Val
     let Some(values) = captures(&source, raw_path.as_str())? else {
         return Ok(None);
     };
-    let Ok(params) = crate::json::decode_path(vm, &ty, &values) else {
+    let Some(params) = decoded(vm, &ty, &values)? else {
         return Ok(None);
     };
-    let params = crate::json::gated(vm, &ty, params)?;
-    Ok(Some(vm.std_record(
-        "Request",
-        &[
-            ("method", vm.field(request, "method")),
-            ("url", url),
-            ("headers", vm.field(request, "headers")),
-            ("body", vm.field(request, "body")),
-            ("params", params),
-        ],
-    )))
+    Ok(Some(with_params(vm, request, url, params)))
 }
 
 /// `route.match(request)`.
@@ -297,68 +316,104 @@ fn file_content_type(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     }
 }
 
-/// Whether a route added for `route` answers a request with `asked`: a
-/// `GET` route answers `HEAD` too (RFC 9110), and the server sends
-/// `HEAD` its headers without the body.
-fn answers(route: &str, asked: &str) -> bool {
-    route == asked || (route == "GET" && asked == "HEAD")
+/// A route table's tree, and each route's parameters' type.
+struct Index {
+    tree: Tree,
+    types: Vec<TypeDesc>,
+}
+
+thread_local! {
+    /// Each route table's index, built the first time the table is
+    /// dispatched on this thread and kept while the table lives: for a
+    /// top-level table, which each thread keeps once thawed, as long as
+    /// the program is loaded. Keyed by the table's record, held weakly,
+    /// so its address can't be reused while the entry is here; a record
+    /// changed in place moves out of that allocation, so its entry no
+    /// longer matches.
+    static INDEXES: RefCell<Vec<Cached>> = const { RefCell::new(Vec::new()) };
+}
+
+/// A table's record, held weakly, and its index.
+type Cached = (Weak<Counted<Record>>, Rc<Index>);
+
+/// `routes`'s index, from this thread's cache or built now.
+fn index_of(vm: &Vm<'_>, routes: &Value) -> Result<Rc<Index>, Trap> {
+    let Value::Record(record) = routes else {
+        return Err(wrong("a `Routes` that isn't one"));
+    };
+    let cached = INDEXES.with(|indexes| {
+        indexes
+            .borrow()
+            .iter()
+            .find(|(key, _)| key.strong_count() > 0 && key.as_ptr() == Rc::as_ptr(record))
+            .map(|(_, index)| index.clone())
+    });
+    if let Some(index) = cached {
+        return Ok(index);
+    }
+    let methods = items(&vm.field(routes, "methods"));
+    let mut entries = Vec::new();
+    let mut types = Vec::new();
+    for (method, route) in methods.iter().zip(items(&vm.field(routes, "routes"))) {
+        let (source, ty) = route_of(&route)?;
+        entries.push(tree::Route {
+            method: method.as_str().to_string(),
+            compiled: compiled(&source)?,
+        });
+        types.push(ty);
+    }
+    let index = Rc::new(Index {
+        tree: Tree::new(entries),
+        types,
+    });
+    INDEXES.with(|indexes| {
+        let mut indexes = indexes.borrow_mut();
+        indexes.retain(|(key, _)| key.strong_count() > 0);
+        indexes.push((Rc::downgrade(record), index.clone()));
+    });
+    Ok(index)
 }
 
 /// `routes.dispatch(context, request, response)` once the origin is
-/// checked (`routeRequest`): the handler of the most
-/// specific route that takes the request; one whose values don't fit is
-/// passed over, so a less specific route may take the path. Otherwise a
-/// failed `MethodNotAllowed` when a route has the path for other
-/// methods, or a failed `NotFound`.
+/// checked (`routeRequest`): the handler of the most specific route that
+/// takes the request, found in the table's tree; one whose values don't
+/// fit is passed over, so a less specific route may take the path.
+/// Otherwise a failed `MethodNotAllowed` when a route has the path for
+/// other methods, or a failed `NotFound`.
+///
+/// The matched values stay in this function between the match and the
+/// handler, never in a closure: when a route's handler is a chain of
+/// steps composed at load, they go in a slot of the run's, set around
+/// the chain's call and restored after it (a handler may dispatch
+/// another table), for the innermost step to give the handler.
 fn dispatch(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let routes = vm.arg(args, 0).clone();
     let context = vm.arg(args, 1).clone();
     let request = vm.arg(args, 2).clone();
     let response = vm.arg(args, 3).clone();
-    let methods = items(&vm.field(&routes, "methods"));
-    let all = items(&vm.field(&routes, "routes"));
-    let handlers = items(&vm.field(&routes, "handlers"));
+    let index = index_of(vm, &routes)?;
     let asked = vm.field(&request, "method").as_str().to_string();
     let url = vm.field(&request, "url");
     let raw_path = vm.field(&url, "rawPath").as_str().to_string();
 
-    // The routes that take the path (its values fitting their types), by
-    // method: `/entries/abc` is no page at all for `/entries/:id`.
-    let mut candidates: Vec<usize> = Vec::new();
-    let mut allowed: Vec<String> = Vec::new();
-    for (i, route) in all.iter().enumerate() {
-        let (source, _) = route_of(route)?;
-        if captures(&source, &raw_path)?.is_none() || matched(vm, route, &request)?.is_none() {
-            continue;
+    let found = index.tree.find(&raw_path, &asked, &mut |i| {
+        let (pattern, regex) = &*index.tree.route(i).compiled;
+        match values(pattern, regex, &raw_path) {
+            Some(values) => decoded(vm, &index.types[i], &values),
+            None => Ok(None),
         }
-        let method = methods[i].as_str();
-        for name in [method, "HEAD"] {
-            let added = name == method || method == "GET";
-            if added && !allowed.iter().any(|a| a == name) {
-                allowed.push(name.to_string());
-            }
-        }
-        if answers(method, &asked) {
-            candidates.push(i);
-        }
-    }
-    // Most specific first: the table refused conflicts, so any two that
-    // share a path are ordered.
-    let mut ordered: Vec<(usize, Rc<(Pattern, Regex)>)> = Vec::new();
-    for i in candidates {
-        ordered.push((i, compiled(&route_of(&all[i])?.0)?));
-    }
-    ordered.sort_by(|(_, a), (_, b)| match a.0.relation(&b.0) {
-        Relation::MoreSpecific => std::cmp::Ordering::Less,
-        Relation::LessSpecific => std::cmp::Ordering::Greater,
-        _ => std::cmp::Ordering::Equal,
-    });
-    for (i, _) in ordered {
-        if let Some(matched) = matched(vm, &all[i], &request)? {
-            let handler = handlers[i].clone();
+    })?;
+    let allowed = match found {
+        Found::Route(i, params) => {
+            let handler = match vm.field(&routes, "handlers") {
+                Value::Array(handlers) => handlers[i].clone(),
+                _ => return Err(wrong("a `Routes` without its handlers")),
+            };
+            let matched = with_params(vm, &request, url, params);
             return vm.call_value(&handler, vec![context, matched, response]);
         }
-    }
+        Found::Allowed(allowed) => allowed,
+    };
     let error = if allowed.is_empty() {
         let path = vm.field(&url, "path");
         vm.std_record(
