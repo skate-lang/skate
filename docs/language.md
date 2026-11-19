@@ -1958,7 +1958,7 @@ import @skate.io [print];
 export constant main = (start: integer, step: integer = 1, quiet: boolean = false): void => {
     mutable left = start;
     while (left > 0) {
-        if (!quiet) {
+        if (quiet == false) {
             print(`{left}`);
         }
         left -= step;

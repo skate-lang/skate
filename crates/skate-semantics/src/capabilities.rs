@@ -55,6 +55,9 @@ pub fn classify(symbol: &str) -> &'static [&'static str] {
         // review of a package's grant should see.
         "@skate.process.profileName" => &["environment"],
         "@skate.log.log" => &["log"],
+        // Writing to the process's standard output or error: what the
+        // operator sees, as the log is.
+        _ if symbol.starts_with("@skate.io.") => &["log"],
         _ if symbol.starts_with("@skate.crypto.") => &["crypto"],
         "@skate.bytes.bytes.random" => &["crypto"],
         _ => &[],
