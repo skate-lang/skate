@@ -29,6 +29,7 @@
 //! [Unicode MessageFormat 2]: https://github.com/unicode-org/message-format-wg
 
 pub mod message;
+pub mod plural;
 pub mod resource;
 pub mod write;
 
