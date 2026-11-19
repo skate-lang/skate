@@ -365,12 +365,12 @@ describe('the handshake', () => {
     });
     test('authenticates as the URL\'s user, and refuses a wrong password', () => {
         run(redis`ACL SETUSER client-user reset on >right ~* +@all`);
-        constant wrong = server(user = 'client-user', password = Secret.of('wrong'));
+        constant wrong = server(user = 'client-user', password = Secret.create('wrong'));
         assertEqual(
             said(connected(wrong)),
             `connect: couldn't connect to redis://client-user@{host()}: the server refused the password for the user \`client-user\` (\`WRONGPASS\`): check \`password\`, and the user name before the host in the URL (\`default\` when there's none)`,
         );
-        constant right = server(user = 'client-user', password = Secret.of('right'));
+        constant right = server(user = 'client-user', password = Secret.create('right'));
         assertEqual(said(whoAmI(right)), 'client-user');
         assertEqual(said(whoAmI(cache)), 'default');
     });

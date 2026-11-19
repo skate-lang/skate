@@ -31,10 +31,10 @@ export constant main = (): {
     // A variable works as a key too, as for a `Map`.
     constant field = 'count';
     return {
-        name: payload['user']?.['name']?.as(string) ?? 'none',
-        item: tags?.[1]?.as(string) ?? 'none',
-        price: payload['price']?.as(decimal) ?? 0,
-        total: payload[field]?.as(integer) ?? 0,
+        name: payload['user']?.['name']?.readAs(string) ?? 'none',
+        item: tags?.[1]?.readAs(string) ?? 'none',
+        price: payload['price']?.readAs(decimal) ?? 0,
+        total: payload[field]?.readAs(integer) ?? 0,
         keys: payload.keys?.join(',') ?? 'not an object',
         // A member that isn't there is `null`; one that is JSON's `null`
         // is a `Json`, and says so with `isNull`.
@@ -45,8 +45,8 @@ export constant main = (): {
         wrongKind: tags?.['name'] == null && payload[0] == null,
         // `as` gives `null` for a value of another kind: the price is a
         // number, not a string.
-        mismatch: payload['price']?.as(string) ?? 'none',
+        mismatch: payload['price']?.readAs(string) ?? 'none',
         // Any plain-data type can be read, a record type included.
-        nested: payload['user']?.as(type { name: string, tags: string[] })?.name ?? 'none',
+        nested: payload['user']?.readAs(type { name: string, tags: string[] })?.name ?? 'none',
     };
 };

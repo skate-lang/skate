@@ -60,7 +60,7 @@ export constant main = (): string[] => {
         describe(Json.decode(Order, '{"id": 7, "status": "open"}')),
         describe(Json.decode(Order, '{"id": 7,\n "lines": [],\n}')),
         shown(user?.['name']),
-        user?.['name']?.as(string) ?? 'no name',
+        user?.['name']?.readAs(string) ?? 'no name',
         shown(user?.['tags']?.[1]),
         shown(user?.['tags']?.[2]),
         shown(event['n']),
@@ -68,7 +68,7 @@ export constant main = (): string[] => {
         // A std getter written in Skate, not native: a request's body
         // that isn't JSON answers 400.
         `status {InvalidJsonBody({ line: 1, column: 1, reason: 'x' }).status}`,
-        `{event['n']?.as(decimal) ?? 0}`,
+        `{event['n']?.readAs(decimal) ?? 0}`,
         `{event.keys?.length ?? 0} members`,
         Json.encode(event),
         Json.encode(kept),

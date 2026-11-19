@@ -37,7 +37,7 @@ fn index.main(): { array: string, bytes: string, empty: string, escaped: string,
     let score%8: float = 1.5: float
     let big%9: u64 = 18446744073709551615: u64
     let price%10: decimal = 2.50: decimal
-    let token%11: Secret<string> = call @skate.secret.Secret.of("sk_live_4f1c")
+    let token%11: Secret<string> = call @skate.secret.Secret.create("sk_live_4f1c")
     return {
         let written%12: string = call @skate.redis.@toString(call @skate.redis.joined([call @skate.redis.words(["SET", add("page:", path%0)]: string[], "SET page:?"), call @skate.redis.argument(body%2, type bytes), call @skate.redis.words(["EX", "300"]: string[], "EX 300")]: RedisCommand[]))
         let written%13: string = call @skate.redis.@toString(call @skate.redis.joined([call @skate.redis.words(["HSET", add("profile:", to_text(id%5)), "name"]: string[], "HSET profile:? name"), call @skate.redis.argument("Ann Lee", type string), call @skate.redis.words(["visits"]: string[], "visits"), call @skate.redis.argument(3: integer, type integer)]: RedisCommand[]))

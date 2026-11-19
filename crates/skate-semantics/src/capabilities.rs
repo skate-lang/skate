@@ -225,11 +225,11 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.io.Stdout.write",
     // @skate.json
     "@skate.json.InvalidJson.message",
-    "@skate.json.Json.as",
+    "@skate.json.Json.readAs",
     "@skate.json.Json.at",
     "@skate.json.Json.decode",
     "@skate.json.Json.encode",
-    "@skate.json.Json.from",
+    "@skate.json.Json.fromData",
     "@skate.json.Json.get",
     "@skate.json.Json.isNull",
     "@skate.json.Json.keys",
@@ -289,7 +289,7 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.regex.Regex.split",
     "@skate.regex.Regex.wholeMatch",
     // @skate.secret
-    "@skate.secret.Secret.of",
+    "@skate.secret.Secret.create",
     "@skate.secret.Secret.reveal",
     // @skate.set
     "@skate.set.Set.add",

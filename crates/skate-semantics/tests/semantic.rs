@@ -891,8 +891,23 @@ fn an_old_standard_library_name_is_fixed_to_its_new_one() {
             "members.sk8",
             "oneOrNull",
             &[
-                "constant maybe = (db: Database): string | null => db.fetchOneOrNull(string, sql`SELECT name FROM users`) ?? null;",
+                "constant maybe = (db: Database): string | null => db.fetchOneOrNull(string, sql`SELECT name`) ?? null;",
             ],
+        ),
+        (
+            "members.sk8",
+            "as",
+            &["constant name = (json: Json): string => json['name']?.readAs(string) ?? '';"],
+        ),
+        (
+            "members.sk8",
+            "from",
+            &["constant wrapped = (count: integer): Json => Json.fromData(count);"],
+        ),
+        (
+            "members.sk8",
+            "of",
+            &["constant hidden = (password: string): Secret<string> => Secret.create(password);"],
         ),
     ] {
         assert_eq!(

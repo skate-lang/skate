@@ -364,7 +364,7 @@ constant find = (
     constant at = Timestamp.now();
     return ok(null) if (at >= self.expiry(stored));
     try self.recordUse(key, stored, at, held);
-    constant data = stored.data.as($Data);
+    constant data = stored.data.readAs($Data);
     if (data == null) {
         constant problem = Json.decode($Data, Json.encode(stored.data));
         if (problem is failed: DecodeError) {
@@ -534,7 +534,7 @@ export constant save = (
     }
     // A new session, or a renewed one: a new identifier and a new start.
     constant id = bytes.random(32).toBase64(urlSafe = true);
-    constant stored = Stored({ created: at, seen: at, data: Json.from(data) });
+    constant stored = Stored({ created: at, seen: at, data: Json.fromData(data) });
     try sessions.backend.removeExpired(at);
     try sessions.write(keyOf(id), stored);
     if (old != null) {
@@ -587,7 +587,7 @@ constant rewrite = (
     if (kept != null && Json.decode(Stored, kept) is before: Stored) {
         created = before.created;
     }
-    try sessions.write(key, Stored({ created, seen: at, data: Json.from(data) }));
+    try sessions.write(key, Stored({ created, seen: at, data: Json.fromData(data) }));
     self.lock.release();
 };
 
@@ -728,7 +728,7 @@ export constant guardStream = (
 constant fitting = (
     self: SessionStore<$Data>,
     $Data: type extends Data,
-): (data: Json) => boolean => (data: Json): boolean => (data.as($Data) is null) == false;
+): (data: Json) => boolean => (data: Json): boolean => (data.readAs($Data) is null) == false;
 
 // What a guarded connection's check is given: the connection's id,
 // since the connection itself belongs to its own runs.

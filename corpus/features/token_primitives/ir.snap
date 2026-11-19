@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "base64url (`urlSafe`) writes and reads `-`/`_` without padding, refusing the standard alphabet and `=`; `Json.from` turns a `Data` value into the `Json` that `Json.encode` writes, read back with `as`"
+description: "base64url (`urlSafe`) writes and reads `-`/`_` without padding, refusing the standard alphabet and `=`; `Json.fromData` turns a `Data` value into the `Json` that `Json.encode` writes, read back with `as`"
 ---
 fn index.shown(result%0: Result<bytes, Error>): string {
     return {
@@ -25,8 +25,8 @@ fn index.main(): { fromJson: string, read: string, written: string } {
         let result%4: Result<Timestamp, InvalidTimestamp> = call @skate.timestamp.Timestamp.parse("2026-01-02T03:04:05Z")
         if(is_failure(result%4), panic("instant", cause: result%4), unwrap_ok(result%4))
     }, 2: integer }
-    let json%6: Json = call @skate.json.Json.from(visitor%5, type Visitor)
-    let back%7: Visitor | null = call @skate.json.Json.as(json%6, type Visitor)
+    let json%6: Json = call @skate.json.Json.fromData(visitor%5, type Visitor)
+    let back%7: Visitor | null = call @skate.json.Json.readAs(json%6, type Visitor)
     return {
         let written%13: string = add(add(add(add({
             let arg0%8: bytes = data%1
@@ -39,7 +39,7 @@ fn index.main(): { fromJson: string, read: string, written: string } {
             if(test(value%10 is null), coerce(null to string | null), coerce(downcast(value%10 to Visitor).name#0 to string | null))
         }, "-"), " "), or_else({
             let value%11: Json | null = call @skate.json.Json.get(json%6, "since")
-            if(test(value%11 is null), coerce(null to string | null), call @skate.json.Json.as(downcast(value%11 to Json), type string))
+            if(test(value%11 is null), coerce(null to string | null), call @skate.json.Json.readAs(downcast(value%11 to Json), type string))
         }, "-")), " "), to_text(or_else({
             let value%12: Visitor | null = back%7
             if(test(value%12 is null), coerce(null to integer | null), coerce(downcast(value%12 to Visitor).visits#2 to integer | null))

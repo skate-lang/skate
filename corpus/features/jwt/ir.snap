@@ -144,7 +144,7 @@ fn index.outcome(result%0: Result<Claims, Forbidden>): string {
 }
 
 fn index.main(): { changed: string, otherAlgorithm: string, otherKey: string, read: string, written: string } {
-    let key%0: Secret<bytes> = call @skate.secret.Secret.of(bytes_from_text("your-256-bit-secret"))
+    let key%0: Secret<bytes> = call @skate.secret.Secret.create(bytes_from_text("your-256-bit-secret"))
     let other%5: string = add(add(call index.encoded(bytes_from_text("{\"alg\":\"HS512\",\"typ\":\"JWT\"}")), "."), or_else({
         let entry%4: Result<string, IndexOutOfRange> = get({
             let arg0%1: string = g15
@@ -158,7 +158,7 @@ fn index.main(): { changed: string, otherAlgorithm: string, otherKey: string, re
     return {
         let written%11: string = call index.outcome(call index.verify(key%0, g15))
         let written%12: string = if(equal(call index.sign(key%0, Claims { "1234567890", "John Doe", 1516239022: integer }), g15), "same", "different")
-        let written%13: string = call index.outcome(call index.verify(call @skate.secret.Secret.of(bytes_from_text("another-256-bit-secret")), g15))
+        let written%13: string = call index.outcome(call index.verify(call @skate.secret.Secret.create(bytes_from_text("another-256-bit-secret")), g15))
         let written%14: string = call index.outcome(call index.verify(key%0, {
             let arg0%7: string = g15
             let arg1%8: string = "eyJzdWIi"

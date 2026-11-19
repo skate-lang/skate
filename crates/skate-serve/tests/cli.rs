@@ -980,7 +980,7 @@ type Parameters = { payments: 'sandbox' | 'live' };
 constant parameters = try ProfileParameters.decode(Parameters, ProfileParameters.all());
 
 constant respond = (context: {}, request: Request, response: Response): Response => response.setText(
-    `{parameters.payments}/{ProfileParameters.all()['payments']?.as(string) ?? 'none'}`,
+    `{parameters.payments}/{ProfileParameters.all()['payments']?.readAs(string) ?? 'none'}`,
 );
 
 export constant app = Application.create(context = {}, onRequest = respond);

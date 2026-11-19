@@ -26,8 +26,8 @@ export constant main = (): {
     signing: string,
     verifying: string,
 } => {
-    constant signing = SigningKey.parse(Secret.of(pem)) ?? panic('the fixed key parses');
-    constant encryption = EncryptionKey.parse(Secret.of(bytes.random(32).toBase64())) ??
+    constant signing = SigningKey.parse(Secret.create(pem)) ?? panic('the fixed key parses');
+    constant encryption = EncryptionKey.parse(Secret.create(bytes.random(32).toBase64())) ??
         panic('32 bytes');
     constant held = Lock.acquire('native-type-tests', Duration.fromSeconds(1)) ??
         panic('a free lock');

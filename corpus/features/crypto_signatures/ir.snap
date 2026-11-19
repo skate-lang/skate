@@ -30,7 +30,7 @@ fn index.checked(key%0: VerifyingKey, data%1: bytes, signature%2: bytes): string
 
 fn index.keyProblem(text%0: string): string {
     return {
-        let matched%1: Result<SigningKey, InvalidKey> = call @skate.crypto.SigningKey.parse(call @skate.secret.Secret.of(text%0))
+        let matched%1: Result<SigningKey, InvalidKey> = call @skate.crypto.SigningKey.parse(call @skate.secret.Secret.create(text%0))
         if(test(matched%1 is InvalidKey), {
             let error%2: InvalidKey = downcast(matched%1 to InvalidKey)
             call @skate.crypto.InvalidKey.message(error%2)
@@ -73,14 +73,14 @@ fn index.secondPem(): string {
 
 fn index.first(): SigningKey {
     return {
-        let result%0: Result<SigningKey, InvalidKey> = call @skate.crypto.SigningKey.parse(call @skate.secret.Secret.of(g15))
+        let result%0: Result<SigningKey, InvalidKey> = call @skate.crypto.SigningKey.parse(call @skate.secret.Secret.create(g15))
         if(is_failure(result%0), panic("a key", cause: result%0), unwrap_ok(result%0))
     }
 }
 
 fn index.second(): SigningKey {
     return {
-        let result%0: Result<SigningKey, InvalidKey> = call @skate.crypto.SigningKey.parse(call @skate.secret.Secret.of(g16))
+        let result%0: Result<SigningKey, InvalidKey> = call @skate.crypto.SigningKey.parse(call @skate.secret.Secret.create(g16))
         if(is_failure(result%0), panic("a key", cause: result%0), unwrap_ok(result%0))
     }
 }

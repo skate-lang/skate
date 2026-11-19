@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "base64url (`urlSafe`) writes and reads `-`/`_` without padding, refusing the standard alphabet and `=`; `Json.from` turns a `Data` value into the `Json` that `Json.encode` writes, read back with `as`"
+description: "base64url (`urlSafe`) writes and reads `-`/`_` without padding, refusing the standard alphabet and `=`; `Json.fromData` turns a `Data` value into the `Json` that `Json.encode` writes, read back with `as`"
 ---
 fn index.shown (src/index.sk8) params=1 captures=0 frame=11
     ; r0=result r1=matched r2=data
@@ -59,13 +59,13 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=87
    27  UnwrapOk r17, r4
    28  LoadInt r18, 2                       ; 22:17
    29  MakeRecord r5, Visitor, r16          ; 19:32
-   30  Move r16, r5                         ; 24:31
+   30  Move r16, r5                         ; 24:35
    31  LoadConst r17, type Visitor          ; 24:21
-   32  Call r16, @skate.json.Json.from
+   32  Call r16, @skate.json.Json.fromData
    33  Move r6, r16
    34  Copy r16, r6                         ; 25:21
-   35  LoadConst r17, type Visitor          ; 25:29
-   36  Call r16, @skate.json.Json.as        ; 25:21
+   35  LoadConst r17, type Visitor          ; 25:33
+   36  Call r16, @skate.json.Json.readAs    ; 25:21
    37  Move r7, r16
    38  Copy r8, r1                          ; 27:20
    39  Copy r21, r8
@@ -152,16 +152,16 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=87
   120  LoadNull r71
   121  Jump -> 126
   122  Move r75, r11
-  123  LoadConst r76, type string           ; 32:59
-  124  Call r75, @skate.json.Json.as        ; 32:41
+  123  LoadConst r76, type string           ; 32:63
+  124  Call r75, @skate.json.Json.readAs    ; 32:41
   125  Move r71, r75
   126  IsNull r77, r71
   127  JumpIfFalse r77, -> 129
-  128  LoadConst r71, "-"                   ; 32:70
+  128  LoadConst r71, "-"                   ; 32:74
   129  ConcatStr r64, r65, r71              ; 32:19
   130  LoadConst r78, " "
   131  ConcatStr r63, r64, r78
-  132  Move r12, r7                         ; 32:76
+  132  Move r12, r7                         ; 32:80
   133  IsNull r81, r12
   134  JumpIfFalse r81, -> 137
   135  LoadNull r80
@@ -170,8 +170,8 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=87
   138  GetField r80, r82, .visits, #2
   139  IsNull r83, r80
   140  JumpIfFalse r83, -> 142
-  141  LoadInt r80, 0                       ; 32:92
-  142  ToText r79, r80, s64                 ; 32:76
+  141  LoadInt r80, 0                       ; 32:96
+  142  ToText r79, r80, s64                 ; 32:80
   143  ConcatStr r15, r63, r79              ; 32:19
   144  Move r84, r15
   145  Move r85, r14                        ; 30:15

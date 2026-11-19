@@ -70,40 +70,78 @@ notice[N0200]: `members` isn't used: nothing imports it from the entrypoint
   ╰ note: Only files imported (directly or indirectly) from the entrypoint `src/index.sk8` or a script are compiled by `skate serve` and built into a `.sk8r` by `skate build`; a script is a file that exports `main`, run by `skate run`.
 
 error[E0325]: `Database` has no field, property or function `all`
-  ╭▸ src/members.sk8:5:52
+  ╭▸ src/members.sk8:6:52
   │
-5 │ constant everyone = (db: Database): string[] => db.all(string, sql`SELECT name FROM users`) ?? [];
+6 │ constant everyone = (db: Database): string[] => db.all(string, sql`SELECT name FROM users`) ?? [];
   │                                                    ━━━ not a member of `Database`
   │
   ╰ note: `all` is now `fetchAll`: every standard-library function's name starts with a verb, which says what it does.
 help: write `fetchAll` (`skate check --write` can apply this)
   ╭╴
-5 - constant everyone = (db: Database): string[] => db.all(string, sql`SELECT name FROM users`) ?? [];
-5 + constant everyone = (db: Database): string[] => db.fetchAll(string, sql`SELECT name FROM users`) ?? [];
+6 - constant everyone = (db: Database): string[] => db.all(string, sql`SELECT name FROM users`) ?? [];
+6 + constant everyone = (db: Database): string[] => db.fetchAll(string, sql`SELECT name FROM users`) ?? [];
   ╰╴
 
 error[E0325]: `Database` has no field, property or function `one`
-  ╭▸ src/members.sk8:6:47
+  ╭▸ src/members.sk8:7:47
   │
-6 │ constant first = (db: Database): string => db.one(string, sql`SELECT name FROM users`) ?? '';
+7 │ constant first = (db: Database): string => db.one(string, sql`SELECT name FROM users`) ?? '';
   │                                               ━━━ not a member of `Database`
   │
   ╰ note: `one` is now `fetchOne`: every standard-library function's name starts with a verb, which says what it does.
 help: write `fetchOne` (`skate check --write` can apply this)
   ╭╴
-6 - constant first = (db: Database): string => db.one(string, sql`SELECT name FROM users`) ?? '';
-6 + constant first = (db: Database): string => db.fetchOne(string, sql`SELECT name FROM users`) ?? '';
+7 - constant first = (db: Database): string => db.one(string, sql`SELECT name FROM users`) ?? '';
+7 + constant first = (db: Database): string => db.fetchOne(string, sql`SELECT name FROM users`) ?? '';
   ╰╴
 
 error[E0325]: `Database` has no field, property or function `oneOrNull`
-  ╭▸ src/members.sk8:7:54
+  ╭▸ src/members.sk8:8:54
   │
-7 │ constant maybe = (db: Database): string | null => db.oneOrNull(string, sql`SELECT name FROM users`) ?? null;
+8 │ constant maybe = (db: Database): string | null => db.oneOrNull(string, sql`SELECT name`) ?? null;
   │                                                      ━━━━━━━━━ not a member of `Database`
   │
   ╰ note: `oneOrNull` is now `fetchOneOrNull`: every standard-library function's name starts with a verb, which says what it does.
 help: write `fetchOneOrNull` (`skate check --write` can apply this)
   ╭╴
-7 - constant maybe = (db: Database): string | null => db.oneOrNull(string, sql`SELECT name FROM users`) ?? null;
-7 + constant maybe = (db: Database): string | null => db.fetchOneOrNull(string, sql`SELECT name FROM users`) ?? null;
+8 - constant maybe = (db: Database): string | null => db.oneOrNull(string, sql`SELECT name`) ?? null;
+8 + constant maybe = (db: Database): string | null => db.fetchOneOrNull(string, sql`SELECT name`) ?? null;
   ╰╴
+
+error[E0325]: `Json` has no function `as`
+  ╭▸ src/members.sk8:9:55
+  │
+9 │ constant name = (json: Json): string => json['name']?.as(string) ?? '';
+  │                                                       ━━ not a member of `Json`
+  │
+  ╰ note: `as` is now `readAs`: every standard-library function's name starts with a verb, which says what it does.
+help: write `readAs` (`skate check --write` can apply this)
+  ╭╴
+9 - constant name = (json: Json): string => json['name']?.as(string) ?? '';
+9 + constant name = (json: Json): string => json['name']?.readAs(string) ?? '';
+  ╰╴
+
+error[E0325]: `Json` has no field, property or function `from`
+   ╭▸ src/members.sk8:10:51
+   │
+10 │ constant wrapped = (count: integer): Json => Json.from(count);
+   │                                                   ━━━━ not a member of `Json`
+   │
+   ╰ note: `from` is now `fromData`: every standard-library function's name starts with a verb, which says what it does.
+help: write `fromData` (`skate check --write` can apply this)
+   ╭╴
+10 │ constant wrapped = (count: integer): Json => Json.fromData(count);
+   ╰╴                                                      ++++
+
+error[E0325]: `Secret` has no field, property or function `of`
+   ╭▸ src/members.sk8:11:64
+   │
+11 │ constant hidden = (password: string): Secret<string> => Secret.of(password);
+   │                                                                ━━ not a member of `Secret`
+   │
+   ╰ note: `of` is now `create`: every standard-library function's name starts with a verb, which says what it does.
+help: write `create` (`skate check --write` can apply this)
+   ╭╴
+11 - constant hidden = (password: string): Secret<string> => Secret.of(password);
+11 + constant hidden = (password: string): Secret<string> => Secret.create(password);
+   ╰╴

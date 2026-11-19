@@ -1,4 +1,4 @@
-// feature: base64url (`urlSafe`) writes and reads `-`/`_` without padding, refusing the standard alphabet and `=`; `Json.from` turns a `Data` value into the `Json` that `Json.encode` writes, read back with `as`
+// feature: base64url (`urlSafe`) writes and reads `-`/`_` without padding, refusing the standard alphabet and `=`; `Json.fromData` turns a `Data` value into the `Json` that `Json.encode` writes, read back with `as`
 // describes: "Collections and lookup" "Special types"
 // expect: { fromJson: 'Ada 2026-01-02T03:04:05Z 2', read: 'fbff fbff00 refused refused refused', written: '+/8= -_8 -_8A' }
 
@@ -21,14 +21,14 @@ export constant main = (): { fromJson: string, read: string, written: string } =
         since: Timestamp.parse('2026-01-02T03:04:05Z') ?? panic('instant'),
         visits: 2,
     });
-    constant json = Json.from(visitor);
-    constant back = json.as(Visitor);
+    constant json = Json.fromData(visitor);
+    constant back = json.readAs(Visitor);
     return {
         written: `{data.toBase64()} {data.toBase64(urlSafe = true)} {three.toBase64(urlSafe = true)}`,
         // Padding, the standard alphabet's `+`, and a length that leaves
         // part of a byte are all refused in the url-safe form.
         read: `{shown(bytes.fromBase64('-_8', urlSafe = true))} {shown(bytes.fromBase64('-_8A', urlSafe = true))} {shown(bytes.fromBase64('-_8=', urlSafe = true))} {shown(bytes.fromBase64('+/8', urlSafe = true))} {shown(bytes.fromBase64('-_8AB', urlSafe = true))}`,
         // A `Timestamp` is written as RFC 3339 text, as `Json.encode` does.
-        fromJson: `{back?.name ?? '-'} {json['since']?.as(string) ?? '-'} {back?.visits ?? 0}`,
+        fromJson: `{back?.name ?? '-'} {json['since']?.readAs(string) ?? '-'} {back?.visits ?? 0}`,
     };
 };

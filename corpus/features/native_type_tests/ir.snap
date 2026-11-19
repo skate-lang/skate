@@ -23,11 +23,11 @@ fn index.named(value%0: Lock | EncryptionKey | SigningKey | VerifyingKey): strin
 
 fn index.main(): { encryption: string, lock: string, signing: string, verifying: string } {
     let signing%1: SigningKey = {
-        let result%0: Result<SigningKey, InvalidKey> = call @skate.crypto.SigningKey.parse(call @skate.secret.Secret.of(g15))
+        let result%0: Result<SigningKey, InvalidKey> = call @skate.crypto.SigningKey.parse(call @skate.secret.Secret.create(g15))
         if(is_failure(result%0), panic("the fixed key parses", cause: result%0), unwrap_ok(result%0))
     }
     let encryption%5: EncryptionKey = {
-        let result%4: Result<EncryptionKey, InvalidKey> = call @skate.crypto.EncryptionKey.parse(call @skate.secret.Secret.of({
+        let result%4: Result<EncryptionKey, InvalidKey> = call @skate.crypto.EncryptionKey.parse(call @skate.secret.Secret.create({
             let arg0%2: bytes = call @skate.bytes.bytes.random(32: integer)
             let arg1%3: boolean = call @skate.bytes.toBase64#default.urlSafe(arg0%2)
             call @skate.bytes.bytes.toBase64(arg0%2, arg1%3)

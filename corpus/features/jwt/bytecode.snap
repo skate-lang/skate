@@ -304,10 +304,10 @@ fn index.outcome (src/index.sk8) params=1 captures=0 frame=15
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=51
     ; r0=key r1=arg0 r2=arg1 r3=arg2 r4=entry r5=other r6=otherSigned r7=arg0 r8=arg1 r9=arg2 r10=arg3 r11=written r12=written r13=written r14=written r15=written
-    0  LoadConst r17, "your-256-bit-secret" ; 56:36
-    1  CallNative r17, native bytes_from_text, 1 ; 56:30
+    0  LoadConst r17, "your-256-bit-secret" ; 56:40
+    1  CallNative r17, native bytes_from_text, 1 ; 56:34
     2  Move r16, r17
-    3  Call r16, @skate.secret.Secret.of    ; 56:20
+    3  Call r16, @skate.secret.Secret.create ; 56:20
     4  Move r0, r16
     5  LoadConst r19, "{\"alg\":\"HS512\",\"typ\":\"JWT\"}" ; 59:38
     6  CallNative r19, native bytes_from_text, 1 ; 59:32
@@ -369,12 +369,12 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=51
    62  LoadConst r12, "same"                ; 65:15
    63  Jump -> 65                           ; 63:18
    64  LoadConst r12, "different"           ; 66:15
-   65  LoadConst r32, "another-256-bit-secret" ; 67:50
-   66  CallNative r32, native bytes_from_text, 1 ; 67:44
+   65  LoadConst r32, "another-256-bit-secret" ; 67:54
+   66  CallNative r32, native bytes_from_text, 1 ; 67:48
    67  Move r31, r32
-   68  Call r31, @skate.secret.Secret.of    ; 67:34
+   68  Call r31, @skate.secret.Secret.create ; 67:34
    69  Move r29, r31
-   70  LoadGlobal r30, g15 example          ; 67:78
+   70  LoadGlobal r30, g15 example          ; 67:82
    71  Call r29, index.verify               ; 67:27
    72  Move r28, r29
    73  Call r28, index.outcome              ; 67:19

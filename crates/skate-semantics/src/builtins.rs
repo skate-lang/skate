@@ -344,6 +344,9 @@ const RENAMED: &[(&str, &str, &str)] = &[
     ("Database", "all", "fetchAll"),
     ("Database", "one", "fetchOne"),
     ("Database", "oneOrNull", "fetchOneOrNull"),
+    ("Json", "from", "fromData"),
+    ("Json", "as", "readAs"),
+    ("Secret", "of", "create"),
 ];
 
 /// What `old` is called now on `owner` (a type, or a standard-library

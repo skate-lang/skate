@@ -28,17 +28,17 @@ help: write `payload['user']` (`skate check --write` can apply this)
 13 +     constant found = payload['user'];
    ╰╴
 
-error[E0325]: `Json` has no function `asString`: a JSON value is read with `as`
+error[E0325]: `Json` has no function `asString`: a JSON value is read with `readAs`
    ╭▸ src/index.sk8:14:38
    │
 14 │     constant name = payload['name']?.asString() ?? 'none';
    │                                      ━━━━━━━━ not a member of `Json`
    │
-   ╰ note: `as(T)` gives the value as a `T`, or `null` when it isn't one: `as(string)`, `as(decimal)`, `as(Json[])` or a type of your own.
-help: write `payload['name']?.as(string)` (`skate check --write` can apply this)
+   ╰ note: `readAs(T)` gives the value as a `T`, or `null` when it isn't one: `readAs(string)`, `readAs(decimal)`, `readAs(Json[])` or a type of your own.
+help: write `payload['name']?.readAs(string)` (`skate check --write` can apply this)
    ╭╴
 14 -     constant name = payload['name']?.asString() ?? 'none';
-14 +     constant name = payload['name']?.as(string) ?? 'none';
+14 +     constant name = payload['name']?.readAs(string) ?? 'none';
    ╰╴
 
 error[E0325]: `Json` has no function `at`: a JSON item is looked up with `[ ]`
@@ -69,5 +69,5 @@ error[E0325]: `Json` has no function `size`
 17 │     constant other = payload.size();
    │                              ━━━━ not a member of `Json`
    │
-   ├ note: What `Json` has: `[ ]` to look up a member or an item, `as(T)` to read a value as a type, `keys` for an object's member names, and `isNull`.
-   ╰ help: look a member up with `payload['size']`, or read the value as the type you expect, such as `payload.as(string)`
+   ├ note: What `Json` has: `[ ]` to look up a member or an item, `readAs(T)` to read a value as a type, `keys` for an object's member names, and `isNull`.
+   ╰ help: look a member up with `payload['size']`, or read the value as the type you expect, such as `payload.readAs(string)`

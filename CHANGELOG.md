@@ -111,6 +111,9 @@ do for you.
   - `@skate.sql`: `db.all`, `db.one` and `db.oneOrNull` are
     `db.fetchAll`, `db.fetchOne` and `db.fetchOneOrNull`: `execute` runs
     a query for what it changes, `fetch…` for the rows it returns.
+  - `@skate.json`: `Json.from(value)` is `Json.fromData(value)`, and
+    `json.as(Type)` is `json.readAs(Type)`.
+  - `@skate.secret`: `Secret.of(value)` is `Secret.create(value)`.
 
 ### Other changes
 

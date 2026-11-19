@@ -15,10 +15,10 @@ use crate::{Natives, panic, wrong};
 pub(crate) const NATIVES: Natives = &[
     ("@skate.json.Json.decode", json_decode),
     ("@skate.json.Json.encode", json_encode),
-    ("@skate.json.Json.from", json_from),
+    ("@skate.json.Json.fromData", json_from),
     ("@skate.json.Json.get", get),
     ("@skate.json.Json.at", at),
-    ("@skate.json.Json.as", as_type),
+    ("@skate.json.Json.readAs", read_as),
     ("@skate.json.Json.keys", keys),
     ("@skate.json.Json.isNull", is_null),
     ("@skate.json.InvalidJson.message", invalid_json_message),
@@ -1323,12 +1323,12 @@ fn json_encode(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::str(out))
 }
 
-/// `Json.from(value)`: the tree `Json.encode` writes, read back as a
+/// `Json.fromData(value)`: the tree `Json.encode` writes, read back as a
 /// `Json`. Going through the text keeps one set of rules for how a value
 /// becomes JSON (an opaque type's wire form, a `decimal`'s places).
 fn json_from(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let Value::Type(ty) = vm.arg(args, 1).clone() else {
-        return Err(wrong("`Json.from` without a type"));
+        return Err(wrong("`Json.fromData` without a type"));
     };
     let mut out = String::new();
     encode(vm, Some(&ty), vm.arg(args, 0), &mut out)?;
@@ -1355,9 +1355,9 @@ fn at(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     })
 }
 
-/// `json.as(T)`: the value read as a `T`, as a typed decode reads it,
+/// `json.readAs(T)`: the value read as a `T`, as a typed decode reads it,
 /// or `null` when it isn't one.
-fn as_type(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+fn read_as(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let Value::Type(ty) = vm.arg(args, 1).clone() else {
         return Err(wrong("`as` without a type"));
     };

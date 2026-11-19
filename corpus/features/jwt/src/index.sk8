@@ -53,7 +53,7 @@ export constant main = (): {
     read: string,
     written: string,
 } => {
-    constant key = Secret.of(bytes('your-256-bit-secret'));
+    constant key = Secret.create(bytes('your-256-bit-secret'));
     // The same claims under an `alg` other than HS256, signed correctly:
     // refused all the same.
     constant other = `{encoded(bytes('{"alg":"HS512","typ":"JWT"}'))}.{(example.split('.'))[1] ?? ''}`;
@@ -64,7 +64,7 @@ export constant main = (): {
             example)
             ? 'same'
             : 'different',
-        otherKey: outcome(verify(Secret.of(bytes('another-256-bit-secret')), example)),
+        otherKey: outcome(verify(Secret.create(bytes('another-256-bit-secret')), example)),
         changed: outcome(verify(key, example.replace('eyJzdWIi', 'eyJzdWJp'))),
         otherAlgorithm: outcome(verify(key, otherSigned)),
     };

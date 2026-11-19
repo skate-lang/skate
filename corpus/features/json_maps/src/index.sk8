@@ -33,7 +33,7 @@ export constant main = (): {
     constant order = Json.decode(Order, '{"id":1,"extras":{"b":["x"],"a":[]}}') ?? panic('order');
     // `as(T)` reads a `Map` too, here inside a record type written inline.
     constant payload = Json.decode(Json, '{"flags":{"beta":true}}') ?? panic('payload');
-    constant flags = payload.as(type { flags: Map<string, boolean> });
+    constant flags = payload.readAs(type { flags: Map<string, boolean> });
     return {
         prices: Json.encode(prices),
         found: prices['apple'] ?? 0,

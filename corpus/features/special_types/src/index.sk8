@@ -34,14 +34,14 @@ constant decoded = (text: string): string => match (Json.decode(Order, text)) {
 // `json_lookup`.
 constant walked = (text: string): string => {
     constant event = Json.decode(Json, text) ?? panic('the text is valid JSON');
-    constant name = event['user']?.['name']?.as(string) ?? 'anonymous';
+    constant name = event['user']?.['name']?.readAs(string) ?? 'anonymous';
     constant second = event['tags']?.[1];
-    constant absent = event['missing']?.as(string) ?? 'no';
+    constant absent = event['missing']?.readAs(string) ?? 'no';
     // `as` reads any plain-data type, and gives `null` when the value
     // is of another kind.
-    constant tags = event['tags']?.as(Json[]) ?? [];
-    constant live = event['live']?.as(boolean) ?? false;
-    constant wrong = event['user']?.as(Json[]);
+    constant tags = event['tags']?.readAs(Json[]) ?? [];
+    constant live = event['live']?.readAs(boolean) ?? false;
+    constant wrong = event['user']?.readAs(Json[]);
     return `{name}/{(second == null) ? 'absent' : 'there'}/{absent}/{tags.length}/{live}/{(wrong == null) ? 'not an array' : 'an array'}`;
 };
 

@@ -50,7 +50,7 @@ fn index.main(): { found: decimal, invalid: string, nested: boolean, order: stri
         }
         if(is_failure(result%16), panic("payload", cause: result%16), unwrap_ok(result%16))
     }
-    let flags%18: { flags: Map<string, boolean> } | null = call @skate.json.Json.as(payload%17, type { flags: Map<string, boolean> })
+    let flags%18: { flags: Map<string, boolean> } | null = call @skate.json.Json.readAs(payload%17, type { flags: Map<string, boolean> })
     return {
         let written%24: string = call @skate.json.Json.encode(prices%5, type Map<string, decimal>)
         let written%25: decimal = or_else({

@@ -1,4 +1,4 @@
-//! `@skate.secret`: `Secret.of` and `reveal`. A secret is its own kind of
+//! `@skate.secret`: `Secret.create` and `reveal`. A secret is its own kind of
 //! value at runtime, so everything that shows values (logs, error pages,
 //! test failures) can tell it apart and show `[redacted]`.
 
@@ -7,11 +7,11 @@ use skate_vm::{Args, Trap, Value, Vm};
 use crate::Natives;
 
 pub(crate) const NATIVES: Natives = &[
-    ("@skate.secret.Secret.of", of),
+    ("@skate.secret.Secret.create", create),
     ("@skate.secret.Secret.reveal", reveal),
 ];
 
-fn of(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+fn create(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::secret(vm.arg(args, 0).clone()))
 }
 

@@ -28,19 +28,19 @@ fn index.named (src/index.sk8) params=1 captures=0 frame=7
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=25
     ; r0=result r1=signing r2=arg0 r3=arg1 r4=result r5=encryption r6=arg0 r7=arg1 r8=arg2 r9=result r10=held r11=written r12=written r13=written r14=written
-    0  LoadGlobal r16, g15 pem              ; 29:51
-    1  Call r16, @skate.secret.Secret.of    ; 29:41
+    0  LoadGlobal r16, g15 pem              ; 29:55
+    1  Call r16, @skate.secret.Secret.create ; 29:41
     2  Move r15, r16
     3  Call r15, @skate.crypto.SigningKey.parse ; 29:24
     4  Move r0, r15
     5  IsFailure r17, r0
     6  JumpIfFalse r17, -> 10
-    7  LoadConst r18, "the fixed key parses" ; 29:66
-    8  PanicWithCause r18, r0               ; 29:60
+    7  LoadConst r18, "the fixed key parses" ; 29:70
+    8  PanicWithCause r18, r0               ; 29:64
     9  Jump -> 11                           ; 29:24
    10  UnwrapOk r1, r0
-   11  LoadInt r17, 32                      ; 30:70
-   12  Call r17, @skate.bytes.bytes.random  ; 30:57
+   11  LoadInt r17, 32                      ; 30:74
+   12  Call r17, @skate.bytes.bytes.random  ; 30:61
    13  Move r2, r17
    14  Copy r18, r2
    15  Call r18, @skate.bytes.toBase64#default.urlSafe
@@ -49,7 +49,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=25
    18  Move r20, r3
    19  Call r19, @skate.bytes.bytes.toBase64
    20  Move r16, r19
-   21  Call r16, @skate.secret.Secret.of    ; 30:47
+   21  Call r16, @skate.secret.Secret.create ; 30:47
    22  Move r15, r16
    23  Call r15, @skate.crypto.EncryptionKey.parse ; 30:27
    24  Move r4, r15

@@ -477,7 +477,8 @@ impl Checker<'_> {
 
     /// E0325 on a `Json`, whose members are looked up with brackets:
     /// `payload.user`, or a function it had before brackets,
-    /// `payload.get('user')` and `payload.asString()`.
+    /// `payload.get('user')` and `payload.asString()`, or by an old name,
+    /// `payload.as(string)`.
     fn json_member_error(&mut self, name_node: &SyntaxNode, name: &str, null_safe: bool) {
         let file = self.file();
         let Some(field) = name_node.parent().filter(|p| p.kind() == FIELD_EXPR) else {
@@ -499,10 +500,11 @@ impl Checker<'_> {
         let (dot, bracket) = if null_safe { ("?.", "?.[") } else { (".", "[") };
         let fix = match (name, call.is_some(), args.as_slice()) {
             ("get" | "at", true, [key]) => Some((call.clone(), format!("{base}{bracket}{key}]"))),
-            ("asString", true, []) => Some((call.clone(), format!("{base}{dot}as(string)"))),
-            ("asDecimal", true, []) => Some((call.clone(), format!("{base}{dot}as(decimal)"))),
-            ("asBoolean", true, []) => Some((call.clone(), format!("{base}{dot}as(boolean)"))),
-            ("asArray", true, []) => Some((call.clone(), format!("{base}{dot}as(Json[])"))),
+            ("as", true, _) => Some((Some(name_node.clone()), "readAs".to_string())),
+            ("asString", true, []) => Some((call.clone(), format!("{base}{dot}readAs(string)"))),
+            ("asDecimal", true, []) => Some((call.clone(), format!("{base}{dot}readAs(decimal)"))),
+            ("asBoolean", true, []) => Some((call.clone(), format!("{base}{dot}readAs(boolean)"))),
+            ("asArray", true, []) => Some((call.clone(), format!("{base}{dot}readAs(Json[])"))),
             ("asMap", ..) => None,
             (_, false, _) => Some((Some(field.clone()), format!("{base}{bracket}'{name}']"))),
             _ => None,

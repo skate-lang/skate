@@ -6,7 +6,7 @@ import @skate.errors [DecodeError, Validator];
 // Any JSON value, for JSON whose shape isn't known in advance:
 // `Json.decode(Json, text)`, or a field such as `payload: Json`. Look
 // members up with `payload['user']` and items with `payload[0]`, and
-// read a value with `as`. It's plain data, so it can be encoded again.
+// read a value with `readAs`. It's plain data, so it can be encoded again.
 export type Json = native;
 
 // The text isn't JSON: `line` and `column` (from 1, in characters) say
@@ -41,8 +41,8 @@ export constant Json.encode = (value: $Value extends Data): string => native;
 
 // `value` as a `Json`, the tree `Json.encode` would write, for keeping
 // typed data where any JSON fits (a session's data, a payload) and
-// reading it back with `as`.
-export constant Json.from = (value: $Value extends Data): Json => native;
+// reading it back with `readAs`.
+export constant Json.fromData = (value: $Value extends Data): Json => native;
 
 // `json['key']` and `json[0]` are read with these: the member named
 // `key`, or `null` if there's none or this isn't an object; the item at
@@ -52,10 +52,10 @@ constant get = (self: Json, key: string): Json | null => native;
 constant at = (self: Json, index: integer): Json | null => native;
 
 // The value read as a `$Value`, or `null` if it isn't one:
-// `payload['price']?.as(decimal) ?? 0`. It reads as `Json.decode` does,
+// `payload['price']?.readAs(decimal) ?? 0`. It reads as `Json.decode` does,
 // but says nothing of why a value didn't fit; to know that, decode the
 // whole document as the type you expect.
-export constant as = (self: Json, $Value: type extends Data): $Value | null => native;
+export constant readAs = (self: Json, $Value: type extends Data): $Value | null => native;
 
 // The names of an object's members, in the order they were written, or
 // `null` if this isn't an object.

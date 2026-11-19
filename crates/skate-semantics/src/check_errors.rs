@@ -1789,7 +1789,7 @@ pub(crate) fn json_key(file: FileId, at: Range<usize>, base: &str, found: &str) 
 
 /// E0325 on a `Json`: `payload.user`, or a function it had before its
 /// members were looked up with brackets. `fix` replaces the whole read
-/// or call with its bracket or `as` form.
+/// or call with its bracket or `readAs` form.
 pub(crate) fn json_member(
     file: FileId,
     at: Range<usize>,
@@ -1812,12 +1812,16 @@ pub(crate) fn json_member(
             "`keys` gives the names as `string[] | null`, `null` when the value isn't an object, and `[ ]` looks each one up.".to_string(),
         ),
         "asString" | "asDecimal" | "asBoolean" | "asArray" if called => (
-            format!("`Json` has no function `{name}`: a JSON value is read with `as`"),
-            "`as(T)` gives the value as a `T`, or `null` when it isn't one: `as(string)`, `as(decimal)`, `as(Json[])` or a type of your own.".to_string(),
+            format!("`Json` has no function `{name}`: a JSON value is read with `readAs`"),
+            "`readAs(T)` gives the value as a `T`, or `null` when it isn't one: `readAs(string)`, `readAs(decimal)`, `readAs(Json[])` or a type of your own.".to_string(),
+        ),
+        "as" if called => (
+            "`Json` has no function `as`".to_string(),
+            crate::builtins::renamed_note("as", "readAs"),
         ),
         _ if called => (
             format!("`Json` has no function `{name}`"),
-            "What `Json` has: `[ ]` to look up a member or an item, `as(T)` to read a value as a type, `keys` for an object's member names, and `isNull`.".to_string(),
+            "What `Json` has: `[ ]` to look up a member or an item, `readAs(T)` to read a value as a type, `keys` for an object's member names, and `isNull`.".to_string(),
         ),
         _ => (
             format!("`Json` has no member `{name}`: a JSON member is looked up with `[ ]`"),
@@ -1829,7 +1833,7 @@ pub(crate) fn json_member(
         .note(note);
     match (name, fix) {
         (_, Some((range, text))) => {
-            // `get`, `at` and the `as…` functions did what the new form
+            // `get`, `at`, `as` and the `as…` functions did what the new form
             // does; a field read becomes a lookup, which may miss.
             let applicability = if called {
                 Applicability::Mechanical
@@ -1846,7 +1850,7 @@ pub(crate) fn json_member(
             "use `{base}.keys` for the member names, and look each one up with `{base}[…]`"
         )),
         (_, None) => diagnostic.help(format!(
-            "look a member up with `{base}['{name}']`, or read the value as the type you expect, such as `{base}.as(string)`"
+            "look a member up with `{base}['{name}']`, or read the value as the type you expect, such as `{base}.readAs(string)`"
         )),
     }
 }
