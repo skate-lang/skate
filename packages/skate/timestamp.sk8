@@ -80,11 +80,11 @@ constant instantOf = (value: Timestamp): s64 => value;
 
 // The span in each unit, rounded toward zero: `Duration.fromMinutes(90)
 // .toHours()` is `1`.
-export constant toMilliseconds = (self: Duration): integer => spanOf(self).quotient(1_000);
-export constant toSeconds = (self: Duration): integer => spanOf(self).quotient(1_000_000);
-export constant toMinutes = (self: Duration): integer => spanOf(self).quotient(60_000_000);
-export constant toHours = (self: Duration): integer => spanOf(self).quotient(3_600_000_000);
-export constant toDays = (self: Duration): integer => spanOf(self).quotient(86_400_000_000);
+export constant toMilliseconds = (self: Duration): integer => spanOf(self).divideWhole(1_000);
+export constant toSeconds = (self: Duration): integer => spanOf(self).divideWhole(1_000_000);
+export constant toMinutes = (self: Duration): integer => spanOf(self).divideWhole(60_000_000);
+export constant toHours = (self: Duration): integer => spanOf(self).divideWhole(3_600_000_000);
+export constant toDays = (self: Duration): integer => spanOf(self).divideWhole(86_400_000_000);
 
 // A span written as text, in exactly one of two forms (anything else
 // fails, the error listing both):

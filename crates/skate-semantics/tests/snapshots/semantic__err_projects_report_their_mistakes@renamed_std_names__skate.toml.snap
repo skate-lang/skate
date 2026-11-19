@@ -262,3 +262,16 @@ help: write `readProfileName` (`skate check --write` can apply this)
 19 │ constant parameters = (): ProfileParameters => ProfileParameters.all();
 20 ± constant profile = (): string => readProfileName();
    ╰╴
+
+error[E0325]: `integer` has no field, property or function `quotient`
+   ╭▸ src/members.sk8:20:52
+   │
+20 │ constant half = (count: integer): integer => count.quotient(2);
+   │                                                    ━━━━━━━━ not a member of `integer`
+   │
+   ╰ note: `quotient` is now `divideWhole`: every standard-library function's name starts with a verb, which says what it does.
+help: write `divideWhole` (`skate check --write` can apply this)
+   ╭╴
+20 - constant half = (count: integer): integer => count.quotient(2);
+20 + constant half = (count: integer): integer => count.divideWhole(2);
+   ╰╴

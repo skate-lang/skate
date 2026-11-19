@@ -720,7 +720,7 @@ pub(crate) fn no_slash_eq(
             Applicability::NeedsReview,
         ),
         None => diagnostic.help(
-            "divide and assign: `x = x.quotient(2)` for whole numbers, `x = x / 2` for a `decimal` or `float`",
+            "divide and assign: `x = x.divideWhole(2)` for whole numbers, `x = x / 2` for a `decimal` or `float`",
         ),
     }
 }

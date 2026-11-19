@@ -959,6 +959,11 @@ fn an_old_standard_library_name_is_fixed_to_its_new_one() {
             "ProfileParameters.all",
             &["constant parameters = (): ProfileParameters => ProfileParameters.read();"],
         ),
+        (
+            "members.sk8",
+            "count.quotient",
+            &["constant half = (count: integer): integer => count.divideWhole(2);"],
+        ),
     ] {
         assert_eq!(
             fixed(file, old),
@@ -966,4 +971,34 @@ fn an_old_standard_library_name_is_fixed_to_its_new_one() {
             "the fix for `{old}` in `{file}`"
         );
     }
+}
+
+/// Two diagnostics write a renamed function into their help, and the
+/// rename moved them with it: `/=` on an `integer` divides with
+/// `divideWhole`, and `==` on a `Secret` compares with
+/// `isEqualInConstantTime`.
+#[test]
+fn a_help_that_names_a_function_names_it_as_it_is_now() {
+    let help_for = |case: &str, code: &str| {
+        let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../corpus/features")
+            .join(case)
+            .join("skate.toml");
+        let (_, analysis) = analyse(&config);
+        let diagnostic = analysis
+            .diagnostics
+            .iter()
+            .find(|d| d.code == code)
+            .unwrap_or_else(|| panic!("{code} in {case}"));
+        diagnostic.help[0].message.clone()
+    };
+    assert_eq!(
+        help_for("arithmetic/rejects/divide_and_assign", "E0347"),
+        "divide and assign: `count = count.divideWhole(2)`"
+    );
+    assert_eq!(
+        help_for("secrets/rejects/equality", "E0357"),
+        "compare in constant time, after `import @skate.crypto [isEqualInConstantTime];`: \
+         `isEqualInConstantTime(bytes(given.reveal()), bytes(stored.reveal()))`"
+    );
 }

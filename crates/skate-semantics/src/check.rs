@@ -1556,7 +1556,7 @@ impl Checker<'_> {
 
     /// E0347: `x /= y`. Skate has no `/=`, and the fix depends on what
     /// `x` is: whole numbers divide into a `decimal`, so the truncating
-    /// `quotient` is what `x /= y` was meant to do, while a `decimal` or
+    /// `divideWhole` is what `x /= y` was meant to do, while a `decimal` or
     /// `float` divides into its own type and can just be reassigned.
     fn no_slash_eq(
         &mut self,
@@ -1582,8 +1582,8 @@ impl Checker<'_> {
             // An element has to say what an absent one divides to first,
             // so there is no one rewrite for it.
             _ if element => None,
-            TypeKind::Int(IntKind::S64) => Some(format!("{left} = {left}.quotient({right})")),
-            // `quotient` is `integer`'s; a narrower width goes through the
+            TypeKind::Int(IntKind::S64) => Some(format!("{left} = {left}.divideWhole({right})")),
+            // `divideWhole` is `integer`'s; a narrower width goes through the
             // explicit conversion, which returns a `Result`.
             TypeKind::Int(_) => Some(format!("{left} = try {found}({left} / {right})")),
             TypeKind::Decimal | TypeKind::Float(_) => Some(format!("{left} = {left} / {right}")),

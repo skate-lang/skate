@@ -9,10 +9,10 @@ error[E0347]: Skate has no `/=`
    │     ━━━━━━━━━━━ `/=` on `integer`
    │
    ╰ note: `+=`, `-=`, `*=` and `%=` give a value of the operand's own type, so they can write it back. Division doesn't: `integer / integer` is a `decimal`, so `x /= 2` could never work on the commonest number type, and an operator that works for four of the five arithmetic operators was the special case.
-help: divide and assign: `count = count.quotient(2)`
+help: divide and assign: `count = count.divideWhole(2)`
    ╭╴
 11 -     count /= 2;
-11 +     count = count.quotient(2);
+11 +     count = count.divideWhole(2);
    ╰╴
 
 error[E0347]: Skate has no `/=`
@@ -62,4 +62,4 @@ error[E0347]: Skate has no `/=`
    │
    ├ note: `+=`, `-=`, `*=` and `%=` give a value of the operand's own type, so they can write it back. Division doesn't: `integer / integer` is a `decimal`, so `x /= 2` could never work on the commonest number type, and an operator that works for four of the five arithmetic operators was the special case.
    ├ note: Reading the element back gives `integer | null`, since an element may be absent, so the rewrite has to say what an absent one divides to.
-   ╰ help: divide and assign: `x = x.quotient(2)` for whole numbers, `x = x / 2` for a `decimal` or `float`
+   ╰ help: divide and assign: `x = x.divideWhole(2)` for whole numbers, `x = x / 2` for a `decimal` or `float`

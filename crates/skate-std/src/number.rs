@@ -9,7 +9,7 @@ use crate::{Natives, panic};
 pub(crate) const NATIVES: Natives = &[
     ("@skate.number.integer.parse", parse_integer),
     ("@skate.number.decimal.parse", parse_decimal),
-    ("@skate.number.integer.quotient", quotient),
+    ("@skate.number.integer.divideWhole", divide_whole),
     ("@skate.number.decimal.round", round),
     ("@skate.number.decimal.toFixed", to_fixed),
     ("@skate.number.float.toFixed", float_to_fixed),
@@ -22,18 +22,18 @@ fn ints(vm: &Vm<'_>, args: Args) -> (i64, i64) {
     (vm.arg(args, 0).as_int(), vm.arg(args, 1).as_int())
 }
 
-fn quotient(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+fn divide_whole(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let (x, y) = ints(vm, args);
     if y == 0 {
         return Err(Trap::new(
             TrapKind::DivisionByZero,
-            format!("`{x}.quotient(0)` divides by zero"),
+            format!("`{x}.divideWhole(0)` divides by zero"),
         ));
     }
     x.checked_div(y).map(Value::Int).ok_or_else(|| {
         Trap::new(
             TrapKind::IntegerOverflow,
-            format!("`{x}.quotient({y})` is out of range for `integer`"),
+            format!("`{x}.divideWhole({y})` is out of range for `integer`"),
         )
     })
 }

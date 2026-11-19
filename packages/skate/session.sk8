@@ -381,7 +381,7 @@ constant find = (
 // How often a use is recorded: at most once in a tenth of `idle`, so
 // reading isn't a write on every request.
 constant useEvery = (idle: Duration): Duration =>
-    Duration.fromMilliseconds(idle.toMilliseconds().quotient(10));
+    Duration.fromMilliseconds(idle.toMilliseconds().divideWhole(10));
 
 // Records that the session under `key`, read as `stored`, was used at
 // `at`, if a use is due. A caller that holds the session's lock writes

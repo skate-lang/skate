@@ -122,6 +122,8 @@ do for you.
   - `@skate.process`: `Environment.all()` is `Environment.read()`,
     `ProfileParameters.all()` is `ProfileParameters.read()`, and
     `profileName()` is `readProfileName()`.
+  - `@skate.number`: `quotient` is `divideWhole` (`7.divideWhole(2)` is
+    `3`), which `/=` on an `integer` now suggests.
 
 ### Other changes
 

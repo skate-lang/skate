@@ -18,7 +18,8 @@ constant @subtract = (left: Money, right: Money): Money =>
 // same hook as `a * 2`.
 constant @multiply = (left: Money, times: integer): Money => Money({ cents: left.cents * times });
 
-constant @divide = (left: Money, by: integer): Money => Money({ cents: left.cents.quotient(by) });
+constant @divide = (left: Money, by: integer): Money =>
+    Money({ cents: left.cents.divideWhole(by) });
 
 constant @remainder = (left: Money, by: integer): Money => Money({ cents: left.cents % by });
 
