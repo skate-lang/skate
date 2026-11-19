@@ -176,6 +176,17 @@ pub enum Constant {
     /// `Code::embedded[i]`, loaded as an `EmbeddedFile` (the standard
     /// library's `EmbeddedFileData` record).
     Embedded(u32),
+    /// What a [`crate::Op::TemplateSelect`] chooses by: each selector's
+    /// placeholder and whether it's a number chosen by its plural
+    /// category (else a string matched exactly), and the language whose
+    /// plural rules apply.
+    Selection {
+        locale: String,
+        selectors: Vec<(String, bool)>,
+    },
+    /// A variant's keys for a [`crate::Op::TemplateVariant`], one per
+    /// selector: `None` for `*`.
+    Keys(Vec<Option<String>>),
 }
 
 /// A `decimal` as a 96-bit coefficient and a scale (0 to 28): the

@@ -213,6 +213,26 @@ fn constant_text(code: &Code, constant: &Constant) -> String {
             Some(file) => format!("embedded #{index} {:?}", file.path),
             None => format!("embedded #{index} (missing)"),
         },
+        Constant::Selection { locale, selectors } => {
+            let shown: Vec<String> = selectors
+                .iter()
+                .map(|(name, plural)| {
+                    let kind = if *plural { "plural" } else { "exact" };
+                    format!("${name} {kind}")
+                })
+                .collect();
+            format!("select {locale} {}", shown.join(", "))
+        }
+        Constant::Keys(keys) => {
+            let shown: Vec<String> = keys
+                .iter()
+                .map(|key| match key {
+                    Some(key) => format!("{key:?}"),
+                    None => "*".to_string(),
+                })
+                .collect();
+            format!("keys {}", shown.join(" "))
+        }
     }
 }
 

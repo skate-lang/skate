@@ -148,7 +148,9 @@ fn expr_breaks(expr: &Expr) -> bool {
         }
         ExprKind::Template(parts) => parts.iter().any(|part| match part {
             TemplatePart::Value(value) => expr_breaks(value),
-            TemplatePart::Text(_) | TemplatePart::Placeholder(..) => false,
+            TemplatePart::Text(_) | TemplatePart::Placeholder(..) | TemplatePart::Select(_) => {
+                false
+            }
         }),
         ExprKind::Render(template, fillings) => {
             expr_breaks(template) || fillings.iter().any(|filling| expr_breaks(&filling.value))

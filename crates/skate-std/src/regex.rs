@@ -13,7 +13,7 @@ use std::hash::{Hash, Hasher};
 
 use regex::Captures;
 use skate_bytecode::{Tag, TypeDesc};
-use skate_vm::{Args, Piece, Resource, Trap, Value, Vm};
+use skate_vm::{Args, Piece, Resource, Template, Trap, Value, Vm};
 
 use crate::{Natives, panic, wrong};
 
@@ -203,9 +203,11 @@ fn matches(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 fn replace(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let pattern = this(vm, args)?;
     let text = vm.arg(args, 1).as_str().to_string();
-    let pieces: Vec<Piece> = match vm.arg(args, 2) {
-        Value::Template(template) => template.pieces.clone(),
-        other => vec![Piece::Text(other.as_str().to_string())],
+    let to: Template = match vm.arg(args, 2) {
+        Value::Template(template) => (***template).clone(),
+        other => Template {
+            pieces: vec![Piece::Text(other.as_str().to_string())],
+        },
     };
     let limit = crate::string::limit(vm, args, 3, "replace")?.unwrap_or(usize::MAX);
     let mut out = String::with_capacity(text.len());
@@ -213,16 +215,7 @@ fn replace(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     for captures in pattern.search.captures_iter(&text).take(limit) {
         let whole = captures.get(0).expect("a match covers something");
         out.push_str(&text[last..whole.start()]);
-        for piece in &pieces {
-            match piece {
-                Piece::Text(literal) => out.push_str(literal),
-                Piece::Placeholder(name, _) => {
-                    if let Some(group) = captures.name(name) {
-                        out.push_str(group.as_str());
-                    }
-                }
-            }
-        }
+        out.push_str(&to.render_with(|name| captures.name(name).map(|group| group.as_str())));
         last = whole.end();
     }
     out.push_str(&text[last..]);

@@ -416,6 +416,29 @@ pub enum TemplatePart {
     Value(Expr),
     /// A placeholder; in an HTML template, with where it is.
     Placeholder(String, Option<Slot>),
+    /// A choice between variants by placeholders' values: a translated
+    /// message's `.match`.
+    Select(Selection),
+}
+
+/// A translated message's `.match`: its selectors, by placeholder, and
+/// its variants, made of text and placeholders.
+#[derive(Debug, Clone)]
+pub struct Selection {
+    /// The message's language, whose plural rules a plural selector asks.
+    pub locale: String,
+    /// Each selector's placeholder, and whether it's a number chosen by
+    /// its plural category (else a string matched exactly).
+    pub selectors: Vec<(String, bool)>,
+    pub variants: Vec<Variant>,
+}
+
+/// One of a selection's variants: a key per selector (`None` for `*`)
+/// and its parts, text and placeholders only.
+#[derive(Debug, Clone)]
+pub struct Variant {
+    pub keys: Vec<Option<String>>,
+    pub parts: Vec<TemplatePart>,
 }
 
 /// A part of a SQL query.
@@ -728,6 +751,52 @@ impl Printer<'_> {
         }
     }
 
+    /// A template's parts, comma-separated; a selection as `select(…)`
+    /// with its selectors, then each variant's keys and parts.
+    fn template_parts(&mut self, parts: &[TemplatePart], depth: usize) {
+        for (i, part) in parts.iter().enumerate() {
+            if i > 0 {
+                self.out.push_str(", ");
+            }
+            match part {
+                TemplatePart::Text(text) => {
+                    let _ = write!(self.out, "{text:?}");
+                }
+                TemplatePart::Value(value) => self.expr(value, depth),
+                TemplatePart::Placeholder(name, slot) => {
+                    let _ = write!(self.out, "${name}");
+                    if let Some(slot) = slot {
+                        self.slot(slot);
+                    }
+                }
+                TemplatePart::Select(selection) => {
+                    let _ = write!(self.out, "select {}", selection.locale);
+                    for (name, plural) in &selection.selectors {
+                        let kind = if *plural { "plural" } else { "exact" };
+                        let _ = write!(self.out, " ${name} {kind}");
+                    }
+                    self.out.push('(');
+                    for (i, variant) in selection.variants.iter().enumerate() {
+                        if i > 0 {
+                            self.out.push_str("; ");
+                        }
+                        let keys: Vec<String> = variant
+                            .keys
+                            .iter()
+                            .map(|key| match key {
+                                Some(key) => format!("{key:?}"),
+                                None => "*".to_string(),
+                            })
+                            .collect();
+                        let _ = write!(self.out, "{}: ", keys.join(" "));
+                        self.template_parts(&variant.parts, depth);
+                    }
+                    self.out.push(')');
+                }
+            }
+        }
+    }
+
     fn wrap(&mut self, name: &str, value: &Expr, depth: usize) {
         let _ = write!(self.out, "{name}(");
         self.expr(value, depth);
@@ -927,23 +996,7 @@ impl Printer<'_> {
             }
             ExprKind::Template(parts) => {
                 self.out.push_str("template(");
-                for (i, part) in parts.iter().enumerate() {
-                    if i > 0 {
-                        self.out.push_str(", ");
-                    }
-                    match part {
-                        TemplatePart::Text(text) => {
-                            let _ = write!(self.out, "{text:?}");
-                        }
-                        TemplatePart::Value(value) => self.expr(value, depth),
-                        TemplatePart::Placeholder(name, slot) => {
-                            let _ = write!(self.out, "${name}");
-                            if let Some(slot) = slot {
-                                self.slot(slot);
-                            }
-                        }
-                    }
-                }
+                self.template_parts(parts, depth);
                 self.out.push(')');
             }
             ExprKind::Render(template, values) => {

@@ -20,7 +20,7 @@ pub use render::{redact_url, render, text};
 pub use trap::{FailureReport, Location, Trap, TrapKind};
 pub use value::{
     Blob, Closure, Dec, Failure, Handle, Iter, IterSource, Json, Key, Piece, Query, Record,
-    Resource, Shared, SqlPiece, Value, equal, unshare,
+    Resource, Selection, Selector, Shared, SqlPiece, Template, Value, Variant, equal, unshare,
 };
 pub use vm::{
     Args, BlockedUrl, Limits, Logged, Logging, NativeFn, NativeTable, RefusedBody, Vm, interrupt,

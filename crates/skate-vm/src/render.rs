@@ -187,6 +187,15 @@ fn write(code: &Code, value: &Value, out: &mut String) {
                         out.push_str(name);
                         out.push('}');
                     }
+                    // Shown by what it waits for: its selectors' values.
+                    crate::value::Piece::Select(selection) => {
+                        out.push_str("{.match");
+                        for selector in &selection.selectors {
+                            out.push(' ');
+                            out.push_str(&render_template_names(&selector.value));
+                        }
+                        out.push('}');
+                    }
                 }
             }
             out.push('`');
@@ -250,6 +259,17 @@ pub fn redact_url(url: &str) -> String {
         Some((user, _)) => format!("{scheme}://{user}:…@{host}{tail}"),
         None => url.to_string(),
     }
+}
+
+/// A selector's value as a template shows it: its open placeholders.
+fn render_template_names(template: &crate::value::Template) -> String {
+    let mut names = Vec::new();
+    template.list_names(&mut names);
+    names
+        .iter()
+        .map(|name| format!("${name}"))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 #[cfg(test)]

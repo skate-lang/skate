@@ -326,6 +326,41 @@ pub struct Template {
 pub enum Piece {
     Text(String),
     Placeholder(String, SlotId),
+    /// A choice between variants, made once every selector has a value:
+    /// a translated message's `.match`.
+    Select(Box<Selection>),
+}
+
+/// Variants of a template, one of which stands in its place once the
+/// values it's chosen by are known: an MF2 `.match` on a plural category
+/// or on a string.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Selection {
+    /// The language whose plural rules a plural selector asks: the
+    /// message's own.
+    pub locale: String,
+    pub selectors: Vec<Selector>,
+    pub variants: Vec<Variant>,
+}
+
+/// What a selection is chosen by: a placeholder's value, as text.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Selector {
+    /// A number chosen by its plural category (and by its exact value
+    /// first), rather than a string matched exactly.
+    pub plural: bool,
+    /// The value: a template of the placeholder until it's filled. A
+    /// `fill` given a template puts that template here, so the choice
+    /// waits for its placeholders too.
+    pub value: Template,
+}
+
+/// One of a selection's variants: a key for each selector (`None` for
+/// `*`, which takes any value) and its text.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Variant {
+    pub keys: Vec<Option<String>>,
+    pub pattern: Template,
 }
 
 impl Template {
@@ -340,9 +375,34 @@ impl Template {
         }
     }
 
+    /// Adds `other`'s pieces, its text joined to text before it.
+    pub fn append(&mut self, other: &Template) {
+        for piece in &other.pieces {
+            match piece {
+                Piece::Text(text) => self.push_text(text),
+                other => self.pieces.push(other.clone()),
+            }
+        }
+    }
+
+    /// Adds a selection, or the variant it chooses once its selectors
+    /// have their values.
+    fn push_selection(&mut self, selection: Box<Selection>) {
+        match selection.choose() {
+            Some(index) => self.append(&selection.variants[index].pattern),
+            None => self.pieces.push(Piece::Select(selection)),
+        }
+    }
+
     /// Fills the placeholders named `name`, each with what `write`
-    /// writes for its slot.
+    /// writes for its slot. Inside a selection it fills the selectors
+    /// and every variant, and the selection becomes its variant once
+    /// every selector has a value.
     pub fn fill(&mut self, name: &str, mut write: impl FnMut(SlotId, &mut String)) {
+        self.fill_with(name, &mut write);
+    }
+
+    fn fill_with(&mut self, name: &str, write: &mut dyn FnMut(SlotId, &mut String)) {
         let pieces = std::mem::take(&mut self.pieces);
         let mut text = String::new();
         for piece in pieces {
@@ -353,6 +413,15 @@ impl Template {
                     self.push_text(&text);
                 }
                 Piece::Text(t) => self.push_text(&t),
+                Piece::Select(mut selection) => {
+                    for selector in &mut selection.selectors {
+                        selector.value.fill_with(name, write);
+                    }
+                    for variant in &mut selection.variants {
+                        variant.pattern.fill_with(name, write);
+                    }
+                    self.push_selection(selection);
+                }
                 other => self.pieces.push(other),
             }
         }
@@ -366,15 +435,17 @@ impl Template {
         let pieces = std::mem::take(&mut self.pieces);
         for piece in pieces {
             match piece {
-                Piece::Placeholder(n, _) if n == name => {
-                    for part in &other.pieces {
-                        match part {
-                            Piece::Text(text) => self.push_text(text),
-                            placeholder => self.pieces.push(placeholder.clone()),
-                        }
-                    }
-                }
+                Piece::Placeholder(n, _) if n == name => self.append(other),
                 Piece::Text(t) => self.push_text(&t),
+                Piece::Select(mut selection) => {
+                    for selector in &mut selection.selectors {
+                        selector.value.splice(name, other);
+                    }
+                    for variant in &mut selection.variants {
+                        variant.pattern.splice(name, other);
+                    }
+                    self.push_selection(selection);
+                }
                 other => self.pieces.push(other),
             }
         }
@@ -386,10 +457,138 @@ impl Template {
         for piece in &self.pieces {
             match piece {
                 Piece::Text(text) => out.push_str(text),
-                Piece::Placeholder(..) => return None,
+                Piece::Placeholder(..) | Piece::Select(_) => return None,
             }
         }
         Some(out)
+    }
+
+    /// The text with each placeholder filled by `lookup`, or left empty
+    /// where it gives nothing: a regular expression's replacement, whose
+    /// placeholders are its groups.
+    pub fn render_with<'a>(&self, lookup: impl Fn(&str) -> Option<&'a str>) -> String {
+        let mut names = Vec::new();
+        self.list_names(&mut names);
+        let mut filled = self.clone();
+        for name in &names {
+            let value = lookup(name).unwrap_or_default();
+            filled.fill(name, |_, out| out.push_str(value));
+        }
+        filled.finish().unwrap_or_default()
+    }
+
+    /// The names of the open placeholders, each once, selectors' and
+    /// variants' included.
+    pub fn list_names(&self, names: &mut Vec<String>) {
+        for piece in &self.pieces {
+            match piece {
+                Piece::Text(_) => {}
+                Piece::Placeholder(name, _) => {
+                    if !names.contains(name) {
+                        names.push(name.clone());
+                    }
+                }
+                Piece::Select(selection) => {
+                    for selector in &selection.selectors {
+                        selector.value.list_names(names);
+                    }
+                    for variant in &selection.variants {
+                        variant.pattern.list_names(names);
+                    }
+                }
+            }
+        }
+    }
+
+    /// The bytes of text the template holds, its variants' included: what
+    /// its memory is counted by, beside its pieces.
+    pub fn measure_text(&self) -> usize {
+        self.pieces
+            .iter()
+            .map(|piece| match piece {
+                Piece::Text(text) | Piece::Placeholder(text, _) => text.len(),
+                Piece::Select(selection) => {
+                    selection.locale.len()
+                        + selection
+                            .selectors
+                            .iter()
+                            .map(|s| s.value.measure_text() + size_of::<Selector>())
+                            .sum::<usize>()
+                        + selection
+                            .variants
+                            .iter()
+                            .map(|v| {
+                                v.pattern.measure_text()
+                                    + size_of::<Variant>()
+                                    + v.keys.iter().flatten().map(String::len).sum::<usize>()
+                            })
+                            .sum::<usize>()
+                }
+            })
+            .sum()
+    }
+}
+
+impl Selection {
+    /// The variant to show, once every selector has a value: as MF2
+    /// chooses, the variants whose every key matches its selector's
+    /// value, best first by the first selector, then the next. For a
+    /// plural selector an exact number (`0`) beats the value's category
+    /// (`one`), which beats `*`; a string beats `*`. `None` while a
+    /// selector's value isn't known yet.
+    pub fn choose(&self) -> Option<usize> {
+        let values: Vec<String> = self
+            .selectors
+            .iter()
+            .map(|selector| selector.value.finish())
+            .collect::<Option<_>>()?;
+        let categories: Vec<Option<&'static str>> = self
+            .selectors
+            .iter()
+            .zip(&values)
+            .map(|(selector, value)| {
+                selector
+                    .plural
+                    .then(|| skate_mf2::plural::find_category(&self.locale, value))
+                    .flatten()
+            })
+            .collect();
+        let rank = |variant: &Variant| -> Option<Vec<u8>> {
+            variant
+                .keys
+                .iter()
+                .enumerate()
+                .map(|(i, key)| {
+                    let Some(key) = key else {
+                        return Some(2);
+                    };
+                    let selector = self.selectors.get(i)?;
+                    let value = &values[i];
+                    if selector.plural {
+                        if skate_mf2::plural::is_same_number(key, value) {
+                            Some(0)
+                        } else if categories[i] == Some(key.as_str()) {
+                            Some(1)
+                        } else {
+                            None
+                        }
+                    } else if key == value {
+                        Some(0)
+                    } else {
+                        None
+                    }
+                })
+                .collect()
+        };
+        let best = self
+            .variants
+            .iter()
+            .enumerate()
+            .filter_map(|(index, variant)| rank(variant).map(|r| (r, index)))
+            .min();
+        // MF2 requires a variant of `*` keys, so one always matches; the
+        // last stands in should a checked message somehow lack it.
+        Some(best.map_or(self.variants.len().saturating_sub(1), |(_, index)| index))
     }
 }
 
@@ -928,5 +1127,67 @@ mod tests {
             .pieces
             .push(SqlPiece::Invalid("not a direction".into()));
         assert_eq!(query.statement().unwrap_err(), "not a direction");
+    }
+
+    /// `{$count} entry` / `{$count} entries`, chosen by `$count`'s
+    /// English plural category.
+    fn entries() -> Template {
+        let pattern = |text: &str| Template {
+            pieces: vec![
+                Piece::Placeholder("count".into(), SlotId::NONE),
+                Piece::Text(text.into()),
+            ],
+        };
+        Template {
+            pieces: vec![Piece::Select(Box::new(Selection {
+                locale: "en".into(),
+                selectors: vec![Selector {
+                    plural: true,
+                    value: Template {
+                        pieces: vec![Piece::Placeholder("count".into(), SlotId::NONE)],
+                    },
+                }],
+                variants: vec![
+                    Variant {
+                        keys: vec![Some("one".into())],
+                        pattern: pattern(" entry"),
+                    },
+                    Variant {
+                        keys: vec![None],
+                        pattern: pattern(" entries"),
+                    },
+                ],
+            }))],
+        }
+    }
+
+    #[test]
+    fn a_selection_waits_for_a_template_given_to_its_selector() {
+        let mut template = entries();
+        // `fill({ count: `{$n}` })`: the choice now waits for `$n`.
+        template.splice(
+            "count",
+            &Template {
+                pieces: vec![Piece::Placeholder("n".into(), SlotId::NONE)],
+            },
+        );
+        assert_eq!(template.finish(), None);
+        let mut names = Vec::new();
+        template.list_names(&mut names);
+        assert_eq!(names, ["n"]);
+        let mut one = template.clone();
+        one.fill("n", |_, out| out.push('1'));
+        assert_eq!(one.finish().as_deref(), Some("1 entry"));
+        template.fill("n", |_, out| out.push_str("11"));
+        assert_eq!(template.finish().as_deref(), Some("11 entries"));
+    }
+
+    #[test]
+    fn a_selection_is_chosen_only_once_every_selector_has_a_value() {
+        let mut template = entries();
+        template.fill("other", |_, out| out.push('x'));
+        assert!(matches!(template.pieces.as_slice(), [Piece::Select(_)]));
+        template.fill("count", |_, out| out.push('1'));
+        assert_eq!(template.pieces, [Piece::Text("1 entry".into())]);
     }
 }

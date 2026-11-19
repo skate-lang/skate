@@ -212,14 +212,7 @@ impl Footprint for IndexSet<Key> {
 
 impl Footprint for Template {
     fn buffers(&self) -> usize {
-        self.pieces.capacity() * size_of::<Piece>()
-            + self
-                .pieces
-                .iter()
-                .map(|piece| match piece {
-                    Piece::Text(text) | Piece::Placeholder(text, _) => text.capacity(),
-                })
-                .sum::<usize>()
+        self.pieces.capacity() * size_of::<Piece>() + self.measure_text()
     }
 }
 

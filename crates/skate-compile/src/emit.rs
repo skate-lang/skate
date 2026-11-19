@@ -803,29 +803,7 @@ impl Emitter<'_, '_> {
                 let a = self.operand(value);
                 self.push(Op::UnwrapFailure { d, a });
             }
-            ExprKind::Template(parts) => {
-                self.push(Op::TemplateNew { d });
-                for part in parts {
-                    match part {
-                        TemplatePart::Text(text) => {
-                            let k = self.constant(Constant::Str(text.clone()));
-                            self.push(Op::TemplateText { d, k });
-                        }
-                        TemplatePart::Value(value) => {
-                            let a = self.operand(value);
-                            self.push(Op::TemplateAppend { d, a });
-                        }
-                        TemplatePart::Placeholder(name, slot) => {
-                            let k = self.constant(Constant::Str(name.clone()));
-                            let s = match slot {
-                                Some(slot) => SlotId(self.c.slot(slot)),
-                                None => SlotId::NONE,
-                            };
-                            self.push(Op::TemplateSlot { d, k, s });
-                        }
-                    }
-                }
-            }
+            ExprKind::Template(parts) => self.template_into(parts, d),
             ExprKind::Render(template, values) => {
                 let t = self.temp();
                 self.expr_into(template, t);
@@ -924,6 +902,45 @@ impl Emitter<'_, '_> {
             }
             ExprKind::Unreachable | ExprKind::Error => {
                 self.push(Op::Unreachable {});
+            }
+        }
+    }
+
+    /// A template built part by part in `d`. A selection's variants are
+    /// each built in a temporary, then added to it.
+    fn template_into(&mut self, parts: &[TemplatePart], d: Reg) {
+        self.push(Op::TemplateNew { d });
+        for part in parts {
+            match part {
+                TemplatePart::Text(text) => {
+                    let k = self.constant(Constant::Str(text.clone()));
+                    self.push(Op::TemplateText { d, k });
+                }
+                TemplatePart::Value(value) => {
+                    let a = self.operand(value);
+                    self.push(Op::TemplateAppend { d, a });
+                }
+                TemplatePart::Placeholder(name, slot) => {
+                    let k = self.constant(Constant::Str(name.clone()));
+                    let s = match slot {
+                        Some(slot) => SlotId(self.c.slot(slot)),
+                        None => SlotId::NONE,
+                    };
+                    self.push(Op::TemplateSlot { d, k, s });
+                }
+                TemplatePart::Select(selection) => {
+                    let k = self.constant(Constant::Selection {
+                        locale: selection.locale.clone(),
+                        selectors: selection.selectors.clone(),
+                    });
+                    self.push(Op::TemplateSelect { d, k });
+                    let a = self.temp();
+                    for variant in &selection.variants {
+                        self.template_into(&variant.parts, a);
+                        let k = self.constant(Constant::Keys(variant.keys.clone()));
+                        self.push(Op::TemplateVariant { d, k, a });
+                    }
+                }
             }
         }
     }

@@ -164,7 +164,9 @@ impl Checker<'_> {
                     }
                     pieces.push(value);
                 }
-                TemplatePart::Placeholder(..) => {}
+                // Only templates with no placeholders are joined, and a
+                // selection is chosen by placeholders.
+                TemplatePart::Placeholder(..) | TemplatePart::Select(_) => {}
             }
         }
         if !text.is_empty() || pieces.is_empty() {

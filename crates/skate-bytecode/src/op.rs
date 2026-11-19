@@ -385,6 +385,14 @@ define_ops! {
     /// Fills the placeholders named by the constant `k` with the HTML
     /// markup in `v`, as is.
     TemplateFillMarkup { t: Reg, k: Konst, v: Reg }
+    /// Adds a selection to choose between variants by the selectors the
+    /// constant `k` names (a [`crate::Constant::Selection`]), with no
+    /// variants yet: a translated message's `.match`.
+    TemplateSelect { d: Reg, k: Konst }
+    /// Adds a variant to the last selection `d` holds: its keys, the
+    /// constant `k` (a [`crate::Constant::Keys`]), and its text, the
+    /// `string` or template in `a`.
+    TemplateVariant { d: Reg, k: Konst, a: Reg }
     /// The value in `a` written in the HTML slot `s`, escaped for it: a
     /// `string`.
     Escape { d: Reg, a: Reg, s: SlotId }

@@ -21,7 +21,8 @@ use crate::frozen::{self, FrozenGlobals, FrozenValue};
 use crate::heap;
 use crate::trap::{FailureReport, Location, Trap, TrapKind};
 use crate::value::{
-    Closure, Dec, Failure, IterSource, Key, Piece, Query, Shared, SqlPiece, Template, Value, equal,
+    Closure, Dec, Failure, IterSource, Key, Piece, Query, Selection, Selector, Shared, SqlPiece,
+    Template, Value, Variant, equal,
 };
 
 /// A function implemented in Rust: the standard library's `native`
@@ -1461,6 +1462,17 @@ impl<'c> Vm<'c> {
                     template_append(&mut reg!(d), &part);
                     self.check_memory()?;
                 }
+                Op::TemplateSelect { d, k } => {
+                    let index = (f.consts.start + u32::from(k.0)) as usize;
+                    template_select(&mut reg!(d), &self.code.constants[index]);
+                    self.check_memory()?;
+                }
+                Op::TemplateVariant { d, k, a } => {
+                    let index = (f.consts.start + u32::from(k.0)) as usize;
+                    let pattern = reg!(a).clone();
+                    template_variant(&mut reg!(d), &self.code.constants[index], &pattern);
+                    self.check_memory()?;
+                }
                 Op::TemplateFill { t, k, v } | Op::TemplateFillMarkup { t, k, v } => {
                     let name = self.constant((f.consts.start + u32::from(k.0)) as usize);
                     let value = reg!(v).clone();
@@ -1596,10 +1608,11 @@ impl<'c> Vm<'c> {
             Constant::Decimal(bits) => Value::Decimal(Dec::from_bits(*bits)),
             Constant::Str(s) => Value::str(s.clone()),
             Constant::Type(ty) => Value::Type(Rc::new(ty.clone())),
-            Constant::Fill { .. } => {
-                // Only `SqlFill` names one, and it reads the constant
-                // itself: nothing loads one into a register.
-                debug_assert!(false, "a fill constant read as a value");
+            Constant::Fill { .. } | Constant::Selection { .. } | Constant::Keys(_) => {
+                // Only `SqlFill`, `TemplateSelect` and `TemplateVariant`
+                // name these, and they read the constant themselves:
+                // nothing loads one into a register.
+                debug_assert!(false, "an instruction's constant read as a value");
                 Value::Null
             }
             Constant::Embedded(i) => {
@@ -1778,6 +1791,56 @@ fn template_append(target: &mut Value, part: &Value) {
             }
         }
         other => template.push_text(other.as_str()),
+    }
+}
+
+/// Adds a selection with no variants yet, its selectors each waiting for
+/// their placeholder's value.
+#[inline(never)]
+fn template_select(target: &mut Value, constant: &Constant) {
+    let (Value::Template(template), Constant::Selection { locale, selectors }) = (target, constant)
+    else {
+        return;
+    };
+    let selectors = selectors
+        .iter()
+        .map(|(name, plural)| Selector {
+            plural: *plural,
+            value: Template {
+                pieces: vec![Piece::Placeholder(name.clone(), SlotId::NONE)],
+            },
+        })
+        .collect();
+    heap::edit(template)
+        .pieces
+        .push(Piece::Select(Box::new(Selection {
+            locale: locale.clone(),
+            selectors,
+            variants: Vec::new(),
+        })));
+}
+
+/// Adds a variant to the last selection: its keys, and its text (a
+/// `string`, or a template).
+#[inline(never)]
+fn template_variant(target: &mut Value, constant: &Constant, pattern: &Value) {
+    let (Value::Template(template), Constant::Keys(keys)) = (target, constant) else {
+        return;
+    };
+    let pattern = match pattern {
+        Value::Template(other) => (***other).clone(),
+        text => {
+            let mut only = Template::default();
+            only.push_text(text.as_str());
+            only
+        }
+    };
+    let mut template = heap::edit(template);
+    if let Some(Piece::Select(selection)) = template.pieces.last_mut() {
+        selection.variants.push(Variant {
+            keys: keys.clone(),
+            pattern,
+        });
     }
 }
 

@@ -463,14 +463,7 @@ impl FrozenValue {
                     payload::<Hidden>(0)
                 }
                 FrozenValue::Template(template) => payload::<Template>(
-                    template.pieces.len() * size_of::<Piece>()
-                        + template
-                            .pieces
-                            .iter()
-                            .map(|piece| match piece {
-                                Piece::Text(text) | Piece::Placeholder(text, _) => text.len(),
-                            })
-                            .sum::<usize>(),
+                    template.pieces.len() * size_of::<Piece>() + template.measure_text(),
                 ),
                 FrozenValue::Sql(pieces) => payload::<Query>(
                     pieces.len() * size_of::<SqlPiece>()
