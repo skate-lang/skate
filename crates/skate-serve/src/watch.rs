@@ -142,6 +142,7 @@ impl Sources {
                 entrypoint: PathBuf::new(),
                 dependencies: Vec::new(),
                 packages: Vec::new(),
+                scripts: Vec::new(),
             }
             .source_files()
             .unwrap_or_default()

@@ -1,0 +1,40 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a script: a file whose first line is `#!`, exporting a `main` that returns `Result<void, Error>`, run once after its top-level constants"
+---
+global g15 pending = index.pending
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=14
+    ; r0=done r1=items r2=index r3=name
+    0  LoadInt r0, 0                        ; 12:20
+    1  LoadGlobal r1, g15 pending           ; 13:27
+    2  LoadInt r2, 0                        ; 13:5
+    3  ArrayLen r5, r1
+    4  CmpS64 r4, r2, r5, >=
+    5  JumpIfTrue r4, -> 12
+    6  ArrayElement r3, r1, r2
+    7  LoadInt r4, 1
+    8  AddS64 r2, r2, r4
+    9  LoadInt r4, 1                        ; 14:17
+   10  AddS64 r0, r0, r4                    ; 14:9
+   11  Jump -> 3
+   12  LoadConst r8, "migrated "            ; 16:11
+   13  ToText r9, r0, s64                   ; 16:22
+   14  ConcatStr r7, r8, r9                 ; 16:11
+   15  LoadConst r10, " of "
+   16  ConcatStr r6, r7, r10
+   17  LoadGlobal r13, g15 pending          ; 16:32
+   18  Call r13, @skate.array.$Item[].length
+   19  Move r12, r13
+   20  ToText r11, r12, s64
+   21  ConcatStr r5, r6, r11                ; 16:11
+   22  Call r5, @skate.io.print             ; 16:5
+   23  Move r4, r5
+   24  ReturnNull
+
+fn index.pending (src/index.sk8) params=0 captures=0 frame=4
+    0  LoadConst r1, "a"                    ; 9:21
+    1  LoadConst r2, "b"                    ; 9:26
+    2  LoadConst r3, "c"                    ; 9:31
+    3  MakeArray r0, r1, 3                  ; 9:20
+    4  Return r0

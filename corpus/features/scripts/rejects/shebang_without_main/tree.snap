@@ -1,0 +1,28 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a file whose first line is `#!` exports a `main` for the line to run"
+---
+SOURCE_FILE
+  COMMENT "#!/usr/bin/env skate-run"
+  WHITESPACE "\n"
+  COMMENT "// feature: a file whose first line is `#!` exports a `main` for the line to run"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Scripts\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0024"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "answer"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LITERAL
+      INT_NUMBER "42"
+    SEMICOLON ";"
+  WHITESPACE "\n"

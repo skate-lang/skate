@@ -1,0 +1,17 @@
+#!/usr/bin/env skate-run
+// feature: a script: a file whose first line is `#!`, exporting a `main` that returns `Result<void, Error>`, run once after its top-level constants
+// describes: "Scripts"
+// expect: null stdout: "migrated 3 of 3\n"
+
+import @skate.io [print];
+
+// Computed before `main` is called, as every top-level constant is.
+constant pending = ['a', 'b', 'c'];
+
+export constant main = (): Result<void, Error> => {
+    mutable done = 0;
+    for (constant name in pending) {
+        done += 1;
+    }
+    print(`migrated {done} of {pending.length}`);
+};

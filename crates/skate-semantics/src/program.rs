@@ -44,6 +44,9 @@ pub struct Program {
     pub infos: Vec<FileInfo>,
     /// The entrypoint's file, when the project has one.
     pub entrypoint: Option<FileId>,
+    /// The scripts `skate.toml` declares whose files the program has, by
+    /// name: with the entrypoint, the roots of a build.
+    pub scripts: Vec<(String, FileId)>,
     /// The packages the program includes, from the project's dependencies
     /// down.
     pub packages: Vec<PackageInfo>,
@@ -78,6 +81,7 @@ impl Program {
             files: Files::new(),
             infos: Vec::new(),
             entrypoint: None,
+            scripts: Vec::new(),
             packages: Vec::new(),
             dependencies: Vec::new(),
             root: None,
@@ -163,11 +167,13 @@ impl Program {
             .expect("file is in the program")
     }
 
-    /// The files a build starts from: the entrypoint, and every test file
-    /// when `tests` (as `skate test` loads them). Whatever these import,
-    /// directly or not, is the program a command runs.
+    /// The files a build starts from: the entrypoint, every declared
+    /// script, and every test file when `tests` (as `skate test` loads
+    /// them). Whatever these import, directly or not, is the program a
+    /// command runs.
     pub fn roots(&self, tests: bool) -> Vec<FileId> {
         let mut roots: Vec<FileId> = self.entrypoint.into_iter().collect();
+        roots.extend(self.scripts.iter().map(|(_, file)| *file));
         if tests {
             roots.extend(
                 self.infos
@@ -276,6 +282,11 @@ impl Program {
             if self.entrypoint == Some(info.id) {
                 program.entrypoint = Some(id);
             }
+            for (name, file) in &self.scripts {
+                if *file == info.id {
+                    program.scripts.push((name.clone(), id));
+                }
+            }
         }
         program
     }
@@ -341,7 +352,19 @@ impl Program {
             if path == project.entrypoint {
                 program.entrypoint = Some(id);
             }
+            for script in &project.scripts {
+                if path == script.path {
+                    program.scripts.push((script.settings.name.clone(), id));
+                }
+            }
         }
+        // In `skate.toml`'s order, whatever order the files load in.
+        program.scripts.sort_by_key(|(name, _)| {
+            project
+                .scripts
+                .iter()
+                .position(|script| &script.settings.name == name)
+        });
         Ok(program)
     }
 }
@@ -385,6 +408,17 @@ pub struct Project {
     /// Every package in the program, from the lock and the package cache,
     /// each checked against its hash.
     pub packages: Vec<PackageSource>,
+    /// The scripts `skate.toml` declares, `[scripts.<name>]`.
+    pub scripts: Vec<ScriptSource>,
+}
+
+/// A script `skate.toml` declares, and where its file is.
+#[derive(Debug, Clone)]
+pub struct ScriptSource {
+    pub settings: skate_config::Script,
+    /// Its `entrypoint`, from the source root. The file may not exist:
+    /// `skate check` says so.
+    pub path: PathBuf,
 }
 
 /// A dependency to load: its identity, and where its files are.
@@ -413,7 +447,7 @@ impl Project {
     }
 
     /// The project's own files a build holds, read from disk now: what
-    /// the entrypoint reaches by import. Watching rebuilds when one of
+    /// the entrypoint and the declared scripts reach by import. Watching rebuilds when one of
     /// these changes, and never for a file nothing imports.
     pub fn reachable_files(&self) -> Result<Vec<PathBuf>, String> {
         let program = Program::load(self)?;
@@ -505,12 +539,21 @@ impl Project {
                 }
             })
             .collect();
+        let scripts = read
+            .scripts
+            .iter()
+            .map(|script| ScriptSource {
+                path: source_root.join(&script.entrypoint),
+                settings: script.clone(),
+            })
+            .collect();
         Ok(Project {
             root,
             source_root,
             entrypoint,
             dependencies: read.dependencies.iter().map(|d| d.name.clone()).collect(),
             packages,
+            scripts,
         })
     }
 }

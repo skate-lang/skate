@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "each of `main`'s parameters comes from one command-line argument, so a record can't be one"
+---
+error[E0736]: give `main` arguments it can read from the command line: `entry` is a record
+  ╭▸ src/index.sk8:8:25
+  │
+8 │ export constant main = (entry: Entry): void => {
+  │                         ━━━━━━━━━━━━ `Entry` can't come from the command line
+  │
+  ├ note: `skate run` fills each of `main`'s parameters from one command-line argument, which is text. It reads text as `string`, an integer type, `float`, `decimal`, `boolean`, a union of literals such as `'list' | 'remove'`, a `Timestamp`, any of them `| null`, or a list of one of them.
+  ╰ help: give `main` a parameter for each field, `title: string, body: string`, and build the `Entry` inside it: `Entry({ title, body })`

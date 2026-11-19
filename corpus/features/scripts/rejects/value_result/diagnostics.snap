@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a script's `main` returns nothing or a `Result` of nothing: a value has nowhere to go"
+---
+error[E0739]: make `main` in src/index.sk8 return `void` or `Result<void, Error>`: `skate run` can't report the `integer` it returns
+  ╭▸ src/index.sk8:6:17
+  │
+6 │ export constant main = (): integer => 42;
+  │                 ━━━━ run by `skate run`
+  │
+  ├ note: `skate run` reports how a script ended as its exit status: 0 when `main` succeeds, 1 with the failure it returns. A value `main` gives back has nowhere to go.
+  ╰ help: show the value instead of returning it: `print(`{value}`)`, with `print` from `@skate.io`, then return nothing

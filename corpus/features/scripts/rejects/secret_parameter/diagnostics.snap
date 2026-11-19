@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a secret can't be a command-line argument, which shows in `ps` and the shell's history"
+---
+error[E0736]: read `token` from the environment: a `Secret<string>` can't come from the command line
+  ╭▸ src/index.sk8:6:25
+  │
+6 │ export constant main = (token: Secret<string>): void => {
+  │                         ━━━━━━━━━━━━━━━━━━━━━ a secret, as an argument
+  │
+  ├ note: Command-line arguments show in `ps` and stay in the shell's history, so a secret given as one is no longer a secret.
+  ╰ help: drop the parameter and decode it at the top level: `type Settings = { token: Secret<string> };` then `constant settings = try Environment.decode(Settings, Environment.all());`, with `Environment` from `@skate.process`

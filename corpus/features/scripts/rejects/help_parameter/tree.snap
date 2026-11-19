@@ -1,0 +1,64 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`--help` is `skate run`'s, so `main` has no parameter called `help`"
+---
+SOURCE_FILE
+  COMMENT "#!/usr/bin/env skate-run"
+  WHITESPACE "\n"
+  COMMENT "// feature: `--help` is `skate run`'s, so `main` has no parameter called `help`"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Scripts\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0736"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "help"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "boolean"
+          WHITESPACE " "
+          DEFAULT
+            EQ "="
+            WHITESPACE " "
+            LITERAL
+              FALSE_KW "false"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "void"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

@@ -282,6 +282,25 @@ pub(crate) fn check(
             checker.check_test_top_level(*file, &parse.syntax_node());
         }
     }
+    // `skate run` fills a parameter a script's `main` leaves out by its
+    // default, calling the function that computes it: lowered here, as
+    // no call in the program may need it.
+    for (id, def) in &defs {
+        let info = program.info(def.file);
+        if def.name == "main"
+            && def.exported
+            && def.kind == DefKind::Function
+            && !info.is_std
+            && !info.is_test
+            && let Some(function) = checker.function_type(*id)
+        {
+            for (index, param) in function.params.iter().enumerate() {
+                if param.has_default {
+                    checker.default_function(*id, index);
+                }
+            }
+        }
+    }
     if let Some(error) = checker.sig.error_decl {
         checker.module.error_message = Some(checker.requirement_id(error, "message"));
     }

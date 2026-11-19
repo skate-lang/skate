@@ -1016,13 +1016,23 @@ fn simple_binding(name: &SyntaxNode) -> Option<(SyntaxNode, skate_syntax::Syntax
     Some((binding, keyword))
 }
 
-/// Notes project files the entrypoint never imports (directly or not).
+/// Notes project files nothing runs: the entrypoint never imports them
+/// (directly or not), nor does a script, declared or one that exports
+/// `main` for `skate run` to call from a checkout.
 pub(crate) fn report_unreachable(program: &Program, tables: &Tables, analysis: &mut Analysis) {
     let Some(entry) = program.entrypoint else {
         return;
     };
     let mut reached: HashSet<FileId> = HashSet::new();
     let mut queue = vec![entry];
+    queue.extend(program.scripts.iter().map(|(_, file)| *file));
+    queue.extend(
+        analysis
+            .defs
+            .iter()
+            .filter(|def| def.name == "main" && def.exported)
+            .map(|def| def.file),
+    );
     while let Some(file) = queue.pop() {
         if reached.insert(file) {
             queue.extend(tables.imports.get(&file).into_iter().flatten().copied());
@@ -1040,7 +1050,7 @@ pub(crate) fn report_unreachable(program: &Program, tables: &Tables, analysis: &
             )
             .primary(span(info.id, 0..0), "not reachable")
             .note(format!(
-                "Only files imported (directly or indirectly) from the entrypoint `{entry_name}` are compiled by `skate serve` and built into a `.sk8r` by `skate build`."
+                "Only files imported (directly or indirectly) from the entrypoint `{entry_name}` or a script are compiled by `skate serve` and built into a `.sk8r` by `skate build`; a script is a file that exports `main`, run by `skate run`."
             )),
         );
     }

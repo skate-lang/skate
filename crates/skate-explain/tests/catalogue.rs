@@ -401,6 +401,53 @@ fn parameter_codes(example: &str) -> Vec<String> {
     codes
 }
 
+/// The diagnostic codes a project made of this `skate.toml` and these
+/// files produces when its declared scripts are read against the code,
+/// as `skate check` reads them: the example's `// file: skate.toml` part
+/// is the settings, and a script's `entrypoint` names one of the files
+/// from `src/`.
+fn script_codes(example: &str) -> Vec<String> {
+    let (toml, code) = example
+        .strip_prefix("// file: skate.toml\n")
+        .and_then(|rest| rest.split_once("// file: "))
+        .map(|(toml, code)| (toml, format!("// file: {code}")))
+        .expect("a scripts example starts with `// file: skate.toml`");
+    let mut codes = config_codes(toml);
+    let mut files = skate_diagnostics::Files::new();
+    let config_file = files.add("skate.toml", toml);
+    let config = skate_config::parse(toml, config_file).0;
+    let mut program = skate_semantics::Program::new();
+    let mut texts: Vec<(String, String)> = Vec::new();
+    for line in code.lines() {
+        if let Some(path) = line.strip_prefix("// file: ") {
+            texts.push((path.to_string(), String::new()));
+        } else if let Some((_, text)) = texts.last_mut() {
+            text.push_str(line);
+            text.push('\n');
+        }
+    }
+    for (path, text) in &texts {
+        let module = path
+            .trim_start_matches("src/")
+            .trim_end_matches(".sk8")
+            .replace('/', ".");
+        let id = program.add_file(&module, path, text.clone());
+        for script in &config.scripts {
+            if format!("src/{}", script.entrypoint) == *path {
+                program.scripts.push((script.name.clone(), id));
+            }
+        }
+    }
+    let analysis = skate_semantics::analyze(&program);
+    codes.extend(analysis.diagnostics.iter().map(|d| d.code.clone()));
+    codes.extend(
+        skate_semantics::scripts::check_declared(&program, &analysis, &config, config_file)
+            .into_iter()
+            .map(|d| d.code),
+    );
+    codes
+}
+
 /// The diagnostic codes a shell example produces, for `skate init`'s
 /// codes: run in a new, empty directory, its `mkdir`, `touch` and `mv`
 /// lines make what's there, and its `skate init` line is checked
@@ -448,7 +495,9 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
         let right = right.unwrap_or_else(|| panic!("{code} has no right example"));
         // Syntax codes (E00xx, E01xx) only need the parser; their examples
         // needn't declare every name they use.
-        let semantic = !code.starts_with("E00") && !code.starts_with("E01");
+        // E0024 is the checker's, though numbered with the parser's: it
+        // needs to know whether the file exports `main`.
+        let semantic = (!code.starts_with("E00") && !code.starts_with("E01")) || *code == "E0024";
         // `skate.toml`'s codes have TOML examples: E0700 to E0707, E0712,
         // E0713, E0717, E0718 and E0722 to E0724. The rest of E07xx is
         // the project's own, such as the shape of its `app` and the
@@ -474,11 +523,15 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
         // Found by `skate serve` and `skate build`, which serve the
         // entrypoint's `app`.
         let served = *code == "E0727";
+        // A declared script, against its file.
+        let scripts = matches!(&code[..], "E0737" | "E0738");
         // `skate init`'s, from what's on disk and what was typed.
         let init = matches!(&code[..], "E0730" | "E0731" | "E0732" | "E0733" | "E0734");
         let codes_for = |example: &str, semantic: bool| {
             if init {
                 init_codes(example)
+            } else if scripts {
+                script_codes(example)
             } else if served {
                 served_codes(example)
             } else if loaded {

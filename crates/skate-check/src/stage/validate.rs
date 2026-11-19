@@ -120,6 +120,10 @@ fn in_project(sources: &Sources, project: &skate_semantics::Project) -> Result<V
         diagnostics.extend(skate_semantics::file_grants::check(
             &analysis, &settings, file, &text,
         ));
+        // Every script `[scripts]` declares, against its file.
+        diagnostics.extend(skate_semantics::scripts::check_declared(
+            &program, &analysis, &settings, file,
+        ));
     }
     Ok(Validated {
         files,

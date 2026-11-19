@@ -1,0 +1,22 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a file whose first line is `#!` exports a `main` for the line to run"
+---
+error[E0024]: export a `main` for the `#!` line to run, or remove the line
+  ╭▸ src/index.sk8:1:1
+  │
+1 │ #!/usr/bin/env skate-run
+  │ ━━━━━━━━━━━━━━━━━━━━━━━━ runs the file as a script
+  │
+  ╰ note: `#!` asks the system to run the file with `skate-run`, which calls the `main` the file exports. This file exports none, so running it could only fail.
+help: add a `main`
+  ╭╴
+6 ± export constant answer = 42;
+7 + export constant main = (): Result<void, Error> => {
+8 +     // what the script does
+9 + };
+  ╰╴
+help: remove the line
+  ╭╴
+1 - #!/usr/bin/env skate-run
+  ╰╴

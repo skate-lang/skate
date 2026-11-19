@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`--help` is `skate run`'s, so `main` has no parameter called `help`"
+---
+error[E0736]: rename `main`'s parameter `help`: `skate run` keeps `--help` for itself
+  ╭▸ src/index.sk8:6:25
+  │
+6 │ export constant main = (help: boolean = false): void => {
+  │                         ━━━━━━━━━━━━━━━━━━━━━ the parameter `help`
+  │
+  ├ note: `skate run <script> --help` prints the script's usage, built from `main`'s parameters and its `///` comment, and runs nothing, so no parameter can be given as `--help`.
+  ╰ help: give it another name, such as `topic`

@@ -36,6 +36,7 @@ mod program;
 pub mod reach;
 mod resolve;
 mod returns;
+pub mod scripts;
 mod signatures;
 mod sql;
 mod symbols;
@@ -46,7 +47,9 @@ use std::collections::HashMap;
 use std::ops::Range;
 
 pub use builtins::TYPES as BUILTIN_TYPES;
-pub use program::{FileInfo, PackageInfo, PackageSource, Program, Project, STD_FILES};
+pub use program::{
+    FileInfo, PackageInfo, PackageSource, Program, Project, STD_FILES, ScriptSource,
+};
 use skate_diagnostics::{Diagnostic, FileId, Level, Span};
 
 /// Identifies a definition within one analysis.
@@ -313,6 +316,7 @@ pub fn analyze(program: &Program) -> Analysis {
     };
     returns::check(&mut analysis);
     entrypoint::check(program, &mut analysis);
+    scripts::check(program, &mut analysis);
     report_unlowered(program, &parsed, &mut analysis);
     analysis.diagnostics.sort_by_key(at);
     analysis.lints.sort_by_key(at);
