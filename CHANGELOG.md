@@ -104,6 +104,12 @@ do for you.
   app.sk8r` lists. New errors: E0736 (a `main` parameter the command
   line can't give), E0737 and E0738 (a declared script with no file or
   no `main`), E0739 (a script's `main` returning a value).
+- **`skate run -d` runs a script in the background**, returning once
+  it's ready (its arguments read and its top-level values computed), or
+  reporting in the terminal why it couldn't start. Its files are named
+  in `[scripts.<name>.daemon] logFile` and `pidFile`, or with `--log`
+  (required) and `--pid-file`; a flag for a file the table names is
+  refused. The log's last line says how it ended.
 - **A file may start with `#!/usr/bin/env skate-run`** to run as a
   script; such a file must export `main` (E0024, reworded).
 - **`@skate.io` has `print`, `stdout` and `stderr`**, the streams as

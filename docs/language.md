@@ -1982,6 +1982,19 @@ export constant main = (start: integer, step: integer = 1, quiet: boolean = fals
 - **SIGINT or SIGTERM stops the run at its next step**, as a time limit stops a request: its connections are released, a transaction left open is rolled back, standard output is flushed, one `interrupted` line is logged, and the process ends by that signal. A second signal ends it at once. **`defer` doesn't run on such a stop**, as on a panic: the rollback is what keeps the data safe.
 - **A timer set or a channel subscribed to during a run is dropped when it ends**, and logged: a script ends when `main` returns, and nothing waits for them (`1 timer that hadn't fired was dropped (reminder:17)`). If it ends, it's a script; if it waits, it's `skate serve` on an `Application`.
 - **The app's handles come by import**, `import index [app];` then `app.context.db`, which computes the entrypoint's top-level constants (handles connect only when used) and never calls `onStart` or `onRequest`. The streams come from `@skate.io`, below.
+- **`skate run -d <script> [arguments…]` runs a script in the background**, with `skate serve -d`'s machinery: it leaves the terminal, and **returns once the script is ready**, compiled, its arguments read and its top-level values computed, with `main` about to be called, saying `started backfill in the background: process 48213, logging to /var/log/guestbook/backfill.log`. Anything that fails before then (a bad argument, a top-level value that stops) is reported in the terminal, and nothing is left running. **Where its files go:** a declared script may name them in its table, `[scripts.backfill.daemon] logFile = 'backfill.log'` and `pidFile = 'backfill.pid'`, relative to the profile's `workingDirectory`; otherwise **`--log <file>`** (required with `-d`) and **`--pid-file <file>`** (optional) name them, from the shell's directory. **One source for each file:** a flag for a file the table names is refused, naming the table's line, and `--log` or `--pid-file` without `-d` is refused too. A `pidFile` is held locked while the script runs, so a second launch is refused, naming the first's process id (a launch per set of arguments names its own files with the flags), and removed when it ends. Standard output and error both go to the log, which starts with a line saying the script started and **ends with how it ended**: `src/scripts/backfill.sk8 ended: ok after 14m 02s`, or the failure's entry. SIGUSR1 opens the log file again, after it was rotated away. **There's no `stop`, `status`, `reload` or rotation for a script**: stop one with `kill` (SIGTERM stops it at its next step, as above), and leave scheduling and restarts to systemd or cron. **If it ends, it's `skate run`; if it waits, it's `skate serve`**: a worker that waits for work for ever is an `Application` with no `onRequest`. A systemd unit for a nightly job, with a timer of the same name to start it:
+
+  ```
+  [Unit]
+  Description=Guestbook backfill
+
+  [Service]
+  Type=oneshot
+  User=guestbook
+  WorkingDirectory=/srv/guestbook
+  ExecStart=/usr/local/bin/skate run /srv/guestbook/guestbook.sk8r backfill --batch 500
+  ```
+
 - **`#!` as a file's first two bytes starts a comment to the end of the line**, read by the system and not by Skate, so an executable file runs as `./prune.sk8 …`. Nothing may come before it, not even a byte-order mark; a `//!` file comment follows it, and `#` anywhere else is still refused (E0013). **A file starting with `#!` exports `main`** (E0024 otherwise). The line is `#!/usr/bin/env skate-run`: `skate-run` is the program `skate run` runs, installed beside `skate`. A shebang run uses `production`; another profile is written joined, `#!/usr/local/bin/skate-run --profile=development`.
 
 ### Standard output and error
