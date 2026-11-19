@@ -1888,6 +1888,13 @@ impl Checker<'_> {
             self.report_unknown_associated(base, &name);
             return self.error_expr(node);
         };
+        if self.i18n_call(def).is_some() {
+            let file = self.file();
+            self.analysis
+                .diagnostics
+                .push(super::i18n::create_as_value(file, trimmed_range(node)));
+            return self.error_expr(node);
+        }
         self.associated_value(node, def)
     }
 

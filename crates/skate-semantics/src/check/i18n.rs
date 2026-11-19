@@ -1,0 +1,743 @@
+//! `@skate.i18n`'s translator, worked out when the program is compiled:
+//! `Translator.create('en', ['en', 'fr']).addMessages('i18n/pages')`.
+//!
+//! `create`'s arguments and each prefix are written out, so the checker
+//! reads the chain itself, from the syntax: which languages are
+//! complete, and which catalogs each `addMessages` adds
+//! (`crate::i18n` reads them). The bound translator's type follows from
+//! them, a record of the messages by key with `locale`, and is what
+//! `Translator<$Messages>` carries along the chain.
+//!
+//! Each call is checked as declared, then becomes a call to one of
+//! `@skate.i18n`'s private natives with what was read: `create` becomes
+//! `make`, `addMessages` becomes `addCatalogs` with every message built
+//! as a template, and `matchLocale` becomes `bindLocale` with the bound
+//! translator's type, to put the messages in its fields.
+
+use std::rc::Rc;
+
+use super::*;
+use crate::collect::span;
+use crate::i18n::{self, Catalog, Kind, Typed};
+use skate_diagnostics::Diagnostic;
+
+/// The calls the checker works out itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum I18nCall {
+    Create,
+    AddMessages,
+    MatchLocale,
+}
+
+/// A translator as its chain built it.
+#[derive(Debug, Clone)]
+pub(super) struct TranslatorInfo {
+    pub default: String,
+    pub complete: Vec<String>,
+    pub fallback: Vec<(String, String)>,
+    /// What each `addMessages` added, in order.
+    pub groups: Vec<Rc<Group>>,
+}
+
+/// The catalogs one prefix reads, typed by the complete ones.
+#[derive(Debug)]
+pub(super) struct Group {
+    pub prefix: String,
+    pub catalogs: Vec<Catalog>,
+    pub typed: Vec<Typed>,
+    /// Reported where `addMessages` is called.
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+impl Checker<'_> {
+    /// Which of the translator's calls `def` is, if any.
+    pub(super) fn i18n_call(&self, def: DefId) -> Option<I18nCall> {
+        let def = self.analysis.def(def);
+        if self.program.info(def.file).module != "@skate.i18n" {
+            return None;
+        }
+        match (def.name.as_str(), &def.kind) {
+            ("Translator.create", _) => Some(I18nCall::Create),
+            ("addMessages", DefKind::SelfFunction { .. }) => Some(I18nCall::AddMessages),
+            ("matchLocale", DefKind::SelfFunction { .. }) => Some(I18nCall::MatchLocale),
+            _ => None,
+        }
+    }
+
+    /// A private function of `@skate.i18n`'s, by name.
+    fn i18n_function(&self, name: &str) -> Option<FunctionId> {
+        let (def, _) = self
+            .analysis
+            .defs_named(name)
+            .find(|(_, def)| self.program.info(def.file).module == "@skate.i18n")?;
+        self.functions.get(&def).copied()
+    }
+
+    /// A translator call, checked as declared and then lowered to the
+    /// native that does its work with what the checker read.
+    pub(super) fn translator_call(
+        &mut self,
+        kind: I18nCall,
+        node: &SyntaxNode,
+        call: Expr,
+        receiver: Option<&SyntaxNode>,
+    ) -> Expr {
+        if matches!(call.kind, ExprKind::Error) {
+            return call;
+        }
+        match kind {
+            I18nCall::Create => self.lower_create(node, call),
+            I18nCall::AddMessages => self.lower_add_messages(node, call, receiver),
+            I18nCall::MatchLocale => self.lower_match_locale(node, call),
+        }
+    }
+
+    /// `Translator.create(…)`: its arguments read, checked, and passed
+    /// to `make`.
+    fn lower_create(&mut self, node: &SyntaxNode, call: Expr) -> Expr {
+        let file = self.file();
+        let info = match self.read_create(file, node) {
+            Ok(info) => info,
+            Err(diagnostic) => {
+                self.analysis.diagnostics.push(*diagnostic);
+                return self.error_expr(node);
+            }
+        };
+        self.check_create(node, &info);
+        let Some(make) = self.i18n_function("make") else {
+            return call;
+        };
+        let span = call.span;
+        let strings = |checker: &mut Self, values: Vec<String>| {
+            let string = checker.sig.types.string;
+            let array = checker.sig.types.intern(TypeKind::Array(string));
+            Expr {
+                kind: ExprKind::MakeArray(
+                    values
+                        .into_iter()
+                        .map(|value| checker.string_const(value, span))
+                        .collect(),
+                ),
+                ty: array,
+                span,
+            }
+        };
+        let from = strings(
+            self,
+            info.fallback.iter().map(|(from, _)| from.clone()).collect(),
+        );
+        let to = strings(
+            self,
+            info.fallback.iter().map(|(_, to)| to.clone()).collect(),
+        );
+        let default = self.string_const(info.default.clone(), span);
+        Expr {
+            kind: ExprKind::Call {
+                callee: make,
+                args: vec![default, from, to],
+            },
+            ty: call.ty,
+            span,
+        }
+    }
+
+    /// What a `Translator.create(…)` call says, each argument written
+    /// out; E0756 when one isn't.
+    fn read_create(
+        &self,
+        file: FileId,
+        node: &SyntaxNode,
+    ) -> Result<TranslatorInfo, Box<Diagnostic>> {
+        let mut slots: [Option<SyntaxNode>; 3] = [None, None, None];
+        let names = ["default", "complete", "fallback"];
+        let list = node.children().find(|c| c.kind() == ARG_LIST);
+        let mut positional = 0;
+        for arg in list
+            .iter()
+            .flat_map(|l| l.children())
+            .filter(|c| is_expr(c.kind()) || c.kind() == NAMED_ARG)
+        {
+            if arg.kind() == NAMED_ARG {
+                let key = arg
+                    .children()
+                    .find(|c| c.kind() == NAME_REF)
+                    .map(|k| name_text(&k));
+                let value = arg.children().filter(|c| is_expr(c.kind())).last();
+                if let (Some(i), Some(value)) =
+                    (key.and_then(|k| names.iter().position(|n| *n == k)), value)
+                {
+                    slots[i] = Some(value);
+                }
+            } else if positional < 3 {
+                slots[positional] = Some(arg);
+                positional += 1;
+            }
+        }
+        let not_written = |at: &SyntaxNode, what: &str| Box::new(not_written_out(file, at, what));
+        let default = match &slots[0] {
+            Some(value) => literal_string(value)
+                .ok_or_else(|| not_written(value, "`default`, a language tag in quotes"))?,
+            None => return Err(not_written(node, "`default`")),
+        };
+        let complete = match &slots[1] {
+            Some(value) => literal_strings(value).ok_or_else(|| {
+                not_written(value, "`complete`, a list of language tags in quotes")
+            })?,
+            None => return Err(not_written(node, "`complete`")),
+        };
+        let fallback = match &slots[2] {
+            Some(value) => literal_pairs(value).ok_or_else(|| {
+                not_written(value, "`fallback`, a record of language tags in quotes")
+            })?,
+            None => Vec::new(),
+        };
+        Ok(TranslatorInfo {
+            default,
+            complete,
+            fallback,
+            groups: Vec::new(),
+        })
+    }
+
+    /// `create`'s own rules: `default` is in `complete` (E0754), and
+    /// `complete` names languages, not regions (E0755).
+    fn check_create(&mut self, node: &SyntaxNode, info: &TranslatorInfo) {
+        let file = self.file();
+        let at = trimmed_range(node);
+        if !info
+            .complete
+            .iter()
+            .any(|c| i18n::same_locale(c, &info.default))
+        {
+            let mut list = info.complete.clone();
+            list.push(info.default.clone());
+            let shown = list
+                .iter()
+                .map(|c| format!("'{c}'"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            self.analysis.diagnostics.push(
+                Diagnostic::error("E0754", format!("the default language, `{}`, isn't in `complete`", info.default))
+                    .primary(span(file, at.clone()), "`default` must be one of `complete`")
+                    .note("An unmatched visitor gets the default language, and its text fills every gap, so its catalogs must hold every message.")
+                    .help(format!("add it to `complete`: `[{shown}]`")),
+            );
+        }
+        for tag in &info.complete {
+            if let Some(language) = region_of(tag) {
+                self.analysis.diagnostics.push(
+                    Diagnostic::error("E0755", format!("`complete` names a region, `{tag}`"))
+                        .primary(span(file, at.clone()), format!("list `{language}` instead"))
+                        .note(format!(
+                            "A regional catalog (`{tag}.mf2`) is served when its file is there, and takes what it lacks from `{language}`, so `complete` lists languages (and scripts, `zh-Hant`), never regions."
+                        ))
+                        .help(format!("write `'{language}'` in `complete`, and keep `{tag}.mf2` beside it")),
+                );
+            }
+        }
+    }
+
+    /// The translator a chain builds, read from the syntax: a
+    /// `Translator.create(…)` call, an `addMessages` call on one, or a
+    /// name bound to either. `None` when it can't be read.
+    fn translator_info(&mut self, file: FileId, node: &SyntaxNode) -> Option<TranslatorInfo> {
+        match node.kind() {
+            PAREN_EXPR => {
+                let inner = node.children().find(|c| is_expr(c.kind()))?;
+                self.translator_info(file, &inner)
+            }
+            NAME_REF => {
+                let (decl_file, value) = self.bound_value(file, node)?;
+                self.translator_info(decl_file, &value)
+            }
+            CALL_EXPR => {
+                let callee = node.children().find(|c| c.kind() == FIELD_EXPR)?;
+                let name = callee
+                    .children()
+                    .filter(|c| c.kind() == NAME_REF)
+                    .last()
+                    .map(|n| name_text(&n))?;
+                let target = callee.children().find(|c| is_expr(c.kind()))?;
+                match name.as_str() {
+                    "create" => self.read_create(file, node).ok(),
+                    "addMessages" => {
+                        let mut info = self.translator_info(file, &target)?;
+                        let prefix = node
+                            .children()
+                            .find(|c| c.kind() == ARG_LIST)
+                            .and_then(|list| list.children().find(|c| is_expr(c.kind())))
+                            .and_then(|arg| literal_string(&arg))?;
+                        let group = self.read_group(file, &prefix, &info.complete)?;
+                        info.groups.push(group);
+                        Some(info)
+                    }
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
+
+    /// The catalogs `prefix` reads for a file, typed by `complete`: read
+    /// once per folder, prefix and list.
+    fn read_group(&mut self, file: FileId, prefix: &str, complete: &[String]) -> Option<Rc<Group>> {
+        let root = self.program.embed_root(file)?.to_path_buf();
+        let key = (root.clone(), prefix.to_string(), complete.to_vec());
+        if let Some(found) = self.groups.get(&key) {
+            return Some(found.clone());
+        }
+        let mut diagnostics = Vec::new();
+        let mut catalogs = Vec::new();
+        for found in self.program.find_catalogs(&root, prefix) {
+            let source = self.program.files.get(found.id);
+            let (catalog, mut problems) =
+                i18n::read_catalog(found.id, &source.name, &source.text, &found.locale);
+            diagnostics.append(&mut problems);
+            catalogs.push(catalog);
+        }
+        let (typed, mut problems) = i18n::type_messages(&catalogs, complete);
+        diagnostics.append(&mut problems);
+        let group = Rc::new(Group {
+            prefix: prefix.to_string(),
+            catalogs,
+            typed,
+            diagnostics,
+        });
+        self.groups.insert(key, group.clone());
+        Some(group)
+    }
+
+    /// `translator.addMessages('i18n/pages')`: the group read and
+    /// checked, its messages built, and the translator's type grown by
+    /// them.
+    fn lower_add_messages(
+        &mut self,
+        node: &SyntaxNode,
+        call: Expr,
+        receiver: Option<&SyntaxNode>,
+    ) -> Expr {
+        let file = self.file();
+        let prefix_arg = node
+            .children()
+            .find(|c| c.kind() == ARG_LIST)
+            .and_then(|list| {
+                list.children()
+                    .find(|c| is_expr(c.kind()) || c.kind() == NAMED_ARG)
+            })
+            .map(|arg| {
+                if arg.kind() == NAMED_ARG {
+                    arg.children()
+                        .filter(|c| is_expr(c.kind()))
+                        .last()
+                        .unwrap_or(arg)
+                } else {
+                    arg
+                }
+            });
+        let Some(prefix_arg) = prefix_arg else {
+            return call;
+        };
+        let Some(prefix) = literal_string(&prefix_arg) else {
+            self.analysis.diagnostics.push(not_written_out(
+                file,
+                &prefix_arg,
+                "the prefix of the catalogs' names, in quotes",
+            ));
+            return self.error_expr(node);
+        };
+        if self.program.embed_root(file).is_none() {
+            self.analysis.diagnostics.push(
+                Diagnostic::error("E0757", format!("there's no project folder to find `{prefix}.<locale>.mf2` in"))
+                    .primary(span(file, trimmed_range(&prefix_arg)), "read from the folder holding `skate.toml`")
+                    .note("Catalogs are found from the folder holding the project's `skate.toml`, and this file isn't in a project.")
+                    .help("put the file in a project: `skate init` makes one, with `skate.toml` beside `src/`"),
+            );
+            return self.error_expr(node);
+        }
+        let Some(receiver) = receiver else {
+            return call;
+        };
+        let Some(mut info) = self.translator_info(file, receiver) else {
+            self.analysis.diagnostics.push(
+                Diagnostic::error("E0756", "`addMessages` needs the translator it adds to built where the compiler can see it")
+                    .primary(span(file, trimmed_range(receiver)), "not a `Translator.create(…)` chain")
+                    .note("The messages are read when the program is compiled, and their types depend on which languages are complete, so `addMessages` is called on `Translator.create(…)`, on another `addMessages`, or on a constant holding one.")
+                    .help("build the translator once, as a top-level constant: `constant translator = Translator.create('en', ['en']).addMessages('i18n/pages');`"),
+            );
+            return self.error_expr(node);
+        };
+        let Some(group) = self.read_group(file, &prefix, &info.complete) else {
+            return call;
+        };
+        for diagnostic in &group.diagnostics {
+            self.analysis.diagnostics.push(diagnostic.clone());
+        }
+        if group.catalogs.is_empty() {
+            self.analysis.diagnostics.push(no_catalogs(
+                file,
+                &prefix_arg,
+                &prefix,
+                self.program.embed_root(file),
+            ));
+            return self.error_expr(node);
+        }
+        // A message another group already has.
+        for typed in &group.typed {
+            for earlier in &info.groups {
+                if let Some(other) = earlier.typed.iter().find(|t| {
+                    t.path == typed.path
+                        || t.path.starts_with(&typed.path)
+                        || typed.path.starts_with(&t.path)
+                }) {
+                    let place = |group: &Group, written: &str| {
+                        group.catalogs.iter().find_map(|c| {
+                            c.find(written).map(|m| span(c.file, m.key_range.clone()))
+                        })
+                    };
+                    let mut diagnostic = Diagnostic::error(
+                        "E0747",
+                        format!(
+                            "`{}` from `{}` and `{}` from `{}` can't both be read in code",
+                            other.written, earlier.prefix, typed.written, group.prefix
+                        ),
+                    );
+                    if let Some(at) = place(&group, &typed.written) {
+                        diagnostic = diagnostic.primary(at, "this key");
+                    }
+                    if let Some(at) = place(earlier, &other.written) {
+                        diagnostic = diagnostic.secondary(at, "and this one");
+                    }
+                    self.analysis.diagnostics.push(
+                        diagnostic
+                            .note(format!(
+                                "Every group's messages are read from one translator, `t.{}`, so two groups can't use one name.",
+                                typed.path.join(".")
+                            ))
+                            .help(format!(
+                                "rename one of them in its group's catalogs, or put one group's messages in a section: `[{}]`",
+                                group.prefix.rsplit('/').next().unwrap_or(&group.prefix)
+                            )),
+                    );
+                }
+            }
+        }
+        // A catalog's errors are reported in the catalog, and the call
+        // still gives the translator its type, so code reading the
+        // messages is checked as well; a program with errors never runs.
+        info.groups.push(group.clone());
+        let messages = self.messages_type(&info);
+        let ty = match self.sig.types.kind(call.ty).clone() {
+            TypeKind::Named(decl, _) => {
+                self.sig.types.intern(TypeKind::Named(decl, vec![messages]))
+            }
+            _ => return call,
+        };
+        let Some(add) = self.i18n_function("addCatalogs") else {
+            return call;
+        };
+        let span_id = call.span;
+        let ExprKind::Call { args, .. } = call.kind else {
+            return call;
+        };
+        let Some(translator) = args.into_iter().next() else {
+            return self.error_expr(node);
+        };
+        let string = self.sig.types.string;
+        let strings = self.sig.types.intern(TypeKind::Array(string));
+        let nested = self.sig.types.intern(TypeKind::Array(strings));
+        let mut locales = Vec::new();
+        let mut keys = Vec::new();
+        let mut values = Vec::new();
+        for catalog in &group.catalogs {
+            locales.push(self.string_const(catalog.locale.clone(), span_id));
+            let mut catalog_keys = Vec::new();
+            let mut catalog_values = Vec::new();
+            for message in &catalog.messages {
+                let Some(typed) = group.typed.iter().find(|t| t.written == message.written) else {
+                    continue;
+                };
+                let Some(pieces) = &message.pieces else {
+                    continue;
+                };
+                let html = false;
+                let ty = self.message_type(typed, html);
+                let parts = i18n::build_parts(pieces, &catalog.locale, html);
+                let open = !typed.placeholders.is_empty();
+                let value = if open {
+                    Expr {
+                        kind: ExprKind::Template(parts),
+                        ty,
+                        span: span_id,
+                    }
+                } else {
+                    let text: String = parts
+                        .into_iter()
+                        .map(|part| match part {
+                            crate::ir::TemplatePart::Text(text) => text,
+                            _ => String::new(),
+                        })
+                        .collect();
+                    self.string_const(text, span_id)
+                };
+                catalog_keys.push(self.string_const(typed.path.join("."), span_id));
+                catalog_values.push(value);
+            }
+            keys.push(Expr {
+                kind: ExprKind::MakeArray(catalog_keys),
+                ty: strings,
+                span: span_id,
+            });
+            values.push(Expr {
+                kind: ExprKind::MakeArray(catalog_values),
+                ty: strings,
+                span: span_id,
+            });
+        }
+        let args = vec![
+            translator,
+            Expr {
+                kind: ExprKind::MakeArray(locales),
+                ty: strings,
+                span: span_id,
+            },
+            Expr {
+                kind: ExprKind::MakeArray(keys),
+                ty: nested,
+                span: span_id,
+            },
+            Expr {
+                kind: ExprKind::MakeArray(values),
+                ty: nested,
+                span: span_id,
+            },
+        ];
+        self.make(node, ExprKind::Call { callee: add, args }, ty)
+    }
+
+    /// `translator.matchLocale(…)`: `bindLocale`, given the bound
+    /// translator's type.
+    fn lower_match_locale(&mut self, node: &SyntaxNode, call: Expr) -> Expr {
+        let Some(bind) = self.i18n_function("bindLocale") else {
+            return call;
+        };
+        let ty = call.ty;
+        let (block, inner) = match call.kind {
+            ExprKind::Block(block, inner) => (Some(block), *inner),
+            other => (
+                None,
+                Expr {
+                    kind: other,
+                    ty,
+                    span: call.span,
+                },
+            ),
+        };
+        let ExprKind::Call { mut args, .. } = inner.kind else {
+            return self.error_expr(node);
+        };
+        let type_arg = self.make(node, ExprKind::TypeArg(ty), ty);
+        args.push(type_arg);
+        let lowered = Expr {
+            kind: ExprKind::Call { callee: bind, args },
+            ty,
+            span: inner.span,
+        };
+        match block {
+            Some(block) => Expr {
+                kind: ExprKind::Block(block, Box::new(lowered)),
+                ty,
+                span: call.span,
+            },
+            None => lowered,
+        }
+    }
+
+    /// The bound translator's type: `locale`, and every group's messages
+    /// by their paths, a section as a record of its own.
+    fn messages_type(&mut self, info: &TranslatorInfo) -> TypeId {
+        let mut entries: Vec<(Vec<String>, TypeId)> = Vec::new();
+        for group in &info.groups {
+            for typed in &group.typed {
+                let ty = self.message_type(typed, false);
+                entries.push((typed.path.clone(), ty));
+            }
+        }
+        let string = self.sig.types.string;
+        entries.push((vec!["locale".to_string()], string));
+        self.nest(&entries)
+    }
+
+    /// Records nested by the first name of each path.
+    fn nest(&mut self, entries: &[(Vec<String>, TypeId)]) -> TypeId {
+        let mut names: Vec<String> = entries
+            .iter()
+            .filter_map(|(p, _)| p.first().cloned())
+            .collect();
+        names.sort();
+        names.dedup();
+        let mut fields = Vec::new();
+        for name in names {
+            let inner: Vec<(Vec<String>, TypeId)> = entries
+                .iter()
+                .filter(|(path, _)| path.first() == Some(&name))
+                .map(|(path, ty)| (path[1..].to_vec(), *ty))
+                .collect();
+            let ty = match inner.as_slice() {
+                [(rest, ty)] if rest.is_empty() => *ty,
+                _ => {
+                    let deeper: Vec<(Vec<String>, TypeId)> = inner
+                        .into_iter()
+                        .filter(|(rest, _)| !rest.is_empty())
+                        .collect();
+                    self.nest(&deeper)
+                }
+            };
+            fields.push(Field { name, ty });
+        }
+        self.sig.types.intern(TypeKind::Record(fields))
+    }
+
+    /// One message's type: a `Text` (or `Html`) template of its
+    /// placeholders.
+    fn message_type(&mut self, typed: &Typed, html: bool) -> TypeId {
+        let fields: Vec<Field> = typed
+            .placeholders
+            .iter()
+            .map(|(name, kind)| Field {
+                name: name.clone(),
+                ty: match kind {
+                    Kind::String => self.sig.types.string,
+                    Kind::Integer => self.sig.types.integer,
+                    Kind::Decimal => self.sig.types.decimal,
+                },
+            })
+            .collect();
+        let record = self.sig.types.intern(TypeKind::Record(fields));
+        if html {
+            self.sig.types.intern(TypeKind::Html(record))
+        } else {
+            self.sig.types.intern(TypeKind::Text(record))
+        }
+    }
+}
+
+/// E0756: an argument the compiler has to read, not written out.
+fn not_written_out(file: FileId, at: &SyntaxNode, what: &str) -> Diagnostic {
+    Diagnostic::error("E0756", format!("this needs {what}, written out here"))
+        .primary(span(file, trimmed_range(at)), "not written out")
+        .note("A translator's languages and catalogs are read when the program is compiled, to check every message and give each its type, so the compiler has to see them in the call.")
+        .help("write the value itself in the call: `Translator.create('en', ['en', 'fr']).addMessages('i18n/pages')`")
+}
+
+/// E0757: a prefix no catalog's name starts with.
+fn no_catalogs(
+    file: FileId,
+    at: &SyntaxNode,
+    prefix: &str,
+    root: Option<&std::path::Path>,
+) -> Diagnostic {
+    let base = prefix.rsplit('/').next().unwrap_or(prefix);
+    let folder = prefix.rsplit_once('/').map_or("", |(folder, _)| folder);
+    let nearby: Vec<String> = root
+        .and_then(|root| std::fs::read_dir(root.join(folder)).ok())
+        .map(|entries| {
+            let mut names: Vec<String> = entries
+                .flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .filter(|name| name.ends_with(".mf2"))
+                .collect();
+            names.sort();
+            names
+        })
+        .unwrap_or_default();
+    let shown = if folder.is_empty() {
+        "the project's folder".to_string()
+    } else {
+        format!("`{folder}/`")
+    };
+    let diagnostic = Diagnostic::error("E0757", format!("no catalogs are named `{prefix}.<locale>.mf2`"))
+        .primary(span(file, trimmed_range(at)), "nothing found")
+        .note(format!(
+            "`addMessages('{prefix}')` reads every `{base}.<locale>.mf2` in {shown}, from the folder holding `skate.toml`."
+        ));
+    match nearby.first() {
+        Some(_) => diagnostic.help(format!(
+            "{shown} holds {}: give the prefix those names start with",
+            nearby.iter().map(|n| format!("`{n}`")).collect::<Vec<_>>().join(", ")
+        )),
+        None => diagnostic.help(format!(
+            "write the default language's messages in `{prefix}.en.mf2` (with `@locale en` and `---` at its top), or give the prefix of catalogs that exist"
+        )),
+    }
+}
+
+/// A string literal's value.
+fn literal_string(node: &SyntaxNode) -> Option<String> {
+    (node.kind() == LITERAL)
+        .then(|| string_value(node.text().to_string().trim()))
+        .flatten()
+}
+
+/// `['en', 'fr']`: each a string literal.
+fn literal_strings(node: &SyntaxNode) -> Option<Vec<String>> {
+    if node.kind() != ARRAY_EXPR {
+        return None;
+    }
+    node.children()
+        .filter(|c| c.kind() != COMMENT)
+        .map(|item| literal_string(&item))
+        .collect()
+}
+
+/// `{ gsw: 'de', 'de-CH': 'fr' }`: each key a name or a string, each
+/// value a string literal.
+fn literal_pairs(node: &SyntaxNode) -> Option<Vec<(String, String)>> {
+    if node.kind() != OBJECT_EXPR {
+        return None;
+    }
+    node.children()
+        .filter(|c| c.kind() != COMMENT)
+        .map(|field| {
+            if field.kind() != OBJECT_FIELD {
+                return None;
+            }
+            let mut parts = field
+                .children()
+                .filter(|c| is_expr(c.kind()) || c.kind() == NAME_REF || c.kind() == NAME);
+            let key_node = parts.next()?;
+            let key = match key_node.kind() {
+                LITERAL => literal_string(&key_node)?,
+                _ => name_text(&key_node),
+            };
+            let value = field.children().filter(|c| is_expr(c.kind())).last()?;
+            if value == key_node {
+                return None;
+            }
+            Some((key, literal_string(&value)?))
+        })
+        .collect()
+}
+
+/// The language of a tag with a region: `fr` for `fr-CA`, `es` for
+/// `es-419`. A script (`zh-Hant`) isn't a region.
+fn region_of(tag: &str) -> Option<String> {
+    let mut parts = tag.split(['-', '_']);
+    let language = parts.next()?;
+    for part in parts {
+        let region = (part.len() == 2 && part.chars().all(|c| c.is_ascii_alphabetic()))
+            || (part.len() == 3 && part.chars().all(|c| c.is_ascii_digit()));
+        if region {
+            return Some(language.to_string());
+        }
+    }
+    None
+}
+
+/// E0756: `Translator.create` used as a value, which the compiler
+/// couldn't read the languages of.
+pub(super) fn create_as_value(file: FileId, at: Range<usize>) -> Diagnostic {
+    Diagnostic::error("E0756", "`Translator.create` can only be called, with its languages written out")
+        .primary(span(file, at), "used as a value")
+        .note("A translator's languages are read when the program is compiled, so the compiler has to see them in each call.")
+        .help("call it where the translator is built: `Translator.create('en', ['en', 'fr'])`")
+}

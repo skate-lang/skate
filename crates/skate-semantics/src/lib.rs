@@ -30,6 +30,7 @@ pub mod examples;
 pub mod file_grants;
 mod forms;
 mod hooks;
+pub mod i18n;
 pub mod ir;
 pub mod parameters;
 mod program;
@@ -48,7 +49,8 @@ use std::ops::Range;
 
 pub use builtins::TYPES as BUILTIN_TYPES;
 pub use program::{
-    FileInfo, PackageInfo, PackageSource, Program, Project, STD_FILES, ScriptSource,
+    CatalogFile, FileInfo, PackageInfo, PackageSource, Program, Project, STD_FILES, ScriptSource,
+    list_catalogs,
 };
 use skate_diagnostics::{Diagnostic, FileId, Level, Span};
 

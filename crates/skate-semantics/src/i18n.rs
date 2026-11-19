@@ -1,0 +1,865 @@
+//! Translated messages: the catalogs `addMessages('i18n/pages')` reads
+//! (`i18n/pages.en.mf2`, `i18n/pages.fr.mf2`), each message read into
+//! what code sees of it: a path of names (`entry.count`, from
+//! `[entry]` and `count`), the placeholders it takes and of what kind,
+//! and its text, variants and placeholders in order, ready to become a
+//! template.
+//!
+//! This module knows the catalogs and nothing of the checker: it reads
+//! them ([`read_catalog`]) and works out each message's type across the
+//! languages that must hold every message ([`type_messages`]), with the
+//! diagnostics for what doesn't fit. `check/i18n.rs` turns the result
+//! into types and IR.
+
+use std::collections::BTreeMap;
+use std::ops::Range;
+
+use skate_diagnostics::{Diagnostic, FileId};
+use skate_mf2::message::{Body, Expression, Key, Operand, Part, Pattern};
+use skate_mf2::resource::{Entry, Resource};
+
+use crate::collect::span;
+use crate::ir::{Selection, Slot, TemplatePart, Variant};
+
+/// What a placeholder takes in code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Kind {
+    /// `{$name}` or `{$name :string}`: a `string`.
+    String,
+    /// `{$count :integer}`: an `integer`.
+    Integer,
+    /// `{$price :number}`: a `decimal`.
+    Decimal,
+}
+
+impl Kind {
+    /// How a diagnostic names it: the Skate type, and how a catalog
+    /// writes it.
+    pub fn show(self) -> &'static str {
+        match self {
+            Kind::String => "a `string` (`{$name}` or `:string`)",
+            Kind::Integer => "an `integer` (`:integer`)",
+            Kind::Decimal => "a `decimal` (`:number`)",
+        }
+    }
+
+    /// The Skate type it takes.
+    pub fn type_name(self) -> &'static str {
+        match self {
+            Kind::String => "string",
+            Kind::Integer => "integer",
+            Kind::Decimal => "decimal",
+        }
+    }
+
+    /// Whether a selector of this kind chooses by plural category.
+    pub fn is_number(self) -> bool {
+        matches!(self, Kind::Integer | Kind::Decimal)
+    }
+}
+
+/// A placeholder a message takes, and where it's first written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Placeholder {
+    pub name: String,
+    pub kind: Kind,
+    /// In the catalog's file.
+    pub range: Range<usize>,
+}
+
+/// A message's text, as code will build it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Piece {
+    Text(String),
+    Placeholder(String),
+    /// `.match`: each selector's placeholder and whether it's a number
+    /// (chosen by plural category), then the variants, each a key per
+    /// selector (`None` for `*`) and its pieces.
+    Select {
+        selectors: Vec<(String, bool)>,
+        variants: Vec<(Vec<Option<String>>, Vec<Piece>)>,
+    },
+}
+
+/// One message of a catalog.
+#[derive(Debug, Clone)]
+pub struct Message {
+    /// The names code reads it by: `["entry", "count"]` for `count`
+    /// under `[entry]`, `["greetingCasual"]` for `greeting-casual`.
+    pub path: Vec<String>,
+    /// The key as the file writes it, with its section: `entry.count`.
+    pub written: String,
+    /// The key, in the file.
+    pub key_range: Range<usize>,
+    /// The comment above it, for whoever translates it.
+    pub note: Option<String>,
+    /// The placeholders it takes, in the order they're first written.
+    pub placeholders: Vec<Placeholder>,
+    /// Its text, or `None` when it couldn't be read (and was reported).
+    pub pieces: Option<Vec<Piece>>,
+}
+
+impl Message {
+    /// Whether it chooses between variants.
+    pub fn selects(&self) -> bool {
+        self.pieces
+            .as_ref()
+            .is_some_and(|p| p.iter().any(|piece| matches!(piece, Piece::Select { .. })))
+    }
+}
+
+/// A catalog, read.
+#[derive(Debug, Clone)]
+pub struct Catalog {
+    pub file: FileId,
+    /// The locale its name ends with: `fr` for `pages.fr.mf2`.
+    pub locale: String,
+    /// The file's name as shown: `i18n/pages.fr.mf2`.
+    pub name: String,
+    /// Where its `@locale` is, or the start of the file.
+    pub head: Range<usize>,
+    pub messages: Vec<Message>,
+}
+
+impl Catalog {
+    pub fn find(&self, written: &str) -> Option<&Message> {
+        self.messages.iter().find(|m| m.written == written)
+    }
+}
+
+/// Reads one catalog: the file's own diagnostics (E0740–E0744), then
+/// Skate's rules for a catalog: its `@locale` is the one its name ends
+/// with (E0749), each key can be read as names (E0746), and each message
+/// uses only what Skate formats (E0745).
+pub fn read_catalog(
+    file: FileId,
+    name: &str,
+    text: &str,
+    locale: &str,
+) -> (Catalog, Vec<Diagnostic>) {
+    let (resource, mut diagnostics) = skate_mf2::parse_resource(text, file);
+    let head = check_locale(&resource, file, name, locale, &mut diagnostics);
+    let messages = resource
+        .list_entries()
+        .filter_map(|entry| read_entry(entry, file, &mut diagnostics))
+        .collect();
+    let catalog = Catalog {
+        file,
+        locale: locale.to_string(),
+        name: name.to_string(),
+        head,
+        messages,
+    };
+    (catalog, diagnostics)
+}
+
+/// E0749: a file whose `@locale` isn't the one its name ends with.
+/// Returns where its `@locale` is.
+fn check_locale(
+    resource: &Resource,
+    file: FileId,
+    name: &str,
+    locale: &str,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Range<usize> {
+    let Some(metadata) = resource.find_locale() else {
+        // Reported by the parser (E0741).
+        return 0..0;
+    };
+    let Some(value) = &metadata.value else {
+        return metadata.range.clone();
+    };
+    let written = value.text.trim();
+    if written != locale {
+        let renamed = rename_locale(name, locale, written);
+        diagnostics.push(
+            Diagnostic::error(
+                "E0749",
+                format!("`{name}` says it's in `{written}`, but its name says `{locale}`"),
+            )
+            .primary(span(file, value.range.clone()), format!("its name ends `.{locale}.mf2`"))
+            .note("A catalog's name says which language it's in, and so does its `@locale`: the two must agree, so a file copied for a new language can't keep the old one's.")
+            .help(format!(
+                "if the file is in `{locale}`, write `@locale {locale}`; if it's in `{written}`, rename it to `{renamed}`"
+            )),
+        );
+    }
+    metadata.range.clone()
+}
+
+/// `i18n/pages.fr.mf2` with `fr` as `de`: `i18n/pages.de.mf2`.
+fn rename_locale(name: &str, from: &str, to: &str) -> String {
+    let suffix = format!(".{from}.mf2");
+    match name.strip_suffix(&suffix) {
+        Some(stem) => format!("{stem}.{to}.mf2"),
+        None => name.to_string(),
+    }
+}
+
+/// An entry as a message: its key as names, and its text.
+fn read_entry(entry: &Entry, file: FileId, diagnostics: &mut Vec<Diagnostic>) -> Option<Message> {
+    let written = entry.show_key();
+    let key_range = entry.id.range.clone();
+    let mut path = Vec::new();
+    for part in &entry.key {
+        match map_key_part(&part.name, part.escaped) {
+            Ok(name) => path.push(name),
+            Err(problem) => {
+                diagnostics.push(unmappable_key(
+                    file,
+                    part.range.clone(),
+                    &written,
+                    &part.written,
+                    problem,
+                ));
+                return None;
+            }
+        }
+    }
+    let note = entry.comment.as_ref().map(|c| c.read_text());
+    let mut reader = MessageReader {
+        file,
+        key: &written,
+        value: &entry.value,
+        diagnostics,
+        placeholders: Vec::new(),
+        declared: Vec::new(),
+        ok: true,
+    };
+    let pieces = entry
+        .message
+        .as_ref()
+        .and_then(|message| reader.read(message));
+    let placeholders = std::mem::take(&mut reader.placeholders);
+    Some(Message {
+        path,
+        written,
+        key_range,
+        note,
+        placeholders,
+        pieces,
+    })
+}
+
+/// Why a part of a key can't be a name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KeyProblem {
+    Digit,
+    NotAscii,
+    Escaped,
+    /// Starts or ends with `-`, or has two together.
+    Hyphen,
+}
+
+/// A part of a key as a Skate name: a hyphen is dropped and the letter
+/// after it made a capital (`greeting-casual` is `greetingCasual`).
+pub fn map_key_part(part: &str, escaped: bool) -> Result<String, KeyProblem> {
+    if escaped {
+        return Err(KeyProblem::Escaped);
+    }
+    if !part.is_ascii() {
+        return Err(KeyProblem::NotAscii);
+    }
+    if part.starts_with(|c: char| c.is_ascii_digit()) {
+        return Err(KeyProblem::Digit);
+    }
+    if part.starts_with('-') || part.ends_with('-') || part.contains("--") {
+        return Err(KeyProblem::Hyphen);
+    }
+    let mut name = String::with_capacity(part.len());
+    let mut upper = false;
+    for c in part.chars() {
+        if c == '-' {
+            upper = true;
+        } else if upper {
+            name.push(c.to_ascii_uppercase());
+            upper = false;
+        } else {
+            name.push(c);
+        }
+    }
+    Ok(name)
+}
+
+/// E0746: a part of a key that code couldn't name.
+fn unmappable_key(
+    file: FileId,
+    range: Range<usize>,
+    key: &str,
+    part: &str,
+    problem: KeyProblem,
+) -> Diagnostic {
+    let (label, why, help) = match problem {
+        KeyProblem::Digit => (
+            "starts with a digit",
+            "A name in code can't start with a digit.",
+            format!(
+                "rename it so it starts with a letter: `{}`",
+                suggest_letter_start(part)
+            ),
+        ),
+        KeyProblem::NotAscii => (
+            "has a letter outside ASCII",
+            "Names in code are ASCII for now, so a key with other letters has no name to be read by.",
+            "rename it with ASCII letters, digits, `_` and `-`".to_string(),
+        ),
+        KeyProblem::Escaped => (
+            "uses an escape",
+            "An escaped character (`\\:`, `\\.`) can't be part of a name in code.",
+            "rename it with letters, digits, `_` and `-` only".to_string(),
+        ),
+        KeyProblem::Hyphen => (
+            "has a hyphen at its start or end, or two together",
+            "A hyphen in a key is dropped and the letter after it made a capital (`greeting-casual` is `greetingCasual`), which needs a letter on each side.",
+            format!(
+                "rename it with one hyphen between words: `{}`",
+                part.split('-')
+                    .filter(|w| !w.is_empty())
+                    .collect::<Vec<_>>()
+                    .join("-")
+            ),
+        ),
+    };
+    Diagnostic::error(
+        "E0746",
+        format!("the key `{key}` can't be read as a name in code"),
+    )
+    .primary(span(file, range), label)
+    .note(why)
+    .help(help)
+}
+
+/// A name for a part that starts with digits: one digit spelt out
+/// (`2fa` as `two-fa`, which code reads as `twoFa`), more moved to the
+/// end (`404-page` as `page-404`).
+fn suggest_letter_start(part: &str) -> String {
+    const WORDS: [&str; 10] = [
+        "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+    ];
+    let digits: String = part.chars().take_while(char::is_ascii_digit).collect();
+    let rest = part[digits.len()..].trim_start_matches(['-', '_']);
+    match (digits.parse::<usize>(), rest.is_empty()) {
+        (Ok(n), false) if digits.len() == 1 => format!("{}-{rest}", WORDS[n]),
+        (_, false) => format!("{rest}-{digits}"),
+        (_, true) => format!("n{digits}"),
+    }
+}
+
+/// Reads one message's MF2 into pieces, noting its placeholders.
+struct MessageReader<'a> {
+    file: FileId,
+    key: &'a str,
+    value: &'a skate_mf2::resource::Value,
+    diagnostics: &'a mut Vec<Diagnostic>,
+    placeholders: Vec<Placeholder>,
+    /// What `.input` declared: each variable's kind.
+    declared: Vec<(String, Kind)>,
+    ok: bool,
+}
+
+impl MessageReader<'_> {
+    fn read(&mut self, message: &skate_mf2::Message) -> Option<Vec<Piece>> {
+        for declaration in &message.declarations {
+            match declaration {
+                skate_mf2::message::Declaration::Input { expression, .. } => {
+                    let variable = declaration.variable();
+                    let kind = self.read_function(expression);
+                    if let Some(kind) = kind {
+                        self.declared.push((variable.name.clone(), kind));
+                        self.note(&variable.name, kind, variable.range.clone());
+                    }
+                }
+                skate_mf2::message::Declaration::Local { range, .. } => {
+                    self.unsupported(
+                        range.clone(),
+                        "a `.local` declaration",
+                        "Declare what the message takes with `.input`, and format it where it's shown.",
+                    );
+                }
+            }
+        }
+        let pieces = match &message.body {
+            Body::Pattern(pattern) => self.read_pattern(pattern),
+            Body::Matcher(matcher) => {
+                let selectors: Vec<(String, bool)> = matcher
+                    .selectors
+                    .iter()
+                    .map(|variable| {
+                        let kind = self.kind_of(&variable.name).unwrap_or(Kind::String);
+                        (variable.name.clone(), kind.is_number())
+                    })
+                    .collect();
+                let variants = matcher
+                    .variants
+                    .iter()
+                    .map(|variant| {
+                        let keys = variant
+                            .keys
+                            .iter()
+                            .map(|key| match key {
+                                Key::Literal(literal) => Some(literal.value.clone()),
+                                Key::CatchAll(_) => None,
+                            })
+                            .collect();
+                        (keys, self.read_pattern(&variant.pattern))
+                    })
+                    .collect();
+                vec![Piece::Select {
+                    selectors,
+                    variants,
+                }]
+            }
+        };
+        self.ok.then_some(pieces)
+    }
+
+    fn read_pattern(&mut self, pattern: &Pattern) -> Vec<Piece> {
+        let mut pieces = Vec::new();
+        for part in &pattern.parts {
+            match part {
+                Part::Text(text) => push_text(&mut pieces, &text.value),
+                Part::Expression(expression) => {
+                    if let Some(piece) = self.read_expression(expression) {
+                        match piece {
+                            Piece::Text(text) => push_text(&mut pieces, &text),
+                            other => pieces.push(other),
+                        }
+                    }
+                }
+                Part::Markup(markup) => {
+                    self.unsupported(
+                        markup.range.clone(),
+                        "markup",
+                        "Write the message's text without `{#…}` and `{/…}` for now.",
+                    );
+                }
+            }
+        }
+        pieces
+    }
+
+    /// A placeholder, or literal text.
+    fn read_expression(&mut self, expression: &Expression) -> Option<Piece> {
+        let kind = match &expression.function {
+            Some(_) => Some(self.read_function(expression)?),
+            None => None,
+        };
+        match &expression.operand {
+            Some(Operand::Variable(variable)) => {
+                let kind = match (kind, self.kind_of(&variable.name)) {
+                    (Some(kind), _) | (None, Some(kind)) => kind,
+                    (None, None) => Kind::String,
+                };
+                self.note(&variable.name, kind, variable.range.clone());
+                Some(Piece::Placeholder(variable.name.clone()))
+            }
+            Some(Operand::Literal(literal)) => {
+                if kind.is_some_and(|k| k != Kind::String) {
+                    self.unsupported(
+                        expression.range.clone(),
+                        "a number written in the message",
+                        "Write the number as text, or pass it in as a placeholder.",
+                    );
+                    return None;
+                }
+                Some(Piece::Text(literal.value.clone()))
+            }
+            None => {
+                self.unsupported(
+                    expression.range.clone(),
+                    "a function with nothing to format",
+                    "Give the function a placeholder to format: `{$count :integer}`.",
+                );
+                None
+            }
+        }
+    }
+
+    /// The kind a function annotation gives: `:string`, `:integer` or
+    /// `:number`, with no options.
+    fn read_function(&mut self, expression: &Expression) -> Option<Kind> {
+        let function = expression.function.as_ref()?;
+        let name = function.name.to_string();
+        let kind = match name.as_str() {
+            "string" => Kind::String,
+            "integer" => Kind::Integer,
+            "number" => Kind::Decimal,
+            _ => {
+                let help = match name.as_str() {
+                    "date" | "time" | "datetime" => "Dates wait for time zones: pass the date in as text the app has formatted, `{$signed}`.".to_string(),
+                    _ => "Skate formats `:string`, `:integer` and `:number`: use one of them.".to_string(),
+                };
+                self.unsupported(
+                    function.name.range.clone(),
+                    &format!("the function `:{name}`"),
+                    &help,
+                );
+                return None;
+            }
+        };
+        if let Some(option) = function.options.first() {
+            self.unsupported(
+                option.range.clone(),
+                &format!("the option `{}`", option.name),
+                &format!(
+                    "Write `:{name}` without options: Skate formats it for the visitor's language."
+                ),
+            );
+            return None;
+        }
+        Some(kind)
+    }
+
+    /// What `.input` declared `name` as.
+    fn kind_of(&self, name: &str) -> Option<Kind> {
+        self.declared
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, kind)| *kind)
+    }
+
+    /// Notes a placeholder; one used as two kinds is E0750.
+    fn note(&mut self, name: &str, kind: Kind, range: Range<usize>) {
+        let at = self.value.locate(range);
+        match self.placeholders.iter().find(|p| p.name == name) {
+            Some(first) if first.kind != kind => {
+                let diagnostic = kind_clash(
+                    self.file,
+                    at,
+                    self.file,
+                    first.range.clone(),
+                    self.key,
+                    name,
+                    first.kind,
+                    kind,
+                );
+                self.diagnostics.push(diagnostic);
+                self.ok = false;
+            }
+            Some(_) => {}
+            None => self.placeholders.push(Placeholder {
+                name: name.to_string(),
+                kind,
+                range: at,
+            }),
+        }
+    }
+
+    /// E0745: something MF2 has that Skate doesn't format.
+    fn unsupported(&mut self, range: Range<usize>, what: &str, help: &str) {
+        self.ok = false;
+        let at = self.value.locate(range);
+        self.diagnostics.push(
+            Diagnostic::error("E0745", format!("in `{}`, Skate can't format {what}", self.key))
+                .primary(span(self.file, at), "not supported")
+                .note("A message may use text, placeholders (`{$name}`, `{$count :integer}`, `{$price :number}`) and `.match`.")
+                .help(help.to_string()),
+        );
+    }
+}
+
+fn push_text(pieces: &mut Vec<Piece>, text: &str) {
+    if text.is_empty() {
+        return;
+    }
+    match pieces.last_mut() {
+        Some(Piece::Text(last)) => last.push_str(text),
+        _ => pieces.push(Piece::Text(text.to_string())),
+    }
+}
+
+/// E0750: one placeholder as two kinds.
+#[allow(clippy::too_many_arguments)]
+fn kind_clash(
+    file: FileId,
+    at: Range<usize>,
+    first_file: FileId,
+    first_at: Range<usize>,
+    key: &str,
+    name: &str,
+    first: Kind,
+    second: Kind,
+) -> Diagnostic {
+    Diagnostic::error(
+        "E0750",
+        format!(
+            "in `{key}`, `${name}` is {} here and {} elsewhere",
+            second.show(),
+            first.show()
+        ),
+    )
+    .primary(span(file, at), second.show())
+    .secondary(span(first_file, first_at), first.show())
+    .note("Code fills a placeholder with one value, of one type, whichever language shows it.")
+    .help(format!(
+        "write `${name}` the same way in every catalog and message: `{{${name} :{}}}`",
+        match first {
+            Kind::String => "string",
+            Kind::Integer => "integer",
+            Kind::Decimal => "number",
+        }
+    ))
+}
+
+/// A message's type: what every catalog that must hold it says it
+/// takes, together.
+#[derive(Debug, Clone)]
+pub struct Typed {
+    pub path: Vec<String>,
+    pub written: String,
+    /// Each placeholder and its kind, by name.
+    pub placeholders: BTreeMap<String, Kind>,
+}
+
+/// The messages of a group of catalogs (one prefix), typed by its
+/// complete catalogs, with the diagnostics for what doesn't fit:
+///
+/// - a complete catalog lacking a message another has (E0753);
+/// - a placeholder of two kinds (E0750);
+/// - a partial catalog with a message (E0752) or a placeholder (E0751)
+///   no complete catalog has;
+/// - two keys read as one name, or a message where another's section
+///   is (E0747), and a top-level message called `locale` (E0748).
+pub fn type_messages(catalogs: &[Catalog], complete: &[String]) -> (Vec<Typed>, Vec<Diagnostic>) {
+    let mut diagnostics = Vec::new();
+    let is_complete = |catalog: &Catalog| complete.iter().any(|c| same_locale(c, &catalog.locale));
+    let full: Vec<&Catalog> = catalogs.iter().filter(|c| is_complete(c)).collect();
+    // Every key a complete catalog has, in the order first seen.
+    let mut typed: Vec<Typed> = Vec::new();
+    // Where each placeholder's kind was first seen.
+    let mut seen: BTreeMap<(String, String), (FileId, Range<usize>)> = BTreeMap::new();
+    for catalog in &full {
+        for message in &catalog.messages {
+            let index = match typed.iter().position(|t| t.written == message.written) {
+                Some(index) => index,
+                None => {
+                    typed.push(Typed {
+                        path: message.path.clone(),
+                        written: message.written.clone(),
+                        placeholders: BTreeMap::new(),
+                    });
+                    typed.len() - 1
+                }
+            };
+            for placeholder in &message.placeholders {
+                let entry = &mut typed[index];
+                match entry.placeholders.get(&placeholder.name) {
+                    Some(&kind) if kind != placeholder.kind => {
+                        let (first_file, first_at) =
+                            seen[&(message.written.clone(), placeholder.name.clone())].clone();
+                        diagnostics.push(kind_clash(
+                            catalog.file,
+                            placeholder.range.clone(),
+                            first_file,
+                            first_at,
+                            &message.written,
+                            &placeholder.name,
+                            kind,
+                            placeholder.kind,
+                        ));
+                    }
+                    Some(_) => {}
+                    None => {
+                        entry
+                            .placeholders
+                            .insert(placeholder.name.clone(), placeholder.kind);
+                        seen.insert(
+                            (message.written.clone(), placeholder.name.clone()),
+                            (catalog.file, placeholder.range.clone()),
+                        );
+                    }
+                }
+            }
+        }
+    }
+    for catalog in &full {
+        for message in &typed {
+            if catalog.find(&message.written).is_some() {
+                continue;
+            }
+            let (other, at) = full
+                .iter()
+                .find_map(|c| c.find(&message.written).map(|m| (c, m.key_range.clone())))
+                .expect("a typed message is in some complete catalog");
+            diagnostics.push(
+                Diagnostic::error(
+                    "E0753",
+                    format!("`{}` has no `{}`, which `{}` has", catalog.name, message.written, other.name),
+                )
+                .primary(span(catalog.file, catalog.head.clone()), format!("`{}` must hold every message", catalog.locale))
+                .secondary(span(other.file, at), "here")
+                .note(format!(
+                    "`{}` is listed in `complete`, so its catalogs hold every message, and visitors who read it never see another language's text.",
+                    catalog.locale
+                ))
+                .help(format!(
+                    "add `{} = …` to `{}`, translated; or, while it's being translated, take `'{}'` out of `complete` and it is served as partial",
+                    message.written, catalog.name, catalog.locale
+                )),
+            );
+        }
+    }
+    for catalog in catalogs.iter().filter(|c| !is_complete(c)) {
+        for message in &catalog.messages {
+            let Some(found) = typed.iter().find(|t| t.written == message.written) else {
+                diagnostics.push(
+                    Diagnostic::error(
+                        "E0752",
+                        format!("`{}` has a message no complete catalog has: `{}`", catalog.name, message.written),
+                    )
+                    .primary(span(catalog.file, message.key_range.clone()), "not in any complete catalog")
+                    .note(format!(
+                        "`{}` isn't in `complete`, so it translates the messages the complete catalogs define, and may leave some out, but can't add one: code couldn't read it in the other languages.",
+                        catalog.locale
+                    ))
+                    .help(format!(
+                        "add `{}` to a complete catalog first, or remove it here (a misspelt key is the usual cause)",
+                        message.written
+                    )),
+                );
+                continue;
+            };
+            for placeholder in &message.placeholders {
+                match found.placeholders.get(&placeholder.name) {
+                    None => diagnostics.push(
+                        Diagnostic::error(
+                            "E0751",
+                            format!(
+                                "in `{}`, `{}` uses `${}`, which no complete catalog's message takes",
+                                message.written, catalog.name, placeholder.name
+                            ),
+                        )
+                        .primary(span(catalog.file, placeholder.range.clone()), "code doesn't fill this")
+                        .note("Code fills the placeholders the complete catalogs' messages take, so a partial catalog's message can only use those.")
+                        .help(match found.placeholders.keys().next() {
+                            Some(name) => format!("use one of the message's placeholders, such as `{{${name}}}`, or add `${}` to the complete catalogs' message first", placeholder.name),
+                            None => format!("write the message without `${}`, or add it to the complete catalogs' message first", placeholder.name),
+                        }),
+                    ),
+                    Some(&kind) if kind != placeholder.kind => {
+                        let (first_file, first_at) = seen[&(message.written.clone(), placeholder.name.clone())].clone();
+                        diagnostics.push(kind_clash(
+                            catalog.file,
+                            placeholder.range.clone(),
+                            first_file,
+                            first_at,
+                            &message.written,
+                            &placeholder.name,
+                            kind,
+                            placeholder.kind,
+                        ));
+                    }
+                    Some(_) => {}
+                }
+            }
+        }
+    }
+    check_names(&full, &typed, &mut diagnostics);
+    (typed, diagnostics)
+}
+
+/// E0747 for two keys read as one name, or a message where another's
+/// section is; E0748 for a top-level message called `locale`.
+fn check_names(full: &[&Catalog], typed: &[Typed], diagnostics: &mut Vec<Diagnostic>) {
+    let place = |written: &str| -> (FileId, Range<usize>) {
+        full.iter()
+            .find_map(|c| c.find(written).map(|m| (c.file, m.key_range.clone())))
+            .unwrap_or_else(|| (full[0].file, 0..0))
+    };
+    for (i, message) in typed.iter().enumerate() {
+        if message.path.len() == 1 && message.path[0] == "locale" {
+            let (file, at) = place(&message.written);
+            diagnostics.push(
+                Diagnostic::error("E0748", format!("a message can't be called `{}`", message.written))
+                    .primary(span(file, at), "`t.locale` is the bound translator's language")
+                    .note("A bound translator's `locale` field says which language it reads (`<html lang=\"{t.locale}\">`), so no top-level message can have that name.")
+                    .help("rename it, or put it in a section: `languageName`, or `[page]` then `locale`"),
+            );
+        }
+        for earlier in &typed[..i] {
+            let clash = if earlier.path == message.path {
+                Some("both are read by the name")
+            } else if earlier.path.starts_with(&message.path)
+                || message.path.starts_with(&earlier.path)
+            {
+                Some("one is a message and the other a section, by the name")
+            } else {
+                None
+            };
+            let Some(why) = clash else { continue };
+            let shared = if earlier.path.len() < message.path.len() {
+                &earlier.path
+            } else {
+                &message.path
+            };
+            let (file, at) = place(&message.written);
+            let (first_file, first_at) = place(&earlier.written);
+            diagnostics.push(
+                Diagnostic::error(
+                    "E0747",
+                    format!("`{}` and `{}` can't both be read in code", earlier.written, message.written),
+                )
+                .primary(span(file, at), "this key")
+                .secondary(span(first_file, first_at), "and this one")
+                .note(format!(
+                    "{why} `t.{}` (a hyphen is dropped and the next letter made a capital), so code couldn't tell them apart.",
+                    shared.join(".")
+                ))
+                .help(format!("rename one of them, in every catalog: `{}` or `{}`", alternative(&message.written), alternative(&earlier.written))),
+            );
+        }
+    }
+}
+
+/// Another key to suggest: the last part with `-other` after it.
+fn alternative(written: &str) -> String {
+    format!("{written}-other")
+}
+
+/// Whether two BCP 47 tags are the same, as tags compare: case aside.
+pub fn same_locale(a: &str, b: &str) -> bool {
+    a.eq_ignore_ascii_case(b)
+}
+
+/// A message's pieces as a template's parts, in a page (`html`) or as
+/// text. A page's text is escaped, and its placeholders are element
+/// text.
+pub fn build_parts(pieces: &[Piece], locale: &str, html: bool) -> Vec<TemplatePart> {
+    pieces
+        .iter()
+        .map(|piece| match piece {
+            Piece::Text(text) if html => {
+                let mut escaped = String::with_capacity(text.len());
+                skate_html::escape_text(text, &mut escaped);
+                TemplatePart::Text(escaped)
+            }
+            Piece::Text(text) => TemplatePart::Text(text.clone()),
+            Piece::Placeholder(name) => {
+                TemplatePart::Placeholder(name.clone(), html.then(element_text))
+            }
+            Piece::Select {
+                selectors,
+                variants,
+            } => TemplatePart::Select(Selection {
+                locale: locale.to_string(),
+                selectors: selectors.clone(),
+                variants: variants
+                    .iter()
+                    .map(|(keys, pieces)| Variant {
+                        keys: keys.clone(),
+                        parts: build_parts(pieces, locale, html),
+                    })
+                    .collect(),
+            }),
+        })
+        .collect()
+}
+
+/// Where a message's placeholder sits in a page: element text.
+fn element_text() -> Slot {
+    Slot {
+        context: skate_html::Context::Text,
+        whole: None,
+        attribute: None,
+    }
+}

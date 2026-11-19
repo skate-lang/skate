@@ -74,9 +74,16 @@ fn in_project(sources: &Sources, project: &skate_semantics::Project) -> Result<V
             diagnostics.extend(parse.to_diagnostics(info.id));
         }
     }
+    // A message catalog's problems are reported with the files that
+    // read it.
+    let catalogs: Vec<FileId> = ids
+        .values()
+        .flat_map(|id| program.catalogs_read_by(*id))
+        .collect();
     let wanted = |d: &Diagnostic| {
-        d.primary_span()
-            .is_some_and(|span| ids.values().any(|id| *id == span.file))
+        d.primary_span().is_some_and(|span| {
+            ids.values().any(|id| *id == span.file) || catalogs.contains(&span.file)
+        })
     };
     diagnostics.extend(analysis.diagnostics.iter().filter(|d| wanted(d)).cloned());
     diagnostics.extend(standard_library_errors(&program, &analysis.diagnostics));

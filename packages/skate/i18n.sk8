@@ -1,0 +1,77 @@
+// Translated messages: a site's text in each language, from message
+// catalogs, `.mf2` files beside the code. `import @skate.i18n [Translator];`
+//
+// A catalog is a W3C Message Resources file of Unicode MessageFormat 2
+// messages, one per language and group: `i18n/pages.en.mf2`,
+// `i18n/pages.fr.mf2`. The catalogs are read when the program is
+// compiled, and each message becomes a typed member of a bound
+// translator: `welcomeBack = Welcome back, {$name}!` is
+// `t.welcomeBack`, a `Text<{ name: string }>`, filled with
+// `t.welcomeBack.fill({ name })`.
+
+// Messages from catalogs, and how a visitor's language is chosen. Build
+// one once, as a top-level constant, with `Translator.create` and
+// `addMessages`; `matchLocale` gives the messages in one language.
+// `$Messages` is the bound translator's type: the messages, by key, and
+// `locale`.
+export type Translator<$Messages> = native;
+
+// A translator with no messages yet. `default` is the language an
+// unmatched visitor gets, and whose text fills any gap; `complete` lists
+// the languages that must hold every message (`default` among them), and
+// their catalogs define the messages together. `fallback` names the
+// language a visitor of another one is served, where a tag's own shape
+// can't say so: `{ gsw: 'de', nn: 'nb' }`. Each is written out, so the
+// catalogs are checked against them when the program is compiled:
+// `Translator.create('en', ['en', 'fr'])`.
+export constant Translator.create = (
+    default: string,
+    complete: string[],
+    fallback: $Fallback = {},
+): Translator<{ locale: string }> => native;
+
+// A copy with the messages of every `<prefix>.<locale>.mf2` file, read
+// when the program is compiled and built into it: `addMessages('i18n/pages')`
+// reads `i18n/pages.en.mf2`, `i18n/pages.fr.mf2` and so on, from the folder
+// holding `skate.toml`. `prefix` is written out, in quotes. Each file's
+// `@locale` must be the one its name ends with.
+export constant addMessages = (
+    self: Translator<$Messages>,
+    prefix: string,
+): Translator<$Messages> => native;
+
+// The messages in the language that best suits a visitor: the one they
+// chose (`preferred`, a BCP 47 tag such as `'fr-CA'`), else the best of
+// what their browser asks for (`header`, an `Accept-Language` header),
+// else `default`. Never fails.
+export constant matchLocale = (
+    self: Translator<$Messages>,
+    header: string | null = null,
+    preferred: string | null = null,
+): $Messages => native;
+
+// What `Translator.create` compiles to: the default and the fallback
+// map, as pairs.
+constant make = (
+    default: string,
+    fallbackFrom: string[],
+    fallbackTo: string[],
+): Translator<{ locale: string }> => native;
+
+// What `addMessages` compiles to: each catalog's locale, and its
+// messages by key (the names code reads them by, joined with `.`).
+constant addCatalogs = (
+    translator: Translator<$Messages>,
+    locales: string[],
+    keys: string[][],
+    messages: string[][],
+): Translator<$Messages> => native;
+
+// What `matchLocale` compiles to: the bound translator's type passed in,
+// for the messages to be put in its fields.
+constant bindLocale = (
+    translator: Translator<$Messages>,
+    header: string | null,
+    preferred: string | null,
+    $Bound: type,
+): $Bound => native;

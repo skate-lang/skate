@@ -140,7 +140,11 @@ impl Checker<'_> {
 
     /// For a name declared with a value (`constant path = …;`, here or
     /// at the top of any file), that value's expression and its file.
-    fn bound_value(&self, file: FileId, value: &SyntaxNode) -> Option<(FileId, SyntaxNode)> {
+    pub(super) fn bound_value(
+        &self,
+        file: FileId,
+        value: &SyntaxNode,
+    ) -> Option<(FileId, SyntaxNode)> {
         if value.kind() != NAME_REF {
             return None;
         }

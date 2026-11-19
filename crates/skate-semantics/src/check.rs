@@ -26,6 +26,7 @@ use crate::hooks::Hooks;
 mod conversions;
 mod embed;
 mod html;
+mod i18n;
 mod indexing;
 mod members;
 mod narrowing;
@@ -174,6 +175,13 @@ struct Checker<'a> {
     /// The folder each of `module.embedded` was read from, parallel to it:
     /// the same path in two packages is two files.
     embedded_roots: Vec<Option<std::path::PathBuf>>,
+    /// The translator call being checked as declared, by where it is,
+    /// before the checker lowers it itself (`check/i18n.rs`).
+    translator_call_at: Option<(FileId, Range<usize>)>,
+    /// The message catalogs read, by folder, prefix and the languages
+    /// that type them.
+    #[allow(clippy::type_complexity)]
+    groups: HashMap<(std::path::PathBuf, String, Vec<String>), std::rc::Rc<i18n::Group>>,
 }
 
 pub(crate) fn check(
@@ -207,6 +215,8 @@ pub(crate) fn check(
         placed_setter: None,
         field_readers: HashMap::new(),
         embedded_roots: Vec::new(),
+        translator_call_at: None,
+        groups: HashMap::new(),
     };
     for (file, parse) in parsed {
         for decl in parse
@@ -5227,6 +5237,16 @@ impl Checker<'_> {
         let callee_def = self.analysis.def(def).clone();
         let declared = Some((callee_def.file, callee_def.name_range.clone()));
         let name = callee_def.name.clone();
+        let here = Some((file, trimmed_range(node)));
+        if self.translator_call_at != here
+            && let Some(kind) = self.i18n_call(def)
+        {
+            let receiver_node = receiver.as_ref().map(|(_, node, _)| node.clone());
+            let outer = std::mem::replace(&mut self.translator_call_at, here);
+            let call = self.call_with(node, def, receiver, args, expected);
+            self.translator_call_at = outer;
+            return self.translator_call(kind, node, call, receiver_node.as_ref());
+        }
         if receiver.is_none()
             && self.is_embed_file(def)
             && let Some(embedded) = self.embed_file(node, args, function.ret)

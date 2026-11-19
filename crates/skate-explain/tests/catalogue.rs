@@ -99,7 +99,8 @@ fn codes_for(example: &str, semantic: bool, lints: bool) -> Vec<String> {
     // A file that isn't Skate (`// file: assets/site.css`) is written to
     // a project folder of its own, for `embedFile` to find; one named
     // `(… MB)` is made that size, empty, as a stand-in for a large file.
-    if example.contains("embedFile") {
+    // So does a message catalog, for `addMessages`.
+    if example.contains("embedFile") || example.contains("addMessages") {
         program.root = Some(project_folder(&files));
     }
     let files: Vec<(String, String)> = files
@@ -142,6 +143,7 @@ fn codes_for(example: &str, semantic: bool, lints: bool) -> Vec<String> {
     if !semantic {
         return codes;
     }
+    program.add_catalogs();
     let analysis = skate_semantics::analyze(&program);
     codes.extend(
         analysis

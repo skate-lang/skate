@@ -37,6 +37,20 @@ pub struct PackageInfo {
     pub capabilities: Vec<String>,
 }
 
+/// A message catalog `addMessages` reads: `i18n/pages.fr.mf2` for the
+/// prefix `i18n/pages`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CatalogFile {
+    pub id: FileId,
+    /// The folder the prefix starts from: the project's, or the package's
+    /// whose file names it.
+    pub root: PathBuf,
+    /// The prefix as written: `i18n/pages`.
+    pub prefix: String,
+    /// The locale its name ends with: `fr` for `pages.fr.mf2`.
+    pub locale: String,
+}
+
 /// The files analysed together.
 #[derive(Debug, Clone)]
 pub struct Program {
@@ -66,6 +80,10 @@ pub struct Program {
     /// them cost about a sixth of every check. A tool that renders the
     /// standard library's documentation turns it on.
     pub std_docs: bool,
+    /// The message catalogs the files' `addMessages` calls name, read
+    /// with them so a diagnostic can point into one: see
+    /// [`Program::add_catalogs`].
+    pub catalogs: Vec<CatalogFile>,
 }
 
 impl Default for Program {
@@ -87,6 +105,7 @@ impl Program {
             root: None,
             package_roots: Vec::new(),
             std_docs: false,
+            catalogs: Vec::new(),
         };
         for (module, text) in STD_FILES {
             let display = format!("<{module}>");
@@ -288,7 +307,91 @@ impl Program {
                 }
             }
         }
+        for catalog in &self.catalogs {
+            let file = self.files.get(catalog.id);
+            let id = program.files.add(file.name.clone(), file.text.clone());
+            program.catalogs.push(CatalogFile {
+                id,
+                ..catalog.clone()
+            });
+        }
         program
+    }
+
+    /// Reads the message catalogs each `addMessages('i18n/pages')` names:
+    /// every `i18n/pages.<locale>.mf2` beside the prefix, from the folder
+    /// holding `skate.toml` (a package's own, for a package's file), as
+    /// `embedFile` reads a path. Found by reading the calls before the
+    /// program is checked, so the checker's diagnostics can point into
+    /// the files; the checker reports a prefix that isn't written out or
+    /// finds nothing. A file that can't be read is left out, and so
+    /// reported as missing.
+    pub fn add_catalogs(&mut self) {
+        let mut wanted: Vec<(PathBuf, String)> = Vec::new();
+        for info in &self.infos {
+            if info.is_std {
+                continue;
+            }
+            let text = &self.files.get(info.id).text;
+            if !text.contains("addMessages") {
+                continue;
+            }
+            let Some(root) = self.embed_root(info.id) else {
+                continue;
+            };
+            for prefix in find_message_prefixes(text) {
+                let entry = (root.to_path_buf(), prefix);
+                if !wanted.contains(&entry) {
+                    wanted.push(entry);
+                }
+            }
+        }
+        for (root, prefix) in wanted {
+            if self
+                .catalogs
+                .iter()
+                .any(|c| c.root == root && c.prefix == prefix)
+            {
+                continue;
+            }
+            for (locale, path) in list_catalogs(&root, &prefix) {
+                let Ok(text) = std::fs::read_to_string(root.join(&path)) else {
+                    continue;
+                };
+                let id = self.files.add(path, text);
+                self.catalogs.push(CatalogFile {
+                    id,
+                    root: root.clone(),
+                    prefix: prefix.clone(),
+                    locale,
+                });
+            }
+        }
+    }
+
+    /// The catalogs a file's `addMessages` calls read: where a problem
+    /// in one is reported when that file is checked.
+    pub fn catalogs_read_by(&self, file: FileId) -> Vec<FileId> {
+        let Some(root) = self.embed_root(file) else {
+            return Vec::new();
+        };
+        let text = &self.files.get(file).text;
+        if !text.contains("addMessages") {
+            return Vec::new();
+        }
+        find_message_prefixes(text)
+            .iter()
+            .flat_map(|prefix| self.find_catalogs(root, prefix))
+            .map(|catalog| catalog.id)
+            .collect()
+    }
+
+    /// The catalogs `prefix` reads from `root`, by locale.
+    pub fn find_catalogs(&self, root: &Path, prefix: &str) -> Vec<&CatalogFile> {
+        self.catalogs
+            .iter()
+            .filter(|c| c.root == root && c.prefix == prefix)
+            .collect()
     }
 
     /// Whether the program has a test file.
@@ -365,8 +468,89 @@ impl Program {
                 .iter()
                 .position(|script| &script.settings.name == name)
         });
+        program.add_catalogs();
         Ok(program)
     }
+}
+
+/// The prefixes `addMessages` is called with, written out, in a file's
+/// text: `i18n/pages` for `.addMessages('i18n/pages')`.
+fn find_message_prefixes(text: &str) -> Vec<String> {
+    use skate_syntax::SyntaxKind::{ARG_LIST, CALL_EXPR, FIELD_EXPR, LITERAL, NAME_REF};
+    let parse = skate_syntax::parse(text);
+    let mut found = Vec::new();
+    for call in parse
+        .syntax_node()
+        .descendants()
+        .filter(|n| n.kind() == CALL_EXPR)
+    {
+        let Some(callee) = call.children().find(|c| c.kind() == FIELD_EXPR) else {
+            continue;
+        };
+        let named = callee
+            .children()
+            .filter(|c| c.kind() == NAME_REF)
+            .last()
+            .is_some_and(|name| crate::collect::name_text(&name) == "addMessages");
+        if !named {
+            continue;
+        }
+        let literal = call
+            .children()
+            .find(|c| c.kind() == ARG_LIST)
+            .and_then(|list| list.children().find(|c| c.kind() == LITERAL));
+        if let Some(prefix) =
+            literal.and_then(|l| crate::check::string_value(l.text().to_string().trim()))
+        {
+            found.push(prefix);
+        }
+    }
+    found
+}
+
+/// The files a prefix reads under `root`, `<prefix>.<locale>.mf2`, as
+/// (locale, path from `root`), in the order of their locales. A prefix
+/// that isn't a plain relative path reads nothing.
+pub fn list_catalogs(root: &Path, prefix: &str) -> Vec<(String, String)> {
+    let plain = !prefix.is_empty()
+        && !prefix.starts_with('/')
+        && !prefix.contains('\\')
+        && prefix
+            .split('/')
+            .all(|part| !part.is_empty() && !part.starts_with('.'));
+    if !plain {
+        return Vec::new();
+    }
+    let (folder, base) = match prefix.rsplit_once('/') {
+        Some((folder, base)) => (folder, base),
+        None => ("", prefix),
+    };
+    let Ok(entries) = std::fs::read_dir(root.join(folder)) else {
+        return Vec::new();
+    };
+    let mut found: Vec<(String, String)> = entries
+        .flatten()
+        .filter(|entry| entry.file_type().is_ok_and(|t| t.is_file()))
+        .filter_map(|entry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let locale = name
+                .strip_prefix(base)?
+                .strip_prefix('.')?
+                .strip_suffix(".mf2")?
+                .to_string();
+            if locale.is_empty() || locale.contains('.') {
+                return None;
+            }
+            let path = if folder.is_empty() {
+                name
+            } else {
+                format!("{folder}/{name}")
+            };
+            Some((locale, path))
+        })
+        .collect();
+    found.sort();
+    found
 }
 
 fn collect(dir: &Path, found: &mut Vec<PathBuf>) -> Result<(), String> {
