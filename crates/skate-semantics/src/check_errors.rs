@@ -1767,6 +1767,9 @@ pub(crate) enum Lookup {
     /// A function called on a built-in or standard-library type itself,
     /// such as `Json.parsee(text)`.
     Associated,
+    /// A member of a standard-library type by the name it had before it
+    /// was renamed, with the name it has now.
+    Renamed(&'static str),
 }
 
 /// E0325: no field, property or function by that name.
@@ -1890,6 +1893,15 @@ pub(crate) fn unknown_member(
                 .join(", ")
         ))
     };
+    if let Lookup::Renamed(new) = lookup {
+        return diagnostic
+            .note(crate::builtins::renamed_note(name, new))
+            .suggest(
+                format!("write `{new}`"),
+                [Edit::replace(span(file, at), new)],
+                Applicability::Mechanical,
+            );
+    }
     if let Lookup::BuiltIn(Some(habit)) = &lookup {
         let diagnostic = diagnostic.note(habit.note);
         return match habit.replacement {
@@ -1921,6 +1933,7 @@ pub(crate) fn unknown_member(
         Lookup::Associated => diagnostic.help(format!(
             "use one of these, or declare `{name}` as a function in your own file"
         )),
+        Lookup::Renamed(_) => unreachable!("answered above"),
         Lookup::Anonymous => diagnostic.help(format!(
             "use one of these, or add `{name}` to the braces where this record's type is written"
         )),

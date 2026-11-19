@@ -8,7 +8,7 @@ import @skate.http [Headers, Request];
 import @skate.json [Json];
 import @skate.log [log];
 import @skate.sql [sql, Database];
-import @skate.test [advanceTime, assertEqual, createResponse, describe, it, logged];
+import @skate.test [advanceTime, assertEqual, createResponse, describe, test, logged];
 import @skate.timestamp [Duration, Timestamp];
 import index [app, Context];
 
@@ -42,7 +42,7 @@ constant sent = (): string[] =>
 constant minutes = (count: integer): Duration => Duration.fromMinutes(count);
 
 describe('reminders', () => {
-    it('sends one due now as soon as it is added, once', () => {
+    test('sends one due now as soon as it is added, once', () => {
         constant context = createContext();
         advanceTime(minutes(0));
         app.onStart(context) ?? panic('start');
@@ -56,7 +56,7 @@ describe('reminders', () => {
         assertEqual(sent(), ['reminder: call Ada']);
     });
 
-    it('sends a later one at the first sweep after it is due', () => {
+    test('sends a later one at the first sweep after it is due', () => {
         constant context = createContext();
         advanceTime(minutes(0));
         app.onStart(context) ?? panic('start');
@@ -67,7 +67,7 @@ describe('reminders', () => {
         assertEqual(sent(), ['reminder: stand up']);
     });
 
-    it('sends at start what was written before, with no timer set', () => {
+    test('sends at start what was written before, with no timer set', () => {
         constant context = createContext();
         advanceTime(minutes(0));
         app.onStart(context) ?? panic('start');

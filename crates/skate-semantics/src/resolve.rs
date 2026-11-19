@@ -615,7 +615,24 @@ impl Resolver<'_> {
                 );
             }
             [] => {
-                if let Some(foreign) = builtins::foreign(name) {
+                if let Some((module, new)) = builtins::renamed_top_level(name) {
+                    diagnostic = diagnostic.note(builtins::renamed_note(name, new));
+                    let mut edits = Vec::new();
+                    // Imported under the new name already, or not at all.
+                    if self.lookup(new).is_none() {
+                        let at = self.import_at;
+                        edits.push(Edit::insert(
+                            span(self.file, at..at),
+                            format!("import {module} [{new}];\n"),
+                        ));
+                    }
+                    edits.push(Edit::replace(span(self.file, range.clone()), new));
+                    diagnostic = diagnostic.suggest(
+                        format!("write `{new}`"),
+                        edits,
+                        Applicability::Mechanical,
+                    );
+                } else if let Some(foreign) = builtins::foreign(name) {
                     diagnostic = diagnostic.note(foreign.note);
                     if let Some((replacement, safe)) = foreign.replacement {
                         let applicability = if safe {

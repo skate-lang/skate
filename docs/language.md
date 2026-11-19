@@ -2008,16 +2008,16 @@ constant greet = (request: Request, name: string, count: integer): Html => {
 
 <!-- fragment: calls a function the surrounding prose introduces -->
 ```sk8
-import @skate.test [describe, it, assertEqual];
+import @skate.test [describe, test, assertEqual];
 
 describe('users', () => {
-    it('normalizes email', () => {
+    test('normalizes email', () => {
         assertEqual(normalizeEmail(' Ann@Example.com '), 'ann@example.com');
     });
 });
 ```
 
-Test files end in `.test.sk8`. Their top level may contain calls as well as declarations, and runs top to bottom. **`skate test`** runs every test file of a project, each `it(…)` under its own time and memory limits. It loads the test files, the entrypoint and what they reach by import, so a test can import a file the app doesn't; a file none of them reaches isn't loaded, and `skate check` reports its errors. A failed assertion panics and fails that test (the others still run), and the report shows its trace; `assert(condition)` fails when the condition is `false`, and says only that; to see what the values were, use `assertEqual(actual, expected)`, which shows both and, for records, the fields that differ. `assert` doesn't look inside its condition: evaluating it anywhere else would behave the same.
+Test files end in `.test.sk8`. Their top level may contain calls as well as declarations, and runs top to bottom. **`skate test`** runs every test file of a project, each `test(…)` under its own time and memory limits. It loads the test files, the entrypoint and what they reach by import, so a test can import a file the app doesn't; a file none of them reaches isn't loaded, and `skate check` reports its errors. A failed assertion panics and fails that test (the others still run), and the report shows its trace; `assert(condition)` fails when the condition is `false`, and says only that; to see what the values were, use `assertEqual(actual, expected)`, which shows both and, for records, the fields that differ. `assert` doesn't look inside its condition: evaluating it anywhere else would behave the same.
 
 A test calls the app's functions the way the server does, with a context of its own: `app.onRequest(mine, request, createResponse())` and `app.onStart(mine)`, with **`Request.create(method, path)`** from `@skate.http` and **`createResponse()`** from `@skate.test`: `Request.create('GET', '/users?page=2')` takes the path apart as the server does (a `query`, headers and a body are optional parameters), and `createResponse()` is the seed response with the server's defaults. `onRequest` returns its response, so the test reads it directly: `assertEqual(app.onRequest(app.context, Request.create('GET', '/'), createResponse()).status, 200);`.
 

@@ -327,3 +327,86 @@ pub fn foreign_member(collection: Collection, name: &str) -> Option<ForeignMembe
         _ => return None,
     })
 }
+
+/// Standard-library functions renamed so that every function's name
+/// starts with a verb: the type a member belongs to, as declared
+/// (`Database`, `integer`), or the file a top-level function is
+/// exported from (`@skate.test`); then the old name and the new one.
+///
+/// Each old name gets a fix where it's used, so a program written
+/// before the rename is a mechanical edit from working. Members that
+/// became properties need no entry: calling a property already says to
+/// drop the `()`.
+const RENAMED: &[(&str, &str, &str)] = &[("@skate.test", "it", "test")];
+
+/// What `old` is called now on `owner` (a type, or a standard-library
+/// file for a top-level function), when it was renamed.
+pub fn renamed(owner: &str, old: &str) -> Option<&'static str> {
+    RENAMED
+        .iter()
+        .find(|(o, name, _)| *o == owner && *name == old)
+        .map(|(_, _, new)| *new)
+}
+
+/// The file and the new name of a top-level standard-library function
+/// that `old` used to name.
+pub fn renamed_top_level(old: &str) -> Option<(&'static str, &'static str)> {
+    RENAMED
+        .iter()
+        .find(|(owner, name, _)| owner.starts_with('@') && *name == old)
+        .map(|(owner, _, new)| (*owner, *new))
+}
+
+/// The note every renamed name's diagnostic carries.
+pub fn renamed_note(old: &str, new: &str) -> String {
+    format!(
+        "`{old}` is now `{new}`: every standard-library function's name starts with a verb, which says what it does."
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::RENAMED;
+    use crate::{DefKind, Program, analyze};
+
+    /// Each rename's new name is declared where the table says, and its
+    /// old one is gone from there: a fix that offered a name the library
+    /// doesn't have, or a hint for a name it still has, would be wrong.
+    #[test]
+    fn every_rename_names_what_the_library_declares() {
+        let program = Program::new();
+        let analysis = analyze(&program);
+        let declared = |owner: &str, name: &str| {
+            let (lookup, member) = if owner.starts_with('@') {
+                (name.to_string(), None)
+            } else {
+                (format!("{owner}.{name}"), Some(name))
+            };
+            let associated = analysis
+                .defs_named(&lookup)
+                .any(|(_, def)| matches!(&def.kind, DefKind::Associated { type_name } if type_name == owner));
+            let member = member.is_some_and(|member| {
+                analysis.defs_named(member).any(|(_, def)| {
+                    matches!(&def.kind, DefKind::SelfFunction { type_name, .. } if type_name == owner)
+                })
+            });
+            let top_level = owner.starts_with('@')
+                && analysis.defs_named(name).any(|(_, def)| {
+                    def.exported
+                        && def.kind == DefKind::Function
+                        && program.info(def.file).module == owner
+                });
+            associated || member || top_level
+        };
+        for (owner, old, new) in RENAMED {
+            assert!(
+                declared(owner, new),
+                "`{owner}` has no `{new}`, which `{old}` was renamed to"
+            );
+            assert!(
+                !declared(owner, old),
+                "`{owner}` still has `{old}`, renamed to `{new}`"
+            );
+        }
+    }
+}

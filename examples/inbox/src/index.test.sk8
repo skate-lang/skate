@@ -12,7 +12,7 @@ import @skate.test [
     createResponse,
     describe,
     interceptChannels,
-    it,
+    test,
     loseMessages,
     WebSocketClient,
 ];
@@ -50,7 +50,7 @@ constant forget = (user: integer): void => {
 };
 
 describe('the inbox', () => {
-    it('delivers a notification to every connection of its user, and nobody else\'s', () => {
+    test('delivers a notification to every connection of its user, and nobody else\'s', () => {
         interceptChannels();
         constant first = open(101);
         constant second = open(101);
@@ -61,7 +61,7 @@ describe('the inbox', () => {
         assertEqual(other.received(), []);
     });
 
-    it('listens for a user only while they have a connection here', () => {
+    test('listens for a user only while they have a connection here', () => {
         interceptChannels();
         assertEqual(channelOf(201).subscribed, false);
         constant first = open(201);
@@ -76,7 +76,7 @@ describe('the inbox', () => {
         assertEqual(notify(201, 'later'), 'sent');
     });
 
-    it('keeps a user online while a connection is open, renewing every 30 seconds', () => {
+    test('keeps a user online while a connection is open, renewing every 30 seconds', () => {
         interceptChannels();
         forget(301);
         assertEqual(online(301), 'offline');
@@ -96,7 +96,7 @@ describe('the inbox', () => {
         assertEqual(online(301), 'offline');
     });
 
-    it('closes a user\'s connections when their notifications may have been lost', () => {
+    test('closes a user\'s connections when their notifications may have been lost', () => {
         interceptChannels();
         constant mine = open(401);
         constant theirs = open(402);

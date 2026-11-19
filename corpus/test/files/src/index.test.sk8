@@ -1,6 +1,6 @@
 import @skate.sql [sql, Database, DatabaseError, Sql];
 import @skate.errors [ConfigurationError];
-import @skate.test [describe, it, assertEqual];
+import @skate.test [describe, test, assertEqual];
 import index [reports, scratch];
 
 // What configuring said: `configured`, or why it couldn't.
@@ -19,29 +19,29 @@ constant execute = (db: Database, statement: Sql): Result<string, DatabaseError>
 };
 
 describe('configuring', () => {
-    it('accepts a file that is listed, under read or write', () => {
+    test('accepts a file that is listed, under read or write', () => {
         assertEqual(configured('sqlite:shared/reports.sqlite'), 'configured');
         assertEqual(configured('sqlite:./kept/written.sqlite'), 'configured');
     });
-    it('refuses a file that is not listed, naming the line to add', () => {
+    test('refuses a file that is not listed, naming the line to add', () => {
         assertEqual(
             configured('sqlite:other.sqlite'),
             '`other.sqlite` isn\'t in `skate.toml`\'s `[files] write`, so the program may not open it: add `\'other.sqlite\'` there',
         );
     });
-    it('refuses a near miss of a listed file', () => {
+    test('refuses a near miss of a listed file', () => {
         assertEqual(
             configured('sqlite:kept/written.sqlite2'),
             '`kept/written.sqlite2` isn\'t in `skate.toml`\'s `[files] write`, so the program may not open it: add `\'kept/written.sqlite2\'` there',
         );
     });
-    it('refuses a file another profile lists, naming this one', () => {
+    test('refuses a file another profile lists, naming this one', () => {
         assertEqual(
             configured('sqlite:live/orders.sqlite'),
             '`live/orders.sqlite` isn\'t in `skate.toml`\'s `[files] write` for the `development` profile, so the program may not open it there: add `\'live/\'` to `[files] write`, or to `[profiles.development.files] write`',
         );
     });
-    it('refuses a path that climbs out with ..', () => {
+    test('refuses a path that climbs out with ..', () => {
         assertEqual(
             configured('sqlite:shared/../other.sqlite'),
             '`shared/../other.sqlite` has a `..` part, which a path the program opens can\'t have: write the path without it',
@@ -50,12 +50,12 @@ describe('configuring', () => {
 });
 
 describe('a database listed under read', () => {
-    it('answers a query', () => {
+    test('answers a query', () => {
         constant count = reports().one(integer, sql`SELECT count(*) FROM reports`) ??
             panic('count');
         assertEqual(count, 2);
     });
-    it('refuses a write, saying why', () => {
+    test('refuses a write, saying why', () => {
         assertEqual(
             ran(execute(reports(), sql`INSERT INTO reports (title) VALUES ('third')`)),
             '`shared/reports.sqlite` is listed under `[files] read` in `skate.toml`, so it was opened for reading only: move it to `[files] write` if the program should change it',
@@ -64,25 +64,25 @@ describe('a database listed under read', () => {
 });
 
 describe('a query', () => {
-    it('can\'t attach a file', () => {
+    test('can\'t attach a file', () => {
         assertEqual(
             ran(execute(scratch(), sql`ATTACH DATABASE 'leaked.sqlite' AS leaked`)),
             '`ATTACH` isn\'t available: a query can\'t open another database file. Open it with `Database.configure(\'sqlite:…\')` and list it in `skate.toml`\'s `[files]`',
         );
     });
-    it('can\'t vacuum into a file', () => {
+    test('can\'t vacuum into a file', () => {
         assertEqual(
             ran(execute(scratch(), sql`VACUUM INTO 'copied.sqlite'`)),
             '`VACUUM INTO` isn\'t available: a query can\'t write another database file. A plain `VACUUM` works',
         );
     });
-    it('can\'t point SQLite at a folder', () => {
+    test('can\'t point SQLite at a folder', () => {
         assertEqual(
             ran(execute(scratch(), sql`PRAGMA temp_store_directory = '/tmp'`)),
             '`PRAGMA temp_store_directory` isn\'t available: a query can\'t point SQLite at a folder',
         );
     });
-    it('can attach memory and vacuum in place', () => {
+    test('can attach memory and vacuum in place', () => {
         assertEqual(ran(execute(scratch(), sql`ATTACH DATABASE ':memory:' AS spare`)), 'ran');
         assertEqual(ran(execute(scratch(), sql`VACUUM`)), 'ran');
     });

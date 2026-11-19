@@ -1,6 +1,6 @@
 import @skate.sql [sql, Database, DatabaseError, QueryError, RowCountError];
 import @skate.errors [ConnectError, DecodeError];
-import @skate.test [createResponse, describe, it, assert, assertEqual];
+import @skate.test [createResponse, describe, test, assert, assertEqual];
 import @skate.http [Headers, Request];
 import @skate.json [Json];
 import @skate.session [SessionStore];
@@ -124,10 +124,10 @@ constant aborted = (db: Database): Result<string[], Failure> => {
 };
 
 describe('numeric', () => {
-    it('is exact both ways', () => {
+    test('is exact both ways', () => {
         assertEqual(said(sum(openDatabase())), ['0.3', '0.9']);
     });
-    it('refuses more places than a decimal holds, rather than rounding', () => {
+    test('refuses more places than a decimal holds, rather than rounding', () => {
         assertEqual(
             said(tooFine(openDatabase())),
             [
@@ -144,13 +144,13 @@ describe('numeric', () => {
 });
 
 describe('uuid', () => {
-    it('binds and reads as a string', () => {
+    test('binds and reads as a string', () => {
         assertEqual(
             said(uuids(openDatabase(), 'uuids', '6F9619FF-8B86-D011-B42D-00C04FC964FF')),
             ['6f9619ff-8b86-d011-b42d-00c04fc964ff'],
         );
     });
-    it('names a string that isn\'t one', () => {
+    test('names a string that isn\'t one', () => {
         assertEqual(
             said(uuids(openDatabase(), 'bad_uuids', 'not-a-uuid')),
             ['query null: `$1` is a `uuid` in this query, and `not-a-uuid` isn\'t one'],
@@ -159,7 +159,7 @@ describe('uuid', () => {
 });
 
 describe('json', () => {
-    it('binds into jsonb and json and reads back the same value', () => {
+    test('binds into jsonb and json and reads back the same value', () => {
         constant document = Json.decode(
             Json,
             '{"name": "Ada \\"A\\" Lovelace", "tags": ["x", 1.5, null], "nested": {"ok": true}}',
@@ -170,7 +170,7 @@ describe('json', () => {
             ['true', 'true', 'Ada "A" Lovelace'],
         );
     });
-    it('refuses a string where the query wants JSON', () => {
+    test('refuses a string where the query wants JSON', () => {
         assertEqual(
             said(textAsJson(openDatabase())),
             [
@@ -181,10 +181,10 @@ describe('json', () => {
 });
 
 describe('arrays', () => {
-    it('reads one dimension into an array field, NULL items included', () => {
+    test('reads one dimension into an array field, NULL items included', () => {
         assertEqual(said(arrays(openDatabase())), ['a|b\'c', '[3,null,-1]', '0']);
     });
-    it('refuses two dimensions', () => {
+    test('refuses two dimensions', () => {
         assertEqual(
             said(grid(openDatabase())),
             [
@@ -192,7 +192,7 @@ describe('arrays', () => {
             ],
         );
     });
-    it('names the item that doesn\'t fit', () => {
+    test('names the item that doesn\'t fit', () => {
         assertEqual(
             said(misfitItem(openDatabase())),
             ['`scores` should be `integer[]`, but it\'s an array whose item 1 is NULL'],
@@ -201,12 +201,12 @@ describe('arrays', () => {
 });
 
 describe('errors', () => {
-    it('carries the SQLSTATE', () => {
+    test('carries the SQLSTATE', () => {
         constant reported = said(duplicate(openDatabase()));
         assertEqual(reported.length, 1);
         assert(reported[0]?.startsWith('query 23505: ') ?? false);
     });
-    it('names the cast for a value of the wrong type', () => {
+    test('names the cast for a value of the wrong type', () => {
         assertEqual(
             said(wrongType(openDatabase())),
             [
@@ -214,7 +214,7 @@ describe('errors', () => {
             ],
         );
     });
-    it('refuses a timestamp without a time zone', () => {
+    test('refuses a timestamp without a time zone', () => {
         assertEqual(
             said(local(openDatabase())),
             [
@@ -225,7 +225,7 @@ describe('errors', () => {
 });
 
 describe('transactions', () => {
-    it('reports a commit a failed query has already undone', () => {
+    test('reports a commit a failed query has already undone', () => {
         assertEqual(said(aborted(openDatabase())), ['true', 'true', '0']);
     });
 });
@@ -243,7 +243,7 @@ constant listens = (db: Database): Result<string[], Failure> => {
 };
 
 describe('channels', () => {
-    it('refuses a query that listens, and runs one that notifies', () => {
+    test('refuses a query that listens, and runs one that notifies', () => {
         assertEqual(
             said(listens(openDatabase())),
             [
@@ -261,7 +261,7 @@ constant hasSessionTable = (db: Database): Result<string[], Failure> => {
 };
 
 describe('sessions', () => {
-    it('makes the table at the first save, not when the store is made', () => {
+    test('makes the table at the first save, not when the store is made', () => {
         constant db = openDatabase();
         db.execute(sql`DROP TABLE IF EXISTS skate_sessions`) ?? panic('drop');
         constant sessions = SessionStore.create(Visitor, db, secure = true) ?? panic('create');

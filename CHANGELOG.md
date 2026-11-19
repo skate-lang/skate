@@ -99,6 +99,13 @@ do for you.
   --write` removes it; in strings and comments it's still text. A byte
   order mark that starts a file is skipped, and `skate fmt` removes it.
 
+### Moved for you by `skate check --write`
+
+- **Every standard-library function's name starts with a verb.** An old
+  name is refused where it's imported (E0202) or used (E0206, E0325),
+  with its new name as the fix:
+  - `@skate.test`: `it` is `test`.
+
 ### Other changes
 
 - **Translated messages, `@skate.i18n`.** `Translator.create(default,

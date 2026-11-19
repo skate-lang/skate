@@ -1,0 +1,31 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/renamed_std_names/skate.toml
+---
+error[E0206]: unknown name `it`
+  ╭▸ src/calls.test.sk8:6:1
+  │
+6 │ it('keeps the name', () => {});
+  │ ━━ not declared or imported
+  │
+  ├ note: `it` is now `test`: every standard-library function's name starts with a verb, which says what it does.
+  ╰ note: Every name in a file is declared in it, imported by name, or built in.
+help: write `test` (`skate check --write` can apply this)
+  ╭╴
+6 - it('keeps the name', () => {});
+6 + test('keeps the name', () => {});
+  ╰╴
+
+error[E0202]: `@skate.test` has no `it` to import
+  ╭▸ src/imports.test.sk8:3:31
+  │
+3 │ import @skate.test [describe, it];
+  │                               ━━ not found
+  │
+  ╰ note: `it` is now `test`: every standard-library function's name starts with a verb, which says what it does.
+help: import `test` (`skate check --write` can apply this)
+  ╭╴
+3 - import @skate.test [describe, it];
+3 + import @skate.test [describe, test];
+  ╰╴

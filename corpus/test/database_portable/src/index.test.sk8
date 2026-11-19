@@ -1,6 +1,6 @@
 import @skate.sql [sql, Database, DatabaseError, QueryError, RowCountError];
 import @skate.errors [ConnectError, DecodeError];
-import @skate.test [describe, it, assert, assertEqual];
+import @skate.test [describe, test, assert, assertEqual];
 import @skate.json [Json];
 import @skate.timestamp [Timestamp];
 import index [openDatabase];
@@ -135,22 +135,22 @@ constant handWritten = (db: Database): Result<string[], Failure> => {
 };
 
 describe('rows', () => {
-    it('reads what it wrote, in order, with nulls and booleans', () => {
+    test('reads what it wrote, in order, with nulls and booleans', () => {
         assertEqual(said(ordered(openDatabase())), ['1 Ada first true', '2 Grace null false']);
     });
-    it('gives back the row RETURNING writes', () => {
+    test('gives back the row RETURNING writes', () => {
         assertEqual(said(returning(openDatabase())), ['7 Lin true']);
     });
-    it('counts the rows an update touched', () => {
+    test('counts the rows an update touched', () => {
         assertEqual(said(counted(openDatabase())), ['2']);
     });
-    it('refuses more than one row for one', () => {
+    test('refuses more than one row for one', () => {
         assertEqual(
             said(twoForOne(openDatabase())),
             ['expected exactly one row; the query returned 2 rows'],
         );
     });
-    it('names a column that doesn\'t fit its field', () => {
+    test('names a column that doesn\'t fit its field', () => {
         assertEqual(
             said(misfit(openDatabase())),
             ['`id` should be `string`, but it\'s the integer 1'],
@@ -159,18 +159,18 @@ describe('rows', () => {
 });
 
 describe('values', () => {
-    it('stores an instant and reads the same one back', () => {
+    test('stores an instant and reads the same one back', () => {
         constant at = Timestamp.parse('2026-11-12T09:30:15.123456Z') ?? panic('instant');
         assertEqual(said(instant(openDatabase(), at)), ['2026-11-12T09:30:15.123456Z', 'true']);
     });
-    it('stores bytes byte for byte', () => {
+    test('stores bytes byte for byte', () => {
         constant data = bytes.fromHex('00ff7f800a00') ?? panic('hex');
         assertEqual(said(blob(openDatabase(), data)), ['00ff7f800a00', '6']);
     });
 });
 
 describe('json', () => {
-    it('stores a value as JSON text and reads the same value back', () => {
+    test('stores a value as JSON text and reads the same value back', () => {
         constant read = Json.decode(
             Json[],
             '[{"name": "Ada \\"A\\"", "tags": [1.5, null]}, 5, "five", null]',
@@ -184,10 +184,10 @@ describe('json', () => {
 });
 
 describe('transactions', () => {
-    it('keeps what a committed transaction wrote and drops a rolled-back one', () => {
+    test('keeps what a committed transaction wrote and drops a rolled-back one', () => {
         assertEqual(said(transactions(openDatabase())), ['1 kept null true']);
     });
-    it('refuses a transaction written in a query', () => {
+    test('refuses a transaction written in a query', () => {
         assertEqual(
             said(handWritten(openDatabase())),
             [
@@ -195,7 +195,7 @@ describe('transactions', () => {
             ],
         );
     });
-    it('reports a query the database refuses', () => {
+    test('reports a query the database refuses', () => {
         assert(openDatabase().execute(sql`SELECT * FROM "no such table"`) is QueryError);
     });
 });

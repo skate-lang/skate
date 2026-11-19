@@ -213,7 +213,7 @@ fn a_project_with_errors_stops_before_running() {
     std::fs::create_dir(dir.path().join("src")).unwrap();
     std::fs::write(
         dir.path().join("src/index.test.sk8"),
-        "import @skate.test [it];\nit('x', () => { missing(); });\n",
+        "import @skate.test [test];\ntest('x', () => { missing(); });\n",
     )
     .unwrap();
     let (_, code) = run(dir.path(), &[]);
@@ -245,7 +245,7 @@ fn a_test_files_imports_are_loaded_and_nothing_else() {
     .unwrap();
     std::fs::write(
         dir.path().join("src/lib/sums.test.sk8"),
-        "import @skate.test [it, assertEqual];\nimport lib.sums [double];\n\nit('doubles', () => {\n    assertEqual(double(21), 42);\n});\n",
+        "import @skate.test [test, assertEqual];\nimport lib.sums [double];\n\ntest('doubles', () => {\n    assertEqual(double(21), 42);\n});\n",
     )
     .unwrap();
     std::fs::write(
@@ -272,7 +272,7 @@ fn a_mistake_in_the_settings_stops_before_running() {
     std::fs::create_dir(dir.path().join("src")).unwrap();
     std::fs::write(
         dir.path().join("src/index.test.sk8"),
-        "import @skate.test [it];\nit('x', () => {});\n",
+        "import @skate.test [test];\ntest('x', () => {});\n",
     )
     .unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_skate-test"))
@@ -298,14 +298,14 @@ fn parameters_project(expected: &str) -> tempfile::TempDir {
     std::fs::write(
         dir.path().join("src/index.test.sk8"),
         format!(
-            "import @skate.test [it, assertEqual];
+            "import @skate.test [test, assertEqual];
 import @skate.process [ProfileParameters];
 
 type Parameters = {{ payments: 'sandbox' | 'live' }};
 
 constant parameters = try ProfileParameters.decode(Parameters, ProfileParameters.all());
 
-it('reads its profile', () => {{
+test('reads its profile', () => {{
     assertEqual(parameters.payments, '{expected}');
 }});
 "

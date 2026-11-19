@@ -22,6 +22,38 @@ fn fixed(before: &str) -> String {
     std::fs::read_to_string(&file).unwrap()
 }
 
+/// As `fixed`, for `src/<name>` in a project, so names are checked and
+/// their fixes found. A test file is the only kind that can import
+/// `@skate.test`.
+fn fixed_in_project(name: &str, before: &str) -> String {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::write(
+        root.join("skate.toml"),
+        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+    )
+    .unwrap();
+    let file = root.join("src").join(name);
+    std::fs::write(&file, before).unwrap();
+    fix(&[file.as_os_str()]);
+    std::fs::read_to_string(&file).unwrap()
+}
+
+/// A standard-library name from before every function's name started
+/// with a verb is moved to its new one, at the import and then at each
+/// use, which the import's fix leaves unknown for the next round.
+#[test]
+fn moves_renamed_standard_library_names() {
+    assert_eq!(
+        fixed_in_project(
+            "a.test.sk8",
+            "import @skate.test [describe, it];\n\ndescribe('x', () => {\n    it('y', () => {});\n});\n"
+        ),
+        "import @skate.test [describe, test];\n\ndescribe('x', () => {\n    test('y', () => {});\n});\n"
+    );
+}
+
 #[test]
 fn adds_missing_semicolons() {
     assert_eq!(

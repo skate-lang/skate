@@ -706,7 +706,7 @@ fn what_cant_be_run_is_refused() {
             ("src/lib/sums.sk8", "export constant one = 1;\n"),
             (
                 "src/lib/sums.test.sk8",
-                "import @skate.test [it];\nit('x', () => {});\n",
+                "import @skate.test [test];\ntest('x', () => {});\n",
             ),
             (
                 "bin/outside.sk8",

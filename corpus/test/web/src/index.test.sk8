@@ -1,5 +1,5 @@
 import @skate.http [Request, Response];
-import @skate.test [describe, it, assertEqual, createResponse];
+import @skate.test [describe, test, assertEqual, createResponse];
 import index [app];
 
 // The harness builds the request and the seed response, so a test
@@ -8,31 +8,31 @@ constant get = (url: string): Response =>
     app.onRequest(app.context, Request.create('GET', url), createResponse());
 
 describe('the app', () => {
-    it('greets with an escaped name', () => {
+    test('greets with an escaped name', () => {
         constant page = get('/?name=<b>');
         assertEqual(page.status, 200);
         assertEqual(page.body, bytes('<h1>Hello &lt;b&gt;</h1>'));
         assertEqual(page.headers.get('content-type'), 'text/html; charset=utf-8');
     });
-    it('sends JSON', () => {
+    test('sends JSON', () => {
         // A body is bytes, so the text it should be is written as bytes.
         assertEqual(get('/user').body, bytes(`\{"id":1,"name":"Ada","balance":12.50}`));
     });
-    it('sends JSON with another status', () => {
+    test('sends JSON with another status', () => {
         constant created = get('/users');
         assertEqual(created.status, 201);
         assertEqual(created.body, bytes(`\{"id":2,"name":"Grace","balance":0.00}`));
     });
-    it('sends a status', () => {
+    test('sends a status', () => {
         assertEqual(get('/created').status, 201);
     });
-    it('redirects', () => {
+    test('redirects', () => {
         constant after = get('/old');
         assertEqual(after.status, 303);
         assertEqual(after.headers.get('location'), '/new');
         assertEqual(get('/moved').status, 308);
     });
-    it('sends 404 for anything else', () => {
+    test('sends 404 for anything else', () => {
         assertEqual(get('/missing').status, 404);
     });
 });

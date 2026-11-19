@@ -8,7 +8,7 @@ import @skate.http [Headers, Request, Response];
 import @skate.lock [Lock, LockBusy];
 import @skate.redis [redis, RedisCommand, RedisError];
 import @skate.session [SessionBusy, SessionStore];
-import @skate.test [describe, it, assert, assertEqual, createResponse];
+import @skate.test [describe, test, assert, assertEqual, createResponse];
 import @skate.timestamp [Duration, Timestamp];
 import index [server];
 
@@ -38,7 +38,7 @@ constant pause = (span: Duration): void => {
 constant taken = (result: Result<Lock, LockBusy | RedisError>): Lock => result ?? panic('the lock');
 
 describe('lock', () => {
-    it('takes a free key, holds it under a token of 20 bytes, and gives it back', () => {
+    test('takes a free key, holds it under a token of 20 bytes, and gives it back', () => {
         count(redis`DEL lock:free`);
         constant lock = taken(cache.lock('lock:free', Duration.fromSeconds(0)));
         assertEqual(lock.held, true);
@@ -50,7 +50,7 @@ describe('lock', () => {
         taken(cache.lock('lock:free', Duration.fromSeconds(0))).release();
     });
 
-    it('fails at once with `LockBusy` when another holds it and `wait` is zero', () => {
+    test('fails at once with `LockBusy` when another holds it and `wait` is zero', () => {
         run(redis`SET lock:held someone-else PX 10000`);
         constant start = Timestamp.now();
         constant refused = cache.lock('lock:held', Duration.fromSeconds(0));
@@ -60,7 +60,7 @@ describe('lock', () => {
         assertEqual(text(redis`GET lock:held`), 'someone-else');
     });
 
-    it('fails at once with `LockBusy` when this run holds it and `wait` is zero', () => {
+    test('fails at once with `LockBusy` when this run holds it and `wait` is zero', () => {
         count(redis`DEL lock:mine`);
         constant lock = taken(cache.lock('lock:mine', Duration.fromSeconds(0)));
         constant token = (): bytes | null =>
@@ -74,7 +74,7 @@ describe('lock', () => {
         lock.release();
     });
 
-    it('waits up to `wait` for another holder, then fails with `LockBusy`', () => {
+    test('waits up to `wait` for another holder, then fails with `LockBusy`', () => {
         run(redis`SET lock:held someone-else PX 10000`);
         constant start = Timestamp.now();
         constant refused = cache.lock('lock:held', Duration.fromMilliseconds(300));
@@ -84,7 +84,7 @@ describe('lock', () => {
         assert(waited < Duration.fromMilliseconds(1000));
     });
 
-    it('waits while another holds it, and takes it once it\'s free', () => {
+    test('waits while another holds it, and takes it once it\'s free', () => {
         run(redis`SET lock:turn someone-else PX 300`);
         constant start = Timestamp.now();
         constant lock = taken(cache.lock('lock:turn', Duration.fromSeconds(2)));
@@ -94,7 +94,7 @@ describe('lock', () => {
         lock.release();
     });
 
-    it('gives back only its own token: a key another holder took is left', () => {
+    test('gives back only its own token: a key another holder took is left', () => {
         count(redis`DEL lock:lapsed`);
         constant lock = taken(cache.lock('lock:lapsed', Duration.fromSeconds(0)));
         // As if this lease had run out and another holder had taken it.
@@ -104,7 +104,7 @@ describe('lock', () => {
         count(redis`DEL lock:lapsed`);
     });
 
-    it('holds the key for the run\'s remaining time and five seconds more', () => {
+    test('holds the key for the run\'s remaining time and five seconds more', () => {
         count(redis`DEL lock:lease`);
         constant lock = taken(cache.lock('lock:lease', Duration.fromSeconds(0)));
         // A test may run for 30 seconds, and has only just begun.
@@ -114,7 +114,7 @@ describe('lock', () => {
         lock.release();
     });
 
-    it('is given back by the script, sent whole when the server doesn\'t have it', () => {
+    test('is given back by the script, sent whole when the server doesn\'t have it', () => {
         constant script = 'if redis.call(\'GET\', KEYS[1]) == ARGV[1] then return redis.call(\'DEL\', KEYS[1]) end return 0';
         run(redis`SCRIPT FLUSH`);
         constant first = taken(cache.lock('lock:script', Duration.fromSeconds(0)));
@@ -130,7 +130,7 @@ describe('lock', () => {
         assertEqual(count(redis`EXISTS lock:script`), 0);
     });
 
-    it('is a lock of its own for each key', () => {
+    test('is a lock of its own for each key', () => {
         constant one = taken(cache.lock('lock:one', Duration.fromSeconds(0)));
         constant two = taken(cache.lock('lock:two', Duration.fromSeconds(0)));
         assertEqual(one.held && two.held, true);
@@ -157,7 +157,7 @@ constant sessionKey = (): string => {
 };
 
 describe('sessions in Redis', () => {
-    it('keeps a session in one key, which Redis itself removes when it expires', () => {
+    test('keeps a session in one key, which Redis itself removes when it expires', () => {
         run(redis`FLUSHDB`);
         constant sessions = SessionStore.create(
             Visitor,
@@ -188,7 +188,7 @@ describe('sessions in Redis', () => {
         assertEqual(nameOf(sessions.read(carrying(made)) ?? panic('read')), 'none');
     });
 
-    it('answers 429 while another holds the session\'s lock, and changes it once it\'s free', () => {
+    test('answers 429 while another holds the session\'s lock, and changes it once it\'s free', () => {
         run(redis`FLUSHDB`);
         constant sessions = SessionStore.create(
             Visitor,

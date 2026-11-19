@@ -1,5 +1,5 @@
 //! Running a project's tests: each `*.test.sk8` file's top level, top to
-//! bottom, in a run of its own. Its `it` calls each run as a run of
+//! bottom, in a run of its own. Its `test` calls each run as a run of
 //! their own (with their own limits) and are recorded; a test that traps
 //! fails, and the file goes on.
 

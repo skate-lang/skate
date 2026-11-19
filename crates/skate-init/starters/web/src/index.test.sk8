@@ -3,7 +3,7 @@
 
 import @skate.http [Request, Response];
 import @skate.log [log];
-import @skate.test [describe, it, assert, assertEqual, createResponse];
+import @skate.test [describe, test, assert, assertEqual, createResponse];
 import index [app, Context];
 
 constant get = (path: string): Response =>
@@ -13,15 +13,15 @@ constant get = (path: string): Response =>
 constant readText = (sent: Response): string => string(sent.body) ?? panic('the body is text');
 
 describe('the home page', () => {
-    it('greets the world', () => {
+    test('greets the world', () => {
         constant page = get('/');
         assertEqual(page.status, 200);
         assert(readText(page).contains('<h1>Hello, world!</h1>'));
     });
-    it('escapes the name it is given', () => {
+    test('escapes the name it is given', () => {
         assert(readText(get('/?name=<b>')).contains('<h1>Hello, &lt;b&gt;!</h1>'));
     });
-    it('links the stylesheet, which is served', () => {
+    test('links the stylesheet, which is served', () => {
         assert(readText(get('/')).contains('<link rel="stylesheet" href="/site.css">'));
         constant stylesheet = get('/site.css');
         assertEqual(stylesheet.status, 200);
@@ -30,13 +30,13 @@ describe('the home page', () => {
 });
 
 describe('the greeting', () => {
-    it('is JSON', () => {
+    test('is JSON', () => {
         constant greeting = get('/greetings/Ada');
         assertEqual(greeting.headers.get('content-type'), 'application/json');
         assertEqual(readText(greeting), '{"greeting":"Hello","name":"Ada"}');
     });
 });
 
-it('answers 404 where there is no route', () => {
+test('answers 404 where there is no route', () => {
     assertEqual(get('/missing').status, 404);
 });

@@ -368,11 +368,11 @@ fn one_test(server: &Server, body: &str, time: Duration) -> OneTest {
     .expect("skate.toml");
     let source = format!(
         r#"import @skate.sql [sql, Database];
-import @skate.test [it, assertEqual];
+import @skate.test [test, assertEqual];
 
 constant db = Database.configure('{url}') ?? panic('url');
 
-it('runs', () => {{
+test('runs', () => {{
     {body}
 }});
 "#,

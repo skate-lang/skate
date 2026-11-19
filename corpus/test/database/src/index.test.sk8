@@ -1,6 +1,6 @@
 import @skate.sql [sql, Database, DatabaseError, QueryError, RowCountError];
 import @skate.errors [ConfigurationError, ConnectError, DecodeError];
-import @skate.test [describe, it, assert, assertEqual];
+import @skate.test [describe, test, assert, assertEqual];
 import @skate.json [Json];
 import @skate.timestamp [Timestamp];
 import index [
@@ -66,41 +66,41 @@ constant counted = (db: Database): Result<string, DatabaseError | RowCountError 
 };
 
 describe('configure', () => {
-    it('takes a SQLite URL', () => {
+    test('takes a SQLite URL', () => {
         assertEqual(said(configured('sqlite:./data.db')), 'configured');
     });
-    it('fails on an unknown driver', () => {
+    test('fails on an unknown driver', () => {
         assertEqual(
             said(configured('postgress://localhost/app')),
             'unknown database driver \'postgress\'; supported: sqlite, postgres',
         );
     });
-    it('fails without a scheme', () => {
+    test('fails without a scheme', () => {
         assert(said(configured('data.db')).startsWith('`data.db` isn\'t a database URL'));
     });
 });
 
 describe('connecting', () => {
     constant missing = Database.configure('sqlite:/no/such/directory/app.db') ?? panic('settings');
-    it('reports a bad path from connect', () => {
+    test('reports a bad path from connect', () => {
         assertEqual(
             said(connected(missing)),
             'couldn\'t connect to sqlite:/no/such/directory/app.db: its folder `/no/such/directory` doesn\'t exist: create it, since SQLite makes the file but not the folder it goes in',
         );
     });
-    it('reports the same ConnectError from the first query', () => {
+    test('reports the same ConnectError from the first query', () => {
         assertEqual(
             said(counted(missing)),
             'couldn\'t connect to sqlite:/no/such/directory/app.db: its folder `/no/such/directory` doesn\'t exist: create it, since SQLite makes the file but not the folder it goes in',
         );
     });
-    it('finds a relative path from the project, not the working directory', () => {
+    test('finds a relative path from the project, not the working directory', () => {
         constant relative = Database.configure('sqlite:no-such-directory/app.db') ??
             panic('settings');
         constant message = said(connected(relative));
         assert(message.contains('corpus/test/database/no-such-directory/app.db: '));
     });
-    it('says what to do with a file that isn\'t a database', () => {
+    test('says what to do with a file that isn\'t a database', () => {
         // `text.db` holds a line of text. Listed for writing, it can be
         // moved aside for an empty one; listed for reading only, it
         // can't, since a read-only file is never created.
@@ -120,13 +120,13 @@ describe('connecting', () => {
             ),
         );
     });
-    it('connects to memory', () => {
+    test('connects to memory', () => {
         constant db = memory();
         assertEqual(db.connected, false);
         assertEqual(said(connected(db)), 'connected');
         assertEqual(db.connected, true);
     });
-    it('starts again after disconnect', () => {
+    test('starts again after disconnect', () => {
         constant db = memory();
         db.disconnect();
         assertEqual(db.connected, false);
@@ -141,14 +141,14 @@ describe('connecting', () => {
 });
 
 describe('queries', () => {
-    it('decodes rows into records', () => {
+    test('decodes rows into records', () => {
         constant db = memory();
         setUp(db) ?? panic('set up');
         constant products = cheaperThan(db, 3.00) ?? panic('query');
         assertEqual(products, [Product({ id: 1, name: 'Tea', price: 2.50, note: null })]);
         assertEqual(said(counted(db)), '2 products');
     });
-    it('decodes into local types', () => {
+    test('decodes into local types', () => {
         constant db = memory();
         setUp(db) ?? panic('set up');
         type Name = { name: string };
@@ -156,13 +156,13 @@ describe('queries', () => {
             panic('query');
         assertEqual(names, [Name({ name: 'Cake' }), Name({ name: 'Tea' })]);
     });
-    it('reports what execute changed', () => {
+    test('reports what execute changed', () => {
         constant db = memory();
         setUp(db) ?? panic('set up');
         constant done = db.execute(sql`UPDATE products SET note = {'sold out'}`) ?? panic('update');
         assertEqual(done.affectedRows, 2);
     });
-    it('reads back an inserted row with RETURNING', () => {
+    test('reads back an inserted row with RETURNING', () => {
         constant db = memory();
         db.execute(
             sql`CREATE TABLE users (
@@ -177,20 +177,20 @@ describe('queries', () => {
             panic('insert');
         assertEqual(user, User({ id: 'user-1', name: 'Ada', role: 'member' }));
     });
-    it('gives null from oneOrNull for no rows', () => {
+    test('gives null from oneOrNull for no rows', () => {
         constant db = memory();
         setUp(db) ?? panic('set up');
         constant found = db.oneOrNull(Product, sql`SELECT * FROM products WHERE id = {99}`) ??
             panic('query');
         assertEqual(found, null);
     });
-    it('starts each test with an empty memory database', () => {
+    test('starts each test with an empty memory database', () => {
         constant db = memory();
         constant tables = db.one(integer, sql`SELECT count(*) FROM sqlite_master`) ??
             panic('query');
         assertEqual(tables, 0);
     });
-    it('keeps injection attempts as values', () => {
+    test('keeps injection attempts as values', () => {
         constant db = memory();
         setUp(db) ?? panic('set up');
         constant name = 'x\' OR 1=1 --';
@@ -220,7 +220,7 @@ describe('mismatches', () => {
         constant row = try db.one(Product, sql`SELECT * FROM products WHERE id = {99}`);
         return ok('one');
     };
-    it('names the column and the types', () => {
+    test('names the column and the types', () => {
         constant db = memory();
         setUp(db) ?? panic('set up');
         assertEqual(said(decoding(db)), '`name` should be `integer`, but it\'s the text "Tea"');
@@ -233,7 +233,7 @@ describe('mismatches', () => {
         assertEqual(said(tooMany(db)), 'expected at most one row; the query returned 2 rows');
         assertEqual(said(none(db)), 'expected exactly one row; the query returned 0 rows');
     });
-    it('reports SQL the database refuses', () => {
+    test('reports SQL the database refuses', () => {
         constant db = memory();
         assertEqual(said(counted(db)), 'no such table: products');
     });
@@ -249,12 +249,12 @@ describe('instants', () => {
         setUpEvents(db) ?? panic('set up');
         return db;
     };
-    it('binds a whole second with no fraction', () => {
+    test('binds a whole second with no fraction', () => {
         constant db = events();
         addEvent(db, 'launch', Timestamp.fromSeconds(1_767_268_800)) ?? panic('insert');
         assertEqual(said(storedAt(db, 'launch')), '2026-01-01 12:00:00');
     });
-    it('binds microseconds as six digits, never trimmed', () => {
+    test('binds microseconds as six digits, never trimmed', () => {
         constant db = events();
         addEvent(db, 'one', Timestamp.fromMicroseconds(1_767_268_800_000_001)) ?? panic('insert');
         addEvent(db, 'half', Timestamp.fromMicroseconds(1_767_268_800_500_000)) ?? panic('insert');
@@ -264,14 +264,14 @@ describe('instants', () => {
         // writers of the same instant.
         assertEqual(said(storedAt(db, 'half')), '2026-01-01 12:00:00.500000');
     });
-    it('orders by the instant within a day', () => {
+    test('orders by the instant within a day', () => {
         constant db = events();
         addEvent(db, 'noon', Timestamp.fromSeconds(1_767_268_800)) ?? panic('insert');
         addEvent(db, 'afternoon', Timestamp.fromSeconds(1_767_272_400)) ?? panic('insert');
         addEvent(db, 'morning', Timestamp.fromSeconds(1_767_265_200)) ?? panic('insert');
         assertEqual(said(namesByTime(db)), 'morning/noon/afternoon');
     });
-    it('binds the same form through a placeholder', () => {
+    test('binds the same form through a placeholder', () => {
         constant db = events();
         constant filled = eventAdder().fill({
             name: 'rendered',
@@ -285,7 +285,7 @@ describe('instants', () => {
     // written as `2026-01-01T12:00:00` sorts after one written as
     // `2026-01-01 13:00:00` -- the same instant ordered wrongly, which
     // is the symptom behind every bug report the survey found.
-    it('orders correctly beside another writer\'s rows', () => {
+    test('orders correctly beside another writer\'s rows', () => {
         constant db = events();
         addEvent(db, 'noon', Timestamp.fromSeconds(1_767_268_800)) ?? panic('insert');
         db.execute(sql`INSERT INTO events (name, at) VALUES ('morning', '2026-01-01 11:00:00')`) ??
@@ -296,7 +296,7 @@ describe('instants', () => {
             panic('insert');
         assertEqual(said(namesByTime(db)), 'morning/noon/afternoon');
     });
-    it('reads SQLite\'s own date functions', () => {
+    test('reads SQLite\'s own date functions', () => {
         constant db = events();
         addEvent(db, 'launch', Timestamp.fromSeconds(1_767_268_800)) ?? panic('insert');
         constant hour = db.one(
@@ -323,7 +323,7 @@ describe('reading instants', () => {
     constant written = (db: Database, name: string, text: string): void => {
         db.execute(sql`INSERT INTO events (name, at) VALUES ({name}, {text})`) ?? panic('insert');
     };
-    it('round-trips an instant through the column exactly', () => {
+    test('round-trips an instant through the column exactly', () => {
         constant db = events();
         constant now = Timestamp.now();
         addEvent(db, 'now', now) ?? panic('insert');
@@ -336,7 +336,7 @@ describe('reading instants', () => {
     // seconds are floored and the fraction is what follows the second
     // the instant is in, so half a second before 1970 is
     // `…:58.500000`, not `…:59.-500000` or `…:58.5`.
-    it('round-trips an instant before the epoch', () => {
+    test('round-trips an instant before the epoch', () => {
         constant db = events();
         constant before = Timestamp.fromMilliseconds(-1_500);
         addEvent(db, 'before', before) ?? panic('insert');
@@ -346,7 +346,7 @@ describe('reading instants', () => {
         assertEqual(read, before);
         assertEqual(read.toMilliseconds(), -1_500);
     });
-    it('finds a row the database wrote itself', () => {
+    test('finds a row the database wrote itself', () => {
         constant db = events();
         db.execute(sql`INSERT INTO events (name, at) VALUES ('default', CURRENT_TIMESTAMP)`) ??
             panic('insert');
@@ -358,7 +358,7 @@ describe('reading instants', () => {
             panic('count');
         assertEqual(found, 1);
     });
-    it('accepts every form the list names', () => {
+    test('accepts every form the list names', () => {
         constant db = events();
         written(db, 'space', '2026-01-01 12:00:00');
         written(db, 'tee', '2026-01-01T12:00:00');
@@ -386,14 +386,14 @@ describe('reading instants', () => {
             names.map((name) => '2026-01-01T12:00:00Z').join(' '),
         );
     });
-    it('truncates a fraction to the microseconds it holds', () => {
+    test('truncates a fraction to the microseconds it holds', () => {
         constant db = events();
         written(db, 'half', '2026-01-01 12:00:00.5');
         written(db, 'nanos', '2026-01-01 12:00:00.123456789');
         assertEqual(said(readAt(db, 'half')), '2026-01-01T12:00:00.5Z');
         assertEqual(said(readAt(db, 'nanos')), '2026-01-01T12:00:00.123456Z');
     });
-    it('reads an instant in a field as it reads one on its own', () => {
+    test('reads an instant in a field as it reads one on its own', () => {
         constant db = events();
         addEvent(db, 'launch', Timestamp.fromSeconds(1_767_268_800)) ?? panic('insert');
         constant event = eventNamed(db, 'launch') ?? panic('read');
@@ -401,7 +401,7 @@ describe('reading instants', () => {
     });
     // What a number can't say is which unit it counts, and no magnitude
     // test can tell seconds from milliseconds for a date near 1970.
-    it('refuses a number, naming the unit it cannot know', () => {
+    test('refuses a number, naming the unit it cannot know', () => {
         constant db = events();
         db.execute(sql`INSERT INTO events (name, at) VALUES ('seconds', 1767268800)`) ??
             panic('insert');
@@ -421,7 +421,7 @@ describe('reading instants', () => {
     });
     // SQLite reads all of these, and each is a wrong answer it hands
     // over without complaint: `datetime('12:30:00')` is 2000-01-01.
-    it('refuses the forms SQLite would guess at', () => {
+    test('refuses the forms SQLite would guess at', () => {
         constant db = events();
         written(db, 'dateOnly', '2026-01-01');
         written(db, 'timeOnly', '12:30:00');
@@ -454,7 +454,7 @@ describe('the recommended column', () => {
         setUpChecked(db) ?? panic('set up');
         return db;
     };
-    it('accepts what Skate binds, with and without a fraction', () => {
+    test('accepts what Skate binds, with and without a fraction', () => {
         constant db = checked();
         addChecked(db, 'whole', Timestamp.fromSeconds(1_767_268_800)) ?? panic('insert');
         addChecked(db, 'micros', Timestamp.fromMicroseconds(1_767_268_800_000_001)) ??
@@ -462,7 +462,7 @@ describe('the recommended column', () => {
         constant rows = db.one(integer, sql`SELECT count(*) FROM checked`) ?? panic('count');
         assertEqual(rows, 2);
     });
-    it('accepts the default, which is CURRENT_TIMESTAMP', () => {
+    test('accepts the default, which is CURRENT_TIMESTAMP', () => {
         constant db = checked();
         db.execute(sql`INSERT INTO checked (name) VALUES ('default')`) ?? panic('insert');
         constant at = db.one(
@@ -473,7 +473,7 @@ describe('the recommended column', () => {
         // Read back as an instant, which is the point of accepting it.
         assert(at > Timestamp.fromSeconds(1_767_268_800));
     });
-    it('refuses another writer\'s spellings', () => {
+    test('refuses another writer\'s spellings', () => {
         constant db = checked();
         constant refused = [
             '2026-01-01T12:00:00Z',
@@ -505,7 +505,7 @@ describe('the recommended column', () => {
 // for: SQLite's own form in the query, the same instant back out of the
 // column, and RFC 3339 in JSON.
 describe('one instant, three boundaries', () => {
-    it('binds, decodes and encodes the same instant', () => {
+    test('binds, decodes and encodes the same instant', () => {
         constant db = memory();
         setUpEvents(db) ?? panic('set up');
         constant now = Timestamp.fromMicroseconds(1_793_583_575_664_102);
@@ -523,7 +523,7 @@ describe('one instant, three boundaries', () => {
 // because the driver was decided by `configure`.
 describe('previewing a query', () => {
     constant db = (): Database => memory();
-    it('writes the values in, in the dialect\'s own form', () => {
+    test('writes the values in, in the dialect\'s own form', () => {
         constant at = Timestamp.fromSeconds(1_767_268_800);
         assertEqual(
             previewOf(
@@ -536,7 +536,7 @@ describe('previewing a query', () => {
     // Each one as the driver really binds it, which is the point: a
     // `boolean` is an integer and a `decimal` is text, so a preview
     // shows `1` and `'1.5'` rather than what the program wrote.
-    it('writes null, numbers and booleans as the driver binds them', () => {
+    test('writes null, numbers and booleans as the driver binds them', () => {
         assertEqual(
             previewOf(db(), sql`SELECT {null}, {7}, {true}, {1.5}`),
             'SELECT NULL, 7, 1, \'1.5\'',
@@ -544,7 +544,7 @@ describe('previewing a query', () => {
     });
     // The reason it is total: a query you want to read is usually one
     // that won't run.
-    it('prints why a piece cannot be SQL, rather than failing', () => {
+    test('prints why a piece cannot be SQL, rather than failing', () => {
         assertEqual(
             previewOf(db(), sortedBy('DESC; DROP TABLE events')),
             'SELECT name FROM events ORDER BY at {"DESC; DROP TABLE events" isn\'t a sort direction: only `ASC` and `DESC` can follow an `ORDER BY` item}',
@@ -553,7 +553,7 @@ describe('previewing a query', () => {
     // The same query, two texts, which is why there are two ways to read
     // one: a template hole shows the SQL it will run and no values at
     // all, and a preview shows this database's own bytes.
-    it('shows the shape of a query, where a preview shows its values', () => {
+    test('shows the shape of a query, where a preview shows its values', () => {
         constant at = Timestamp.fromSeconds(1_767_268_800);
         constant query = sql`SELECT * FROM events WHERE at < {at}`;
         assertEqual(`{query}`, 'SELECT * FROM events WHERE at < ?');
@@ -562,7 +562,7 @@ describe('previewing a query', () => {
             'SELECT * FROM events WHERE at < \'2026-01-01 12:00:00\'',
         );
     });
-    it('needs no connection', () => {
+    test('needs no connection', () => {
         constant database = memory();
         constant text = previewOf(database, sql`SELECT {1}`);
         assertEqual(database.connected, false);

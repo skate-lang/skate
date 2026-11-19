@@ -5,7 +5,7 @@
 // once, is `skate-serve`'s `postgres_channels.rs`, which serves this.
 
 import @skate.sql [sql, Database];
-import @skate.test [advanceTime, assertEqual, describe, interceptChannels, it, loseMessages];
+import @skate.test [advanceTime, assertEqual, describe, interceptChannels, test, loseMessages];
 import @skate.timestamp [Duration];
 import index [app, contextOn, db, Context];
 
@@ -45,7 +45,7 @@ constant waiting = (): integer =>
     db.one(integer, sql`SELECT count(*) FROM jobs`) ?? panic('counted');
 
 describe('the back office', () => {
-    it('reads the flags again when told they changed, or that news was lost', () => {
+    test('reads the flags again when told they changed, or that news was lost', () => {
         constant context = started();
         db.execute(sql`UPDATE flags SET banner = 'Sale'`) ?? panic('updated');
         // Nobody has said so yet: the trigger's notification went to a
@@ -59,7 +59,7 @@ describe('the back office', () => {
         assertEqual(context.flags.get().newCheckout, true);
     });
 
-    it('works a job when it is queued, and the ones it never heard about', () => {
+    test('works a job when it is queued, and the ones it never heard about', () => {
         constant context = started();
         queue(7);
         context.jobQueued.publish('') ?? panic('published');

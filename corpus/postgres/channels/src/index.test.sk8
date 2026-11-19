@@ -5,7 +5,7 @@
 import @skate.channel [Channel, ChannelMessage];
 import @skate.process [Shared];
 import @skate.sql [sql, Database];
-import @skate.test [assertEqual, describe, interceptChannels, it];
+import @skate.test [assertEqual, describe, interceptChannels, test];
 import index [openDatabase];
 
 constant empty: string[] = [];
@@ -44,7 +44,7 @@ constant outcome = (result: Result<void, Error>): string => match (result) {
 };
 
 describe('a publish on Postgres under interceptChannels', () => {
-    it('is heard once published, outside a transaction', () => {
+    test('is heard once published, outside a transaction', () => {
         interceptChannels();
         constant db = openDatabase();
         constant heard = listen(db, 'jobs');
@@ -57,7 +57,7 @@ describe('a publish on Postgres under interceptChannels', () => {
     // Taken as written: `Jobs` isn't `jobs`. And a second `Database`
     // with the same URL is the same database, so its channel of the
     // same name is the same channel.
-    it('is heard on the channel named as written, from any Database on its URL', () => {
+    test('is heard on the channel named as written, from any Database on its URL', () => {
         interceptChannels();
         constant db = openDatabase();
         constant lower = listen(db, 'jobs');
@@ -71,7 +71,7 @@ describe('a publish on Postgres under interceptChannels', () => {
     // running at once do. A connection that listens hears what the
     // other sends too, and passing that on would run its subscriber
     // twice for `2`.
-    it('is heard once when two connections publish to one channel', () => {
+    test('is heard once when two connections publish to one channel', () => {
         interceptChannels();
         constant db = openDatabase();
         constant other = openDatabase();
@@ -83,7 +83,7 @@ describe('a publish on Postgres under interceptChannels', () => {
     });
 
     // Run at once, it would be heard before the commit.
-    it('is heard at commit, inside a transaction', () => {
+    test('is heard at commit, inside a transaction', () => {
         interceptChannels();
         constant db = openDatabase();
         constant heard = listen(db, 'imports');
@@ -97,7 +97,7 @@ describe('a publish on Postgres under interceptChannels', () => {
 
     // Run at once, it would be heard though nothing was kept. The
     // connection still works after: the next publish is heard.
-    it('is never heard when the transaction rolls back', () => {
+    test('is never heard when the transaction rolls back', () => {
         interceptChannels();
         constant db = openDatabase();
         constant heard = listen(db, 'imports');
@@ -111,7 +111,7 @@ describe('a publish on Postgres under interceptChannels', () => {
 
     // A transaction a failed query aborted can't commit: it's rolled
     // back, and what it published goes with it.
-    it('is never heard when the commit is refused', () => {
+    test('is never heard when the commit is refused', () => {
         interceptChannels();
         constant db = openDatabase();
         constant heard = listen(db, 'imports');
@@ -131,7 +131,7 @@ describe('a publish on Postgres under interceptChannels', () => {
 
     // Postgres's rule: the same channel and text twice in a transaction
     // arrive once. Run at once, both would be heard.
-    it('is heard once for the same text twice in a transaction', () => {
+    test('is heard once for the same text twice in a transaction', () => {
         interceptChannels();
         constant db = openDatabase();
         constant heard = listen(db, 'imports');
@@ -145,7 +145,7 @@ describe('a publish on Postgres under interceptChannels', () => {
 
     // The most a notification holds, the name and the text together:
     // `big` and 7,897 bytes are 7,900, and arrive whole.
-    it('carries the most a notification holds', () => {
+    test('carries the most a notification holds', () => {
         interceptChannels();
         constant db = openDatabase();
         constant heard = listen(db, 'big');
@@ -158,7 +158,7 @@ describe('a publish on Postgres under interceptChannels', () => {
     // run in order, each connection goes back to the pool when its test
     // ends, and the next test is given one from there. Still listening,
     // it would hear every other test's publishes.
-    it('leaves no connection listening once a test ends', () => {
+    test('leaves no connection listening once a test ends', () => {
         constant db = openDatabase();
         constant listening = db.one(
             integer,

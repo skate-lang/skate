@@ -13,7 +13,7 @@ import @skate.test [
     createResponse,
     describe,
     interceptChannels,
-    it,
+    test,
     WebSocketClient,
 ];
 import @skate.timestamp [Duration];
@@ -43,7 +43,7 @@ constant join = (room: string, cookie: string): WebSocketClient =>
 constant ended = Closed({ code: 3000, reason: 'session ended' });
 
 describe('the chat', () => {
-    it('sends a line to everyone in the room, and nobody else', () => {
+    test('sends a line to everyone in the room, and nobody else', () => {
         interceptChannels();
         constant ann = join('lobby', signIn('Ann'));
         constant bob = join('lobby', signIn('Bob'));
@@ -56,14 +56,14 @@ describe('the chat', () => {
         assertEqual(cy.received(), []);
     });
 
-    it('refuses a visitor who has not said who they are', () => {
+    test('refuses a visitor who has not said who they are', () => {
         interceptChannels();
         constant stranger = join('lobby', '');
         assertEqual(stranger.response.status, 403);
         assertEqual(stranger.closed, null);
     });
 
-    it('closes a visitor\'s connections when their session ends, and nobody else\'s', () => {
+    test('closes a visitor\'s connections when their session ends, and nobody else\'s', () => {
         interceptChannels();
         constant cookie = signIn('Ann');
         constant ann = join('lobby', cookie);
@@ -83,7 +83,7 @@ describe('the chat', () => {
         assertEqual(bob.closed, ended);
     });
 
-    it('closes a connection that has said a thousand lines', () => {
+    test('closes a connection that has said a thousand lines', () => {
         interceptChannels();
         constant ann = join('lobby', signIn('Ann'));
         mutable said = 0;

@@ -1,10 +1,10 @@
 import @skate.http [Request, Response];
-import @skate.test [assert, assertEqual, intercept, it, logged, requested];
+import @skate.test [assert, assertEqual, intercept, test, logged, requested];
 import index [charge, payments];
 
 // The handler stands in for the service, and `requested()` shows what
 // the client sent: its own header added to the request.
-it('charges through the payments service', () => {
+test('charges through the payments service', () => {
     intercept(
         payments,
         (request: Request, response: Response): Response =>
@@ -22,7 +22,7 @@ it('charges through the payments service', () => {
 
 // The last test's handler is gone, and a client with none never reaches
 // the network: the send stops the test.
-it('never sends without an intercept', () => {
+test('never sends without an intercept', () => {
     assertEqual(requested().length, 0);
     charge(10) ?? panic('charged');
 });

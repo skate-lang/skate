@@ -806,3 +806,69 @@ fn a_standard_library_addition_leaves_the_ir_alone() {
         "a trace site is written as its offset in the file ({fail_at}, {try_at}):\n{before}"
     );
 }
+
+/// Every standard-library function's name starts with a verb, and a
+/// program written with a name from before that rule is one mechanical
+/// fix from working. Each line of `renamed_std_names` uses an old name,
+/// and the fix its diagnostic offers is written out here by hand: the
+/// line as it reads once the fix is applied, and the import added with
+/// it, if any.
+#[test]
+fn an_old_standard_library_name_is_fixed_to_its_new_one() {
+    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/semantic/err/renamed_std_names/skate.toml");
+    let (program, analysis) = analyse(&config);
+    // The fixed line, and the line the fix added above it, if it added one.
+    let fixed = |file: &str, line: &str| {
+        let diagnostic = analysis
+            .diagnostics
+            .iter()
+            .find(|d| {
+                let at = d.primary_span().unwrap();
+                let source = program.files.get(at.file);
+                let start = source.text[..at.start].rfind('\n').map_or(0, |i| i + 1);
+                source.name.ends_with(file) && source.text[start..].trim_start().starts_with(line)
+            })
+            .unwrap_or_else(|| panic!("a diagnostic on `{line}` in `{file}`"));
+        let text = &program
+            .files
+            .get(diagnostic.primary_span().unwrap().file)
+            .text;
+        let [help] = &diagnostic.help[..] else {
+            panic!("one fix on `{line}`: {:?}", diagnostic.help);
+        };
+        assert_eq!(
+            help.applicability,
+            skate_diagnostics::Applicability::Mechanical,
+            "the fix on `{line}` is mechanical"
+        );
+        let mut result = text.clone();
+        for edit in help.edits.iter().rev() {
+            result.replace_range(edit.span.start..edit.span.end, &edit.replacement);
+        }
+        let added: Vec<String> = result
+            .lines()
+            .filter(|l| !text.lines().any(|before| before == *l))
+            .map(|l| l.trim().to_string())
+            .collect();
+        added
+    };
+    for (file, line, expected) in [
+        (
+            "imports.test.sk8",
+            "import @skate.test",
+            &["import @skate.test [describe, test];"][..],
+        ),
+        (
+            "calls.test.sk8",
+            "it(",
+            &["test('keeps the name', () => {});"],
+        ),
+    ] {
+        assert_eq!(
+            fixed(file, line),
+            expected,
+            "the fix on `{line}` in `{file}`"
+        );
+    }
+}

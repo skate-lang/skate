@@ -398,6 +398,11 @@ impl Checker<'_> {
             Lookup::Field
         } else if matches!(self.sig.types.kind(receiver), TypeKind::Record(_)) {
             Lookup::Anonymous
+        } else if let Some(new) = (built_in || std)
+            .then(|| self.renamed_member(receiver, name))
+            .flatten()
+        {
+            Lookup::Renamed(new)
         } else if built_in || std {
             Lookup::BuiltIn(
                 self.collection(receiver)
@@ -444,6 +449,17 @@ impl Checker<'_> {
             .into_iter()
             .next()
             .map(|(_, subtype, is_function)| (subtype, is_function))
+    }
+
+    /// What a member of a built-in or standard-library type called
+    /// `name` was renamed to, if it was: looked up by the type's name
+    /// as declared, without its type arguments.
+    fn renamed_member(&self, receiver: TypeId, name: &str) -> Option<&'static str> {
+        let owner = match self.sig.types.kind(receiver) {
+            TypeKind::Named(decl, _) => self.sig.types.decl(*decl).name.clone(),
+            _ => self.sig.types.display(receiver),
+        };
+        crate::builtins::renamed(&owner, name)
     }
 
     /// The type `value` (of type `ty`) has without `null`, if a test of it
@@ -1934,7 +1950,9 @@ impl Checker<'_> {
             &type_name,
             name,
             &known,
-            if built_in {
+            if let Some(new) = crate::builtins::renamed(&declared, name).filter(|_| built_in) {
+                Lookup::Renamed(new)
+            } else if built_in {
                 Lookup::Associated
             } else {
                 Lookup::Record

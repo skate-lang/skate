@@ -1134,7 +1134,13 @@ fn resolve_import(
                 target,
                 is_std && program.info(file).is_std,
             );
-            if target_scope.self_functions.contains_key(&name) {
+            if let Some(new) = builtins::renamed(&module, &name).filter(|_| is_std) {
+                diagnostic = diagnostic.note(builtins::renamed_note(&name, new)).suggest(
+                    format!("import `{new}`"),
+                    [Edit::replace(span(file, at), new)],
+                    Applicability::Mechanical,
+                );
+            } else if target_scope.self_functions.contains_key(&name) {
                 diagnostic = diagnostic.note(format!(
                     "`{name}` is a `self` function: it comes with its type, so any value of the type can call it as `value.{name}()` without importing it."
                 ));

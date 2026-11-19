@@ -710,7 +710,7 @@ impl Checker<'_> {
         ty
     }
 
-    /// A test file's top-level statements (its `describe` and `it` calls),
+    /// A test file's top-level statements (its `describe` and `test` calls),
     /// in order, as one function; its declarations are hoisted as in any
     /// file.
     fn check_test_top_level(&mut self, file: FileId, root: &SyntaxNode) {

@@ -393,12 +393,12 @@ constant respond = (context: {}, request: Request, response: Response): Response
 ",
     )
     .unwrap();
-    let test = "import @skate.test [it, assertEqual];
+    let test = "import @skate.test [test, assertEqual];
 import index [double];
 
 constant expected = 4;
 
-it('doubles', () => assertEqual(double(2), expected));
+test('doubles', () => assertEqual(double(2), expected));
 ";
     std::fs::write(app.join("src/index.test.sk8"), test).unwrap();
     for emit in ["listing", "intermediate"] {

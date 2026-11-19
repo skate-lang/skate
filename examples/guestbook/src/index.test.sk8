@@ -13,7 +13,7 @@ import @skate.json [Json];
 import @skate.log [log];
 import @skate.session [SessionStore];
 import @skate.sql [sql, Database];
-import @skate.test [describe, it, assert, assertEqual, logged, createResponse];
+import @skate.test [describe, test, assert, assertEqual, logged, createResponse];
 import index [app, Context, Visitor];
 
 // A private, empty database. Connections are released after each `it`,
@@ -102,13 +102,13 @@ constant readText = (sent: Response): string => string(sent.body) ?? panic('the 
 // `assertEqual(actual, expected)` compares with `==`, and on failure
 // shows both values.
 describe('the guestbook page', () => {
-    it('says when nobody has signed', () => {
+    test('says when nobody has signed', () => {
         constant page = get(createDatabase(), '/');
         assertEqual(page.status, 200);
         assertEqual(page.headers.get('content-type'), 'text/html; charset=utf-8');
         assert(readText(page).contains('Nobody has signed yet.'));
     });
-    it('describes itself to search engines', () => {
+    test('describes itself to search engines', () => {
         constant text = readText(get(createDatabase(), '/'));
         constant description = 'A guestbook: read what visitors wrote, and sign it.';
         assert(text.contains(`<meta name="description" content="{description}">`));
@@ -116,7 +116,7 @@ describe('the guestbook page', () => {
     // `logged()` is what the code under test logged, oldest first, at
     // every level: production would drop this `'debug'` entry, but a
     // test sees it.
-    it('logs how many entries it read', () => {
+    test('logs how many entries it read', () => {
         constant db = createDatabase();
         post(db, '{"title": "Hello", "body": "First!"}');
         get(db, '/');
@@ -125,7 +125,7 @@ describe('the guestbook page', () => {
             ['debug: entries read: 1'],
         );
     });
-    it('lists titles, newest first, escaped and linked', () => {
+    test('lists titles, newest first, escaped and linked', () => {
         constant db = createDatabase();
         post(db, '{"title": "Hello", "body": "First!"}');
         post(db, '{"title": "<b>Tom & Jerry</b>", "body": "Second"}');
@@ -137,7 +137,7 @@ describe('the guestbook page', () => {
             ),
         );
     });
-    it('shows the form', () => {
+    test('shows the form', () => {
         assert(
             readText(
                 get(createDatabase(), '/'),
@@ -149,7 +149,7 @@ describe('the guestbook page', () => {
 // `/entries/:id` reads its `id` as an `integer`, so a path whose `id`
 // isn't one is no page at all: a 404, as an entry that doesn't exist.
 describe('an entry\'s page', () => {
-    it('shows the title and the body', () => {
+    test('shows the title and the body', () => {
         constant db = createDatabase();
         post(db, '{"title": "Hello", "body": "Lovely site!"}');
         constant page = get(db, '/entries/1');
@@ -157,12 +157,12 @@ describe('an entry\'s page', () => {
         assert(readText(page).contains('<h1 class="mb-4">Hello</h1>'));
         assert(readText(page).contains('<p>Lovely site!</p>'));
     });
-    it('is a 404 for an entry that doesn\'t exist', () => {
+    test('is a 404 for an entry that doesn\'t exist', () => {
         constant missing = get(createDatabase(), '/entries/7');
         assertEqual(missing.status, 404);
         assertEqual(readText(missing), 'no entry 7');
     });
-    it('is a 404 for an id that isn\'t a number', () => {
+    test('is a 404 for an id that isn\'t a number', () => {
         assertEqual(get(createDatabase(), '/entries/abc').status, 404);
         // One spelling per entry: `042` isn't `42`.
         assertEqual(get(createDatabase(), '/entries/042').status, 404);
@@ -170,14 +170,14 @@ describe('an entry\'s page', () => {
 });
 
 describe('signing', () => {
-    it('answers with the new entry', () => {
+    test('answers with the new entry', () => {
         constant signed = post(createDatabase(), '{"title": " Hello ", "body": "Lovely site!"}');
         assertEqual(signed.status, 201);
         assertEqual(signed.body, bytes('{"id":1,"title":"Hello","body":"Lovely site!"}'));
     });
     // Every broken rule in one answer, not the first: a client fixes
     // both fields before it sends again.
-    it('refuses blank fields, all of them at once', () => {
+    test('refuses blank fields, all of them at once', () => {
         constant refused = post(createDatabase(), '{"title": " ", "body": "  "}');
         assertEqual(refused.status, 422);
         assertEqual(refused.headers.get('content-type'), 'application/problem+json');
@@ -188,7 +188,7 @@ describe('signing', () => {
     });
     // A body of the wrong shape is the client's mistake too: the
     // client is told which field, and nothing is logged.
-    it('refuses JSON of the wrong shape', () => {
+    test('refuses JSON of the wrong shape', () => {
         constant refused = post(createDatabase(), '{"title": "Hello"}');
         assertEqual(refused.status, 422);
         assertEqual(
@@ -197,17 +197,17 @@ describe('signing', () => {
         );
         assertEqual(logged().length, 0);
     });
-    it('refuses text that isn\'t JSON', () => {
+    test('refuses text that isn\'t JSON', () => {
         constant refused = post(createDatabase(), '{"title": "Hello",}');
         assertEqual(refused.status, 400);
         assert(readProblem(refused).detail.startsWith('invalid JSON at line 1, column 19'));
     });
-    it('refuses a body that isn\'t JSON or a form', () => {
+    test('refuses a body that isn\'t JSON or a form', () => {
         assertEqual(postForm(createDatabase(), 'hi', contentType = 'text/plain').status, 415);
     });
     // `/entries` is a page for `POST` only: a `GET` is told which
     // methods it does answer, as RFC 9110 asks.
-    it('takes only POST', () => {
+    test('takes only POST', () => {
         constant refused = get(createDatabase(), '/entries');
         assertEqual(refused.status, 405);
         assertEqual(refused.headers.get('allow'), 'POST');
@@ -215,7 +215,7 @@ describe('signing', () => {
 });
 
 describe('signing from the page\'s form', () => {
-    it('redirects back to the page', () => {
+    test('redirects back to the page', () => {
         constant db = createDatabase();
         constant signed = postForm(db, 'title=Hello&body=Hello+there');
         // 303 after a form, so reloading the page doesn't sign again.
@@ -223,7 +223,7 @@ describe('signing from the page\'s form', () => {
         assertEqual(signed.headers.get('location'), '/');
         assert(readText(get(db, '/entries/1')).contains('<p>Hello there</p>'));
     });
-    it('reads a form whatever case its content type is in', () => {
+    test('reads a form whatever case its content type is in', () => {
         constant signed = postForm(
             createDatabase(),
             'title=Hello&body=Hello+there',
@@ -233,7 +233,7 @@ describe('signing from the page\'s form', () => {
     });
     // The same rules and the same pointers as the JSON route; a form
     // comes from a browser, so the answer is text.
-    it('refuses blank fields as the JSON route does', () => {
+    test('refuses blank fields as the JSON route does', () => {
         constant refused = postForm(createDatabase(), 'title=+&body=++');
         assertEqual(refused.status, 422);
         assertEqual(readText(refused), '`/title` can\'t be empty; `/body` can\'t be empty');
@@ -243,7 +243,7 @@ describe('signing from the page\'s form', () => {
 // A name given when signing is kept in the visitor's session, so the
 // page greets them by it and fills it in next time.
 describe('remembering a signer', () => {
-    it('greets a visitor by the name they signed with', () => {
+    test('greets a visitor by the name they signed with', () => {
         constant db = createDatabase();
         constant signed = postForm(db, 'title=Hi&body=Hello&name=Ada+%3CL%3E');
         constant cookie = cookieOf(signed);
@@ -258,7 +258,7 @@ describe('remembering a signer', () => {
         assert(page.contains('<p class="lead">Welcome back, \u{2068}Ada &lt;L&gt;\u{2069}!</p>'));
         assert(page.contains('<input class="form-control" name="name" value="Ada &lt;L&gt;">'));
     });
-    it('keeps the latest name, under the cookie it has', () => {
+    test('keeps the latest name, under the cookie it has', () => {
         constant db = createDatabase();
         constant cookie = cookieOf(postForm(db, 'title=Hi&body=Hello&name=Ada'));
         constant again = postForm(db, 'title=Hi&body=Again&name=Grace', cookie = cookie);
@@ -270,20 +270,20 @@ describe('remembering a signer', () => {
             ).contains('Welcome back, \u{2068}Grace\u{2069}!'),
         );
     });
-    it('greets nobody without a session', () => {
+    test('greets nobody without a session', () => {
         constant db = createDatabase();
         postForm(db, 'title=Hi&body=Hello&name=Ada');
         constant page = readText(get(db, '/'));
         assertEqual(page.contains('Welcome back'), false);
         assert(page.contains('<input class="form-control" name="name" value="">'));
     });
-    it('starts no session for a signer who gives no name', () => {
+    test('starts no session for a signer who gives no name', () => {
         constant db = createDatabase();
         assertEqual(postForm(db, 'title=Hi&body=Hello').headers.get('set-cookie'), null);
         assertEqual(postForm(db, 'title=Hi&body=Hello&name=+').headers.get('set-cookie'), null);
         assertEqual(post(db, '{"title": "Hi", "body": "Hello"}').headers.get('set-cookie'), null);
     });
-    it('remembers a name sent as JSON', () => {
+    test('remembers a name sent as JSON', () => {
         constant db = createDatabase();
         constant signed = post(db, '{"title": "Hi", "body": "Hello", "name": "Ada"}');
         assertEqual(signed.status, 201);
@@ -293,7 +293,7 @@ describe('remembering a signer', () => {
             ).contains('Welcome back, \u{2068}Ada\u{2069}!'),
         );
     });
-    it('ignores a cookie it never issued', () => {
+    test('ignores a cookie it never issued', () => {
         constant db = createDatabase();
         postForm(db, 'title=Hi&body=Hello&name=Ada');
         constant page = readText(get(db, '/', cookie = 'session=made-up'));
@@ -305,23 +305,23 @@ describe('remembering a signer', () => {
 // with an `ETag`, so a browser that already has them is answered 304
 // with no body.
 describe('the page\'s files', () => {
-    it('links the stylesheet and the icon from every page', () => {
+    test('links the stylesheet and the icon from every page', () => {
         constant page = readText(get(createDatabase(), '/'));
         assert(page.contains('<link rel="stylesheet" href="/bootstrap.min.css">'));
         assert(page.contains('<link rel="icon" href="/favicon.svg">'));
     });
-    it('serves Bootstrap\'s stylesheet', () => {
+    test('serves Bootstrap\'s stylesheet', () => {
         constant sheet = get(createDatabase(), '/bootstrap.min.css');
         assertEqual(sheet.status, 200);
         assertEqual(sheet.headers.get('content-type'), 'text/css; charset=utf-8');
         assert(readText(sheet).contains('Bootstrap  v5.3.3'));
     });
-    it('serves the icon', () => {
+    test('serves the icon', () => {
         constant icon = get(createDatabase(), '/favicon.svg');
         assertEqual(icon.status, 200);
         assertEqual(icon.headers.get('content-type'), 'image/svg+xml');
     });
-    it('answers 304 to a browser that has the stylesheet already', () => {
+    test('answers 304 to a browser that has the stylesheet already', () => {
         constant tag = get(createDatabase(), '/bootstrap.min.css').headers.get('etag') ??
             panic('an etag');
         constant again = app.onRequest(
@@ -352,7 +352,7 @@ describe('the page\'s files', () => {
 // The app's `onRequest` returns its response, so a test reads the
 // returned value rather than asking a mock what was sent.
 describe('the app', () => {
-    it('sends 404 for an unknown page', () => {
+    test('sends 404 for an unknown page', () => {
         constant sent = app.onRequest(
             app.context,
             Request.create('GET', '/missing'),
@@ -362,7 +362,7 @@ describe('the app', () => {
     });
     // The table is made once, by `onStart`, before the first request:
     // a request on a database `onStart` never ran on finds no table.
-    it('makes the table when it starts, before any request', () => {
+    test('makes the table when it starts, before any request', () => {
         constant db = createEmptyDatabase();
         constant tables = (): string[] => {
             constant found = db.all(
@@ -376,7 +376,7 @@ describe('the app', () => {
         app.onStart(contextOf(db)) ?? panic('start');
         assertEqual(tables(), ['entries']);
     });
-    it('makes no table for a request', () => {
+    test('makes no table for a request', () => {
         constant db = createEmptyDatabase();
         assertEqual(get(db, '/').status, 500);
         assertEqual(post(db, '{"title": "Hello", "body": "First!"}').status, 500);
@@ -386,7 +386,7 @@ describe('the app', () => {
     });
     // Starting again finds the table there and keeps its rows, as a
     // reload or a second process does.
-    it('starts again over a table it made before', () => {
+    test('starts again over a table it made before', () => {
         constant db = createDatabase();
         post(db, '{"title": "Hello", "body": "First!"}');
         app.onStart(contextOf(db)) ?? panic('start again');

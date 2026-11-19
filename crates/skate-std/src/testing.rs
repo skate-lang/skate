@@ -1,5 +1,5 @@
-//! `@skate.test`: `describe`, `it` and the assertions. A test runner puts
-//! a [`Recorder`] in the VM's host slot; `it` runs each test as a run of
+//! `@skate.test`: `describe`, `test` and the assertions. A test runner puts
+//! a [`Recorder`] in the VM's host slot; `test` runs each test as a run of
 //! its own and records whether it passed.
 
 use skate_vm::{Args, Trap, TrapKind, Value, Vm, equal};
@@ -8,7 +8,7 @@ use crate::{Natives, wrong};
 
 pub(crate) const NATIVES: Natives = &[
     ("@skate.test.describe", describe),
-    ("@skate.test.it", it),
+    ("@skate.test.test", test),
     ("@skate.test.assert", assert),
     ("@skate.test.assertEqual", assert_equal),
     ("@skate.test.logged", logged),
@@ -54,7 +54,7 @@ pub struct TestResult {
 
 fn recorder<'a>(vm: &'a mut Vm<'_>) -> Result<&'a mut Recorder, Trap> {
     vm.host_mut::<Recorder>()
-        .ok_or_else(|| wrong("`describe` or `it` ran outside the test runner"))
+        .ok_or_else(|| wrong("`describe` or `test` ran outside the test runner"))
 }
 
 fn describe(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
@@ -66,7 +66,7 @@ fn describe(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     result.map(|_| Value::Null)
 }
 
-fn it(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+fn test(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let name = vm.arg(args, 0).as_str().to_string();
     let body = vm.take_arg(args, 1);
     let mut full = recorder(vm)?.path.clone();
@@ -93,7 +93,7 @@ fn it(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         let keep = trap.stack.len().saturating_sub(depth);
         trap.stack.truncate(keep);
         if let Some(test) = trap.stack.last_mut() {
-            test.function = format!("it('{}')", full.last().map_or("", String::as_str));
+            test.function = format!("test('{}')", full.last().map_or("", String::as_str));
         }
     }
     // The time and memory limits stop the test, not the file: so does

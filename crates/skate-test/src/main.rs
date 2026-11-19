@@ -15,7 +15,7 @@ use skate_vm::Limits;
 /// Run a project's tests
 ///
 /// Runs every `*.test.sk8` file under the project's source root, top to
-/// bottom: each `it(…)` is a test, which fails if it panics (a failed
+/// bottom: each `test(…)` is a test, which fails if it panics (a failed
 /// assertion is a panic). Exits with 1 when any test fails.
 #[derive(Parser)]
 #[command(
