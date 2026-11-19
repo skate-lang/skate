@@ -77,3 +77,32 @@ fn decimal_prices(bencher: divan::Bencher) {
 fn map_lookup(bencher: divan::Bencher) {
     run(bencher, "map_lookup", true);
 }
+
+/// One request through a route table, by the program's `entry`
+/// (`hit10`, `miss1000`), checked first to answer `status`.
+fn route(bencher: divan::Bencher, entry: &str, status: i64) {
+    let loaded = load("routing", true);
+    let function = loaded.entry_function(entry).expect("an entry");
+    let answered = loaded.run(LIMITS).call(function, Vec::new());
+    assert!(
+        matches!(answered, Ok(skate_vm::Value::Int(found)) if found == status),
+        "{entry} answered {answered:?}, not {status}"
+    );
+    bencher.bench_local(|| {
+        let mut run = loaded.run(LIMITS);
+        run.call(function, Vec::new()).expect("runs")
+    });
+}
+
+/// A hit on the last route added, with a typed `:id`, in a table of
+/// `routes` routes.
+#[divan::bench(args = [10, 100, 1000])]
+fn route_hit(bencher: divan::Bencher, routes: usize) {
+    route(bencher, &format!("hit{routes}"), 200);
+}
+
+/// A path no route in the table has.
+#[divan::bench(args = [10, 100, 1000])]
+fn route_miss(bencher: divan::Bencher, routes: usize) {
+    route(bencher, &format!("miss{routes}"), 404);
+}

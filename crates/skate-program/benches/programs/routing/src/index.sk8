@@ -1,0 +1,54 @@
+// Routing: one request dispatched through a table of 10, 100 or 1,000
+// routes, half of them fixed paths and half with a typed `:id`. A hit
+// takes the last route added, with an `:id`; a miss is a path no route
+// has, which differs from every route at its first segment.
+
+import @skate.http [Request, Response, Routes];
+import @skate.test [createResponse];
+
+type Context = {};
+
+constant handleList = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => ok(response);
+constant handleItem = (
+    context: Context,
+    request: Request<{ id: integer }>,
+    response: Response,
+): Result<Response, Error> => ok(response);
+
+constant table = (count: integer): Routes<Context> => {
+    mutable routes = Routes.create(Context);
+    mutable i = 0;
+    while (i * 2 < count) {
+        routes = routes.add(
+            'GET',
+            `/section{i}/items`,
+            handleList,
+        ).add('GET', `/section{i}/items/:id`, handleItem);
+        i += 1;
+    }
+    return routes;
+};
+
+constant ten = table(10);
+constant hundred = table(100);
+constant thousand = table(1000);
+
+// The status the table answers `GET path` with.
+constant status = (routes: Routes<Context>, path: string): integer => {
+    constant response = createResponse();
+    return match (routes.dispatch({}, Request.create('GET', path), response)) {
+        failed: Error => response.answer(failed).status,
+        sent: Response => sent.status,
+    };
+};
+
+export constant hit10 = (): integer => status(ten, '/section4/items/42');
+export constant hit100 = (): integer => status(hundred, '/section49/items/42');
+export constant hit1000 = (): integer => status(thousand, '/section499/items/42');
+export constant miss10 = (): integer => status(ten, '/nothing/here');
+export constant miss100 = (): integer => status(hundred, '/nothing/here');
+export constant miss1000 = (): integer => status(thousand, '/nothing/here');
