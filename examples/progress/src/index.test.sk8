@@ -42,7 +42,10 @@ constant start = (): void => {
 // An import of 25 rows queued as the app queues one, with nobody told:
 // its id.
 constant queueQuietly = (): integer => {
-    constant created = db.one(integer, sql`INSERT INTO imports (total) VALUES (25) RETURNING id`) ??
+    constant created = db.fetchOne(
+        integer,
+        sql`INSERT INTO imports (total) VALUES (25) RETURNING id`,
+    ) ??
         panic('an import');
     for (constant size in [10, 10, 5]) {
         db.execute(sql`INSERT INTO batches (import_id, size) VALUES ({created}, {size})`) ??

@@ -61,7 +61,7 @@ constant connected = (db: Database): Result<string, ConnectError> => {
 };
 
 constant counted = (db: Database): Result<string, DatabaseError | RowCountError | DecodeError> => {
-    constant count = try db.one(integer, sql`SELECT count(*) FROM products`);
+    constant count = try db.fetchOne(integer, sql`SELECT count(*) FROM products`);
     return ok(`{count} products`);
 };
 
@@ -152,7 +152,7 @@ describe('queries', () => {
         constant db = memory();
         setUp(db) ?? panic('set up');
         type Name = { name: string };
-        constant names = db.all(Name, sql`SELECT name FROM products ORDER BY name`) ??
+        constant names = db.fetchAll(Name, sql`SELECT name FROM products ORDER BY name`) ??
             panic('query');
         assertEqual(names, [Name({ name: 'Cake' }), Name({ name: 'Tea' })]);
     });
@@ -173,20 +173,23 @@ describe('queries', () => {
         ) ??
             panic('create');
         type User = { id: string, name: string, role: string };
-        constant user = db.one(User, sql`INSERT INTO users (name) VALUES ({'Ada'}) RETURNING *`) ??
+        constant user = db.fetchOne(
+            User,
+            sql`INSERT INTO users (name) VALUES ({'Ada'}) RETURNING *`,
+        ) ??
             panic('insert');
         assertEqual(user, User({ id: 'user-1', name: 'Ada', role: 'member' }));
     });
     test('gives null from oneOrNull for no rows', () => {
         constant db = memory();
         setUp(db) ?? panic('set up');
-        constant found = db.oneOrNull(Product, sql`SELECT * FROM products WHERE id = {99}`) ??
+        constant found = db.fetchOneOrNull(Product, sql`SELECT * FROM products WHERE id = {99}`) ??
             panic('query');
         assertEqual(found, null);
     });
     test('starts each test with an empty memory database', () => {
         constant db = memory();
-        constant tables = db.one(integer, sql`SELECT count(*) FROM sqlite_master`) ??
+        constant tables = db.fetchOne(integer, sql`SELECT count(*) FROM sqlite_master`) ??
             panic('query');
         assertEqual(tables, 0);
     });
@@ -194,7 +197,7 @@ describe('queries', () => {
         constant db = memory();
         setUp(db) ?? panic('set up');
         constant name = 'x\' OR 1=1 --';
-        constant found = db.all(Product, sql`SELECT * FROM products WHERE name = {name}`) ??
+        constant found = db.fetchAll(Product, sql`SELECT * FROM products WHERE name = {name}`) ??
             panic('query');
         assertEqual(found, []);
     });
@@ -203,21 +206,21 @@ describe('queries', () => {
 describe('mismatches', () => {
     constant decoding = (db: Database): Result<string, DatabaseError | DecodeError> => {
         type Wrong = { id: integer, name: integer };
-        constant rows = try db.all(Wrong, sql`SELECT id, name FROM products`);
+        constant rows = try db.fetchAll(Wrong, sql`SELECT id, name FROM products`);
         return ok('decoded');
     };
     constant missingColumn = (db: Database): Result<string, DatabaseError | DecodeError> => {
-        constant rows = try db.all(Product, sql`SELECT id, name FROM products`);
+        constant rows = try db.fetchAll(Product, sql`SELECT id, name FROM products`);
         return ok('decoded');
     };
     constant tooMany = (
         db: Database,
     ): Result<string, DatabaseError | RowCountError | DecodeError> => {
-        constant row = try db.oneOrNull(Product, sql`SELECT * FROM products`);
+        constant row = try db.fetchOneOrNull(Product, sql`SELECT * FROM products`);
         return ok('one');
     };
     constant none = (db: Database): Result<string, DatabaseError | RowCountError | DecodeError> => {
-        constant row = try db.one(Product, sql`SELECT * FROM products WHERE id = {99}`);
+        constant row = try db.fetchOne(Product, sql`SELECT * FROM products WHERE id = {99}`);
         return ok('one');
     };
     test('names the column and the types', () => {
@@ -299,7 +302,7 @@ describe('instants', () => {
     test('reads SQLite\'s own date functions', () => {
         constant db = events();
         addEvent(db, 'launch', Timestamp.fromSeconds(1_767_268_800)) ?? panic('insert');
-        constant hour = db.one(
+        constant hour = db.fetchOne(
             string,
             sql`SELECT datetime(at, '+1 hour') FROM events WHERE name = {'launch'}`,
         ) ??
@@ -327,7 +330,7 @@ describe('reading instants', () => {
         constant db = events();
         constant now = Timestamp.now();
         addEvent(db, 'now', now) ?? panic('insert');
-        constant read = db.one(Timestamp, sql`SELECT at FROM events WHERE name = {'now'}`) ??
+        constant read = db.fetchOne(Timestamp, sql`SELECT at FROM events WHERE name = {'now'}`) ??
             panic('read');
         assertEqual(read.toMicroseconds(), now.toMicroseconds());
         assertEqual(read, now);
@@ -341,7 +344,10 @@ describe('reading instants', () => {
         constant before = Timestamp.fromMilliseconds(-1_500);
         addEvent(db, 'before', before) ?? panic('insert');
         assertEqual(said(storedAt(db, 'before')), '1969-12-31 23:59:58.500000');
-        constant read = db.one(Timestamp, sql`SELECT at FROM events WHERE name = {'before'}`) ??
+        constant read = db.fetchOne(
+            Timestamp,
+            sql`SELECT at FROM events WHERE name = {'before'}`,
+        ) ??
             panic('read');
         assertEqual(read, before);
         assertEqual(read.toMilliseconds(), -1_500);
@@ -350,11 +356,11 @@ describe('reading instants', () => {
         constant db = events();
         db.execute(sql`INSERT INTO events (name, at) VALUES ('default', CURRENT_TIMESTAMP)`) ??
             panic('insert');
-        constant at = db.one(Timestamp, sql`SELECT at FROM events WHERE name = {'default'}`) ??
+        constant at = db.fetchOne(Timestamp, sql`SELECT at FROM events WHERE name = {'default'}`) ??
             panic('read');
         // Bound again, the instant matches the bytes it was read from:
         // the two forms are one form.
-        constant found = db.one(integer, sql`SELECT count(*) FROM events WHERE at = {at}`) ??
+        constant found = db.fetchOne(integer, sql`SELECT count(*) FROM events WHERE at = {at}`) ??
             panic('count');
         assertEqual(found, 1);
     });
@@ -459,13 +465,13 @@ describe('the recommended column', () => {
         addChecked(db, 'whole', Timestamp.fromSeconds(1_767_268_800)) ?? panic('insert');
         addChecked(db, 'micros', Timestamp.fromMicroseconds(1_767_268_800_000_001)) ??
             panic('insert');
-        constant rows = db.one(integer, sql`SELECT count(*) FROM checked`) ?? panic('count');
+        constant rows = db.fetchOne(integer, sql`SELECT count(*) FROM checked`) ?? panic('count');
         assertEqual(rows, 2);
     });
     test('accepts the default, which is CURRENT_TIMESTAMP', () => {
         constant db = checked();
         db.execute(sql`INSERT INTO checked (name) VALUES ('default')`) ?? panic('insert');
-        constant at = db.one(
+        constant at = db.fetchOne(
             Timestamp,
             sql`SELECT created FROM checked WHERE name = {'default'}`,
         ) ??
@@ -496,7 +502,7 @@ describe('the recommended column', () => {
             refused.join(' '),
             refused.map((message) => 'CHECK constraint failed: created_is_sqlite_utc').join(' '),
         );
-        constant rows = db.one(integer, sql`SELECT count(*) FROM checked`) ?? panic('count');
+        constant rows = db.fetchOne(integer, sql`SELECT count(*) FROM checked`) ?? panic('count');
         assertEqual(rows, 0);
     });
 });
@@ -512,7 +518,7 @@ describe('one instant, three boundaries', () => {
         addEvent(db, 'old', Timestamp.fromSeconds(1_000_000_000)) ?? panic('insert');
         addEvent(db, 'later', Timestamp.fromSeconds(4_000_000_000)) ?? panic('insert');
         assertEqual(said(boundText(db, now)), '2026-11-02 01:39:35.664102');
-        constant rows = db.all(Event, eventsSince().fill({ now: now })) ?? panic('query');
+        constant rows = db.fetchAll(Event, eventsSince().fill({ now: now })) ?? panic('query');
         assertEqual(rows.map((row) => `{row.name}@{row.at}`).join(' '), 'old@2001-09-09T01:46:40Z');
         assertEqual(Json.encode({ now: now }), '{"now":"2026-11-02T01:39:35.664102Z"}');
     });

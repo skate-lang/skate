@@ -108,6 +108,9 @@ do for you.
     `requested()` is `readRequests()`. A test client's `received` and
     `receivedBytes` are properties, read without `()` (E0422 removes
     them), as `closed` and `response` are.
+  - `@skate.sql`: `db.all`, `db.one` and `db.oneOrNull` are
+    `db.fetchAll`, `db.fetchOne` and `db.fetchOneOrNull`: `execute` runs
+    a query for what it changes, `fetch…` for the rows it returns.
 
 ### Other changes
 

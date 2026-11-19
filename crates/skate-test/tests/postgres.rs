@@ -301,7 +301,7 @@ fn a_query_is_cancelled_when_the_run_runs_out_of_time() {
     let sleeps = one_test(
         server,
         &format!(
-            "constant slept = db.one(string, sql`SELECT pg_sleep({})::text`) ?? panic('sleep');",
+            "constant slept = db.fetchOne(string, sql`SELECT pg_sleep({})::text`) ?? panic('sleep');",
             SLEEP.as_secs()
         ),
         Duration::from_millis(300),
@@ -325,7 +325,7 @@ fn a_query_is_cancelled_when_the_run_runs_out_of_time() {
     // busy machine can put off past any one look.
     let looks = one_test(
         server,
-        "constant running = db.one(
+        "constant running = db.fetchOne(
         integer,
         sql`SELECT count(*)::bigint FROM pg_stat_activity WHERE query LIKE 'SELECT pg_sleep%' AND state = 'active'`,
     ) ?? panic('count');
@@ -433,11 +433,11 @@ constant kept = Database.configure('{url}') ?? panic('kept');
 
 export constant backend = (): integer => {{
     constant db = Database.configure('{url}') ?? panic('url');
-    return db.one(integer, sql`SELECT pg_backend_pid()::bigint`) ?? panic('pid');
+    return db.fetchOne(integer, sql`SELECT pg_backend_pid()::bigint`) ?? panic('pid');
 }};
 
 export constant keptBackend = (): integer =>
-    kept.one(integer, sql`SELECT pg_backend_pid()::bigint`) ?? panic('kept pid');
+    kept.fetchOne(integer, sql`SELECT pg_backend_pid()::bigint`) ?? panic('kept pid');
 "#,
         url = server.tcp
     );
@@ -544,7 +544,7 @@ import @skate.sql [sql, Database, DatabaseError, RowCountError];
 constant db = Database.configure('{url}') ?? panic('configure');
 
 constant asked = (): Result<string, DatabaseError | DecodeError | RowCountError> => {{
-    constant one = try db.one(integer, sql`SELECT 1::bigint`);
+    constant one = try db.fetchOne(integer, sql`SELECT 1::bigint`);
     return ok(`{{one}}`);
 }};
 
@@ -796,7 +796,7 @@ fn a_slow_cancel_still_reaches_the_server() {
 
 constant db = Database.configure('{url}') ?? panic('configure');
 
-export constant main = (): string => match (db.one(string, sql`{query}`)) {{
+export constant main = (): string => match (db.fetchOne(string, sql`{query}`)) {{
     e: Error => `failed: {{e.message}}`,
     text: string => text,
 }};

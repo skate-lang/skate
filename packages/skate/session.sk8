@@ -85,7 +85,7 @@ export type DatabaseBackend extends SessionBackend = { db: Database };
 
 export constant load = (self: DatabaseBackend, key: string): Result<string | null, Error> => {
     constant row = try self.withTable(() =>
-        self.db.oneOrNull(
+        self.db.fetchOneOrNull(
             type { data: string },
             sql`SELECT data FROM skate_sessions WHERE key = {key}`,
         ));

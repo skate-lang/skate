@@ -337,7 +337,7 @@ const OPERATIONS: &[Operation] = &[
     Operation {
         predicate: "bindable",
         name: "round_trip_through_a_column",
-        body: "import @skate.sql [Database, sql];\n\nconstant used = (value: {ty}): string => {\n    constant db = Database.configure('sqlite::memory:') ?? panic('settings');\n    return `{db.one({name}, sql`SELECT {value}`) == ok(value)}`;\n};\n\nexport constant main = (): string => used({expr});\n",
+        body: "import @skate.sql [Database, sql];\n\nconstant used = (value: {ty}): string => {\n    constant db = Database.configure('sqlite::memory:') ?? panic('settings');\n    return `{db.fetchOne({name}, sql`SELECT {value}`) == ok(value)}`;\n};\n\nexport constant main = (): string => used({expr});\n",
         through_generic: "",
         property: "true",
         says: "a value survives being bound into a column and read back",

@@ -117,7 +117,7 @@ describe('a publish on Postgres under interceptChannels', () => {
         constant heard = listen(db, 'imports');
         db.beginTransaction() ?? panic('begun');
         on(db, 'imports').publish('started') ?? panic('published');
-        constant counted = db.one(integer, sql`SELECT count(*)::integer FROM no_such_table`);
+        constant counted = db.fetchOne(integer, sql`SELECT count(*)::integer FROM no_such_table`);
         assertEqual(
             match (counted) {
                 Error => 'refused',
@@ -160,7 +160,7 @@ describe('a publish on Postgres under interceptChannels', () => {
     // it would hear every other test's publishes.
     test('leaves no connection listening once a test ends', () => {
         constant db = openDatabase();
-        constant listening = db.one(
+        constant listening = db.fetchOne(
             integer,
             sql`SELECT count(*)::integer FROM pg_listening_channels()`,
         ) ??

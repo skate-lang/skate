@@ -1872,6 +1872,16 @@ pub(crate) fn unknown_member(
         )
     };
     let diagnostic = Diagnostic::error("E0325", message).primary(span(file, at.clone()), label);
+    // The new name is the answer: the rest of the list would bury it.
+    if let Lookup::Renamed(new) = lookup {
+        return diagnostic
+            .note(crate::builtins::renamed_note(name, new))
+            .suggest(
+                format!("write `{new}`"),
+                [Edit::replace(span(file, at), new)],
+                Applicability::Mechanical,
+            );
+    }
     let diagnostic = if known.is_empty() {
         diagnostic.note(if fields_only {
             format!("`{type_name}` has no fields.")
@@ -1893,15 +1903,6 @@ pub(crate) fn unknown_member(
                 .join(", ")
         ))
     };
-    if let Lookup::Renamed(new) = lookup {
-        return diagnostic
-            .note(crate::builtins::renamed_note(name, new))
-            .suggest(
-                format!("write `{new}`"),
-                [Edit::replace(span(file, at), new)],
-                Applicability::Mechanical,
-            );
-    }
     if let Lookup::BuiltIn(Some(habit)) = &lookup {
         let diagnostic = diagnostic.note(habit.note);
         return match habit.replacement {

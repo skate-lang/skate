@@ -25,7 +25,7 @@ constant add = (db: Database, table: string, item: Item): Result<void, DatabaseE
 };
 
 constant listed = (db: Database, table: string): Result<string[], Failure> => {
-    constant items = try db.all(
+    constant items = try db.fetchAll(
         Item,
         sql`SELECT id, name, note, active FROM "{table}" ORDER BY id`,
     );
@@ -52,7 +52,7 @@ constant ordered = (db: Database): Result<string[], Failure> => {
 
 constant returning = (db: Database): Result<string[], Failure> => {
     try fresh(db, 'returning');
-    constant item = try db.one(
+    constant item = try db.fetchOne(
         Item,
         sql`INSERT INTO "returning" (id, name, note, active) VALUES (7, 'Lin', NULL, TRUE) RETURNING id, name, note, active`,
     );
@@ -71,14 +71,14 @@ constant twoForOne = (db: Database): Result<string[], Failure> => {
     try fresh(db, 'two');
     try add(db, 'two', Item({ id: 1, name: 'a', note: null, active: false }));
     try add(db, 'two', Item({ id: 2, name: 'b', note: null, active: false }));
-    constant item = try db.one(Item, sql`SELECT id, name, note, active FROM "two"`);
+    constant item = try db.fetchOne(Item, sql`SELECT id, name, note, active FROM "two"`);
     return ok([item.name]);
 };
 
 constant misfit = (db: Database): Result<string[], Failure> => {
     try fresh(db, 'wrong');
     try add(db, 'wrong', Item({ id: 1, name: 'a', note: null, active: false }));
-    constant row = try db.one(type { id: string }, sql`SELECT id FROM "wrong"`);
+    constant row = try db.fetchOne(type { id: string }, sql`SELECT id FROM "wrong"`);
     return ok([row.id]);
 };
 
@@ -86,7 +86,7 @@ constant instant = (db: Database, at: Timestamp): Result<string[], Failure> => {
     try db.execute(sql`DROP TABLE IF EXISTS "instants"`);
     try db.execute(sql`CREATE TABLE "instants" (id INTEGER PRIMARY KEY, at TIMESTAMPTZ NOT NULL)`);
     try db.execute(sql`INSERT INTO "instants" (id, at) VALUES (1, {at})`);
-    constant row = try db.one(type { at: Timestamp }, sql`SELECT at FROM "instants"`);
+    constant row = try db.fetchOne(type { at: Timestamp }, sql`SELECT at FROM "instants"`);
     return ok([row.at.toIso(), `{row.at == at}`]);
 };
 
@@ -94,7 +94,7 @@ constant blob = (db: Database, data: bytes): Result<string[], Failure> => {
     try db.execute(sql`DROP TABLE IF EXISTS "blobs"`);
     try db.execute(sql`CREATE TABLE "blobs" (id INTEGER PRIMARY KEY, data BYTEA NOT NULL)`);
     try db.execute(sql`INSERT INTO "blobs" (id, data) VALUES (1, {data})`);
-    constant row = try db.one(type { data: bytes }, sql`SELECT data FROM "blobs"`);
+    constant row = try db.fetchOne(type { data: bytes }, sql`SELECT data FROM "blobs"`);
     return ok([row.data.toHex(), `{row.data.length}`]);
 };
 
@@ -111,7 +111,7 @@ constant jsonText = (db: Database, documents: Json[]): Result<string[], Failure>
         id = id + 1;
         try db.execute(sql`INSERT INTO "documents_portable" (id, body) VALUES ({id}, {document})`);
     }
-    constant rows = try db.all(
+    constant rows = try db.fetchAll(
         type { body: Json },
         sql`SELECT body FROM "documents_portable" ORDER BY id`,
     );

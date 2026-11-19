@@ -59,7 +59,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=22
    39  LoadConst r13, type string           ; 22:9
    40  SqlNew r14                           ; 23:9
    41  SqlText r14, "SELECT typeof(data) || ' ' || length(data) FROM files WHERE id = 1"
-   42  Call r12, @skate.sql.Database.one    ; 21:25
+   42  Call r12, @skate.sql.Database.fetchOne ; 21:25
    43  Move r4, r12
    44  IsFailure r15, r4                    ; 21:21
    45  JumpIfFalse r15, -> 50
@@ -69,10 +69,10 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=22
    49  Return r16
    50  UnwrapOk r5, r4
    51  Copy r12, r1                         ; 25:27
-   52  LoadConst r13, type Stored           ; 25:34
-   53  SqlNew r14                           ; 25:42
+   52  LoadConst r13, type Stored           ; 25:39
+   53  SqlNew r14                           ; 25:47
    54  SqlText r14, "SELECT id, data FROM files WHERE id = 1"
-   55  Call r12, @skate.sql.Database.one    ; 25:27
+   55  Call r12, @skate.sql.Database.fetchOne ; 25:27
    56  Move r6, r12
    57  IsFailure r15, r6                    ; 25:23
    58  JumpIfFalse r15, -> 63
@@ -82,10 +82,10 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=22
    62  Return r16
    63  UnwrapOk r7, r6
    64  Move r12, r1                         ; 28:25
-   65  LoadConst r13, type Stored           ; 28:32
-   66  SqlNew r14                           ; 28:40
+   65  LoadConst r13, type Stored           ; 28:37
+   66  SqlNew r14                           ; 28:45
    67  SqlText r14, "SELECT id, note AS data FROM files WHERE id = 1"
-   68  Call r12, @skate.sql.Database.one    ; 28:25
+   68  Call r12, @skate.sql.Database.fetchOne ; 28:25
    69  Move r8, r12
    70  Move r9, r8                          ; 29:34
    71  IsFailure r13, r9                    ; 29:27

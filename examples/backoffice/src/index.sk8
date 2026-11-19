@@ -47,7 +47,7 @@ export constant contextOn = (database: Database): Context => Context({
 
 // Reads the flags into this process's copy.
 constant loadFlags = (context: Context): Result<void, Error> => {
-    constant read = try context.db.one(
+    constant read = try context.db.fetchOne(
         Flags,
         sql`SELECT new_checkout AS "newCheckout", banner FROM flags`,
     );
@@ -68,7 +68,7 @@ constant perform = (context: Context, job: Job): Result<void, Error> => {
 constant workOne = (context: Context): Result<boolean, Error> => {
     try context.db.beginTransaction();
     defer context.db.rollback();
-    constant job = try context.db.oneOrNull(
+    constant job = try context.db.fetchOneOrNull(
         Job,
         sql`DELETE FROM jobs
             WHERE id = (SELECT id FROM jobs ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1)
@@ -137,7 +137,7 @@ constant placeOrder = (
     constant checkout = (context.flags.get().newCheckout) ? 'new' : 'classic';
     try context.db.beginTransaction();
     defer context.db.rollback();
-    constant placed = try context.db.one(
+    constant placed = try context.db.fetchOne(
         type { id: integer },
         sql`INSERT INTO orders (item, checkout) VALUES ({order.item}, {checkout}) RETURNING id`,
     );

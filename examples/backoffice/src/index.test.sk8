@@ -42,7 +42,7 @@ constant queue = (orderId: integer): void => {
 };
 
 constant waiting = (): integer =>
-    db.one(integer, sql`SELECT count(*) FROM jobs`) ?? panic('counted');
+    db.fetchOne(integer, sql`SELECT count(*) FROM jobs`) ?? panic('counted');
 
 describe('the back office', () => {
     test('reads the flags again when told they changed, or that news was lost', () => {

@@ -20,7 +20,10 @@ export constant cheaperThan = (
     db: Database,
     limit: decimal,
 ): Result<Product[], DatabaseError | DecodeError> =>
-    db.all(Product, sql`SELECT * FROM products WHERE CAST(price AS REAL) < {limit} ORDER BY id`);
+    db.fetchAll(
+        Product,
+        sql`SELECT * FROM products WHERE CAST(price AS REAL) < {limit} ORDER BY id`,
+    );
 
 // Instants in a column. `DATETIME` rather than `TEXT` because tools key
 // their date handling on the declared type, and `NOT NULL` because a
@@ -49,7 +52,7 @@ export constant storedAt = (
     db: Database,
     name: string,
 ): Result<string, DatabaseError | RowCountError | DecodeError> =>
-    db.one(string, sql`SELECT at FROM events WHERE name = {name}`);
+    db.fetchOne(string, sql`SELECT at FROM events WHERE name = {name}`);
 
 // A query as the database would run it, for reading. The direction is a
 // `string` the program computes, so an unusable one is only found when
@@ -69,7 +72,8 @@ export constant eventsSince = (): Sql<{ now: Timestamp }> =>
 export constant boundText = (
     db: Database,
     at: Timestamp,
-): Result<string, DatabaseError | RowCountError | DecodeError> => db.one(string, sql`SELECT {at}`);
+): Result<string, DatabaseError | RowCountError | DecodeError> =>
+    db.fetchOne(string, sql`SELECT {at}`);
 
 // The column `docs/language.md` recommends: the constraint turns
 // another writer's spelling from a wrong row set into a failed insert,
@@ -107,7 +111,7 @@ export constant readAt = (
     db: Database,
     name: string,
 ): Result<string, DatabaseError | RowCountError | DecodeError> => {
-    constant at = try db.one(Timestamp, sql`SELECT at FROM events WHERE name = {name}`);
+    constant at = try db.fetchOne(Timestamp, sql`SELECT at FROM events WHERE name = {name}`);
     return ok(at.toIso());
 };
 
@@ -119,10 +123,10 @@ export constant eventNamed = (
     db: Database,
     name: string,
 ): Result<Event, DatabaseError | RowCountError | DecodeError> =>
-    db.one(Event, sql`SELECT name, at FROM events WHERE name = {name}`);
+    db.fetchOne(Event, sql`SELECT name, at FROM events WHERE name = {name}`);
 
 export constant namesByTime = (db: Database): Result<string, DatabaseError | DecodeError> => {
     type Name = { name: string };
-    constant rows = try db.all(Name, sql`SELECT name FROM events ORDER BY at`);
+    constant rows = try db.fetchAll(Name, sql`SELECT name FROM events ORDER BY at`);
     return ok(rows.map((row) => row.name).join('/'));
 };

@@ -26,7 +26,7 @@ export constant userNames = (db: Database, ids: integer[]): string[] => {
     mutable found: string[] = [];
     for (constant id in ids) {
         // L0004: a broken database is skipped like a missing row.
-        constant user = db.one(User, sql`SELECT name FROM users WHERE id = {id}`) ?? continue;
+        constant user = db.fetchOne(User, sql`SELECT name FROM users WHERE id = {id}`) ?? continue;
         found.push(user.name);
     }
     return found;

@@ -20,7 +20,7 @@ export constant userNames = (
 ): Result<string[], DatabaseError | RowCountError | DecodeError> => {
     mutable found: string[] = [];
     for (constant id in ids) {
-        constant user = try db.oneOrNull(User, sql`SELECT name FROM users WHERE id = {id}`);
+        constant user = try db.fetchOneOrNull(User, sql`SELECT name FROM users WHERE id = {id}`);
         if (user is u: User) {
             found.push(u.name);
         }

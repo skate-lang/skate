@@ -18,14 +18,14 @@ constant run = (): Result<
     try db.execute(sql`CREATE TABLE files (id INTEGER PRIMARY KEY, data BLOB, note TEXT)`);
     try db.execute(sql`INSERT INTO files (id, data, note) VALUES (1, {sample()}, '00ff')`);
     // SQLite's own view: a BLOB of six bytes, not text cut at the NUL.
-    constant kind = try db.one(
+    constant kind = try db.fetchOne(
         string,
         sql`SELECT typeof(data) || ' ' || length(data) FROM files WHERE id = 1`,
     );
-    constant stored = try db.one(Stored, sql`SELECT id, data FROM files WHERE id = 1`);
+    constant stored = try db.fetchOne(Stored, sql`SELECT id, data FROM files WHERE id = 1`);
     // A text column isn't read into `bytes`: which encoding it holds is
     // the app's to say.
-    constant fromText = db.one(Stored, sql`SELECT id, note AS data FROM files WHERE id = 1`);
+    constant fromText = db.fetchOne(Stored, sql`SELECT id, note AS data FROM files WHERE id = 1`);
     constant textColumn = match (fromText) {
         failed: Error => failed.message,
         Stored => 'read',

@@ -164,7 +164,7 @@ pub enum Constant {
     Float(f64),
     Decimal(DecimalBits),
     Str(String),
-    /// A type passed as an argument (`db.one(User, query)`), for the
+    /// A type passed as an argument (`db.fetchOne(User, query)`), for the
     /// natives that decode into it.
     Type(TypeDesc),
     /// A placeholder's name and the type of the value filling it, for

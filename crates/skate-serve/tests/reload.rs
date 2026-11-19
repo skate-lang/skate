@@ -719,7 +719,7 @@ import @skate.sql [sql, Database];
 constant db = Database.configure('sqlite:{file}') ?? panic('settings');
 
 constant respond = (context: {{}}, request: Request, response: Response): Response => {{
-    constant mode = db.one(string, sql`PRAGMA journal_mode = WAL`) ?? panic('wal');
+    constant mode = db.fetchOne(string, sql`PRAGMA journal_mode = WAL`) ?? panic('wal');
     constant made = db.execute(sql`CREATE TABLE IF NOT EXISTS hits (n INTEGER)`) ?? panic('table');
     constant added = db.execute(sql`INSERT INTO hits VALUES (1)`) ?? panic('insert');
     return response.setText(`{{mode}} {{made.affectedRows}} {{added.affectedRows}} {file}`);
@@ -779,7 +779,7 @@ constant prepare = (context: Context): Result<void, Error> => {{
 }};
 
 constant respond = (context: Context, request: Request, response: Response): Response => {{
-    constant count = context.db.one(integer, sql`SELECT count(*) FROM starts`) ?? panic('count');
+    constant count = context.db.fetchOne(integer, sql`SELECT count(*) FROM starts`) ?? panic('count');
     return response.setText(`{{count}}`);
 }};
 

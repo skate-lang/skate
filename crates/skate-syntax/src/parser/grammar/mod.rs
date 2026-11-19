@@ -170,7 +170,7 @@ pub(crate) fn reserved_advice(word: &str) -> &'static str {
             "Visibility is controlled with `export`; anything not exported is private to its file."
         }
         "async" | "await" => {
-            "Skate has no async functions: a call that does I/O, like `db.all(…)`, returns when it's done."
+            "Skate has no async functions: a call that does I/O, like `db.fetchAll(…)`, returns when it's done."
         }
         "typeof" => "`typeof` is reserved for a future type utility.",
         "where" => {

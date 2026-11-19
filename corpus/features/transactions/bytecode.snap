@@ -44,10 +44,10 @@ fn index.opened (src/index.sk8) params=0 captures=0 frame=10
 fn index.balances (src/index.sk8) params=1 captures=0 frame=10
     ; r0=db r1=result r2=rows
     0  Move r3, r0                          ; 18:25
-    1  LoadConst r4, type Balance           ; 18:32
-    2  SqlNew r5                            ; 18:41
+    1  LoadConst r4, type Balance           ; 18:37
+    2  SqlNew r5                            ; 18:46
     3  SqlText r5, "SELECT name, amount FROM accounts ORDER BY name"
-    4  Call r3, @skate.sql.Database.all     ; 18:25
+    4  Call r3, @skate.sql.Database.fetchAll ; 18:25
     5  Move r1, r3
     6  IsFailure r6, r1                     ; 18:21
     7  JumpIfFalse r6, -> 12

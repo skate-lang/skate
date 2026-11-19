@@ -114,7 +114,7 @@ Each function carries its own instructions and a description of itself: its para
 
 ### Constants
 
-The constant table holds values that don't fit in an instruction: strings, `decimal`s, `float`s, integers too big for `LoadInt`'s 32 bits, and descriptions of types for the natives that need them (`db.one(User, query)` has to know what a `User` is in order to decode a row into one).
+The constant table holds values that don't fit in an instruction: strings, `decimal`s, `float`s, integers too big for `LoadInt`'s 32 bits, and descriptions of types for the natives that need them (`db.fetchOne(User, query)` has to know what a `User` is in order to decode a row into one).
 
 In the listing, `"tea"`, `2.50d` and `"Total: "` are all constants. The `d` marks a `decimal`, so you can tell it apart from a `float`.
 

@@ -1651,7 +1651,7 @@ constant file = try Database.configure('sqlite:sessions.sqlite');
 
 constant respond = (context: {}, request: Request, response: Response): Response => {
     if (request.url.path == '/count') {
-        constant count = file.one(integer, sql`SELECT count(*) FROM skate_sessions`) ??
+        constant count = file.fetchOne(integer, sql`SELECT count(*) FROM skate_sessions`) ??
             panic('the count failed');
         return response.setJson(count);
     }

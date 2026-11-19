@@ -41,7 +41,7 @@ fn index.stored(): Result<string, Error> {
         unwrap_ok(result%3)
     }
     let mug%5: Product = {
-        let result%4: Result<Product, DecodeError | ConnectError | QueryError | RowCountError> = call @skate.sql.Database.one(db%1, type Product, sql("SELECT title, sku, cents FROM products"))
+        let result%4: Result<Product, DecodeError | ConnectError | QueryError | RowCountError> = call @skate.sql.Database.fetchOne(db%1, type Product, sql("SELECT title, sku, cents FROM products"))
         if is_failure(result%4) {
             return propagate(result%4) @1869
         }

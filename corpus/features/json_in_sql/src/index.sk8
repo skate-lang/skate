@@ -16,20 +16,23 @@ constant run = (): Result<
     // A quote inside a string, which JSON text has to escape.
     constant document = try Json.decode(Json, '{"a": [1, "x\\"y"], "b": null}');
     try db.execute(sql`INSERT INTO documents (id, body) VALUES (1, {document})`);
-    constant stored = try db.one(
+    constant stored = try db.fetchOne(
         string,
         sql`SELECT typeof(body) || ' ' || body FROM documents WHERE id = 1`,
     );
-    constant read = try db.one(Document, sql`SELECT id, body FROM documents WHERE id = 1`);
+    constant read = try db.fetchOne(Document, sql`SELECT id, body FROM documents WHERE id = 1`);
     // A bare number is still text in a TEXT column, so it reads back.
     try db.execute(sql`INSERT INTO documents (id, body) VALUES (2, {try Json.decode(Json, '5')})`);
-    constant number = try db.one(
+    constant number = try db.fetchOne(
         string,
         sql`SELECT typeof(body) || ' ' || body FROM documents WHERE id = 2`,
     );
     // Text that isn't JSON is refused, not read as a string.
     try db.execute(sql`INSERT INTO documents (id, body) VALUES (3, '\{a: 1}')`);
-    constant notJson = match (db.one(Document, sql`SELECT id, body FROM documents WHERE id = 3`)) {
+    constant notJson = match (db.fetchOne(
+        Document,
+        sql`SELECT id, body FROM documents WHERE id = 3`,
+    )) {
         failed: Error => failed.message,
         Document => 'read',
     };

@@ -82,7 +82,7 @@ constant keep = ($Kept: type extends Data): $Kept[] => [];
 export constant tallies = (db: Database, request: Request): void => {
     constant byId = Json.decode(ById, '{}');
     constant handlers = Json.decode(Handlers, '{}');
-    constant rows = db.all(Tally, sql`SELECT 1`);
+    constant rows = db.fetchAll(Tally, sql`SELECT 1`);
     constant form = request.decodeForm(Tally);
     constant kept = keep(Tally);
 };

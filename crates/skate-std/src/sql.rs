@@ -32,9 +32,9 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.sql.Database.connected", connected),
     ("@skate.sql.Database.preview", preview),
     ("@skate.sql.Database.execute", execute),
-    ("@skate.sql.Database.all", all),
-    ("@skate.sql.Database.one", one),
-    ("@skate.sql.Database.oneOrNull", one_or_null),
+    ("@skate.sql.Database.fetchAll", fetch_all),
+    ("@skate.sql.Database.fetchOne", fetch_one),
+    ("@skate.sql.Database.fetchOneOrNull", fetch_one_or_null),
     ("@skate.sql.Database.beginTransaction", begin_transaction),
     ("@skate.sql.Database.commit", commit),
     ("@skate.sql.Database.rollback", rollback),
@@ -1021,7 +1021,7 @@ fn rows(vm: &Vm<'_>, args: Args) -> Result<Result<Rows, Value>, Trap> {
     }
 }
 
-fn all(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+fn fetch_all(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let (names, found, _) = match rows(vm, args)? {
         Ok(rows) => rows,
         Err(failure) => return Ok(failure),
@@ -1037,11 +1037,11 @@ fn all(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::array(decoded))
 }
 
-fn one(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+fn fetch_one(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     single(vm, args, false)
 }
 
-fn one_or_null(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+fn fetch_one_or_null(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     single(vm, args, true)
 }
 

@@ -766,7 +766,7 @@ impl Signatures {
         vars: &mut TypeVars,
     ) -> TypeId {
         // A bare name is a type where a type argument is passed:
-        // `db.one(User, query)`.
+        // `db.fetchOne(User, query)`.
         let name_ref = if node.kind() == NAME_REF {
             node.clone()
         } else {

@@ -873,6 +873,27 @@ fn an_old_standard_library_name_is_fixed_to_its_new_one() {
                 "constant entries = readLog();",
             ],
         ),
+        (
+            "members.sk8",
+            "all",
+            &[
+                "constant everyone = (db: Database): string[] => db.fetchAll(string, sql`SELECT name FROM users`) ?? [];",
+            ],
+        ),
+        (
+            "members.sk8",
+            "one",
+            &[
+                "constant first = (db: Database): string => db.fetchOne(string, sql`SELECT name FROM users`) ?? '';",
+            ],
+        ),
+        (
+            "members.sk8",
+            "oneOrNull",
+            &[
+                "constant maybe = (db: Database): string | null => db.fetchOneOrNull(string, sql`SELECT name FROM users`) ?? null;",
+            ],
+        ),
     ] {
         assert_eq!(
             fixed(file, old),

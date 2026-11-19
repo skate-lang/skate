@@ -177,7 +177,7 @@ constant handleHome = (
     request: Request,
     response: Response,
 ): Result<Response, Error> => {
-    constant entries = try context.db.all(
+    constant entries = try context.db.fetchAll(
         Entry,
         sql`SELECT id, title, body FROM entries ORDER BY id DESC`,
     );
@@ -204,7 +204,7 @@ constant handleEntry = (
     request: Request<{ id: integer }>,
     response: Response,
 ): Result<Response, Error> => {
-    constant entry = try context.db.oneOrNull(
+    constant entry = try context.db.fetchOneOrNull(
         Entry,
         sql`SELECT id, title, body FROM entries WHERE id = {request.params.id}`,
     ) ??
@@ -235,7 +235,7 @@ constant handleSigning = (
         : try request.decodeJson(NewEntry, rules = entryRules);
     // `RETURNING` gives back the row as stored, with its new `id`; `one`
     // fails unless the query returns exactly one row.
-    constant signed = try context.db.one(
+    constant signed = try context.db.fetchOne(
         Entry,
         sql`INSERT INTO entries (title, body) VALUES ({entry.title.trim()}, {entry.body}) RETURNING id, title, body`,
     );

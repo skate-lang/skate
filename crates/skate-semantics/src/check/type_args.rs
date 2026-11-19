@@ -1,5 +1,5 @@
 //! Types as arguments: a type variable that only the return type mentions
-//! is declared `$Row: type` and passed as an argument (`db.one(User, q)`,
+//! is declared `$Row: type` and passed as an argument (`db.fetchOne(User, q)`,
 //! `emptyList(string)`). Which arguments are types is decided by the
 //! callee's parameters. Also the `Data` property such parameters are
 //! often constrained by.
@@ -180,8 +180,8 @@ impl Checker<'_> {
         ));
     }
 
-    /// A call that leaves out its type argument: `db.one(query)` for
-    /// `db.one(User, query)`. Reported once, instead of a value where a
+    /// A call that leaves out its type argument: `db.fetchOne(query)` for
+    /// `db.fetchOne(User, query)`. Reported once, instead of a value where a
     /// type goes and a missing last argument.
     pub(super) fn missing_type_argument(
         &mut self,

@@ -23,7 +23,7 @@ constant timers = Timers.create();
 // first, so a failure below doesn't end the sweeping.
 constant sweep = (context: Context): Result<void, Error> => {
     timers.set('sweep', Timestamp.now() + Duration.fromMinutes(1), context, sweep);
-    constant due = try context.db.all(
+    constant due = try context.db.fetchAll(
         Reminder,
         sql`SELECT id, message FROM reminders WHERE sent IS NULL AND due <= {Timestamp.now()}`,
     );

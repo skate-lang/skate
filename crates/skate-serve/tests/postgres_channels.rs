@@ -340,7 +340,7 @@ constant respond = (context: Context, request: Request, response: Response): Res
         return response.setText(context.label);
     }
     if (path == '/query') {
-        constant one = context.db.one(integer, sql`SELECT 41::bigint + 1`) ?? panic('the query');
+        constant one = context.db.fetchOne(integer, sql`SELECT 41::bigint + 1`) ?? panic('the query');
         return response.setText(`{one}`);
     }
     if (path == '/transaction') {

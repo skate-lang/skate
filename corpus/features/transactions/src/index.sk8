@@ -15,7 +15,7 @@ constant opened = (): Result<Database, Error> => {
 };
 
 constant balances = (db: Database): Result<string, Error> => {
-    constant rows = try db.all(Balance, sql`SELECT name, amount FROM accounts ORDER BY name`);
+    constant rows = try db.fetchAll(Balance, sql`SELECT name, amount FROM accounts ORDER BY name`);
     return ok(rows.map((row) => `{row.name} {row.amount}`).join(', '));
 };
 

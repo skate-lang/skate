@@ -17,7 +17,7 @@ type Visitor = { name: string };
 type VisitsBackend extends SessionBackend = { db: Database };
 
 constant load = (self: VisitsBackend, key: string): Result<string | null, Error> => {
-    constant row = try self.db.oneOrNull(
+    constant row = try self.db.fetchOneOrNull(
         type { data: string },
         sql`SELECT data FROM visits WHERE key = {key}`,
     );
@@ -104,7 +104,7 @@ constant carrying = (response: Response): Request => {
 };
 
 constant count = (db: Database): integer =>
-    db.one(integer, sql`SELECT COUNT(*) FROM visits`) ?? panic('count');
+    db.fetchOne(integer, sql`SELECT COUNT(*) FROM visits`) ?? panic('count');
 
 export constant main = (): {
     broken: string,
@@ -131,7 +131,7 @@ export constant main = (): {
     constant read = sessions.read(again) ?? panic('read');
     constant stored = count(db);
     // The SHA-512 of the identifier, in hex.
-    constant key = db.one(string, sql`SELECT key FROM visits`) ?? panic('key');
+    constant key = db.fetchOne(string, sql`SELECT key FROM visits`) ?? panic('key');
 
     // Held by another request past the wait: 429, to try again.
     constant held = SessionStore.create(
@@ -162,7 +162,7 @@ export constant main = (): {
         panic('read');
     constant ending = sessions.lock(again) ?? panic('lock');
     ending.remove(createResponse()) ?? panic('remove');
-    constant locks = db.one(
+    constant locks = db.fetchOne(
         type { key: string, count: integer },
         sql`SELECT key, count FROM locks`,
     ) ??

@@ -1,0 +1,7 @@
+// Members of the standard library's types by the names they had before
+// every function's name started with a verb: each is renamed in place.
+import @skate.sql [Database, sql];
+
+constant everyone = (db: Database): string[] => db.all(string, sql`SELECT name FROM users`) ?? [];
+constant first = (db: Database): string => db.one(string, sql`SELECT name FROM users`) ?? '';
+constant maybe = (db: Database): string | null => db.oneOrNull(string, sql`SELECT name FROM users`) ?? null;

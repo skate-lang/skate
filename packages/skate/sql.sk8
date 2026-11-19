@@ -1,5 +1,5 @@
 // SQL templates and databases: sql`SELECT * FROM users WHERE id = {id}`,
-// run with `db.all(User, query)`.
+// run with `db.fetchAll(User, query)`.
 
 import @skate.errors [ConfigurationError, ConnectError, DecodeError];
 
@@ -27,7 +27,7 @@ export type QueryError extends Error = {
 // What running a query can fail with.
 export type DatabaseError = ConnectError | QueryError;
 
-// `one` or `oneOrNull` got a number of rows it doesn't accept:
+// `fetchOne` or `fetchOneOrNull` got a number of rows it doesn't accept:
 // `expected` is "exactly one" or "at most one".
 export type RowCountError extends Error = {
     expected: string,
@@ -37,8 +37,8 @@ export type RowCountError extends Error = {
 };
 
 // What `execute` changed. For generated values (an id, defaults), add
-// `RETURNING` and run the query with `one` or `all` instead:
-// `db.one(User, sql`INSERT INTO users (name) VALUES ({name}) RETURNING *`)`.
+// `RETURNING` and run the query with `fetchOne` or `fetchAll` instead:
+// `db.fetchOne(User, sql`INSERT INTO users (name) VALUES ({name}) RETURNING *`)`.
 export type Executed = { affectedRows: integer };
 
 // A database by URL, its scheme naming the driver: `'sqlite:./data.db'`
@@ -106,7 +106,7 @@ export constant execute = (self: Database, query: Sql): Result<Executed, Databas
 
 // Every row, each read as a `$Row`: a record type's fields from the
 // columns of the same names, or the one column for a plain type.
-export constant all = (
+export constant fetchAll = (
     self: Database,
     $Row: type extends Data,
     query: Sql,
@@ -115,14 +115,14 @@ export constant all = (
 // The only row; none or more than one is a `RowCountError`. Reads back
 // what an `INSERT … RETURNING *` wrote, including defaults (`RETURNING`
 // doesn't see changes made by `AFTER` triggers).
-export constant one = (
+export constant fetchOne = (
     self: Database,
     $Row: type extends Data,
     query: Sql,
 ): Result<$Row, DatabaseError | RowCountError | DecodeError> => native;
 
 // The only row, or `null` for none; more than one is a `RowCountError`.
-export constant oneOrNull = (
+export constant fetchOneOrNull = (
     self: Database,
     $Row: type extends Data,
     query: Sql,

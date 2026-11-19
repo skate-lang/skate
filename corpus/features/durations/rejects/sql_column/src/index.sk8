@@ -10,6 +10,6 @@ type Token = { name: string, lifetime: Duration };
 // `lifetime` would have to be built from whatever the column holds,
 // and no database agrees on what that is.
 constant tokens = (db: Database): Result<Token[], Error> =>
-    db.all(Token, sql`SELECT name, lifetime FROM tokens`);
+    db.fetchAll(Token, sql`SELECT name, lifetime FROM tokens`);
 
 export constant main = (): string => 'unreachable';

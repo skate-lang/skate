@@ -341,6 +341,9 @@ const RENAMED: &[(&str, &str, &str)] = &[
     ("@skate.test", "it", "test"),
     ("@skate.test", "logged", "readLog"),
     ("@skate.test", "requested", "readRequests"),
+    ("Database", "all", "fetchAll"),
+    ("Database", "one", "fetchOne"),
+    ("Database", "oneOrNull", "fetchOneOrNull"),
 ];
 
 /// What `old` is called now on `owner` (a type, or a standard-library

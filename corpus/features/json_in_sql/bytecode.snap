@@ -68,7 +68,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=47
    61  LoadConst r31, type string           ; 20:9
    62  SqlNew r32                           ; 21:9
    63  SqlText r32, "SELECT typeof(body) || ' ' || body FROM documents WHERE id = 1"
-   64  Call r30, @skate.sql.Database.one    ; 19:27
+   64  Call r30, @skate.sql.Database.fetchOne ; 19:27
    65  Move r10, r30
    66  IsFailure r33, r10                   ; 19:23
    67  JumpIfFalse r33, -> 72
@@ -78,10 +78,10 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=47
    71  Return r34
    72  UnwrapOk r11, r10
    73  Copy r30, r1                         ; 23:25
-   74  LoadConst r31, type Document         ; 23:32
-   75  SqlNew r32                           ; 23:42
+   74  LoadConst r31, type Document         ; 23:37
+   75  SqlNew r32                           ; 23:47
    76  SqlText r32, "SELECT id, body FROM documents WHERE id = 1"
-   77  Call r30, @skate.sql.Database.one    ; 23:25
+   77  Call r30, @skate.sql.Database.fetchOne ; 23:25
    78  Move r12, r30
    79  IsFailure r33, r12                   ; 23:21
    80  JumpIfFalse r33, -> 85
@@ -132,7 +132,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=47
   125  LoadConst r31, type string           ; 27:9
   126  SqlNew r32                           ; 28:9
   127  SqlText r32, "SELECT typeof(body) || ' ' || body FROM documents WHERE id = 2"
-  128  Call r30, @skate.sql.Database.one    ; 26:27
+  128  Call r30, @skate.sql.Database.fetchOne ; 26:27
   129  Move r20, r30
   130  IsFailure r33, r20                   ; 26:23
   131  JumpIfFalse r33, -> 136
@@ -154,10 +154,10 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=47
   147  Return r34
   148  UnwrapOk r30, r22
   149  Move r30, r1                         ; 32:31
-  150  LoadConst r31, type Document         ; 32:38
-  151  SqlNew r32                           ; 32:48
+  150  LoadConst r31, type Document         ; 33:9
+  151  SqlNew r32                           ; 34:9
   152  SqlText r32, "SELECT id, body FROM documents WHERE id = 3"
-  153  Call r30, @skate.sql.Database.one    ; 32:31
+  153  Call r30, @skate.sql.Database.fetchOne ; 32:31
   154  Move r23, r30
   155  IsFailure r34, r23                   ; 32:24
   156  LoadBool r33, false
@@ -166,7 +166,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=47
   159  IsTag r33, r35, Error
   160  JumpIfFalse r33, -> 166
   161  UnwrapFailure r24, r23
-  162  Move r36, r24                        ; 33:26
+  162  Move r36, r24                        ; 36:26
   163  CallRequired r36, required message, 1
   164  Move r25, r36
   165  Jump -> 175                          ; 32:24
@@ -176,30 +176,30 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=47
   169  UnwrapOk r39, r23
   170  IsTag r37, r39, Document
   171  JumpIfFalse r37, -> 174
-  172  LoadConst r25, "read"                ; 34:21
+  172  LoadConst r25, "read"                ; 37:21
   173  Jump -> 175                          ; 32:24
   174  Unreachable
-  175  Move r26, r11                        ; 36:17
-  176  GetField r32, r13, .body, #1         ; 36:31
+  175  Move r26, r11                        ; 39:17
+  176  GetField r32, r13, .body, #1         ; 39:31
   177  Eq r27, r32, r8
-  178  Move r28, r21                        ; 36:54
-  179  Move r29, r25                        ; 36:62
+  178  Move r28, r21                        ; 39:54
+  179  Move r29, r25                        ; 39:62
   180  Move r33, r29
-  181  Move r34, r28                        ; 36:54
-  182  Move r35, r27                        ; 36:31
-  183  Move r36, r26                        ; 36:17
-  184  MakeRecord r31, { notJson: string, number: string, same: boolean, stored: string }, r33 ; 36:15
-  185  MakeOk r30, r31                      ; 36:12
+  181  Move r34, r28                        ; 39:54
+  182  Move r35, r27                        ; 39:31
+  183  Move r36, r26                        ; 39:17
+  184  MakeRecord r31, { notJson: string, number: string, same: boolean, stored: string }, r33 ; 39:15
+  185  MakeOk r30, r31                      ; 39:12
   186  Return r30
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=5
     ; r0=result
-    0  Call r2, index.run                   ; 40:5
+    0  Call r2, index.run                   ; 43:5
     1  Move r0, r2
     2  IsFailure r3, r0
     3  JumpIfFalse r3, -> 7
-    4  LoadConst r4, "the database case failed" ; 40:20
-    5  PanicWithCause r4, r0                ; 40:14
-    6  Jump -> 8                            ; 40:5
+    4  LoadConst r4, "the database case failed" ; 43:20
+    5  PanicWithCause r4, r0                ; 43:14
+    6  Jump -> 8                            ; 43:5
     7  UnwrapOk r1, r0
     8  Return r1

@@ -51,7 +51,7 @@ export constant db = Database.configure(settings.DATABASE_URL) ?? panic('a Postg
 constant watching = (importId: integer): string => `import:{importId}`;
 
 constant readProgress = (context: Context, importId: integer): Result<Progress | null, Error> =>
-    context.db.oneOrNull(Progress, sql`SELECT done, total FROM imports WHERE id = {importId}`);
+    context.db.fetchOneOrNull(Progress, sql`SELECT done, total FROM imports WHERE id = {importId}`);
 
 // A stream opens: into the import's group first, then where the import
 // has got to. In that order no figure is lost: one reached after the
@@ -130,7 +130,7 @@ constant handleImport = (
     constant wanted = try request.decodeJson(NewImport);
     try context.db.beginTransaction();
     defer context.db.rollback();
-    constant created = try context.db.one(
+    constant created = try context.db.fetchOne(
         type { id: integer },
         sql`INSERT INTO imports (total) VALUES ({wanted.total}) RETURNING id`,
     );
@@ -154,7 +154,7 @@ type Batch = { importId: integer, size: integer };
 constant workOne = (context: Context): Result<boolean, Error> => {
     try context.db.beginTransaction();
     defer context.db.rollback();
-    constant batch = try context.db.oneOrNull(
+    constant batch = try context.db.fetchOneOrNull(
         Batch,
         sql`DELETE FROM batches
             WHERE id = (SELECT id FROM batches ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1)
@@ -162,7 +162,7 @@ constant workOne = (context: Context): Result<boolean, Error> => {
     ) ??
         return ok(false);
     // The batch's rows would be read and stored here: this one counts them.
-    constant progress = try context.db.one(
+    constant progress = try context.db.fetchOne(
         Progress,
         sql`UPDATE imports SET done = done + {batch.size} WHERE id = {batch.importId}
             RETURNING done, total`,

@@ -23,14 +23,14 @@ constant said = (result: Result<string[], Failure>): string[] =>
 
 constant sum = (db: Database): Result<string[], Failure> => {
     // 0.1 + 0.2 is where a float shows itself: 0.30000000000000004.
-    constant total = try db.one(decimal, sql`SELECT 0.1::numeric + 0.2::numeric`);
-    constant exact = try db.one(decimal, sql`SELECT {total} * 3::numeric`);
+    constant total = try db.fetchOne(decimal, sql`SELECT 0.1::numeric + 0.2::numeric`);
+    constant exact = try db.fetchOne(decimal, sql`SELECT {total} * 3::numeric`);
     return ok([`{total}`, `{exact}`]);
 };
 
 // A third: no number of places holds it, so it's refused, not rounded.
 constant tooFine = (db: Database): Result<string[], Failure> => {
-    constant row = try db.one(
+    constant row = try db.fetchOne(
         type { ratio: decimal },
         sql`SELECT 1::numeric / 3::numeric(40, 30) AS ratio`,
     );
@@ -40,7 +40,7 @@ constant tooFine = (db: Database): Result<string[], Failure> => {
 // The same with no name: Postgres calls it `?column?`, which a fix
 // can't write.
 constant tooFineUnnamed = (db: Database): Result<string[], Failure> => {
-    constant value = try db.one(decimal, sql`SELECT 1::numeric / 3::numeric(40, 30)`);
+    constant value = try db.fetchOne(decimal, sql`SELECT 1::numeric / 3::numeric(40, 30)`);
     return ok([`{value}`]);
 };
 
@@ -48,7 +48,7 @@ constant uuids = (db: Database, table: string, id: string): Result<string[], Fai
     try db.execute(sql`DROP TABLE IF EXISTS "{table}"`);
     try db.execute(sql`CREATE TABLE "{table}" (id UUID PRIMARY KEY)`);
     try db.execute(sql`INSERT INTO "{table}" (id) VALUES ({id})`);
-    return ok([try db.one(string, sql`SELECT id FROM "{table}"`)]);
+    return ok([try db.fetchOne(string, sql`SELECT id FROM "{table}"`)]);
 };
 
 constant documents = (db: Database, document: Json): Result<string[], Failure> => {
@@ -57,11 +57,11 @@ constant documents = (db: Database, document: Json): Result<string[], Failure> =
         sql`CREATE TABLE "documents" (id INTEGER PRIMARY KEY, body JSONB NOT NULL, raw JSON NOT NULL)`,
     );
     try db.execute(sql`INSERT INTO "documents" (id, body, raw) VALUES (1, {document}, {document})`);
-    constant row = try db.one(
+    constant row = try db.fetchOne(
         type { body: Json, raw: Json },
         sql`SELECT body, raw FROM "documents"`,
     );
-    constant name = try db.one(string, sql`SELECT body ->> 'name' FROM "documents"`);
+    constant name = try db.fetchOne(string, sql`SELECT body ->> 'name' FROM "documents"`);
     return ok([`{row.body == document}`, `{row.raw == document}`, name]);
 };
 
@@ -73,7 +73,7 @@ constant textAsJson = (db: Database): Result<string[], Failure> => {
 };
 
 constant arrays = (db: Database): Result<string[], Failure> => {
-    constant row = try db.one(
+    constant row = try db.fetchOne(
         type { tags: string[], scores: (integer | null)[], none: integer[] },
         sql`SELECT ARRAY['a', 'b''c'] AS tags, ARRAY[3, NULL, -1] AS scores, ARRAY[]::integer[] AS none`,
     );
@@ -81,12 +81,15 @@ constant arrays = (db: Database): Result<string[], Failure> => {
 };
 
 constant grid = (db: Database): Result<string[], Failure> => {
-    constant row = try db.one(integer[], sql`SELECT ARRAY[[1, 2], [3, 4]]`);
+    constant row = try db.fetchOne(integer[], sql`SELECT ARRAY[[1, 2], [3, 4]]`);
     return ok([`{row.length}`]);
 };
 
 constant misfitItem = (db: Database): Result<string[], Failure> => {
-    constant row = try db.one(type { scores: integer[] }, sql`SELECT ARRAY[1, NULL] AS scores`);
+    constant row = try db.fetchOne(
+        type { scores: integer[] },
+        sql`SELECT ARRAY[1, NULL] AS scores`,
+    );
     return ok([`{row.scores.length}`]);
 };
 
@@ -106,7 +109,7 @@ constant wrongType = (db: Database): Result<string[], Failure> => {
 };
 
 constant local = (db: Database): Result<string[], Failure> => {
-    constant at = try db.one(string, sql`SELECT TIMESTAMP '2026-01-01 12:00:00' AS at`);
+    constant at = try db.fetchOne(string, sql`SELECT TIMESTAMP '2026-01-01 12:00:00' AS at`);
     return ok([at]);
 };
 
@@ -119,7 +122,7 @@ constant aborted = (db: Database): Result<string[], Failure> => {
     try db.execute(sql`INSERT INTO "aborted" (id) VALUES (1)`);
     constant again = db.execute(sql`INSERT INTO "aborted" (id) VALUES (1)`);
     constant committed = db.commit();
-    constant kept = try db.one(integer, sql`SELECT count(*)::bigint FROM "aborted"`);
+    constant kept = try db.fetchOne(integer, sql`SELECT count(*)::bigint FROM "aborted"`);
     return ok([`{again is QueryError}`, `{committed is QueryError}`, `{kept}`]);
 };
 
@@ -256,7 +259,10 @@ describe('channels', () => {
 // Whether `skate_sessions` exists, asked of the catalogue so the
 // question can't create it.
 constant hasSessionTable = (db: Database): Result<string[], Failure> => {
-    constant there = try db.one(boolean, sql`SELECT to_regclass('skate_sessions') IS NOT NULL`);
+    constant there = try db.fetchOne(
+        boolean,
+        sql`SELECT to_regclass('skate_sessions') IS NOT NULL`,
+    );
     return ok([`{there}`]);
 };
 

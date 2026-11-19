@@ -51,7 +51,7 @@ describe('configuring', () => {
 
 describe('a database listed under read', () => {
     test('answers a query', () => {
-        constant count = reports().one(integer, sql`SELECT count(*) FROM reports`) ??
+        constant count = reports().fetchOne(integer, sql`SELECT count(*) FROM reports`) ??
             panic('count');
         assertEqual(count, 2);
     });

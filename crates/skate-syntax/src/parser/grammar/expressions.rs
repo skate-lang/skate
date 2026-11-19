@@ -602,7 +602,9 @@ fn empty_index(p: &mut Parser<'_>, name: Option<&str>) {
             format!(
                 "`{label}[]` is a type. A type can stand in for a value only as an argument to a function that takes one."
             ),
-            format!("pass the type to a function that takes one, such as `db.all({label}, query)`"),
+            format!(
+                "pass the type to a function that takes one, such as `db.fetchAll({label}, query)`"
+            ),
         )
     } else {
         (
@@ -2066,7 +2068,7 @@ fn type_arguments_habit(p: &mut Parser<'_>, callee: CompletedMarker) -> Complete
         open.start..close.end,
         "no `<…>` on calls",
     )
-    .note("Skate passes types like values: `db.one(User, query)`, `emptyList(string)`.");
+    .note("Skate passes types like values: `db.fetchOne(User, query)`, `emptyList(string)`.");
     error.fixes.push(Fix {
         message: "pass the type as the first argument".to_string(),
         edits: vec![

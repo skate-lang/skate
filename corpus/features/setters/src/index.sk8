@@ -36,7 +36,7 @@ constant stored = (): Result<string, Error> => {
     constant db = try Database.configure('sqlite::memory:');
     try db.execute(sql`CREATE TABLE products (title TEXT, sku TEXT, cents INTEGER)`);
     try db.execute(sql`INSERT INTO products VALUES ('Mug', ' q-9', 500)`);
-    constant mug = try db.one(Product, sql`SELECT title, sku, cents FROM products`);
+    constant mug = try db.fetchOne(Product, sql`SELECT title, sku, cents FROM products`);
     return ok(mug.sku);
 };
 

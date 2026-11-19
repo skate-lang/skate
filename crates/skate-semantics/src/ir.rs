@@ -335,7 +335,7 @@ pub enum ExprKind {
         hook: String,
         args: Vec<Expr>,
     },
-    /// A type passed as an argument (`db.one(User, query)`): what the
+    /// A type passed as an argument (`db.fetchOne(User, query)`): what the
     /// callee's `$Row: type` parameter stands for in this call. Bodies
     /// stay polymorphic; natives such as decoders read it.
     TypeArg(TypeId),

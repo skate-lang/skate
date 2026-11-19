@@ -335,7 +335,7 @@ export constant main = (note: string): Result<void, Error> => {
     constant db = try Database.configure('sqlite:notes.sqlite');
     try db.execute(sql`CREATE TABLE IF NOT EXISTS notes (text TEXT)`);
     try db.execute(sql`INSERT INTO notes (text) VALUES ({note})`);
-    constant count = try db.one(integer, sql`SELECT count(*) FROM notes`);
+    constant count = try db.fetchOne(integer, sql`SELECT count(*) FROM notes`);
     print(`{count} notes`);
 };
 ";
@@ -425,7 +425,7 @@ export constant main = (): Result<void, Error> => {
     constant db = app.context.db;
     try db.execute(sql`CREATE TABLE IF NOT EXISTS entries (id INTEGER PRIMARY KEY)`);
     try db.execute(sql`INSERT INTO entries DEFAULT VALUES`);
-    constant count = try db.one(integer, sql`SELECT count(*) FROM entries`);
+    constant count = try db.fetchOne(integer, sql`SELECT count(*) FROM entries`);
     print(`{count} entries`);
 };
 ";
@@ -554,7 +554,7 @@ import @skate.sql [sql, Database];
 
 export constant main = (): Result<void, Error> => {
     constant db = try Database.configure('sqlite:spin.sqlite');
-    constant count = try db.one(integer, sql`SELECT count(*) FROM rows`);
+    constant count = try db.fetchOne(integer, sql`SELECT count(*) FROM rows`);
     print(`{count} rows`);
 };
 ",

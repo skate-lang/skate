@@ -148,12 +148,12 @@ Compare the three ways to name a type over another:
 
 ### Local types
 
-A `type` can be declared inside a function or any block. It behaves exactly like a top-level type, scoped to its block: it's nominal, and works with `is`, `match`, construction and `db.all(Row, query)`. It can use the enclosing function's type variables. Its `self` functions, hooks and `Type.name` declarations are declared in the same block.
+A `type` can be declared inside a function or any block. It behaves exactly like a top-level type, scoped to its block: it's nominal, and works with `is`, `match`, construction and `db.fetchAll(Row, query)`. It can use the enclosing function's type variables. Its `self` functions, hooks and `Type.name` declarations are declared in the same block.
 
 ```sk8
 constant listUsers = (db: Database): Result<Html, DatabaseError | DecodeError> => {
     type Row = { id: integer, name: string };
-    constant rows = try db.all(Row, sql`SELECT id, name FROM users`);
+    constant rows = try db.fetchAll(Row, sql`SELECT id, name FROM users`);
     return ok(html`<ul>{rows.map((row) => html`<li>{row.name}</li>`)}</ul>`);
 };
 ```
@@ -225,7 +225,7 @@ Types with no record body (`string`, arrays, `Map`, `Set`, `bytes`, opaque types
 ```sk8
 constant first = (items: $Item[]): $Item | null => items[0];    // $Item inferred
 export constant one = (self: Database, $Row: type, query: Sql<{}>): Result<$Row | null, DatabaseError> => native;
-constant user = try db.one(User, query);                          // a type passed as an argument
+constant user = try db.fetchOne(User, query);                          // a type passed as an argument
 type Page<$Item> = { items: $Item[], total: integer };
 ```
 
@@ -243,7 +243,7 @@ type Page<$Item> = { items: $Item[], total: integer };
 - **`Data`** means plain data that can be decoded and encoded automatically: numbers, strings, booleans, literal types, `null`, and arrays, unions and records of those. It's a property every such type has without declaring it, used as a constraint (`$Row: type extends Data`); a type with a function, `Set`, `Iterator` or handle anywhere inside isn't `Data`. **A `Map` with `string` keys is `Data` to JSON only**, as an object (below); a database row, a form, environment variables and a program's own `extends Data` refuse it, since none of them has a form for one. `Json` (any JSON value, below) is `Data` too. A `Secret` (below) is read but never written. `==` is always structural, including the runtime type tag.
 - **`Secret<$Value>`** holds a sensitive value; see *Secrets*, below.
 - **Resource handles** (`Database`, …) are opaque standard-library types. Copying one shares the resource, and they're lazy (§12).
-- **Databases:** `Database.configure('sqlite:./data.db')` does no I/O (an unknown driver is a `ConfigurationError`); the first query of a request connects (or `db.connect()` does it up front), and the connection is released when the request or test ends (or sooner, by `db.disconnect()`; the next query connects again). `db.connected` says whether the request holds a connection now, without any I/O. A relative path is relative to the working directory, which `skate serve`, `skate test` and `skate run` set to the project's directory (the one holding `skate.toml`), wherever they're started from, so a script opens the database the server opens. **The file must be in `skate.toml`'s `[files]`** (§12): one that isn't is a `ConfigurationError` naming the line to add (and the profile that lacks it, when another profile lists it), a symbolic link leading out of the entry or capitals that differ from the file's own are a `ConnectError` when it connects, and a file listed only under `read` is opened for reading and never created (a write is a `QueryError` saying so). SQLite creates a missing file but not its folder: a folder that isn't there, or a file that isn't a SQLite database, is a `ConnectError` that says so and what to do. **A query reaches no other file**: `ATTACH` of a file, `VACUUM INTO` and the `PRAGMA`s that point SQLite at a folder are each a `QueryError`; a plain `VACUUM` and attaching `':memory:'` work, and SQLite's temporary files are kept in memory. To use a second database, configure it and list it. `'sqlite::memory:'` is a private database that each request or test starts empty, and needs no entry. `db.execute(query)` gives `{ affectedRows }`; `db.all(Row, query)`, `db.one(Row, query)` and `db.oneOrNull(Row, query)` read each row as a `Row`: a record type's fields from the columns of the same names (other columns are ignored), or the one column for a plain type (`db.one(integer, sql`SELECT count(*) …`)`). `one` needs exactly one row and `oneOrNull` at most one (giving `null` for none); otherwise it's a `RowCountError`. Generated values come back through `RETURNING`, not a last-insert id: `db.one(User, sql`INSERT INTO users (name) VALUES ({name}) RETURNING *`)` gives the whole row, defaults included. A column that doesn't fit is a `DecodeError` naming it; nothing is half-filled. A `decimal` is stored as text. **`db.preview(query)`** gives the query as *this* database would run it, values written in: for reading, never for running, and it needs no connection, since `configure` already picked the driver. It is total — a piece that can't be SQL prints why — because a query worth reading is usually one that won't run. It writes parameter values out, so a query carrying a secret doesn't belong in a log; that is why it is a call you make, and why a query in a template hole shows only the SQL, never the values. **Transactions:** a query can't begin, commit or roll back a transaction itself (`BEGIN`, `COMMIT`, `ROLLBACK` and their spellings are a `QueryError`, on every driver), because the database's functions keep track of the one that's open: `try db.beginTransaction();` then `defer db.rollback();` undoes every early way out, and `try db.commit();` keeps the changes, after which the deferred `rollback` does nothing; one transaction at a time (a second `beginTransaction` is a `QueryError`), and a connection released with one open is rolled back.
+- **Databases:** `Database.configure('sqlite:./data.db')` does no I/O (an unknown driver is a `ConfigurationError`); the first query of a request connects (or `db.connect()` does it up front), and the connection is released when the request or test ends (or sooner, by `db.disconnect()`; the next query connects again). `db.connected` says whether the request holds a connection now, without any I/O. A relative path is relative to the working directory, which `skate serve`, `skate test` and `skate run` set to the project's directory (the one holding `skate.toml`), wherever they're started from, so a script opens the database the server opens. **The file must be in `skate.toml`'s `[files]`** (§12): one that isn't is a `ConfigurationError` naming the line to add (and the profile that lacks it, when another profile lists it), a symbolic link leading out of the entry or capitals that differ from the file's own are a `ConnectError` when it connects, and a file listed only under `read` is opened for reading and never created (a write is a `QueryError` saying so). SQLite creates a missing file but not its folder: a folder that isn't there, or a file that isn't a SQLite database, is a `ConnectError` that says so and what to do. **A query reaches no other file**: `ATTACH` of a file, `VACUUM INTO` and the `PRAGMA`s that point SQLite at a folder are each a `QueryError`; a plain `VACUUM` and attaching `':memory:'` work, and SQLite's temporary files are kept in memory. To use a second database, configure it and list it. `'sqlite::memory:'` is a private database that each request or test starts empty, and needs no entry. `db.execute(query)` gives `{ affectedRows }`; `db.fetchAll(Row, query)`, `db.fetchOne(Row, query)` and `db.fetchOneOrNull(Row, query)` read each row as a `Row`: a record type's fields from the columns of the same names (other columns are ignored), or the one column for a plain type (`db.fetchOne(integer, sql`SELECT count(*) …`)`). `fetchOne` needs exactly one row and `fetchOneOrNull` at most one (giving `null` for none); otherwise it's a `RowCountError`. Generated values come back through `RETURNING`, not a last-insert id: `db.fetchOne(User, sql`INSERT INTO users (name) VALUES ({name}) RETURNING *`)` gives the whole row, defaults included. A column that doesn't fit is a `DecodeError` naming it; nothing is half-filled. A `decimal` is stored as text. **`db.preview(query)`** gives the query as *this* database would run it, values written in: for reading, never for running, and it needs no connection, since `configure` already picked the driver. It is total — a piece that can't be SQL prints why — because a query worth reading is usually one that won't run. It writes parameter values out, so a query carrying a secret doesn't belong in a log; that is why it is a call you make, and why a query in a template hole shows only the SQL, never the values. **Transactions:** a query can't begin, commit or roll back a transaction itself (`BEGIN`, `COMMIT`, `ROLLBACK` and their spellings are a `QueryError`, on every driver), because the database's functions keep track of the one that's open: `try db.beginTransaction();` then `defer db.rollback();` undoes every early way out, and `try db.commit();` keeps the changes, after which the deferred `rollback` does nothing; one transaction at a time (a second `beginTransaction` is a `QueryError`), and a connection released with one open is rolled back.
 - **PostgreSQL** is the same `Database` with the same functions: `Database.configure('postgres://ann@db.example.com/app')` (or `postgresql://`). The URL's keys are `sslmode`, `sslrootcert`, `connect_timeout`, `application_name`, `host` and `port`, and any other is refused by name; a password in it is shown as `…` on an error page and in a `ConnectError`. **The connection is encrypted and the server's certificate checked for every host but loopback and a unix socket** (the socket's directory as the host, `postgres://ann@%2Fvar%2Frun%2Fpostgresql/app`, which lets the server check who you are by your account). Going without is `sslmode=disable`, written out; `prefer` and `allow` are refused, because each falls back to plain text without saying so, and `require` and `verify-ca` check as fully as `verify-full`, since a connection that's encrypted to whoever answers isn't private. `sslrootcert` names the certificate file of a private authority the system doesn't know; a relative path is read from the working directory, as a SQLite file's is, never from wherever the server was started, and it must be in `skate.toml`'s `[files] read`. A certificate refused is a `ConnectError` saying why in plain words, as Redis's is: it isn't signed by an authority this machine trusts (name yours with `sslrootcert`), or not by the one `sslrootcert` names, or it's for another name ("the server's certificate is for `localhost`, not `127.0.0.1`"), or out of its dates. **A host over TCP must be in `[network] destinations`** (`'postgres://db.internal'`, or with its port when it isn't 5432), and a unix socket's file (`/run/postgresql/.s.PGSQL.5432`) in `[files] write`: otherwise `configure` is a `ConfigurationError` naming the line to add. Both are checked against the disk again when they are read or connected to, as a SQLite file is: a symbolic link leading out of the entry is refused, saying where it leads. **Connect as a role that isn't a superuser**: Postgres's own file operations (`COPY … TO` or `FROM` a file, `COPY … PROGRAM`, `lo_import`, `pg_read_file`) act on the database server's disk under its own permissions, which Skate can't see, and the roles that may use them are the server's to grant. Every session is pinned to UTC and standard strings, so a query means the same on every server. **A value is sent as the type the server infers for its hole, strictly**: a `string` where the column is an `integer` is a `QueryError` naming the cast that would make it one (`{…}::text`), never converted. Columns read as SQLite's do, plus: `numeric` into a `decimal` exactly, and one with more than 28 places or 29 digits refused rather than rounded; `timestamptz` into a `Timestamp`; `uuid` into a `string` (bound from one, checked); `bytea` and `bytes`; `json` and `jsonb` and `Json`, both ways (a `string` for a `jsonb` hole is refused: `Json.decode(Json, text)` says the text is JSON); and a one-dimensional array into a `T[]` field, `NULL` items included when `T` allows them. **A `timestamp` without a time zone is refused both ways**, since it doesn't say which instant it is: the message suggests `column AT TIME ZONE 'UTC'`. Binding an array waits for `IN {list}`, and `interval` for `Duration` in a column **(later)**; any other type is refused with the cast to `text` that reads it. `QueryError.code` is the server's SQLSTATE (`'23505'` for a duplicate key), and `null` from SQLite. **A failed query aborts a Postgres transaction**: what follows it in the transaction fails too, and `commit` rolls it back and fails, saying so; there are no hidden savepoints to make it behave like SQLite. A pool keeps up to 16 idle connections for each database, with no settings, and a query is never retried.
 - **Instants in a SQLite column** are bound in SQLite's own form, `'2026-01-01 12:00:00'`, with **six fractional digits or none**, no `T` and no offset — the form `CURRENT_TIMESTAMP` and `datetime()` write. The form is the store's convention rather than the strictest standard because in SQLite the stored bytes are also the sort key and the column is often shared: with both spellings present `'2026-01-01T12:00:00Z' > '2026-01-01 11:00:00'`, so the same instant orders wrongly, and `'…00.5' = '…00.500000'` is false, so a trimmed fraction breaks equality. A column is read back from that form, from the same with `T` or `t`, and from either with `Z`, `z` or `±HH:MM`; **a value with no offset is read as UTC**, which is a guess the column can't settle and so is said here rather than left silent. A date on its own, a time on its own, a value without seconds, a comma fraction, `+0200`, an INTEGER and a REAL are each a `DecodeError` naming the column: SQLite reads `'12:30:00'` as `2000-01-01 12:30:00`, and a number says nothing about whether it counts seconds, milliseconds or days (`datetime(column, 'unixepoch')` says which). SQLite's own date functions see a `Timestamp` at millisecond resolution, so `datetime(created, '+1 hour')` works and `strftime('%f', …)` rounds. The recommended column keeps another writer's spelling out of it, and still accepts `CURRENT_TIMESTAMP`:
 
@@ -407,7 +407,7 @@ for (constant order in orders) {
 type Id<$Entity> = { value: integer };                                    // a phantom parameter
 
 export constant loadUser = (db: Database, id: Id<User>): Result<User, NotFound | DatabaseError> => {
-    constant user = try db.oneOrNull(User, sql`SELECT * FROM users WHERE id = {id}`);
+    constant user = try db.fetchOneOrNull(User, sql`SELECT * FROM users WHERE id = {id}`);
     return ok(user ?? fail NotFound({ reason: `no user {id.value}` }));
 };
 constant user = try loadUser(db, id);                                     // pass the failure on
@@ -441,7 +441,7 @@ constant answered = route.handle(context).catch((error) => ok(response.answer(er
 ## 11. Templates and embedded languages
 
 - **Backtick literals** are templates. A bare `` `…` `` is a text template. `` html`…` ``, `` sql`…` ``, `` regex`…` `` and `` redis`…` `` are labelled with a language imported like any name (`import @skate.html [html];`), and libraries may add languages later. A label may be separated from the backtick by a space, which the formatter removes. The only escapes are `` \` ``, `\{` and `\\`; a `}` outside a hole is literal.
-- **Holes** `{expr}` are filled immediately; **placeholders** `{$name}` are filled later with `.fill({ … })`, which gives values to some or all of them (a query runs only once every placeholder is filled: `db.all(Row, query.fill({ since }))`). A template's placeholders are part of its type: `Text<{ name: string }>`. A text template may use fewer placeholders than a type offers, never more: `` `{$day}/{$month}` `` and `'-'` both fit `Text<{ day: string, month: string, year: string }>` (`Html` and `Sql` need exactly the same placeholders). **`string` is `Text<{}>`** (**provisional**).
+- **Holes** `{expr}` are filled immediately; **placeholders** `{$name}` are filled later with `.fill({ … })`, which gives values to some or all of them (a query runs only once every placeholder is filled: `db.fetchAll(Row, query.fill({ since }))`). A template's placeholders are part of its type: `Text<{ name: string }>`. A text template may use fewer placeholders than a type offers, never more: `` `{$day}/{$month}` `` and `'-'` both fit `Text<{ day: string, month: string, year: string }>` (`Html` and `Sql` need exactly the same placeholders). **`string` is `Text<{}>`** (**provisional**).
 - **A text template's holes show** text as itself, numbers exactly (`2.50`), `boolean`s, `null` as nothing, a query as the SQL it will run with `?` for each bound value (never the values themselves — `db.preview(query)` writes those), a page as its markup, and record types through their `@toString`; arrays, maps and `Result`s are errors that say how to turn them into text (`{items.join(', ')}` for an array of text, `` {items.map((item) => `{item}`).join(', ')} `` for any other items). **A hole merges a template of its own language and shows every other.** A text template in a text hole is still being built, so its placeholders become the enclosing template's; a template of another language — a query, a page — is a finished thing being shown, so it must have no placeholders left, and it shows as its own text. One that still has them is refused with the `fill` that finishes it (for a query, on the query: its placeholders are values it will bind, not text to splice). A placeholder accepts anything a hole can show (`{ @toString }`) unless an annotation says more (`Text<{ count: integer }>`); **`fill`** gives values to placeholders by name and returns the template with the rest still open, so filling every one finishes it: a `string`, or a query or page with nothing left to fill (`` email.fill({ name }).fill({ readyDate }) ``). Whether it had to be finished is decided where it goes: a template with placeholders left where a finished one is needed is refused there, naming them (E0604). A name the template has no placeholder for is refused at the `fill` (E0602).
 - **`fill` given a template of the template's own language merges it, as a hole does**: its open placeholders join the ones left open, so `` `my name is {$firstName}, my full name is {$fullName}`.fill({ fullName: `{$firstName} {$lastName}` }) `` is a `Text<{ firstName, lastName }>` with one `firstName`, shown in both places once it's filled. The value may even reuse the name it fills, which keeps that placeholder open for the next `fill` (`` page.fill({ head: html`<link …>{$head}` }) ``). A query given to a placeholder is spliced in with its values, finished or not, since a query is never a value to bind. A placeholder declared as a template type takes one with placeholders of its own: `Html<{ head: Html }>` takes any page, and what it brings stays open. **Placeholders merge by name wherever templates are put together** (`fill`, `+`, a hole): one with no annotation takes the other's type, and two declared as different types are refused (E0601), even when one fits inside the other (`integer` and `integer | null`), since keeping either would quietly change what the other declared.
 - **A template can choose between variants**, by the values of some of its placeholders: a translated message's `.match` (*Translated messages*, §12). `fill` fills the variants too, and the template becomes its chosen variant once each placeholder it's chosen by has a value; until then it's open like any other. A template literal can't write one yet **(later)**.
@@ -498,7 +498,7 @@ constant handleEntry = (
     request: Request<{ id: integer }>,
     response: Response,
 ): Result<Response, Error> => {
-    constant entry = try context.db.oneOrNull(
+    constant entry = try context.db.fetchOneOrNull(
         Entry,
         sql`SELECT id, title FROM entries WHERE id = {request.params.id}`,
     ) ??
@@ -738,7 +738,7 @@ constant timers = Timers.create();
 // first, so a failure below doesn't end the sweeping.
 constant sweep = (context: Context): Result<void, Error> => {
     timers.set('sweep', Timestamp.now() + Duration.fromMinutes(1), context, sweep);
-    constant due = try context.db.all(
+    constant due = try context.db.fetchAll(
         Reminder,
         sql`SELECT id, message FROM reminders WHERE sent IS NULL AND due <= {Timestamp.now()}`,
     );
@@ -1092,7 +1092,7 @@ constant noPrices: Price[] = [];
 
 // Reads the list again: what a message and a loss both call for.
 constant reload = (prices: Prices): Result<void, Error> => {
-    prices.list.set(try prices.db.all(Price, sql`SELECT sku, cents FROM prices`));
+    prices.list.set(try prices.db.fetchAll(Price, sql`SELECT sku, cents FROM prices`));
     return ok();
 };
 
@@ -1212,7 +1212,7 @@ export constant contextOn = (database: Database): Context => Context({
 
 // Reads the flags into this process's copy.
 constant loadFlags = (context: Context): Result<void, Error> => {
-    constant read = try context.db.one(
+    constant read = try context.db.fetchOne(
         Flags,
         sql`SELECT new_checkout AS "newCheckout", banner FROM flags`,
     );
@@ -1233,7 +1233,7 @@ constant perform = (context: Context, job: Job): Result<void, Error> => {
 constant workOne = (context: Context): Result<boolean, Error> => {
     try context.db.beginTransaction();
     defer context.db.rollback();
-    constant job = try context.db.oneOrNull(
+    constant job = try context.db.fetchOneOrNull(
         Job,
         sql`DELETE FROM jobs
             WHERE id = (SELECT id FROM jobs ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1)
@@ -1302,7 +1302,7 @@ constant placeOrder = (
     constant checkout = (context.flags.get().newCheckout) ? 'new' : 'classic';
     try context.db.beginTransaction();
     defer context.db.rollback();
-    constant placed = try context.db.one(
+    constant placed = try context.db.fetchOne(
         type { id: integer },
         sql`INSERT INTO orders (item, checkout) VALUES ({order.item}, {checkout}) RETURNING id`,
     );
@@ -1519,7 +1519,7 @@ export constant db = Database.configure(settings.DATABASE_URL) ?? panic('a Postg
 constant watching = (importId: integer): string => `import:{importId}`;
 
 constant readProgress = (context: Context, importId: integer): Result<Progress | null, Error> =>
-    context.db.oneOrNull(Progress, sql`SELECT done, total FROM imports WHERE id = {importId}`);
+    context.db.fetchOneOrNull(Progress, sql`SELECT done, total FROM imports WHERE id = {importId}`);
 
 // A stream opens: into the import's group first, then where the import
 // has got to. In that order no figure is lost: one reached after the
@@ -1598,7 +1598,7 @@ constant handleImport = (
     constant wanted = try request.decodeJson(NewImport);
     try context.db.beginTransaction();
     defer context.db.rollback();
-    constant created = try context.db.one(
+    constant created = try context.db.fetchOne(
         type { id: integer },
         sql`INSERT INTO imports (total) VALUES ({wanted.total}) RETURNING id`,
     );
@@ -1622,7 +1622,7 @@ type Batch = { importId: integer, size: integer };
 constant workOne = (context: Context): Result<boolean, Error> => {
     try context.db.beginTransaction();
     defer context.db.rollback();
-    constant batch = try context.db.oneOrNull(
+    constant batch = try context.db.fetchOneOrNull(
         Batch,
         sql`DELETE FROM batches
             WHERE id = (SELECT id FROM batches ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1)
@@ -1630,7 +1630,7 @@ constant workOne = (context: Context): Result<boolean, Error> => {
     ) ??
         return ok(false);
     // The batch's rows would be read and stored here: this one counts them.
-    constant progress = try context.db.one(
+    constant progress = try context.db.fetchOne(
         Progress,
         sql`UPDATE imports SET done = done + {batch.size} WHERE id = {batch.importId}
             RETURNING done, total`,

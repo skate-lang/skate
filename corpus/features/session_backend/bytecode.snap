@@ -9,7 +9,7 @@ fn index.VisitsBackend.load (src/index.sk8) params=2 captures=0 frame=11
     2  SqlNew r7                            ; 22:9
     3  SqlText r7, "SELECT data FROM visits WHERE key = "
     4  SqlBind r7, r1, type string
-    5  Call r5, @skate.sql.Database.oneOrNull ; 20:24
+    5  Call r5, @skate.sql.Database.fetchOneOrNull ; 20:24
     6  Move r2, r5
     7  IsFailure r8, r2                     ; 20:20
     8  JumpIfFalse r8, -> 13
@@ -313,15 +313,15 @@ fn index.carrying (src/index.sk8) params=1 captures=0 frame=43
 fn index.count (src/index.sk8) params=1 captures=0 frame=8
     ; r0=db r1=result
     0  Move r3, r0                          ; 107:5
-    1  LoadConst r4, type integer           ; 107:12
-    2  SqlNew r5                            ; 107:21
+    1  LoadConst r4, type integer           ; 107:17
+    2  SqlNew r5                            ; 107:26
     3  SqlText r5, "SELECT COUNT(*) FROM visits"
-    4  Call r3, @skate.sql.Database.one     ; 107:5
+    4  Call r3, @skate.sql.Database.fetchOne ; 107:5
     5  Move r1, r3
     6  IsFailure r6, r1
     7  JumpIfFalse r6, -> 11
-    8  LoadConst r7, "count"                ; 107:64
-    9  PanicWithCause r7, r1                ; 107:58
+    8  LoadConst r7, "count"                ; 107:69
+    9  PanicWithCause r7, r1                ; 107:63
    10  Jump -> 12                           ; 107:5
    11  UnwrapOk r2, r1
    12  Return r2
@@ -502,15 +502,15 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=109
   171  Call r75, index.count                ; 132:23
   172  Move r35, r75
   173  Copy r75, r1                         ; 134:20
-  174  LoadConst r76, type string           ; 134:27
-  175  SqlNew r77                           ; 134:35
+  174  LoadConst r76, type string           ; 134:32
+  175  SqlNew r77                           ; 134:40
   176  SqlText r77, "SELECT key FROM visits"
-  177  Call r75, @skate.sql.Database.one    ; 134:20
+  177  Call r75, @skate.sql.Database.fetchOne ; 134:20
   178  Move r36, r75
   179  IsFailure r78, r36
   180  JumpIfFalse r78, -> 184
-  181  LoadConst r79, "key"                 ; 134:73
-  182  PanicWithCause r79, r36              ; 134:67
+  181  LoadConst r79, "key"                 ; 134:78
+  182  PanicWithCause r79, r36              ; 134:72
   183  Jump -> 185                          ; 134:20
   184  UnwrapOk r37, r36
   185  LoadConst r38, type Visitor          ; 138:9
@@ -679,7 +679,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=109
   348  LoadConst r76, type { count: integer, key: string } ; 166:9
   349  SqlNew r77                           ; 167:9
   350  SqlText r77, "SELECT key, count FROM locks"
-  351  Call r75, @skate.sql.Database.one    ; 165:22
+  351  Call r75, @skate.sql.Database.fetchOne ; 165:22
   352  Move r64, r75
   353  IsFailure r78, r64
   354  JumpIfFalse r78, -> 358

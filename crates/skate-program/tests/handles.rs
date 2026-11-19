@@ -27,12 +27,12 @@ export constant request = (): Made => {
     constant database = Database.configure('sqlite:data.sqlite') ?? panic('database');
     constant cache = Redis.configure('redis://cache.internal/2') ?? panic('cache');
     constant client = HttpClient.configure('https://api.example.com') ?? panic('client');
-    constant answer = database.one(integer, sql`SELECT 7`) ?? panic('query');
+    constant answer = database.fetchOne(integer, sql`SELECT 7`) ?? panic('query');
     return { database: database, cache: cache, client: client, answer: answer };
 };
 
 export constant topLevel = (): integer =>
-    keptDatabase.one(integer, sql`SELECT 8`) ?? panic('kept query');
+    keptDatabase.fetchOne(integer, sql`SELECT 8`) ?? panic('kept query');
 
 type Kept = { database: Database, cache: Redis, client: HttpClient };
 
