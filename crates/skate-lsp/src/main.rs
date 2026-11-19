@@ -147,6 +147,11 @@ impl Server {
             }
             paths.insert(info.id, on_disk);
         }
+        // Message catalogs, for go-to-definition to land in.
+        for catalog in &program.catalogs {
+            let on_disk = catalog.root.join(&program.files.get(catalog.id).name);
+            paths.insert(catalog.id, on_disk.canonicalize().unwrap_or(on_disk));
+        }
         let file = file?;
         let analysis = skate_semantics::analyze(&program);
         let mut diagnostics =
@@ -352,18 +357,22 @@ impl Server {
         let item = snapshot
             .analysis
             .item_at(&snapshot.program, snapshot.file, offset);
-        let (range, value) = match item {
-            Some((range, item)) => {
-                let mut value = format!("```skate\n{}\n```", item.signature);
-                if let Some(doc) = &item.doc {
-                    value.push_str("\n\n---\n\n");
-                    value.push_str(&doc.markdown);
+        let message = snapshot.analysis.message_at(snapshot.file, offset);
+        let (range, value) = match (message, item) {
+            (Some(message), _) => (message.range.clone(), message.hover.clone()),
+            (None, item) => match item {
+                Some((range, item)) => {
+                    let mut value = format!("```skate\n{}\n```", item.signature);
+                    if let Some(doc) = &item.doc {
+                        value.push_str("\n\n---\n\n");
+                        value.push_str(&doc.markdown);
+                    }
+                    (range, value)
                 }
-                (range, value)
-            }
-            None => match snapshot.analysis.type_at(snapshot.file, offset) {
-                Some((range, ty)) => (range, format!("```skate\n{ty}\n```")),
-                None => return serde_json::Value::Null,
+                None => match snapshot.analysis.type_at(snapshot.file, offset) {
+                    Some((range, ty)) => (range, format!("```skate\n{ty}\n```")),
+                    None => return serde_json::Value::Null,
+                },
             },
         };
         let index = LineIndex::new(&snapshot.program.files.get(snapshot.file).text);

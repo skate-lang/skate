@@ -308,3 +308,61 @@ fn hover_shows_doc_comments() {
     let _ = client.request("shutdown", Value::Null);
     client.notify("exit", Value::Null);
 }
+
+/// Hover on a translated message shows the default catalog's text and
+/// translator's note, then where else it stands; go-to-definition lands
+/// on its key in the default catalog. The nearest wrong answers: the
+/// message's type (the field's generic hover), another language's text,
+/// or a definition in the `.sk8` file.
+#[test]
+fn a_message_shows_its_text_and_leads_to_its_catalog() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::create_dir_all(root.join("i18n")).unwrap();
+    std::fs::write(
+        root.join("skate.toml"),
+        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("i18n/pages.en.mf2"),
+        "@locale en\n---\n\n# Greets a visitor who has signed before.\nwelcome-back = Welcome back, {$name}!\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("i18n/pages.fr.mf2"),
+        "@locale fr\n---\n\nwelcome-back = Bon retour, {$name} !\n",
+    )
+    .unwrap();
+    std::fs::write(root.join("i18n/pages.it.mf2"), "@locale it\n---\n").unwrap();
+    let index = root.join("src/index.sk8");
+    let text = "import @skate.i18n [Translator];\n\nconstant translator = Translator.create('en', ['en', 'fr']).addMessages('i18n/pages');\n\nexport constant main = (): string => translator.matchLocale().welcomeBack.fill({ name: 'Ada' });\n";
+    std::fs::write(&index, text).unwrap();
+    let uri = file_uri(&index);
+
+    let mut client = Client::start();
+    client.request("initialize", json!({ "capabilities": {} }));
+    client.notify("initialized", json!({}));
+    client.notify(
+        "textDocument/didOpen",
+        json!({ "textDocument": { "uri": uri, "languageId": "skate", "version": 1, "text": text } }),
+    );
+    // `welcomeBack` starts at column 62 of line 4.
+    let position =
+        json!({ "textDocument": { "uri": uri }, "position": { "line": 4, "character": 64 } });
+    let hover = client.request("textDocument/hover", position.clone());
+    assert_eq!(
+        hover["contents"]["value"],
+        "`welcome-back` in i18n/pages.en.mf2 (en)\n\n```mf2\nWelcome back, {$name}!\n```\n\nGreets a visitor who has signed before.\n\nAlso in fr; missing in it"
+    );
+    let definition = client.request("textDocument/definition", position);
+    assert_eq!(definition["uri"], file_uri(&root.join("i18n/pages.en.mf2")));
+    assert_eq!(
+        definition["range"]["start"],
+        json!({ "line": 4, "character": 0 })
+    );
+
+    let _ = client.request("shutdown", Value::Null);
+    client.notify("exit", Value::Null);
+}
