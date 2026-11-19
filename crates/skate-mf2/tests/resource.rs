@@ -263,7 +263,7 @@ fn line_endings_may_be_crlf_and_a_value_reads_lf() {
 
 #[test]
 fn escapes_keep_whitespace_and_name_characters() {
-    let text = "@locale en\n---\na = \\  indented\nb = trailing\\ \nc = tab\\there\nd = \\x41\\u00E9\\U01F600\ne = line\\nbreak\nf = carriage\\rreturn\n";
+    let text = "@locale en\n---\na = \\  indented\nb = trailing\\ \nc = tab\\there\nd = \\x41\\u00E9\\U01F600\ne = line\\nbreak\nf = carriage\\rreturn\ng = \\\ttab kept\n";
     let resource = read_clean(text);
     assert_eq!(
         entries(&resource),
@@ -274,6 +274,7 @@ fn escapes_keep_whitespace_and_name_characters() {
             ("d", "Aé😀"),
             ("e", "line\nbreak"),
             ("f", "carriage\rreturn"),
+            ("g", "\ttab kept"),
         ])
     );
 }
