@@ -25,7 +25,9 @@ language as currently designed; this file lists what comes after it.
   likely through Cranelift. Still to design: the memory model.
 - **Running a file as a script.** `skate run file.sk8` runs a file once on
   the web-mode interpreter, for migrations, scheduled jobs and admin
-  commands (PHP's command-line role).
+  commands (PHP's command-line role). A script may be declared in
+  `skate.toml` (`[scripts.<name>]`) for a short name, grants of its own
+  and a place in the `.sk8r`; an undeclared one runs from a checkout.
 - **The request pipeline.** Typed middleware (for example,
   authentication producing a context with a `user`), prefix groups of
   routes. Routing and sessions are built (`docs/language.md` §12).
