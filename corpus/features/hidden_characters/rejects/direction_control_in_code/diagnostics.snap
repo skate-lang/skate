@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: a left-to-right embedding between tokens is refused
+---
+error[E0017]: there's a hidden character here that reorders the line on screen (U+202A LEFT-TO-RIGHT EMBEDDING)
+  ╭▸ src/index.sk8:5:38
+  │
+5 │ export constant main = (): integer =>� 1;
+  │                                      ━ U+202A: invisible, and changes the order of the text after it
+  │
+  ╰ note: With this character a line can display in a different order from the one Skate reads, so code can look as if it's inside a string or a comment when it isn't. Skate refuses it everywhere in a file.
+help: remove it (`skate check --write` can apply this)
+  ╭╴
+5 - export constant main = (): integer =>� 1;
+5 + export constant main = (): integer => 1;
+  ╰╴

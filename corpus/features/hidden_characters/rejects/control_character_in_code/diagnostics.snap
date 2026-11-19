@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a form feed between tokens is refused, and replaced with a space"
+---
+error[E0017]: there's a control character here (U+000C FORM FEED)
+  ╭▸ src/index.sk8:5:38
+  │
+5 │ export constant main = (): integer =>␌1;
+  │                                      ━ U+000C: a terminal acts on it instead of showing it
+  │
+  ╰ note: A terminal treats this character as a command, so printing the file can hide or rewrite lines. Skate refuses raw control characters other than tab and line breaks.
+help: replace it with a space (`skate check --write` can apply this)
+  ╭╴
+5 │ export constant main = (): integer => 1;
+  ╰╴                                     +

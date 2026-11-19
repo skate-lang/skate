@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: a zero-width joiner between tokens is refused
+---
+error[E0018]: there's an invisible character here (U+200D ZERO WIDTH JOINER)
+  ╭▸ src/index.sk8:5:38
+  │
+5 │ export constant main = (): integer => 1;
+  │                                      ━ U+200D: invisible
+  │
+  ╰ note: Code may only hold characters you can see, so that it reads the way Skate reads it. This one usually arrives with text copied from a web page or a chat.
+help: remove it (`skate check --write` can apply this)
+  ╭╴
+5 - export constant main = (): integer => 1;
+5 + export constant main = (): integer => 1;
+  ╰╴

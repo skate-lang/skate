@@ -1,0 +1,220 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a hidden character is written as an escape, the direction marks are text in strings and comments"
+---
+SOURCE_FILE
+  COMMENT "// feature: a hidden character is written as an escape, the direction marks are text in strings and comments"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Syntax basics\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { escapedLength: 3, holeMatchesEscape: true, joinerLength: 3, markInString: true, markInTemplate: true }"
+  WHITESPACE "\n\n"
+  COMMENT "// A direction mark keeps right-to-left text in order, as in this"
+  WHITESPACE "\n"
+  COMMENT "// comment: שלום\u{200f} means hello."
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A direction control is written as an escape, which shows."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "escaped"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LITERAL
+      STRING "'x\\u{202E}y'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A template has no escapes, so a hole holds a string that has one."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "inHole"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    TEMPLATE_LITERAL
+      TEMPLATE_START "`"
+      TEMPLATE_FRAGMENT
+        TEMPLATE_TEXT "x"
+      TEMPLATE_HOLE
+        HOLE_START "{"
+        LITERAL
+          STRING "'\\u{202E}'"
+        HOLE_END "}"
+      TEMPLATE_FRAGMENT
+        TEMPLATE_TEXT "y"
+      TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "escapedLength"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "holeMatchesEscape"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "boolean"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "joinerLength"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "markInString"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "boolean"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "markInTemplate"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "boolean"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      PAREN_EXPR
+        L_PAREN "("
+        OBJECT_EXPR
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "escapedLength"
+            COLON ":"
+            WHITESPACE " "
+            FIELD_EXPR
+              NAME_REF
+                IDENT "escaped"
+              DOT "."
+              NAME_REF
+                IDENT "length"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "holeMatchesEscape"
+            COLON ":"
+            WHITESPACE " "
+            BIN_EXPR
+              NAME_REF
+                IDENT "inHole"
+              WHITESPACE " "
+              EQ2 "=="
+              WHITESPACE " "
+              NAME_REF
+                IDENT "escaped"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            COMMENT "// A joiner is text in a string, and counts."
+            WHITESPACE "\n    "
+            NAME_REF
+              IDENT "joinerLength"
+            COLON ":"
+            WHITESPACE " "
+            FIELD_EXPR
+              LITERAL
+                STRING "'a\u{200d}b'"
+              DOT "."
+              NAME_REF
+                IDENT "length"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "markInString"
+            COLON ":"
+            WHITESPACE " "
+            BIN_EXPR
+              LITERAL
+                STRING "'a\u{200e}b\u{61c}'"
+              WHITESPACE " "
+              EQ2 "=="
+              WHITESPACE " "
+              LITERAL
+                STRING "'a\\u{200E}b\\u{61C}'"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "markInTemplate"
+            COLON ":"
+            WHITESPACE " "
+            BIN_EXPR
+              TEMPLATE_LITERAL
+                TEMPLATE_START "`"
+                TEMPLATE_FRAGMENT
+                  TEMPLATE_TEXT "a\u{200f}b"
+                TEMPLATE_END "`"
+              WHITESPACE " "
+              EQ2 "=="
+              WHITESPACE " "
+              LITERAL
+                STRING "'a\\u{200F}b'"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"

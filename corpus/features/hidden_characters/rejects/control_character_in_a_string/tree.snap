@@ -1,0 +1,39 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a raw ESC in a string is refused, and written as an escape instead"
+---
+SOURCE_FILE
+  COMMENT "// feature: a raw ESC in a string is refused, and written as an escape instead"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Syntax basics\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0017"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      LITERAL
+        STRING "'\u{1b}[31mred'"
+    SEMICOLON ";"
+  WHITESPACE "\n"

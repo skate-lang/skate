@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a right-to-left override in a comment, which used to be accepted, is refused"
+---
+error[E0017]: this comment contains a hidden character that reorders the line on screen (U+202E RIGHT-TO-LEFT OVERRIDE)
+  ╭▸ src/index.sk8:5:20
+  │
+5 │ // The limit is ten� for everyone
+  │                    ━ U+202E: invisible, and changes the order of the text after it
+  │
+  ╰ note: With this character a line can display in a different order from the one Skate reads, so code can look as if it's inside a string or a comment when it isn't. Skate refuses it everywhere in a file.
+help: remove it (`skate check --write` can apply this)
+  ╭╴
+5 - // The limit is ten� for everyone
+5 + // The limit is ten for everyone
+  ╰╴

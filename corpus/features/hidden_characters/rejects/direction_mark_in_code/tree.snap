@@ -1,0 +1,40 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a direction mark is text in a string or a comment, but refused in code"
+---
+SOURCE_FILE
+  COMMENT "// feature: a direction mark is text in a string or a comment, but refused in code"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Syntax basics\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0018"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\u{200e}"
+      WHITESPACE " "
+      LITERAL
+        INT_NUMBER "1"
+    SEMICOLON ";"
+  WHITESPACE "\n"

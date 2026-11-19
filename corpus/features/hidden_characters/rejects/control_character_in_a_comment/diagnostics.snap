@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: a raw control character from C1 in a comment is refused
+---
+error[E0017]: this comment contains a control character (U+009B CONTROL SEQUENCE INTRODUCER)
+  ╭▸ src/index.sk8:5:9
+  │
+5 │ // Done.2K
+  │         ━ U+009B: a terminal acts on it instead of showing it
+  │
+  ╰ note: A terminal treats this character as a command, so printing the file can hide or rewrite lines. Skate refuses raw control characters other than tab and line breaks.
+help: remove it (`skate check --write` can apply this)
+  ╭╴
+5 - // Done.2K
+5 + // Done.2K
+  ╰╴

@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a direction mark is text in a string or a comment, but refused in code"
+---
+error[E0018]: there's an invisible character here (U+200E LEFT-TO-RIGHT MARK)
+  ╭▸ src/index.sk8:5:38
+  │
+5 │ export constant main = (): integer =>‎ 1;
+  │                                      ━ U+200E: invisible
+  │
+  ╰ note: Code may only hold characters you can see, so that it reads the way Skate reads it. This one usually arrives with text copied from a web page or a chat.
+help: remove it (`skate check --write` can apply this)
+  ╭╴
+5 - export constant main = (): integer =>‎ 1;
+5 + export constant main = (): integer => 1;
+  ╰╴

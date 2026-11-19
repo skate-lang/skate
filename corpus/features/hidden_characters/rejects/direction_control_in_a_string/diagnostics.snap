@@ -1,0 +1,21 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a right-to-left override in a string is refused, and written as an escape instead"
+---
+error[E0017]: this string contains a hidden character that reorders the line on screen (U+202E RIGHT-TO-LEFT OVERRIDE)
+  ╭▸ src/index.sk8:5:43
+  │
+5 │ export constant main = (): string => 'user�';
+  │                                           ━ U+202E: invisible, and changes the order of the text after it
+  │
+  ╰ note: With this character a line can display in a different order from the one Skate reads, so code can look as if it's inside a string or a comment when it isn't. Skate refuses it everywhere in a file.
+help: remove it
+  ╭╴
+5 - export constant main = (): string => 'user�';
+5 + export constant main = (): string => 'user';
+  ╰╴
+help: or, if the text needs it, write it as an escape: `'user\u{202E}'`
+  ╭╴
+5 - export constant main = (): string => 'user�';
+5 + export constant main = (): string => 'user\u{202E}';
+  ╰╴

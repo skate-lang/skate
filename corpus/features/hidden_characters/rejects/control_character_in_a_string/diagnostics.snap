@@ -1,0 +1,21 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a raw ESC in a string is refused, and written as an escape instead"
+---
+error[E0017]: this string contains a control character (U+001B ESCAPE)
+  ╭▸ src/index.sk8:5:39
+  │
+5 │ export constant main = (): string => '␛[31mred';
+  │                                       ━ U+001B: a terminal acts on it instead of showing it
+  │
+  ╰ note: A terminal treats this character as a command, so printing the file can hide or rewrite lines. Skate refuses raw control characters other than tab and line breaks.
+help: remove it
+  ╭╴
+5 - export constant main = (): string => '␛[31mred';
+5 + export constant main = (): string => '[31mred';
+  ╰╴
+help: or, if the text needs it, write it as an escape: `'\u{1B}[31mred'`
+  ╭╴
+5 - export constant main = (): string => '␛[31mred';
+5 + export constant main = (): string => '\u{1B}[31mred';
+  ╰╴

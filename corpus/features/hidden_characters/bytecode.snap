@@ -1,0 +1,37 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a hidden character is written as an escape, the direction marks are text in strings and comments"
+---
+global g15 escaped = index.escaped
+global g16 inHole = index.inHole
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=14
+    0  LoadGlobal r6, g15 escaped           ; 21:20
+    1  Call r6, @skate.string.string.length
+    2  Move r1, r6
+    3  LoadGlobal r7, g16 inHole            ; 22:24
+    4  LoadGlobal r8, g15 escaped           ; 22:34
+    5  Eq r2, r7, r8                        ; 22:24
+    6  LoadConst r9, "a\u{200d}b"           ; 24:19
+    7  Call r9, @skate.string.string.length
+    8  Move r3, r9
+    9  LoadConst r10, "a\u{200e}b\u{61c}"   ; 25:19
+   10  LoadConst r11, "a\u{200e}b\u{61c}"   ; 25:29
+   11  Eq r4, r10, r11                      ; 25:19
+   12  LoadConst r12, "a\u{200f}b"          ; 26:21
+   13  LoadConst r13, "a\u{200f}b"          ; 26:30
+   14  Eq r5, r12, r13                      ; 26:21
+   15  MakeRecord r0, { escapedLength: integer, holeMatchesEscape: boolean, joinerLength: integer, markInString: boolean, markInTemplate: boolean }, r1 ; 20:7
+   16  Return r0
+
+fn index.escaped (src/index.sk8) params=0 captures=0 frame=1
+    0  LoadConst r0, "x\u{202e}y"           ; 9:20
+    1  Return r0
+
+fn index.inHole (src/index.sk8) params=0 captures=0 frame=5
+    0  LoadConst r2, "x"                    ; 12:19
+    1  LoadConst r3, "\u{202e}"             ; 12:22
+    2  ConcatStr r1, r2, r3                 ; 12:19
+    3  LoadConst r4, "y"
+    4  ConcatStr r0, r1, r4
+    5  Return r0

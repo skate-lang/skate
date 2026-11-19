@@ -1,0 +1,21 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a right-to-left isolate in a template is refused, and written in a hole as a string instead"
+---
+error[E0017]: this template contains a hidden character that reorders the line on screen (U+2067 RIGHT-TO-LEFT ISOLATE)
+  ╭▸ src/index.sk8:5:39
+  │
+5 │ export constant main = (): string => `�{'x'}`;
+  │                                       ━ U+2067: invisible, and changes the order of the text after it
+  │
+  ╰ note: With this character a line can display in a different order from the one Skate reads, so code can look as if it's inside a string or a comment when it isn't. Skate refuses it everywhere in a file.
+help: remove it
+  ╭╴
+5 - export constant main = (): string => `�{'x'}`;
+5 + export constant main = (): string => `{'x'}`;
+  ╰╴
+help: or, if the text needs it, write it in a hole as a string: `{'\u{2067}'}`
+  ╭╴
+5 - export constant main = (): string => `�{'x'}`;
+5 + export constant main = (): string => `{'\u{2067}'}{'x'}`;
+  ╰╴

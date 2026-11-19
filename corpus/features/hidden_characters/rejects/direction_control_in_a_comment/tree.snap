@@ -1,0 +1,41 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a right-to-left override in a comment, which used to be accepted, is refused"
+---
+SOURCE_FILE
+  COMMENT "// feature: a right-to-left override in a comment, which used to be accepted, is refused"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Syntax basics\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0017"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// The limit is ten\u{202e} for everyone"
+    WHITESPACE "\n"
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      LITERAL
+        INT_NUMBER "10"
+    SEMICOLON ";"
+  WHITESPACE "\n"
