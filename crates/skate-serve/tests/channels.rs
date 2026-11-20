@@ -1136,10 +1136,12 @@ fn one_channel_over_the_maximum_panics_naming_the_setting() {
     );
     let server = project.serve();
     assert_eq!(server.get("/subscribe?name=more").0, 500);
-    let log = server.log();
+    // The request's line is written as its run ends, after the response.
+    let line = server.wait_for("GET /subscribe 500 ");
     assert!(
-        log.contains("GET /subscribe 500 ") && log.contains(": subscribing to `more` would be one more channel than `subscriptions.maximum` lets this process hold (1): "),
-        "{log}"
+        line.contains(": subscribing to `more` would be one more channel than `subscriptions.maximum` lets this process hold (1): "),
+        "{}",
+        server.log()
     );
     let mut client = redis.client();
     assert_eq!(client.subscribers("more"), 0);
