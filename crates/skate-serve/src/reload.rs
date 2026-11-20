@@ -427,8 +427,8 @@ struct Loaded {
     code: String,
     profile: Profile,
     shared: String,
-    /// The files it embedded, for the watcher.
-    embedded: Vec<PathBuf>,
+    /// What it embedded, for the watcher.
+    embedded: crate::watch::Embedded,
 }
 
 impl Reloader {
@@ -549,9 +549,9 @@ impl Reloader {
     }
 
     /// The watcher's rebuild, on its thread, once the files `changed`
-    /// names (as a phrase) have changed: the files the new version
-    /// embeds, when one serves.
-    pub(crate) fn rebuild(&self, changed: &str) -> Option<Vec<PathBuf>> {
+    /// names (as a phrase) have changed: what the new version embeds,
+    /// when one serves.
+    pub(crate) fn rebuild(&self, changed: &str) -> Option<crate::watch::Embedded> {
         let _loading = self.loading.lock().unwrap_or_else(|e| e.into_inner());
         let cause = Cause::Changed(changed, Instant::now());
         let number = self

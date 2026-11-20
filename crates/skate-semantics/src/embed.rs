@@ -176,33 +176,7 @@ pub fn find(root: Option<&Path>, pattern: &str) -> Result<String, Problem> {
             }
         }
     }
-    let mut found: Vec<String> = vec![prefix.clone()];
-    for (i, part) in parts.iter().enumerate().skip(first) {
-        let last = i + 1 == parts.len();
-        let mut next = Vec::new();
-        for so_far in &found {
-            let dir = root.join(so_far);
-            for name in entries(&dir) {
-                let matches = if is_pattern(part) {
-                    glob(part, &name)
-                } else {
-                    name == *part
-                };
-                // A part before the last must be a folder to go on in; a
-                // link to one goes on, and is refused when read.
-                if !matches || (!last && !dir.join(&name).is_dir()) {
-                    continue;
-                }
-                next.push(if so_far.is_empty() {
-                    name
-                } else {
-                    format!("{so_far}/{name}")
-                });
-            }
-        }
-        found = next;
-    }
-    found.sort();
+    let mut found = list_matches(root, pattern);
     match found.len() {
         1 => Ok(found.remove(0)),
         0 => {
@@ -228,9 +202,43 @@ pub fn find(root: Option<&Path>, pattern: &str) -> Result<String, Problem> {
     }
 }
 
+/// Every entry under `root` that `pattern` matches, part by part, as a
+/// path from `root`, sorted: a part with `*` by [`glob`], any other by
+/// its exact name. What the development server watches for. A part
+/// before the last goes on only into a folder (or a link to one).
+pub fn list_matches(root: &Path, pattern: &str) -> Vec<String> {
+    let parts: Vec<&str> = pattern.split('/').collect();
+    let mut found: Vec<String> = vec![String::new()];
+    for (i, part) in parts.iter().enumerate() {
+        let last = i + 1 == parts.len();
+        let mut next = Vec::new();
+        for so_far in &found {
+            let dir = root.join(so_far);
+            for name in entries(&dir) {
+                let matches = if is_pattern(part) {
+                    glob(part, &name)
+                } else {
+                    name == *part
+                };
+                if !matches || (!last && !dir.join(&name).is_dir()) {
+                    continue;
+                }
+                next.push(if so_far.is_empty() {
+                    name
+                } else {
+                    format!("{so_far}/{name}")
+                });
+            }
+        }
+        found = next;
+    }
+    found.sort();
+    found
+}
+
 /// Whether `name` matches `pattern`, where each `*` stands for any
 /// characters, or none.
-fn glob(pattern: &str, name: &str) -> bool {
+pub fn glob(pattern: &str, name: &str) -> bool {
     let pieces: Vec<&str> = pattern.split('*').collect();
     let Some((first, rest)) = pieces.split_first() else {
         return false;

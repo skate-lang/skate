@@ -69,37 +69,95 @@ fn fingerprint(path: &Path) -> Option<u64> {
     Some(hasher.finish())
 }
 
-/// The files `embedFile` and `addMessages` read for `compiled`, as
-/// paths: each embedded file from the project's folder, which is where a
-/// project's own `embedFile` paths start, and each catalog from the
-/// folder its prefix starts from. A path a package embeds starts from the package's folder, in
-/// the package cache, which doesn't change; one that happens to name a
-/// file in the project's folder too is watched there, which costs a
-/// rebuild that changes nothing.
+/// What a build read besides its `.sk8` files, for the watcher.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Embedded {
+    /// The files read, as absolute paths.
+    pub(crate) files: Vec<PathBuf>,
+    /// The patterns they were found by, each a folder and a pattern from
+    /// it: `assets/app.*.css` from the project's folder, and
+    /// `i18n/pages.*.mf2` for `addMessages('i18n/pages')`. A file that
+    /// comes to match one, or stops matching, is a change, so a build
+    /// that writes a new name is picked up.
+    pub(crate) patterns: Vec<(PathBuf, String)>,
+}
+
+impl Embedded {
+    /// Each file the patterns match now, as an absolute path.
+    fn matching(&self) -> Vec<PathBuf> {
+        self.patterns
+            .iter()
+            .flat_map(|(folder, pattern)| {
+                skate_semantics::embed::list_matches(folder, pattern)
+                    .into_iter()
+                    .map(|path| folder.join(path))
+            })
+            .collect()
+    }
+}
+
+/// The files `embedFile` and `addMessages` read for `compiled`, and the
+/// patterns they were found by: each embedded file from the project's
+/// folder, which is where a project's own `embedFile` paths start, and
+/// each catalog from the folder its prefix starts from, by the pattern
+/// `<prefix>.*.mf2`. A path a package embeds starts from the package's
+/// folder, in the package cache, which doesn't change; one that happens
+/// to name a file in the project's folder too is watched there, which
+/// costs a rebuild that changes nothing.
 pub(crate) fn embedded(
     program: Option<&skate_semantics::Program>,
     compiled: &skate_program::Compiled,
-) -> Vec<PathBuf> {
+) -> Embedded {
     let Some(root) = program.and_then(|program| program.root.as_ref()) else {
-        return Vec::new();
+        return Embedded::default();
     };
     let root = std::path::absolute(root).unwrap_or_else(|_| root.clone());
-    let catalogs = program.into_iter().flat_map(|program| {
-        program
-            .catalogs
-            .iter()
-            .map(|catalog| catalog.root.join(&program.files.get(catalog.id).name))
-    });
-    compiled
+    let catalogs: Vec<_> = program
+        .map(|program| program.catalogs.iter().collect())
+        .unwrap_or_default();
+    let mut patterns: Vec<(PathBuf, String)> = Vec::new();
+    for file in &compiled.code.embedded {
+        if skate_semantics::embed::is_pattern(&file.written) {
+            patterns.push((root.clone(), file.written.clone()));
+        }
+    }
+    for catalog in &catalogs {
+        let folder = std::path::absolute(&catalog.root).unwrap_or_else(|_| catalog.root.clone());
+        patterns.push((folder, format!("{}.*.mf2", catalog.prefix)));
+    }
+    patterns.sort();
+    patterns.dedup();
+    let files = compiled
         .code
         .embedded
         .iter()
         .map(|file| root.join(&file.path))
         // The message catalogs `addMessages` read, built in as an
         // embedded file is.
-        .chain(catalogs)
+        .chain(catalogs.iter().filter_map(|catalog| {
+            let program = program?;
+            Some(catalog.root.join(&program.files.get(catalog.id).name))
+        }))
         .filter(|path| path.is_file())
-        .collect()
+        .collect();
+    Embedded { files, patterns }
+}
+
+/// Whether `path` is one `pattern` (from `folder`) matches, part by part.
+fn matches(folder: &Path, pattern: &str, path: &Path) -> bool {
+    let Ok(rest) = path.strip_prefix(folder) else {
+        return false;
+    };
+    let names: Vec<String> = rest
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .collect();
+    let parts: Vec<&str> = pattern.split('/').collect();
+    names.len() == parts.len()
+        && parts
+            .iter()
+            .zip(&names)
+            .all(|(part, name)| skate_semantics::embed::glob(part, name))
 }
 
 /// The project as the watcher reads it: `skate.toml`, made absolute
@@ -134,13 +192,15 @@ impl Sources {
         }
     }
 
-    /// What `skate.toml`, the `.sk8` files a build holds and `embedded`
-    /// hold now. The files are worked out again each time, from the
-    /// entrypoint's imports as they stand, so a save that imports a new
-    /// file brings it in and a file nothing imports is never a change.
+    /// What `skate.toml`, the `.sk8` files a build holds, the files
+    /// `embedded` read and those its patterns match hold now. The `.sk8`
+    /// files are worked out again each time, from the entrypoint's
+    /// imports as they stand, so a save that imports a new file brings
+    /// it in and a file nothing imports is never a change; so are the
+    /// files a pattern matches.
     /// With a `skate.toml` that can't be read, it's every file under the
     /// source root.
-    fn scan(&self, embedded: &[PathBuf]) -> Snapshot {
+    fn scan(&self, embedded: &Embedded) -> Snapshot {
         let mut snapshot = Snapshot::default();
         snapshot.add(&self.config);
         let reachable =
@@ -160,7 +220,7 @@ impl Sources {
         for path in paths {
             snapshot.add(&path);
         }
-        for path in embedded {
+        for path in embedded.files.iter().chain(&embedded.matching()) {
             snapshot.add(path);
         }
         snapshot
@@ -196,7 +256,7 @@ impl Sources {
 pub(crate) struct Start {
     sources: Sources,
     snapshot: Snapshot,
-    embedded: Vec<PathBuf>,
+    embedded: Embedded,
 }
 
 impl Start {
@@ -204,17 +264,17 @@ impl Start {
     /// project: read first, so a save during the build is a change.
     pub(crate) fn before_build(config: &Path) -> Option<Start> {
         let sources = Sources::read(config, None)?;
-        let snapshot = sources.scan(&[]);
+        let snapshot = sources.scan(&Embedded::default());
         Some(Start {
             sources,
             snapshot,
-            embedded: Vec::new(),
+            embedded: Embedded::default(),
         })
     }
 
     /// The build is done, and embedded `embedded`.
-    pub(crate) fn built(mut self, embedded: Vec<PathBuf>) -> Start {
-        for path in &embedded {
+    pub(crate) fn built(mut self, embedded: Embedded) -> Start {
+        for path in embedded.files.iter().chain(&embedded.matching()) {
             self.snapshot.add(path);
         }
         self.embedded = embedded;
@@ -242,6 +302,7 @@ pub(crate) fn start(start: Start, reloader: Arc<Reloader>, log: Arc<Log>) {
         embedded: start.embedded,
         folders: BTreeMap::new(),
         names: BTreeSet::new(),
+        patterns: Vec::new(),
         source_root: PathBuf::new(),
     };
     if let Err(error) = watching.watch(&mut watcher) {
@@ -279,8 +340,10 @@ struct Watching {
     sources: Sources,
     /// What the files held as the last build read them.
     snapshot: Snapshot,
-    /// The files the last build that compiled embedded.
-    embedded: Vec<PathBuf>,
+    /// What the last build that compiled embedded.
+    embedded: Embedded,
+    /// Its patterns, from their folders' real paths.
+    patterns: Vec<(PathBuf, String)>,
     /// The folders watched, and how.
     folders: BTreeMap<PathBuf, RecursiveMode>,
     /// Each watched file as notifications name it: in its folder's real
@@ -324,6 +387,39 @@ impl Watching {
                     .or_insert(RecursiveMode::NonRecursive);
             }
         }
+        // A pattern's folder before its first `*`: a new file there may
+        // match it. With a `*` in a folder's part, the folders below too.
+        self.patterns = self
+            .embedded
+            .patterns
+            .iter()
+            .map(|(folder, pattern)| {
+                let folder = std::fs::canonicalize(folder).unwrap_or_else(|_| folder.clone());
+                (folder, pattern.clone())
+            })
+            .collect();
+        for (folder, pattern) in &self.patterns {
+            let parts: Vec<&str> = pattern.split('/').collect();
+            let first = parts
+                .iter()
+                .position(|part| skate_semantics::embed::is_pattern(part))
+                .unwrap_or(0);
+            let at = parts[..first]
+                .iter()
+                .fold(folder.clone(), |at, part| at.join(part));
+            if at.starts_with(&self.source_root) || !at.is_dir() {
+                continue;
+            }
+            let mode = if first + 1 < parts.len() {
+                RecursiveMode::Recursive
+            } else {
+                RecursiveMode::NonRecursive
+            };
+            let entry = wanted.entry(at).or_insert(mode);
+            if mode == RecursiveMode::Recursive {
+                *entry = mode;
+            }
+        }
         let gone: Vec<PathBuf> = self
             .folders
             .iter()
@@ -347,10 +443,15 @@ impl Watching {
     }
 
     /// Whether a notification about `path` may be a change to the
-    /// program: a watched file, or a `.sk8` file (or a folder, which may
-    /// hold some) under the source root.
+    /// program: a watched file, a file a pattern matches, or a `.sk8`
+    /// file (or a folder, which may hold some) under the source root.
     fn concerns(&self, path: &Path) -> bool {
-        if self.names.contains(path) {
+        if self.names.contains(path)
+            || self
+                .patterns
+                .iter()
+                .any(|(folder, pattern)| matches(folder, pattern, path))
+        {
             return true;
         }
         path.starts_with(&self.source_root)
@@ -407,16 +508,26 @@ impl Watching {
                 continue;
             }
             self.snapshot = now;
+            // A build that fails keeps the last one's files and patterns,
+            // so the file that fixes it is seen: a hashed file's new name
+            // in place of the old, or the old one removed beside it.
             if let Some(embedded) = reloader.rebuild(&self.sources.phrase(&changed)) {
+                let read = |embedded: &Embedded| -> BTreeSet<PathBuf> {
+                    embedded
+                        .files
+                        .iter()
+                        .cloned()
+                        .chain(embedded.matching())
+                        .collect()
+                };
+                let (before, after) = (read(&self.embedded), read(&embedded));
                 // Read after the build, as near to what it embedded as
                 // the watcher can tell.
-                for path in &embedded {
-                    if !self.embedded.contains(path) {
-                        self.snapshot.add(path);
-                    }
+                for path in after.difference(&before) {
+                    self.snapshot.add(path);
                 }
-                for path in &self.embedded {
-                    if !embedded.contains(path) && !path.extension().is_some_and(|e| e == "sk8") {
+                for path in before.difference(&after) {
+                    if !path.extension().is_some_and(|e| e == "sk8") {
                         self.snapshot.0.remove(path);
                     }
                 }
