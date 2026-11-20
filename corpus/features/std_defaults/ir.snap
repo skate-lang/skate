@@ -1,0 +1,87 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "the standard library's records give a field a default where the value means \"nothing\" or is one the library already applies: a hand-built request needs no headers, body, query or client address, a response is 200 with no headers or body, an error's optional details are `null`, a handler's functions are `null`, and an application starts by doing nothing"
+---
+fn index.respond(context%0: Context, request%1: Request, response%2: Response): Response {
+    return response%2
+}
+
+fn index.shown(value%0: string | null): string {
+    return or_else(value%0, "none")
+}
+
+fn index.main(): { application: string, decodeError: string, handlers: string, request: string, response: string, unreadable: string } {
+    let request%8: Request = {
+        let written%2: Method = coerce("GET" to Method)
+        let written%3: Url = {
+            let default%0: Query = call @skate.http.Url#default.query()
+            let default%1: string = call @skate.http.Url#default.rawQuery()
+            Url { "http", "example.test", 80: integer, "/entries", "/entries", default%0, default%1 }
+        }
+        let written%4: {} = record {  }
+        let default%5: Headers = call @skate.http.Message#default.headers()
+        let default%6: bytes = call @skate.http.Message#default.body()
+        let default%7: IpAddress | null = call @skate.http.Request#default.clientAddress()
+        Request { default%5, default%6, written%2, written%3, written%4, default%7 }
+    }
+    let response%12: Response = {
+        let default%9: Headers = call @skate.http.Message#default.headers()
+        let default%10: bytes = call @skate.http.Message#default.body()
+        let default%11: integer = call @skate.http.Response#default.status()
+        Response { default%9, default%10, default%11 }
+    }
+    let socket%17: WebSocketHandler<Context, {}> = {
+        let default%13: ((context: Context, socket: WebSocket, state: {}) => Result<{}, Error>) | null = call @skate.http.WebSocketHandler#default.onOpen()
+        let default%14: ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null = call @skate.http.WebSocketHandler#default.onTextMessage()
+        let default%15: ((context: Context, socket: WebSocket, state: {}, data: bytes) => Result<{}, Error>) | null = call @skate.http.WebSocketHandler#default.onBinaryMessage()
+        let default%16: ((context: Context, socket: WebSocket, state: {}, closed: Closed) => Result<void, Error>) | null = call @skate.http.WebSocketHandler#default.onClose()
+        WebSocketHandler { default%13, default%14, default%15, default%16 }
+    }
+    let stream%20: EventStreamHandler<Context, {}> = {
+        let default%18: ((context: Context, stream: EventStream, state: {}) => Result<{}, Error>) | null = call @skate.http.EventStreamHandler#default.onOpen()
+        let default%19: ((context: Context, stream: EventStream, state: {}) => Result<void, Error>) | null = call @skate.http.EventStreamHandler#default.onClose()
+        EventStreamHandler { default%18, default%19 }
+    }
+    let app%23: Application<Context> = {
+        let written%21: Context = Context {  }
+        let default%22: (context: Context) => Result<void, Error> = call @skate.http.Application#default.onStart()
+        Application { written%21, index.respond, default%22 }
+    }
+    let unsupported%26: UnsupportedMediaType = {
+        let default%24: string | null = call @skate.http.UnsupportedMediaType#default.contentType()
+        let default%25: string | null = call @skate.http.UnsupportedMediaType#default.contentEncoding()
+        UnsupportedMediaType { "application/json", default%24, default%25 }
+    }
+    return record { if({
+        let tested%27: Result<void, Error> = call_value app%23.onStart#2(app%23.context#0)
+        test(tested%27 is Error)
+    }, "failed", "started"), to_text({
+        let written%28: Issue[] = []: Issue[]
+        let default%29: boolean = call @skate.errors.DecodeError#default.truncated()
+        DecodeError { written%28, default%29 }
+    }.truncated#1), add(add(add(add(add(add(add(add(add(add(if({
+        let tested%30: ((context: Context, socket: WebSocket, state: {}) => Result<{}, Error>) | null = socket%17.onOpen#0
+        test(tested%30 is null)
+    }, "none", "set"), " "), if({
+        let tested%31: ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null = socket%17.onTextMessage#1
+        test(tested%31 is null)
+    }, "none", "set")), " "), if({
+        let tested%32: ((context: Context, socket: WebSocket, state: {}, data: bytes) => Result<{}, Error>) | null = socket%17.onBinaryMessage#2
+        test(tested%32 is null)
+    }, "none", "set")), " "), if({
+        let tested%33: ((context: Context, socket: WebSocket, state: {}, closed: Closed) => Result<void, Error>) | null = socket%17.onClose#3
+        test(tested%33 is null)
+    }, "none", "set")), " / "), if({
+        let tested%34: ((context: Context, stream: EventStream, state: {}) => Result<{}, Error>) | null = stream%20.onOpen#0
+        test(tested%34 is null)
+    }, "none", "set")), " "), if({
+        let tested%35: ((context: Context, stream: EventStream, state: {}) => Result<void, Error>) | null = stream%20.onClose#1
+        test(tested%35 is null)
+    }, "none", "set")), add(add(add(add(add(add(add(add(to_text(call @skate.array.$Item[].length(call @skate.http.Headers.keys(request%8.headers#0))), " "), to_text(call @skate.bytes.bytes.length(request%8.body#1))), " "), if(equal(request%8.clientAddress#5, null), "none", "set")), " "), to_text(call @skate.string.string.length(request%8.url#3.rawQuery#6))), " "), call @skate.http.@toString(request%8.url#3)), add(add(add(add(to_text(response%12.status#2), " "), to_text(call @skate.bytes.bytes.length(response%12.body#1))), " "), to_text(call @skate.array.$Item[].length(call @skate.http.Headers.keys(response%12.headers#0)))), add(add(add(add(add(add(call index.shown(unsupported%26.contentType#1), " "), call index.shown(unsupported%26.contentEncoding#2)), " / "), call index.shown({
+        let default%36: string | null = call @skate.redis.CommandError#default.code()
+        CommandError { default%36, "x", "GET ?" }
+    }.code#0)), " / "), call index.shown({
+        let default%37: string | null = call @skate.sql.QueryError#default.code()
+        QueryError { "x", "SELECT 1", default%37 }
+    }.code#2)) }
+}

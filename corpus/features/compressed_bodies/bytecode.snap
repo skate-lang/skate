@@ -4,306 +4,307 @@ description: "`decodeJson` and `decodeForm` refuse a body sent with a `content-e
 ---
 global g15 json = index.json
 
-fn index.posted (src/index.sk8) params=2 captures=0 frame=26
-    ; r0=body r1=headers r2=written r3=written r4=written r5=written r6=written r7=written
-    0  LoadConst r2, "POST"                 ; 12:13
-    1  LoadConst r9, "http"                 ; 14:17
-    2  LoadConst r10, "example.test"        ; 15:15
-    3  LoadInt r11, 80                      ; 16:15
-    4  LoadConst r12, "/entries"            ; 17:15
-    5  LoadConst r13, "/entries"            ; 18:18
-    6  MakeRecord r17, {}, r18              ; 19:22
-    7  CallNative r17, native map_from_record, 1 ; 19:16
-    8  Move r16, r17
-    9  Call r16, @skate.http.Query.from
-   10  Move r14, r16
-   11  LoadConst r15, ""                    ; 20:19
-   12  MakeRecord r3, Url, r9               ; 13:14
-   13  Move r4, r1                          ; 22:14
-   14  Move r5, r0                          ; 23:11
-   15  MakeRecord r6, {}, r19               ; 24:13
-   16  LoadNull r7                          ; 25:20
-   17  Move r20, r4                         ; 22:14
-   18  Move r21, r5                         ; 23:11
-   19  Move r22, r2                         ; 12:13
-   20  Move r23, r3                         ; 13:14
-   21  Move r24, r6                         ; 24:13
-   22  Move r25, r7                         ; 25:20
-   23  MakeRecord r8, Request, r20          ; 11:71
-   24  Return r8
+fn index.posted (src/index.sk8) params=2 captures=0 frame=28
+    ; r0=body r1=headers r2=default r3=default r4=written r5=written r6=written r7=written r8=written r9=default
+    0  LoadConst r4, "POST"                 ; 12:13
+    1  Call r11, @skate.http.Url#default.query ; 13:14
+    2  Move r2, r11
+    3  Call r12, @skate.http.Url#default.rawQuery
+    4  Move r3, r12
+    5  LoadConst r13, "http"                ; 14:17
+    6  LoadConst r14, "example.test"        ; 15:15
+    7  LoadInt r15, 80                      ; 16:15
+    8  LoadConst r16, "/entries"            ; 17:15
+    9  LoadConst r17, "/entries"            ; 18:18
+   10  Move r18, r2                         ; 13:14
+   11  Move r19, r3
+   12  MakeRecord r5, Url, r13
+   13  Move r6, r1                          ; 20:14
+   14  Move r7, r0                          ; 21:11
+   15  MakeRecord r8, {}, r20               ; 22:13
+   16  Call r21, @skate.http.Request#default.clientAddress ; 11:71
+   17  Move r9, r21
+   18  Move r22, r6                         ; 20:14
+   19  Move r23, r7                         ; 21:11
+   20  Move r24, r4                         ; 12:13
+   21  Move r25, r5                         ; 13:14
+   22  Move r26, r8                         ; 22:13
+   23  Move r27, r9                         ; 11:71
+   24  MakeRecord r10, Request, r22
+   25  Return r10
 
 fn index.gzipped (src/index.sk8) params=1 captures=0 frame=12
     ; r0=headers r1=arg0 r2=arg1 r3=arg2
-    0  LoadGlobal r1, g15 json              ; 30:67
-    1  LoadConst r2, "gzip"                 ; 30:73
-    2  Copy r7, r1                          ; 30:67
-    3  Copy r8, r2                          ; 30:73
-    4  Call r7, @skate.compression.compress#default.level ; 30:58
+    0  LoadGlobal r1, g15 json              ; 27:67
+    1  LoadConst r2, "gzip"                 ; 27:73
+    2  Copy r7, r1                          ; 27:67
+    3  Copy r8, r2                          ; 27:73
+    4  Call r7, @skate.compression.compress#default.level ; 27:58
     5  Move r3, r7
-    6  Move r9, r1                          ; 30:67
-    7  Move r10, r2                         ; 30:73
-    8  Move r11, r3                         ; 30:58
+    6  Move r9, r1                          ; 27:67
+    7  Move r10, r2                         ; 27:73
+    8  Move r11, r3                         ; 27:58
     9  Call r9, @skate.compression.compress
    10  Move r5, r9
-   11  Move r6, r0                          ; 30:82
-   12  Call r5, index.posted                ; 30:51
+   11  Move r6, r0                          ; 27:82
+   12  Call r5, index.posted                ; 27:51
    13  Move r4, r5
    14  Return r4
 
 fn index.refusal (src/index.sk8) params=1 captures=0 frame=7
     ; r0=failed r1=matched r2=coding
-    0  GetField r1, r0, .contentEncoding, #2 ; 33:69
-    1  IsKind r4, r1, string                ; 33:62
+    0  GetField r1, r0, .contentEncoding, #2 ; 30:69
+    1  IsKind r4, r1, string                ; 30:62
     2  JumpIfFalse r4, -> 7
     3  Move r2, r1
-    4  LoadConst r5, "compressed "          ; 34:23
+    4  LoadConst r5, "compressed "          ; 31:23
     5  ConcatStr r3, r5, r2
-    6  Jump -> 12                           ; 33:62
+    6  Jump -> 12                           ; 30:62
     7  IsNull r6, r1
     8  JumpIfFalse r6, -> 11
-    9  LoadConst r3, "not compressed"       ; 35:13
-   10  Jump -> 12                           ; 33:62
+    9  LoadConst r3, "not compressed"       ; 32:13
+   10  Jump -> 12                           ; 30:62
    11  Unreachable
    12  Return r3
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=98
     ; r0=compressed r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=matched r6=failed r7=refused r8=arg0 r9=arg1 r10=arg2 r11=formRequest r12=result r13=body r14=result r15=arg0 r16=arg1 r17=arg2 r18=arg3 r19=result r20=explicit r21=plain r22=wrongType r23=arg0 r24=arg1 r25=arg2 r26=arg3 r27=matched r28=failed r29=arg0 r30=arg1 r31=arg2 r32=arg3 r33=result r34=arg0 r35=arg1 r36=arg2 r37=arg3 r38=matched r39=failed r40=written r41=written r42=written r43=written r44=written r45=written r46=written
-    0  LoadConst r50, "gzip"                ; 48:75
-    1  LoadConst r51, "application/json"    ; 48:35
-    2  MakeRecord r49, { content-encoding: string, content-type: string }, r50 ; 48:17
-    3  CallNative r49, native map_from_record, 1 ; 48:9
+    0  LoadConst r50, "gzip"                ; 45:75
+    1  LoadConst r51, "application/json"    ; 45:35
+    2  MakeRecord r49, { content-encoding: string, content-type: string }, r50 ; 45:17
+    3  CallNative r49, native map_from_record, 1 ; 45:9
     4  Move r48, r49
     5  Call r48, @skate.http.Headers.from
     6  Move r47, r48
-    7  Call r47, index.gzipped              ; 47:27
+    7  Call r47, index.gzipped              ; 44:27
     8  Move r0, r47
-    9  Copy r1, r0                          ; 50:31
-   10  LoadConst r2, type Signing           ; 50:53
-   11  Copy r47, r1                         ; 50:31
-   12  Copy r48, r2                         ; 50:53
-   13  Call r47, @skate.http.decodeJson#default.maxIssues ; 50:31
+    9  Copy r1, r0                          ; 47:31
+   10  LoadConst r2, type Signing           ; 47:53
+   11  Copy r47, r1                         ; 47:31
+   12  Copy r48, r2                         ; 47:53
+   13  Call r47, @skate.http.decodeJson#default.maxIssues ; 47:31
    14  Move r3, r47
    15  Copy r49, r1
-   16  Copy r50, r2                         ; 50:53
-   17  Copy r51, r3                         ; 50:31
+   16  Copy r50, r2                         ; 47:53
+   17  Copy r51, r3                         ; 47:31
    18  Call r49, @skate.http.decodeJson#default.rules
    19  Move r4, r49
    20  Move r52, r1
-   21  Move r53, r2                         ; 50:53
-   22  Move r54, r3                         ; 50:31
+   21  Move r53, r2                         ; 47:53
+   22  Move r54, r3                         ; 47:31
    23  Move r55, r4
    24  Call r52, @skate.http.Request.decodeJson
    25  Move r5, r52
-   26  IsFailure r57, r5                    ; 50:24
+   26  IsFailure r57, r5                    ; 47:24
    27  LoadBool r56, false
    28  JumpIfFalse r57, -> 31
    29  UnwrapFailure r58, r5
    30  IsTag r56, r58, UnsupportedMediaType
    31  JumpIfFalse r56, -> 35
    32  UnwrapFailure r6, r5
-   33  Move r7, r6                          ; 51:41
-   34  Jump -> 41                           ; 50:24
+   33  Move r7, r6                          ; 48:41
+   34  Jump -> 41                           ; 47:24
    35  LoadBool r59, true
    36  JumpIfFalse r59, -> 40
-   37  LoadConst r60, "a compressed body is refused" ; 52:23
-   38  Panic r60                            ; 52:17
-   39  Jump -> 41                           ; 50:24
+   37  LoadConst r60, "a compressed body is refused" ; 49:23
+   38  Panic r60                            ; 49:17
+   39  Jump -> 41                           ; 47:24
    40  Unreachable
-   41  LoadConst r49, "name=Ada"            ; 55:24
-   42  CallNative r49, native bytes_from_text, 1 ; 55:18
+   41  LoadConst r49, "name=Ada"            ; 52:24
+   42  CallNative r49, native bytes_from_text, 1 ; 52:18
    43  Move r8, r49
-   44  LoadConst r9, "gzip"                 ; 55:37
-   45  Copy r50, r8                         ; 55:18
-   46  Copy r51, r9                         ; 55:37
-   47  Call r50, @skate.compression.compress#default.level ; 55:9
+   44  LoadConst r9, "gzip"                 ; 52:37
+   45  Copy r50, r8                         ; 52:18
+   46  Copy r51, r9                         ; 52:37
+   47  Call r50, @skate.compression.compress#default.level ; 52:9
    48  Move r10, r50
-   49  Move r52, r8                         ; 55:18
-   50  Move r53, r9                         ; 55:37
-   51  Move r54, r10                        ; 55:9
+   49  Move r52, r8                         ; 52:18
+   50  Move r53, r9                         ; 52:37
+   51  Move r54, r10                        ; 52:9
    52  Call r52, @skate.compression.compress
    53  Move r47, r52
-   54  LoadConst r57, "gzip"                ; 58:33
-   55  LoadConst r58, "application/x-www-form-urlencoded" ; 57:29
-   56  MakeRecord r56, { content-encoding: string, content-type: string }, r57 ; 56:17
-   57  CallNative r56, native map_from_record, 1 ; 56:9
+   54  LoadConst r57, "gzip"                ; 55:33
+   55  LoadConst r58, "application/x-www-form-urlencoded" ; 54:29
+   56  MakeRecord r56, { content-encoding: string, content-type: string }, r57 ; 53:17
+   57  CallNative r56, native map_from_record, 1 ; 53:9
    58  Move r55, r56
    59  Call r55, @skate.http.Headers.from
    60  Move r48, r55
-   61  Call r47, index.posted               ; 54:28
+   61  Call r47, index.posted               ; 51:28
    62  Move r11, r47
-   63  GetField r47, r0, .body, #1          ; 62:32
-   64  LoadConst r48, "gzip"                ; 62:49
-   65  LoadInt r49, 1000                    ; 62:68
-   66  Call r47, @skate.compression.decompress ; 62:21
+   63  GetField r47, r0, .body, #1          ; 59:32
+   64  LoadConst r48, "gzip"                ; 59:49
+   65  LoadInt r49, 1000                    ; 59:68
+   66  Call r47, @skate.compression.decompress ; 59:21
    67  Move r12, r47
    68  IsFailure r50, r12
    69  JumpIfFalse r50, -> 73
-   70  LoadConst r51, "gzip"                ; 62:83
-   71  PanicWithCause r51, r12              ; 62:77
-   72  Jump -> 74                           ; 62:21
+   70  LoadConst r51, "gzip"                ; 59:83
+   71  PanicWithCause r51, r12              ; 59:77
+   72  Jump -> 74                           ; 59:21
    73  UnwrapOk r13, r12
-   74  LoadConst r15, type Signing          ; 63:37
-   75  Move r47, r13                        ; 63:53
-   76  CallNative r47, native text_from_bytes, 1 ; 63:46
+   74  LoadConst r15, type Signing          ; 60:37
+   75  Move r47, r13                        ; 60:53
+   76  CallNative r47, native text_from_bytes, 1 ; 60:46
    77  Move r14, r47
    78  IsFailure r48, r14
    79  JumpIfFalse r48, -> 83
-   80  LoadConst r49, "UTF-8"               ; 63:68
-   81  PanicWithCause r49, r14              ; 63:62
-   82  Jump -> 84                           ; 63:46
+   80  LoadConst r49, "UTF-8"               ; 60:68
+   81  PanicWithCause r49, r14              ; 60:62
+   82  Jump -> 84                           ; 60:46
    83  UnwrapOk r16, r14
-   84  Copy r50, r15                        ; 63:37
-   85  Copy r51, r16                        ; 63:46
-   86  Call r50, @skate.json.Json.decode#default.maxIssues ; 63:25
+   84  Copy r50, r15                        ; 60:37
+   85  Copy r51, r16                        ; 60:46
+   86  Call r50, @skate.json.Json.decode#default.maxIssues ; 60:25
    87  Move r17, r50
-   88  Copy r52, r15                        ; 63:37
-   89  Copy r53, r16                        ; 63:46
-   90  Copy r54, r17                        ; 63:25
+   88  Copy r52, r15                        ; 60:37
+   89  Copy r53, r16                        ; 60:46
+   90  Copy r54, r17                        ; 60:25
    91  Call r52, @skate.json.Json.decode#default.rules
    92  Move r18, r52
-   93  Move r55, r15                        ; 63:37
-   94  Move r56, r16                        ; 63:46
-   95  Move r57, r17                        ; 63:25
+   93  Move r55, r15                        ; 60:37
+   94  Move r56, r16                        ; 60:46
+   95  Move r57, r17                        ; 60:25
    96  Move r58, r18
    97  Call r55, @skate.json.Json.decode
    98  Move r19, r55
    99  IsFailure r59, r19
   100  JumpIfFalse r59, -> 104
-  101  LoadConst r60, "JSON"                ; 63:87
-  102  PanicWithCause r60, r19              ; 63:81
-  103  Jump -> 105                          ; 63:25
+  101  LoadConst r60, "JSON"                ; 60:87
+  102  PanicWithCause r60, r19              ; 60:81
+  103  Jump -> 105                          ; 60:25
   104  UnwrapOk r20, r19
-  105  LoadGlobal r47, g15 json             ; 65:9
-  106  LoadConst r51, "identity"            ; 66:75
-  107  LoadConst r52, "application/json"    ; 66:35
-  108  MakeRecord r50, { content-encoding: string, content-type: string }, r51 ; 66:17
-  109  CallNative r50, native map_from_record, 1 ; 66:9
+  105  LoadGlobal r47, g15 json             ; 62:9
+  106  LoadConst r51, "identity"            ; 63:75
+  107  LoadConst r52, "application/json"    ; 63:35
+  108  MakeRecord r50, { content-encoding: string, content-type: string }, r51 ; 63:17
+  109  CallNative r50, native map_from_record, 1 ; 63:9
   110  Move r49, r50
   111  Call r49, @skate.http.Headers.from
   112  Move r48, r49
-  113  Call r47, index.posted               ; 64:22
+  113  Call r47, index.posted               ; 61:22
   114  Move r21, r47
-  115  LoadConst r50, "gzip"                ; 69:69
-  116  LoadConst r51, "text/plain"          ; 69:35
-  117  MakeRecord r49, { content-encoding: string, content-type: string }, r50 ; 69:17
-  118  CallNative r49, native map_from_record, 1 ; 69:9
+  115  LoadConst r50, "gzip"                ; 66:69
+  116  LoadConst r51, "text/plain"          ; 66:35
+  117  MakeRecord r49, { content-encoding: string, content-type: string }, r50 ; 66:17
+  118  CallNative r49, native map_from_record, 1 ; 66:9
   119  Move r48, r49
   120  Call r48, @skate.http.Headers.from
   121  Move r47, r48
-  122  Call r47, index.gzipped              ; 68:26
+  122  Call r47, index.gzipped              ; 65:26
   123  Move r22, r47
-  124  Copy r48, r7                         ; 72:23
-  125  Call r48, index.refusal              ; 72:15
+  124  Copy r48, r7                         ; 69:23
+  125  Call r48, index.refusal              ; 69:15
   126  Move r40, r48
-  127  Copy r49, r7                         ; 73:22
+  127  Copy r49, r7                         ; 70:22
   128  Call r49, @skate.http.UnsupportedMediaType.message
   129  Move r41, r49
-  130  Move r50, r7                         ; 74:17
+  130  Move r50, r7                         ; 71:17
   131  Call r50, @skate.http.UnsupportedMediaType.status
   132  Move r42, r50
-  133  Move r23, r11                        ; 75:22
-  134  LoadConst r24, type Signing          ; 75:45
-  135  Copy r51, r23                        ; 75:22
-  136  Copy r52, r24                        ; 75:45
-  137  Call r51, @skate.http.decodeForm#default.maxIssues ; 75:22
+  133  Move r23, r11                        ; 72:22
+  134  LoadConst r24, type Signing          ; 72:45
+  135  Copy r51, r23                        ; 72:22
+  136  Copy r52, r24                        ; 72:45
+  137  Call r51, @skate.http.decodeForm#default.maxIssues ; 72:22
   138  Move r25, r51
   139  Copy r53, r23
-  140  Copy r54, r24                        ; 75:45
-  141  Copy r55, r25                        ; 75:22
+  140  Copy r54, r24                        ; 72:45
+  141  Copy r55, r25                        ; 72:22
   142  Call r53, @skate.http.decodeForm#default.rules
   143  Move r26, r53
   144  Move r56, r23
-  145  Move r57, r24                        ; 75:45
-  146  Move r58, r25                        ; 75:22
+  145  Move r57, r24                        ; 72:45
+  146  Move r58, r25                        ; 72:22
   147  Move r59, r26
   148  Call r56, @skate.http.Request.decodeForm
   149  Move r27, r56
-  150  IsFailure r61, r27                   ; 75:15
+  150  IsFailure r61, r27                   ; 72:15
   151  LoadBool r60, false
   152  JumpIfFalse r61, -> 155
   153  UnwrapFailure r62, r27
   154  IsTag r60, r62, UnsupportedMediaType
   155  JumpIfFalse r60, -> 161
   156  UnwrapFailure r28, r27
-  157  Move r63, r28                        ; 76:53
-  158  Call r63, index.refusal              ; 76:45
+  157  Move r63, r28                        ; 73:53
+  158  Call r63, index.refusal              ; 73:45
   159  Move r43, r63
-  160  Jump -> 166                          ; 75:15
+  160  Jump -> 166                          ; 72:15
   161  LoadBool r64, true
   162  JumpIfFalse r64, -> 165
-  163  LoadConst r43, "read"                ; 77:21
-  164  Jump -> 166                          ; 75:15
+  163  LoadConst r43, "read"                ; 74:21
+  164  Jump -> 166                          ; 72:15
   165  Unreachable
-  166  GetField r44, r20, .name, #0         ; 79:19
-  167  Move r29, r21                        ; 80:20
-  168  LoadConst r30, type Signing          ; 80:37
-  169  Copy r66, r29                        ; 80:20
-  170  Copy r67, r30                        ; 80:37
-  171  Call r66, @skate.http.decodeJson#default.maxIssues ; 80:20
+  166  GetField r44, r20, .name, #0         ; 76:19
+  167  Move r29, r21                        ; 77:20
+  168  LoadConst r30, type Signing          ; 77:37
+  169  Copy r66, r29                        ; 77:20
+  170  Copy r67, r30                        ; 77:37
+  171  Call r66, @skate.http.decodeJson#default.maxIssues ; 77:20
   172  Move r31, r66
   173  Copy r68, r29
-  174  Copy r69, r30                        ; 80:37
-  175  Copy r70, r31                        ; 80:20
+  174  Copy r69, r30                        ; 77:37
+  175  Copy r70, r31                        ; 77:20
   176  Call r68, @skate.http.decodeJson#default.rules
   177  Move r32, r68
   178  Move r71, r29
-  179  Move r72, r30                        ; 80:37
-  180  Move r73, r31                        ; 80:20
+  179  Move r72, r30                        ; 77:37
+  180  Move r73, r31                        ; 77:20
   181  Move r74, r32
   182  Call r71, @skate.http.Request.decodeJson
   183  Move r33, r71
   184  IsFailure r75, r33
   185  JumpIfFalse r75, -> 189
-  186  LoadConst r76, "identity is read"    ; 80:55
-  187  PanicWithCause r76, r33              ; 80:49
-  188  Jump -> 190                          ; 80:20
+  186  LoadConst r76, "identity is read"    ; 77:55
+  187  PanicWithCause r76, r33              ; 77:49
+  188  Jump -> 190                          ; 77:20
   189  UnwrapOk r65, r33
-  190  GetField r45, r65, .name, #0         ; 80:19
-  191  Move r34, r22                        ; 82:27
-  192  LoadConst r35, type Signing          ; 82:48
-  193  Copy r77, r34                        ; 82:27
-  194  Copy r78, r35                        ; 82:48
-  195  Call r77, @skate.http.decodeJson#default.maxIssues ; 82:27
+  190  GetField r45, r65, .name, #0         ; 77:19
+  191  Move r34, r22                        ; 79:27
+  192  LoadConst r35, type Signing          ; 79:48
+  193  Copy r77, r34                        ; 79:27
+  194  Copy r78, r35                        ; 79:48
+  195  Call r77, @skate.http.decodeJson#default.maxIssues ; 79:27
   196  Move r36, r77
   197  Copy r79, r34
-  198  Copy r80, r35                        ; 82:48
-  199  Copy r81, r36                        ; 82:27
+  198  Copy r80, r35                        ; 79:48
+  199  Copy r81, r36                        ; 79:27
   200  Call r79, @skate.http.decodeJson#default.rules
   201  Move r37, r79
   202  Move r82, r34
-  203  Move r83, r35                        ; 82:48
-  204  Move r84, r36                        ; 82:27
+  203  Move r83, r35                        ; 79:48
+  204  Move r84, r36                        ; 79:27
   205  Move r85, r37
   206  Call r82, @skate.http.Request.decodeJson
   207  Move r38, r82
-  208  IsFailure r87, r38                   ; 82:20
+  208  IsFailure r87, r38                   ; 79:20
   209  LoadBool r86, false
   210  JumpIfFalse r87, -> 213
   211  UnwrapFailure r88, r38
   212  IsTag r86, r88, UnsupportedMediaType
   213  JumpIfFalse r86, -> 219
   214  UnwrapFailure r39, r38
-  215  Move r89, r39                        ; 83:45
+  215  Move r89, r39                        ; 80:45
   216  Call r89, @skate.http.UnsupportedMediaType.message
   217  Move r46, r89
-  218  Jump -> 224                          ; 82:20
+  218  Jump -> 224                          ; 79:20
   219  LoadBool r90, true
   220  JumpIfFalse r90, -> 223
-  221  LoadConst r46, "read"                ; 84:21
-  222  Jump -> 224                          ; 82:20
+  221  LoadConst r46, "read"                ; 81:21
+  222  Jump -> 224                          ; 79:20
   223  Unreachable
-  224  Move r91, r44                        ; 79:19
-  225  Move r92, r43                        ; 75:15
-  226  Move r93, r45                        ; 80:19
-  227  Move r94, r40                        ; 72:15
-  228  Move r95, r41                        ; 73:22
-  229  Move r96, r42                        ; 74:17
-  230  Move r97, r46                        ; 82:20
-  231  MakeRecord r47, { explicit: string, form: string, identity: string, json: string, jsonMessage: string, status: integer, wrongType: string }, r91 ; 71:12
+  224  Move r91, r44                        ; 76:19
+  225  Move r92, r43                        ; 72:15
+  226  Move r93, r45                        ; 77:19
+  227  Move r94, r40                        ; 69:15
+  228  Move r95, r41                        ; 70:22
+  229  Move r96, r42                        ; 71:17
+  230  Move r97, r46                        ; 79:20
+  231  MakeRecord r47, { explicit: string, form: string, identity: string, json: string, jsonMessage: string, status: integer, wrongType: string }, r91 ; 68:12
   232  Return r47
 
 fn index.json (src/index.sk8) params=0 captures=0 frame=2
-    0  LoadConst r1, "{\"name\": \"Ada\"}"  ; 28:23
-    1  CallNative r1, native bytes_from_text, 1 ; 28:17
+    0  LoadConst r1, "{\"name\": \"Ada\"}"  ; 25:23
+    1  CallNative r1, native bytes_from_text, 1 ; 25:17
     2  Move r0, r1
     3  Return r0

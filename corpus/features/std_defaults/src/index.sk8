@@ -1,0 +1,57 @@
+// feature: the standard library's records give a field a default where the value means "nothing" or is one the library already applies: a hand-built request needs no headers, body, query or client address, a response is 200 with no headers or body, an error's optional details are `null`, a handler's functions are `null`, and an application starts by doing nothing
+// describes: "Field defaults"
+// expect: { application: 'started', decodeError: 'false', handlers: 'none none none none / none none', request: '0 0 none 0 http://example.test/entries', response: '200 0 0', unreadable: 'none none / none / none' }
+
+import @skate.errors [DecodeError];
+import @skate.http [
+    Application,
+    EventStreamHandler,
+    Request,
+    Response,
+    UnsupportedMediaType,
+    Url,
+    WebSocketHandler,
+];
+import @skate.redis [CommandError];
+import @skate.sql [QueryError];
+
+type Context = {};
+
+constant respond = (context: Context, request: Request, response: Response): Response => response;
+
+// `none` for `null`, which a hole would render as nothing at all.
+constant shown = (value: string | null): string => value ?? 'none';
+
+export constant main = (): {
+    application: string,
+    decodeError: string,
+    handlers: string,
+    request: string,
+    response: string,
+    unreadable: string,
+} => {
+    constant request = Request({
+        method: 'GET',
+        url: Url({
+            scheme: 'http',
+            host: 'example.test',
+            port: 80,
+            path: '/entries',
+            rawPath: '/entries',
+        }),
+        params: {},
+    });
+    constant response = Response({});
+    constant socket: WebSocketHandler<Context, {}> = WebSocketHandler({});
+    constant stream: EventStreamHandler<Context, {}> = EventStreamHandler({});
+    constant app = Application({ context: Context({}), onRequest: respond });
+    constant unsupported = UnsupportedMediaType({ expected: 'application/json' });
+    return {
+        application: (app.onStart(app.context) is Error) ? 'failed' : 'started',
+        decodeError: `{DecodeError({ issues: [] }).truncated}`,
+        handlers: `{(socket.onOpen is null) ? 'none' : 'set'} {(socket.onTextMessage is null) ? 'none' : 'set'} {(socket.onBinaryMessage is null) ? 'none' : 'set'} {(socket.onClose is null) ? 'none' : 'set'} / {(stream.onOpen is null) ? 'none' : 'set'} {(stream.onClose is null) ? 'none' : 'set'}`,
+        request: `{request.headers.keys.length} {request.body.length} {(request.clientAddress == null) ? 'none' : 'set'} {request.url.rawQuery.length} {request.url}`,
+        response: `{response.status} {response.body.length} {response.headers.keys.length}`,
+        unreadable: `{shown(unsupported.contentType)} {shown(unsupported.contentEncoding)} / {shown(CommandError({ reason: 'x', command: 'GET ?' }).code)} / {shown(QueryError({ reason: 'x', query: 'SELECT 1' }).code)}`,
+    };
+};

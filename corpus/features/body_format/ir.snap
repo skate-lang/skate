@@ -4,13 +4,17 @@ description: "`message.bodyFormat`, which reader a body is for"
 ---
 fn index.sent(headers%0: Headers): Request {
     return {
-        let written%1: Method = coerce("POST" to Method)
-        let written%2: Url = Url { "http", "example.test", 80: integer, "/entries", "/entries", call @skate.http.Query.from(map_from_record(record {  })), "" }
-        let written%3: Headers = headers%0
-        let written%4: bytes = bytes_from_text("")
-        let written%5: {} = record {  }
-        let written%6: IpAddress | null = coerce(null to IpAddress | null)
-        Request { written%3, written%4, written%1, written%2, written%5, written%6 }
+        let written%3: Method = coerce("POST" to Method)
+        let written%4: Url = {
+            let default%1: Query = call @skate.http.Url#default.query()
+            let default%2: string = call @skate.http.Url#default.rawQuery()
+            Url { "http", "example.test", 80: integer, "/entries", "/entries", default%1, default%2 }
+        }
+        let written%5: Headers = headers%0
+        let written%6: {} = record {  }
+        let default%7: bytes = call @skate.http.Message#default.body()
+        let default%8: IpAddress | null = call @skate.http.Request#default.clientAddress()
+        Request { written%5, default%7, written%3, written%4, written%6, default%8 }
     }
 }
 

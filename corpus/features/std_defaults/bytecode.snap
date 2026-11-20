@@ -1,0 +1,253 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "the standard library's records give a field a default where the value means \"nothing\" or is one the library already applies: a hand-built request needs no headers, body, query or client address, a response is 200 with no headers or body, an error's optional details are `null`, a handler's functions are `null`, and an application starts by doing nothing"
+---
+fn index.respond (src/index.sk8) params=3 captures=0 frame=4
+    ; r0=context r1=request r2=response
+    0  Move r3, r2                          ; 20:90
+    1  Return r3
+
+fn index.shown (src/index.sk8) params=1 captures=0 frame=3
+    ; r0=value
+    0  Move r1, r0                          ; 23:52
+    1  IsNull r2, r1
+    2  JumpIfFalse r2, -> 4
+    3  LoadConst r1, "none"                 ; 23:61
+    4  Return r1
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=150
+    ; r0=default r1=default r2=written r3=written r4=written r5=default r6=default r7=default r8=request r9=default r10=default r11=default r12=response r13=default r14=default r15=default r16=default r17=socket r18=default r19=default r20=stream r21=written r22=default r23=app r24=default r25=default r26=unsupported r27=tested r28=written r29=default r30=tested r31=tested r32=tested r33=tested r34=tested r35=tested r36=default r37=default
+    0  LoadConst r2, "GET"                  ; 34:17
+    1  Call r38, @skate.http.Url#default.query ; 35:18
+    2  Move r0, r38
+    3  Call r39, @skate.http.Url#default.rawQuery
+    4  Move r1, r39
+    5  LoadConst r40, "http"                ; 36:21
+    6  LoadConst r41, "example.test"        ; 37:19
+    7  LoadInt r42, 80                      ; 38:19
+    8  LoadConst r43, "/entries"            ; 39:19
+    9  LoadConst r44, "/entries"            ; 40:22
+   10  Move r45, r0                         ; 35:18
+   11  Move r46, r1
+   12  MakeRecord r3, Url, r40
+   13  MakeRecord r4, {}, r47               ; 42:17
+   14  Call r48, @skate.http.Message#default.headers ; 33:32
+   15  Move r5, r48
+   16  Call r49, @skate.http.Message#default.body
+   17  Move r6, r49
+   18  Call r50, @skate.http.Request#default.clientAddress
+   19  Move r7, r50
+   20  Move r51, r5
+   21  Move r52, r6
+   22  Move r53, r2                         ; 34:17
+   23  Move r54, r3                         ; 35:18
+   24  Move r55, r4                         ; 42:17
+   25  Move r56, r7                         ; 33:32
+   26  MakeRecord r8, Request, r51
+   27  Call r38, @skate.http.Message#default.headers ; 44:34
+   28  Move r9, r38
+   29  Call r39, @skate.http.Message#default.body
+   30  Move r10, r39
+   31  Call r40, @skate.http.Response#default.status
+   32  Move r11, r40
+   33  Move r41, r9
+   34  Move r42, r10
+   35  Move r43, r11
+   36  MakeRecord r12, Response, r41
+   37  Call r38, @skate.http.WebSocketHandler#default.onOpen ; 45:71
+   38  Move r13, r38
+   39  Call r39, @skate.http.WebSocketHandler#default.onTextMessage
+   40  Move r14, r39
+   41  Call r40, @skate.http.WebSocketHandler#default.onBinaryMessage
+   42  Move r15, r40
+   43  Call r41, @skate.http.WebSocketHandler#default.onClose
+   44  Move r16, r41
+   45  Move r42, r13
+   46  Move r43, r14
+   47  Move r44, r15
+   48  Move r45, r16
+   49  MakeRecord r17, WebSocketHandler, r42
+   50  Call r38, @skate.http.EventStreamHandler#default.onOpen ; 46:75
+   51  Move r18, r38
+   52  Call r39, @skate.http.EventStreamHandler#default.onClose
+   53  Move r19, r39
+   54  Move r40, r18
+   55  Move r41, r19
+   56  MakeRecord r20, EventStreamHandler, r40
+   57  MakeRecord r21, Context, r38         ; 47:51
+   58  Call r39, @skate.http.Application#default.onStart ; 47:32
+   59  Move r22, r39
+   60  Move r40, r21                        ; 47:51
+   61  MakeClosure r41, index.respond       ; 47:67
+   62  Move r42, r22                        ; 47:32
+   63  MakeRecord r23, Application, r40
+   64  Call r38, @skate.http.UnsupportedMediaType#default.contentType ; 48:49
+   65  Move r24, r38
+   66  Call r39, @skate.http.UnsupportedMediaType#default.contentEncoding
+   67  Move r25, r39
+   68  LoadConst r40, "application/json"    ; 48:61
+   69  Move r41, r24                        ; 48:49
+   70  Move r42, r25
+   71  MakeRecord r26, UnsupportedMediaType, r40
+   72  GetField r46, r23, .onStart, #2      ; 50:23
+   73  GetField r47, r23, .context, #0      ; 50:35
+   74  CallClosure r46, r47, 1              ; 50:23
+   75  Move r27, r47
+   76  IsFailure r48, r27
+   77  LoadBool r45, false
+   78  JumpIfFalse r48, -> 81
+   79  UnwrapFailure r49, r27
+   80  IsTag r45, r49, Error
+   81  JumpIfFalse r45, -> 84               ; 50:22
+   82  LoadConst r39, "failed"              ; 50:60
+   83  Jump -> 85                           ; 50:22
+   84  LoadConst r39, "started"             ; 50:71
+   85  MakeArray r28, r52, 0                ; 51:46
+   86  Call r53, @skate.errors.DecodeError#default.truncated ; 51:36
+   87  Move r29, r53
+   88  Move r54, r28                        ; 51:46
+   89  Move r55, r29                        ; 51:36
+   90  MakeRecord r51, DecodeError, r54
+   91  GetField r50, r51, .truncated, #1    ; 51:24
+   92  ToText r40, r50, s64                 ; 51:22
+   93  GetField r30, r17, .onOpen, #0       ; 52:22
+   94  IsNull r66, r30
+   95  JumpIfFalse r66, -> 98               ; 52:21
+   96  LoadConst r65, "none"                ; 52:47
+   97  Jump -> 99                           ; 52:21
+   98  LoadConst r65, "set"                 ; 52:56
+   99  LoadConst r67, " "                   ; 52:19
+  100  ConcatStr r64, r65, r67
+  101  GetField r31, r17, .onTextMessage, #1 ; 52:65
+  102  IsNull r69, r31
+  103  JumpIfFalse r69, -> 106              ; 52:64
+  104  LoadConst r68, "none"                ; 52:97
+  105  Jump -> 107                          ; 52:64
+  106  LoadConst r68, "set"                 ; 52:106
+  107  ConcatStr r63, r64, r68              ; 52:19
+  108  LoadConst r70, " "
+  109  ConcatStr r62, r63, r70
+  110  GetField r32, r17, .onBinaryMessage, #2 ; 52:115
+  111  IsNull r72, r32
+  112  JumpIfFalse r72, -> 115              ; 52:114
+  113  LoadConst r71, "none"                ; 52:149
+  114  Jump -> 116                          ; 52:114
+  115  LoadConst r71, "set"                 ; 52:158
+  116  ConcatStr r61, r62, r71              ; 52:19
+  117  LoadConst r73, " "
+  118  ConcatStr r60, r61, r73
+  119  GetField r33, r17, .onClose, #3      ; 52:167
+  120  IsNull r75, r33
+  121  JumpIfFalse r75, -> 124              ; 52:166
+  122  LoadConst r74, "none"                ; 52:193
+  123  Jump -> 125                          ; 52:166
+  124  LoadConst r74, "set"                 ; 52:202
+  125  ConcatStr r59, r60, r74              ; 52:19
+  126  LoadConst r76, " / "
+  127  ConcatStr r58, r59, r76
+  128  GetField r34, r20, .onOpen, #0       ; 52:213
+  129  IsNull r78, r34
+  130  JumpIfFalse r78, -> 133              ; 52:212
+  131  LoadConst r77, "none"                ; 52:238
+  132  Jump -> 134                          ; 52:212
+  133  LoadConst r77, "set"                 ; 52:247
+  134  ConcatStr r57, r58, r77              ; 52:19
+  135  LoadConst r79, " "
+  136  ConcatStr r56, r57, r79
+  137  GetField r35, r20, .onClose, #1      ; 52:256
+  138  IsNull r81, r35
+  139  JumpIfFalse r81, -> 142              ; 52:255
+  140  LoadConst r80, "none"                ; 52:282
+  141  Jump -> 143                          ; 52:255
+  142  LoadConst r80, "set"                 ; 52:291
+  143  ConcatStr r41, r56, r80              ; 52:19
+  144  GetField r92, r8, .headers, #0       ; 53:20
+  145  Call r92, @skate.http.Headers.keys
+  146  Move r91, r92
+  147  Call r91, @skate.array.$Item[].length
+  148  Move r90, r91
+  149  ToText r89, r90, s64
+  150  LoadConst r93, " "                   ; 53:18
+  151  ConcatStr r88, r89, r93
+  152  GetField r96, r8, .body, #1          ; 53:50
+  153  Call r96, @skate.bytes.bytes.length
+  154  Move r95, r96
+  155  ToText r94, r95, s64
+  156  ConcatStr r87, r88, r94              ; 53:18
+  157  LoadConst r97, " "
+  158  ConcatStr r86, r87, r97
+  159  GetField r100, r8, .clientAddress, #5 ; 53:73
+  160  LoadNull r101                        ; 53:98
+  161  Eq r99, r100, r101                   ; 53:73
+  162  JumpIfFalse r99, -> 165              ; 53:72
+  163  LoadConst r98, "none"                ; 53:106
+  164  Jump -> 166                          ; 53:72
+  165  LoadConst r98, "set"                 ; 53:115
+  166  ConcatStr r85, r86, r98              ; 53:18
+  167  LoadConst r102, " "
+  168  ConcatStr r84, r85, r102
+  169  GetField r106, r8, .url, #3          ; 53:123
+  170  GetField r105, r106, .rawQuery, #6
+  171  Call r105, @skate.string.string.length
+  172  Move r104, r105
+  173  ToText r103, r104, s64
+  174  ConcatStr r83, r84, r103             ; 53:18
+  175  LoadConst r107, " "
+  176  ConcatStr r82, r83, r107
+  177  GetField r109, r8, .url, #3          ; 53:153
+  178  Call r109, @skate.http.@toString
+  179  Move r108, r109
+  180  ConcatStr r42, r82, r108             ; 53:18
+  181  GetField r114, r12, .status, #2      ; 54:21
+  182  ToText r113, r114, s64
+  183  LoadConst r115, " "                  ; 54:19
+  184  ConcatStr r112, r113, r115
+  185  GetField r118, r12, .body, #1        ; 54:39
+  186  Call r118, @skate.bytes.bytes.length
+  187  Move r117, r118
+  188  ToText r116, r117, s64
+  189  ConcatStr r111, r112, r116           ; 54:19
+  190  LoadConst r119, " "
+  191  ConcatStr r110, r111, r119
+  192  GetField r123, r12, .headers, #0     ; 54:62
+  193  Call r123, @skate.http.Headers.keys
+  194  Move r122, r123
+  195  Call r122, @skate.array.$Item[].length
+  196  Move r121, r122
+  197  ToText r120, r121, s64
+  198  ConcatStr r43, r110, r120            ; 54:19
+  199  GetField r130, r26, .contentType, #1 ; 55:29
+  200  Call r130, index.shown               ; 55:23
+  201  Move r129, r130
+  202  LoadConst r131, " "                  ; 55:21
+  203  ConcatStr r128, r129, r131
+  204  GetField r133, r26, .contentEncoding, #2 ; 55:62
+  205  Call r133, index.shown               ; 55:56
+  206  Move r132, r133
+  207  ConcatStr r127, r128, r132           ; 55:21
+  208  LoadConst r134, " / "
+  209  ConcatStr r126, r127, r134
+  210  Call r138, @skate.redis.CommandError#default.code ; 55:114
+  211  Move r36, r138
+  212  Move r139, r36
+  213  LoadConst r140, "x"                  ; 55:124
+  214  LoadConst r141, "GET ?"              ; 55:138
+  215  MakeRecord r137, CommandError, r139  ; 55:114
+  216  GetField r136, r137, .code, #0       ; 55:101
+  217  Call r136, index.shown               ; 55:95
+  218  Move r135, r136
+  219  ConcatStr r125, r126, r135           ; 55:21
+  220  LoadConst r142, " / "
+  221  ConcatStr r124, r125, r142
+  222  Call r146, @skate.sql.QueryError#default.code ; 55:176
+  223  Move r37, r146
+  224  LoadConst r147, "x"                  ; 55:186
+  225  LoadConst r148, "SELECT 1"           ; 55:198
+  226  Move r149, r37                       ; 55:176
+  227  MakeRecord r145, QueryError, r147
+  228  GetField r144, r145, .code, #2       ; 55:165
+  229  Call r144, index.shown               ; 55:159
+  230  Move r143, r144
+  231  ConcatStr r44, r124, r143            ; 55:21
+  232  MakeRecord r38, { application: string, decodeError: string, handlers: string, request: string, response: string, unreadable: string }, r39 ; 49:12
+  233  Return r38

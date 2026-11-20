@@ -24,8 +24,8 @@ fn index.main(): { added: string, body: string, chained: string, folded: string,
         let written%2: Headers = call index.headers()
         let written%3: bytes = bytes_from_text("hi")
         let written%4: {} = record {  }
-        let written%5: IpAddress | null = coerce(null to IpAddress | null)
-        Request { written%2, written%3, written%0, written%1, written%4, written%5 }
+        let default%5: IpAddress | null = call @skate.http.Request#default.clientAddress()
+        Request { written%2, written%3, written%0, written%1, written%4, default%5 }
     }
     let twice%7: Request = call @skate.http.$M extends Message.addHeader(call @skate.http.$M extends Message.addHeader(request%6, "set-cookie", "a"), "set-cookie", "b")
     let plain%8: Request = call @skate.http.$M extends Message.setHeader(request%6, "content-type", "text/plain")

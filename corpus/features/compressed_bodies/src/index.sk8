@@ -3,7 +3,7 @@
 // expect: { explicit: 'Ada', form: 'compressed gzip', identity: 'Ada', json: 'compressed gzip', jsonMessage: 'the request\'s body is compressed (`content-encoding: gzip`), and it\'s read as `application/json` as it arrives: send it uncompressed', status: 415, wrongType: 'the request\'s body should be `application/json`, but its content type is `text/plain`' }
 
 import @skate.compression [compress, decompress];
-import @skate.http [Headers, Query, Request, UnsupportedMediaType, Url];
+import @skate.http [Headers, Request, UnsupportedMediaType, Url];
 import @skate.json [Json];
 
 type Signing = { name: string };
@@ -16,13 +16,10 @@ constant posted = (body: bytes, headers: Headers): Request => Request({
         port: 80,
         path: '/entries',
         rawPath: '/entries',
-        query: Query({}),
-        rawQuery: '',
     }),
     headers: headers,
     body: body,
     params: {},
-    clientAddress: null,
 });
 
 constant json = bytes('{"name": "Ada"}');

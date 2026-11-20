@@ -23,13 +23,17 @@ dispatch r9 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBacke
 
 fn index.posted(body%0: string, contentType%1: string): Request {
     return {
-        let written%2: Method = coerce("POST" to Method)
-        let written%3: Url = Url { "http", "example.test", 80: integer, "/entries", "/entries", call @skate.http.Query.from(map_from_record(record {  })), "" }
-        let written%4: Headers = call @skate.http.Headers.from(map_from_record(record { contentType%1 }))
-        let written%5: bytes = bytes_from_text(body%0)
-        let written%6: {} = record {  }
-        let written%7: IpAddress | null = coerce(null to IpAddress | null)
-        Request { written%4, written%5, written%2, written%3, written%6, written%7 }
+        let written%4: Method = coerce("POST" to Method)
+        let written%5: Url = {
+            let default%2: Query = call @skate.http.Url#default.query()
+            let default%3: string = call @skate.http.Url#default.rawQuery()
+            Url { "http", "example.test", 80: integer, "/entries", "/entries", default%2, default%3 }
+        }
+        let written%6: Headers = call @skate.http.Headers.from(map_from_record(record { contentType%1 }))
+        let written%7: bytes = bytes_from_text(body%0)
+        let written%8: {} = record {  }
+        let default%9: IpAddress | null = call @skate.http.Request#default.clientAddress()
+        Request { written%6, written%7, written%4, written%5, written%8, default%9 }
     }
 }
 
