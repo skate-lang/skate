@@ -156,6 +156,22 @@ do for you.
   far over it is, and `code.toSvg()` draws it as `Html` for a page, so
   a TOTP setup page needs no JavaScript: `examples/two-factor` is one.
   `modules` is the grid itself.
+- **Steps and route groups.** A step is a handler with a fourth
+  parameter, `next: Handler<UserContext>`: it can answer without
+  calling `next`, run code after it, `.catch` what it returned, and
+  call it with a context the app declares (`type UserContext extends
+  Context = { user: User }`). `routes.addStep(requireUser)` runs it
+  around the routes added after it, in the order the steps are
+  written, so a handler that takes a `UserContext` can only be added
+  below the step that makes one; a request no route takes runs no
+  step. `routes.addRoutes(group, prefix = '/admin')` adds a group's
+  routes, inside its own steps, under a prefix of fixed segments
+  (E0765), judged with the table's for precedence and conflicts (E0692
+  across groups); the group's routes keep its `checkOrigin`. A
+  handler, group or step whose context no step above it makes is E0728,
+  naming the steps in scope that do, in order. `Routes` now takes two
+  type arguments, `Routes<$Given, $Inner>`, the second defaulting to the
+  first, so `Routes<Context>` still means what it did.
 - **An alias may take type arguments**: `type Step<$Context> =
   (context: $Context, count: integer) => integer;`, and `Step<string>`
   is that function type with `string` filled in, interchangeable with

@@ -15,6 +15,7 @@ import @skate.http [
     Application,
     CloseCode,
     Forbidden,
+    Handler,
     Request,
     Response,
     Routes,
@@ -72,19 +73,37 @@ constant say = (
 
 constant chat = WebSocketHandler.create(onOpen = join, onTextMessage = say);
 
-// `GET /chat/:room`, sent by `new WebSocket(…)`: an ordinary route. It
-// refuses a visitor with no session, and answers the rest with the
-// upgrade, which checks the handshake and the `Origin`. `guard` wraps
-// the handler so the connection ends when the session does (close code
-// 3000) and keeps the session from going idle meanwhile.
-constant handleChat = (
+// What the routes below `requireVisitor` are given: only it makes one,
+// so a handler that takes one can't be reached by a visitor with no
+// session.
+type VisitorContext extends Context = { visitor: Visitor };
+
+// A step: refuses a visitor with no session before the route's handler
+// runs, and hands the rest on with who they are.
+constant requireVisitor = (
     context: Context,
+    request: Request,
+    response: Response,
+    next: Handler<VisitorContext>,
+): Result<Response, Error> => {
+    constant visitor = try context.sessions.read(request) ??
+        fail Forbidden({ reason: 'say who you are first' });
+    return next(VisitorContext({ ...context, visitor }), request, response);
+};
+
+// `GET /chat/:room`, sent by `new WebSocket(…)`: an ordinary route,
+// below `requireVisitor`, so its step runs around the handshake. It
+// answers with the upgrade, which checks the handshake and the
+// `Origin`. `guard` wraps the handler so the connection ends when the
+// session does (close code 3000) and keeps the session from going idle
+// meanwhile. The connection's functions take a plain `Context`: `say`
+// reads the visitor's name afresh for each line, rather than the one
+// the step read at the handshake.
+constant handleChat = (
+    context: VisitorContext,
     request: Request<{ room: string }>,
     response: Response,
 ): Result<Response, Error> => {
-    if (try context.sessions.read(request) == null) {
-        fail Forbidden({ reason: 'say who you are first' });
-    }
     constant seat = Seat({ room: request.params.room, said: 0 });
     return response.upgrade(request, context.sessions.guard(chat), context, seat);
 };
@@ -114,10 +133,12 @@ constant handleSignOut = (
     return session.remove(response.setText('signed out'));
 };
 
+// Signing in and out are for anyone; the chat is for visitors who have.
 constant pages = Routes.create(Context)
-    .add('GET', '/chat/:room', handleChat)
     .add('POST', '/signin', handleSignIn)
-    .add('POST', '/signout', handleSignOut);
+    .add('POST', '/signout', handleSignOut)
+    .addStep(requireVisitor)
+    .add('GET', '/chat/:room', handleChat);
 
 constant respond = (context: Context, request: Request, response: Response): Response =>
     pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));

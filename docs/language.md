@@ -629,7 +629,9 @@ constant respond = (context: Context, request: Request, response: Response): Res
   **What the server answers itself is always logged**, whatever `log.requests` says, because the app never sees those requests: a body over `limits.body` (413), one slower than `limits.time` to arrive (408) or one that can't be read (400) is a `warning`, and a full queue or a request that waited longer than `server.queue.wait` (503) is an `error`, each naming the setting behind it: `POST /upload 413 12ms: the body is over limits.body (8MB)`. A request the server couldn't read at all (a malformed request line or headers, answered 400, 414 or 431) and headers that didn't arrive within 10 seconds (the connection is closed) get a `warning` too. A client closing its connection isn't logged.
 
   **A WebSocket has one reference**, its handshake's, written on every entry any of its runs makes, so `grep` on it gives the connection's whole story, as a request's does. With `log.requests` on, the server writes two lines of its own for it: the handshake, as any request's, `GET /chat/lobby 101 2ms`, and its end, with the code it closed with, how long it was open and how many messages went each way (never their text, and no line per message: `debug` from the app is the tool for that): `GET /chat/lobby closed 1000 after 12m31s: 48 received, 310 sent`. A close the server chose for a reason the app can't see is always logged, whatever `log.requests` says, as it's made, naming the setting or the reason: `GET /chat/lobby closed 1009 after 4s: a message was over websockets.message (64KB)`, at `warning` (1002, 1003, 1007, 1009, 1013) or `error` (1011, and 1013 for a full queue); so is a handshake refused because `websockets.maximum` are open (503, `error`).
-- **Routing.** A **`Routes`** table, `Routes.create(Context).add('GET', '/entries/:id', handleEntry)…`, holds a method, a pattern and a handler per route, and `pages.dispatch(context, request, response)` runs the handler of the route that takes the request. **Patterns are URL Pattern syntax**, for the path: `:id`, `:id(\\d+)` (a constraint, a regular expression with `\d` as `[0-9]`), `*`, `{/:slug}?`, `:tag+`, `:tag*`. **The parameters' type is the handler's**: `handleEntry`'s `request: Request<{ id: integer }>` makes `:id` an `integer`, read into `request.params`. A request no route has matched is plain **`Request`**, a `Request<{}>`. **The most specific route wins, whatever order they were added in**: a literal segment beats a parameter, a parameter beats a wildcard, and a route whose values don't fit its types (`/entries/abc`, or `042`, since a path's integers have one spelling) doesn't take the request, so a less specific one may. Two routes for one method that a path could match with neither more specific **conflict**, two parameters of different kinds at one position included: a table written as one chain of `add` calls is checked when the program is (E0692), and one built another way refuses the route as the program loads. Patterns and their names against the handler's type are checked when the program is too (E0690, E0691); a repeated parameter fills an array, an optional one a field that allows `null`. Matching splits the raw path into segments before decoding each, so `%2F` stays inside its segment. **`dispatch` fails with `NotFound`**, or with **`MethodNotAllowed`** (405) when a route has the path for other methods, whose `allow` header `answer` sets, and **refuses a cross-origin request that changes something** once a route has taken it (`Forbidden`, 403; see *Cross-origin requests*); a `GET` route answers `HEAD`, and the server sends `HEAD` no body. **`Route.create('/entries/:id', type { id: integer })`** makes a route on its own: `entryRoute.fill({ id: 7 })` builds `/entries/7`, each value percent-encoded, and `entryRoute.match(request)` gives a `Request<{ id: integer }> | null`, for an app that dispatches by hand. A helper that takes any matched request takes a `Message` (headers and body) or is generic, `Request<$Params>`. **`Handler<$Context>`** names a handler's type, an alias for `(context: $Context, request: Request, response: Response) => Result<Response, Error>`, so a function that takes the handler it hands on writes `next: Handler<UserContext>`, and any function of that shape is one. Prefix groups and middleware are **(later)**.
+- **Routing.** A **`Routes`** table, `Routes.create(Context).add('GET', '/entries/:id', handleEntry)…`, holds a method, a pattern and a handler per route, and `pages.dispatch(context, request, response)` runs the handler of the route that takes the request. **Patterns are URL Pattern syntax**, for the path: `:id`, `:id(\\d+)` (a constraint, a regular expression with `\d` as `[0-9]`), `*`, `{/:slug}?`, `:tag+`, `:tag*`. **The parameters' type is the handler's**: `handleEntry`'s `request: Request<{ id: integer }>` makes `:id` an `integer`, read into `request.params`. A request no route has matched is plain **`Request`**, a `Request<{}>`. **The most specific route wins, whatever order they were added in**: a literal segment beats a parameter, a parameter beats a wildcard, and a route whose values don't fit its types (`/entries/abc`, or `042`, since a path's integers have one spelling) doesn't take the request, so a less specific one may. Two routes for one method that a path could match with neither more specific **conflict**, two parameters of different kinds at one position included: a table the checker can read (a chain of `add`, `addFile`, `addStep` and `addRoutes` from `Routes.create`, each group written in place or a top-level constant, here or imported, with literal patterns and prefixes) is checked when the program is (E0692), and one built another way refuses the route as the program loads. Patterns and their names against the handler's type are checked when the program is too (E0690, E0691); a repeated parameter fills an array, an optional one a field that allows `null`. Matching splits the raw path into segments before decoding each, so `%2F` stays inside its segment. **`dispatch` fails with `NotFound`**, or with **`MethodNotAllowed`** (405) when a route has the path for other methods, whose `allow` header `answer` sets, and **refuses a cross-origin request that changes something** once a route has taken it (`Forbidden`, 403; see *Cross-origin requests*); a `GET` route answers `HEAD`, and the server sends `HEAD` no body. **`Route.create('/entries/:id', type { id: integer })`** makes a route on its own: `entryRoute.fill({ id: 7 })` builds `/entries/7`, each value percent-encoded, and `entryRoute.match(request)` gives a `Request<{ id: integer }> | null`, for an app that dispatches by hand. A helper that takes any matched request takes a `Message` (headers and body) or is generic, `Request<$Params>`. **`Handler<$Context>`** names a handler's type, an alias for `(context: $Context, request: Request, response: Response) => Result<Response, Error>`, so a function that takes the handler it hands on writes `next: Handler<UserContext>`, and any function of that shape is one.
+- **Steps.** Code that runs around handlers (signing in, timing, catching a failure) is a **step**: a handler with a fourth parameter, `next`, the handler it hands on. `(context: Context, request: Request, response: Response, next: Handler<UserContext>): Result<Response, Error>`. It **stops the request** by returning or failing without calling `next`, **runs code after the handler** after the call, and **catches its failure** with `.catch` on what `next` returned. It's a plain function, tested by calling it with a `next` of its own; the standard library exports no type for it. **`routes.addStep(requireUser)` runs the step around the routes added after it, and only those**, steps in the order they're written: in `Routes.create(Context).add('GET', '/', handleHome).addStep(timed).addStep(requireUser).add('GET', '/account', handleAccount)`, `/` runs no step, and `/account` runs `timed`, then `requireUser`, then the handler. Each route keeps the steps above it, composed once, as the table is built, so a step costs a call per request and nothing more. **A step changes the context by building one the app declares**: `type UserContext extends Context = { user: User };`, then `next(UserContext({ ...context, user }), request, response)`; with `extends`, a handler written for a `Context` still takes one. A check that adds no field still makes a type of its own (`type AdminContext extends UserContext = {};`, `next(AdminContext({ ...context }), …)`), and since records are nominal only that step makes one. The table carries both contexts, **`Routes<$Given, $Inner>`**: what `dispatch` is given, and what a route added now receives. `Routes.create(Context)` is a `Routes<Context, Context>` (`Routes<Context>` for short, since `$Inner` defaults to `$Given`), `addStep` turns `$Inner` into the context the step's `next` takes, and `add` checks each handler against `$Inner`. So **a handler that takes a `UserContext` can only be added below the step that makes one**: anywhere else is E0728, which names the steps in scope that make it, in the order to add them; the same goes for a step given a context it doesn't take. Nothing requires steps to come before routes; a step that keeps its type (`timed`) written below some routes simply doesn't cover them. A step generic in its context, `(context: $Context, …, next: Handler<$Context>)`, hands on whatever it's given; one written for a `Context` hands on a `Context`, and E0728 says so below it. **The handler's `params` are its route's**, matched before any step ran, whatever request a step hands on. **A request no route takes runs no step**: it goes straight to `NotFound` or `MethodNotAllowed`, so a 404 costs no session read. Code for every request, matched or not (security headers on a 404, timing, rate limits, a CORS preflight), goes in `onRequest` around `dispatch`. **WebSocket and event-stream routes are `GET` routes**, so their steps run around the handshake and the handler passes the context they made to `upgrade` or `setEventStream`; steps don't run for a connection's events, and `guard` is still the handler's to call.
+- **Groups.** **`routes.addRoutes(group, prefix = '/admin')`** adds every route of another table, each inside the group's own steps and then the steps above `addRoutes`, at its pattern under the prefix: `/users` is `/admin/users`, and the group's `/` is `/admin` itself. The routes are **flattened into the one table**, so the most specific still wins and two that conflict are refused (E0692) across groups as within one. `group` is made for exactly the context the steps above `addRoutes` hand on (E0728 otherwise). **The prefix is fixed segments**, starting with `/` and not ending with one; leave it out for a group that shares steps but no path. A parameter, a wildcard or a group in a prefix is E0765, since a route's parameters are checked where it's added: write `:org` in each route's own pattern instead. Groups nest, their prefixes joining. **A group's routes keep its `checkOrigin`**, so `Routes.create(Context, checkOrigin = false)` for webhooks stays unchecked inside a table that checks. The checker reads a table's routes with their steps, the way the conflict check does, for a listing of each route and its steps (`GET /account  requireUser → handleAccount`); the `skate routes` command that prints it is **(later)**.
 - **A query decodes into a type**: `request.url.query.decode(type { page: integer })`, as a form's body does, with every parameter that doesn't fit reported at once in an **`InvalidQuery`** (400), whose issues name the parameters (`answer`'s JSON lists them as `{ "parameter": "page", … }`).
 
 ### Cookies, locks and sessions
@@ -1701,7 +1703,7 @@ export constant app = Application.create(
 ```
 
 
-A chat, two-way and for signed-in visitors only, over WebSockets on Redis: a route that refuses a visitor with no session, a connection whose state is its room and how many lines it has said (never who the visitor is, which is read from the session for every line), `sessions.guard` so the connection lasts as long as the session (*Cookies, locks and sessions*), and every line sent to the room through a `Broadcast` on the same Redis that keeps the sessions, so signing out on one server closes the visitor's connections on all of them. Its tests are `src/index.test.sk8` beside it, on a real Redis with its channels intercepted, and `skate serve`'s own tests serve it two processes at once.
+A chat, two-way and for signed-in visitors only, over WebSockets on Redis: a step that refuses a visitor with no session around the chat route's handshake, a connection whose state is its room and how many lines it has said (never who the visitor is, which is read from the session for every line), `sessions.guard` so the connection lasts as long as the session (*Cookies, locks and sessions*), and every line sent to the room through a `Broadcast` on the same Redis that keeps the sessions, so signing out on one server closes the visitor's connections on all of them. Its tests are `src/index.test.sk8` beside it, on a real Redis with its channels intercepted, and `skate serve`'s own tests serve it two processes at once.
 
 <!-- example: examples/chat/src/index.sk8 -->
 ```sk8
@@ -1722,6 +1724,7 @@ import @skate.http [
     Application,
     CloseCode,
     Forbidden,
+    Handler,
     Request,
     Response,
     Routes,
@@ -1779,19 +1782,37 @@ constant say = (
 
 constant chat = WebSocketHandler.create(onOpen = join, onTextMessage = say);
 
-// `GET /chat/:room`, sent by `new WebSocket(…)`: an ordinary route. It
-// refuses a visitor with no session, and answers the rest with the
-// upgrade, which checks the handshake and the `Origin`. `guard` wraps
-// the handler so the connection ends when the session does (close code
-// 3000) and keeps the session from going idle meanwhile.
-constant handleChat = (
+// What the routes below `requireVisitor` are given: only it makes one,
+// so a handler that takes one can't be reached by a visitor with no
+// session.
+type VisitorContext extends Context = { visitor: Visitor };
+
+// A step: refuses a visitor with no session before the route's handler
+// runs, and hands the rest on with who they are.
+constant requireVisitor = (
     context: Context,
+    request: Request,
+    response: Response,
+    next: Handler<VisitorContext>,
+): Result<Response, Error> => {
+    constant visitor = try context.sessions.read(request) ??
+        fail Forbidden({ reason: 'say who you are first' });
+    return next(VisitorContext({ ...context, visitor }), request, response);
+};
+
+// `GET /chat/:room`, sent by `new WebSocket(…)`: an ordinary route,
+// below `requireVisitor`, so its step runs around the handshake. It
+// answers with the upgrade, which checks the handshake and the
+// `Origin`. `guard` wraps the handler so the connection ends when the
+// session does (close code 3000) and keeps the session from going idle
+// meanwhile. The connection's functions take a plain `Context`: `say`
+// reads the visitor's name afresh for each line, rather than the one
+// the step read at the handshake.
+constant handleChat = (
+    context: VisitorContext,
     request: Request<{ room: string }>,
     response: Response,
 ): Result<Response, Error> => {
-    if (try context.sessions.read(request) == null) {
-        fail Forbidden({ reason: 'say who you are first' });
-    }
     constant seat = Seat({ room: request.params.room, said: 0 });
     return response.upgrade(request, context.sessions.guard(chat), context, seat);
 };
@@ -1821,10 +1842,12 @@ constant handleSignOut = (
     return session.remove(response.setText('signed out'));
 };
 
+// Signing in and out are for anyone; the chat is for visitors who have.
 constant pages = Routes.create(Context)
-    .add('GET', '/chat/:room', handleChat)
     .add('POST', '/signin', handleSignIn)
-    .add('POST', '/signout', handleSignOut);
+    .add('POST', '/signout', handleSignOut)
+    .addStep(requireVisitor)
+    .add('GET', '/chat/:room', handleChat);
 
 constant respond = (context: Context, request: Request, response: Response): Response =>
     pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
@@ -2304,4 +2327,4 @@ export constant main = (start: integer, step: integer = 1, quiet: boolean = fals
 
 **Provisional** (may change once real Skate code exists): errors as values; `try` for passing failures on; `fail`; `else if`; `string` as `Text<{}>`; what a hole does depending on its value's type; fractional literals defaulting to `decimal`; unions of a single primitive kind; operator hooks that can't fail; named arguments only on direct calls; automatic `Data`; no shadowing; nominal records with structural unions; the `tryMap` family; the concurrency model.
 
-**Not designed yet:** the rest of the request pipeline (middleware, prefix groups of routes); hooks for types you don't own; stored data that no longer decodes after a reload; background jobs; compiled mode's memory model; calling native libraries. [`planned-features.md`](planned-features.md) lists what's planned and what's being considered.
+**Not designed yet:** hooks for types you don't own; stored data that no longer decodes after a reload; background jobs; compiled mode's memory model; calling native libraries. [`planned-features.md`](planned-features.md) lists what's planned and what's being considered.

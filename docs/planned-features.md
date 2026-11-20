@@ -32,9 +32,6 @@ language as currently designed; this file lists what comes after it.
 - **More of `@skate.io`:** `stdin`, files, an in-memory buffer and the
   adapters over a `Writer` (`docs/language.md` §15 has `stdout`,
   `stderr` and `print`).
-- **The request pipeline.** Typed middleware (for example,
-  authentication producing a context with a `user`), prefix groups of
-  routes. Routing and sessions are built (`docs/language.md` §12).
 - **Codec protocols**, one requirement bundle per boundary, declared by
   the format rather than by the language: `JsonCodec`, `SqlCodec` and so
   on, which is how a type that hides what it holds crosses a wire. Today
