@@ -92,7 +92,7 @@ export constant main = (): {
         associated: Élève.créer('Léa').présenter(),
         // `{"café":1}` is 11 bytes with the composed `é` (two bytes);
         // `e` and a separate accent would make it 12.
-        bytes: Json.encode({ café: 1 }).byteLength,
+        bytes: Json.encode(type { café: integer }, { café: 1 }).byteLength,
         captured: crier(),
         // The key is the composed character, U+00E9.
         composed: Map({ café: 1 }).keys.toArray()[0] == 'caf\u{E9}',

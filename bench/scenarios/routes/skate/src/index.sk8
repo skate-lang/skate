@@ -45,7 +45,7 @@ constant text = (title: string, size: integer): string => {
 constant listing = (
     all: Item[],
 ): Handler => (context: Context, request: Request, response: Response): Result<Response, Error> =>
-    ok(response.setJson(all));
+    ok(response.setJson(Item[], all));
 
 // One item of a section, by its `id`.
 constant detail = (
@@ -54,7 +54,7 @@ constant detail = (
     context: Context,
     request: Request<{ id: integer }>,
     response: Response,
-): Result<Response, Error> => ok(response.setJson(all[request.params.id]));
+): Result<Response, Error> => ok(response.setJson(Item | null, all[request.params.id]));
 
 // A page of text.
 constant page = (

@@ -194,13 +194,16 @@ impl Checker<'_> {
         let encoded = Expr {
             kind: ExprKind::Call {
                 callee,
+                // Written as the type the hole holds, as
+                // `Json.encode(Type, value)` writes it: no more fields
+                // than the code holding the value can read.
                 args: vec![
-                    value,
                     Expr {
                         kind: ExprKind::TypeArg(ty),
                         ty,
                         span,
                     },
+                    value,
                 ],
             },
             ty: string,

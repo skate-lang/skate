@@ -218,6 +218,63 @@ SOURCE_FILE
       R_CURLY "}"
     SEMICOLON ";"
   WHITESPACE "\n\n"
+  TYPE_DECL
+    COMMENT "// Sent as `Done`, a `Finished` sends `Done`'s fields and not its secret."
+    WHITESPACE "\n"
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Done"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "done"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Finished"
+    WHITESPACE " "
+    EXTENDS_CLAUSE
+      EXTENDS_KW "extends"
+      WHITESPACE " "
+      PATH_TYPE
+        NAME_REF
+          IDENT "Done"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "secret"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
   BINDING_DECL
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -3354,18 +3411,37 @@ SOURCE_FILE
                 STRING "'json'"
               COMMA ","
               WHITESPACE " "
-              OBJECT_EXPR
-                L_CURLY "{"
-                WHITESPACE " "
-                OBJECT_FIELD
-                  NAME_REF
-                    IDENT "done"
-                  COLON ":"
-                  WHITESPACE " "
-                  LITERAL
-                    INT_NUMBER "3"
-                WHITESPACE " "
-                R_CURLY "}"
+              NAME_REF
+                IDENT "Done"
+              COMMA ","
+              WHITESPACE " "
+              CALL_EXPR
+                NAME_REF
+                  IDENT "Finished"
+                ARG_LIST
+                  L_PAREN "("
+                  OBJECT_EXPR
+                    L_CURLY "{"
+                    WHITESPACE " "
+                    OBJECT_FIELD
+                      NAME_REF
+                        IDENT "done"
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        INT_NUMBER "3"
+                    COMMA ","
+                    WHITESPACE " "
+                    OBJECT_FIELD
+                      NAME_REF
+                        IDENT "secret"
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'SECRET'"
+                    WHITESPACE " "
+                    R_CURLY "}"
+                  R_PAREN ")"
               R_PAREN ")"
           SEMICOLON ";"
         WHITESPACE "\n    "
@@ -4419,6 +4495,25 @@ SOURCE_FILE
               L_PAREN "("
               LITERAL
                 STRING "'nobody'"
+              COMMA ","
+              WHITESPACE " "
+              TYPE_ARG_EXPR
+                TYPE_KW "type"
+                WHITESPACE " "
+                RECORD_TYPE
+                  L_CURLY "{"
+                  WHITESPACE " "
+                  RECORD_TYPE_FIELD
+                    NAME
+                      IDENT "done"
+                    TYPE_ANNOTATION
+                      COLON ":"
+                      WHITESPACE " "
+                      PATH_TYPE
+                        NAME_REF
+                          IDENT "integer"
+                  WHITESPACE " "
+                  R_CURLY "}"
               COMMA ","
               WHITESPACE " "
               OBJECT_EXPR

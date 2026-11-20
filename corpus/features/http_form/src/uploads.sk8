@@ -195,13 +195,13 @@ export constant uploads = (): {
             ),
         ),
         roundTrip: avatar(
-            Request.create('POST', '/avatar').setForm({ caption: 'A cat', picture: cat }),
+            Request.create('POST', '/avatar').setForm(type { caption: string, picture: FormFile }, {
+                caption: 'A cat',
+                picture: cat,
+            }),
         ),
         roundTripMany: gallery(
-            Request.create(
-                'POST',
-                '/avatar',
-            ).setForm({
+            Request.create('POST', '/avatar').setForm(type { pictures: FormFile[] }, {
                 pictures: [
                     cat,
                     FormFile({

@@ -1,0 +1,20 @@
+// An encoder takes the type it writes a value as, first (decision
+// *Encoders take their type explicitly*). The old one-argument form is
+// E0419, with the value's own type as the fix where it can be named: a
+// named type bare, a record type after `type`, and none for a type with
+// arguments, which only a name of its own can pass (E0166). The
+// encoder-types feature case runs the form the fixes write.
+import @skate.http [ConnectionGroups, Response];
+import @skate.json [Json];
+
+type User = { name: string };
+
+constant named = (user: User): string => Json.encode(user);
+
+constant anonymous = (): Json => Json.fromData({ id: 1 });
+
+constant generic = (prices: Map<string, decimal>): string => Json.encode(prices);
+
+constant answered = (response: Response, user: User): Response => response.setJson(user);
+
+constant grouped = (groups: ConnectionGroups, user: User): void => groups.sendJson('room', user);

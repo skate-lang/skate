@@ -3,27 +3,27 @@ source: crates/skate-conformance/tests/features.rs
 description: "a value held as an anonymous record type with fewer fields than it has is written out with only the fields that type lists: JSON, `setJson`, `setForm` (urlencoded and multipart), `Map`, `Query`, `Headers` and a value's rendering"
 ---
 fn index.direct(user%0: { name: string }): string {
-    return call @skate.json.Json.encode(user%0, type { name: string })
+    return call @skate.json.Json.encode(type { name: string }, user%0)
 }
 
 fn index.inUnion(user%0: { name: string } | null): string {
-    return call @skate.json.Json.encode(user%0, type { name: string } | null)
+    return call @skate.json.Json.encode(type { name: string } | null, user%0)
 }
 
 fn index.inArray(users%0: { name: string }[]): string {
-    return call @skate.json.Json.encode(users%0, type { name: string }[])
+    return call @skate.json.Json.encode(type { name: string }[], users%0)
 }
 
 fn index.nested(post%0: { author: { name: string } }): string {
-    return call @skate.json.Json.encode(post%0, type { author: { name: string } })
+    return call @skate.json.Json.encode(type { author: { name: string } }, post%0)
 }
 
 fn index.instant(stamp%0: { at: Timestamp }): string {
-    return call @skate.json.Json.encode(stamp%0, type { at: Timestamp })
+    return call @skate.json.Json.encode(type { at: Timestamp }, stamp%0)
 }
 
 fn index.fromData(user%0: { name: string }): string {
-    return call @skate.json.Json.encode(call @skate.json.Json.fromData(user%0, type { name: string }), type Json)
+    return call @skate.json.Json.encode(type Json, call @skate.json.Json.fromData(type { name: string }, user%0))
 }
 
 fn index.setJson(user%0: { name: string }): string {
@@ -37,13 +37,13 @@ fn index.setJson(user%0: { name: string }): string {
             let arg5%6: {} = call @skate.http.Request.create#default.params(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5)
             let arg6%7: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6)
             call @skate.http.Request.create(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6, arg6%7, type {})
-        }, user%0, type { name: string }).body#1)
+        }, type { name: string }, user%0).body#1)
         if(is_failure(result%8), panic("a JSON body is UTF-8", cause: result%8), unwrap_ok(result%8))
     }
 }
 
 fn index.subtype(named%0: Named): string {
-    return call @skate.json.Json.encode(named%0, type Named)
+    return call @skate.json.Json.encode(type Named, named%0)
 }
 
 fn index.urlencoded(user%0: { name: string }): string {
@@ -57,7 +57,7 @@ fn index.urlencoded(user%0: { name: string }): string {
             let arg5%6: {} = call @skate.http.Request.create#default.params(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5)
             let arg6%7: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6)
             call @skate.http.Request.create(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6, arg6%7, type {})
-        }, user%0, type { name: string }).body#1)
+        }, type { name: string }, user%0).body#1)
         if(is_failure(result%8), panic("a form is UTF-8", cause: result%8), unwrap_ok(result%8))
     }
 }
@@ -72,7 +72,7 @@ fn index.multipart(upload%0: { caption: string, picture: FormFile }): string {
         let arg5%6: {} = call @skate.http.Request.create#default.params(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5)
         let arg6%7: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6)
         call @skate.http.Request.create(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6, arg6%7, type {})
-    }, upload%0, type { caption: string, picture: FormFile })
+    }, type { caption: string, picture: FormFile }, upload%0)
     let leaked%10: boolean = call @skate.string.string.contains({
         let result%9: Result<string, InvalidUtf8> = text_from_bytes(request%8.body#1)
         if(is_failure(result%9), panic("the witness is UTF-8", cause: result%9), unwrap_ok(result%9))

@@ -237,15 +237,14 @@ fn send_text(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(sent(vm, &outbound, Outgoing::Text(text.into())))
 }
 
-/// `stream.sendJson(value)`, written as `setJson` writes a body.
+/// `stream.sendJson(Type, value)`, written as `setJson` writes a body.
 fn send_json(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let outbound = with_stream(vm, args, |s| Arc::clone(&s.outbound))?;
-    // After `value`, the compiler passes its type (`wire_types`).
-    let Value::Type(ty) = vm.arg(args, 2).clone() else {
+    let Value::Type(ty) = vm.arg(args, 1).clone() else {
         return Err(wrong("`sendJson` without a type"));
     };
     let mut text = String::new();
-    crate::json::encode(vm, Some(&ty), vm.arg(args, 1), &mut text)?;
+    crate::json::encode(vm, Some(&ty), vm.arg(args, 2), &mut text)?;
     Ok(sent(vm, &outbound, Outgoing::Text(text.into())))
 }
 

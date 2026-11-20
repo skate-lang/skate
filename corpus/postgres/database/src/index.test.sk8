@@ -77,7 +77,11 @@ constant arrays = (db: Database): Result<string[], Failure> => {
         type { tags: string[], scores: (integer | null)[], none: integer[] },
         sql`SELECT ARRAY['a', 'b''c'] AS tags, ARRAY[3, NULL, -1] AS scores, ARRAY[]::integer[] AS none`,
     );
-    return ok([row.tags.join('|'), Json.encode(row.scores), `{row.none.length}`]);
+    return ok([
+        row.tags.join('|'),
+        Json.encode((integer | null)[], row.scores),
+        `{row.none.length}`,
+    ]);
 };
 
 constant grid = (db: Database): Result<string[], Failure> => {

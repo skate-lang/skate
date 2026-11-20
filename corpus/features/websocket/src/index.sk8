@@ -45,6 +45,10 @@ constant note = (context: Context, line: string): void => {
 
 type Count = { seen: integer };
 
+// Sent as `Said`, a `Heard` sends `Said`'s fields and not its secret.
+type Said = { seen: integer, text: string };
+type Heard extends Said = { secret: string };
+
 // Says it's ready and writes down that it opened.
 constant countOpen = (context: Context, socket: WebSocket, state: Count): Result<Count, Error> => {
     try socket.sendText('ready');
@@ -240,7 +244,7 @@ constant echoJson = (
     state: {},
     text: string,
 ): Result<{}, Error> => {
-    try socket.sendJson({ text, seen: 1 });
+    try socket.sendJson(Said, Heard({ seen: 1, text, secret: 'SECRET' }));
     return ok(state);
 };
 

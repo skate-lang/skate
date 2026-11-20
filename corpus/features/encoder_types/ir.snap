@@ -1,0 +1,132 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "every encoder takes the type it writes a value as, first, and writes exactly that type's fields: a subtype written as its named parent, a record held as an anonymous record type, a union's member and a value passed through a generic wrapper never write a field the type doesn't list, through `Json.encode`, `Json.fromData`, `setJson`, `setForm` (urlencoded and multipart) and a JSON `<script>` hole; naming the subtype, or a union of subtypes, writes its fields"
+---
+fn index.text(request%0: Request): string {
+    return {
+        let result%1: Result<string, InvalidUtf8> = text_from_bytes(request%0.body#1)
+        if(is_failure(result%1), panic("the body is UTF-8", cause: result%1), unwrap_ok(result%1))
+    }
+}
+
+fn index.send($Body%0: type, value%1: $Body): Request {
+    return call @skate.http.$M extends Message.setJson({
+        let arg0%2: Method = coerce("POST" to Method)
+        let arg1%3: string = "/users"
+        let arg2%4: Query = call @skate.http.Request.create#default.query(arg0%2, arg1%3)
+        let arg3%5: Headers = call @skate.http.Request.create#default.headers(arg0%2, arg1%3, arg2%4)
+        let arg4%6: bytes = call @skate.http.Request.create#default.body(arg0%2, arg1%3, arg2%4, arg3%5)
+        let arg5%7: {} = call @skate.http.Request.create#default.params(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6)
+        let arg6%8: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7)
+        call @skate.http.Request.create(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7, arg6%8, type {})
+    }, type $Body, value%1)
+}
+
+fn index.post($Body%0: type, value%1: $Body): Request {
+    return call @skate.http.$M extends Message.setForm({
+        let arg0%2: Method = coerce("POST" to Method)
+        let arg1%3: string = "/users"
+        let arg2%4: Query = call @skate.http.Request.create#default.query(arg0%2, arg1%3)
+        let arg3%5: Headers = call @skate.http.Request.create#default.headers(arg0%2, arg1%3, arg2%4)
+        let arg4%6: bytes = call @skate.http.Request.create#default.body(arg0%2, arg1%3, arg2%4, arg3%5)
+        let arg5%7: {} = call @skate.http.Request.create#default.params(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6)
+        let arg6%8: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7)
+        call @skate.http.Request.create(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7, arg6%8, type {})
+    }, type $Body, value%1)
+}
+
+fn index.written($Body%0: type, value%1: $Body): string {
+    return call @skate.json.Json.encode(type $Body, value%1)
+}
+
+fn index.script(person%0: Public): Html {
+    return add(add("<script type=\"application/json\">", escape(call @skate.json.Json.encode(type Public, person%0) @json_script)), "</script>")
+}
+
+fn index.multipart(upload%0: Upload): string {
+    let request%8: Request = call @skate.http.$M extends Message.setForm({
+        let arg0%1: Method = coerce("POST" to Method)
+        let arg1%2: string = "/avatar"
+        let arg2%3: Query = call @skate.http.Request.create#default.query(arg0%1, arg1%2)
+        let arg3%4: Headers = call @skate.http.Request.create#default.headers(arg0%1, arg1%2, arg2%3)
+        let arg4%5: bytes = call @skate.http.Request.create#default.body(arg0%1, arg1%2, arg2%3, arg3%4)
+        let arg5%6: {} = call @skate.http.Request.create#default.params(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5)
+        let arg6%7: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6)
+        call @skate.http.Request.create(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6, arg6%7, type {})
+    }, type Avatar, coerce(upload%0 to Avatar))
+    let leaked%9: boolean = call @skate.string.string.contains(call index.text(request%8), "SECRET")
+    return {
+        let matched%14: Result<Avatar, UnsupportedMediaType | InvalidForm | InvalidBody> = {
+            let arg0%10: Request = request%8
+            let arg1%11: Avatar = type Avatar
+            let arg2%12: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%10, arg1%11)
+            let arg3%13: Validator<Avatar> | null = call @skate.http.decodeForm#default.rules(arg0%10, arg1%11, arg2%12)
+            call @skate.http.Request.decodeForm(arg0%10, arg1%11, arg2%12, arg3%13)
+        }
+        if(test(matched%14 is UnsupportedMediaType), {
+            let e%15: UnsupportedMediaType = downcast(matched%14 to UnsupportedMediaType)
+            call @skate.http.UnsupportedMediaType.message(e%15)
+        }, if(test(matched%14 is InvalidForm), {
+            let e%16: InvalidForm = downcast(matched%14 to InvalidForm)
+            call @skate.http.InvalidForm.message(e%16)
+        }, if(test(matched%14 is InvalidBody), {
+            let e%17: InvalidBody = downcast(matched%14 to InvalidBody)
+            call @skate.errors.DecodeError.message(coerce(e%17 to DecodeError))
+        }, if(test(matched%14 is Avatar), {
+            let read%18: Avatar = downcast(matched%14 to Avatar)
+            add(add(add(add(read%18.caption#0, "/"), read%18.picture#1.clientName#0), "/"), to_text(leaked%9))
+        }, unreachable))))
+    }
+}
+
+fn index.main(): { anonymous: { encode: string, form: string, fromData: string, setJson: string }, generic: { encode: string, form: string, setJson: string }, named: { array: string, encode: string, form: string, fromData: string, multipart: string, nested: string, script: string, setJson: string }, subtypes: { asItself: string, inUnion: string }, union: { encode: string, form: string, nullable: string } } {
+    let user%0: User = User { "ann", "SECRET" }
+    let admin%1: Admin = Admin { "ann", "SECRET", 1: integer }
+    let cat%2: FormFile = FormFile { "cat.png", "image/png", bytes_from_text("meow") }
+    return record { record { call @skate.json.Json.encode(type { name: string }, coerce(user%0 to { name: string })), call index.text(call @skate.http.$M extends Message.setForm({
+        let arg0%3: Method = coerce("POST" to Method)
+        let arg1%4: string = "/users"
+        let arg2%5: Query = call @skate.http.Request.create#default.query(arg0%3, arg1%4)
+        let arg3%6: Headers = call @skate.http.Request.create#default.headers(arg0%3, arg1%4, arg2%5)
+        let arg4%7: bytes = call @skate.http.Request.create#default.body(arg0%3, arg1%4, arg2%5, arg3%6)
+        let arg5%8: {} = call @skate.http.Request.create#default.params(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7)
+        let arg6%9: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, arg5%8)
+        call @skate.http.Request.create(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, arg5%8, arg6%9, type {})
+    }, type { name: string }, coerce(user%0 to { name: string }))), call @skate.json.Json.encode(type Json, call @skate.json.Json.fromData(type { name: string }, coerce(user%0 to { name: string }))), call index.text(call @skate.http.$M extends Message.setJson({
+        let arg0%10: Method = coerce("POST" to Method)
+        let arg1%11: string = "/users"
+        let arg2%12: Query = call @skate.http.Request.create#default.query(arg0%10, arg1%11)
+        let arg3%13: Headers = call @skate.http.Request.create#default.headers(arg0%10, arg1%11, arg2%12)
+        let arg4%14: bytes = call @skate.http.Request.create#default.body(arg0%10, arg1%11, arg2%12, arg3%13)
+        let arg5%15: {} = call @skate.http.Request.create#default.params(arg0%10, arg1%11, arg2%12, arg3%13, arg4%14)
+        let arg6%16: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%10, arg1%11, arg2%12, arg3%13, arg4%14, arg5%15)
+        call @skate.http.Request.create(arg0%10, arg1%11, arg2%12, arg3%13, arg4%14, arg5%15, arg6%16, type {})
+    }, type { name: string }, coerce(user%0 to { name: string }))) }, record { call index.written(type Public, coerce(user%0 to Public)), call index.text(call index.post(type Public, coerce(user%0 to Public))), call index.text(call index.send(type Public, coerce(user%0 to Public))) }, record { call @skate.json.Json.encode(type Public[], [coerce(user%0 to Public)]: Public[]), call @skate.json.Json.encode(type Public, coerce(user%0 to Public)), call index.text(call @skate.http.$M extends Message.setForm({
+        let arg0%17: Method = coerce("POST" to Method)
+        let arg1%18: string = "/users"
+        let arg2%19: Query = call @skate.http.Request.create#default.query(arg0%17, arg1%18)
+        let arg3%20: Headers = call @skate.http.Request.create#default.headers(arg0%17, arg1%18, arg2%19)
+        let arg4%21: bytes = call @skate.http.Request.create#default.body(arg0%17, arg1%18, arg2%19, arg3%20)
+        let arg5%22: {} = call @skate.http.Request.create#default.params(arg0%17, arg1%18, arg2%19, arg3%20, arg4%21)
+        let arg6%23: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%17, arg1%18, arg2%19, arg3%20, arg4%21, arg5%22)
+        call @skate.http.Request.create(arg0%17, arg1%18, arg2%19, arg3%20, arg4%21, arg5%22, arg6%23, type {})
+    }, type Public, coerce(user%0 to Public))), call @skate.json.Json.encode(type Json, call @skate.json.Json.fromData(type Public, coerce(user%0 to Public))), call index.multipart(Upload { "A cat", cat%2, "SECRET" }), call @skate.json.Json.encode(type Post, Post { "Hi", coerce(user%0 to Public) }), to_text(call index.script(coerce(user%0 to Public))), call index.text(call @skate.http.$M extends Message.setJson({
+        let arg0%24: Method = coerce("POST" to Method)
+        let arg1%25: string = "/users"
+        let arg2%26: Query = call @skate.http.Request.create#default.query(arg0%24, arg1%25)
+        let arg3%27: Headers = call @skate.http.Request.create#default.headers(arg0%24, arg1%25, arg2%26)
+        let arg4%28: bytes = call @skate.http.Request.create#default.body(arg0%24, arg1%25, arg2%26, arg3%27)
+        let arg5%29: {} = call @skate.http.Request.create#default.params(arg0%24, arg1%25, arg2%26, arg3%27, arg4%28)
+        let arg6%30: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%24, arg1%25, arg2%26, arg3%27, arg4%28, arg5%29)
+        call @skate.http.Request.create(arg0%24, arg1%25, arg2%26, arg3%27, arg4%28, arg5%29, arg6%30, type {})
+    }, type Public, coerce(user%0 to Public))) }, record { call @skate.json.Json.encode(type User, user%0), call @skate.json.Json.encode(type Public | User, coerce(admin%1 to Public | User)) }, record { call @skate.json.Json.encode(type Public | Guest, coerce(user%0 to Public | Guest)), call index.text(call @skate.http.$M extends Message.setForm({
+        let arg0%31: Method = coerce("POST" to Method)
+        let arg1%32: string = "/users"
+        let arg2%33: Query = call @skate.http.Request.create#default.query(arg0%31, arg1%32)
+        let arg3%34: Headers = call @skate.http.Request.create#default.headers(arg0%31, arg1%32, arg2%33)
+        let arg4%35: bytes = call @skate.http.Request.create#default.body(arg0%31, arg1%32, arg2%33, arg3%34)
+        let arg5%36: {} = call @skate.http.Request.create#default.params(arg0%31, arg1%32, arg2%33, arg3%34, arg4%35)
+        let arg6%37: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%31, arg1%32, arg2%33, arg3%34, arg4%35, arg5%36)
+        call @skate.http.Request.create(arg0%31, arg1%32, arg2%33, arg3%34, arg4%35, arg5%36, arg6%37, type {})
+    }, type Public | Guest, coerce(user%0 to Public | Guest))), call @skate.json.Json.encode(type Public | null, coerce(user%0 to Public | null)) } }
+}

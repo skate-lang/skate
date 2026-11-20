@@ -366,7 +366,7 @@ constant find = (
     try self.recordUse(key, stored, at, held);
     constant data = stored.data.readAs($Data);
     if (data == null) {
-        constant problem = Json.decode($Data, Json.encode(stored.data));
+        constant problem = Json.decode($Data, Json.encode(Json, stored.data));
         if (problem is failed: DecodeError) {
             constant paths = failed.issues.map((issue) => issue.path).join(', ');
             log(
@@ -534,7 +534,7 @@ export constant save = (
     }
     // A new session, or a renewed one: a new identifier and a new start.
     constant id = bytes.generateRandom(32).toBase64(urlSafe = true);
-    constant stored = Stored({ created: at, seen: at, data: Json.fromData(data) });
+    constant stored = Stored({ created: at, seen: at, data: Json.fromData($Data, data) });
     try sessions.backend.removeExpired(at);
     try sessions.write(keyOf(id), stored);
     if (old != null) {
@@ -587,7 +587,7 @@ constant rewrite = (
     if (kept != null && Json.decode(Stored, kept) is before: Stored) {
         created = before.created;
     }
-    try sessions.write(key, Stored({ created, seen: at, data: Json.fromData(data) }));
+    try sessions.write(key, Stored({ created, seen: at, data: Json.fromData($Data, data) }));
     self.lock.release();
 };
 
@@ -612,7 +612,7 @@ constant mustHold = (self: Session<$Data>, verb: string): void => {
 
 // `stored`, written under `key`, if it's within the size limit.
 constant write = (self: SessionStore<$Data>, key: string, stored: Stored): Result<void, Error> => {
-    constant text = Json.encode(stored);
+    constant text = Json.encode(Stored, stored);
     fail SessionTooLarge({ size: text.byteLength }) if (text.byteLength > limit);
     try self.backend.save(key, text, self.expiry(stored));
 };

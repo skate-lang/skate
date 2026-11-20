@@ -260,8 +260,8 @@ const OPERATIONS: &[Operation] = &[
     Operation {
         predicate: "not_data",
         name: "encode",
-        body: "import @skate.json [Json];\n\nconstant used = (value: {ty}): string => Json.encode(value);\n\nexport constant main = (): string => used({expr});\n",
-        through_generic: "import @skate.json [Json];\n\nconstant generic = (value: $Any): string => Json.encode(value);\n\nconstant used = (value: {ty}): string => generic(value);\n\nexport constant main = (): string => used({expr});\n",
+        body: "import @skate.json [Json];\n\nconstant used = (value: {ty}): string => Json.encode({name}, value);\n\nexport constant main = (): string => used({expr});\n",
+        through_generic: "import @skate.json [Json];\n\nconstant generic = ($Any: type, value: $Any): string => Json.encode($Any, value);\n\nconstant used = (value: {ty}): string => generic({name}, value);\n\nexport constant main = (): string => used({expr});\n",
         property: "",
         says: "",
     },
@@ -299,7 +299,7 @@ const OPERATIONS: &[Operation] = &[
     Operation {
         predicate: "not_data",
         name: "round_trip",
-        body: "import @skate.json [Json];\n\nconstant used = (value: {ty}): string => `{Json.decode({name}, Json.encode(value)) == ok(value)}`;\n\nexport constant main = (): string => used({expr});\n",
+        body: "import @skate.json [Json];\n\nconstant used = (value: {ty}): string => `{Json.decode({name}, Json.encode({name}, value)) == ok(value)}`;\n\nexport constant main = (): string => used({expr});\n",
         through_generic: "",
         property: "true",
         says: "a value survives being written out and read back",

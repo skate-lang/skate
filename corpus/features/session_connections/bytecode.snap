@@ -541,7 +541,7 @@ fn index.follow (src/index.sk8) params=3 captures=0 frame=23
    22  MakeOk r8, r9                        ; 225:5
    23  Return r8
 
-fn index.signingIn (src/index.sk8) params=3 captures=0 frame=17
+fn index.signingIn (src/index.sk8) params=3 captures=0 frame=18
     ; r0=context r1=request r2=response r3=result r4=session
     0  GetField r5, r0, .sessions, #0       ; 233:28
     1  Copy r6, r1                          ; 233:50
@@ -556,23 +556,24 @@ fn index.signingIn (src/index.sk8) params=3 captures=0 frame=17
    10  Return r9
    11  UnwrapOk r4, r3
    12  Move r6, r4                          ; 234:12
-   13  Move r10, r2                         ; 235:9
-   14  LoadConst r11, "in"                  ; 235:26
-   15  Call r10, @skate.http.$M extends Message.setText ; 235:9
-   16  Move r7, r10
-   17  GetField r15, r1, .url, #3           ; 236:25
-   18  GetField r13, r15, .query, #5
-   19  LoadConst r14, "name"                ; 236:47
-   20  Call r13, @skate.http.Query.get      ; 236:25
-   21  Move r12, r13
-   22  IsNull r16, r12
-   23  JumpIfFalse r16, -> 25
-   24  LoadConst r12, ""                    ; 236:58
-   25  MakeRecord r8, Visitor, r12          ; 236:17
+   13  Move r11, r2                         ; 235:9
+   14  LoadConst r12, "in"                  ; 235:26
+   15  Call r11, @skate.http.$M extends Message.setText ; 235:9
+   16  Move r7, r11
+   17  GetField r16, r1, .url, #3           ; 236:25
+   18  GetField r14, r16, .query, #5
+   19  LoadConst r15, "name"                ; 236:47
+   20  Call r14, @skate.http.Query.get      ; 236:25
+   21  Move r13, r14
+   22  IsNull r17, r13
+   23  JumpIfFalse r17, -> 25
+   24  LoadConst r13, ""                    ; 236:58
+   25  MakeRecord r8, Visitor, r13          ; 236:17
    26  LoadBool r9, true                    ; 237:17
-   27  Call r6, @skate.session.Session.save ; 234:12
-   28  Move r5, r6
-   29  Return r5
+   27  LoadConst r10, type Visitor          ; 234:12
+   28  Call r6, @skate.session.Session.save<Visitor>
+   29  Move r5, r6
+   30  Return r5
 
 fn index.signingOut (src/index.sk8) params=3 captures=0 frame=11
     ; r0=context r1=request r2=response r3=result r4=session

@@ -11,6 +11,8 @@ export constant payments = HttpClient.configure(
 type Charged = { id: string };
 
 export constant charge = (amount: integer): Result<string, SendError | Error> => {
-    constant reply = try payments.send(Request.create('POST', '/v1/charges').setForm({ amount }));
+    constant reply = try payments.send(
+        Request.create('POST', '/v1/charges').setForm(type { amount: integer }, { amount }),
+    );
     return ok((try reply.decodeJson(Charged)).id);
 };

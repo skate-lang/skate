@@ -17,7 +17,7 @@ constant decoded = (text: string): Result<bytes, Forbidden> =>
 
 // `claims` signed with `key`.
 constant sign = (key: Secret<bytes>, claims: Claims): string => {
-    constant signed = `{encoded(bytes('{"alg":"HS256","typ":"JWT"}'))}.{encoded(bytes(Json.encode(claims)))}`;
+    constant signed = `{encoded(bytes('{"alg":"HS256","typ":"JWT"}'))}.{encoded(bytes(Json.encode(Claims, claims)))}`;
     return `{signed}.{encoded(computeHmac(key, bytes(signed), 'sha256'))}`;
 };
 

@@ -4,10 +4,10 @@ description: "a type declared with a record body is its own type: construction k
 ---
 fn index.built(): string {
     let wide%0: { x: integer, y: integer, z: integer } = record { 1: integer, 2: integer, 3: integer }
-    return call @skate.json.Json.encode({
+    return call @skate.json.Json.encode(type Point, {
         let value%1: { x: integer, y: integer, z: integer } = wide%0
         Point { value%1.x#0, value%1.y#1 }
-    }, type Point)
+    })
 }
 
 fn index.kind(value%0: Point | Pair): string {

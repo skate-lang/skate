@@ -115,7 +115,7 @@ constant jsonText = (db: Database, documents: Json[]): Result<string[], Failure>
         type { body: Json },
         sql`SELECT body FROM "documents_portable" ORDER BY id`,
     );
-    return ok(rows.map((row) => Json.encode(row.body)));
+    return ok(rows.map((row) => Json.encode(Json, row.body)));
 };
 
 constant transactions = (db: Database): Result<string[], Failure> => {

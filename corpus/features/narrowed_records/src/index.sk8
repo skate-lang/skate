@@ -1,6 +1,6 @@
 // feature: a value held as an anonymous record type with fewer fields than it has is written out with only the fields that type lists: JSON, `setJson`, `setForm` (urlencoded and multipart), `Map`, `Query`, `Headers` and a value's rendering
 // describes: "Records"
-// expect: { compared: { narrowed: false, same: true }, forms: { multipart: 'A cat/cat.png/false', urlencoded: 'name=ann' }, json: { direct: '{"name":"ann"}', fromData: '{"name":"ann"}', inArray: '[{"name":"ann"}]', inUnion: '{"name":"ann"}', instant: '{"at":"1970-01-01T00:00:00Z"}', nested: '{"author":{"name":"ann"}}', setJson: '{"name":"ann"}', subtype: '{"name":"ann","passwordHash":"SECRET"}' }, maps: { headers: 'name', map: 'name', query: 'name', subtype: 'name' }, shown: Shown { held: { name: 'ann' } } }
+// expect: { compared: { narrowed: false, same: true }, forms: { multipart: 'A cat/cat.png/false', urlencoded: 'name=ann' }, json: { direct: '{"name":"ann"}', fromData: '{"name":"ann"}', inArray: '[{"name":"ann"}]', inUnion: '{"name":"ann"}', instant: '{"at":"1970-01-01T00:00:00Z"}', nested: '{"author":{"name":"ann"}}', setJson: '{"name":"ann"}', subtype: '{"name":"ann"}' }, maps: { headers: 'name', map: 'name', query: 'name', subtype: 'name' }, shown: Shown { held: { name: 'ann' } } }
 
 import @skate.http [
     FormFile,
@@ -19,7 +19,8 @@ import @skate.timestamp [Timestamp];
 type User = { name: string, passwordHash: string };
 type Post = { title: string, author: User };
 
-// Named and nominal: held as `Named`, an `Admin` is still an `Admin`.
+// Named and nominal: held as `Named`, an `Admin` is still an `Admin`,
+// and written as `Named` it writes `Named`'s fields.
 type Named = { name: string };
 type Admin extends Named = { passwordHash: string };
 
@@ -32,24 +33,33 @@ type Avatar = { caption: string, picture: FormFile };
 // layout says its fields' types, so its value is shown as they say.
 type Shown = { held: { name: string } };
 
-constant direct = (user: { name: string }): string => Json.encode(user);
-constant inUnion = (user: { name: string } | null): string => Json.encode(user);
-constant inArray = (users: { name: string }[]): string => Json.encode(users);
+constant direct = (user: { name: string }): string => Json.encode(type { name: string }, user);
+constant inUnion = (user: { name: string } | null): string =>
+    Json.encode(type { name: string } | null, user);
+constant inArray = (users: { name: string }[]): string =>
+    Json.encode(type { name: string }[], users);
 // The outer type drops `title`, the inner one `passwordHash`.
-constant nested = (post: { author: { name: string } }): string => Json.encode(post);
+constant nested = (post: { author: { name: string } }): string =>
+    Json.encode(type { author: { name: string } }, post);
 // A field's type comes from the type it's held as, not from the value:
 // the wider value's `at` is still an instant.
-constant instant = (stamp: { at: Timestamp }): string => Json.encode(stamp);
-constant fromData = (user: { name: string }): string => Json.encode(Json.fromData(user));
+constant instant = (stamp: { at: Timestamp }): string => Json.encode(type { at: Timestamp }, stamp);
+constant fromData = (user: { name: string }): string =>
+    Json.encode(Json, Json.fromData(type { name: string }, user));
 constant setJson = (user: { name: string }): string =>
-    string(Request.create('POST', '/users').setJson(user).body) ?? panic('a JSON body is UTF-8');
-constant subtype = (named: Named): string => Json.encode(named);
+    string(Request.create('POST', '/users').setJson(type { name: string }, user).body) ??
+        panic('a JSON body is UTF-8');
+constant subtype = (named: Named): string => Json.encode(Named, named);
 
 constant urlencoded = (user: { name: string }): string =>
-    string(Request.create('POST', '/users').setForm(user).body) ?? panic('a form is UTF-8');
+    string(Request.create('POST', '/users').setForm(type { name: string }, user).body) ??
+        panic('a form is UTF-8');
 
 constant multipart = (upload: { caption: string, picture: FormFile }): string => {
-    constant request = Request.create('POST', '/avatar').setForm(upload);
+    constant request = Request.create(
+        'POST',
+        '/avatar',
+    ).setForm(type { caption: string, picture: FormFile }, upload);
     // The body holds the file's bytes, so it's read as text only to
     // look for the secret.
     constant leaked = (string(request.body) ?? panic('the witness is UTF-8')).contains('SECRET');

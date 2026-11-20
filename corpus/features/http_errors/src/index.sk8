@@ -25,7 +25,7 @@ constant find = (id: integer): Result<string, Error> => {
 
 // The standard library's `HttpError`s pass through `Error` the same way.
 constant parse = (text: string): Result<string, Error> =>
-    ok(Json.encode(try Json.decode(Json, text)));
+    ok(Json.encode(Json, try Json.decode(Json, text)));
 
 // A success gives its own value. On a failure, one arm for every `HttpError`, the app's own and the standard
 // library's alike, reading both its status and its message. Anything else

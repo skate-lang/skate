@@ -811,15 +811,13 @@ fn with_body(vm: &mut Vm<'_>, args: Args, content_type: &str, body: Vec<u8>) -> 
     vm.with_field(&message, "body", Value::bytes(body))
 }
 
-/// `message.setJson(value)`.
+/// `message.setJson(Type, value)`.
 fn message_set_json(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    // After `value`, the compiler passes the value's type: see
-    // `wire_types`.
-    let Value::Type(ty) = vm.arg(args, 2).clone() else {
+    let Value::Type(ty) = vm.arg(args, 1).clone() else {
         return Err(wrong("`setJson` without a type"));
     };
     let mut body = String::new();
-    crate::json::encode(vm, Some(&ty), vm.arg(args, 1), &mut body)?;
+    crate::json::encode(vm, Some(&ty), vm.arg(args, 2), &mut body)?;
     Ok(with_body(vm, args, "application/json", body.into_bytes()))
 }
 
@@ -834,14 +832,14 @@ fn message_set_text(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     ))
 }
 
-/// `message.setForm(value)`: the record written as JSON would write it,
-/// then flattened into name/value pairs, `card[number]` for a nested
-/// record's field and the name repeated for an array's items.
+/// `message.setForm(Type, value)`: the record written as JSON would
+/// write it, then flattened into name/value pairs, `card[number]` for a
+/// nested record's field and the name repeated for an array's items.
 fn message_set_form(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    let Value::Type(ty) = vm.arg(args, 2).clone() else {
+    let Value::Type(ty) = vm.arg(args, 1).clone() else {
         return Err(wrong("`setForm` without a type"));
     };
-    let value = vm.arg(args, 1).clone();
+    let value = vm.arg(args, 2).clone();
     if let Some(file_tag) = crate::json::form_file_tag(vm)
         && holds_file(&value, file_tag)
     {
@@ -849,7 +847,7 @@ fn message_set_form(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         return Ok(with_body(vm, args, &content_type, body));
     }
     let mut text = String::new();
-    crate::json::encode(vm, Some(&ty), vm.arg(args, 1), &mut text)?;
+    crate::json::encode(vm, Some(&ty), &value, &mut text)?;
     let tree = crate::json::parse(&text)
         .map_err(|_| wrong("`setForm`'s value didn't read back as JSON"))?;
     if !matches!(crate::json::node(&tree), Json::Object(_)) {
@@ -899,10 +897,8 @@ fn form_parts(
         ));
     };
     let code = vm.code();
-    // The fields the value's type lists, by name: a value held as a
-    // record type with fewer fields than it has sends only those. (A
-    // form without a file is written as JSON writes it, which sends a
-    // subtype's own fields when it's held as its named parent.)
+    // The fields the call's type lists, by name: a value with more
+    // fields than that type sends only those, as JSON writes it.
     let fields = skate_vm::written_fields(code, Some(ty), record, skate_vm::Narrowing::Every)
         .ok_or_else(|| wrong("`setForm` of a record without a field its type lists"))?;
     let mut parts = Vec::new();

@@ -73,6 +73,7 @@ constant clock = (): string => {
 // as what it holds.
 constant encoded = (): string =>
     Json.encode(
+        Event,
         Event({
             name: 'launch',
             at: Timestamp.fromSeconds(1_762_041_600),
@@ -131,7 +132,7 @@ constant refusedJson = (): string => match (Json.decode(Reading, '{"at":"tuesday
 constant written = (): string => {
     constant at = Timestamp.fromSeconds(1_762_041_600);
     constant half = Timestamp.fromMicroseconds(1_700_000_000_500_000);
-    return `{Json.encode(Timestamp.fromSeconds(0))}/{Json.encode([at, half])}`;
+    return `{Json.encode(Timestamp, Timestamp.fromSeconds(0))}/{Json.encode(Timestamp[], [at, half])}`;
 };
 
 // Records with the same field names share one layout at run time, and
@@ -140,7 +141,7 @@ constant written = (): string => {
 // shape's type now carries its own.
 constant shared = (): string => {
     constant count = { at: 3 };
-    return `{count.at}/{Json.encode({ at: Timestamp.fromSeconds(0) })}`;
+    return `{count.at}/{Json.encode(type { at: Timestamp }, { at: Timestamp.fromSeconds(0) })}`;
 };
 
 export constant main = (): {

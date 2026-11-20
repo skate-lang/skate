@@ -1,5 +1,5 @@
 // JSON text to values and back: `Json.decode(User, text)` reads a
-// `User`, `Json.encode(user)` writes one.
+// `User`, `Json.encode(User, user)` writes one.
 
 import @skate.errors [DecodeError, Validator];
 
@@ -35,14 +35,18 @@ export constant Json.decode = (
     rules: Validator<$Value> | null = null,
 ): Result<$Value, InvalidJson | DecodeError> => native;
 
-// `value` as JSON text: records as objects (fields in declared order),
-// arrays as arrays, a `decimal` with its places (`1.50`).
-export constant Json.encode = (value: $Value extends Data): string => native;
+// `value` written as a `$Value`, as JSON text: records as objects
+// (fields in declared order), arrays as arrays, a `decimal` with its
+// places (`1.50`). A record is written with the fields `$Value` lists
+// and no others, so `Json.encode(Public, user)` leaves out a field only
+// a `User extends Public` has: the type at the call is what leaves the
+// program.
+export constant Json.encode = ($Value: type extends Data, value: $Value): string => native;
 
-// `value` as a `Json`, the tree `Json.encode` would write, for keeping
-// typed data where any JSON fits (a session's data, a payload) and
-// reading it back with `readAs`.
-export constant Json.fromData = (value: $Value extends Data): Json => native;
+// `value` written as a `$Value`, as a `Json`: the tree `Json.encode`
+// would write, for keeping typed data where any JSON fits (a session's
+// data, a payload) and reading it back with `readAs`.
+export constant Json.fromData = ($Value: type extends Data, value: $Value): Json => native;
 
 // `json['key']` and `json[0]` are read with these: the member named
 // `key`, or `null` if there's none or this isn't an object; the item at

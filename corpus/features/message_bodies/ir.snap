@@ -20,7 +20,7 @@ fn index.main(): { form: string, json: string, kept: string, method: string } {
         let arg5%6: {} = call @skate.http.Request.create#default.params(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5)
         let arg6%7: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6)
         call @skate.http.Request.create(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6, arg6%7, type {})
-    }, charge%0, type Charge)
+    }, type Charge, charge%0)
     let json%16: Request = call @skate.http.$M extends Message.setJson({
         let arg0%9: Method = coerce("POST" to Method)
         let arg1%10: string = "/v1/notes"
@@ -30,7 +30,7 @@ fn index.main(): { form: string, json: string, kept: string, method: string } {
         let arg5%14: {} = call @skate.http.Request.create#default.params(arg0%9, arg1%10, arg2%11, arg3%12, arg4%13)
         let arg6%15: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%9, arg1%10, arg2%11, arg3%12, arg4%13, arg5%14)
         call @skate.http.Request.create(arg0%9, arg1%10, arg2%11, arg3%12, arg4%13, arg5%14, arg6%15, type {})
-    }, record { 7: integer, null }, type { id: integer, note: null })
+    }, type { id: integer, note: null }, record { 7: integer, null })
     let made%17: Response = call @skate.http.$M extends Message.setText(call @skate.http.Response.setStatus(call @skate.test.createResponse(), g15), "made")
     return record { call index.shown(formed%8), call index.shown(json%16), add(add(add(add(to_text(made%17.status#2), " "), or_else(call @skate.http.Headers.get(made%17.headers#0, "content-type"), "")), " "), {
         let result%18: Result<string, InvalidUtf8> = text_from_bytes(made%17.body#1)

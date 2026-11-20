@@ -14,7 +14,7 @@ constant describe = (result: Result<Order, Error>): string => match (result) {
 
 constant shown = (value: Json | null): string => match (value) {
     null => 'absent',
-    json: Json => (json.isNull) ? 'null' : Json.encode(json),
+    json: Json => (json.isNull) ? 'null' : Json.encode(Json, json),
 };
 
 constant request = (contentType: string, body: string): Request => Request({
@@ -62,15 +62,15 @@ export constant main = (): string[] => {
         shown(user?.['tags']?.[1]),
         shown(user?.['tags']?.[2]),
         shown(event['n']),
-        Json.encode(defaults),
+        Json.encode(Json, defaults),
         // A std getter written in Skate, not native: a request's body
         // that isn't JSON answers 400.
         `status {InvalidJsonBody({ line: 1, column: 1, reason: 'x' }).status}`,
         `{event['n']?.readAs(decimal) ?? 0}`,
         `{event.keys?.length ?? 0} members`,
-        Json.encode(event),
-        Json.encode(kept),
-        Json.encode(Json.decode(Order, orderText) ?? panic('valid')),
+        Json.encode(Json, event),
+        Json.encode(Event, kept),
+        Json.encode(Order, Json.decode(Order, orderText) ?? panic('valid')),
         describe(request('application/json; charset=utf-8', orderText).decodeJson(Order)),
         describe(request('application/vnd.api+json', orderText).decodeJson(Order)),
         describe(request('Application/JSON', orderText).decodeJson(Order)),

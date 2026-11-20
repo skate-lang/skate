@@ -243,7 +243,7 @@ fn index.ordered(): string {
         if(is_failure(result%5), panic("published", cause: result%5), unwrap_ok(result%5))
     }
     {
-        let result%6: Result<void, PublishError> = call @skate.broadcast.Broadcast.sendJson(g25, "n", 3: integer)
+        let result%6: Result<void, PublishError> = call @skate.broadcast.Broadcast.sendJson(g25, "n", type Third, coerce(Thirded { 3: integer, "SECRET" } to Third))
         if(is_failure(result%6), panic("sent", cause: result%6), unwrap_ok(result%6))
     }
     return call index.seen(ida%3)

@@ -429,21 +429,31 @@ export constant removeHeader = (self: $M extends Message, name: string): $M => n
 
 // The page as the body, with `text/html; charset=utf-8`.
 export constant setHtml = (self: Response, body: Html<{}>): Response => native;
-// `value` as JSON, with `application/json`, on a response or a request
-// to send. A response keeps its status, as for `setHtml` and `setText`:
+// `value` written as a `$Value` in JSON, as `Json.encode` writes it,
+// with `application/json`, on a response or a request to send. A
+// response keeps its status, as for `setHtml` and `setText`:
 // set another with `setStatus`,
-// `response.setStatus(Status.created).setJson(order)`.
-export constant setJson = (self: $M extends Message, value: $Value extends Data): $M => native;
+// `response.setStatus(Status.created).setJson(Order, order)`.
+export constant setJson = (
+    self: $M extends Message,
+    $Value: type extends Data,
+    value: $Value,
+): $M => native;
 // `content` as the body, with `text/plain; charset=utf-8`.
 export constant setText = (self: $M extends Message, content: string): $M => native;
-// `value` as a urlencoded form, with
+// `value` written as a `$Value` (its fields, as `Json.encode` writes
+// them) in a urlencoded form, with
 // `application/x-www-form-urlencoded`, as payment and sign-in services
 // take one: `{ amount: 2000, card: { number: '4242…' } }` is
 // `amount=2000&card[number]=4242…`. An array repeats its name; a `null`
 // field is left out. `value` must be a record. One that holds a
 // `FormFile` is written as `multipart/form-data` instead, as a browser
 // sends an upload, each file a part of its own.
-export constant setForm = (self: $M extends Message, value: $Value extends Data): $M => native;
+export constant setForm = (
+    self: $M extends Message,
+    $Value: type extends Data,
+    value: $Value,
+): $M => native;
 // Binary content as the body, with the content type given: an image, a
 // PDF, a download. `response.setBody(thumbnail.toJpeg(), 'image/jpeg')`.
 export constant setBody = (self: Response, body: bytes, contentType: string): Response => native;
@@ -640,6 +650,7 @@ constant answerWith = (self: Response, failed: Error, format: 'text' | 'json'): 
             constant errors = query.issues.map((issue) =>
                 ProblemParameter({ parameter: issue.path, detail: issue.reason }));
             return answering.setJson(
+                QueryProblem,
                 QueryProblem({ title, status, detail, errors }),
             ).asProblem(status);
         }
@@ -647,14 +658,16 @@ constant answerWith = (self: Response, failed: Error, format: 'text' | 'json'): 
             constant errors = invalid.issues.map((issue) =>
                 ProblemIssue({ pointer: issue.path, detail: issue.reason }));
             return answering.setJson(
+                InvalidProblem,
                 InvalidProblem({ title, status, detail, errors }),
             ).asProblem(status);
         }
-        return answering.setJson(Problem({ title, status, detail })).asProblem(status);
+        return answering.setJson(Problem, Problem({ title, status, detail })).asProblem(status);
     }
     log('error', failed.message);
     return answering.setStatus(Status.internalServerError) if (format == 'text');
     return answering.setJson(
+        ServerProblem,
         ServerProblem({ title: 'Internal Server Error', status: Status.internalServerError }),
     ).asProblem(Status.internalServerError);
 };
@@ -1107,7 +1120,8 @@ export constant sendText = (self: WebSocket, text: string): Result<void, WebSock
 // `value` written as JSON, as `setJson` writes a body, and sent as text.
 export constant sendJson = (
     self: WebSocket,
-    value: $Value extends Data,
+    $Value: type extends Data,
+    value: $Value,
 ): Result<void, WebSocketClosed> => native;
 
 // Queues `data` as one binary message, byte for byte, and returns at
@@ -1333,7 +1347,8 @@ export constant sendText = (
 // `value` written as JSON, as `setJson` writes a body, and sent as text.
 export constant sendJson = (
     self: EventStream,
-    value: $Value extends Data,
+    $Value: type extends Data,
+    value: $Value,
 ): Result<void, EventStreamClosed> => native;
 
 // Ends the stream once the messages already sent have gone, and its
@@ -1458,7 +1473,8 @@ export constant sendText = (self: ConnectionGroups, name: string, text: string):
 export constant sendJson = (
     self: ConnectionGroups,
     name: string,
-    value: $Value extends Data,
+    $Value: type extends Data,
+    value: $Value,
 ): void => native;
 
 // Closes every connection in the group `name` with `code` and `reason`,

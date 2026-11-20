@@ -1,0 +1,104 @@
+// feature: every encoder takes the type it writes a value as, first, and writes exactly that type's fields: a subtype written as its named parent, a record held as an anonymous record type, a union's member and a value passed through a generic wrapper never write a field the type doesn't list, through `Json.encode`, `Json.fromData`, `setJson`, `setForm` (urlencoded and multipart) and a JSON `<script>` hole; naming the subtype, or a union of subtypes, writes its fields
+// describes: "Records" "Special types"
+// expect: { anonymous: { encode: '{"name":"ann"}', form: 'name=ann', fromData: '{"name":"ann"}', setJson: '{"name":"ann"}' }, generic: { encode: '{"name":"ann"}', form: 'name=ann', setJson: '{"name":"ann"}' }, named: { array: '[{"name":"ann"}]', encode: '{"name":"ann"}', form: 'name=ann', fromData: '{"name":"ann"}', multipart: 'A cat/cat.png/false', nested: '{"title":"Hi","author":{"name":"ann"}}', script: '<script type="application/json">{"name":"ann"}</script>', setJson: '{"name":"ann"}' }, subtypes: { asItself: '{"name":"ann","passwordHash":"SECRET"}', inUnion: '{"name":"ann","passwordHash":"SECRET"}' }, union: { encode: '{"name":"ann"}', form: 'name=ann', nullable: '{"name":"ann"}' } }
+
+// Decision: *Encoders take their type explicitly*. Every witness holds
+// `SECRET` in a field the type it's written as doesn't list, so a leak
+// shows in the output; the subtype rows name the type that lists it.
+
+import @skate.html [Html, html];
+import @skate.http [FormFile, InvalidBody, InvalidForm, Request, UnsupportedMediaType];
+import @skate.json [Json];
+
+type Public = { name: string };
+type User extends Public = { passwordHash: string };
+type Guest = { visits: integer };
+type Admin extends User = { level: integer };
+
+// A post whose author is held as its named parent.
+type Post = { title: string, author: Public };
+
+// Declared with the secret first, so a form written by position rather
+// than by name would send the secret as the caption.
+type Avatar = { caption: string, picture: FormFile };
+type Upload extends Avatar = { secret: string };
+
+constant text = (request: Request): string => string(request.body) ?? panic('the body is UTF-8');
+
+// A program's own wrapper, given the type as decoding is.
+constant send = ($Body: type extends Data, value: $Body): Request =>
+    Request.create('POST', '/users').setJson($Body, value);
+constant post = ($Body: type extends Data, value: $Body): Request =>
+    Request.create('POST', '/users').setForm($Body, value);
+constant written = ($Body: type extends Data, value: $Body): string => Json.encode($Body, value);
+
+constant script = (person: Public): Html => html`<script type="application/json">{person}</script>`;
+
+constant multipart = (upload: Upload): string => {
+    constant request = Request.create('POST', '/avatar').setForm(Avatar, upload);
+    // The body holds the file's bytes, so it's read as text only to
+    // look for the secret.
+    constant leaked = text(request).contains('SECRET');
+    return match (request.decodeForm(Avatar)) {
+        e: UnsupportedMediaType => e.message,
+        e: InvalidForm => e.message,
+        e: InvalidBody => e.message,
+        read: Avatar => `{read.caption}/{read.picture.clientName}/{leaked}`,
+    };
+};
+
+export constant main = (): {
+    anonymous: { encode: string, form: string, fromData: string, setJson: string },
+    generic: { encode: string, form: string, setJson: string },
+    named: {
+        array: string,
+        encode: string,
+        form: string,
+        fromData: string,
+        multipart: string,
+        nested: string,
+        script: string,
+        setJson: string,
+    },
+    subtypes: { asItself: string, inUnion: string },
+    union: { encode: string, form: string, nullable: string },
+} => {
+    constant user = User({ name: 'ann', passwordHash: 'SECRET' });
+    constant admin = Admin({ name: 'ann', passwordHash: 'SECRET', level: 1 });
+    constant cat = FormFile({
+        clientName: 'cat.png',
+        clientType: 'image/png',
+        contents: bytes('meow'),
+    });
+    return {
+        anonymous: {
+            encode: Json.encode(type { name: string }, user),
+            form: text(Request.create('POST', '/users').setForm(type { name: string }, user)),
+            fromData: Json.encode(Json, Json.fromData(type { name: string }, user)),
+            setJson: text(Request.create('POST', '/users').setJson(type { name: string }, user)),
+        },
+        generic: {
+            encode: written(Public, user),
+            form: text(post(Public, user)),
+            setJson: text(send(Public, user)),
+        },
+        named: {
+            array: Json.encode(Public[], [user]),
+            encode: Json.encode(Public, user),
+            form: text(Request.create('POST', '/users').setForm(Public, user)),
+            fromData: Json.encode(Json, Json.fromData(Public, user)),
+            multipart: multipart(Upload({ secret: 'SECRET', caption: 'A cat', picture: cat })),
+            nested: Json.encode(Post, Post({ title: 'Hi', author: user })),
+            script: `{script(user)}`,
+            setJson: text(Request.create('POST', '/users').setJson(Public, user)),
+        },
+        // The nearest member a value's type extends is the one it's
+        // written as: `Admin` is a `User` before it's a `Public`.
+        subtypes: { asItself: Json.encode(User, user), inUnion: Json.encode(Public | User, admin) },
+        union: {
+            encode: Json.encode(Public | Guest, user),
+            form: text(Request.create('POST', '/users').setForm(Public | Guest, user)),
+            nullable: Json.encode(Public | null, user),
+        },
+    };
+};

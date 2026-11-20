@@ -5615,11 +5615,6 @@ impl Checker<'_> {
             positional += 1;
         }
         if ok && self.missing_type_argument(node, &function, &slots, &name) {
-            for slot in slots.iter().flatten() {
-                if slot.kind() != LAMBDA_EXPR && !self.is_type_argument(slot) {
-                    let _ = self.infer(slot);
-                }
-            }
             return self.error_expr(node);
         }
         let missing: Vec<usize> = (offset..function.params.len())

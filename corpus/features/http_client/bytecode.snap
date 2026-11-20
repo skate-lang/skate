@@ -16,18 +16,18 @@ fn index.service (src/index.sk8) params=2 captures=0 frame=15
     9  LoadInt r13, 402                     ; 14:35
    10  Call r12, @skate.http.Response.setStatus ; 14:16
    11  Move r9, r12
-   12  LoadConst r14, "card_declined"       ; 14:56
-   13  MakeRecord r10, { code: string }, r14 ; 14:48
-   14  LoadConst r11, type { code: string } ; 14:16
-   15  Call r9, @skate.http.$M extends Message.setJson
+   12  LoadConst r10, type { code: string } ; 14:48
+   13  LoadConst r14, "card_declined"       ; 14:79
+   14  MakeRecord r11, { code: string }, r14 ; 14:71
+   15  Call r9, @skate.http.$M extends Message.setJson ; 14:16
    16  Move r8, r9
    17  Return r8
    18  Move r3, r1                          ; 16:12
-   19  LoadInt r6, 2000                     ; 16:51
-   20  LoadConst r7, "ch_1"                 ; 16:35
-   21  MakeRecord r4, { amount: integer, id: string }, r6 ; 16:29
-   22  LoadConst r5, type { amount: integer, id: string } ; 16:12
-   23  Call r3, @skate.http.$M extends Message.setJson
+   19  LoadConst r4, type { amount: integer, id: string } ; 16:29
+   20  LoadInt r6, 2000                     ; 16:89
+   21  LoadConst r7, "ch_1"                 ; 16:73
+   22  MakeRecord r5, { amount: integer, id: string }, r6 ; 16:67
+   23  Call r3, @skate.http.$M extends Message.setJson ; 16:12
    24  Move r2, r3
    25  Return r2
 
@@ -132,10 +132,10 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=117
    96  LoadConst r81, "session=visitor"     ; 38:34
    97  Call r79, @skate.http.$M extends Message.setHeader ; 37:9
    98  Move r76, r79
-   99  LoadInt r112, 2000                   ; 39:32
-  100  MakeRecord r77, { amount: integer }, r112 ; 39:22
-  101  LoadConst r78, type { amount: integer } ; 37:9
-  102  Call r76, @skate.http.$M extends Message.setForm
+   99  LoadConst r77, type { amount: integer } ; 39:22
+  100  LoadInt r112, 2000                   ; 39:58
+  101  MakeRecord r78, { amount: integer }, r112 ; 39:48
+  102  Call r76, @skate.http.$M extends Message.setForm ; 37:9
   103  Move r75, r76
   104  Call r74, @skate.http.HttpClient.send ; 36:26
   105  Move r15, r74

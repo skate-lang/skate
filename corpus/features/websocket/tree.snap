@@ -384,6 +384,74 @@ SOURCE_FILE
       R_CURLY "}"
     SEMICOLON ";"
   WHITESPACE "\n\n"
+  TYPE_DECL
+    COMMENT "// Sent as `Said`, a `Heard` sends `Said`'s fields and not its secret."
+    WHITESPACE "\n"
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Said"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "seen"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+      COMMA ","
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "text"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Heard"
+    WHITESPACE " "
+    EXTENDS_CLAUSE
+      EXTENDS_KW "extends"
+      WHITESPACE " "
+      PATH_TYPE
+        NAME_REF
+          IDENT "Said"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "secret"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
   BINDING_DECL
     COMMENT "// Says it's ready and writes down that it opened."
     WHITESPACE "\n"
@@ -3149,23 +3217,42 @@ SOURCE_FILE
                   IDENT "sendJson"
               ARG_LIST
                 L_PAREN "("
-                OBJECT_EXPR
-                  L_CURLY "{"
-                  WHITESPACE " "
-                  OBJECT_FIELD
-                    NAME_REF
-                      IDENT "text"
-                  COMMA ","
-                  WHITESPACE " "
-                  OBJECT_FIELD
-                    NAME_REF
-                      IDENT "seen"
-                    COLON ":"
-                    WHITESPACE " "
-                    LITERAL
-                      INT_NUMBER "1"
-                  WHITESPACE " "
-                  R_CURLY "}"
+                NAME_REF
+                  IDENT "Said"
+                COMMA ","
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "Heard"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "seen"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "1"
+                      COMMA ","
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "text"
+                      COMMA ","
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "secret"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'SECRET'"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
                 R_PAREN ")"
           SEMICOLON ";"
         WHITESPACE "\n    "

@@ -218,7 +218,7 @@ fn index.names(): string {
     call @skate.http.ConnectionGroups.sendText(g18, "a b", "partial")
     call @skate.http.ConnectionGroups.sendText(g18, "a b\nc", "spaced")
     call @skate.http.ConnectionGroups.sendText(g18, long%1, "255")
-    call @skate.http.ConnectionGroups.sendJson(g18, "json", record { 3: integer }, type { done: integer })
+    call @skate.http.ConnectionGroups.sendJson(g18, "json", type Done, coerce(Finished { 3: integer, "SECRET" } to Done))
     return call index.seen(oli%0)
 }
 
@@ -286,7 +286,7 @@ fn index.closing(): string {
 
 fn index.nobody(): string {
     call @skate.http.ConnectionGroups.sendText(g18, "nobody", "hello")
-    call @skate.http.ConnectionGroups.sendJson(g18, "nobody", record { 1: integer }, type { done: integer })
+    call @skate.http.ConnectionGroups.sendJson(g18, "nobody", type { done: integer }, record { 1: integer })
     {
         let arg0%0: ConnectionGroups = g18
         let arg1%1: string = "nobody"

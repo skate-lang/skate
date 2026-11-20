@@ -165,6 +165,42 @@ impl Checker<'_> {
         wanted
     }
 
+    /// How a fix names `ty` as a type argument, the type an encoder
+    /// writes a value as: a name, `Name[]` or a union of them bare, as
+    /// `Json.decode` takes them, and a record type after `type`. A
+    /// literal's type is widened, so `'hi'` is a `string`. `None` for a
+    /// type with an error in it, or with arguments (`Map<string,
+    /// integer>`), which only a name of its own can pass.
+    pub(super) fn type_argument_text(&mut self, ty: TypeId) -> Option<String> {
+        if self.sig.types.involves_error(ty) {
+            return None;
+        }
+        let ty = self.sig.types.widen(ty);
+        let shown = self.sig.types.display(ty);
+        let bare = shown.split(" | ").all(|member| {
+            let name = member.trim_end_matches("[]");
+            name.starts_with(|c: char| c.is_alphabetic() || c == '_' || c == '$')
+                && name
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || matches!(c, '_' | '$' | '.'))
+        });
+        if bare {
+            return Some(shown);
+        }
+        // A generic type's arguments outside a record type read as a
+        // comparison (E0166), and only a name of its own passes one.
+        let mut depth = 0;
+        for c in shown.chars() {
+            match c {
+                '{' | '(' => depth += 1,
+                '}' | ')' => depth -= 1,
+                '<' if depth == 0 => return None,
+                _ => {}
+            }
+        }
+        Some(format!("type {shown}"))
+    }
+
     /// A type written where a value is expected.
     pub(super) fn type_for_value(&mut self, node: &SyntaxNode, param: &str, function: &str) {
         let file = self.file();
@@ -212,18 +248,51 @@ impl Checker<'_> {
         if !short {
             return false;
         }
+        // Each argument is still checked, once: the value's type is
+        // what an encoder's fix names.
+        let mut found = Vec::new();
+        for slot in slots.iter().flatten() {
+            if slot.kind() != LAMBDA_EXPR && !self.is_type_argument(slot) {
+                let ty = self.infer(slot).ty;
+                found.push((slot.clone(), ty));
+            }
+        }
         let file = self.file();
-        let param = &function.params[index].name;
+        let param = function.params[index].name.clone();
         let at = trimmed_range(given);
-        self.analysis
-            .diagnostics
-            .push(errors::missing_type_argument(
-                file,
-                trimmed_range(node),
-                at.start,
-                param,
-                name,
-            ));
+        // An encoder: the type is the one the value after it is written
+        // as (`value: $Value`), so the value given is the one to write.
+        let var = match self.sig.types.kind(function.params[index].ty) {
+            TypeKind::TypeArg(var) => Some(*var),
+            _ => None,
+        };
+        let encodes = function.params.get(index + 1).is_some_and(
+            |p| matches!(self.sig.types.kind(p.ty), TypeKind::Param(v) if Some(*v) == var),
+        ) && slots.get(index + 1).is_none_or(|s| s.is_none());
+        let written = found
+            .iter()
+            .find(|(slot, _)| slot == given)
+            .map(|(_, ty)| *ty);
+        let diagnostic = match written {
+            Some(ty) if encodes => {
+                let value = given.text().to_string().trim().to_string();
+                let call = node.text().to_string().trim().to_string();
+                let shown = self.type_argument_text(ty);
+                let widened = self.sig.types.widen(ty);
+                errors::encoder_missing_type(
+                    file,
+                    trimmed_range(node),
+                    at.start,
+                    name,
+                    &call,
+                    &value,
+                    &self.sig.types.display(widened),
+                    shown.as_deref(),
+                )
+            }
+            _ => errors::missing_type_argument(file, trimmed_range(node), at.start, &param, name),
+        };
+        self.analysis.diagnostics.push(diagnostic);
         true
     }
 

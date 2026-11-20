@@ -7,7 +7,7 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// describes: \"Broadcasting\""
   WHITESPACE "\n"
-  COMMENT "// expect: { count: '0 0 1 2 1 1 | [hi] []', envelope: '[from elsewhere]', exact: 'true', failed: '1 | publishing to the channel `big` failed: the channel\\'s name and the text are 8026 bytes together, and a Postgres notification holds at most 7,900: publish an id, and let each process read the rest from the database | []', listening: 'false true false []', local: '[to a] [to a | to b] [to b] | 2', lost: '1013 true | gil closed 1013 (missed messages) | hal ended | ivy open | [after]', malformed: '[after] error: `onMessage` for the channel `lines` failed', mixed: '[both] [both]', once: '[hello] [hello]', ordered: '[1 | 2 | 3]', removed: '[one]' }"
+  COMMENT "// expect: { count: '0 0 1 2 1 1 | [hi] []', envelope: '[from elsewhere]', exact: 'true', failed: '1 | publishing to the channel `big` failed: the channel\\'s name and the text are 8026 bytes together, and a Postgres notification holds at most 7,900: publish an id, and let each process read the rest from the database | []', listening: 'false true false []', local: '[to a] [to a | to b] [to b] | 2', lost: '1013 true | gil closed 1013 (missed messages) | hal ended | ivy open | [after]', malformed: '[after] error: `onMessage` for the channel `lines` failed', mixed: '[both] [both]', once: '[hello] [hello]', ordered: '[1 | 2 | {\"n\":3}]', removed: '[one]' }"
   WHITESPACE "\n\n"
   COMMENT "// Decision: *WebSockets and pub/sub*, 31. Two processes on one Redis,"
   WHITESPACE "\n"
@@ -446,6 +446,65 @@ SOURCE_FILE
     WHITESPACE "\n"
     COMMENT "// the connections write down how they closed."
     WHITESPACE "\n"
+    COMMENT "// Sent through `Broadcast.sendJson`, which passes the type on to"
+    WHITESPACE "\n"
+    COMMENT "// `Json.encode`: a `Thirded` is written as a `Third`."
+    WHITESPACE "\n"
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Third"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "n"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Thirded"
+    WHITESPACE " "
+    EXTENDS_CLAUSE
+      EXTENDS_KW "extends"
+      WHITESPACE " "
+      PATH_TYPE
+        NAME_REF
+          IDENT "Third"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "secret"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
     TYPE_KW "type"
     WHITESPACE " "
     NAME
@@ -3624,8 +3683,37 @@ SOURCE_FILE
                   STRING "'n'"
                 COMMA ","
                 WHITESPACE " "
-                LITERAL
-                  INT_NUMBER "3"
+                NAME_REF
+                  IDENT "Third"
+                COMMA ","
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "Thirded"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "n"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "3"
+                      COMMA ","
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "secret"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'SECRET'"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
                 R_PAREN ")"
             WHITESPACE " "
             QUESTION2 "??"

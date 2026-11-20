@@ -165,17 +165,16 @@ fn send_text(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::Null)
 }
 
-/// `groups.sendJson(name, value)`, written once as `setJson` writes a
-/// body, and the one text sent to every member.
+/// `groups.sendJson(name, Type, value)`, written once as `setJson`
+/// writes a body, and the one text sent to every member.
 fn send_json(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let groups = groups(vm, args)?;
     let name = name(vm, args, 1)?;
-    // After `value`, the compiler passes its type (`wire_types`).
-    let Value::Type(ty) = vm.arg(args, 3).clone() else {
+    let Value::Type(ty) = vm.arg(args, 2).clone() else {
         return Err(wrong("`sendJson` without a type"));
     };
     let mut text = String::new();
-    crate::json::encode(vm, Some(&ty), vm.arg(args, 2), &mut text)?;
+    crate::json::encode(vm, Some(&ty), vm.arg(args, 3), &mut text)?;
     groups.send(&name, &Outgoing::Text(text.into()));
     Ok(Value::Null)
 }

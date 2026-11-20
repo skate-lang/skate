@@ -1,0 +1,600 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "every encoder takes the type it writes a value as, first, and writes exactly that type's fields: a subtype written as its named parent, a record held as an anonymous record type, a union's member and a value passed through a generic wrapper never write a field the type doesn't list, through `Json.encode`, `Json.fromData`, `setJson`, `setForm` (urlencoded and multipart) and a JSON `<script>` hole; naming the subtype, or a union of subtypes, writes its fields"
+---
+fn index.text (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=request r1=result
+    0  GetField r3, r0, .body, #1           ; 26:54
+    1  CallNative r3, native text_from_bytes, 1 ; 26:47
+    2  Move r1, r3
+    3  IsFailure r4, r1
+    4  JumpIfFalse r4, -> 8
+    5  LoadConst r5, "the body is UTF-8"    ; 26:77
+    6  PanicWithCause r5, r1                ; 26:71
+    7  Jump -> 9                            ; 26:47
+    8  UnwrapOk r2, r1
+    9  Return r2
+
+fn index.script (src/index.sk8) params=1 captures=0 frame=9
+    ; r0=person
+    0  LoadConst r3, "<script type=\"application/json\">" ; 35:45
+    1  LoadConst r6, type Public            ; 35:83
+    2  Move r7, r0
+    3  Call r6, @skate.json.Json.encode
+    4  Move r5, r6
+    5  Escape r4, r5, JsonScript
+    6  ConcatStr r2, r3, r4                 ; 35:45
+    7  LoadConst r8, "</script>"
+    8  ConcatStr r1, r2, r8
+    9  Return r1
+
+fn index.multipart (src/index.sk8) params=1 captures=0 frame=53
+    ; r0=upload r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=arg5 r7=arg6 r8=request r9=leaked r10=arg0 r11=arg1 r12=arg2 r13=arg3 r14=matched r15=e r16=e r17=e r18=read
+    0  LoadConst r1, "POST"                 ; 38:39
+    1  LoadConst r2, "/avatar"              ; 38:47
+    2  Copy r22, r1                         ; 38:39
+    3  Copy r23, r2                         ; 38:47
+    4  Call r22, @skate.http.Request.create#default.query ; 38:24
+    5  Move r3, r22
+    6  Copy r24, r1                         ; 38:39
+    7  Copy r25, r2                         ; 38:47
+    8  Copy r26, r3                         ; 38:24
+    9  Call r24, @skate.http.Request.create#default.headers
+   10  Move r4, r24
+   11  Copy r27, r1                         ; 38:39
+   12  Copy r28, r2                         ; 38:47
+   13  Copy r29, r3                         ; 38:24
+   14  Copy r30, r4
+   15  Call r27, @skate.http.Request.create#default.body
+   16  Move r5, r27
+   17  Copy r31, r1                         ; 38:39
+   18  Copy r32, r2                         ; 38:47
+   19  Copy r33, r3                         ; 38:24
+   20  Copy r34, r4
+   21  Copy r35, r5
+   22  Call r31, @skate.http.Request.create#default.params
+   23  Move r6, r31
+   24  Copy r36, r1                         ; 38:39
+   25  Copy r37, r2                         ; 38:47
+   26  Copy r38, r3                         ; 38:24
+   27  Copy r39, r4
+   28  Copy r40, r5
+   29  Copy r41, r6
+   30  Call r36, @skate.http.Request.create#default.clientAddress
+   31  Move r7, r36
+   32  Move r42, r1                         ; 38:39
+   33  Move r43, r2                         ; 38:47
+   34  Move r44, r3                         ; 38:24
+   35  Move r45, r4
+   36  Move r46, r5
+   37  Move r47, r6
+   38  Move r48, r7
+   39  LoadConst r49, type {}
+   40  Call r42, @skate.http.Request.create
+   41  Move r19, r42
+   42  LoadConst r20, type Avatar           ; 38:66
+   43  Move r21, r0                         ; 38:74
+   44  Call r19, @skate.http.$M extends Message.setForm ; 38:24
+   45  Move r8, r19
+   46  Copy r21, r8                         ; 41:28
+   47  Call r21, index.text                 ; 41:23
+   48  Move r19, r21
+   49  LoadConst r20, "SECRET"              ; 41:46
+   50  Call r19, @skate.string.string.contains ; 41:23
+   51  Move r9, r19
+   52  Move r10, r8                         ; 42:19
+   53  LoadConst r11, type Avatar           ; 42:38
+   54  Copy r20, r10                        ; 42:19
+   55  Copy r21, r11                        ; 42:38
+   56  Call r20, @skate.http.decodeForm#default.maxIssues ; 42:19
+   57  Move r12, r20
+   58  Copy r22, r10
+   59  Copy r23, r11                        ; 42:38
+   60  Copy r24, r12                        ; 42:19
+   61  Call r22, @skate.http.decodeForm#default.rules
+   62  Move r13, r22
+   63  Move r25, r10
+   64  Move r26, r11                        ; 42:38
+   65  Move r27, r12                        ; 42:19
+   66  Move r28, r13
+   67  Call r25, @skate.http.Request.decodeForm
+   68  Move r14, r25
+   69  IsFailure r30, r14                   ; 42:12
+   70  LoadBool r29, false
+   71  JumpIfFalse r30, -> 74
+   72  UnwrapFailure r31, r14
+   73  IsTag r29, r31, UnsupportedMediaType
+   74  JumpIfFalse r29, -> 80
+   75  UnwrapFailure r15, r14
+   76  Move r32, r15                        ; 43:36
+   77  Call r32, @skate.http.UnsupportedMediaType.message
+   78  Move r19, r32
+   79  Jump -> 121                          ; 42:12
+   80  IsFailure r34, r14
+   81  LoadBool r33, false
+   82  JumpIfFalse r34, -> 85
+   83  UnwrapFailure r35, r14
+   84  IsTag r33, r35, InvalidForm
+   85  JumpIfFalse r33, -> 91
+   86  UnwrapFailure r16, r14
+   87  Move r36, r16                        ; 44:27
+   88  Call r36, @skate.http.InvalidForm.message
+   89  Move r19, r36
+   90  Jump -> 121                          ; 42:12
+   91  IsFailure r38, r14
+   92  LoadBool r37, false
+   93  JumpIfFalse r38, -> 96
+   94  UnwrapFailure r39, r14
+   95  IsTag r37, r39, InvalidBody
+   96  JumpIfFalse r37, -> 102
+   97  UnwrapFailure r17, r14
+   98  Move r40, r17                        ; 45:27
+   99  Call r40, @skate.errors.DecodeError.message
+  100  Move r19, r40
+  101  Jump -> 121                          ; 42:12
+  102  IsFailure r42, r14
+  103  LoadBool r41, false
+  104  JumpIfTrue r42, -> 107
+  105  UnwrapOk r43, r14
+  106  IsTag r41, r43, Avatar
+  107  JumpIfFalse r41, -> 120
+  108  UnwrapOk r18, r14
+  109  GetField r47, r18, .caption, #0      ; 46:27
+  110  LoadConst r48, "/"                   ; 46:25
+  111  ConcatStr r46, r47, r48
+  112  GetField r50, r18, .picture, #1      ; 46:42
+  113  GetField r49, r50, .clientName, #0
+  114  ConcatStr r45, r46, r49              ; 46:25
+  115  LoadConst r51, "/"
+  116  ConcatStr r44, r45, r51
+  117  ToText r52, r9, s64                  ; 46:68
+  118  ConcatStr r19, r44, r52              ; 46:25
+  119  Jump -> 121                          ; 42:12
+  120  Unreachable
+  121  Return r19
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=265
+    ; r0=user r1=admin r2=cat r3=arg0 r4=arg1 r5=arg2 r6=arg3 r7=arg4 r8=arg5 r9=arg6 r10=arg0 r11=arg1 r12=arg2 r13=arg3 r14=arg4 r15=arg5 r16=arg6 r17=arg0 r18=arg1 r19=arg2 r20=arg3 r21=arg4 r22=arg5 r23=arg6 r24=arg0 r25=arg1 r26=arg2 r27=arg3 r28=arg4 r29=arg5 r30=arg6 r31=arg0 r32=arg1 r33=arg2 r34=arg3 r35=arg4 r36=arg5 r37=arg6
+    0  LoadConst r38, "ann"                 ; 66:34
+    1  LoadConst r39, "SECRET"              ; 66:55
+    2  MakeRecord r0, User, r38             ; 66:26
+    3  LoadConst r38, "ann"                 ; 67:36
+    4  LoadConst r39, "SECRET"              ; 67:57
+    5  LoadInt r40, 1                       ; 67:74
+    6  MakeRecord r1, Admin, r38            ; 67:28
+    7  LoadConst r38, "cat.png"             ; 69:21
+    8  LoadConst r39, "image/png"           ; 70:21
+    9  LoadConst r41, "meow"                ; 71:25
+   10  CallNative r41, native bytes_from_text, 1 ; 71:19
+   11  Move r40, r41
+   12  MakeRecord r2, FormFile, r38         ; 68:29
+   13  LoadConst r48, type { name: string } ; 75:33
+   14  Copy r49, r0                         ; 75:56
+   15  Call r48, @skate.json.Json.encode    ; 75:21
+   16  Move r44, r48
+   17  LoadConst r3, "POST"                 ; 76:39
+   18  LoadConst r4, "/users"               ; 76:47
+   19  Copy r54, r3                         ; 76:39
+   20  Copy r55, r4                         ; 76:47
+   21  Call r54, @skate.http.Request.create#default.query ; 76:24
+   22  Move r5, r54
+   23  Copy r56, r3                         ; 76:39
+   24  Copy r57, r4                         ; 76:47
+   25  Copy r58, r5                         ; 76:24
+   26  Call r56, @skate.http.Request.create#default.headers
+   27  Move r6, r56
+   28  Copy r59, r3                         ; 76:39
+   29  Copy r60, r4                         ; 76:47
+   30  Copy r61, r5                         ; 76:24
+   31  Copy r62, r6
+   32  Call r59, @skate.http.Request.create#default.body
+   33  Move r7, r59
+   34  Copy r63, r3                         ; 76:39
+   35  Copy r64, r4                         ; 76:47
+   36  Copy r65, r5                         ; 76:24
+   37  Copy r66, r6
+   38  Copy r67, r7
+   39  Call r63, @skate.http.Request.create#default.params
+   40  Move r8, r63
+   41  Copy r68, r3                         ; 76:39
+   42  Copy r69, r4                         ; 76:47
+   43  Copy r70, r5                         ; 76:24
+   44  Copy r71, r6
+   45  Copy r72, r7
+   46  Copy r73, r8
+   47  Call r68, @skate.http.Request.create#default.clientAddress
+   48  Move r9, r68
+   49  Move r74, r3                         ; 76:39
+   50  Move r75, r4                         ; 76:47
+   51  Move r76, r5                         ; 76:24
+   52  Move r77, r6
+   53  Move r78, r7
+   54  Move r79, r8
+   55  Move r80, r9
+   56  LoadConst r81, type {}
+   57  Call r74, @skate.http.Request.create
+   58  Move r51, r74
+   59  LoadConst r52, type { name: string } ; 76:65
+   60  Copy r53, r0                         ; 76:88
+   61  Call r51, @skate.http.$M extends Message.setForm ; 76:24
+   62  Move r50, r51
+   63  Call r50, index.text                 ; 76:19
+   64  Move r45, r50
+   65  LoadConst r82, type Json             ; 77:35
+   66  LoadConst r84, type { name: string } ; 77:55
+   67  Copy r85, r0                         ; 77:78
+   68  Call r84, @skate.json.Json.fromData  ; 77:41
+   69  Move r83, r84
+   70  Call r82, @skate.json.Json.encode    ; 77:23
+   71  Move r46, r82
+   72  LoadConst r10, "POST"                ; 78:42
+   73  LoadConst r11, "/users"              ; 78:50
+   74  Copy r90, r10                        ; 78:42
+   75  Copy r91, r11                        ; 78:50
+   76  Call r90, @skate.http.Request.create#default.query ; 78:27
+   77  Move r12, r90
+   78  Copy r92, r10                        ; 78:42
+   79  Copy r93, r11                        ; 78:50
+   80  Copy r94, r12                        ; 78:27
+   81  Call r92, @skate.http.Request.create#default.headers
+   82  Move r13, r92
+   83  Copy r95, r10                        ; 78:42
+   84  Copy r96, r11                        ; 78:50
+   85  Copy r97, r12                        ; 78:27
+   86  Copy r98, r13
+   87  Call r95, @skate.http.Request.create#default.body
+   88  Move r14, r95
+   89  Copy r99, r10                        ; 78:42
+   90  Copy r100, r11                       ; 78:50
+   91  Copy r101, r12                       ; 78:27
+   92  Copy r102, r13
+   93  Copy r103, r14
+   94  Call r99, @skate.http.Request.create#default.params
+   95  Move r15, r99
+   96  Copy r104, r10                       ; 78:42
+   97  Copy r105, r11                       ; 78:50
+   98  Copy r106, r12                       ; 78:27
+   99  Copy r107, r13
+  100  Copy r108, r14
+  101  Copy r109, r15
+  102  Call r104, @skate.http.Request.create#default.clientAddress
+  103  Move r16, r104
+  104  Move r110, r10                       ; 78:42
+  105  Move r111, r11                       ; 78:50
+  106  Move r112, r12                       ; 78:27
+  107  Move r113, r13
+  108  Move r114, r14
+  109  Move r115, r15
+  110  Move r116, r16
+  111  LoadConst r117, type {}
+  112  Call r110, @skate.http.Request.create
+  113  Move r87, r110
+  114  LoadConst r88, type { name: string } ; 78:68
+  115  Copy r89, r0                         ; 78:91
+  116  Call r87, @skate.http.$M extends Message.setJson ; 78:27
+  117  Move r86, r87
+  118  Call r86, index.text                 ; 78:22
+  119  Move r47, r86
+  120  MakeRecord r39, { encode: string, form: string, fromData: string, setJson: string }, r44 ; 74:20
+  121  LoadConst r121, type Public          ; 81:29
+  122  Copy r122, r0                        ; 81:37
+  123  Call r121, index.written<Public>     ; 81:21
+  124  Move r118, r121
+  125  LoadConst r124, type Public          ; 82:29
+  126  Copy r125, r0                        ; 82:37
+  127  Call r124, index.post<Public>        ; 82:24
+  128  Move r123, r124
+  129  Call r123, index.text                ; 82:19
+  130  Move r119, r123
+  131  LoadConst r127, type Public          ; 83:32
+  132  Copy r128, r0                        ; 83:40
+  133  Call r127, index.send<Public>        ; 83:27
+  134  Move r126, r127
+  135  Call r126, index.text                ; 83:22
+  136  Move r120, r126
+  137  MakeRecord r40, { encode: string, form: string, setJson: string }, r118 ; 80:18
+  138  LoadConst r137, type Public[]        ; 86:32
+  139  Copy r139, r0                        ; 86:43
+  140  MakeArray r138, r139, 1              ; 86:42
+  141  Call r137, @skate.json.Json.encode   ; 86:20
+  142  Move r129, r137
+  143  LoadConst r140, type Public          ; 87:33
+  144  Copy r141, r0                        ; 87:41
+  145  Call r140, @skate.json.Json.encode   ; 87:21
+  146  Move r130, r140
+  147  LoadConst r17, "POST"                ; 88:39
+  148  LoadConst r18, "/users"              ; 88:47
+  149  Copy r146, r17                       ; 88:39
+  150  Copy r147, r18                       ; 88:47
+  151  Call r146, @skate.http.Request.create#default.query ; 88:24
+  152  Move r19, r146
+  153  Copy r148, r17                       ; 88:39
+  154  Copy r149, r18                       ; 88:47
+  155  Copy r150, r19                       ; 88:24
+  156  Call r148, @skate.http.Request.create#default.headers
+  157  Move r20, r148
+  158  Copy r151, r17                       ; 88:39
+  159  Copy r152, r18                       ; 88:47
+  160  Copy r153, r19                       ; 88:24
+  161  Copy r154, r20
+  162  Call r151, @skate.http.Request.create#default.body
+  163  Move r21, r151
+  164  Copy r155, r17                       ; 88:39
+  165  Copy r156, r18                       ; 88:47
+  166  Copy r157, r19                       ; 88:24
+  167  Copy r158, r20
+  168  Copy r159, r21
+  169  Call r155, @skate.http.Request.create#default.params
+  170  Move r22, r155
+  171  Copy r160, r17                       ; 88:39
+  172  Copy r161, r18                       ; 88:47
+  173  Copy r162, r19                       ; 88:24
+  174  Copy r163, r20
+  175  Copy r164, r21
+  176  Copy r165, r22
+  177  Call r160, @skate.http.Request.create#default.clientAddress
+  178  Move r23, r160
+  179  Move r166, r17                       ; 88:39
+  180  Move r167, r18                       ; 88:47
+  181  Move r168, r19                       ; 88:24
+  182  Move r169, r20
+  183  Move r170, r21
+  184  Move r171, r22
+  185  Move r172, r23
+  186  LoadConst r173, type {}
+  187  Call r166, @skate.http.Request.create
+  188  Move r143, r166
+  189  LoadConst r144, type Public          ; 88:65
+  190  Copy r145, r0                        ; 88:73
+  191  Call r143, @skate.http.$M extends Message.setForm ; 88:24
+  192  Move r142, r143
+  193  Call r142, index.text                ; 88:19
+  194  Move r131, r142
+  195  LoadConst r174, type Json            ; 89:35
+  196  LoadConst r176, type Public          ; 89:55
+  197  Copy r177, r0                        ; 89:63
+  198  Call r176, @skate.json.Json.fromData ; 89:41
+  199  Move r175, r176
+  200  Call r174, @skate.json.Json.encode   ; 89:23
+  201  Move r132, r174
+  202  LoadConst r179, "A cat"              ; 90:70
+  203  Move r180, r2                        ; 90:88
+  204  LoadConst r181, "SECRET"             ; 90:51
+  205  MakeRecord r178, Upload, r179        ; 90:41
+  206  Call r178, index.multipart           ; 90:24
+  207  Move r133, r178
+  208  LoadConst r182, type Post            ; 91:33
+  209  LoadConst r184, "Hi"                 ; 91:53
+  210  Copy r185, r0                        ; 91:67
+  211  MakeRecord r183, Post, r184          ; 91:44
+  212  Call r182, @skate.json.Json.encode   ; 91:21
+  213  Move r134, r182
+  214  Copy r187, r0                        ; 92:30
+  215  Call r187, index.script              ; 92:23
+  216  Move r186, r187
+  217  ToText r135, r186, s64               ; 92:21
+  218  LoadConst r24, "POST"                ; 93:42
+  219  LoadConst r25, "/users"              ; 93:50
+  220  Copy r192, r24                       ; 93:42
+  221  Copy r193, r25                       ; 93:50
+  222  Call r192, @skate.http.Request.create#default.query ; 93:27
+  223  Move r26, r192
+  224  Copy r194, r24                       ; 93:42
+  225  Copy r195, r25                       ; 93:50
+  226  Copy r196, r26                       ; 93:27
+  227  Call r194, @skate.http.Request.create#default.headers
+  228  Move r27, r194
+  229  Copy r197, r24                       ; 93:42
+  230  Copy r198, r25                       ; 93:50
+  231  Copy r199, r26                       ; 93:27
+  232  Copy r200, r27
+  233  Call r197, @skate.http.Request.create#default.body
+  234  Move r28, r197
+  235  Copy r201, r24                       ; 93:42
+  236  Copy r202, r25                       ; 93:50
+  237  Copy r203, r26                       ; 93:27
+  238  Copy r204, r27
+  239  Copy r205, r28
+  240  Call r201, @skate.http.Request.create#default.params
+  241  Move r29, r201
+  242  Copy r206, r24                       ; 93:42
+  243  Copy r207, r25                       ; 93:50
+  244  Copy r208, r26                       ; 93:27
+  245  Copy r209, r27
+  246  Copy r210, r28
+  247  Copy r211, r29
+  248  Call r206, @skate.http.Request.create#default.clientAddress
+  249  Move r30, r206
+  250  Move r212, r24                       ; 93:42
+  251  Move r213, r25                       ; 93:50
+  252  Move r214, r26                       ; 93:27
+  253  Move r215, r27
+  254  Move r216, r28
+  255  Move r217, r29
+  256  Move r218, r30
+  257  LoadConst r219, type {}
+  258  Call r212, @skate.http.Request.create
+  259  Move r189, r212
+  260  LoadConst r190, type Public          ; 93:68
+  261  Copy r191, r0                        ; 93:76
+  262  Call r189, @skate.http.$M extends Message.setJson ; 93:27
+  263  Move r188, r189
+  264  Call r188, index.text                ; 93:22
+  265  Move r136, r188
+  266  MakeRecord r41, { array: string, encode: string, form: string, fromData: string, multipart: string, nested: string, script: string, setJson: string }, r129 ; 85:16
+  267  LoadConst r222, type User            ; 97:43
+  268  Copy r223, r0                        ; 97:49
+  269  Call r222, @skate.json.Json.encode   ; 97:31
+  270  Move r220, r222
+  271  LoadConst r224, type Public | User   ; 97:77
+  272  Move r225, r1                        ; 97:92
+  273  Call r224, @skate.json.Json.encode   ; 97:65
+  274  Move r221, r224
+  275  MakeRecord r42, { asItself: string, inUnion: string }, r220 ; 97:19
+  276  LoadConst r229, type Public | Guest  ; 99:33
+  277  Copy r230, r0                        ; 99:49
+  278  Call r229, @skate.json.Json.encode   ; 99:21
+  279  Move r226, r229
+  280  LoadConst r31, "POST"                ; 100:39
+  281  LoadConst r32, "/users"              ; 100:47
+  282  Copy r235, r31                       ; 100:39
+  283  Copy r236, r32                       ; 100:47
+  284  Call r235, @skate.http.Request.create#default.query ; 100:24
+  285  Move r33, r235
+  286  Copy r237, r31                       ; 100:39
+  287  Copy r238, r32                       ; 100:47
+  288  Copy r239, r33                       ; 100:24
+  289  Call r237, @skate.http.Request.create#default.headers
+  290  Move r34, r237
+  291  Copy r240, r31                       ; 100:39
+  292  Copy r241, r32                       ; 100:47
+  293  Copy r242, r33                       ; 100:24
+  294  Copy r243, r34
+  295  Call r240, @skate.http.Request.create#default.body
+  296  Move r35, r240
+  297  Copy r244, r31                       ; 100:39
+  298  Copy r245, r32                       ; 100:47
+  299  Copy r246, r33                       ; 100:24
+  300  Copy r247, r34
+  301  Copy r248, r35
+  302  Call r244, @skate.http.Request.create#default.params
+  303  Move r36, r244
+  304  Copy r249, r31                       ; 100:39
+  305  Copy r250, r32                       ; 100:47
+  306  Copy r251, r33                       ; 100:24
+  307  Copy r252, r34
+  308  Copy r253, r35
+  309  Copy r254, r36
+  310  Call r249, @skate.http.Request.create#default.clientAddress
+  311  Move r37, r249
+  312  Move r255, r31                       ; 100:39
+  313  Move r256, r32                       ; 100:47
+  314  Move r257, r33                       ; 100:24
+  315  Move r258, r34
+  316  Move r259, r35
+  317  Move r260, r36
+  318  Move r261, r37
+  319  LoadConst r262, type {}
+  320  Call r255, @skate.http.Request.create
+  321  Move r232, r255
+  322  LoadConst r233, type Public | Guest  ; 100:65
+  323  Copy r234, r0                        ; 100:81
+  324  Call r232, @skate.http.$M extends Message.setForm ; 100:24
+  325  Move r231, r232
+  326  Call r231, index.text                ; 100:19
+  327  Move r227, r231
+  328  LoadConst r263, type null | Public   ; 101:35
+  329  Move r264, r0                        ; 101:50
+  330  Call r263, @skate.json.Json.encode   ; 101:23
+  331  Move r228, r263
+  332  MakeRecord r43, { encode: string, form: string, nullable: string }, r226 ; 98:16
+  333  MakeRecord r38, { anonymous: { encode: string, form: string, fromData: string, setJson: string }, generic: { encode: string, form: string, setJson: string }, named: { array: string, encode: string, form: string, fromData: string, multipart: string, nested: string, script: string, setJson: string }, subtypes: { asItself: string, inUnion: string }, union: { encode: string, form: string, nullable: string } }, r39 ; 73:12
+  334  Return r38
+
+fn index.written<Public> (src/index.sk8) params=2 captures=0 frame=5
+    ; r0=$Body r1=value
+    0  LoadConst r3, type Public            ; 33:84
+    1  Move r4, r1                          ; 33:91
+    2  Call r3, @skate.json.Json.encode     ; 33:72
+    3  Move r2, r3
+    4  Return r2
+
+fn index.post<Public> (src/index.sk8) params=2 captures=0 frame=41
+    ; r0=$Body r1=value r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=arg4 r7=arg5 r8=arg6
+    0  LoadConst r2, "POST"                 ; 32:20
+    1  LoadConst r3, "/users"               ; 32:28
+    2  Copy r13, r2                         ; 32:20
+    3  Copy r14, r3                         ; 32:28
+    4  Call r13, @skate.http.Request.create#default.query ; 32:5
+    5  Move r4, r13
+    6  Copy r15, r2                         ; 32:20
+    7  Copy r16, r3                         ; 32:28
+    8  Copy r17, r4                         ; 32:5
+    9  Call r15, @skate.http.Request.create#default.headers
+   10  Move r5, r15
+   11  Copy r18, r2                         ; 32:20
+   12  Copy r19, r3                         ; 32:28
+   13  Copy r20, r4                         ; 32:5
+   14  Copy r21, r5
+   15  Call r18, @skate.http.Request.create#default.body
+   16  Move r6, r18
+   17  Copy r22, r2                         ; 32:20
+   18  Copy r23, r3                         ; 32:28
+   19  Copy r24, r4                         ; 32:5
+   20  Copy r25, r5
+   21  Copy r26, r6
+   22  Call r22, @skate.http.Request.create#default.params
+   23  Move r7, r22
+   24  Copy r27, r2                         ; 32:20
+   25  Copy r28, r3                         ; 32:28
+   26  Copy r29, r4                         ; 32:5
+   27  Copy r30, r5
+   28  Copy r31, r6
+   29  Copy r32, r7
+   30  Call r27, @skate.http.Request.create#default.clientAddress
+   31  Move r8, r27
+   32  Move r33, r2                         ; 32:20
+   33  Move r34, r3                         ; 32:28
+   34  Move r35, r4                         ; 32:5
+   35  Move r36, r5
+   36  Move r37, r6
+   37  Move r38, r7
+   38  Move r39, r8
+   39  LoadConst r40, type {}
+   40  Call r33, @skate.http.Request.create
+   41  Move r10, r33
+   42  LoadConst r11, type Public           ; 32:46
+   43  Move r12, r1                         ; 32:53
+   44  Call r10, @skate.http.$M extends Message.setForm ; 32:5
+   45  Move r9, r10
+   46  Return r9
+
+fn index.send<Public> (src/index.sk8) params=2 captures=0 frame=41
+    ; r0=$Body r1=value r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=arg4 r7=arg5 r8=arg6
+    0  LoadConst r2, "POST"                 ; 30:20
+    1  LoadConst r3, "/users"               ; 30:28
+    2  Copy r13, r2                         ; 30:20
+    3  Copy r14, r3                         ; 30:28
+    4  Call r13, @skate.http.Request.create#default.query ; 30:5
+    5  Move r4, r13
+    6  Copy r15, r2                         ; 30:20
+    7  Copy r16, r3                         ; 30:28
+    8  Copy r17, r4                         ; 30:5
+    9  Call r15, @skate.http.Request.create#default.headers
+   10  Move r5, r15
+   11  Copy r18, r2                         ; 30:20
+   12  Copy r19, r3                         ; 30:28
+   13  Copy r20, r4                         ; 30:5
+   14  Copy r21, r5
+   15  Call r18, @skate.http.Request.create#default.body
+   16  Move r6, r18
+   17  Copy r22, r2                         ; 30:20
+   18  Copy r23, r3                         ; 30:28
+   19  Copy r24, r4                         ; 30:5
+   20  Copy r25, r5
+   21  Copy r26, r6
+   22  Call r22, @skate.http.Request.create#default.params
+   23  Move r7, r22
+   24  Copy r27, r2                         ; 30:20
+   25  Copy r28, r3                         ; 30:28
+   26  Copy r29, r4                         ; 30:5
+   27  Copy r30, r5
+   28  Copy r31, r6
+   29  Copy r32, r7
+   30  Call r27, @skate.http.Request.create#default.clientAddress
+   31  Move r8, r27
+   32  Move r33, r2                         ; 30:20
+   33  Move r34, r3                         ; 30:28
+   34  Move r35, r4                         ; 30:5
+   35  Move r36, r5
+   36  Move r37, r6
+   37  Move r38, r7
+   38  Move r39, r8
+   39  LoadConst r40, type {}
+   40  Call r33, @skate.http.Request.create
+   41  Move r10, r33
+   42  LoadConst r11, type Public           ; 30:46
+   43  Move r12, r1                         ; 30:53
+   44  Call r10, @skate.http.$M extends Message.setJson ; 30:5
+   45  Move r9, r10
+   46  Return r9

@@ -21,7 +21,7 @@ constant respond = (
     context: {},
     request: Request,
     response: Response,
-): Response => response.setJson(request.url.path);
+): Response => response.setJson(string, request.url.path);
 
 export constant app = Application.create(context = {}, onRequest = respond);
 ";
@@ -777,7 +777,7 @@ constant respond = (
     context: {},
     request: Request,
     response: Response,
-): Response => response.setJson(request.url.path);
+): Response => response.setJson(string, request.url.path);
 
 export constant app = Application.create(context = {}, onRequest = respond);
 ";

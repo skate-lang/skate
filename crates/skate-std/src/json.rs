@@ -1339,12 +1339,11 @@ fn exact_decimal(text: &str) -> Option<Decimal> {
 /// follow: a runtime value says what it is, except where a type hides
 /// its representation, so the descriptor is read only where that makes
 /// a difference -- a `Timestamp` is written as RFC 3339 rather than as
-/// the microseconds it holds. Where the two disagree the value wins,
-/// which is what keeps a record of a subtype writing its own fields
-/// rather than only the ones its declared type has. The exception is
-/// an anonymous record type, which a record with more fields fits: it
-/// writes only the fields the type lists (`skate_vm::written_fields`),
-/// since those are all the code holding it can read.
+/// the microseconds it holds. The exception is a record type: a record
+/// is written with only the fields its type lists, named or not
+/// (`skate_vm::written_fields`), since the type is what the call wrote
+/// to say what leaves the program -- `Json.encode(Public, user)` writes
+/// a `User extends Public` without the fields only `User` has.
 pub fn encode(
     vm: &Vm<'_>,
     ty: Option<&TypeDesc>,
@@ -1389,8 +1388,8 @@ pub fn encode(
             let code = vm.code();
             // A union's member is found by the record's own layout, and
             // `member_of` knows no other: the descriptor as given finds
-            // an anonymous record type in a union too.
-            let fields = written_fields(code, ty.or(held), record, Narrowing::Anonymous)
+            // a named parent or an anonymous record type in a union too.
+            let fields = written_fields(code, ty.or(held), record, Narrowing::Every)
                 .ok_or_else(|| wrong("JSON of a record without a field its type lists"))?;
             out.push('{');
             for (i, (field, field_ty, item)) in fields.into_iter().enumerate() {
@@ -1562,24 +1561,24 @@ pub(crate) fn checked(
 }
 
 fn json_encode(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    // The compiler passes the value's type after it: see `wire_types`.
-    let Value::Type(ty) = vm.arg(args, 1).clone() else {
+    let Value::Type(ty) = vm.arg(args, 0).clone() else {
         return Err(wrong("`Json.encode` without a type"));
     };
     let mut out = String::new();
-    encode(vm, Some(&ty), vm.arg(args, 0), &mut out)?;
+    encode(vm, Some(&ty), vm.arg(args, 1), &mut out)?;
     Ok(Value::str(out))
 }
 
-/// `Json.fromData(value)`: the tree `Json.encode` writes, read back as a
-/// `Json`. Going through the text keeps one set of rules for how a value
-/// becomes JSON (an opaque type's wire form, a `decimal`'s places).
+/// `Json.fromData(Type, value)`: the tree `Json.encode` writes, read
+/// back as a `Json`. Going through the text keeps one set of rules for
+/// how a value becomes JSON (an opaque type's wire form, a `decimal`'s
+/// places, the fields its type lists).
 fn json_from(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    let Value::Type(ty) = vm.arg(args, 1).clone() else {
+    let Value::Type(ty) = vm.arg(args, 0).clone() else {
         return Err(wrong("`Json.fromData` without a type"));
     };
     let mut out = String::new();
-    encode(vm, Some(&ty), vm.arg(args, 0), &mut out)?;
+    encode(vm, Some(&ty), vm.arg(args, 1), &mut out)?;
     parse(&out).map_err(|_| wrong("`Json.encode` wrote text that isn't JSON"))
 }
 

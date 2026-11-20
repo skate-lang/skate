@@ -8,6 +8,7 @@ import @skate.errors [DecodeError];
 // A JSON object whose member names aren't known in advance is a `Map`
 // with `string` keys. A generic type is passed by a name of its own.
 type Prices = Map<string, decimal>;
+type Lists = Map<string, integer[]>;
 
 // A `Map` can be a field, and its values any plain data.
 type Order = { id: integer, extras: Map<string, string[]> };
@@ -35,10 +36,10 @@ export constant main = (): {
     constant payload = Json.decode(Json, '{"flags":{"beta":true}}') ?? panic('payload');
     constant flags = payload.readAs(type { flags: Map<string, boolean> });
     return {
-        prices: Json.encode(prices),
+        prices: Json.encode(Prices, prices),
         found: prices['apple'] ?? 0,
         order: order.extras.keys.toArray().join(','),
-        written: Json.encode(Map({ k: [1, 2] })),
+        written: Json.encode(Lists, Map({ k: [1, 2] })),
         invalid: invalid().catch((error) =>
             ok(
                 match (error) {

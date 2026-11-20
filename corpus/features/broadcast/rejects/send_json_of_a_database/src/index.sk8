@@ -9,6 +9,6 @@ constant watchers = Broadcast.create();
 constant db = Database.configure('sqlite::memory:') ?? panic('settings');
 
 export constant announce = (): Result<void, Error> => {
-    try watchers.sendJson('lobby', db);
+    try watchers.sendJson('lobby', Database, db);
     return ok();
 };

@@ -46,7 +46,7 @@ constant respond = (
     context: {},
     request: Request,
     response: Response,
-): Response => response.setJson(request.url.path);
+): Response => response.setJson(string, request.url.path);
 
 export constant app = Application.create(context = {}, onRequest = respond);
 ";
@@ -378,7 +378,7 @@ fn a_file_nothing_imports_doesnt_stop_the_server() {
     project(
         dir.path(),
         "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
-        "import @skate.http [Application];\nimport lib.first [greeting];\n\nexport constant app = Application.create(\n    context = {},\n    onRequest = (context, request, response) => response.setJson(greeting),\n);\n",
+        "import @skate.http [Application];\nimport lib.first [greeting];\n\nexport constant app = Application.create(\n    context = {},\n    onRequest = (context, request, response) => response.setJson(string, greeting),\n);\n",
     );
     std::fs::create_dir_all(dir.path().join("src/lib")).unwrap();
     std::fs::write(
@@ -438,7 +438,7 @@ constant respond = (context: {}, request: Request, response: Response): Response
             return response.setHtml(html`<h1>Hello {request.url.query.get('name') ?? 'you'}</h1>`);
         },
         '/user' => {
-            return response.setJson(User({ id: 1, name: 'Ada', balance: 12.50 }));
+            return response.setJson(User, User({ id: 1, name: 'Ada', balance: 12.50 }));
         },
         '/created' => {
             return response.setStatus(201);
@@ -630,7 +630,7 @@ constant respond = (context: {}, request: Request, response: Response): Response
         },
         '/failure' => {
             constant user = load('7') ?? panic('no user to show');
-            return response.setJson(user);
+            return response.setJson(string, user);
         },
         '/empty' => {
             return response.setStatus(204);
@@ -1283,7 +1283,7 @@ constant db = Database.configure('sqlite:data.sqlite') ?? panic('a SQLite URL');
 
 constant respond = (context: {}, request: Request, response: Response): Response => {
     db.execute(sql`CREATE TABLE IF NOT EXISTS visits (id INTEGER)`) ?? panic('not a database');
-    return response.setJson('opened');
+    return response.setJson(string, 'opened');
 };
 
 export constant app = Application.create(context = {}, onRequest = respond);
@@ -1681,9 +1681,9 @@ constant respond = (context: {}, request: Request, response: Response): Response
     if (request.url.path == '/count') {
         constant count = file.fetchOne(integer, sql`SELECT count(*) FROM skate_sessions`) ??
             panic('the count failed');
-        return response.setJson(count);
+        return response.setJson(integer, count);
     }
-    return sessions.update(request, response.setJson('saved'), (current) =>
+    return sessions.update(request, response.setJson(string, 'saved'), (current) =>
         Visitor({ name: 'Ada' })) ?? panic('the session store failed');
 };
 
@@ -2015,7 +2015,7 @@ constant upload = (request: Request, response: Response): Response => match (
 ) {
     form: NewAvatar => match (Image.parse(form.picture.contents)) {
         image: Image => match (save(form.picture.contents)) {
-            name: string => response.setJson({
+            name: string => response.setJson(type { caption: string, clientName: string, name: string, width: integer }, {
                 caption: form.caption,
                 clientName: form.picture.clientName,
                 name,

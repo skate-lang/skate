@@ -3,7 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`Data` and `Json`: plain data encoded and decoded, and JSON whose shape isn't known"
 ---
 fn index.encoded(order%0: Order): string {
-    return call @skate.json.Json.encode(order%0, type Order)
+    return call @skate.json.Json.encode(type Order, order%0)
 }
 
 fn index.decoded(text%0: string): string {
@@ -64,13 +64,13 @@ fn index.walked(text%0: string): string {
 }
 
 fn index.escapes(): string {
-    return call @skate.json.Json.encode(record { "a\\b", "a\"b", "a\nb", "a\tb" }, type { back: string, dq: string, nl: string, tab: string })
+    return call @skate.json.Json.encode(type { back: string, dq: string, nl: string, tab: string }, record { "a\\b", "a\"b", "a\nb", "a\tb" })
 }
 
 fn index.main(): { decoded: string, empty: string, encoded: string, escapes: string, refused: string, walked: string } {
     return {
         let written%0: string = call index.escapes()
-        let written%1: string = call @skate.json.Json.encode(Marker {  }, type Marker)
+        let written%1: string = call @skate.json.Json.encode(type Marker, Marker {  })
         let written%2: string = call index.encoded(Order { 7: integer, coerce(null to string | null), [Line { "A-1", 2: integer }]: Line[] })
         let written%3: string = call index.decoded("{\"id\":7,\"lines\":[{\"sku\":\"A-1\",\"quantity\":2}],\"note\":\"hi\",\"extra\":true}")
         let written%4: string = call index.decoded("{\"id\":7,\"note\":null}")

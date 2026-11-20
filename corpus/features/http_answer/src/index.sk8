@@ -15,7 +15,7 @@ type NoEntry extends HttpError = {
 constant find = (id: integer): Result<Response, Error> => {
     fail NoEntry({ id }) if (id == 7);
     fail SimpleError({ reason: 'the disk is full' }) if (id == 0);
-    return ok(createResponse().setStatus(Status.created).setJson({ id }));
+    return ok(createResponse().setStatus(Status.created).setJson(type { id: integer }, { id }));
 };
 
 // What a client receives: the status, the content type and the body.

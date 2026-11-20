@@ -32,6 +32,10 @@ constant empty: string[] = [];
 // from them, and where the connections write down how they closed.
 type Context = { groups: ConnectionGroups, others: ConnectionGroups, notes: Shared<string[]> };
 
+// Sent as `Done`, a `Finished` sends `Done`'s fields and not its secret.
+type Done = { done: integer };
+type Finished extends Done = { secret: string };
+
 constant note = (context: Context, line: string): void => {
     mutable lines = context.notes.get();
     lines.push(line);
@@ -221,7 +225,7 @@ constant names = (): string => {
     groups.sendText('a b', 'partial');
     groups.sendText('a b\nc', 'spaced');
     groups.sendText(long, '255');
-    groups.sendJson('json', { done: 3 });
+    groups.sendJson('json', Done, Finished({ done: 3, secret: 'SECRET' }));
     return seen(oli);
 };
 
@@ -279,7 +283,7 @@ constant closing = (): string => {
 // Nobody is in these groups, and nothing fails.
 constant nobody = (): string => {
     groups.sendText('nobody', 'hello');
-    groups.sendJson('nobody', { done: 1 });
+    groups.sendJson('nobody', type { done: integer }, { done: 1 });
     groups.close('nobody', 4000);
     return `fine {groups.count('nobody')}`;
 };

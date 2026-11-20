@@ -16,9 +16,9 @@ constant respond = (
     response: Response,
 ): Response => match (request.url.path) {
     '/' => response.setHtml(html`<h1>Hello {request.url.query.get('name') ?? 'you'}</h1>`),
-    '/user' => response.setJson(User({ id: 1, name: 'Ada', balance: 12.50 })),
+    '/user' => response.setJson(User, User({ id: 1, name: 'Ada', balance: 12.50 })),
     '/created' => response.setStatus(Status.created),
-    '/users' => response.setStatus(Status.created).setJson(grace),
+    '/users' => response.setStatus(Status.created).setJson(User, grace),
     '/old' => response.redirect('/new'),
     '/moved' => response.redirect('/new', Status.permanentRedirect),
     else => response.setStatus(Status.notFound),

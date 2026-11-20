@@ -25,8 +25,11 @@ export constant main = (): { form: string, json: string, kept: string, method: s
         tags: ['a&b', 'c'],
         memo: null,
     });
-    constant formed = Request.create('POST', '/v1/charges').setForm(charge);
-    constant json = Request.create('POST', '/v1/notes').setJson({ id: 7, note: null });
+    constant formed = Request.create('POST', '/v1/charges').setForm(Charge, charge);
+    constant json = Request.create('POST', '/v1/notes').setJson(type { id: integer, note: null }, {
+        id: 7,
+        note: null,
+    });
     // The response keeps the status it had.
     constant made: Response = createResponse().setStatus(Status.created).setText('made');
     return {

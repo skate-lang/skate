@@ -70,7 +70,7 @@ fn index.main(): { cookie: string, expiry: string, insecure: string, large: stri
             let arg1%23: Response = call @skate.test.createResponse()
             let arg2%24: Visitor = Visitor { "Ada" }
             let arg3%25: boolean = call @skate.session.save#default.renew(arg0%22, arg1%23, arg2%24)
-            call @skate.session.Session.save(arg0%22, arg1%23, arg2%24, arg3%25)
+            call @skate.session.Session.save(arg0%22, arg1%23, arg2%24, arg3%25, type Visitor)
         }
         if(is_failure(result%26), panic("save", cause: result%26), unwrap_ok(result%26))
     }
@@ -115,7 +115,7 @@ fn index.main(): { cookie: string, expiry: string, insecure: string, large: stri
             let arg1%52: Response = call @skate.test.createResponse()
             let arg2%53: Visitor = Visitor { "Eve" }
             let arg3%54: boolean = call @skate.session.save#default.renew(arg0%51, arg1%52, arg2%53)
-            call @skate.session.Session.save(arg0%51, arg1%52, arg2%53, arg3%54)
+            call @skate.session.Session.save(arg0%51, arg1%52, arg2%53, arg3%54, type Visitor)
         }
         if(is_failure(result%55), panic("save", cause: result%55), unwrap_ok(result%55))
     }
@@ -125,7 +125,7 @@ fn index.main(): { cookie: string, expiry: string, insecure: string, large: stri
         if(is_failure(result%58), panic("lock", cause: result%58), unwrap_ok(result%58))
     }
     let renewed%61: Response = {
-        let result%60: Result<Response, Error> = call @skate.session.Session.save(held%59, call @skate.test.createResponse(), Visitor { "Grace" }, true)
+        let result%60: Result<Response, Error> = call @skate.session.Session.save(held%59, call @skate.test.createResponse(), Visitor { "Grace" }, true, type Visitor)
         if(is_failure(result%60), panic("save", cause: result%60), unwrap_ok(result%60))
     }
     let oldAfterRenew%66: string = call index.nameOf({
@@ -214,7 +214,7 @@ fn index.main(): { cookie: string, expiry: string, insecure: string, large: stri
             let arg1%115: Response = call @skate.test.createResponse()
             let arg2%116: Visitor = Visitor { "Ada" }
             let arg3%117: boolean = call @skate.session.save#default.renew(arg0%114, arg1%115, arg2%116)
-            call @skate.session.Session.save(arg0%114, arg1%115, arg2%116, arg3%117)
+            call @skate.session.Session.save(arg0%114, arg1%115, arg2%116, arg3%117, type Visitor)
         }
         if(is_failure(result%118), panic("save", cause: result%118), unwrap_ok(result%118))
     }
@@ -249,7 +249,7 @@ fn index.main(): { cookie: string, expiry: string, insecure: string, large: stri
         let arg1%139: Response = call @skate.test.createResponse()
         let arg2%140: Visitor = Visitor { call @skate.string.string.padEnd("x", 70000: integer, "x") }
         let arg3%141: boolean = call @skate.session.save#default.renew(arg0%138, arg1%139, arg2%140)
-        call @skate.session.Session.save(arg0%138, arg1%139, arg2%140, arg3%141)
+        call @skate.session.Session.save(arg0%138, arg1%139, arg2%140, arg3%141, type Visitor)
     }
     let plainHttp%152: SessionStore<Visitor> = {
         let result%151: Result<SessionStore<Visitor>, Error> = {
@@ -283,7 +283,7 @@ fn index.main(): { cookie: string, expiry: string, insecure: string, large: stri
             let arg1%162: Response = call @skate.test.createResponse()
             let arg2%163: Visitor = Visitor { "Ada" }
             let arg3%164: boolean = call @skate.session.save#default.renew(arg0%161, arg1%162, arg2%163)
-            call @skate.session.Session.save(arg0%161, arg1%162, arg2%163, arg3%164)
+            call @skate.session.Session.save(arg0%161, arg1%162, arg2%163, arg3%164, type Visitor)
         }
         if(is_failure(result%165), panic("save", cause: result%165), unwrap_ok(result%165))
     }

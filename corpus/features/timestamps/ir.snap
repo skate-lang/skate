@@ -48,7 +48,7 @@ fn index.clock(): string {
 }
 
 fn index.encoded(): string {
-    return call @skate.json.Json.encode(Event { "launch", call @skate.timestamp.Timestamp.fromSeconds(1762041600: integer), call index.Ticket.of(7: integer), coerce(null to Timestamp | null) }, type Event)
+    return call @skate.json.Json.encode(type Event, Event { "launch", call @skate.timestamp.Timestamp.fromSeconds(1762041600: integer), call index.Ticket.of(7: integer), coerce(null to Timestamp | null) })
 }
 
 fn index.whether(at%0: Timestamp | null): string {
@@ -122,12 +122,12 @@ fn index.refusedJson(): string {
 fn index.written(): string {
     let at%0: Timestamp = call @skate.timestamp.Timestamp.fromSeconds(1762041600: integer)
     let half%1: Timestamp = call @skate.timestamp.Timestamp.fromMicroseconds(1700000000500000: integer)
-    return add(add(call @skate.json.Json.encode(call @skate.timestamp.Timestamp.fromSeconds(0: integer), type Timestamp), "/"), call @skate.json.Json.encode([at%0, half%1]: Timestamp[], type Timestamp[]))
+    return add(add(call @skate.json.Json.encode(type Timestamp, call @skate.timestamp.Timestamp.fromSeconds(0: integer)), "/"), call @skate.json.Json.encode(type Timestamp[], [at%0, half%1]: Timestamp[]))
 }
 
 fn index.shared(): string {
     let count%0: { at: integer } = record { 3: integer }
-    return add(add(to_text(count%0.at#0), "/"), call @skate.json.Json.encode(record { call @skate.timestamp.Timestamp.fromSeconds(0: integer) }, type { at: Timestamp }))
+    return add(add(to_text(count%0.at#0), "/"), call @skate.json.Json.encode(type { at: Timestamp }, record { call @skate.timestamp.Timestamp.fromSeconds(0: integer) }))
 }
 
 fn index.main(): { clock: string, counts: string, decoded: string, encoded: string, fraction: string, micros: string, optional: string, ordered: string, parsed: string, refused: string, refusedJson: string, shared: string, shownOptional: string, written: string } {

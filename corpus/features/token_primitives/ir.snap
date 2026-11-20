@@ -25,7 +25,7 @@ fn index.main(): { fromJson: string, read: string, written: string } {
         let result%4: Result<Timestamp, InvalidTimestamp> = call @skate.timestamp.Timestamp.parse("2026-01-02T03:04:05Z")
         if(is_failure(result%4), panic("instant", cause: result%4), unwrap_ok(result%4))
     }, 2: integer }
-    let json%6: Json = call @skate.json.Json.fromData(visitor%5, type Visitor)
+    let json%6: Json = call @skate.json.Json.fromData(type Visitor, visitor%5)
     let back%7: Visitor | null = call @skate.json.Json.readAs(json%6, type Visitor)
     return {
         let written%13: string = add(add(add(add({

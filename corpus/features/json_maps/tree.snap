@@ -77,6 +77,33 @@ SOURCE_FILE
             IDENT "decimal"
         GT ">"
     SEMICOLON ";"
+  WHITESPACE "\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Lists"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    PATH_TYPE
+      NAME_REF
+        IDENT "Map"
+      GENERIC_ARG_LIST
+        LT "<"
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+        COMMA ","
+        WHITESPACE " "
+        ARRAY_TYPE
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+          L_BRACK "["
+          R_BRACK "]"
+        GT ">"
+    SEMICOLON ";"
   WHITESPACE "\n\n"
   TYPE_DECL
     COMMENT "// A `Map` can be a field, and its values any plain data."
@@ -521,6 +548,10 @@ SOURCE_FILE
                   ARG_LIST
                     L_PAREN "("
                     NAME_REF
+                      IDENT "Prices"
+                    COMMA ","
+                    WHITESPACE " "
+                    NAME_REF
                       IDENT "prices"
                     R_PAREN ")"
               COMMA ","
@@ -594,6 +625,10 @@ SOURCE_FILE
                       IDENT "encode"
                   ARG_LIST
                     L_PAREN "("
+                    NAME_REF
+                      IDENT "Lists"
+                    COMMA ","
+                    WHITESPACE " "
                     CALL_EXPR
                       NAME_REF
                         IDENT "Map"

@@ -18,7 +18,7 @@
 //
 // - `watchers.add(connection, group)` in a connection's `onOpen`, and the
 //   first one in this process starts it listening to the channel.
-// - `try watchers.sendJson(group, value)` from anywhere, on any server:
+// - `try watchers.sendJson(group, Progress, value)` from anywhere, on any server:
 //   one publish, and one short run per process to forward it, however
 //   many connections are in the group.
 
@@ -80,15 +80,16 @@ export constant sendText = (
         self.groups.sendText(group, text);
         return ok();
     }
-    try channel.publish(Json.encode(Carried({ group, text })));
+    try channel.publish(Json.encode(Carried, Carried({ group, text })));
 };
 
 // `value` written once as JSON, and sent as `sendText` sends.
 export constant sendJson = (
     self: Broadcast,
     group: string,
-    value: $Value extends Data,
-): Result<void, PublishError> => self.sendText(group, Json.encode(value));
+    $Value: type extends Data,
+    value: $Value,
+): Result<void, PublishError> => self.sendText(group, Json.encode($Value, value));
 
 // How many of this process's open connections are in `group`. A number
 // across processes is the program's to keep, in a store.

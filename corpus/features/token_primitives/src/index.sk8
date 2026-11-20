@@ -21,7 +21,7 @@ export constant main = (): { fromJson: string, read: string, written: string } =
         since: Timestamp.parse('2026-01-02T03:04:05Z') ?? panic('instant'),
         visits: 2,
     });
-    constant json = Json.fromData(visitor);
+    constant json = Json.fromData(Visitor, visitor);
     constant back = json.readAs(Visitor);
     return {
         written: `{data.toBase64()} {data.toBase64(urlSafe = true)} {three.toBase64(urlSafe = true)}`,

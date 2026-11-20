@@ -7,7 +7,7 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// describes: \"Records\""
   WHITESPACE "\n"
-  COMMENT "// expect: { compared: { narrowed: false, same: true }, forms: { multipart: 'A cat/cat.png/false', urlencoded: 'name=ann' }, json: { direct: '{\"name\":\"ann\"}', fromData: '{\"name\":\"ann\"}', inArray: '[{\"name\":\"ann\"}]', inUnion: '{\"name\":\"ann\"}', instant: '{\"at\":\"1970-01-01T00:00:00Z\"}', nested: '{\"author\":{\"name\":\"ann\"}}', setJson: '{\"name\":\"ann\"}', subtype: '{\"name\":\"ann\",\"passwordHash\":\"SECRET\"}' }, maps: { headers: 'name', map: 'name', query: 'name', subtype: 'name' }, shown: Shown { held: { name: 'ann' } } }"
+  COMMENT "// expect: { compared: { narrowed: false, same: true }, forms: { multipart: 'A cat/cat.png/false', urlencoded: 'name=ann' }, json: { direct: '{\"name\":\"ann\"}', fromData: '{\"name\":\"ann\"}', inArray: '[{\"name\":\"ann\"}]', inUnion: '{\"name\":\"ann\"}', instant: '{\"at\":\"1970-01-01T00:00:00Z\"}', nested: '{\"author\":{\"name\":\"ann\"}}', setJson: '{\"name\":\"ann\"}', subtype: '{\"name\":\"ann\"}' }, maps: { headers: 'name', map: 'name', query: 'name', subtype: 'name' }, shown: Shown { held: { name: 'ann' } } }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -171,7 +171,9 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   TYPE_DECL
-    COMMENT "// Named and nominal: held as `Named`, an `Admin` is still an `Admin`."
+    COMMENT "// Named and nominal: held as `Named`, an `Admin` is still an `Admin`,"
+    WHITESPACE "\n"
+    COMMENT "// and written as `Named` it writes `Named`'s fields."
     WHITESPACE "\n"
     TYPE_KW "type"
     WHITESPACE " "
@@ -403,6 +405,25 @@ SOURCE_FILE
             IDENT "encode"
         ARG_LIST
           L_PAREN "("
+          TYPE_ARG_EXPR
+            TYPE_KW "type"
+            WHITESPACE " "
+            RECORD_TYPE
+              L_CURLY "{"
+              WHITESPACE " "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "name"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "string"
+              WHITESPACE " "
+              R_CURLY "}"
+          COMMA ","
+          WHITESPACE " "
           NAME_REF
             IDENT "user"
           R_PAREN ")"
@@ -457,7 +478,7 @@ SOURCE_FILE
             IDENT "string"
       WHITESPACE " "
       FAT_ARROW "=>"
-      WHITESPACE " "
+      WHITESPACE "\n    "
       CALL_EXPR
         FIELD_EXPR
           NAME_REF
@@ -467,6 +488,32 @@ SOURCE_FILE
             IDENT "encode"
         ARG_LIST
           L_PAREN "("
+          TYPE_ARG_EXPR
+            TYPE_KW "type"
+            WHITESPACE " "
+            UNION_TYPE
+              RECORD_TYPE
+                L_CURLY "{"
+                WHITESPACE " "
+                RECORD_TYPE_FIELD
+                  NAME
+                    IDENT "name"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "string"
+                WHITESPACE " "
+                R_CURLY "}"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              LITERAL_TYPE
+                LITERAL
+                  NULL_KW "null"
+          COMMA ","
+          WHITESPACE " "
           NAME_REF
             IDENT "user"
           R_PAREN ")"
@@ -517,7 +564,7 @@ SOURCE_FILE
             IDENT "string"
       WHITESPACE " "
       FAT_ARROW "=>"
-      WHITESPACE " "
+      WHITESPACE "\n    "
       CALL_EXPR
         FIELD_EXPR
           NAME_REF
@@ -527,6 +574,28 @@ SOURCE_FILE
             IDENT "encode"
         ARG_LIST
           L_PAREN "("
+          TYPE_ARG_EXPR
+            TYPE_KW "type"
+            WHITESPACE " "
+            ARRAY_TYPE
+              RECORD_TYPE
+                L_CURLY "{"
+                WHITESPACE " "
+                RECORD_TYPE_FIELD
+                  NAME
+                    IDENT "name"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "string"
+                WHITESPACE " "
+                R_CURLY "}"
+              L_BRACK "["
+              R_BRACK "]"
+          COMMA ","
+          WHITESPACE " "
           NAME_REF
             IDENT "users"
           R_PAREN ")"
@@ -587,7 +656,7 @@ SOURCE_FILE
             IDENT "string"
       WHITESPACE " "
       FAT_ARROW "=>"
-      WHITESPACE " "
+      WHITESPACE "\n    "
       CALL_EXPR
         FIELD_EXPR
           NAME_REF
@@ -597,6 +666,36 @@ SOURCE_FILE
             IDENT "encode"
         ARG_LIST
           L_PAREN "("
+          TYPE_ARG_EXPR
+            TYPE_KW "type"
+            WHITESPACE " "
+            RECORD_TYPE
+              L_CURLY "{"
+              WHITESPACE " "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "author"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  RECORD_TYPE
+                    L_CURLY "{"
+                    WHITESPACE " "
+                    RECORD_TYPE_FIELD
+                      NAME
+                        IDENT "name"
+                      TYPE_ANNOTATION
+                        COLON ":"
+                        WHITESPACE " "
+                        PATH_TYPE
+                          NAME_REF
+                            IDENT "string"
+                    WHITESPACE " "
+                    R_CURLY "}"
+              WHITESPACE " "
+              R_CURLY "}"
+          COMMA ","
+          WHITESPACE " "
           NAME_REF
             IDENT "post"
           R_PAREN ")"
@@ -658,6 +757,25 @@ SOURCE_FILE
             IDENT "encode"
         ARG_LIST
           L_PAREN "("
+          TYPE_ARG_EXPR
+            TYPE_KW "type"
+            WHITESPACE " "
+            RECORD_TYPE
+              L_CURLY "{"
+              WHITESPACE " "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "at"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "Timestamp"
+              WHITESPACE " "
+              R_CURLY "}"
+          COMMA ","
+          WHITESPACE " "
           NAME_REF
             IDENT "stamp"
           R_PAREN ")"
@@ -705,7 +823,7 @@ SOURCE_FILE
             IDENT "string"
       WHITESPACE " "
       FAT_ARROW "=>"
-      WHITESPACE " "
+      WHITESPACE "\n    "
       CALL_EXPR
         FIELD_EXPR
           NAME_REF
@@ -715,6 +833,10 @@ SOURCE_FILE
             IDENT "encode"
         ARG_LIST
           L_PAREN "("
+          NAME_REF
+            IDENT "Json"
+          COMMA ","
+          WHITESPACE " "
           CALL_EXPR
             FIELD_EXPR
               NAME_REF
@@ -724,6 +846,25 @@ SOURCE_FILE
                 IDENT "fromData"
             ARG_LIST
               L_PAREN "("
+              TYPE_ARG_EXPR
+                TYPE_KW "type"
+                WHITESPACE " "
+                RECORD_TYPE
+                  L_CURLY "{"
+                  WHITESPACE " "
+                  RECORD_TYPE_FIELD
+                    NAME
+                      IDENT "name"
+                    TYPE_ANNOTATION
+                      COLON ":"
+                      WHITESPACE " "
+                      PATH_TYPE
+                        NAME_REF
+                          IDENT "string"
+                  WHITESPACE " "
+                  R_CURLY "}"
+              COMMA ","
+              WHITESPACE " "
               NAME_REF
                 IDENT "user"
               R_PAREN ")"
@@ -803,6 +944,25 @@ SOURCE_FILE
                     IDENT "setJson"
                 ARG_LIST
                   L_PAREN "("
+                  TYPE_ARG_EXPR
+                    TYPE_KW "type"
+                    WHITESPACE " "
+                    RECORD_TYPE
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      RECORD_TYPE_FIELD
+                        NAME
+                          IDENT "name"
+                        TYPE_ANNOTATION
+                          COLON ":"
+                          WHITESPACE " "
+                          PATH_TYPE
+                            NAME_REF
+                              IDENT "string"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                  COMMA ","
+                  WHITESPACE " "
                   NAME_REF
                     IDENT "user"
                   R_PAREN ")"
@@ -812,7 +972,7 @@ SOURCE_FILE
             R_PAREN ")"
         WHITESPACE " "
         QUESTION2 "??"
-        WHITESPACE " "
+        WHITESPACE "\n        "
         CALL_EXPR
           NAME_REF
             IDENT "panic"
@@ -864,6 +1024,10 @@ SOURCE_FILE
             IDENT "encode"
         ARG_LIST
           L_PAREN "("
+          NAME_REF
+            IDENT "Named"
+          COMMA ","
+          WHITESPACE " "
           NAME_REF
             IDENT "named"
           R_PAREN ")"
@@ -942,6 +1106,25 @@ SOURCE_FILE
                     IDENT "setForm"
                 ARG_LIST
                   L_PAREN "("
+                  TYPE_ARG_EXPR
+                    TYPE_KW "type"
+                    WHITESPACE " "
+                    RECORD_TYPE
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      RECORD_TYPE_FIELD
+                        NAME
+                          IDENT "name"
+                        TYPE_ANNOTATION
+                          COLON ":"
+                          WHITESPACE " "
+                          PATH_TYPE
+                            NAME_REF
+                              IDENT "string"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                  COMMA ","
+                  WHITESPACE " "
                   NAME_REF
                     IDENT "user"
                   R_PAREN ")"
@@ -951,7 +1134,7 @@ SOURCE_FILE
             R_PAREN ")"
         WHITESPACE " "
         QUESTION2 "??"
-        WHITESPACE " "
+        WHITESPACE "\n        "
         CALL_EXPR
           NAME_REF
             IDENT "panic"
@@ -1039,18 +1222,51 @@ SOURCE_FILE
                     IDENT "create"
                 ARG_LIST
                   L_PAREN "("
+                  WHITESPACE "\n        "
                   LITERAL
                     STRING "'POST'"
                   COMMA ","
-                  WHITESPACE " "
+                  WHITESPACE "\n        "
                   LITERAL
                     STRING "'/avatar'"
+                  COMMA ","
+                  WHITESPACE "\n    "
                   R_PAREN ")"
               DOT "."
               NAME_REF
                 IDENT "setForm"
             ARG_LIST
               L_PAREN "("
+              TYPE_ARG_EXPR
+                TYPE_KW "type"
+                WHITESPACE " "
+                RECORD_TYPE
+                  L_CURLY "{"
+                  WHITESPACE " "
+                  RECORD_TYPE_FIELD
+                    NAME
+                      IDENT "caption"
+                    TYPE_ANNOTATION
+                      COLON ":"
+                      WHITESPACE " "
+                      PATH_TYPE
+                        NAME_REF
+                          IDENT "string"
+                  COMMA ","
+                  WHITESPACE " "
+                  RECORD_TYPE_FIELD
+                    NAME
+                      IDENT "picture"
+                    TYPE_ANNOTATION
+                      COLON ":"
+                      WHITESPACE " "
+                      PATH_TYPE
+                        NAME_REF
+                          IDENT "FormFile"
+                  WHITESPACE " "
+                  R_CURLY "}"
+              COMMA ","
+              WHITESPACE " "
               NAME_REF
                 IDENT "upload"
               R_PAREN ")"
@@ -1529,6 +1745,8 @@ SOURCE_FILE
     COMMENT "// `==` compares the runtime tag and every field held: the narrowed"
     WHITESPACE "\n"
     COMMENT "// value is still a `User`, and isn't the anonymous record it reads as."
+    WHITESPACE "\n"
+    COMMENT "// allow L0021: the case pins what `==` compares"
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "

@@ -1,6 +1,6 @@
 // feature: `@skate.broadcast`: with no channel a send reaches the group's members here at once, with nothing published; with a channel nothing listens until the first `add`, a send is published as one envelope and reaches each member here once, its text exactly, in one order with what others publish, and an envelope another process published reaches them too; `sendText` fails when the publish does and reaches nobody; a message that isn't an envelope is logged and the next one runs; `count` and `remove` are this process's; one group holds WebSockets and event streams; `loseMessages` closes every connection of that `Broadcast` with 1013, and leaves another's open
 // describes: "Broadcasting"
-// expect: { count: '0 0 1 2 1 1 | [hi] []', envelope: '[from elsewhere]', exact: 'true', failed: '1 | publishing to the channel `big` failed: the channel\'s name and the text are 8026 bytes together, and a Postgres notification holds at most 7,900: publish an id, and let each process read the rest from the database | []', listening: 'false true false []', local: '[to a] [to a | to b] [to b] | 2', lost: '1013 true | gil closed 1013 (missed messages) | hal ended | ivy open | [after]', malformed: '[after] error: `onMessage` for the channel `lines` failed', mixed: '[both] [both]', once: '[hello] [hello]', ordered: '[1 | 2 | 3]', removed: '[one]' }
+// expect: { count: '0 0 1 2 1 1 | [hi] []', envelope: '[from elsewhere]', exact: 'true', failed: '1 | publishing to the channel `big` failed: the channel\'s name and the text are 8026 bytes together, and a Postgres notification holds at most 7,900: publish an id, and let each process read the rest from the database | []', listening: 'false true false []', local: '[to a] [to a | to b] [to b] | 2', lost: '1013 true | gil closed 1013 (missed messages) | hal ended | ivy open | [after]', malformed: '[after] error: `onMessage` for the channel `lines` failed', mixed: '[both] [both]', once: '[hello] [hello]', ordered: '[1 | 2 | {"n":3}]', removed: '[one]' }
 
 // Decision: *WebSockets and pub/sub*, 31. Two processes on one Redis,
 // a send in one reaching a member in the other, are in
@@ -51,6 +51,11 @@ constant big = Channel.configure(pg, 'big') ?? panic('configured');
 // Four broadcasts: one in this process only, one on a Redis channel, one
 // on a channel nobody here joins, one on a Postgres channel; and where
 // the connections write down how they closed.
+// Sent through `Broadcast.sendJson`, which passes the type on to
+// `Json.encode`: a `Thirded` is written as a `Third`.
+type Third = { n: integer };
+type Thirded extends Third = { secret: string };
+
 type Context = {
     local: Broadcast,
     shared: Broadcast,
@@ -233,7 +238,7 @@ constant ordered = (): string => {
     constant ida = joined('ida', 'n');
     shared.sendText('n', '1') ?? panic('sent');
     lines.publish('{"group":"n","text":"2"}') ?? panic('published');
-    shared.sendJson('n', 3) ?? panic('sent');
+    shared.sendJson('n', Third, Thirded({ n: 3, secret: 'SECRET' })) ?? panic('sent');
     return seen(ida);
 };
 

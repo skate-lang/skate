@@ -1346,7 +1346,14 @@ impl Checker<'_> {
                 true,
                 format!("set{}{}", name[..1].to_uppercase(), &name[1..]),
             )),
-            "setHtml" | "setJson" | "setText" if args.len() == 2 => Some((false, name.clone())),
+            "setHtml" | "setText" if args.len() == 2 => Some((false, name.clone())),
+            // `setJson(Type, value, status)`, or a value and a status
+            // with no type.
+            "setJson"
+                if args.len() == 3 || (args.len() == 2 && !self.is_type_argument(&args[0])) =>
+            {
+                Some((false, name.clone()))
+            }
             _ => None,
         };
         if let Some((renamed, helper)) = helper
@@ -1354,12 +1361,45 @@ impl Checker<'_> {
             && self.sig.types.decl(decl).name == "Response"
             && self.program.info(self.sig.types.decl(decl).file).module == "@skate.http"
         {
-            self.check_args_loosely(args);
-            let value = args
-                .first()
-                .map(|a| a.text().to_string().trim().to_string())
-                .unwrap_or_default();
-            let status = args.get(1).map(|a| a.text().to_string().trim().to_string());
+            let text = |a: &SyntaxNode| a.text().to_string().trim().to_string();
+            // `setJson` writes a value as a type, which the fix names:
+            // the one given, or else the value's own.
+            let typed =
+                helper == "setJson" && args.first().is_some_and(|a| self.is_type_argument(a));
+            let (value_at, status_at) = if typed { (1, 2) } else { (0, 1) };
+            let mut written = None;
+            for (i, arg) in args.iter().enumerate() {
+                if matches!(arg.kind(), TYPE_ARG_EXPR | LAMBDA_EXPR) || self.is_type_argument(arg) {
+                    continue;
+                }
+                let ty = self.infer(arg).ty;
+                if i == value_at {
+                    written = Some(ty);
+                }
+            }
+            let mut value = args.get(value_at).map(text).unwrap_or_default();
+            let mut inserted = None;
+            let mut fixable = true;
+            if helper == "setJson" {
+                let named = if typed {
+                    args.first().map(text)
+                } else {
+                    written.and_then(|ty| self.type_argument_text(ty))
+                };
+                match named {
+                    Some(named) => {
+                        if !typed && let Some(arg) = args.first() {
+                            inserted = Some((trimmed_range(arg).start, format!("{named}, ")));
+                        }
+                        value = format!("{named}, {value}");
+                    }
+                    None => {
+                        fixable = false;
+                        value = format!("User, {value}");
+                    }
+                }
+            }
+            let status = args.get(status_at).map(text);
             let receiver_text = base.text().to_string().trim().to_string();
             self.analysis.diagnostics.push(if renamed {
                 errors::body_helper_renamed(
@@ -1370,11 +1410,12 @@ impl Checker<'_> {
                     &receiver_text,
                     &value,
                     status.as_deref(),
+                    fixable.then_some(inserted),
                 )
             } else {
                 errors::status_on_body(
                     file,
-                    trimmed_range(&args[1]),
+                    trimmed_range(&args[status_at]),
                     &helper,
                     &receiver_text,
                     &value,

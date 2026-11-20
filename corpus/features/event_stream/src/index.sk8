@@ -52,6 +52,10 @@ constant note = (context: Context, line: string): void => {
 
 type Count = { seen: integer };
 
+// Sent as `Done`, a `Finished` sends `Done`'s fields and not its secret.
+type Done = { done: integer };
+type Finished extends Done = { secret: string };
+
 // Joins the group its request names, if it names one.
 constant join = (context: Context, stream: EventStream, state: {}): Result<{}, Error> => {
     constant group = stream.request.url.query.get('group');
@@ -127,7 +131,7 @@ constant keptClose = (context: Context, stream: EventStream, state: Kept): Resul
 };
 
 constant json = (context: Context, stream: EventStream, state: {}): Result<{}, Error> => {
-    try stream.sendJson({ done: 3 });
+    try stream.sendJson(Done, Finished({ done: 3, secret: 'SECRET' }));
     return ok(state);
 };
 

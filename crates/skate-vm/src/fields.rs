@@ -9,12 +9,15 @@ use crate::value::{Record, Value};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Narrowing {
     /// Only an anonymous record type: a value of a subtype held as its
-    /// named parent is still itself, and writes its own fields. What
-    /// the encoders do.
+    /// named parent is still itself, and shows its own fields. What a
+    /// value's rendering does, for a test or a message, which name the
+    /// value's own type.
     Anonymous,
-    /// Every record type, named or not: what `Map(record)` does, since
-    /// the map's value type is worked out from the fields the type
-    /// lists, and a subtype's others may hold anything.
+    /// Every record type, named or not: what the encoders do, since
+    /// each is given the type to write at its call (`Json.encode(Public,
+    /// user)` writes `Public`'s fields), and what `Map(record)` does,
+    /// since the map's value type is worked out from the fields the
+    /// type lists, and a subtype's others may hold anything.
     Every,
 }
 
@@ -27,8 +30,9 @@ pub enum Narrowing {
 /// `User` with a `passwordHash`. The code holding it can't read that
 /// field, so nothing that writes the value out may either: it gets the
 /// type's fields, by name, and their types from the type. A named type
-/// is nominal, and narrows only under [`Narrowing::Every`]; otherwise a
-/// value keeps its own layout, and its field types come from there.
+/// is nominal, and narrows only under [`Narrowing::Every`], as every
+/// encoder asks; otherwise a value keeps its own layout, and its field
+/// types come from there.
 ///
 /// `None` when the value lacks a field the type lists, which the
 /// checker rules out: a compiler bug, for the caller to report.
@@ -91,14 +95,29 @@ pub fn written_as<'t>(
 
 /// The record type in `ty` that describes `record`: itself, or the
 /// member of a union that does -- the one with the record's own layout,
-/// else an anonymous record type, which any record of its fields fits.
+/// else the nearest named type it extends, else an anonymous record
+/// type, which any record of its fields fits.
 fn record_type<'t>(code: &Code, ty: &'t TypeDesc, record: &Record) -> Option<&'t TypeDesc> {
-    let anonymous = |member: &&TypeDesc| matches!(member, TypeDesc::Record { tag, .. } if !code.layouts[usize::from(tag.0)].named);
+    let layout = |tag: u16| &code.layouts[usize::from(tag)];
+    let anonymous =
+        |member: &&TypeDesc| matches!(member, TypeDesc::Record { tag, .. } if !layout(tag.0).named);
+    // A parent's ancestors are among its subtype's, so the nearest one
+    // is the parent with the most of them.
+    let parent = |members: &'t [TypeDesc]| {
+        members
+            .iter()
+            .filter(|m| matches!(m, TypeDesc::Record { tag, .. } if layout(tag.0).named && layout(record.tag).ancestors.contains(tag)))
+            .max_by_key(|m| match m {
+                TypeDesc::Record { tag, .. } => layout(tag.0).ancestors.len(),
+                _ => 0,
+            })
+    };
     match ty {
         TypeDesc::Record { .. } => Some(ty),
         TypeDesc::Union(members) => members
             .iter()
             .find(|m| matches!(m, TypeDesc::Record { tag, .. } if tag.0 == record.tag))
+            .or_else(|| parent(members))
             .or_else(|| members.iter().find(anonymous)),
         _ => None,
     }

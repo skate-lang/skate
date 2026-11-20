@@ -11,9 +11,9 @@ type Declined = { code: string };
 // What the service answers: a charge for 2000, a decline for more.
 constant service = (request: Request, response: Response): Response => {
     if (request.url.query.get('amount') == '9999') {
-        return response.setStatus(402).setJson({ code: 'card_declined' });
+        return response.setStatus(402).setJson(type { code: string }, { code: 'card_declined' });
     }
-    return response.setJson({ id: 'ch_1', amount: 2000 });
+    return response.setJson(type { amount: integer, id: string }, { id: 'ch_1', amount: 2000 });
 };
 
 type Seen = {
@@ -36,7 +36,7 @@ constant run = (): Result<Seen, Error> => {
     constant reply = try stripe.send(
         Request.create('POST', '/v1/charges', Query({ expand: 'card' }))
             .setHeader('cookie', 'session=visitor')
-            .setForm({ amount: 2000 }),
+            .setForm(type { amount: integer }, { amount: 2000 }),
     );
     constant charge = try reply.decodeJson(Charge);
     constant declining = Request.create('GET', '/v1/charges', Query({ amount: '9999' }));

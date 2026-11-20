@@ -345,9 +345,10 @@ impl Checker<'_> {
         let actual = self.sig.types.widen(actual);
         if matches!(self.sig.types.kind(bound), TypeKind::Data) {
             // A parameter the caller passes a *type* to has a value of
-            // that type built for it; one inferred from a value only
-            // reads the value it was given. See `not_data`.
-            let constructing = self.sig.types.type_args.contains(&param);
+            // that type built for it, unless the call only writes a
+            // value out as it; one inferred from a value only reads the
+            // value it was given. See `not_data`.
+            let constructing = self.builds_type_arg(param, def);
             let boundary = self.boundary(def);
             return self
                 .not_data(actual, constructing, boundary)
@@ -387,6 +388,24 @@ impl Checker<'_> {
             return Some(format!("doesn't fit `{}`", self.sig.types.display(bound)));
         }
         self.built_from_bound(param, actual, bound, def)
+    }
+
+    /// Whether a call builds a value of the type passed for `param`, as
+    /// a decoder does: the type is passed (`$Row: type`) and what comes
+    /// back holds a value of it. An encoder is passed a type too, but
+    /// only reads the value it's given as one: `Json.encode(Public,
+    /// user)` gives back text.
+    fn builds_type_arg(&self, param: TypeParamId, def: DefId) -> bool {
+        if !self.sig.types.type_args.contains(&param) {
+            return false;
+        }
+        let Some(signature) = self.sig.functions.get(&def) else {
+            return true;
+        };
+        match self.sig.types.kind(signature.ty) {
+            TypeKind::Function(function) => self.mentions_param(function.ret, param),
+            _ => true,
+        }
     }
 
     /// A native given a *type* builds a value of it from what the bound

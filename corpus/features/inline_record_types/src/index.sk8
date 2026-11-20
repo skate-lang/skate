@@ -61,7 +61,7 @@ export constant main = (): {
         ok({ name: '', tags: [] }));
     return {
         tags: ada.tags.join('/'),
-        encoded: Json.encode(ada),
+        encoded: Json.encode(type { name: string, tags: string[] }, ada),
         sum: ids('[{"id":3},{"id":4}]').catch((error) => ok(0)),
         absent: absent('null').catch((error) => ok('error')),
         nested: nested('{"user":{"name":"Lin"}}').catch((error) => ok('error')),

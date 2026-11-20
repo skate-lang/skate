@@ -2997,6 +2997,66 @@ pub(crate) fn missing_type_argument(
         .help(format!("pass the type of value you want before the other arguments, such as `{function}(User, …)`"))
 }
 
+/// E0419 for an encoder: `Json.encode(user)` for `Json.encode(User,
+/// user)`. `value` is the value written and `call` the whole call, with
+/// `insert` its offset in it where the type goes; `ty` is the value's
+/// type, and `shown` that type as a type argument, where one can name it.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn encoder_missing_type(
+    file: FileId,
+    at: Range<usize>,
+    insert: usize,
+    function: &str,
+    call: &str,
+    value: &str,
+    ty: &str,
+    shown: Option<&str>,
+) -> Diagnostic {
+    let short = |text: &str, most: usize| !text.contains('\n') && text.chars().count() <= most;
+    let headline = if short(value, 40) {
+        format!("`{function}` needs the type to write `{value}` as")
+    } else {
+        format!("`{function}` needs the type to write this value as")
+    };
+    // The call as the fix writes it, where it's short enough to show.
+    let offset = insert - at.start;
+    let with = |named: &str| {
+        if short(call, 80) && call.is_char_boundary(offset) {
+            format!("{}{named}, {}", &call[..offset], &call[offset..])
+        } else {
+            format!("{function}({named}, …)")
+        }
+    };
+    let diagnostic = Diagnostic::error("E0419", headline)
+        .primary(span(file, at), "no type before the value")
+        .secondary(span(file, insert..insert), "the type goes here")
+        .note("A value is written as the type named at the call, with only the fields that type lists, so the call says what leaves the program.");
+    match shown {
+        Some(shown) => diagnostic.suggest(
+            format!("name the type to write it as: `{}`", with(shown)),
+            [Edit::insert(
+                span(file, insert..insert),
+                format!("{shown}, "),
+            )],
+            Applicability::Mechanical,
+        ),
+        // A type with arguments: a name of its own passes it.
+        None => {
+            let mut name: String = value.chars().filter(|c| c.is_alphanumeric()).collect();
+            if let Some(first) = name.get(..1).map(str::to_uppercase) {
+                name.replace_range(..1, &first);
+            }
+            if name.is_empty() || !name.starts_with(char::is_alphabetic) || !short(value, 40) {
+                name = "Written".to_string();
+            }
+            diagnostic.help(format!(
+                "declare a name for the type, `type {name} = {ty};`, and pass it: `{}`",
+                with(&name)
+            ))
+        }
+    }
+}
+
 /// E0420: a type variable only the return type mentions.
 pub(crate) fn return_only_variable(
     file: FileId,
@@ -3869,7 +3929,10 @@ pub(crate) fn identifier_not_text(file: FileId, at: Range<usize>, ty: &str) -> D
 /// E0325 for `response.json(value)`: the body helpers start with `set`,
 /// as `setStatus` does, and the name is the one other frameworks use (and
 /// `fetch` uses for reading a body). With a status too, the fix sets it
-/// first.
+/// first. `value` is what the helper is given, with the type `setJson`
+/// writes it as; `fix` is `None` when that type can't be named, and
+/// otherwise holds the type to insert, and where.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn body_helper_renamed(
     file: FileId,
     at: Range<usize>,
@@ -3878,6 +3941,7 @@ pub(crate) fn body_helper_renamed(
     response: &str,
     value: &str,
     status: Option<&str>,
+    fix: Option<Option<(usize, String)>>,
 ) -> Diagnostic {
     let diagnostic = Diagnostic::error(
         "E0325",
@@ -3885,13 +3949,20 @@ pub(crate) fn body_helper_renamed(
     )
     .primary(span(file, at.clone()), format!("use `{helper}`"))
     .note("The helpers that give a response its body start with `set`, as `setStatus` and `setHeader` do: each gives back a copy with that part replaced.");
-    match status {
-        None => diagnostic.suggest(
-            format!("write `{response}.{helper}({value})`"),
-            [Edit::replace(span(file, at), helper)],
-            Applicability::Mechanical,
-        ),
-        Some(status) => diagnostic.help(format!(
+    match (status, fix) {
+        (None, Some(inserted)) => {
+            let mut edits = vec![Edit::replace(span(file, at), helper)];
+            if let Some((insert, text)) = inserted {
+                edits.push(Edit::insert(span(file, insert..insert), text));
+            }
+            diagnostic.suggest(
+                format!("write `{response}.{helper}({value})`"),
+                edits,
+                Applicability::Mechanical,
+            )
+        }
+        (None, None) => diagnostic.help(format!("write `{response}.{helper}({value})`")),
+        (Some(status), _) => diagnostic.help(format!(
             "set the status first: `{response}.setStatus({status}).{helper}({value})`"
         )),
     }

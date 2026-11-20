@@ -4,9 +4,9 @@ description: "`Data` and `Json`: plain data encoded and decoded, and JSON whose 
 ---
 fn index.encoded (src/index.sk8) params=1 captures=0 frame=4
     ; r0=order
-    0  Move r2, r0                          ; 18:58
-    1  LoadConst r3, type Order             ; 18:46
-    2  Call r2, @skate.json.Json.encode
+    0  LoadConst r2, type Order             ; 18:58
+    1  Move r3, r0                          ; 18:65
+    2  Call r2, @skate.json.Json.encode     ; 18:46
     3  Move r1, r2
     4  Return r1
 
@@ -224,47 +224,47 @@ fn index.walked (src/index.sk8) params=1 captures=0 frame=45
   147  Return r20
 
 fn index.escapes (src/index.sk8) params=0 captures=0 frame=7
-    0  LoadConst r3, "a\\b"                 ; 56:54
-    1  LoadConst r4, "a\"b"                 ; 56:66
-    2  LoadConst r5, "a\nb"                 ; 56:77
-    3  LoadConst r6, "a\tb"                 ; 56:90
-    4  MakeRecord r1, { back: string, dq: string, nl: string, tab: string }, r3 ; 56:46
-    5  LoadConst r2, type { back: string, dq: string, nl: string, tab: string } ; 56:34
-    6  Call r1, @skate.json.Json.encode
+    0  LoadConst r1, type { back: string, dq: string, nl: string, tab: string } ; 57:17
+    1  LoadConst r3, "a\\b"                 ; 58:15
+    2  LoadConst r4, "a\"b"                 ; 59:13
+    3  LoadConst r5, "a\nb"                 ; 60:13
+    4  LoadConst r6, "a\tb"                 ; 61:14
+    5  MakeRecord r2, { back: string, dq: string, nl: string, tab: string }, r3 ; 57:77
+    6  Call r1, @skate.json.Json.encode     ; 57:5
     7  Move r0, r1
     8  Return r0
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=27
     ; r0=written r1=written r2=written r3=written r4=written r5=written
-    0  Call r7, index.escapes               ; 66:14
+    0  Call r7, index.escapes               ; 72:14
     1  Move r0, r7
-    2  MakeRecord r8, Marker, r10           ; 67:31
-    3  LoadConst r9, type Marker            ; 67:12
-    4  Call r8, @skate.json.Json.encode
+    2  LoadConst r8, type Marker            ; 73:24
+    3  MakeRecord r9, Marker, r10           ; 73:39
+    4  Call r8, @skate.json.Json.encode     ; 73:12
     5  Move r1, r8
-    6  LoadInt r12, 7                       ; 68:34
-    7  LoadNull r13                         ; 68:43
-    8  LoadConst r16, "A-1"                 ; 68:69
-    9  LoadInt r17, 2                       ; 68:86
-   10  MakeRecord r15, Line, r16            ; 68:62
-   11  MakeArray r14, r15, 1                ; 68:56
-   12  MakeRecord r11, Order, r12           ; 68:28
-   13  Call r11, index.encoded              ; 68:14
+    6  LoadInt r12, 7                       ; 74:34
+    7  LoadNull r13                         ; 74:43
+    8  LoadConst r16, "A-1"                 ; 74:69
+    9  LoadInt r17, 2                       ; 74:86
+   10  MakeRecord r15, Line, r16            ; 74:62
+   11  MakeArray r14, r15, 1                ; 74:56
+   12  MakeRecord r11, Order, r12           ; 74:28
+   13  Call r11, index.encoded              ; 74:14
    14  Move r2, r11
-   15  LoadConst r18, "{\"id\":7,\"lines\":[{\"sku\":\"A-1\",\"quantity\":2}],\"note\":\"hi\",\"extra\":true}" ; 70:22
-   16  Call r18, index.decoded              ; 70:14
+   15  LoadConst r18, "{\"id\":7,\"lines\":[{\"sku\":\"A-1\",\"quantity\":2}],\"note\":\"hi\",\"extra\":true}" ; 76:22
+   16  Call r18, index.decoded              ; 76:14
    17  Move r3, r18
-   18  LoadConst r19, "{\"id\":7,\"note\":null}" ; 72:22
-   19  Call r19, index.decoded              ; 72:14
+   18  LoadConst r19, "{\"id\":7,\"note\":null}" ; 78:22
+   19  Call r19, index.decoded              ; 78:14
    20  Move r4, r19
-   21  LoadConst r20, "{\"user\":{\"name\":\"Ana\",\"tags\":[\"a\",null]},\"tags\":[\"x\"],\"live\":true}" ; 73:20
-   22  Call r20, index.walked               ; 73:13
+   21  LoadConst r20, "{\"user\":{\"name\":\"Ana\",\"tags\":[\"a\",null]},\"tags\":[\"x\"],\"live\":true}" ; 79:20
+   22  Call r20, index.walked               ; 79:13
    23  Move r5, r20
-   24  Move r21, r3                         ; 70:14
-   25  Move r22, r1                         ; 67:12
-   26  Move r23, r2                         ; 68:14
-   27  Move r24, r0                         ; 66:14
-   28  Move r25, r4                         ; 72:14
-   29  Move r26, r5                         ; 73:13
-   30  MakeRecord r6, { decoded: string, empty: string, encoded: string, escapes: string, refused: string, walked: string }, r21 ; 65:7
+   24  Move r21, r3                         ; 76:14
+   25  Move r22, r1                         ; 73:12
+   26  Move r23, r2                         ; 74:14
+   27  Move r24, r0                         ; 72:14
+   28  Move r25, r4                         ; 78:14
+   29  Move r26, r5                         ; 79:13
+   30  MakeRecord r6, { decoded: string, empty: string, encoded: string, escapes: string, refused: string, walked: string }, r21 ; 71:7
    31  Return r6

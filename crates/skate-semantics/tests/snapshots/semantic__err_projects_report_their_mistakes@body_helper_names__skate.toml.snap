@@ -10,10 +10,10 @@ error[E0325]: `Response` has no `json`: it's `setJson`
   │                                                                                              ━━━━ use `setJson`
   │
   ╰ note: The helpers that give a response its body start with `set`, as `setStatus` and `setHeader` do: each gives back a copy with that part replaced.
-help: write `response.setJson({ id: 1 })` (`skate check --write` can apply this)
+help: write `response.setJson(type { id: integer }, { id: 1 })` (`skate check --write` can apply this)
   ╭╴
 7 - constant respond = (context: {}, request: Request, response: Response): Response => response.json({ id: 1 });
-7 + constant respond = (context: {}, request: Request, response: Response): Response => response.setJson({ id: 1 });
+7 + constant respond = (context: {}, request: Request, response: Response): Response => response.setJson(type { id: integer }, { id: 1 });
   ╰╴
 
 error[E0325]: `Response` has no `html`: it's `setHtml`

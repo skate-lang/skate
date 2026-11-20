@@ -8,7 +8,9 @@ test('charges through the payments service', () => {
     intercept(
         payments,
         (request: Request, response: Response): Response =>
-            response.setJson({ id: `ch_{string(request.body) ?? panic('text')}` }),
+            response.setJson(type { id: string }, {
+                id: `ch_{string(request.body) ?? panic('text')}`,
+            }),
     );
     assertEqual(charge(2000) ?? panic('charged'), 'ch_amount=2000');
     constant sent = readRequests()[0] ?? panic('one request');

@@ -115,7 +115,7 @@ fn index.main(): { absent: string, encoded: string, label: string, listed: integ
     }
     return {
         let written%6: string = call @skate.array.string[].join(ada%1.tags#1, "/")
-        let written%7: string = call @skate.json.Json.encode(ada%1, type { name: string, tags: string[] })
+        let written%7: string = call @skate.json.Json.encode(type { name: string, tags: string[] }, ada%1)
         let written%8: integer = {
             let result%2: Result<integer, DecodeError | InvalidJson> = call index.ids("[{\"id\":3},{\"id\":4}]")
             if(is_failure(result%2), call_value closure index.main#2 [](unwrap_failure(result%2)), unwrap_ok(result%2))

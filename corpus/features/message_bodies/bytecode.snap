@@ -79,9 +79,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=52
    49  LoadConst r49, type {}
    50  Call r42, @skate.http.Request.create
    51  Move r19, r42
-   52  Move r20, r0                         ; 28:69
-   53  LoadConst r21, type Charge           ; 28:23
-   54  Call r19, @skate.http.$M extends Message.setForm
+   52  LoadConst r20, type Charge           ; 28:69
+   53  Move r21, r0                         ; 28:77
+   54  Call r19, @skate.http.$M extends Message.setForm ; 28:23
    55  Move r8, r19
    56  LoadConst r9, "POST"                 ; 29:36
    57  LoadConst r10, "/v1/notes"           ; 29:44
@@ -125,50 +125,50 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=52
    95  LoadConst r49, type {}
    96  Call r42, @skate.http.Request.create
    97  Move r19, r42
-   98  LoadInt r50, 7                       ; 29:71
-   99  LoadNull r51                         ; 29:80
-  100  MakeRecord r20, { id: integer, note: null }, r50 ; 29:65
-  101  LoadConst r21, type { id: integer, note: null } ; 29:21
-  102  Call r19, @skate.http.$M extends Message.setJson
+   98  LoadConst r20, type { id: integer, note: null } ; 29:65
+   99  LoadInt r50, 7                       ; 30:13
+  100  LoadNull r51                         ; 31:15
+  101  MakeRecord r21, { id: integer, note: null }, r50 ; 29:99
+  102  Call r19, @skate.http.$M extends Message.setJson ; 29:21
   103  Move r16, r19
-  104  Call r23, @skate.test.createResponse ; 31:31
+  104  Call r23, @skate.test.createResponse ; 34:31
   105  Move r21, r23
-  106  LoadGlobal r22, g15 Status.created   ; 31:58
-  107  Call r21, @skate.http.Response.setStatus ; 31:31
+  106  LoadGlobal r22, g15 Status.created   ; 34:58
+  107  Call r21, @skate.http.Response.setStatus ; 34:31
   108  Move r19, r21
-  109  LoadConst r20, "made"                ; 31:82
-  110  Call r19, @skate.http.$M extends Message.setText ; 31:31
+  109  LoadConst r20, "made"                ; 34:82
+  110  Call r19, @skate.http.$M extends Message.setText ; 34:31
   111  Move r17, r19
-  112  Copy r24, r8                         ; 35:21
-  113  Call r24, index.shown                ; 35:15
+  112  Copy r24, r8                         ; 38:21
+  113  Call r24, index.shown                ; 38:15
   114  Move r20, r24
-  115  Move r25, r16                        ; 36:21
-  116  Call r25, index.shown                ; 36:15
+  115  Move r25, r16                        ; 39:21
+  116  Call r25, index.shown                ; 39:15
   117  Move r21, r25
-  118  GetField r30, r17, .status, #2       ; 37:17
+  118  GetField r30, r17, .status, #2       ; 40:17
   119  ToText r29, r30, s64
-  120  LoadConst r31, " "                   ; 37:15
+  120  LoadConst r31, " "                   ; 40:15
   121  ConcatStr r28, r29, r31
-  122  GetField r33, r17, .headers, #0      ; 37:31
-  123  LoadConst r34, "content-type"        ; 37:48
-  124  Call r33, @skate.http.Headers.get    ; 37:31
+  122  GetField r33, r17, .headers, #0      ; 40:31
+  123  LoadConst r34, "content-type"        ; 40:48
+  124  Call r33, @skate.http.Headers.get    ; 40:31
   125  Move r32, r33
   126  IsNull r35, r32
   127  JumpIfFalse r35, -> 129
-  128  LoadConst r32, ""                    ; 37:67
-  129  ConcatStr r27, r28, r32              ; 37:15
+  128  LoadConst r32, ""                    ; 40:67
+  129  ConcatStr r27, r28, r32              ; 40:15
   130  LoadConst r36, " "
   131  ConcatStr r26, r27, r36
-  132  GetField r38, r17, .body, #1         ; 37:79
-  133  CallNative r38, native text_from_bytes, 1 ; 37:72
+  132  GetField r38, r17, .body, #1         ; 40:79
+  133  CallNative r38, native text_from_bytes, 1 ; 40:72
   134  Move r18, r38
   135  IsFailure r39, r18
   136  JumpIfFalse r39, -> 140
-  137  LoadConst r40, "text"                ; 37:99
-  138  PanicWithCause r40, r18              ; 37:93
-  139  Jump -> 141                          ; 37:72
+  137  LoadConst r40, "text"                ; 40:99
+  138  PanicWithCause r40, r18              ; 40:93
+  139  Jump -> 141                          ; 40:72
   140  UnwrapOk r37, r18
-  141  ConcatStr r22, r26, r37              ; 37:15
-  142  GetField r23, r8, .method, #2        ; 38:17
-  143  MakeRecord r19, { form: string, json: string, kept: string, method: string }, r20 ; 32:12
+  141  ConcatStr r22, r26, r37              ; 40:15
+  142  GetField r23, r8, .method, #2        ; 41:17
+  143  MakeRecord r19, { form: string, json: string, kept: string, method: string }, r20 ; 35:12
   144  Return r19

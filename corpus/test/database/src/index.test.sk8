@@ -535,7 +535,10 @@ describe('one instant, three boundaries', () => {
         assertEqual(said(boundText(db, now)), '2026-11-02 01:39:35.664102');
         constant rows = db.fetchAll(Event, eventsSince().fill({ now: now })) ?? panic('query');
         assertEqual(rows.map((row) => `{row.name}@{row.at}`).join(' '), 'old@2001-09-09T01:46:40Z');
-        assertEqual(Json.encode({ now: now }), '{"now":"2026-11-02T01:39:35.664102Z"}');
+        assertEqual(
+            Json.encode(type { now: Timestamp }, { now: now }),
+            '{"now":"2026-11-02T01:39:35.664102Z"}',
+        );
     });
 });
 

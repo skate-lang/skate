@@ -4,9 +4,9 @@ description: "an `HttpClient` sends a request to its destination with its own he
 ---
 fn index.service(request%0: Request, response%1: Response): Response {
     if equal(call @skate.http.Query.get(request%0.url#3.query#5, "amount"), "9999") {
-        return call @skate.http.$M extends Message.setJson(call @skate.http.Response.setStatus(response%1, 402: integer), record { "card_declined" }, type { code: string })
+        return call @skate.http.$M extends Message.setJson(call @skate.http.Response.setStatus(response%1, 402: integer), type { code: string }, record { "card_declined" })
     }
-    return call @skate.http.$M extends Message.setJson(response%1, record { 2000: integer, "ch_1" }, type { amount: integer, id: string })
+    return call @skate.http.$M extends Message.setJson(response%1, type { amount: integer, id: string }, record { 2000: integer, "ch_1" })
 }
 
 fn index.run(): Result<Seen, Error> {
@@ -21,7 +21,7 @@ fn index.run(): Result<Seen, Error> {
             call @skate.http.HttpClient.configure(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4, arg5%5)
         }
         if is_failure(result%6) {
-            return propagate(result%6) @1567
+            return propagate(result%6) @1628
         }
         unwrap_ok(result%6)
     }
@@ -36,9 +36,9 @@ fn index.run(): Result<Seen, Error> {
             let arg5%13: {} = call @skate.http.Request.create#default.params(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12)
             let arg6%14: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12, arg5%13)
             call @skate.http.Request.create(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12, arg5%13, arg6%14, type {})
-        }, "cookie", "session=visitor"), record { 2000: integer }, type { amount: integer }))
+        }, "cookie", "session=visitor"), type { amount: integer }, record { 2000: integer }))
         if is_failure(result%15) {
-            return propagate(result%15) @1811
+            return propagate(result%15) @1872
         }
         unwrap_ok(result%15)
     }
@@ -50,7 +50,7 @@ fn index.run(): Result<Seen, Error> {
             call @skate.http.Response.decodeJson(arg0%17, arg1%18, arg2%19)
         }
         if is_failure(result%20) {
-            return propagate(result%20) @2022
+            return propagate(result%20) @2109
         }
         unwrap_ok(result%20)
     }
@@ -94,7 +94,7 @@ fn index.run(): Result<Seen, Error> {
             call @skate.http.Request.create(arg0%38, arg1%39, arg2%40, arg3%41, arg4%42, arg5%43, arg6%44, type {})
         })
         if is_failure(result%45) {
-            return propagate(result%45) @2487
+            return propagate(result%45) @2574
         }
         unwrap_ok(result%45)
     }

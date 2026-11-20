@@ -67,7 +67,11 @@ constant say = (
     // The name as the session has it now, through the request that
     // opened the connection. No session any more: nothing is said.
     constant visitor = try context.sessions.read(socket.request) ?? return ok(seat);
-    try context.members.sendJson(inRoom(seat.room), { from: visitor.name, text });
+    try context.members.sendJson(
+        inRoom(seat.room),
+        type { from: string, text: string },
+        { from: visitor.name, text },
+    );
     return ok(Seat({ room: seat.room, said: seat.said + 1 }));
 };
 

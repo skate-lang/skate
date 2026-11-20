@@ -1,0 +1,76 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/encoder_type/skate.toml
+---
+error[E0419]: `Json.encode` needs the type to write `user` as
+   ╭▸ src/index.sk8:12:42
+   │
+12 │ constant named = (user: User): string => Json.encode(user);
+   │                                          ┯━━━━━━━━━━━┬━━━━
+   │                                          │           │
+   │                                          │           the type goes here
+   │                                          no type before the value
+   │
+   ╰ note: A value is written as the type named at the call, with only the fields that type lists, so the call says what leaves the program.
+help: name the type to write it as: `Json.encode(User, user)` (`skate check --write` can apply this)
+   ╭╴
+12 │ constant named = (user: User): string => Json.encode(User, user);
+   ╰╴                                                     +++++
+
+error[E0419]: `Json.fromData` needs the type to write `{ id: 1 }` as
+   ╭▸ src/index.sk8:14:34
+   │
+14 │ constant anonymous = (): Json => Json.fromData({ id: 1 });
+   │                                  ┯━━━━━━━━━━━━━┬━━━━━━━━━
+   │                                  │             │
+   │                                  │             the type goes here
+   │                                  no type before the value
+   │
+   ╰ note: A value is written as the type named at the call, with only the fields that type lists, so the call says what leaves the program.
+help: name the type to write it as: `Json.fromData(type { id: integer }, { id: 1 })` (`skate check --write` can apply this)
+   ╭╴
+14 │ constant anonymous = (): Json => Json.fromData(type { id: integer }, { id: 1 });
+   ╰╴                                               +++++++++++++++++++++
+
+error[E0419]: `Json.encode` needs the type to write `prices` as
+   ╭▸ src/index.sk8:16:62
+   │
+16 │ constant generic = (prices: Map<string, decimal>): string => Json.encode(prices);
+   │                                                              ┯━━━━━━━━━━━┬━━━━━━
+   │                                                              │           │
+   │                                                              │           the type goes here
+   │                                                              no type before the value
+   │
+   ├ note: A value is written as the type named at the call, with only the fields that type lists, so the call says what leaves the program.
+   ╰ help: declare a name for the type, `type Prices = Map<string, decimal>;`, and pass it: `Json.encode(Prices, prices)`
+
+error[E0419]: `setJson` needs the type to write `user` as
+   ╭▸ src/index.sk8:18:67
+   │
+18 │ constant answered = (response: Response, user: User): Response => response.setJson(user);
+   │                                                                   ┯━━━━━━━━━━━━━━━━┬━━━━
+   │                                                                   │                │
+   │                                                                   │                the type goes here
+   │                                                                   no type before the value
+   │
+   ╰ note: A value is written as the type named at the call, with only the fields that type lists, so the call says what leaves the program.
+help: name the type to write it as: `response.setJson(User, user)` (`skate check --write` can apply this)
+   ╭╴
+18 │ constant answered = (response: Response, user: User): Response => response.setJson(User, user);
+   ╰╴                                                                                   +++++
+
+error[E0419]: `sendJson` needs the type to write `user` as
+   ╭▸ src/index.sk8:20:68
+   │
+20 │ constant grouped = (groups: ConnectionGroups, user: User): void => groups.sendJson('room', user);
+   │                                                                    ┯━━━━━━━━━━━━━━━━━━━━━━━┬━━━━
+   │                                                                    │                       │
+   │                                                                    │                       the type goes here
+   │                                                                    no type before the value
+   │
+   ╰ note: A value is written as the type named at the call, with only the fields that type lists, so the call says what leaves the program.
+help: name the type to write it as: `groups.sendJson('room', User, user)` (`skate check --write` can apply this)
+   ╭╴
+20 │ constant grouped = (groups: ConnectionGroups, user: User): void => groups.sendJson('room', User, user);
+   ╰╴                                                                                           +++++

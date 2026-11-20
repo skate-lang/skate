@@ -144,7 +144,7 @@ constant placeOrder = (
     try context.db.execute(sql`INSERT INTO jobs (kind, order_id) VALUES ('receipt', {placed.id})`);
     try context.jobQueued.publish('');
     try context.db.commit();
-    return ok(response.setStatus(Status.created).setJson(placed));
+    return ok(response.setStatus(Status.created).setJson(type { id: integer }, placed));
 };
 
 constant respond = (
@@ -155,7 +155,7 @@ constant respond = (
     if (request.url.path == '/orders') {
         return placeOrder(context, request, response);
     }
-    return ok(response.setJson(context.flags.get()));
+    return ok(response.setJson(Flags, context.flags.get()));
 };
 
 export constant app = Application.create(

@@ -20,7 +20,7 @@ constant createContext = (): Context =>
 
 // `POST /reminders`, as the server would send it: the status.
 constant add = (context: Context, message: string, due: Timestamp): integer => {
-    constant body = Json.encode({ message, due });
+    constant body = Json.encode(type { due: Timestamp, message: string }, { message, due });
     constant response = app.onRequest(
         context,
         Request.create(

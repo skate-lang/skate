@@ -15,7 +15,7 @@ type Order = { id: integer, note: string | null, lines: Line[] };
 // A type whose parts are all plain data is `Data` without declaring it,
 // so it can be encoded. Records are written as objects, with their
 // fields in declared order.
-constant encoded = (order: Order): string => Json.encode(order);
+constant encoded = (order: Order): string => Json.encode(Order, order);
 
 // Decoding is strict: field names match exactly, extra members are
 // ignored, and a missing field is an error unless the field allows
@@ -53,7 +53,13 @@ constant walked = (text: string): string => {
 // one (measured 2026-11-02, `research/testing-structure.md` M12). This
 // is the boundary web mode exists for, so a client reading `C:\new`
 // back as `C:` and a newline is the shape of the defect.
-constant escapes = (): string => Json.encode({ back: 'a\\b', dq: 'a"b', nl: 'a\nb', tab: 'a\tb' });
+constant escapes = (): string =>
+    Json.encode(type { back: string, dq: string, nl: string, tab: string }, {
+        back: 'a\\b',
+        dq: 'a"b',
+        nl: 'a\nb',
+        tab: 'a\tb',
+    });
 
 export constant main = (): {
     escapes: string,
@@ -64,7 +70,7 @@ export constant main = (): {
     walked: string,
 } => ({
     escapes: escapes(),
-    empty: Json.encode(Marker({})),
+    empty: Json.encode(Marker, Marker({})),
     encoded: encoded(Order({ id: 7, note: null, lines: [Line({ sku: 'A-1', quantity: 2 })] })),
     // The extra member is ignored, and `note` is given as text.
     decoded: decoded('{"id":7,"lines":[{"sku":"A-1","quantity":2}],"note":"hi","extra":true}'),
