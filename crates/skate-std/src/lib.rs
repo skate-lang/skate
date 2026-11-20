@@ -27,6 +27,7 @@ pub mod io;
 pub mod json;
 pub mod lock;
 mod log;
+mod markdown;
 mod number;
 mod postgres;
 mod process;
@@ -78,6 +79,7 @@ pub fn natives() -> NativeTable {
         .chain(json::NATIVES)
         .chain(lock::NATIVES)
         .chain(log::NATIVES)
+        .chain(markdown::NATIVES)
         .chain(number::NATIVES)
         .chain(process::NATIVES)
         .chain(qr::NATIVES)

@@ -28,6 +28,10 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 indexmap = "2.14"
 # `O_NOFOLLOW`, for reading a file the program names (`src/files.rs`).
 libc = "0.2"
+# Markdown for `src/markdown.rs`, the parser `skate-semantics` reads doc
+# comments with; its HTML writer is given only events that have been
+# sanitised there.
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 jiff = { version = "0.2.38", default-features = false, features = ["std"] }
 regex = { version = "1.13", default-features = false, features = ["std", "unicode", "perf"] }
 # QR codes (ISO/IEC 18004): Nayuki's reference encoder, one file with
@@ -48,6 +52,9 @@ rust_decimal = { version = "1.43", default-features = false, features = ["std"] 
 skate-bytecode = { path = "../skate-bytecode" }
 skate-compression = { path = "../skate-compression" }
 skate-duration = { path = "../skate-duration" }
+# The URL check and escaping a template's holes use, for Markdown's
+# links and images.
+skate-html = { path = "../skate-html" }
 # Redis's protocol, for `src/redis/`: our own codec, over blocking
 # sockets with the rustls below.
 skate-resp = { path = "../skate-resp" }
@@ -66,6 +73,8 @@ ureq = { version = "3.5", default-features = false, features = ["rustls-no-provi
 # isn't the encoder. Its default feature pulls in `image` for loading
 # files, which they don't need.
 rqrr = { version = "0.11", default-features = false }
+# Reading CommonMark's example suite, `tests/commonmark/`.
+serde_json = "1"
 tempfile = "3"
 
 [lints]

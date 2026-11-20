@@ -249,6 +249,9 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.map.Map.remove",
     "@skate.map.Map.set",
     "@skate.map.Map.values",
+    // @skate.markdown: parsing the text it's given. A link or image in
+    // it is written for the page, never fetched.
+    "@skate.markdown.renderMarkdown",
     // @skate.number
     "@skate.number.decimal.compare",
     "@skate.number.decimal.parse",

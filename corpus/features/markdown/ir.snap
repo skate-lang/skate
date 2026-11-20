@@ -1,0 +1,62 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`renderMarkdown` turns Markdown into `Html` that fills an `html` hole and a `Page` body as markup, not escaped again, with `&` escaped once; `topHeading` moves every heading down and stops at `<h6>`; raw HTML and a `javascript:` link come out as text"
+---
+global g15 readme: string = index.readme
+global g16 untrusted: string = index.untrusted
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, UpgradeRequired => @skate.http.UpgradeRequired.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, UpgradeRequired => @skate.http.UpgradeRequired.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, WebSocketClosed => @skate.http.WebSocketClosed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, EventStreamClosed => @skate.http.EventStreamClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, LockBusy => @skate.lock.LockBusy.message, QrTooLong => @skate.qr.QrTooLong.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r3 Writer.write: Stdout => @skate.io.Stdout.write, Stderr => @skate.io.Stderr.write
+dispatch r4 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r5 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r6 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r7 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r8 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+fn index.linesOf(markup%0: Html): string[] {
+    return {
+        let arg0%1: string = to_text(markup%0)
+        let arg1%2: string = "\n"
+        let arg2%3: integer | null = call @skate.string.split#default.limit(arg0%1, arg1%2)
+        call @skate.string.string.split(arg0%1, arg1%2, arg2%3)
+    }
+}
+
+fn index.main(): { escapedOnce: string[], inHole: string[], inPage: string[], neutralised: string[] } {
+    let article%0: Html = add(add("<article>", call @skate.markdown.renderMarkdown(g15, 2: integer)), "</article>")
+    let page%5: Html = call @skate.html.Page.finish({
+        let arg0%1: string = call @skate.html.Page.create#default.language()
+        let arg1%2: string | null = call @skate.html.Page.create#default.favicon(arg0%1)
+        call @skate.html.Page.create(arg0%1, arg1%2)
+    }, record { {
+        let arg0%3: string = g15
+        let arg1%4: integer = call @skate.markdown.renderMarkdown#default.topHeading(arg0%3)
+        call @skate.markdown.renderMarkdown(arg0%3, arg1%4)
+    }, "Read me" })
+    let lines%6: string[] = call index.linesOf(page%5)
+    return {
+        let written%11: string[] = call index.linesOf(article%0)
+        let written%12: string[] = call @skate.array.$Item[].slice(lines%6, or_else(call @skate.array.$Item[].indexOf(lines%6, "<body>"), 0: integer), subtract(call @skate.array.$Item[].length(lines%6), 1: integer))
+        let written%13: string[] = call index.linesOf({
+            let arg0%7: string = "Tom & Jerry &amp; co"
+            let arg1%8: integer = call @skate.markdown.renderMarkdown#default.topHeading(arg0%7)
+            call @skate.markdown.renderMarkdown(arg0%7, arg1%8)
+        })
+        let written%14: string[] = call index.linesOf({
+            let arg0%9: string = g16
+            let arg1%10: integer = call @skate.markdown.renderMarkdown#default.topHeading(arg0%9)
+            call @skate.markdown.renderMarkdown(arg0%9, arg1%10)
+        })
+        record { written%13, written%11, written%12, written%14 }
+    }
+}
+
+fn index.readme(): string {
+    return "# Read me\n\nSome *words* and [a link](https://example.com).\n\n###### Deep\n"
+}
+
+fn index.untrusted(): string {
+    return "<script>alert(1)</script>\n\n[x](javascript:alert(1)) and 1 < 2"
+}

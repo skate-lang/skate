@@ -1,0 +1,35 @@
+// feature: `renderMarkdown` turns Markdown into `Html` that fills an `html` hole and a `Page` body as markup, not escaped again, with `&` escaped once; `topHeading` moves every heading down and stops at `<h6>`; raw HTML and a `javascript:` link come out as text
+// describes: "Markdown"
+// expect: { escapedOnce: ['<p>Tom &amp; Jerry &amp; co</p>', ''], inHole: ['<article><h2>Read me</h2>', '<p>Some <em>words</em> and <a href="https://example.com">a link</a>.</p>', '<h6>Deep</h6>', '</article>'], inPage: ['<body>', '<h1>Read me</h1>', '<p>Some <em>words</em> and <a href="https://example.com">a link</a>.</p>', '<h6>Deep</h6>', '', '</body>'], neutralised: ['<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>', '<p>x and 1 &lt; 2</p>', ''] }
+
+import @skate.html [Html, html, Page];
+import @skate.markdown [renderMarkdown];
+
+// A README: a heading, emphasis, a link, and a heading already at the
+// deepest level, which moving down a level would take past `<h6>`.
+constant readme = '# Read me\n\nSome *words* and [a link](https://example.com).\n\n###### Deep\n';
+
+// A script, and a `javascript:` link beside `<` in running text.
+constant untrusted = '<script>alert(1)</script>\n\n[x](javascript:alert(1)) and 1 < 2';
+
+// Markup split into its lines, to compare them one by one.
+constant linesOf = (markup: Html): string[] => `{markup}`.split('\n');
+
+export constant main = (): {
+    escapedOnce: string[],
+    inHole: string[],
+    inPage: string[],
+    neutralised: string[],
+} => {
+    // Under the page's own `<h1>`, the README's start at `<h2>`.
+    constant article = html`<article>{renderMarkdown(readme, topHeading = 2)}</article>`;
+    constant page = Page.create().finish({ title: 'Read me', body: renderMarkdown(readme) });
+    constant lines = linesOf(page);
+    return {
+        inHole: linesOf(article),
+        inPage: lines.slice(lines.indexOf('<body>') ?? 0, lines.length - 1),
+        // `&` written as itself and as an entity: each is `&amp;` once.
+        escapedOnce: linesOf(renderMarkdown('Tom & Jerry &amp; co')),
+        neutralised: linesOf(renderMarkdown(untrusted)),
+    };
+};

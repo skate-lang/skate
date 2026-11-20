@@ -1,0 +1,16 @@
+// Markdown rendered for a page: `import @skate.markdown [renderMarkdown];`
+
+import @skate.html [Html];
+
+/// `text`, written in Markdown (CommonMark, with GitHub's tables,
+/// strikethrough and task lists), as HTML to put in a page:
+/// `` html`<article>{renderMarkdown(readme, topHeading = 2)}</article>` ``.
+///
+/// HTML written in the text is shown as text, never run. A link whose URL
+/// isn't `http`, `https`, `mailto`, `tel` or relative is shown as its text
+/// alone, and an image whose URL isn't `https` or relative as its
+/// description. A code block's language becomes `class="language-…"`.
+/// `topHeading` is the level a `#` becomes, from 1 to 6 (anything else
+/// panics), so a README under a page's own `<h1>` starts at 2; deeper
+/// headings stop at `<h6>`. Headings get no `id`.
+export constant renderMarkdown = (text: string, topHeading: integer = 1): Html => native;

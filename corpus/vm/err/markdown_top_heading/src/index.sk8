@@ -1,0 +1,10 @@
+// HTML has six heading levels, so a `topHeading` past them is a mistake
+// the types can't rule out, and `renderMarkdown` panics, as a negative
+// `border` for `toSvg` does. Its siblings are in `corpus/features/markdown`
+// and `crates/skate-std/src/markdown.rs`.
+
+import @skate.markdown [renderMarkdown];
+
+constant top = (): integer => 7;
+
+export constant main = (): string => `{renderMarkdown('# Title', topHeading = top())}`;
