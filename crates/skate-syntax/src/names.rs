@@ -15,6 +15,15 @@
 //! The syntax tree keeps the text as written, so every reader of a name
 //! goes through [`normalized`].
 //!
+//! A name may instead be made of emoji, and only of emoji (`🚀`,
+//! `👍🏽`, `🇫🇷🇩🇪`): never letters and emoji together, or `price➖discount`
+//! would be one name that reads as a subtraction. Each emoji is one of
+//! Unicode's recommended (RGI) emoji sequences (UTS #51), but for the
+//! keycaps, which begin with a digit, `#` or `*`, and a skin-tone
+//! modifier on its own. One written without a variation selector its
+//! full form has (`❤` for `❤` plus U+FE0F) is the same emoji, compared
+//! in the full form.
+//!
 //! Every place that reads a name from outside the code (a route's
 //! `:placeholder`, a regex group, a message key, a command-line option)
 //! uses the same rule through [`is_name`] and [`problem`].
@@ -24,6 +33,109 @@ use std::borrow::Cow;
 use unicode_normalization::{IsNormalized, UnicodeNormalization, is_nfc_quick};
 
 use crate::lexer::is_hidden;
+
+mod emoji;
+
+/// The Unicode version of the emoji table.
+pub const EMOJI_VERSION: &str = emoji::VERSION;
+
+/// Every emoji a name may be made of, for the lexer's tests.
+#[cfg(test)]
+pub(crate) const EMOJI_FOR_TESTS: &[&str] = emoji::EMOJI;
+
+/// The emoji `text` starts with, when it starts with one: its length in
+/// bytes as written, and its full form. The longest one, so `👍🏽` is one
+/// emoji and not `👍` with a stray skin tone.
+pub fn emoji_at(text: &str) -> Option<(usize, &'static str)> {
+    if text.as_bytes().first().is_none_or(u8::is_ascii) {
+        return None;
+    }
+    let mut ends = [0; emoji::LONGEST];
+    let mut count = 0;
+    for (index, c) in text.char_indices().take(emoji::LONGEST) {
+        ends[count] = index + c.len_utf8();
+        count += 1;
+    }
+    for &end in ends[..count].iter().rev() {
+        let written = &text[..end];
+        if let Ok(found) = emoji::EMOJI.binary_search(&written) {
+            return Some((end, emoji::EMOJI[found]));
+        }
+        if let Ok(found) = emoji::SHORT_FORMS.binary_search_by(|(short, _)| short.cmp(&written)) {
+            return Some((end, emoji::SHORT_FORMS[found].1));
+        }
+    }
+    None
+}
+
+/// The emoji `text` is made of, each as written, or `None` when it
+/// isn't wholly emoji.
+pub fn emoji_in(text: &str) -> Option<Vec<&str>> {
+    let mut found = Vec::new();
+    let mut rest = text;
+    while !rest.is_empty() {
+        let (length, _) = emoji_at(rest)?;
+        found.push(&rest[..length]);
+        rest = &rest[length..];
+    }
+    (!found.is_empty()).then_some(found)
+}
+
+/// Whether `text` is a name made of emoji.
+pub fn is_emoji_name(text: &str) -> bool {
+    emoji_in(text).is_some()
+}
+
+/// Whether `c` is a skin-tone modifier, U+1F3FB to U+1F3FF.
+pub fn is_skin_tone(c: char) -> bool {
+    matches!(c, '\u{1F3FB}'..='\u{1F3FF}')
+}
+
+/// Whether `c` is a regional indicator, one of the letters two of which
+/// write a flag (`🇫` and `🇷` for `🇫🇷`).
+pub fn is_flag_letter(c: char) -> bool {
+    matches!(c, '\u{1F1E6}'..='\u{1F1FF}')
+}
+
+/// Whether `text` holds an emoji, or a piece of one: a skin-tone
+/// modifier or a flag letter on its own.
+fn has_emoji(text: &str) -> bool {
+    text.char_indices()
+        .any(|(at, c)| is_skin_tone(c) || is_flag_letter(c) || emoji_at(&text[at..]).is_some())
+}
+
+/// `text` with each emoji in its full form: `❤` gains its U+FE0F.
+fn qualified(text: &str) -> Cow<'_, str> {
+    // A letter name has no emoji; `ℹ` is a letter without its U+FE0F.
+    if text
+        .chars()
+        .all(|c| c.is_ascii() || unicode_ident::is_xid_continue(c))
+    {
+        return Cow::Borrowed(text);
+    }
+    let mut out = String::new();
+    let mut rest = text;
+    let mut changed = false;
+    while let Some(c) = rest.chars().next() {
+        let length = match emoji_at(rest) {
+            Some((length, full)) => {
+                changed |= full != &rest[..length];
+                out.push_str(full);
+                length
+            }
+            None => {
+                out.push(c);
+                c.len_utf8()
+            }
+        };
+        rest = &rest[length..];
+    }
+    if changed {
+        Cow::Owned(out)
+    } else {
+        Cow::Borrowed(text)
+    }
+}
 
 /// Whether `c` may start a name.
 pub fn is_name_start(c: char) -> bool {
@@ -42,25 +154,29 @@ pub fn is_name_continue(c: char) -> bool {
 }
 
 /// Whether `text` is a name as written: a start character, then
-/// continue characters. It may still be in a decomposed spelling, which
-/// [`normalized`] composes.
+/// continue characters, or emoji only. It may still be in a decomposed
+/// spelling, or have an emoji in a short form, which [`normalized`]
+/// writes in full.
 pub fn is_name(text: &str) -> bool {
     let mut chars = text.chars();
-    chars.next().is_some_and(is_name_start) && chars.all(is_name_continue)
+    (chars.next().is_some_and(is_name_start) && chars.all(is_name_continue)) || is_emoji_name(text)
 }
 
 /// The spelling a name is compared, stored and printed in: its NFC
-/// form. Borrowed when it's already in that form, as every ASCII name
-/// is.
+/// form, with each emoji in its full form. Borrowed when it's already
+/// in that form, as every ASCII name is.
 pub fn normalized(text: &str) -> Cow<'_, str> {
-    if text.is_ascii() || is_nfc_quick(text.chars()) == IsNormalized::Yes {
+    if text.is_ascii() {
         return Cow::Borrowed(text);
     }
+    if is_nfc_quick(text.chars()) == IsNormalized::Yes {
+        return qualified(text);
+    }
     let composed: String = text.nfc().collect();
-    if composed == text {
-        Cow::Borrowed(text)
-    } else {
-        Cow::Owned(composed)
+    match qualified(&composed) {
+        Cow::Owned(full) => Cow::Owned(full),
+        Cow::Borrowed(_) if composed == text => Cow::Borrowed(text),
+        Cow::Borrowed(_) => Cow::Owned(composed),
     }
 }
 
@@ -129,6 +245,16 @@ pub fn problem(text: &str) -> Option<String> {
     let Some(first) = chars.next() else {
         return Some("is empty".to_string());
     };
+    if is_emoji_name(text) {
+        return None;
+    }
+    if has_emoji(text) {
+        return Some(if text.chars().any(is_name_continue) {
+            "joins letters and emoji, and a name is one or the other".to_string()
+        } else {
+            "holds a piece of an emoji, not a whole one".to_string()
+        });
+    }
     for (index, c) in text.chars().enumerate() {
         let ok = if index == 0 {
             is_name_start(c)
@@ -212,6 +338,91 @@ mod tests {
         // The Kelvin sign is the one character outside ASCII whose
         // composed form is ASCII.
         assert_eq!(normalized("\u{212A}"), "K");
+    }
+
+    #[test]
+    fn emoji_are_names_and_never_beside_letters() {
+        // A ZWJ sequence (man, woman, girl), a skin tone, two flags, a
+        // subdivision flag (England, a tag sequence), and three emoji.
+        for name in [
+            "👨\u{200D}👩\u{200D}👧",
+            "👍🏽",
+            "🇫🇷🇩🇪",
+            "🏴\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}",
+            "🚀🚀🚀",
+        ] {
+            assert!(is_name(name), "{name} should be a name");
+        }
+        assert_eq!(emoji_in("🇫🇷🇩🇪"), Some(vec!["🇫🇷", "🇩🇪"]));
+        assert_eq!(emoji_in("👨\u{200D}👩\u{200D}👧").map(|e| e.len()), Some(1));
+        for name in [
+            "deploy🚀",
+            "🚀deploy",
+            "price➖discount",
+            "🚀_1",
+            // A skin tone or a flag letter alone, and an odd flag letter.
+            "🏽",
+            "🇫",
+            "🇫🇷🇩",
+            // A keycap, with and without its U+FE0F.
+            "1\u{FE0F}\u{20E3}",
+            "#\u{20E3}",
+        ] {
+            assert!(!is_name(name), "{name} shouldn't be a name");
+        }
+        assert_eq!(
+            problem("deploy🚀").as_deref(),
+            Some("joins letters and emoji, and a name is one or the other")
+        );
+        assert_eq!(
+            problem("🇫").as_deref(),
+            Some("holds a piece of an emoji, not a whole one")
+        );
+        assert_eq!(problem("🚀"), None);
+    }
+
+    #[test]
+    fn an_emoji_is_compared_in_its_full_form() {
+        // `❤` and `☺` are text by default: their emoji forms add U+FE0F.
+        assert_eq!(normalized("❤"), "❤\u{FE0F}");
+        assert_eq!(normalized("❤☺"), "❤\u{FE0F}☺\u{FE0F}");
+        assert!(matches!(normalized("❤\u{FE0F}"), Cow::Borrowed(_)));
+        // Heart on fire is a ZWJ sequence whose heart takes U+FE0F.
+        assert_eq!(normalized("❤\u{200D}🔥"), "❤\u{FE0F}\u{200D}🔥");
+        // An emoji that has no U+FE0F gains none, and a skin tone stays.
+        assert_eq!(normalized("👍🏽"), "👍🏽");
+        // `ℹ` without U+FE0F is a letter, and not made an emoji.
+        assert_eq!(normalized("ℹ"), "ℹ");
+        assert_eq!(emoji_at("ℹ"), None);
+        assert_eq!(emoji_at("ℹ\u{FE0F}"), Some((6, "ℹ\u{FE0F}")));
+    }
+
+    #[test]
+    fn the_emoji_table_is_whole_and_sorted() {
+        // Binary search needs both tables sorted.
+        assert!(emoji::EMOJI.windows(2).all(|w| w[0] < w[1]));
+        assert!(emoji::SHORT_FORMS.windows(2).all(|w| w[0].0 < w[1].0));
+        // Unicode's recommended emoji (3,953 in 17.0), without the 12
+        // keycaps and the 5 skin tones on their own.
+        assert_eq!(emoji::EMOJI.len(), 3953 - 12 - 5);
+        for &full in emoji::EMOJI {
+            assert_eq!(emoji_at(full), Some((full.len(), full)), "{full:?}");
+            assert_eq!(normalized(full), full);
+        }
+        for &(short, full) in emoji::SHORT_FORMS {
+            assert_eq!(emoji_at(short), Some((short.len(), full)), "{short:?}");
+            assert_eq!(normalized(short), full);
+            assert_eq!(short.replace('\u{FE0F}', ""), full.replace('\u{FE0F}', ""));
+        }
+    }
+
+    #[test]
+    fn the_emoji_table_has_the_unicode_version_of_the_lexer_table() {
+        let lexer = include_str!("lexer/unicode.rs");
+        assert!(
+            lexer.contains(&format!("from Unicode {EMOJI_VERSION}.")),
+            "the two generated tables come from different Unicode versions; run tools/unicode-tables.py for both"
+        );
     }
 
     #[test]
