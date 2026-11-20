@@ -19,8 +19,210 @@ pub fn render_human(diagnostics: &[Diagnostic], files: &Files, color: bool) -> S
 
     let mut out = String::new();
     for diagnostic in merge_repeats(diagnostics) {
-        out.push_str(&renderer.render(&report(&diagnostic, files)));
+        out.push_str(&emoji_aligned(
+            &renderer.render(&report(&diagnostic, files)),
+        ));
         out.push_str("\n\n");
+    }
+    out
+}
+
+/// A character that joins the one before it into one emoji, which the
+/// renderer measures on its own: U+FE0F (which makes `❤` two columns
+/// wide), a skin tone, a keycap's U+20E3, a tag letter, and U+200D.
+fn joins_emoji(c: char) -> bool {
+    matches!(
+        c,
+        '\u{FE0F}' | '\u{1F3FB}'..='\u{1F3FF}' | '\u{20E3}' | '\u{E0020}'..='\u{E007F}' | '\u{200D}'
+    )
+}
+
+/// The renderer's width for a character: its own, character by
+/// character, as `annotate-snippets` measures.
+fn char_width(c: char) -> usize {
+    unicode_width::UnicodeWidthChar::width(c).unwrap_or(1)
+}
+
+/// A rendered line, as its text and the colour codes in it.
+enum Piece<'a> {
+    Code(&'a str),
+    Char(char),
+}
+
+fn pieces(line: &str) -> Vec<Piece<'_>> {
+    let mut out = Vec::new();
+    let mut rest = line;
+    while let Some(c) = rest.chars().next() {
+        if c == '\u{1b}' {
+            let end = rest
+                .char_indices()
+                .skip(1)
+                .find(|&(_, c)| c.is_ascii_alphabetic())
+                .map_or(rest.len(), |(at, c)| at + c.len_utf8());
+            out.push(Piece::Code(&rest[..end]));
+            rest = &rest[end..];
+        } else {
+            out.push(Piece::Char(c));
+            rest = &rest[c.len_utf8()..];
+        }
+    }
+    out
+}
+
+/// Where an emoji sits in a source line: its first column and its width
+/// as the renderer measured it, then its width as it shows.
+type Columns = (usize, usize, usize);
+
+/// Where each emoji written with more than one character sits in a
+/// source line, when the renderer measured it wrong.
+fn emoji_columns(source: &str) -> Vec<Columns> {
+    let chars: Vec<char> = source.chars().collect();
+    let mut found = Vec::new();
+    let mut column = 0;
+    let mut index = 0;
+    while index < chars.len() {
+        let start = index;
+        index += 1;
+        // A pair of flag letters is one flag.
+        if matches!(chars[start], '\u{1F1E6}'..='\u{1F1FF}')
+            && chars
+                .get(index)
+                .is_some_and(|c| matches!(c, '\u{1F1E6}'..='\u{1F1FF}'))
+        {
+            index += 1;
+        }
+        while index < chars.len() && joins_emoji(chars[index]) {
+            // A joiner takes the emoji after it into this one.
+            index += if chars[index] == '\u{200D}' { 2 } else { 1 };
+        }
+        let index_end = index.min(chars.len());
+        index = index_end;
+        let cluster: String = chars[start..index_end].iter().collect();
+        let shown: usize = cluster.chars().map(char_width).sum();
+        if index_end - start > 1 {
+            let width = unicode_width::UnicodeWidthStr::width(cluster.as_str());
+            if width != shown {
+                found.push((column, shown, width));
+            }
+        }
+        column += shown;
+    }
+    found
+}
+
+/// The rest of a run of underline marks, where an emoji shows wider or
+/// narrower than the renderer measured it.
+fn fill(c: char) -> char {
+    match c {
+        '━' | '┯' | '┷' | '┳' | '┻' | '┿' => '━',
+        '─' | '┬' | '┴' | '┼' => '─',
+        _ => ' ',
+    }
+}
+
+/// The renderer measures a line character by character, so an emoji
+/// written with several (`👍🏽` with its skin tone, `❤️` with U+FE0F) is
+/// measured wider or narrower than it shows, and every mark under it
+/// and after it on the line slides. This redraws the marks under each
+/// such line by the width the line shows at, measured as `skate fmt`
+/// measures it. A joined emoji needs nothing: the renderer prints it
+/// without its joiners, as the emoji it joins, which it measures right.
+fn emoji_aligned(rendered: &str) -> String {
+    if !rendered.chars().any(joins_emoji) {
+        return rendered.to_string();
+    }
+    let mut out: Vec<String> = Vec::new();
+    // The gutter's width and the emoji in the source line above.
+    let mut above: Option<(usize, Vec<Columns>)> = None;
+    for line in rendered.split('\n') {
+        let pieces = pieces(line);
+        let text: Vec<char> = pieces
+            .iter()
+            .filter_map(|piece| match piece {
+                Piece::Char(c) => Some(*c),
+                Piece::Code(_) => None,
+            })
+            .collect();
+        // The bar after the gutter, or the corner that closes it.
+        let bar = text.iter().position(|&c| c == '│' || c == '╰');
+        let gutter: String = bar.map_or(String::new(), |bar| text[..bar].iter().collect());
+        // `12 │ source`: a source line.
+        if let Some(bar) = bar
+            && gutter.trim().chars().all(|c| c.is_ascii_digit())
+            && !gutter.trim().is_empty()
+            && gutter.ends_with(' ')
+        {
+            let source: String = text.iter().skip(bar + 2).collect();
+            let columns = emoji_columns(&source);
+            above = (!columns.is_empty()).then_some((bar, columns));
+            out.push(line.to_string());
+            continue;
+        }
+        // `   │   ━━━━ label`: marks under it.
+        let Some((width, columns)) = &above else {
+            out.push(line.to_string());
+            continue;
+        };
+        if bar != Some(*width) || !gutter.chars().all(|c| c == ' ') {
+            above = None;
+            out.push(line.to_string());
+            continue;
+        }
+        out.push(redraw(&pieces, width + 2, columns));
+    }
+    out.join("\n")
+}
+
+/// A line of marks with each emoji's columns redrawn at the width it
+/// shows. The marks start after `skip` characters; a label's text after
+/// them is kept as it is.
+fn redraw(pieces: &[Piece<'_>], skip: usize, columns: &[Columns]) -> String {
+    let mut out = String::new();
+    let mut seen = 0;
+    let mut marks = true;
+    // The renderer's column of each character after the gutter.
+    let mut column = 0;
+    // Inside an emoji's columns: its end, its width as shown, and
+    // whether its first mark has been drawn.
+    let mut inside: Option<(usize, usize, bool)> = None;
+    for piece in pieces {
+        let c = match piece {
+            Piece::Code(code) => {
+                out.push_str(code);
+                continue;
+            }
+            Piece::Char(c) => *c,
+        };
+        seen += 1;
+        if seen <= skip {
+            out.push(c);
+            continue;
+        }
+        marks &= c == ' ' || ('\u{2500}'..='\u{257F}').contains(&c);
+        if !marks {
+            out.push(c);
+            continue;
+        }
+        if inside.is_some_and(|(end, _, _)| column >= end) {
+            inside = None;
+        }
+        if inside.is_none()
+            && let Some(&(start, shown, width)) = columns.iter().find(|(s, _, _)| *s == column)
+        {
+            inside = Some((start + shown, width, false));
+        }
+        match &mut inside {
+            Some((_, width, drawn)) if !*drawn => {
+                out.push(c);
+                for _ in 1..*width {
+                    out.push(fill(c));
+                }
+                *drawn = true;
+            }
+            Some(_) => {}
+            None => out.push(c),
+        }
+        column += 1;
     }
     out
 }
@@ -236,6 +438,53 @@ mod tests {
         // `constant ` is nine columns, then four for `名前`, a space,
         // one for `=`, a space, and four for `café`.
         assert_eq!(marks, "          ┯━━━ ┬ ──── accent", "{rendered}");
+    }
+
+    /// An emoji written with several characters is underlined as wide as
+    /// it shows, two columns, and what follows it on the line is marked
+    /// where it shows: a skin tone (the renderer counts four columns) and
+    /// U+FE0F after a heart (one). A family joined by U+200D is printed as
+    /// its three emoji and marked six wide, and a flag two: both right.
+    #[test]
+    fn underlines_follow_the_width_an_emoji_shows() {
+        let mut files = Files::new();
+        let family = "👨\u{200D}👩\u{200D}👧";
+        let text = format!("constant 👍🏽 = ❤\u{FE0F} + {family} + 🇫🇷;\n");
+        let file = files.add("index.sk8", &text);
+        let at = |found: &str| {
+            let start = text.find(found).unwrap();
+            Span {
+                file,
+                start,
+                end: start + found.len(),
+            }
+        };
+        let diagnostic = Diagnostic::error("E0228", "widths")
+            .primary(at("👍🏽"), "")
+            .secondary(at("="), "")
+            .secondary(at("❤\u{FE0F}"), "")
+            .secondary(at(family), "")
+            .secondary(at("🇫🇷"), "flag");
+        let rendered = render_human(&[diagnostic], &files, false);
+        let marks = rendered
+            .lines()
+            .find(|line| line.contains('━'))
+            .expect("an underline");
+        let marks = marks
+            .split_once(['│', '╴'])
+            .unwrap_or_else(|| panic!("{rendered}"))
+            .1;
+        // `constant ` is nine columns, then two for each emoji, one for
+        // `=` and `+`, and a space between each.
+        assert_eq!(marks, "         ━━ ─ ──   ──────   ── flag", "{rendered}");
+        // The same with colour: the codes stay, the marks move.
+        let coloured = render_human(
+            &[Diagnostic::error("E0228", "widths").primary(at("👍🏽"), "name")],
+            &files,
+            true,
+        );
+        assert!(coloured.contains("━━\u{1b}"), "{coloured:?}");
+        assert!(!coloured.contains("━━━"), "{coloured:?}");
     }
 
     /// A fix's edits belong to its own place, so errors carrying them
