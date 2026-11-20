@@ -28,17 +28,17 @@ help: remove `readonly` (`skate check --write` can apply this)
 3 +     id: integer,
   ╰╴
 
-error[E0144]: optional fields are written `name: T | null`, not `name?: T`
+error[E0144]: a field that may be left out is written `name: T | null = null`, not `name?: T`
   ╭▸ typescript_and_python.sk8:4:13
   │
 4 │     nickname?: string,
-  │             ━ use `| null`
+  │             ━ use `| null = null`
   │
-  ╰ note: The field is still always present: give it `null` when there's no value.
-help: use `| null` (`skate check --write` can apply this)
+  ╰ note: `| null` lets the field hold `null`, and the default `= null` is what it has when it's left out.
+help: use `| null = null` (`skate check --write` can apply this)
   ╭╴
 4 -     nickname?: string,
-4 +     nickname: string | null,
+4 +     nickname: string | null = null,
   ╰╴
 
 error[E0144]: optional types are written `T | null`, not `T?`

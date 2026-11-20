@@ -301,11 +301,14 @@ module.exports = grammar({
     // `private`: the member is hidden outside its type's file.
     privacy: (_) => 'private',
 
+    // `theme: string = 'light'`: a default is what the field has when
+    // it's left out.
     field_declaration: ($) =>
       seq(
         optional($.privacy),
         field('name', choice($._property_name, $.hook_name)),
         optional($.type_annotation),
+        optional(seq('=', field('default', $._expression))),
       ),
 
     array_type: ($) => prec(PREC.postfix, seq($._primary_type, '[', ']')),

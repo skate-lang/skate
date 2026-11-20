@@ -652,6 +652,12 @@ impl Formatter {
                     docs.push(self.element(&element));
                     docs.push(text(" "));
                 }
+                // A field's default, `theme: string = 'light'`, which
+                // spaces its own `=`.
+                DEFAULT => {
+                    docs.push(text(" "));
+                    docs.push(self.element(&element));
+                }
                 // Only the key (the field's first part) may lose its quotes.
                 LITERAL if node.kind() == OBJECT_FIELD && i == 0 => {
                     let literal = element.as_node().expect("literal is a node").clone();

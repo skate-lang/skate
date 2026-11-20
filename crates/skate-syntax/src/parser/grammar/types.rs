@@ -378,6 +378,7 @@ fn record_type_body(p: &mut Parser<'_>) {
             m.complete(p, ERROR);
         }
         super::check_hook_name(p);
+        let name = p.nth_text(0).to_string();
         if !name_or_keyword(p, NAME) {
             if private {
                 field.complete(p, RECORD_TYPE_FIELD);
@@ -393,26 +394,91 @@ fn record_type_body(p: &mut Parser<'_>) {
             p.bump(QUESTION);
             m.complete(p, ERROR);
         }
+        let typed = p.at(COLON);
         opt_type_annotation(p);
+        let defaulted = p.at(EQ);
         if let Some(question) = optional {
             let end = p.after_previous().end;
+            // With a default already written, `| null` is all it lacks.
+            let added = if defaulted {
+                " | null"
+            } else {
+                " | null = null"
+            };
             let mut error = SyntaxError::new(
                 "E0144",
-                "optional fields are written `name: T | null`, not `name?: T`",
+                "a field that may be left out is written `name: T | null = null`, not `name?: T`",
                 question.clone(),
-                "use `| null`",
+                format!("use `{}`", added.trim_start()),
             )
-            .note("The field is still always present: give it `null` when there's no value.");
+            .note("`| null` lets the field hold `null`, and the default `= null` is what it has when it's left out.");
             error.fixes.push(crate::error::Fix {
-                message: "use `| null`".to_string(),
-                edits: vec![(question, String::new()), (end..end, " | null".to_string())],
+                message: format!("use `{}`", added.trim_start()),
+                edits: vec![(question, String::new()), (end..end, added.to_string())],
                 mechanical: true,
             });
             p.error(error);
         }
+        // `theme: string = 'light'`: the value the field has when it's
+        // left out.
+        if defaulted {
+            // A hook (`@add`) has no type; its default is the checker's
+            // to refuse.
+            if !typed && !name.starts_with('@') {
+                field_default_without_type(p, &name);
+            }
+            let default = p.start();
+            p.bump(EQ);
+            if !expr(p) {
+                p.error_expected("a default value after `=`");
+            }
+            default.complete(p, DEFAULT);
+        }
         field.complete(p, RECORD_TYPE_FIELD);
         true
     });
+}
+
+/// E0172: `theme = 'light'` in a type's body, a default with no type
+/// before it. The parser is at the `=`.
+fn field_default_without_type(p: &mut Parser<'_>, name: &str) {
+    // A literal says which type it is; anything else is the writer's
+    // to name.
+    let ty = match p.nth(1) {
+        STRING => Some("string"),
+        INT_NUMBER => Some("integer"),
+        FRACTION_NUMBER => Some("float"),
+        TRUE_KW | FALSE_KW => Some("boolean"),
+        _ => None,
+    };
+    let at = p.current_range();
+    let mut error = SyntaxError::new(
+        "E0172",
+        format!("the field `{name}` needs its type"),
+        at.clone(),
+        "add `: <type>` before `=`",
+    )
+    .note("A field's type is always written, so the type's body says what every member is.");
+    match ty {
+        Some(ty) => {
+            let value = p.nth_text(1).to_string();
+            error = error.help(format!(
+                "write the type, then the default: `{name}: {ty} = {value}`"
+            ));
+            let end = p.after_previous().end;
+            error.fixes.push(crate::error::Fix {
+                message: format!("write `: {ty}`"),
+                edits: vec![(end..end, format!(": {ty}"))],
+                mechanical: false,
+            });
+        }
+        None => {
+            error = error.help(format!(
+                "write the type of `{name}` between its name and `=`"
+            ));
+        }
+    }
+    p.error(error);
 }
 
 /// `(id: integer, role as userRole: Role = 'member', $Row: type)`

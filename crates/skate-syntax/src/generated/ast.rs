@@ -1810,6 +1810,9 @@ impl RecordTypeField {
     pub fn type_annotation(&self) -> Option<TypeAnnotation> {
         support::child(&self.syntax)
     }
+    pub fn default(&self) -> Option<Default> {
+        support::child(&self.syntax)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -1905,6 +1908,33 @@ impl AstNode for Privacy {
 impl Privacy {
     pub fn private_token(&self) -> Option<SyntaxToken> {
         support::token(&self.syntax, PRIVATE_KW)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Default {
+    pub(crate) syntax: SyntaxNode,
+}
+
+impl AstNode for Default {
+    type Language = SkateLanguage;
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == DEFAULT
+    }
+    fn cast(syntax: SyntaxNode) -> Option<Self> {
+        Self::can_cast(syntax.kind()).then_some(Self { syntax })
+    }
+    fn syntax(&self) -> &SyntaxNode {
+        &self.syntax
+    }
+}
+
+impl Default {
+    pub fn eq_token(&self) -> Option<SyntaxToken> {
+        support::token(&self.syntax, EQ)
+    }
+    pub fn expr(&self) -> Option<Expr> {
+        support::child(&self.syntax)
     }
 }
 
@@ -2668,33 +2698,6 @@ impl Param {
         support::child(&self.syntax)
     }
     pub fn default(&self) -> Option<Default> {
-        support::child(&self.syntax)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct Default {
-    pub(crate) syntax: SyntaxNode,
-}
-
-impl AstNode for Default {
-    type Language = SkateLanguage;
-    fn can_cast(kind: SyntaxKind) -> bool {
-        kind == DEFAULT
-    }
-    fn cast(syntax: SyntaxNode) -> Option<Self> {
-        Self::can_cast(syntax.kind()).then_some(Self { syntax })
-    }
-    fn syntax(&self) -> &SyntaxNode {
-        &self.syntax
-    }
-}
-
-impl Default {
-    pub fn eq_token(&self) -> Option<SyntaxToken> {
-        support::token(&self.syntax, EQ)
-    }
-    pub fn expr(&self) -> Option<Expr> {
         support::child(&self.syntax)
     }
 }
