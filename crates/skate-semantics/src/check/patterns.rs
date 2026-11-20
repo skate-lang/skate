@@ -5,7 +5,7 @@
 use super::*;
 use crate::check_errors::{
     ambiguous_arguments, block_arm_stays, impossible_test, misplaced_binding, non_exhaustive,
-    unchecked_arguments,
+    unchecked_arguments, untagged_record_test,
 };
 use crate::ir::Test;
 
@@ -338,6 +338,23 @@ impl Checker<'_> {
             return self.sig.types.error;
         }
         for member in self.sig.types.members(ty) {
+            if let Err(named) = self.untagged_record_testable(member, scrutinee) {
+                let file = self.file();
+                let record = self.sig.types.display(member);
+                let found = self.sig.types.display(scrutinee);
+                let named: Vec<String> = named.iter().map(|&m| self.sig.types.display(m)).collect();
+                self.analysis.diagnostics.push(untagged_record_test(
+                    file,
+                    trimmed_range(node),
+                    &record,
+                    &found,
+                    &named,
+                ));
+                alts.push(Alt::Type(self.sig.types.error));
+                return self.sig.types.error;
+            }
+        }
+        for member in self.sig.types.members(ty) {
             if matches!(self.sig.types.kind(member), TypeKind::Literal(_)) {
                 alts.push(Alt::Value(member));
             } else {
@@ -345,6 +362,46 @@ impl Checker<'_> {
             }
         }
         ty
+    }
+
+    /// Whether a test for `pattern` can be decided, when it's a record
+    /// type written inline. Such a record carries no tag, so the one test
+    /// there is for it is "isn't null" (as for an opaque type), and that
+    /// is right only where every alternative of the subject besides
+    /// `null` has its fields: `{ x: integer } | null`. On a `Result` the
+    /// failure is told apart first, so there the success types must have
+    /// them and no error type may. Otherwise it gives the alternatives
+    /// that do have them, which a test can name instead.
+    fn untagged_record_testable(
+        &mut self,
+        pattern: TypeId,
+        scrutinee: TypeId,
+    ) -> std::result::Result<(), Vec<TypeId>> {
+        let types = &mut self.sig.types;
+        if !matches!(types.kind(pattern), TypeKind::Record(_))
+            || types.involves_error(scrutinee)
+            || types.fits(scrutinee, pattern)
+        {
+            return Ok(());
+        }
+        let (tested, failures) = match types.kind(scrutinee).clone() {
+            TypeKind::Result(value, error) => (types.members(value), types.members(error)),
+            _ => (types.members(scrutinee), Vec::new()),
+        };
+        let null = types.null;
+        let decided = tested
+            .iter()
+            .filter(|&&m| m != null)
+            .all(|&m| types.fits(m, pattern))
+            && !failures.iter().any(|&m| types.fits(m, pattern));
+        if decided {
+            return Ok(());
+        }
+        Err(tested
+            .into_iter()
+            .chain(failures)
+            .filter(|&m| m != null && types.fits(m, pattern))
+            .collect())
     }
 
     fn literal_alts(
@@ -441,6 +498,10 @@ impl Checker<'_> {
                     ExprKind::TypeTest(Box::new(value), Test::NotNull)
                 }
                 TypeKind::Named(decl, _) => ExprKind::TypeTest(Box::new(value), Test::Tag(decl)),
+                // A record type written inline has no tag either: the
+                // check allowed it only where every other alternative is
+                // `null` (`untagged_record_testable`).
+                TypeKind::Record(_) => ExprKind::TypeTest(Box::new(value), Test::NotNull),
                 TypeKind::Error => {
                     self.poison();
                     ExprKind::Error

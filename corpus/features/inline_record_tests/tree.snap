@@ -1,0 +1,1102 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`is` and `match` test a record type written inline where it's the one alternative besides `null`, and the test means \"isn't null\""
+---
+SOURCE_FILE
+  COMMENT "// feature: `is` and `match` test a record type written inline where it's the one alternative besides `null`, and the test means \"isn't null\""
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Type tests\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { failed: -1, matched: 2, missing: '3/7', narrowed: 5, passed: 9, tested: 'yes/no', widened: 5 }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "errors"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "SimpleError"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A record type written inline has no tag, so the arm can't look for"
+    WHITESPACE "\n"
+    COMMENT "// one: on `{ x: integer } | null` it matches anything that isn't"
+    WHITESPACE "\n"
+    COMMENT "// `null`. A tag test would never pass, and would take `else` silently."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "matched"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "point"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            UNION_TYPE
+              RECORD_TYPE
+                L_CURLY "{"
+                WHITESPACE " "
+                RECORD_TYPE_FIELD
+                  NAME
+                    IDENT "x"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "integer"
+                WHITESPACE " "
+                R_CURLY "}"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              LITERAL_TYPE
+                LITERAL
+                  NULL_KW "null"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        NAME_REF
+          IDENT "point"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "p"
+            COLON ":"
+            WHITESPACE " "
+            RECORD_TYPE
+              L_CURLY "{"
+              WHITESPACE " "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "x"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "integer"
+              WHITESPACE " "
+              R_CURLY "}"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "p"
+            DOT "."
+            NAME_REF
+              IDENT "x"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          ELSE_PAT
+            ELSE_KW "else"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          LITERAL
+            INT_NUMBER "0"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// With a `null` arm the two cover the type, so there is no `else` to"
+    WHITESPACE "\n"
+    COMMENT "// fall back on: an arm that never matched would reach code that should"
+    WHITESPACE "\n"
+    COMMENT "// never run, so a value that isn't `null` is the witness here."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "missing"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "point"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            UNION_TYPE
+              RECORD_TYPE
+                L_CURLY "{"
+                WHITESPACE " "
+                RECORD_TYPE_FIELD
+                  NAME
+                    IDENT "x"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "integer"
+                WHITESPACE " "
+                R_CURLY "}"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              LITERAL_TYPE
+                LITERAL
+                  NULL_KW "null"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        NAME_REF
+          IDENT "point"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "p"
+            COLON ":"
+            WHITESPACE " "
+            RECORD_TYPE
+              L_CURLY "{"
+              WHITESPACE " "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "x"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "integer"
+              WHITESPACE " "
+              R_CURLY "}"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "p"
+            DOT "."
+            NAME_REF
+              IDENT "x"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          LITERAL_PAT
+            LITERAL
+              NULL_KW "null"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          LITERAL
+            INT_NUMBER "7"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "tested"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "point"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            UNION_TYPE
+              RECORD_TYPE
+                L_CURLY "{"
+                WHITESPACE " "
+                RECORD_TYPE_FIELD
+                  NAME
+                    IDENT "x"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "integer"
+                WHITESPACE " "
+                R_CURLY "}"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              LITERAL_TYPE
+                LITERAL
+                  NULL_KW "null"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      TERNARY_EXPR
+        PAREN_EXPR
+          L_PAREN "("
+          IS_EXPR
+            NAME_REF
+              IDENT "point"
+            WHITESPACE " "
+            IS_KW "is"
+            WHITESPACE " "
+            RECORD_TYPE
+              L_CURLY "{"
+              WHITESPACE " "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "x"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "integer"
+              WHITESPACE " "
+              R_CURLY "}"
+          R_PAREN ")"
+        WHITESPACE " "
+        QUESTION "?"
+        WHITESPACE " "
+        LITERAL
+          STRING "'yes'"
+        WHITESPACE " "
+        COLON ":"
+        WHITESPACE " "
+        LITERAL
+          STRING "'no'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A passing test narrows the name, as for a named type."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "narrowed"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "point"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            UNION_TYPE
+              RECORD_TYPE
+                L_CURLY "{"
+                WHITESPACE " "
+                RECORD_TYPE_FIELD
+                  NAME
+                    IDENT "x"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "integer"
+                WHITESPACE " "
+                R_CURLY "}"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              LITERAL_TYPE
+                LITERAL
+                  NULL_KW "null"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        IF_STMT
+          IF_KW "if"
+          WHITESPACE " "
+          CONDITION
+            L_PAREN "("
+            IS_EXPR
+              NAME_REF
+                IDENT "point"
+              WHITESPACE " "
+              IS_KW "is"
+              WHITESPACE " "
+              RECORD_TYPE
+                L_CURLY "{"
+                WHITESPACE " "
+                RECORD_TYPE_FIELD
+                  NAME
+                    IDENT "x"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "integer"
+                WHITESPACE " "
+                R_CURLY "}"
+            R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            EXPR_STMT
+              RETURN_EXPR
+                RETURN_KW "return"
+                WHITESPACE " "
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "point"
+                  DOT "."
+                  NAME_REF
+                    IDENT "x"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            LITERAL
+              INT_NUMBER "0"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// The value's alternative needs every field the arm names, not the"
+    WHITESPACE "\n"
+    COMMENT "// same fields: a wider record matches too."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "widened"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "point"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            UNION_TYPE
+              RECORD_TYPE
+                L_CURLY "{"
+                WHITESPACE " "
+                RECORD_TYPE_FIELD
+                  NAME
+                    IDENT "x"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "integer"
+                COMMA ","
+                WHITESPACE " "
+                RECORD_TYPE_FIELD
+                  NAME
+                    IDENT "y"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "integer"
+                WHITESPACE " "
+                R_CURLY "}"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              LITERAL_TYPE
+                LITERAL
+                  NULL_KW "null"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        NAME_REF
+          IDENT "point"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "p"
+            COLON ":"
+            WHITESPACE " "
+            RECORD_TYPE
+              L_CURLY "{"
+              WHITESPACE " "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "x"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "integer"
+              WHITESPACE " "
+              R_CURLY "}"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "p"
+            DOT "."
+            NAME_REF
+              IDENT "x"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          LITERAL_PAT
+            LITERAL
+              NULL_KW "null"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          LITERAL
+            INT_NUMBER "0"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// On a `Result` the failure is told apart first, so the arm tests the"
+    WHITESPACE "\n"
+    COMMENT "// success value."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "load"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "n"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "integer"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            RECORD_TYPE
+              L_CURLY "{"
+              WHITESPACE " "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "x"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "integer"
+              WHITESPACE " "
+              R_CURLY "}"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "SimpleError"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          FAIL_EXPR
+            FAIL_KW "fail"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "SimpleError"
+              ARG_LIST
+                L_PAREN "("
+                OBJECT_EXPR
+                  L_CURLY "{"
+                  WHITESPACE " "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "reason"
+                    COLON ":"
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'none'"
+                  WHITESPACE " "
+                  R_CURLY "}"
+                R_PAREN ")"
+          WHITESPACE " "
+          POSTFIX_IF
+            IF_KW "if"
+            WHITESPACE " "
+            CONDITION
+              L_PAREN "("
+              BIN_EXPR
+                NAME_REF
+                  IDENT "n"
+                WHITESPACE " "
+                LT "<"
+                WHITESPACE " "
+                LITERAL
+                  INT_NUMBER "1"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "ok"
+              ARG_LIST
+                L_PAREN "("
+                OBJECT_EXPR
+                  L_CURLY "{"
+                  WHITESPACE " "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "x"
+                    COLON ":"
+                    WHITESPACE " "
+                    NAME_REF
+                      IDENT "n"
+                  WHITESPACE " "
+                  R_CURLY "}"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "loaded"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "n"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "integer"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        CALL_EXPR
+          NAME_REF
+            IDENT "load"
+          ARG_LIST
+            L_PAREN "("
+            NAME_REF
+              IDENT "n"
+            R_PAREN ")"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "p"
+            COLON ":"
+            WHITESPACE " "
+            RECORD_TYPE
+              L_CURLY "{"
+              WHITESPACE " "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "x"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "integer"
+              WHITESPACE " "
+              R_CURLY "}"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "p"
+            DOT "."
+            NAME_REF
+              IDENT "x"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          TYPE_PAT
+            PATH_TYPE
+              NAME_REF
+                IDENT "SimpleError"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          PREFIX_EXPR
+            MINUS "-"
+            LITERAL
+              INT_NUMBER "1"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "matched"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "missing"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "tested"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "narrowed"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "widened"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "passed"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "failed"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      PAREN_EXPR
+        L_PAREN "("
+        OBJECT_EXPR
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "matched"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "matched"
+              ARG_LIST
+                L_PAREN "("
+                OBJECT_EXPR
+                  L_CURLY "{"
+                  WHITESPACE " "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "x"
+                    COLON ":"
+                    WHITESPACE " "
+                    LITERAL
+                      INT_NUMBER "2"
+                  WHITESPACE " "
+                  R_CURLY "}"
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "missing"
+            COLON ":"
+            WHITESPACE " "
+            TEMPLATE_LITERAL
+              TEMPLATE_START "`"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "missing"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "x"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "3"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT "/"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "missing"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      NULL_KW "null"
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_END "`"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "tested"
+            COLON ":"
+            WHITESPACE " "
+            TEMPLATE_LITERAL
+              TEMPLATE_START "`"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "tested"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "x"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "1"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT "/"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "tested"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      NULL_KW "null"
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_END "`"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "narrowed"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "narrowed"
+              ARG_LIST
+                L_PAREN "("
+                OBJECT_EXPR
+                  L_CURLY "{"
+                  WHITESPACE " "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "x"
+                    COLON ":"
+                    WHITESPACE " "
+                    LITERAL
+                      INT_NUMBER "5"
+                  WHITESPACE " "
+                  R_CURLY "}"
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "widened"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "widened"
+              ARG_LIST
+                L_PAREN "("
+                OBJECT_EXPR
+                  L_CURLY "{"
+                  WHITESPACE " "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "x"
+                    COLON ":"
+                    WHITESPACE " "
+                    LITERAL
+                      INT_NUMBER "5"
+                  COMMA ","
+                  WHITESPACE " "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "y"
+                    COLON ":"
+                    WHITESPACE " "
+                    LITERAL
+                      INT_NUMBER "6"
+                  WHITESPACE " "
+                  R_CURLY "}"
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "passed"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "loaded"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  INT_NUMBER "9"
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "failed"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "loaded"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  INT_NUMBER "0"
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"

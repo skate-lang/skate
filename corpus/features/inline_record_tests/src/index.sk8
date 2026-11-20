@@ -1,0 +1,69 @@
+// feature: `is` and `match` test a record type written inline where it's the one alternative besides `null`, and the test means "isn't null"
+// describes: "Type tests"
+// expect: { failed: -1, matched: 2, missing: '3/7', narrowed: 5, passed: 9, tested: 'yes/no', widened: 5 }
+
+import @skate.errors [SimpleError];
+
+// A record type written inline has no tag, so the arm can't look for
+// one: on `{ x: integer } | null` it matches anything that isn't
+// `null`. A tag test would never pass, and would take `else` silently.
+constant matched = (point: { x: integer } | null): integer => match (point) {
+    p: { x: integer } => p.x,
+    else => 0,
+};
+
+// With a `null` arm the two cover the type, so there is no `else` to
+// fall back on: an arm that never matched would reach code that should
+// never run, so a value that isn't `null` is the witness here.
+constant missing = (point: { x: integer } | null): integer => match (point) {
+    p: { x: integer } => p.x,
+    null => 7,
+};
+
+constant tested = (point: { x: integer } | null): string =>
+    (point is { x: integer }) ? 'yes' : 'no';
+
+// A passing test narrows the name, as for a named type.
+constant narrowed = (point: { x: integer } | null): integer => {
+    if (point is { x: integer }) {
+        return point.x;
+    }
+    return 0;
+};
+
+// The value's alternative needs every field the arm names, not the
+// same fields: a wider record matches too.
+constant widened = (point: { x: integer, y: integer } | null): integer => match (point) {
+    p: { x: integer } => p.x,
+    null => 0,
+};
+
+// On a `Result` the failure is told apart first, so the arm tests the
+// success value.
+constant load = (n: integer): Result<{ x: integer }, SimpleError> => {
+    fail SimpleError({ reason: 'none' }) if (n < 1);
+    return ok({ x: n });
+};
+
+constant loaded = (n: integer): integer => match (load(n)) {
+    p: { x: integer } => p.x,
+    SimpleError => -1,
+};
+
+export constant main = (): {
+    matched: integer,
+    missing: string,
+    tested: string,
+    narrowed: integer,
+    widened: integer,
+    passed: integer,
+    failed: integer,
+} => ({
+    matched: matched({ x: 2 }),
+    missing: `{missing({ x: 3 })}/{missing(null)}`,
+    tested: `{tested({ x: 1 })}/{tested(null)}`,
+    narrowed: narrowed({ x: 5 }),
+    widened: widened({ x: 5, y: 6 }),
+    passed: loaded(9),
+    failed: loaded(0),
+});

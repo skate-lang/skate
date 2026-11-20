@@ -1650,6 +1650,35 @@ pub(crate) fn impossible_test(
     .help(format!("test for one of the alternatives of `{found}`, or remove this"))
 }
 
+/// E0523: a test for a record type written inline, where the value's
+/// other alternatives aren't all `null`. `named` are the alternatives
+/// that have the record's fields, which a test can name instead.
+pub(crate) fn untagged_record_test(
+    file: FileId,
+    at: Range<usize>,
+    record: &str,
+    found: &str,
+    named: &[String],
+) -> Diagnostic {
+    let help = match named {
+        [] => format!(
+            "give the record a name, such as `type Point = {record};`, use it in the value's type, and test for `Point`"
+        ),
+        [one] => format!("test for `{one}`, the alternative of `{found}` with these fields"),
+        _ => format!(
+            "test for `{}`, the alternatives of `{found}` with these fields",
+            named.join(" | ")
+        ),
+    };
+    Diagnostic::error(
+        "E0523",
+        format!("a test can't tell a `{record}` from the rest of `{found}`"),
+    )
+    .primary(span(file, at), "a record type with no name")
+    .note("A record type written inline has no name, so its values carry no tag for `is` or `match` to look for. It can be tested only where it's the one alternative besides `null`, as in `{ x: integer } | null`, and there the test means \"isn't null\".")
+    .help(help)
+}
+
 /// E0508: an `is` binding where its name might have no value.
 pub(crate) fn misplaced_binding(file: FileId, at: Range<usize>, reason: &str) -> Diagnostic {
     Diagnostic::error("E0508", "a name can't be bound here")

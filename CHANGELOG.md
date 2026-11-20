@@ -27,6 +27,13 @@ do for you.
   except with the same type and a new default. Redeclaring one with
   another type was accepted and ran on with a wrong value. Rename the
   subtype's field, or remove it.
+- **A test for a record type written inline works only beside
+  `null`** (E0523). On `{ x: integer } | null`, `point is { x: integer
+  }` and the arm `p: { x: integer } =>` now mean "isn't null"; they
+  were never true, so `match` silently took `else`, or stopped with "a
+  compiler bug" where a `null` arm made it exhaustive. Among named
+  types (`{ radius: integer }` on `Circle | Square`) the test is
+  refused: test for the named type, `Circle`, instead.
 - **A web program exports `app`, an `Application`, instead of
   `main`** (E0725). The server serves the entrypoint's exported
   constant named `app`, built with `@skate.http`'s

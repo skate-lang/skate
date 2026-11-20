@@ -1,0 +1,13 @@
+// feature: a record type written inline can't be tested among named types, since its values carry no tag to tell it by
+// describes: "Type tests"
+// expect: error E0523
+
+type Circle = { radius: integer };
+type Square = { side: integer };
+
+constant size = (shape: Circle | Square): integer => match (shape) {
+    round: { radius: integer } => round.radius,
+    else => 0,
+};
+
+export constant main = (): integer => size(Circle({ radius: 3 }));

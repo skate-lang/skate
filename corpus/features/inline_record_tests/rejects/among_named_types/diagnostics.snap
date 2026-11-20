@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a record type written inline can't be tested among named types, since its values carry no tag to tell it by"
+---
+error[E0523]: a test can't tell a `{ radius: integer }` from the rest of `Circle | Square`
+  ╭▸ src/index.sk8:9:12
+  │
+9 │     round: { radius: integer } => round.radius,
+  │            ━━━━━━━━━━━━━━━━━━━ a record type with no name
+  │
+  ├ note: A record type written inline has no name, so its values carry no tag for `is` or `match` to look for. It can be tested only where it's the one alternative besides `null`, as in `{ x: integer } | null`, and there the test means "isn't null".
+  ╰ help: test for `Circle`, the alternative of `Circle | Square` with these fields

@@ -1,0 +1,162 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`is` and `match` test a record type written inline where it's the one alternative besides `null`, and the test means \"isn't null\""
+---
+fn index.matched (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=point r1=matched r2=p
+    0  Move r1, r0                          ; 10:70
+    1  IsNotNull r4, r1                     ; 10:63
+    2  JumpIfFalse r4, -> 6
+    3  Move r2, r1
+    4  GetField r3, r2, .x, #0              ; 11:26
+    5  Jump -> 11                           ; 10:63
+    6  LoadBool r5, true
+    7  JumpIfFalse r5, -> 10
+    8  LoadInt r3, 0                        ; 12:13
+    9  Jump -> 11                           ; 10:63
+   10  Unreachable
+   11  Return r3
+
+fn index.missing (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=point r1=matched r2=p
+    0  Move r1, r0                          ; 18:70
+    1  IsNotNull r4, r1                     ; 18:63
+    2  JumpIfFalse r4, -> 6
+    3  Move r2, r1
+    4  GetField r3, r2, .x, #0              ; 19:26
+    5  Jump -> 11                           ; 18:63
+    6  IsNull r5, r1
+    7  JumpIfFalse r5, -> 10
+    8  LoadInt r3, 7                        ; 20:13
+    9  Jump -> 11                           ; 18:63
+   10  Unreachable
+   11  Return r3
+
+fn index.tested (src/index.sk8) params=1 captures=0 frame=4
+    ; r0=point r1=tested
+    0  Move r1, r0                          ; 24:6
+    1  IsNotNull r3, r1
+    2  JumpIfFalse r3, -> 5                 ; 24:5
+    3  LoadConst r2, "yes"                  ; 24:33
+    4  Jump -> 6                            ; 24:5
+    5  LoadConst r2, "no"                   ; 24:41
+    6  Return r2
+
+fn index.narrowed (src/index.sk8) params=1 captures=0 frame=5
+    ; r0=point r1=tested
+    0  Copy r1, r0                          ; 28:9
+    1  IsNotNull r2, r1
+    2  JumpIfFalse r2, -> 6
+    3  Move r4, r0                          ; 29:16
+    4  GetField r3, r4, .x, #0
+    5  Return r3
+    6  LoadInt r2, 0                        ; 31:12
+    7  Return r2
+
+fn index.widened (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=point r1=matched r2=p
+    0  Move r1, r0                          ; 36:82
+    1  IsNotNull r4, r1                     ; 36:75
+    2  JumpIfFalse r4, -> 6
+    3  Move r2, r1
+    4  GetField r3, r2, .x, #0              ; 37:26
+    5  Jump -> 11                           ; 36:75
+    6  IsNull r5, r1
+    7  JumpIfFalse r5, -> 10
+    8  LoadInt r3, 0                        ; 38:13
+    9  Jump -> 11                           ; 36:75
+   10  Unreachable
+   11  Return r3
+
+fn index.load (src/index.sk8) params=1 captures=0 frame=7
+    ; r0=n
+    0  LoadInt r2, 1                        ; 44:50
+    1  CmpS64 r1, r0, r2, <                 ; 44:46
+    2  JumpIfFalse r1, -> 8
+    3  LoadConst r6, "none"                 ; 44:32
+    4  MakeRecord r5, SimpleError, r6       ; 44:22
+    5  MakeFailure r4, r5, site 44:5        ; 44:5
+    6  Return r4
+    7  LoadNull r3
+    8  Move r3, r0                          ; 45:20
+    9  MakeRecord r2, { x: integer }, r3    ; 45:15
+   10  MakeOk r1, r2                        ; 45:12
+   11  Return r1
+
+fn index.loaded (src/index.sk8) params=1 captures=0 frame=11
+    ; r0=n r1=matched r2=p
+    0  Move r4, r0                          ; 48:56
+    1  Call r4, index.load                  ; 48:51
+    2  Move r1, r4
+    3  IsFailure r6, r1                     ; 48:44
+    4  LoadBool r5, false
+    5  JumpIfTrue r6, -> 8
+    6  UnwrapOk r7, r1
+    7  IsNotNull r5, r7
+    8  JumpIfFalse r5, -> 12
+    9  UnwrapOk r2, r1
+   10  GetField r3, r2, .x, #0              ; 49:26
+   11  Jump -> 21                           ; 48:44
+   12  IsFailure r9, r1
+   13  LoadBool r8, false
+   14  JumpIfFalse r9, -> 17
+   15  UnwrapFailure r10, r1
+   16  IsTag r8, r10, SimpleError
+   17  JumpIfFalse r8, -> 20
+   18  LoadInt r3, -1                       ; 50:21
+   19  Jump -> 21                           ; 48:44
+   20  Unreachable
+   21  Return r3
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=40
+    ; r0=written r1=written r2=written r3=written r4=written r5=written r6=written
+    0  LoadInt r9, 2                        ; 62:27
+    1  MakeRecord r8, { x: integer }, r9    ; 62:22
+    2  Call r8, index.matched               ; 62:14
+    3  Move r0, r8
+    4  LoadInt r14, 3                       ; 63:29
+    5  MakeRecord r13, { x: integer }, r14  ; 63:24
+    6  Call r13, index.missing              ; 63:16
+    7  Move r12, r13
+    8  ToText r11, r12, s64
+    9  LoadConst r15, "/"                   ; 63:14
+   10  ConcatStr r10, r11, r15
+   11  LoadNull r18                         ; 63:44
+   12  Call r18, index.missing              ; 63:36
+   13  Move r17, r18
+   14  ToText r16, r17, s64
+   15  ConcatStr r1, r10, r16               ; 63:14
+   16  LoadInt r22, 1                       ; 64:27
+   17  MakeRecord r21, { x: integer }, r22  ; 64:22
+   18  Call r21, index.tested               ; 64:15
+   19  Move r20, r21
+   20  LoadConst r23, "/"                   ; 64:13
+   21  ConcatStr r19, r20, r23
+   22  LoadNull r25                         ; 64:41
+   23  Call r25, index.tested               ; 64:34
+   24  Move r24, r25
+   25  ConcatStr r2, r19, r24               ; 64:13
+   26  LoadInt r27, 5                       ; 65:29
+   27  MakeRecord r26, { x: integer }, r27  ; 65:24
+   28  Call r26, index.narrowed             ; 65:15
+   29  Move r3, r26
+   30  LoadInt r29, 5                       ; 66:27
+   31  LoadInt r30, 6                       ; 66:33
+   32  MakeRecord r28, { x: integer, y: integer }, r29 ; 66:22
+   33  Call r28, index.widened              ; 66:14
+   34  Move r4, r28
+   35  LoadInt r31, 9                       ; 67:20
+   36  Call r31, index.loaded               ; 67:13
+   37  Move r5, r31
+   38  LoadInt r32, 0                       ; 68:20
+   39  Call r32, index.loaded               ; 68:13
+   40  Move r6, r32
+   41  Move r33, r6
+   42  Move r34, r0                         ; 62:14
+   43  Move r35, r1                         ; 63:14
+   44  Move r36, r3                         ; 65:15
+   45  Move r37, r5                         ; 67:13
+   46  Move r38, r2                         ; 64:13
+   47  Move r39, r4                         ; 66:14
+   48  MakeRecord r7, { failed: integer, matched: integer, missing: string, narrowed: integer, passed: integer, tested: string, widened: integer }, r33 ; 61:7
+   49  Return r7

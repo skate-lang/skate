@@ -1,0 +1,83 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`is` and `match` test a record type written inline where it's the one alternative besides `null`, and the test means \"isn't null\""
+---
+fn index.matched(point%0: { x: integer } | null): integer {
+    return {
+        let matched%1: { x: integer } | null = point%0
+        if(test(matched%1 is not null), {
+            let p%2: { x: integer } = downcast(matched%1 to { x: integer })
+            p%2.x#0
+        }, if(true, 0: integer, unreachable))
+    }
+}
+
+fn index.missing(point%0: { x: integer } | null): integer {
+    return {
+        let matched%1: { x: integer } | null = point%0
+        if(test(matched%1 is not null), {
+            let p%2: { x: integer } = downcast(matched%1 to { x: integer })
+            p%2.x#0
+        }, if(test(matched%1 is null), 7: integer, unreachable))
+    }
+}
+
+fn index.tested(point%0: { x: integer } | null): string {
+    return if({
+        let tested%1: { x: integer } | null = point%0
+        test(tested%1 is not null)
+    }, "yes", "no")
+}
+
+fn index.narrowed(point%0: { x: integer } | null): integer {
+    if {
+        let tested%1: { x: integer } | null = point%0
+        test(tested%1 is not null)
+    } {
+        return downcast(point%0 to { x: integer }).x#0
+    }
+    return 0: integer
+}
+
+fn index.widened(point%0: { x: integer, y: integer } | null): integer {
+    return {
+        let matched%1: { x: integer, y: integer } | null = point%0
+        if(test(matched%1 is not null), {
+            let p%2: { x: integer } = downcast(matched%1 to { x: integer })
+            p%2.x#0
+        }, if(test(matched%1 is null), 0: integer, unreachable))
+    }
+}
+
+fn index.load(n%0: integer): Result<{ x: integer }, SimpleError> {
+    if less(n%0, 1: integer) {
+        {
+            return failure(SimpleError { "none" }) @1710
+            null
+        }
+    }
+    return ok(record { n%0 })
+}
+
+fn index.loaded(n%0: integer): integer {
+    return {
+        let matched%1: Result<{ x: integer }, SimpleError> = call index.load(n%0)
+        if(test(matched%1 is not null), {
+            let p%2: { x: integer } = downcast(matched%1 to { x: integer })
+            p%2.x#0
+        }, if(test(matched%1 is SimpleError), -1: integer, unreachable))
+    }
+}
+
+fn index.main(): { failed: integer, matched: integer, missing: string, narrowed: integer, passed: integer, tested: string, widened: integer } {
+    return {
+        let written%0: integer = call index.matched(coerce(record { 2: integer } to { x: integer } | null))
+        let written%1: string = add(add(to_text(call index.missing(coerce(record { 3: integer } to { x: integer } | null))), "/"), to_text(call index.missing(coerce(null to { x: integer } | null))))
+        let written%2: string = add(add(call index.tested(coerce(record { 1: integer } to { x: integer } | null)), "/"), call index.tested(coerce(null to { x: integer } | null)))
+        let written%3: integer = call index.narrowed(coerce(record { 5: integer } to { x: integer } | null))
+        let written%4: integer = call index.widened(coerce(record { 5: integer, 6: integer } to { x: integer, y: integer } | null))
+        let written%5: integer = call index.loaded(9: integer)
+        let written%6: integer = call index.loaded(0: integer)
+        record { written%6, written%0, written%1, written%3, written%5, written%2, written%4 }
+    }
+}
