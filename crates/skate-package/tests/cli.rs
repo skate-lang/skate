@@ -300,7 +300,7 @@ fn a_package_reading_the_profile_name_needs_environment() {
         message.contains("needs capabilities it isn't allowed: environment"),
         "{message}"
     );
-    assert!(message.contains("profileName"), "{message}");
+    assert!(message.contains("readProfileName"), "{message}");
 
     let output = world.run(&[
         "add",
