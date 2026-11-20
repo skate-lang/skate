@@ -1,0 +1,89 @@
+// Tests for the two-factor setup, as an authenticator app would go
+// through it: read the key the page shows, make the code it gives now,
+// and send that back with the session's cookie.
+
+import @skate.crypto [Totp];
+import @skate.http [Headers, Request, Response];
+import @skate.qr [QrCode];
+import @skate.secret [Secret];
+import @skate.session [SessionStore];
+import @skate.sql [Database];
+import @skate.test [assert, assertEqual, createResponse, describe, test];
+import index [app, Context, Pending];
+
+// Sessions in a private in-memory database, empty for each test.
+constant createContext = (): Context => {
+    constant db = Database.configure('sqlite::memory:') ?? panic('settings');
+    return { sessions: SessionStore.create(Pending, db) ?? panic('settings') };
+};
+
+constant readText = (sent: Response): string => string(sent.body) ?? panic('the body is text');
+
+// The cookie a browser keeps, as it sends it back.
+constant cookieOf = (sent: Response): string =>
+    (sent.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
+
+constant showSetup = (context: Context): Response =>
+    app.onRequest(context, Request.create('GET', '/two-factor'), createResponse());
+
+constant confirm = (context: Context, cookie: string, code: string): Response =>
+    app.onRequest(
+        context,
+        Request.create(
+            'POST',
+            '/two-factor',
+            headers = Headers({ 'content-type': 'application/x-www-form-urlencoded', cookie }),
+            body = bytes(`code={code}`),
+        ),
+        createResponse(),
+    );
+
+// The key the page shows for typing in by hand, between its `<code>`
+// tags: what a person would copy into their app.
+constant readKey = (page: string): Totp => {
+    constant after = page.split('<code>')[1] ?? panic('the page shows the key');
+    constant key = after.split('</code>')[0] ?? panic('the key ends');
+    return Totp.parse(Secret.create(key)) ?? panic('the key is base32');
+};
+
+describe('the setup page', () => {
+    test('draws the code on the server, with no script', () => {
+        constant page = readText(showSetup(createContext()));
+        assert(
+            page.contains('<div style="max-width: 16rem"><svg xmlns="http://www.w3.org/2000/svg"'),
+        );
+        assert(page.contains('<script') == false);
+    });
+
+    // The picture and the key are the same secret: the code drawn is the
+    // setup link for the key the page shows.
+    test('draws the setup link for the key it shows', () => {
+        constant page = readText(showSetup(createContext()));
+        constant link = readKey(page).createSetupLink('Skate Shop', 'ann@example.com');
+        constant drawn = QrCode.encode(link) ?? panic('fits');
+        assert(page.contains(`{drawn.toSvg()}`));
+    });
+
+    test('turns two-factor on with the code the app makes from the key', () => {
+        constant context = createContext();
+        constant shown = showSetup(context);
+        constant code = readKey(readText(shown)).generateCode();
+        constant answer = confirm(context, cookieOf(shown), code);
+        assertEqual(answer.status, 200);
+        assert(readText(answer).contains('Two-factor sign-in is on'));
+    });
+
+    // A code from another secret is a six-digit code, so this fails only
+    // because it's the wrong one.
+    test('refuses a code made from another secret', () => {
+        constant context = createContext();
+        constant shown = showSetup(context);
+        constant answer = confirm(context, cookieOf(shown), Totp.generate().generateCode());
+        assertEqual(answer.status, 403);
+    });
+
+    test('refuses a code with no setup page shown first', () => {
+        constant answer = confirm(createContext(), '', '123456');
+        assertEqual(answer.status, 403);
+    });
+});
