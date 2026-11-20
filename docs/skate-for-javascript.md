@@ -45,6 +45,7 @@ each row here is a pointer into it, not a definition.
 | `map.delete(key)`, `set.delete(x)` | `map.remove(key)`, `set.remove(x)` | |
 | `map.size`, `set.size` | `map.length`, `set.length` | How many is `length`, everywhere. |
 | `map.keys()`, `map.values()` | `map.keys`, `map.values` | Properties: facts about the value, read without `()`. |
+| `text.slice(a, b)`, `text.substring(a, b)` | `text.slice(a, b)` | Counted in code points, as `length` is, not UTF-16 units: `'a😀b'.slice(1, 2)` is `'😀'`. No negative indexes: `text.slice(0, text.length - 1)`, not `slice(0, -1)`. A cut can still split a grapheme, such as a flag. |
 | `items.unshift(x)` | `items.insert(0, x)` | |
 | `items.splice(…)` | `items.remove(i)`, `items.insert(i, x)`, `items.slice(a, b)` | |
 | `parseInt(text)` | `integer.parse(text)` | It gives a `Result`: the text may not be a number. |

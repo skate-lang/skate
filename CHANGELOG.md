@@ -150,6 +150,11 @@ do for you.
 
 ### Other changes
 
+- **`string` has `slice(start, end)`**, counted in code points as
+  `length` and `indexOf` are, so `'héllo'.slice(1, 4)` is `'éll'` and
+  a cut never lands inside a character's bytes. It has the array's
+  rules: an `end` past the last character stops there, and a negative
+  index panics. A cut can still split a grapheme, such as a flag.
 - **IP addresses, in the new `@skate.network`**: `IpAddress.parse(text)`
   reads IPv4 or IPv6 into one type, or gives an `InvalidAddress`
   saying what to write instead (a zone such as `%eth0`, brackets, a
