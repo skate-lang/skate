@@ -129,7 +129,9 @@ impl Client {
             assert!(
                 matches!(
                     error.kind(),
-                    ErrorKind::BrokenPipe | ErrorKind::ConnectionReset
+                    // macOS also says the socket isn't connected when
+                    // the server hung up first.
+                    ErrorKind::BrokenPipe | ErrorKind::ConnectionReset | ErrorKind::NotConnected
                 ),
                 "{error}"
             );
