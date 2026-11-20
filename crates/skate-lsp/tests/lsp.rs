@@ -309,6 +309,67 @@ fn hover_shows_doc_comments() {
     client.notify("exit", Value::Null);
 }
 
+/// Hover on a value whose type is an alias shows the alias as the
+/// definition around it wrote it, then what it stands for, and
+/// go-to-definition on the alias's name reaches its declaration. The
+/// nearest wrong answers: the other alias for the same type, written
+/// first (`Step<string>` for `act`), the function type alone, or no
+/// definition for a name in a type.
+#[test]
+fn hover_shows_an_alias_as_written_and_what_it_stands_for() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::write(
+        root.join("skate.toml"),
+        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+    )
+    .unwrap();
+    let index = root.join("src/index.sk8");
+    let text = "type Step<$Context> = (context: $Context, count: integer) => integer;\ntype Action<$Context> = (context: $Context, count: integer) => integer;\n\nconstant runStep = (step: Step<string>): integer => step('a', 1);\n\nexport constant main = (): integer => {\n    constant act: Action<string> = (context: string, count: integer) => count;\n    return runStep(act);\n};\n";
+    std::fs::write(&index, text).unwrap();
+    let uri = file_uri(&index);
+
+    let mut client = Client::start();
+    client.request("initialize", json!({ "capabilities": {} }));
+    client.notify("initialized", json!({}));
+    client.notify(
+        "textDocument/didOpen",
+        json!({ "textDocument": { "uri": uri, "languageId": "skate", "version": 1, "text": text } }),
+    );
+    assert!(client.diagnostics_for(&uri).is_empty());
+    let mut hover = |line: u32, character: u32| {
+        client.request(
+            "textDocument/hover",
+            json!({ "textDocument": { "uri": uri }, "position": { "line": line, "character": character } }),
+        )["contents"]["value"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string()
+    };
+    let shown = |alias: &str| {
+        format!(
+            "```skate\n{alias}\n```\n\n---\n\n`{alias}` is\n\n```skate\n(context: string, count: integer) => integer\n```"
+        )
+    };
+    // `act`, in `main`, which writes `Action<string>`.
+    assert_eq!(hover(6, 14), shown("Action<string>"));
+    // `step`, in `runStep`, which writes `Step<string>`.
+    assert_eq!(hover(3, 53), shown("Step<string>"));
+    let definition = client.request(
+        "textDocument/definition",
+        json!({ "textDocument": { "uri": uri }, "position": { "line": 6, "character": 20 } }),
+    );
+    assert_eq!(definition["uri"], uri);
+    assert_eq!(
+        definition["range"]["start"],
+        json!({ "line": 1, "character": 5 })
+    );
+
+    let _ = client.request("shutdown", Value::Null);
+    client.notify("exit", Value::Null);
+}
+
 /// Hover on a translated message shows the default catalog's text and
 /// translator's note, then where else it stands; go-to-definition lands
 /// on its key in the default catalog. The nearest wrong answers: the

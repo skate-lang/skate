@@ -370,7 +370,14 @@ impl Server {
                     (range, value)
                 }
                 None => match snapshot.analysis.type_at(snapshot.file, offset) {
-                    Some((range, ty)) => (range, format!("```skate\n{ty}\n```")),
+                    Some((range, ty, None)) => (range, format!("```skate\n{ty}\n```")),
+                    // An alias's name, then what it stands for.
+                    Some((range, ty, Some(expanded))) => (
+                        range,
+                        format!(
+                            "```skate\n{ty}\n```\n\n---\n\n`{ty}` is\n\n```skate\n{expanded}\n```"
+                        ),
+                    ),
                     None => return serde_json::Value::Null,
                 },
             },

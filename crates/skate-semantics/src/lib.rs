@@ -129,6 +129,9 @@ pub struct Analysis {
     pub module: ir::Module,
     /// The type of each checked expression, by file and range.
     expr_types: Vec<(FileId, Range<usize>, types::TypeId)>,
+    /// Every use of an alias: what hover shows a type as, in the
+    /// definition that wrote it.
+    alias_sites: Vec<signatures::AliasSite>,
     /// Each `ProfileParameters.decode(T, …)` in the program's own code
     /// whose `T` is a type rather than a type variable: what `skate check`
     /// reads every profile's parameters against.
@@ -306,14 +309,41 @@ impl Analysis {
     }
 
     /// The innermost expression or declared name at `offset` and its
-    /// type, as written in messages (for hover).
-    pub fn type_at(&self, file: FileId, offset: usize) -> Option<(Range<usize>, String)> {
-        self.expr_types
+    /// type, as written in messages (for hover). A type shown by an
+    /// alias's name, `Step<string>`, comes with what it stands for.
+    pub fn type_at(
+        &self,
+        file: FileId,
+        offset: usize,
+    ) -> Option<(Range<usize>, String, Option<String>)> {
+        let (range, ty) = self
+            .expr_types
             .iter()
             .filter(|(f, range, _)| *f == file && range.start <= offset && offset < range.end)
             .min_by_key(|(_, range, _)| range.len())
             .filter(|(_, _, ty)| !self.types.is_error(*ty))
-            .map(|(_, range, ty)| (range.clone(), self.types.display(*ty)))
+            .map(|(_, range, ty)| (range.clone(), *ty))?;
+        // An alias written in the definition around the cursor is the
+        // name the reader knows the type by there.
+        let def = self
+            .defs
+            .iter()
+            .filter(|def| def.file == file && def.range.contains(&offset))
+            .min_by_key(|def| def.range.len());
+        let written = def.and_then(|def| {
+            self.alias_sites
+                .iter()
+                .find(|site| site.file == file && site.ty == ty && def.range.contains(&site.at))
+        });
+        let shown = match written {
+            Some(site) => self.types.display_alias(&site.name),
+            None => self.types.display(ty),
+        };
+        let expanded = self.types.display_expanded(ty);
+        let expanded = (written.is_some() || self.types.alias_name(ty).is_some())
+            .then_some(expanded)
+            .filter(|expanded| *expanded != shown);
+        Some((range, shown, expanded))
     }
 
     /// The top-level definitions of a file, in order (for outlines).
@@ -337,6 +367,7 @@ pub fn analyze(program: &Program) -> Analysis {
     let hooks = hooks::collect(program, &parsed, &mut analysis, &mut signatures);
     let checked = check::check(program, &parsed, &mut analysis, &mut signatures, &hooks);
     check_package_api(program, &signatures, &mut analysis);
+    analysis.alias_sites = std::mem::take(&mut signatures.alias_sites);
     analysis.types = signatures.types;
     analysis.module = checked.module;
     analysis.expr_types = checked.expr_types;
