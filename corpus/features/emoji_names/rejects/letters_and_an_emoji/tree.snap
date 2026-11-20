@@ -1,0 +1,89 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a name can't join letters and an emoji: it's one or the other"
+---
+SOURCE_FILE
+  COMMENT "// feature: a name can't join letters and an emoji: it's one or the other"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Names\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0026"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "deploy🚀"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "target"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      TEMPLATE_LITERAL
+        TEMPLATE_START "`"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "shipped to "
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          NAME_REF
+            IDENT "target"
+          HOLE_END "}"
+        TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "deploy🚀"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            STRING "'production'"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"

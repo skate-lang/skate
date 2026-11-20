@@ -77,6 +77,33 @@ fn names_are_written_composed_and_strings_as_they_are() {
     );
 }
 
+/// An emoji in a name is written in its full form: `❤` gains the U+FE0F
+/// that makes it the emoji, in a name, a placeholder and a type
+/// variable. A string keeps its text, and so does a quoted key that
+/// isn't in the full form. The feature case is
+/// `corpus/features/emoji_names`.
+#[test]
+fn emoji_names_are_written_in_full_and_strings_as_they_are() {
+    let short = "constant \u{2764} = '\u{2764}';\n\
+                 constant t: Text<{ \u{263A}: string }> = `{$\u{263A}}`;\n\
+                 constant f = (x: $\u{2764}): $\u{2764} => x;\n";
+    let full = "constant \u{2764}\u{FE0F} = '\u{2764}';\n\
+                constant t: Text<{ \u{263A}\u{FE0F}: string }> = `{$\u{263A}\u{FE0F}}`;\n\
+                constant f = (x: $\u{2764}\u{FE0F}): $\u{2764}\u{FE0F} => x;\n";
+    assert_eq!(fmt(short), full);
+    assert_eq!(meaning(short), meaning(full));
+    // An emoji that needs no U+FE0F, and one with a skin tone, are kept.
+    assert_eq!(fmt("constant 👍🏽 = 1;\n"), "constant 👍🏽 = 1;\n");
+    assert_eq!(
+        fmt("constant a = { '\u{2764}': 1 };\n"),
+        "constant a = { '\u{2764}': 1 };\n"
+    );
+    assert_eq!(
+        fmt("constant a = { '🚀': 1 };\n"),
+        "constant a = { 🚀: 1 };\n"
+    );
+}
+
 /// A line is measured in the columns it takes on screen. Two strings of
 /// 30 Han characters are 81 characters on the line, which fits in 100,
 /// but 141 columns, which doesn't: counted in characters, the list

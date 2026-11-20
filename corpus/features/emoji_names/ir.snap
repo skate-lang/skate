@@ -1,0 +1,112 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "names made of emoji, as a binding, a parameter, a field, a type, a type variable, a named argument, a placeholder, a route parameter, a message key, a loop variable, and an import from a file named with one; a joined emoji is one name, a skin tone is kept, two flags are one name of two emoji, and an emoji is sent with its variation selector"
+---
+global g15 👨‍👩‍👧: string = index.👨‍👩‍👧
+global g16 👍🏽: string = index.👍🏽
+global g17 🇫🇷🇩🇪: string = index.🇫🇷🇩🇪
+global g18 ❤️: string = index.❤️
+global g19 💌: Text<{ 🙂: string }> = index.💌
+global g20 🪪: Route<{ 🆔: string }> = index.🪪
+global g21 translator: Translator<{ locale: string, ❤️: string, 🚀: string }> = index.translator
+global g22 🍰: string = lib.🧁.🍰
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, UpgradeRequired => @skate.http.UpgradeRequired.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, UpgradeRequired => @skate.http.UpgradeRequired.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, WebSocketClosed => @skate.http.WebSocketClosed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, EventStreamClosed => @skate.http.EventStreamClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, ReadError => @skate.io.ReadError.message, OpenError => @skate.io.OpenError.message, RemoveError => @skate.io.RemoveError.message, LockBusy => @skate.lock.LockBusy.message, InvalidAddress => @skate.network.InvalidAddress.message, QrTooLong => @skate.qr.QrTooLong.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r3 Writer.write: Stdout => @skate.io.Stdout.write, Stderr => @skate.io.Stderr.write, FileWriter => @skate.io.FileWriter.write
+dispatch r4 Reader.read: FileReader => @skate.io.FileReader.read
+dispatch r5 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r6 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r7 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r8 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r9 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+fn index.🪞(value%0: $📦): $📦 {
+    return value%0
+}
+
+fn index.🧮(🍎%0: integer, 🍐%1: integer): integer {
+    return add(multiply(🍎%0, 10: integer), 🍐%1)
+}
+
+fn index.🔎(path%0: string): string {
+    let found%8: Request<{ 🆔: string }> = or_else(call @skate.http.Route.match(g20, {
+        let arg0%1: Method = coerce("GET" to Method)
+        let arg1%2: string = path%0
+        let arg2%3: Query = call @skate.http.Request.create#default.query(arg0%1, arg1%2)
+        let arg3%4: Headers = call @skate.http.Request.create#default.headers(arg0%1, arg1%2, arg2%3)
+        let arg4%5: bytes = call @skate.http.Request.create#default.body(arg0%1, arg1%2, arg2%3, arg3%4)
+        let arg5%6: {} = call @skate.http.Request.create#default.params(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5)
+        let arg6%7: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6)
+        call @skate.http.Request.create(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6, arg6%7, type {})
+    }), {
+        return "none"
+        null
+    })
+    return found%8.params#4.🆔#0
+}
+
+fn index.main(): { basket: integer, candles: string, family: string, flags: string, heart: string, heartBytes: integer, imported: string, looped: integer, messages: string, named: integer, placeholder: string, route: string, thumb: string, toneBytes: integer, toneKept: boolean, typeVariable: string } {
+    let 🛒%0: 🧺 = 🧺 { 3: integer, 2: integer }
+    let mutable total%1: integer = 0: integer
+    let t%5: { locale: string, ❤️: string, 🚀: string } = {
+        let arg0%2: Translator<{ locale: string, ❤️: string, 🚀: string }> = g21
+        let arg1%3: string | null = call @skate.i18n.matchLocale#default.header(arg0%2)
+        let arg2%4: string | null = call @skate.i18n.matchLocale#default.preferred(arg0%2, arg1%3)
+        call @skate.i18n.bindLocale(arg0%2, arg1%3, arg2%4, type { locale: string, ❤️: string, 🚀: string })
+    }
+    let items%6: integer[] = [1: integer, 2: integer, 3: integer]: integer[]
+    let mutable index%7: integer = 0: integer
+    loop {
+        if greater_equal(index%7, length(items%6)) {
+            break
+        }
+        let 🍓%8: integer = element(items%6, index%7)
+        index%7 = add(index%7, 1: integer)
+        total%1 = add(total%1, 🍓%8)
+    }
+    return record { add(🛒%0.🍎#0, 🛒%0.🍐#1), call lib.🧁.🎂(3: integer), g15, g17, g18, call @skate.string.string.byteLength(call @skate.json.Json.encode(record { 1: integer }, type { ❤️: integer })), g22, total%1, add(add(t%5.🚀#2, " "), t%5.❤️#1), call index.🧮(3: integer, 2: integer), {
+        let values%9: { 🙂: string } = record { "Ada" }
+        render(g19, 🙂: values%9.🙂#0)
+    }, call index.🔎("/u/42"), g16, call @skate.string.string.byteLength(call @skate.json.Json.encode(record { 1: integer }, type { 👍🏽: integer })), equal({
+        let entry%10: Result<string, IndexOutOfRange> = get(call @skate.iterator.Iterator.toArray(call @skate.map.Map.keys(map_from_record(record { 1: integer }))), 0: integer)
+        if(is_failure(entry%10), coerce(null to string | null), coerce(unwrap_ok(entry%10) to string | null))
+    }, "👍🏽"), call index.🪞("same") }
+}
+
+fn lib.🧁.🎂(🕯️%0: integer): string {
+    return add(to_text(🕯️%0), " candles")
+}
+
+fn index.👨‍👩‍👧(): string {
+    return "family"
+}
+
+fn index.👍🏽(): string {
+    return "thumbs up"
+}
+
+fn index.🇫🇷🇩🇪(): string {
+    return "France and Germany"
+}
+
+fn index.❤️(): string {
+    return "love"
+}
+
+fn index.💌(): Text<{ 🙂: string }> {
+    return coerce(template("Hi ", $🙂) to Text<{ 🙂: string }>)
+}
+
+fn index.🪪(): Route<{ 🆔: string }> {
+    return call @skate.http.Route.create("/u/:🆔", type { 🆔: string })
+}
+
+fn index.translator(): Translator<{ locale: string, ❤️: string, 🚀: string }> {
+    return call @skate.i18n.addCatalogs(call @skate.i18n.make("en", []: string[], []: string[]), ["en"]: string[], [["🚀", "❤\u{fe0f}"]: string[]]: string[][], [["Launch", "Love"]: string[]]: string[][])
+}
+
+fn lib.🧁.🍰(): string {
+    return "cake"
+}

@@ -1,0 +1,90 @@
+// feature: names made of emoji, as a binding, a parameter, a field, a type, a type variable, a named argument, a placeholder, a route parameter, a message key, a loop variable, and an import from a file named with one; a joined emoji is one name, a skin tone is kept, two flags are one name of two emoji, and an emoji is sent with its variation selector
+// describes: "Names"
+// expect: { basket: 5, candles: '3 candles', family: 'family', flags: 'France and Germany', heart: 'love', heartBytes: 12, imported: 'cake', looped: 6, messages: 'Launch Love', named: 32, placeholder: 'Hi Ada', route: '42', thumb: 'thumbs up', toneBytes: 14, toneKept: true, typeVariable: 'same' }
+
+import @skate.http [Request, Route];
+import @skate.i18n [Translator];
+import @skate.json [Json];
+import lib.🧁 [🍰, 🎂];
+
+type 🧺 = { 🍎: integer, 🍐: integer };
+
+// Man, woman and girl, joined by U+200D: one emoji, so one name.
+constant 👨‍👩‍👧 = 'family';
+
+// A skin tone is part of the name, and kept.
+constant 👍🏽 = 'thumbs up';
+
+// Two flags side by side are one name of two emoji.
+constant 🇫🇷🇩🇪 = 'France and Germany';
+
+// A heart is text unless U+FE0F follows it, and its name is the emoji:
+// written without U+FE0F, it would be this same name.
+constant ❤️ = 'love';
+
+// A type variable takes emoji after its `$`.
+constant 🪞 = (value: $📦): $📦 => value;
+
+// Named arguments, given in the other order.
+constant 🧮 = (🍎: integer, 🍐: integer): integer => 🍎 * 10 + 🍐;
+
+constant 💌: Text<{ 🙂: string }> = `Hi {$🙂}`;
+
+// A route's parameter is a name read out of text.
+constant 🪪 = Route.create('/u/:🆔', type { 🆔: string });
+
+constant 🔎 = (path: string): string => {
+    constant found = 🪪.match(Request.create('GET', path)) ?? return 'none';
+    return found.params.🆔;
+};
+
+// A message key is a name read out of text: the catalog writes the
+// heart without U+FE0F.
+constant translator = Translator.create('en', ['en']).addMessages('i18n/menu');
+
+export constant main = (): {
+    basket: integer,
+    candles: string,
+    family: string,
+    flags: string,
+    heart: string,
+    heartBytes: integer,
+    imported: string,
+    looped: integer,
+    messages: string,
+    named: integer,
+    placeholder: string,
+    route: string,
+    thumb: string,
+    toneBytes: integer,
+    toneKept: boolean,
+    typeVariable: string,
+} => {
+    constant 🛒 = 🧺({ 🍎: 3, 🍐: 2 });
+    mutable total = 0;
+    constant t = translator.matchLocale();
+    for (constant 🍓 in [1, 2, 3]) {
+        total += 🍓;
+    }
+    return {
+        basket: 🛒.🍎 + 🛒.🍐,
+        candles: 🎂(3),
+        family: 👨‍👩‍👧,
+        flags: 🇫🇷🇩🇪,
+        heart: ❤️,
+        // `{"❤️":1}`: the key is the heart and U+FE0F, six bytes; the
+        // heart alone would make it 9.
+        heartBytes: Json.encode({ ❤️: 1 }).byteLength,
+        imported: 🍰,
+        looped: total,
+        messages: `{t.🚀} {t.❤️}`,
+        named: 🧮(🍐 = 2, 🍎 = 3),
+        placeholder: 💌.fill({ 🙂: 'Ada' }),
+        route: 🔎('/u/42'),
+        thumb: 👍🏽,
+        // `{"👍🏽":1}` is 14 bytes with the skin tone, 10 without.
+        toneBytes: Json.encode({ 👍🏽: 1 }).byteLength,
+        toneKept: Map({ 👍🏽: 1 }).keys.toArray()[0] == '\u{1F44D}\u{1F3FD}',
+        typeVariable: 🪞('same'),
+    };
+};

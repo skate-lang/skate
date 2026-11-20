@@ -1,0 +1,9 @@
+// feature: an emoji can't name a regex group, since the pattern engine takes only letters, digits and `_` there
+// describes: "Names"
+// expect: error E0684
+
+import @skate.regex [regex];
+
+constant date = regex`(?<📅>\d\{4})`;
+
+export constant main = (): string => date.source;

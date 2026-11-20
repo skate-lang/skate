@@ -1,0 +1,241 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "names made of emoji, as a binding, a parameter, a field, a type, a type variable, a named argument, a placeholder, a route parameter, a message key, a loop variable, and an import from a file named with one; a joined emoji is one name, a skin tone is kept, two flags are one name of two emoji, and an emoji is sent with its variation selector"
+---
+global g15 👨‍👩‍👧 = index.👨‍👩‍👧
+global g16 👍🏽 = index.👍🏽
+global g17 🇫🇷🇩🇪 = index.🇫🇷🇩🇪
+global g18 ❤️ = index.❤️
+global g19 💌 = index.💌
+global g20 🪪 = index.🪪
+global g21 translator = index.translator
+global g22 🍰 = lib.🧁.🍰
+
+fn index.🪞 (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=value
+    0  Move r1, r0                          ; 26:33
+    1  Return r1
+
+fn index.🧮 (src/index.sk8) params=2 captures=0 frame=5
+    ; r0=🍎 r1=🍐
+    0  LoadInt r4, 10                       ; 29:55
+    1  MulS64 r3, r0, r4                    ; 29:51
+    2  AddS64 r2, r3, r1
+    3  Return r2
+
+fn index.🔎 (src/index.sk8) params=1 captures=0 frame=41
+    ; r0=path r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=arg5 r7=arg6 r8=found
+    0  LoadGlobal r9, g20 🪪              ; 37:22
+    1  LoadConst r1, "GET"                  ; 37:45
+    2  Move r2, r0                          ; 37:52
+    3  Copy r11, r1                         ; 37:45
+    4  Copy r12, r2                         ; 37:52
+    5  Call r11, @skate.http.Request.create#default.query ; 37:30
+    6  Move r3, r11
+    7  Copy r13, r1                         ; 37:45
+    8  Copy r14, r2                         ; 37:52
+    9  Copy r15, r3                         ; 37:30
+   10  Call r13, @skate.http.Request.create#default.headers
+   11  Move r4, r13
+   12  Copy r16, r1                         ; 37:45
+   13  Copy r17, r2                         ; 37:52
+   14  Copy r18, r3                         ; 37:30
+   15  Copy r19, r4
+   16  Call r16, @skate.http.Request.create#default.body
+   17  Move r5, r16
+   18  Copy r20, r1                         ; 37:45
+   19  Copy r21, r2                         ; 37:52
+   20  Copy r22, r3                         ; 37:30
+   21  Copy r23, r4
+   22  Copy r24, r5
+   23  Call r20, @skate.http.Request.create#default.params
+   24  Move r6, r20
+   25  Copy r25, r1                         ; 37:45
+   26  Copy r26, r2                         ; 37:52
+   27  Copy r27, r3                         ; 37:30
+   28  Copy r28, r4
+   29  Copy r29, r5
+   30  Copy r30, r6
+   31  Call r25, @skate.http.Request.create#default.clientAddress
+   32  Move r7, r25
+   33  Move r31, r1                         ; 37:45
+   34  Move r32, r2                         ; 37:52
+   35  Move r33, r3                         ; 37:30
+   36  Move r34, r4
+   37  Move r35, r5
+   38  Move r36, r6
+   39  Move r37, r7
+   40  LoadConst r38, type {}
+   41  Call r31, @skate.http.Request.create
+   42  Move r10, r31
+   43  Call r9, @skate.http.Route.match     ; 37:22
+   44  Move r8, r9
+   45  IsNull r39, r8
+   46  JumpIfFalse r39, -> 50
+   47  LoadConst r40, "none"                ; 37:69
+   48  Return r40                           ; 37:62
+   49  LoadNull r8
+   50  GetField r10, r8, .params, #4        ; 38:12
+   51  GetField r9, r10, .🆔, #0
+   52  Return r9
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=59
+    ; r0=🛒 r1=total r2=arg0 r3=arg1 r4=arg2 r5=t r6=items r7=index r8=🍓 r9=values r10=entry
+    0  LoadInt r11, 3                       ; 63:25
+    1  LoadInt r12, 2                       ; 63:31
+    2  MakeRecord r0, 🧺, r11             ; 63:20
+    3  LoadInt r1, 0                        ; 64:21
+    4  LoadGlobal r2, g21 translator        ; 65:18
+    5  Copy r11, r2
+    6  Call r11, @skate.i18n.matchLocale#default.header
+    7  Move r3, r11
+    8  Copy r12, r2
+    9  Copy r13, r3
+   10  Call r12, @skate.i18n.matchLocale#default.preferred
+   11  Move r4, r12
+   12  Move r14, r2
+   13  Move r15, r3
+   14  Move r16, r4
+   15  LoadConst r17, type { locale: string, ❤️: string, 🚀: string }
+   16  Call r14, @skate.i18n.bindLocale
+   17  Move r5, r14
+   18  LoadInt r11, 1                       ; 66:25
+   19  LoadInt r12, 2                       ; 66:28
+   20  LoadInt r13, 3                       ; 66:31
+   21  MakeArray r6, r11, 3                 ; 66:24
+   22  LoadInt r7, 0                        ; 66:5
+   23  ArrayLen r12, r6
+   24  CmpS64 r11, r7, r12, >=
+   25  JumpIfTrue r11, -> 31
+   26  ArrayElement r8, r6, r7
+   27  LoadInt r11, 1
+   28  AddS64 r7, r7, r11
+   29  AddS64 r1, r1, r8                    ; 67:9
+   30  Jump -> 23
+   31  GetField r28, r0, .🍎, #0          ; 70:17
+   32  GetField r29, r0, .🍐, #1          ; 70:23
+   33  AddS64 r12, r28, r29                 ; 70:17
+   34  LoadInt r30, 3                       ; 71:20
+   35  Call r30, lib.🧁.🎂              ; 71:18
+   36  Move r13, r30
+   37  LoadGlobal r14, g15 👨‍👩‍👧 ; 72:17
+   38  LoadGlobal r15, g17 🇫🇷🇩🇪 ; 73:16
+   39  LoadGlobal r16, g18 ❤️           ; 74:16
+   40  LoadInt r34, 1                       ; 77:39
+   41  MakeRecord r32, { ❤️: integer }, r34 ; 77:33
+   42  LoadConst r33, type { ❤️: integer } ; 77:21
+   43  Call r32, @skate.json.Json.encode
+   44  Move r31, r32
+   45  Call r31, @skate.string.string.byteLength
+   46  Move r17, r31
+   47  LoadGlobal r18, g22 🍰             ; 78:19
+   48  Move r19, r1                         ; 79:17
+   49  GetField r36, r5, .🚀, #2          ; 80:21
+   50  LoadConst r37, " "                   ; 80:19
+   51  ConcatStr r35, r36, r37
+   52  GetField r38, r5, .❤️, #1        ; 80:27
+   53  ConcatStr r20, r35, r38              ; 80:19
+   54  LoadInt r39, 3                       ; 81:29
+   55  LoadInt r40, 2                       ; 81:22
+   56  Call r39, index.🧮                 ; 81:16
+   57  Move r21, r39
+   58  LoadConst r41, "Ada"                 ; 82:34
+   59  MakeRecord r9, { 🙂: string }, r41 ; 82:29
+   60  LoadGlobal r42, g19 💌             ; 82:22
+   61  GetField r43, r9, .🙂, #0          ; 82:29
+   62  TemplateFill r42, "🙂", r43
+   63  TemplateFinish r22, r42
+   64  LoadConst r44, "/u/42"               ; 83:18
+   65  Call r44, index.🔎                 ; 83:16
+   66  Move r23, r44
+   67  LoadGlobal r24, g16 👍🏽         ; 84:16
+   68  LoadInt r48, 1                       ; 86:38
+   69  MakeRecord r46, { 👍🏽: integer }, r48 ; 86:32
+   70  LoadConst r47, type { 👍🏽: integer } ; 86:20
+   71  Call r46, @skate.json.Json.encode
+   72  Move r45, r46
+   73  Call r45, @skate.string.string.byteLength
+   74  Move r25, r45
+   75  LoadInt r54, 1                       ; 87:29
+   76  MakeRecord r53, { 👍🏽: integer }, r54 ; 87:23
+   77  CallNative r53, native map_from_record, 1 ; 87:19
+   78  Move r52, r53
+   79  Call r52, @skate.map.Map.keys
+   80  Move r51, r52
+   81  Call r51, @skate.iterator.Iterator.toArray
+   82  Move r50, r51
+   83  LoadInt r55, 0                       ; 87:49
+   84  IndexGet r10, r50, r55               ; 87:19
+   85  IsFailure r56, r10
+   86  JumpIfFalse r56, -> 89
+   87  LoadNull r49
+   88  Jump -> 90
+   89  UnwrapOk r49, r10
+   90  LoadConst r57, "👍🏽"            ; 87:55
+   91  Eq r26, r49, r57                     ; 87:19
+   92  LoadConst r58, "same"                ; 88:25
+   93  Call r58, index.🪞                 ; 88:23
+   94  Move r27, r58
+   95  MakeRecord r11, { basket: integer, candles: string, family: string, flags: string, heart: string, heartBytes: integer, imported: string, looped: integer, messages: string, named: integer, placeholder: string, route: string, thumb: string, toneBytes: integer, toneKept: boolean, typeVariable: string }, r12 ; 69:12
+   96  Return r11
+
+fn lib.🧁.🎂 (src/lib/🧁.sk8) params=1 captures=0 frame=4
+    ; r0=🕯️
+    0  ToText r2, r0, s64                   ; 6:48
+    1  LoadConst r3, " candles"             ; 6:46
+    2  ConcatStr r1, r2, r3
+    3  Return r1
+
+fn index.👨‍👩‍👧 (src/index.sk8) params=0 captures=0 frame=1
+    0  LoadConst r0, "family"               ; 13:18
+    1  Return r0
+
+fn index.👍🏽 (src/index.sk8) params=0 captures=0 frame=1
+    0  LoadConst r0, "thumbs up"            ; 16:15
+    1  Return r0
+
+fn index.🇫🇷🇩🇪 (src/index.sk8) params=0 captures=0 frame=1
+    0  LoadConst r0, "France and Germany"   ; 19:17
+    1  Return r0
+
+fn index.❤️ (src/index.sk8) params=0 captures=0 frame=1
+    0  LoadConst r0, "love"                 ; 23:15
+    1  Return r0
+
+fn index.💌 (src/index.sk8) params=0 captures=0 frame=1
+    0  TemplateNew r0                       ; 31:35
+    1  TemplateText r0, "Hi "
+    2  TemplateSlot r0, "🙂", text
+    3  Return r0
+
+fn index.🪪 (src/index.sk8) params=0 captures=0 frame=3
+    0  LoadConst r1, "/u/:🆔"             ; 34:27
+    1  LoadConst r2, type { 🆔: string }  ; 34:36
+    2  Call r1, @skate.http.Route.create    ; 34:14
+    3  Move r0, r1
+    4  Return r0
+
+fn index.translator (src/index.sk8) params=0 captures=0 frame=20
+    ; r0=arg0 r1=arg1 r2=arg2
+    0  LoadConst r8, "en"                   ; 43:23
+    1  MakeArray r9, r11, 0
+    2  MakeArray r10, r12, 0
+    3  Call r8, @skate.i18n.make
+    4  Move r4, r8
+    5  LoadConst r13, "en"
+    6  MakeArray r5, r13, 1
+    7  LoadConst r15, "🚀"
+    8  LoadConst r16, "❤\u{fe0f}"
+    9  MakeArray r14, r15, 2
+   10  MakeArray r6, r14, 1
+   11  LoadConst r18, "Launch"
+   12  LoadConst r19, "Love"
+   13  MakeArray r17, r18, 2
+   14  MakeArray r7, r17, 1
+   15  Call r4, @skate.i18n.addCatalogs
+   16  Move r3, r4
+   17  Return r3
+
+fn lib.🧁.🍰 (src/lib/🧁.sk8) params=0 captures=0 frame=1
+    0  LoadConst r0, "cake"                 ; 4:21
+    1  Return r0

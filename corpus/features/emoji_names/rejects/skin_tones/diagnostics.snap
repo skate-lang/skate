@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`👍` and `👍🏽` are different names, but one program can't declare both: they differ only in skin tone"
+---
+error[E0228]: `👍🏽` and `👍` differ only in skin tone, so they look alike but are different names
+  ╭▸ src/index.sk8:6:10
+  │
+5 │ constant 👍 = 'yellow';
+  │          ── `👍` has no skin tone, and is declared here
+6 │ constant 👍🏽 = 'medium';
+  │          ━━ `👍🏽` has a skin tone (U+1F3FD)
+  │
+  ├ note: A skin tone is hard to see on many screens, so nobody reading a line could be sure which of the two it uses.
+  ╰ help: rename `👍🏽` or `👍` so the two read differently

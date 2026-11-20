@@ -1,0 +1,21 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a skin tone on its own isn't an emoji, so it can't be a name"
+---
+error[E0027]: `🏽` isn't an emoji on its own, so it can't be a name
+  ╭▸ src/index.sk8:5:10
+  │
+5 │ constant 🏽 = 1;
+  │          ━━ U+1F3FD, a skin-tone modifier
+  │
+  ├ note: A skin-tone modifier changes the emoji before it, as in `👍🏽`. Alone it has no agreed appearance.
+  ╰ help: put it after the emoji it colours, such as `👍🏽`, or choose another name
+
+error[E0027]: `🏽` isn't an emoji on its own, so it can't be a name
+  ╭▸ src/index.sk8:7:39
+  │
+7 │ export constant main = (): integer => 🏽;
+  │                                       ━━ U+1F3FD, a skin-tone modifier
+  │
+  ├ note: A skin-tone modifier changes the emoji before it, as in `👍🏽`. Alone it has no agreed appearance.
+  ╰ help: put it after the emoji it colours, such as `👍🏽`, or choose another name

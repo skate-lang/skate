@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a joined emoji and the emoji it joins, side by side, look the same, and are refused together"
+---
+error[E0228]: `👨👩👧`, joined with U+200D, and `👨👩👧`, side by side, look the same but are different names
+  ╭▸ src/index.sk8:6:10
+  │
+5 │ constant 👨👩👧 = 'one family';
+  │          ────── `👨‍👩‍👧` is one emoji, joined with U+200D, and is declared here
+6 │ constant 👨👩👧 = 'three people';
+  │          ━━━━━━ `👨👩👧` is three emoji side by side
+  │
+  ├ note: Where a device has no picture for a joined emoji it shows the emoji it joins side by side, as Skate's own messages do, so nobody reading a line could be sure which of the two it uses.
+  ╰ help: rename the joined emoji or the side-by-side `👨👩👧` so the two read differently

@@ -1,0 +1,29 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "emoji joined by U+200D that Unicode doesn't list as one emoji aren't a name, and the fix removes the joiner"
+---
+error[E0027]: `🐱` and `🚀` joined by U+200D ZERO WIDTH JOINER aren't one of Unicode's recommended emoji
+  ╭▸ src/index.sk8:5:10
+  │
+5 │ constant 🐱🚀 = 'astronaut cat';
+  │          ━━━━ Unicode doesn't list these joined as one emoji
+  │
+  ╰ note: Most devices show emoji joined this way side by side, as `🐱🚀`, so it would look the same as that name.
+help: remove the joiner, leaving `🐱🚀`
+  ╭╴
+5 - constant 🐱🚀 = 'astronaut cat';
+5 + constant 🐱🚀 = 'astronaut cat';
+  ╰╴
+
+error[E0027]: `🐱` and `🚀` joined by U+200D ZERO WIDTH JOINER aren't one of Unicode's recommended emoji
+  ╭▸ src/index.sk8:7:38
+  │
+7 │ export constant main = (): string => 🐱🚀;
+  │                                      ━━━━ Unicode doesn't list these joined as one emoji
+  │
+  ╰ note: Most devices show emoji joined this way side by side, as `🐱🚀`, so it would look the same as that name.
+help: remove the joiner, leaving `🐱🚀`
+  ╭╴
+7 - export constant main = (): string => 🐱🚀;
+7 + export constant main = (): string => 🐱🚀;
+  ╰╴

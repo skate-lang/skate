@@ -1,0 +1,21 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "one flag letter on its own is half a flag, not an emoji, so it can't be a name"
+---
+error[E0027]: `🇫` is half of a flag, not an emoji on its own
+  ╭▸ src/index.sk8:5:10
+  │
+5 │ constant 🇫 = 'France';
+  │          ━ U+1F1EB, the flag letter F
+  │
+  ├ note: A flag is written as two flag letters, its region's code: `🇫🇷` is F then R. One on its own, or a pair that isn't a region, has no agreed appearance.
+  ╰ help: write the whole flag, such as `🇫🇷`, or choose another name
+
+error[E0027]: `🇫` is half of a flag, not an emoji on its own
+  ╭▸ src/index.sk8:7:38
+  │
+7 │ export constant main = (): string => 🇫;
+  │                                      ━ U+1F1EB, the flag letter F
+  │
+  ├ note: A flag is written as two flag letters, its region's code: `🇫🇷` is F then R. One on its own, or a pair that isn't a region, has no agreed appearance.
+  ╰ help: write the whole flag, such as `🇫🇷`, or choose another name

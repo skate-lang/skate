@@ -186,7 +186,7 @@ do for you.
   `ｕｓｅｒ`, the ligature `ﬁ`, mathematical `𝐱`) are refused in a name
   (E0019) and `skate check --write` writes the ordinary letters; an
   invisible letter inside a name (a zero-width joiner, a Hangul
-  filler) is E0018. Emoji aren't names yet. File and folder names in
+  filler) is E0018. File and folder names in
   an import path may use them too (`import lib.élèves [Élève];`),
   composed when read from disk; two files whose names compose to one
   are refused. So may a route's `:placeholder`, a regex group, a
@@ -206,6 +206,16 @@ do for you.
   field the type lacks, says when it looks like one that exists, or
   when a quoted key spells a field with its letters composed
   differently.
+- **Names may be made of emoji**: `🚀`, `👍🏽`, `🇫🇷🇩🇪`, `👨‍👩‍👧`, `$📦`,
+  each one of Unicode's recommended emoji. A name is letters or emoji,
+  never both: `deploy🚀` and `price➖discount` are refused (E0026). A
+  skin tone or flag letter on its own, a joined pair Unicode doesn't
+  list, and the keycaps (`1️⃣`) aren't emoji names (E0027). An emoji
+  typed without its variation selector (`❤`) is the same name as with
+  it, and `skate fmt` writes the full form. `👍` and `👍🏽` are
+  different names that one program can't both declare (E0228).
+  Diagnostics underline an emoji as wide as it shows. An emoji can't
+  name a regex group (E0684).
 - **`string` has `slice(start, end)`**, counted in code points as
   `length` and `indexOf` are, so `'héllo'.slice(1, 4)` is `'éll'` and
   a cut never lands inside a character's bytes. It has the array's

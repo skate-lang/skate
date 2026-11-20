@@ -1,0 +1,21 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a keycap emoji can't be a name, since it begins with a digit, `#` or `*`"
+---
+error[E0027]: `1️⃣` can't be a name: keycap emoji begin with a digit, `#` or `*`
+  ╭▸ src/index.sk8:5:10
+  │
+5 │ constant 1️⃣ = 'first';
+  │          ━━ a digit, then U+FE0F and U+20E3
+  │
+  ├ note: Skate reads a digit as the start of a number, so the twelve keycap emoji are left out of names.
+  ╰ help: use a word, such as `one`, or another emoji
+
+error[E0027]: `1️⃣` can't be a name: keycap emoji begin with a digit, `#` or `*`
+  ╭▸ src/index.sk8:7:38
+  │
+7 │ export constant main = (): string => 1️⃣;
+  │                                      ━━ a digit, then U+FE0F and U+20E3
+  │
+  ├ note: Skate reads a digit as the start of a number, so the twelve keycap emoji are left out of names.
+  ╰ help: use a word, such as `one`, or another emoji

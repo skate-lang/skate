@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an emoji can't name a regex group, since the pattern engine takes only letters, digits and `_` there"
+---
+error[E0684]: `📅` can't name a group: a pattern's groups are named with letters
+  ╭▸ src/index.sk8:7:26
+  │
+7 │ constant date = regex`(?<📅>\d\{4})`;
+  │                          ━━ an emoji
+  │
+  ├ note: A group's name is a field of the match's `groups` record. A field may be named with emoji, but the pattern engine takes only letters, digits and `_` in a group's name.
+  ╰ help: name the group with letters, such as `(?<date>…)`, and read it as `found.groups.date`

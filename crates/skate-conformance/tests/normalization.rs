@@ -13,6 +13,10 @@
 //! itself, so only the ones with a name outside ASCII are run twice:
 //! the test is only as good as those, which is why `unicode_names`
 //! puts such a name in every position a name can take.
+//!
+//! An emoji name is compared in its full form the same way: `❤` written
+//! without U+FE0F is the name `❤️`. So the copy also writes each emoji
+//! in a name without its U+FE0F, and `emoji_names` holds such emoji.
 
 use std::path::{Path, PathBuf};
 
@@ -20,8 +24,9 @@ use skate_conformance::{Case, Expect, cases};
 use skate_syntax::{LexedStr, SyntaxKind};
 use unicode_normalization::UnicodeNormalization;
 
-/// `text` with each name token decomposed. Strings, templates and
-/// comments keep their text: only names are normalized.
+/// `text` with each name token decomposed, and each emoji in it written
+/// without its U+FE0F (`❤` for `❤️`), its short form. Strings, templates
+/// and comments keep their text: only names are normalized.
 fn decompose_names(text: &str) -> String {
     let lexed = LexedStr::new(text);
     lexed
@@ -30,7 +35,7 @@ fn decompose_names(text: &str) -> String {
             SyntaxKind::IDENT
             | SyntaxKind::TYPE_VAR
             | SyntaxKind::PLACEHOLDER
-            | SyntaxKind::HOOK_NAME => token.nfd().collect(),
+            | SyntaxKind::HOOK_NAME => token.nfd().filter(|&c| c != '\u{FE0F}').collect(),
             _ => token.to_string(),
         })
         .collect()
@@ -183,6 +188,11 @@ fn decomposed_names_mean_what_composed_ones_do() {
         compared.iter().any(|name| name == "unicode_names"),
         "no case has a name outside ASCII to decompose; compared {compared:?}"
     );
+    // And one with an emoji written with U+FE0F, which the copy leaves out.
+    assert!(
+        compared.iter().any(|name| name == "emoji_names"),
+        "no case has an emoji with U+FE0F to write short; compared {compared:?}"
+    );
 }
 
 /// `skate fmt` writes names composed, so formatting a case with its
@@ -246,4 +256,35 @@ fn the_bytecode_holds_the_composed_name() {
         "the bytecode should name `café` as 63 61 66 c3 a9:\n{disassembled}"
     );
     assert!(!disassembled.contains("cafe\u{301}"));
+}
+
+/// An emoji written without its U+FE0F is the emoji with it, so the
+/// bytecode holds the full form, byte for byte.
+#[test]
+fn the_bytecode_holds_the_full_emoji() {
+    let case = cases()
+        .into_iter()
+        .find(|case| case.name == "emoji_names")
+        .expect("the emoji_names case");
+    let config = decomposed_copy(&case).expect("the case has an emoji to write short");
+    let source = std::fs::read_to_string(config.with_file_name("src/index.sk8")).unwrap();
+    // The heart, U+2764, with no U+FE0F after it, as the copy spells it.
+    assert!(source.contains("constant \u{2764} = "), "the copy is short");
+    let other = decomposed_case(&case, config);
+    let (program, analysis) = skate_conformance::analysed(&other);
+    let disassembled = skate_conformance::bytecode(&other, &program, &analysis);
+    // U+2764 is e2 9d a4, and U+FE0F ef b8 8f.
+    let full = std::str::from_utf8(&[0xe2, 0x9d, 0xa4, 0xef, 0xb8, 0x8f]).unwrap();
+    assert!(
+        disassembled.contains(full),
+        "the bytecode should name the heart as e2 9d a4 ef b8 8f:\n{disassembled}"
+    );
+    assert!(
+        disassembled.match_indices('\u{2764}').all(|(at, _)| {
+            // A string constant prints it escaped.
+            let after = &disassembled[at + 3..];
+            after.starts_with('\u{FE0F}') || after.starts_with("\\u{fe0f}")
+        }),
+        "every heart in the bytecode has its U+FE0F"
+    );
 }

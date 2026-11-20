@@ -1,0 +1,21 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a name can't join letters and an emoji: it's one or the other"
+---
+error[E0026]: `deploy🚀` joins letters and an emoji in one name
+  ╭▸ src/index.sk8:5:10
+  │
+5 │ constant deploy🚀 = (target: string): string => `shipped to {target}`;
+  │          ━━━━━━━━ letters, then an emoji
+  │
+  ├ note: A name is made of letters, digits and `_`, or of emoji only. If they could mix, `price➖discount` would be one name that reads as a subtraction.
+  ╰ help: choose one: `deploy` or `🚀`
+
+error[E0026]: `deploy🚀` joins letters and an emoji in one name
+  ╭▸ src/index.sk8:7:38
+  │
+7 │ export constant main = (): string => deploy🚀('production');
+  │                                      ━━━━━━━━ letters, then an emoji
+  │
+  ├ note: A name is made of letters, digits and `_`, or of emoji only. If they could mix, `price➖discount` would be one name that reads as a subtraction.
+  ╰ help: choose one: `deploy` or `🚀`

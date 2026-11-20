@@ -1,0 +1,21 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an emoji between letters is refused, so `price➖discount` can't be one name that reads as a subtraction"
+---
+error[E0026]: `price➖discount` joins letters and an emoji in one name
+  ╭▸ src/index.sk8:7:10
+  │
+7 │ constant price➖discount = 99;
+  │          ━━━━━━━━━━━━━━━ letters either side of an emoji
+  │
+  ├ note: A name is made of letters, digits and `_`, or of emoji only. If they could mix, `price➖discount` would be one name that reads as a subtraction.
+  ╰ help: choose one: `price_discount` or `➖`
+
+error[E0026]: `price➖discount` joins letters and an emoji in one name
+  ╭▸ src/index.sk8:9:39
+  │
+9 │ export constant main = (): integer => price➖discount;
+  │                                       ━━━━━━━━━━━━━━━ letters either side of an emoji
+  │
+  ├ note: A name is made of letters, digits and `_`, or of emoji only. If they could mix, `price➖discount` would be one name that reads as a subtraction.
+  ╰ help: choose one: `price_discount` or `➖`

@@ -85,6 +85,16 @@ embedded_patterns/rejects/crosses_a_folder: a pattern's `*` never matches `/`, a
 embedded_patterns/rejects/double_star: a pattern has no `**`: `*` stays within one part of the path, and the fix uses one -> error E0652
 embedded_patterns/rejects/no_match: a pattern that matches no file is a check error listing what the folder holds, and one whose folder isn't there is said as for a path -> error E0766
 embedded_patterns/rejects/several_matches: a pattern that matches more than one file is a check error naming each, with a help that a previous build's file may remain -> error E0767
+emoji_names: names made of emoji, as a binding, a parameter, a field, a type, a type variable, a named argument, a placeholder, a route parameter, a message key, a loop variable, and an import from a file named with one; a joined emoji is one name, a skin tone is kept, two flags are one name of two emoji, and an emoji is sent with its variation selector -> { basket: 5, candles: '3 candles', family: 'family', flags: 'France and Germany', heart: 'love', heartBytes: 12, imported: 'cake', looped: 6, messages: 'Launch Love', named: 32, placeholder: 'Hi Ada', route: '42', thumb: 'thumbs up', toneBytes: 14, toneKept: true, typeVariable: 'same' }
+emoji_names/rejects/an_emoji_between_letters: an emoji between letters is refused, so `price➖discount` can't be one name that reads as a subtraction -> error E0026
+emoji_names/rejects/half_a_flag: one flag letter on its own is half a flag, not an emoji, so it can't be a name -> error E0027
+emoji_names/rejects/joined_and_apart: a joined emoji and the emoji it joins, side by side, look the same, and are refused together -> error E0228
+emoji_names/rejects/keycap: a keycap emoji can't be a name, since it begins with a digit, `#` or `*` -> error E0027
+emoji_names/rejects/letters_and_an_emoji: a name can't join letters and an emoji: it's one or the other -> error E0026
+emoji_names/rejects/regex_group: an emoji can't name a regex group, since the pattern engine takes only letters, digits and `_` there -> error E0684
+emoji_names/rejects/skin_tone_alone: a skin tone on its own isn't an emoji, so it can't be a name -> error E0027
+emoji_names/rejects/skin_tones: `👍` and `👍🏽` are different names, but one program can't declare both: they differ only in skin tone -> error E0228
+emoji_names/rejects/unlisted_joined_emoji: emoji joined by U+200D that Unicode doesn't list as one emoji aren't a name, and the fix removes the joiner -> error E0027
 environment: `Environment.decode(Type, variables)`, environment variables read into a record type -> { arrayField: '`TAGS` should be `string[]`, but it\'s not one', emptyIsSet: '|prod|0|unset', notANumber: '`PORT` should be `integer`, but it\'s not one', notInTheUnion: '`MODE` should be `\'dev\' | \'prod\'`, but it\'s not one', read: 'sqlite:guestbook.sqlite|dev|8080|true', realEnvironment: true, unset: '`DATABASE_URL` should be `string`, but it\'s missing' }
 environment/rejects/array_field: an environment variable is one piece of text, so `Environment.decode` refuses an array field when the program is checked -> error E0429
 environment/rejects/nested_field: a variable's name is all that identifies it, so `Environment.decode` refuses a nested record field -> error E0429
