@@ -137,3 +137,16 @@ export constant deliver = (client: HttpClient, request: Request): Result<Respons
 // L0020: a default in a type test, which builds nothing.
 export constant sized = (value: { size: integer } | null): boolean =>
     value is { size: integer = 1 };
+
+// L0021: `==` and `!=` on a record type written in braces, which a
+// value with more fields fits: each side, and a literal's own field in
+// the help.
+export constant isAnn = (user: { name: string }): boolean => user == { name: 'ann' };
+export constant differ = (
+    a: { id: integer, name: string },
+    b: { id: integer, name: string },
+): boolean => a != b;
+
+// A named type holds only the fields it declares: no warning.
+type Member = { name: string };
+export constant sameMember = (a: Member, b: Member): boolean => a == b;

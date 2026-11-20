@@ -3600,6 +3600,9 @@ impl Checker<'_> {
                         None,
                     ));
                 }
+                if self.analysis.diagnostics.len() == reported {
+                    self.lint_record_equality(op.text(), [(&left, lt), (&right, rt)]);
+                }
                 // `x == null` and `x != null` narrow `x`; one on a name a test
                 // already narrowed says which test.
                 let null = self.sig.types.null;

@@ -206,3 +206,30 @@ pub(crate) fn unresolved_doc_link(
         )),
     }
 }
+
+/// L0021: `==` or `!=` with an anonymous record type on a side.
+/// `compared` is the comparison of one field the type lists, written
+/// with the program's own names.
+pub(crate) fn record_equality(
+    file: FileId,
+    side: Range<usize>,
+    op: &str,
+    ty: &str,
+    compared: Option<&str>,
+) -> Diagnostic {
+    let help = match compared {
+        Some(compared) => format!(
+            "compare the fields you mean, such as `{compared}`, or convert both sides to a named type first"
+        ),
+        None => {
+            "compare the fields you mean, or convert both sides to a named type first".to_string()
+        }
+    };
+    Diagnostic::warning(
+        "L0021",
+        format!("`{op}` compares every field these values hold, not only the ones `{ty}` lists"),
+    )
+    .primary(span(file, side), format!("this is `{ty}`, which a value with more fields fits"))
+    .note(format!("`{op}` compares the type a value was made as and every field it holds, and a value held as a record type written in braces may hold fields that type doesn't list."))
+    .help(help)
+}

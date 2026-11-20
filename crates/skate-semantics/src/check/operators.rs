@@ -390,6 +390,81 @@ impl Checker<'_> {
         self.built_from_bound(param, actual, bound, def)
     }
 
+    /// L0021: `==` or `!=` with an anonymous record type on a side. That
+    /// type fits a value with more fields, which keeps them, and `==`
+    /// compares the run-time type and every field held: two values that
+    /// read the same through the type can differ. A named type is
+    /// nominal, so what it holds is what it says.
+    pub(super) fn lint_record_equality(&mut self, op: &str, sides: [(&SyntaxNode, TypeId); 2]) {
+        let anonymous = |checker: &Self, ty: TypeId| {
+            checker
+                .sig
+                .types
+                .members(ty)
+                .into_iter()
+                .find(|&m| matches!(checker.sig.types.kind(m), TypeKind::Record(_)))
+        };
+        // `x == null` asks whether there's a value, not what it holds.
+        let null = self.sig.types.null;
+        if sides.iter().any(|&(_, ty)| ty == null) {
+            return;
+        }
+        let Some((at, record)) = sides
+            .iter()
+            .find_map(|&(side, ty)| anonymous(self, ty).map(|record| (side, record)))
+        else {
+            return;
+        };
+        let text = |n: &SyntaxNode| n.text().to_string().trim().to_string();
+        let shown = self.sig.types.display(record);
+        let fields = self.sig.types.fields(record).unwrap_or_default();
+        // The help compares the first field the type lists, by its own
+        // value where a side is written as a record.
+        let compared = fields.first().map(|field| {
+            let side = |n: &SyntaxNode| {
+                if n.kind() == OBJECT_EXPR {
+                    let value = n
+                        .children()
+                        .filter(|f| f.kind() == OBJECT_FIELD)
+                        .find(|f| object_key(f).is_some_and(|(name, _)| name == field.name))
+                        .map(
+                            |f| match f.children().filter(|c| is_expr(c.kind())).last() {
+                                Some(value)
+                                    if f.children_with_tokens().any(|e| e.kind() == COLON) =>
+                                {
+                                    text(&value)
+                                }
+                                _ => field.name.clone(),
+                            },
+                        );
+                    if let Some(value) = value {
+                        return value;
+                    }
+                }
+                let written = text(n);
+                let simple = written
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || matches!(c, '_' | '.'));
+                if simple {
+                    format!("{written}.{}", field.name)
+                } else {
+                    format!("({written}).{}", field.name)
+                }
+            };
+            format!("{} {op} {}", side(sides[0].0), side(sides[1].0))
+        });
+        let file = self.file();
+        self.analysis
+            .lints
+            .push(crate::check_lints::record_equality(
+                file,
+                trimmed_range(at),
+                op,
+                &shown,
+                compared.as_deref(),
+            ));
+    }
+
     /// Whether a call builds a value of the type passed for `param`, as
     /// a decoder does: the type is passed (`$Row: type`) and what comes
     /// back holds a value of it. An encoder is passed a type too, but

@@ -17,6 +17,7 @@ export constant main = (): { given: string, omitted: string, twice: string } => 
     // `$Item` is `{ id: integer }`, from the argument.
     constant given = wrap('b', item = { id: 7 });
     return {
+        // allow L0021: `{}` is the whole value, with no field at all
         omitted: (empty.item == {}) ? 'no fields' : 'fields',
         given: `id {given.item.id}`,
         twice: pair('a', second = 'b').join(''),
