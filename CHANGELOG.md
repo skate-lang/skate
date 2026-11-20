@@ -219,7 +219,7 @@ do for you.
   can't be checked as the program runs is refused (E0523: a `Json`
   tested for one that isn't plain data, or a type variable for an
   opaque field such as a `Timestamp`), and one no alternative can have
-  is a warning (L0021).
+  is a warning (L0022).
 - **`skate check` no longer overflows its stack on an alias that is its
   argument.** With `type Same<$T> = $T;`, `Same<{ x: integer }>` is the
   record itself, and naming the record by it in a message named the

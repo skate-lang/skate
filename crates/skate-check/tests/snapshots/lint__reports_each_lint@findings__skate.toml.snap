@@ -281,5 +281,14 @@ warning[L0021]: `!=` compares every field these values hold, not only the ones `
     ├ note: `!=` compares the type a value was made as and every field it holds, and a value held as a record type written in braces may hold fields that type doesn't list.
     ╰ help: compare the fields you mean, such as `a.id != b.id`, or convert both sides to a named type first
 
-For more detail on why, run `skate explain L0001`, or the same for L0002, L0003, L0004, L0005, L0006, L0007, L0008, L0009, L0011, L0020, L0021, N0001.
-checked 1 file: 26 warnings, 1 notice
+warning[L0022]: this test is always false: a `Card | Transfer` never has the fields of `{ last4: integer }`
+    ╭▸ src/index.sk8:156:78
+    │
+156 │ export constant numbered = (payment: Card | Transfer): boolean => payment is { last4: integer };
+    │                                                                              ━━━━━━━━━━━━━━━━━━ never matches
+    │
+    ├ note: A record type written inline matches a value that has each of its fields, holding a value of the field's type; `Card` has `last4`, but as `string`, not `integer`.
+    ╰ help: test for the field types it has, `{ last4: string }`, or remove the test
+
+For more detail on why, run `skate explain L0001`, or the same for L0002, L0003, L0004, L0005, L0006, L0007, L0008, L0009, L0011, L0020, L0021, L0022, N0001.
+checked 1 file: 27 warnings, 1 notice

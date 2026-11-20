@@ -582,7 +582,7 @@ impl Checker<'_> {
         }
     }
 
-    /// L0021: a shape no value of `scrutinee` can have. `whole` says the
+    /// L0022: a shape no value of `scrutinee` can have. `whole` says the
     /// shape is the whole pattern, so the test is always false.
     fn never_fits(
         &mut self,

@@ -65,7 +65,7 @@ pub(crate) fn unreachable_arm(
         )
 }
 
-/// L0021: a test for a record type written inline that no value of the
+/// L0022: a test for a record type written inline that no value of the
 /// tested type can pass. `whole` says the record type is the whole
 /// pattern, so the test is always false; otherwise it's one alternative
 /// of it. `reason` is the nearest miss, and `suggestion` the record type
@@ -88,7 +88,7 @@ pub(crate) fn never_fits(
         Some(fixed) => format!("test for the field types it has, `{fixed}`, or remove the test"),
         None => "test for fields the alternatives have, or remove the test".to_string(),
     };
-    Diagnostic::warning("L0021", headline)
+    Diagnostic::warning("L0022", headline)
         .primary(span(file, at), "never matches")
         .note(format!("A record type written inline matches a value that has each of its fields, holding a value of the field's type; {reason}."))
         .help(help)
