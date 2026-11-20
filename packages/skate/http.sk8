@@ -758,8 +758,11 @@ export constant addStep = (
         handlers: self.handlers,
         origins: self.origins,
         wrap: (handler: Handler<$Next>): Handler<$Given> =>
-            outer((context: $Inner, request: Request, response: Response): Result<Response, Error> =>
-                step(context, request, response, handler)),
+            outer((
+                context: $Inner,
+                request: Request,
+                response: Response,
+            ): Result<Response, Error> => step(context, request, response, handler)),
     });
 };
 
@@ -806,9 +809,14 @@ constant fillParams = (
         request: Request<$Params extends Data>,
         response: Response,
     ) => Result<Response, Error>,
-): Handler<$Context> =>
-    (context: $Context, request: Request, response: Response): Result<Response, Error> =>
-        handler(context, readMatched(request, $Params), response);
+): Handler<$Context> => {
+    constant filled = (
+        context: $Context,
+        request: Request,
+        response: Response,
+    ): Result<Response, Error> => handler(context, readMatched(request, $Params), response);
+    return filled;
+};
 
 // `request` with the values matched by the route `dispatch` is running.
 constant readMatched = (request: Request, $Params: type extends Data): Request<$Params> => native;
