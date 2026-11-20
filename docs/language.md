@@ -1989,6 +1989,16 @@ constant greet = (request: Request, name: string, count: integer): Html => {
 
   A file's presence serves it, so a language that mustn't be shown yet stays outside the folder `addMessages` reads. Whether a translation still matches changed wording is the translation workflow's business: change the key when the meaning changes, so the old entry shows as unused and the new one as missing.
 - **In an editor**, hover on `t.welcomeBack` shows the default catalog's text and translator's note, then where else the message stands (`Also in fr; missing in it`), and go-to-definition lands on its key in the `.mf2` file.
+- **`skate check --translations[=missing|all] [--locale <tag>]… [--match <pattern>]… [prefix…]`** reports a program's translations, for translators and project leads, on standard output beside the check (whose exit status it keeps). **`missing`**, the default, lists each partial language's missing messages, by group, each with the locale it falls back to and the default's text:
+
+  ```text
+  pl (Polish): 2 of 4 messages missing
+    i18n/pages
+      welcome    ← en  Welcome, {$name}!
+      signed-in  ← en  You're signed in, {$name}.
+  ```
+
+  **`all`** lists every message of each `--locale`, its own wording or an arrow to where it comes from (`← fr`), and two or more locales side by side, so French and Canadian French compare at a glance. `--locale` may be repeated (by default, every partial language for `missing` and every served one for `all`); **`--match`** narrows to keys as the `.mf2` file writes them, `*` matching any characters, dots too (`button*` and `button.*` both select the `button` section); and a word that names no file or folder is a prefix (`i18n/pages`), choosing its group (by default, every group `addMessages` names). A pattern that matches nothing, a locale that isn't served and a prefix the program doesn't name are each said so. With `--format json`, the report is the document's `translations` object, each message with the file and line its text comes from.
 
 ## 13. Concurrency (later)
 

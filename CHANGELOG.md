@@ -115,6 +115,11 @@ do for you.
   isolated as MessageFormat does, and markup is filled with the code's
   own tag (`` link: html`<a href="/rules">{$content}</a>` ``). A
   language served with gaps is announced when the program starts.
+- **`skate check --translations[=missing|all]`** reports a program's
+  translations: each partial language's missing messages with what
+  they fall back to, or each `--locale`'s every message side by side,
+  narrowed by `--match` and by prefix, and as data with `--format
+  json`.
 - Rendered strings (test failures, `skate run`'s result, a value in an
   error report) show characters a reader can't see, such as the
   isolates a translated message puts around a placeholder, as escapes:
