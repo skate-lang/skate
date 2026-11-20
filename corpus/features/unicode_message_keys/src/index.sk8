@@ -1,0 +1,12 @@
+// feature: a message key may use letters from any script; a hyphen still makes the next letter a capital, and a key written with a separate accent is read by the composed name
+// describes: "Translated messages" "Names"
+// expect: { café: 'Café crème', court: 'Prénom', han: 'お名前' }
+
+import @skate.i18n [Translator];
+
+constant translator = Translator.create('fr', ['fr']).addMessages('i18n/menu');
+
+export constant main = (): { café: string, court: string, han: string } => {
+    constant t = translator.matchLocale();
+    return { café: t.café, court: t.prénomCourt, han: t.名前 };
+};

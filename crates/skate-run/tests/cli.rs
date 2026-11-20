@@ -134,6 +134,27 @@ fn the_command_line_fills_mains_parameters() {
     );
 }
 
+/// An option is named by a parameter, in any script, and the name typed
+/// is composed like any name, since pasted text may spell `é` as `e`
+/// and an accent. Its value is data, kept exactly as given: the
+/// decomposed value stays two characters longer than the composed one.
+#[test]
+fn an_option_is_named_in_any_script_and_composed() {
+    let script = "import @skate.io [print];\n\nexport constant main = (prénom: string = 'personne'): void => {\n    \
+                  print(`{prénom} {prénom.length}`);\n};\n";
+    let dir = project("", &[("src/scripts/salut.sk8", script)]);
+    for option in ["--pr\u{e9}nom", "--pre\u{301}nom"] {
+        let output = run(dir.path(), &["src/scripts/salut.sk8", option, "Zoe\u{301}"]);
+        assert_eq!(
+            output.status.code(),
+            Some(0),
+            "{option}: {}",
+            stderr(&output)
+        );
+        assert_eq!(stdout(&output), "Zoe\u{301} 4\n", "{option}");
+    }
+}
+
 /// `--help` prints the usage from the signature and the `///` comment,
 /// and runs nothing: not even the top-level value that would stop.
 #[test]

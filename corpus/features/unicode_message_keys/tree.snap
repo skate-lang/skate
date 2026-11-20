@@ -1,0 +1,201 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a message key may use letters from any script; a hyphen still makes the next letter a capital, and a key written with a separate accent is read by the composed name"
+---
+SOURCE_FILE
+  COMMENT "// feature: a message key may use letters from any script; a hyphen still makes the next letter a capital, and a key written with a separate accent is read by the composed name"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Translated messages\" \"Names\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { café: 'Café crème', court: 'Prénom', han: 'お名前' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "i18n"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Translator"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "translator"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "Translator"
+            DOT "."
+            NAME_REF
+              IDENT "create"
+          ARG_LIST
+            L_PAREN "("
+            LITERAL
+              STRING "'fr'"
+            COMMA ","
+            WHITESPACE " "
+            ARRAY_EXPR
+              L_BRACK "["
+              LITERAL
+                STRING "'fr'"
+              R_BRACK "]"
+            R_PAREN ")"
+        DOT "."
+        NAME_REF
+          IDENT "addMessages"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'i18n/menu'"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE " "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "café"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE " "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "court"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE " "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "han"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          WHITESPACE " "
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "t"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "translator"
+              DOT "."
+              NAME_REF
+                IDENT "matchLocale"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE " "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "café"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "t"
+                  DOT "."
+                  NAME_REF
+                    IDENT "café"
+              COMMA ","
+              WHITESPACE " "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "court"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "t"
+                  DOT "."
+                  NAME_REF
+                    IDENT "prénomCourt"
+              COMMA ","
+              WHITESPACE " "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "han"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "t"
+                  DOT "."
+                  NAME_REF
+                    IDENT "名前"
+              WHITESPACE " "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

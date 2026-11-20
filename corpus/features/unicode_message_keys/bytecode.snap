@@ -1,0 +1,50 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a message key may use letters from any script; a hyphen still makes the next letter a capital, and a key written with a separate accent is read by the composed name"
+---
+global g15 translator = index.translator
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=11
+    ; r0=arg0 r1=arg1 r2=arg2 r3=t
+    0  LoadGlobal r0, g15 translator        ; 10:18
+    1  Copy r4, r0
+    2  Call r4, @skate.i18n.matchLocale#default.header
+    3  Move r1, r4
+    4  Copy r5, r0
+    5  Copy r6, r1
+    6  Call r5, @skate.i18n.matchLocale#default.preferred
+    7  Move r2, r5
+    8  Move r7, r0
+    9  Move r8, r1
+   10  Move r9, r2
+   11  LoadConst r10, type { café: string, locale: string, prénomCourt: string, 名前: string }
+   12  Call r7, @skate.i18n.bindLocale
+   13  Move r3, r7
+   14  GetField r5, r3, .café, #0          ; 11:20
+   15  GetField r6, r3, .prénomCourt, #2   ; 11:35
+   16  GetField r7, r3, .名前, #3         ; 11:55
+   17  MakeRecord r4, { café: string, court: string, han: string }, r5 ; 11:12
+   18  Return r4
+
+fn index.translator (src/index.sk8) params=0 captures=0 frame=22
+    ; r0=arg0 r1=arg1 r2=arg2
+    0  LoadConst r8, "fr"                   ; 7:23
+    1  MakeArray r9, r11, 0
+    2  MakeArray r10, r12, 0
+    3  Call r8, @skate.i18n.make
+    4  Move r4, r8
+    5  LoadConst r13, "fr"
+    6  MakeArray r5, r13, 1
+    7  LoadConst r15, "prénomCourt"
+    8  LoadConst r16, "café"
+    9  LoadConst r17, "名前"
+   10  MakeArray r14, r15, 3
+   11  MakeArray r6, r14, 1
+   12  LoadConst r19, "Prénom"
+   13  LoadConst r20, "Café crème"
+   14  LoadConst r21, "お名前"
+   15  MakeArray r18, r19, 3
+   16  MakeArray r7, r18, 1
+   17  Call r4, @skate.i18n.addCatalogs
+   18  Move r3, r4
+   19  Return r3

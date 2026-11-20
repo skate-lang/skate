@@ -124,6 +124,24 @@ fn source(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::str(this(vm, args)?.source.as_str()))
 }
 
+/// The group a field is read from. A field's name is composed (NFC),
+/// while the pattern keeps its text as written, so a group named with
+/// `e` and a separate accent is found by its composed name too.
+fn group<'t>(
+    regex: &regex::Regex,
+    captures: &Captures<'t>,
+    name: &str,
+) -> Option<regex::Match<'t>> {
+    if let Some(found) = captures.name(name) {
+        return Some(found);
+    }
+    use unicode_normalization::UnicodeNormalization;
+    let index = regex
+        .capture_names()
+        .position(|group| group.is_some_and(|group| group.nfc().eq(name.chars())))?;
+    captures.get(index)
+}
+
 /// A `Match`: the text, its start in characters, and its groups.
 fn found(vm: &Vm<'_>, pattern: &Compiled, text: &str, captures: &Captures<'_>) -> Value {
     let whole = captures.get(0).expect("a match covers something");
@@ -137,8 +155,7 @@ fn found(vm: &Vm<'_>, pattern: &Compiled, text: &str, captures: &Captures<'_>) -
                 .iter()
                 .map(|id| {
                     let name = &code.fields[usize::from(id.0)];
-                    captures
-                        .name(name)
+                    group(&pattern.search, captures, name)
                         .map_or(Value::Null, |group| Value::str(group.as_str()))
                 })
                 .collect();
@@ -215,7 +232,9 @@ fn replace(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     for captures in pattern.search.captures_iter(&text).take(limit) {
         let whole = captures.get(0).expect("a match covers something");
         out.push_str(&text[last..whole.start()]);
-        out.push_str(&to.render_with(|name| captures.name(name).map(|group| group.as_str())));
+        out.push_str(
+            &to.render_with(|name| group(&pattern.search, &captures, name).map(|g| g.as_str())),
+        );
         last = whole.end();
     }
     out.push_str(&text[last..]);

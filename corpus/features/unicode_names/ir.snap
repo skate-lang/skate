@@ -1,10 +1,12 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "names in any script, as a binding, a parameter, a field, a type, a type variable, a named argument, an import, an associated and a `self` function, a getter, a placeholder, a pattern, a `match` arm, an `is` binding, a loop variable and a captured name; a field is sent as its composed name, and fields sort by code point"
+description: "names in any script, as a binding, a parameter, a field, a type, a type variable, a named argument, an import, an associated and a `self` function, a getter, a placeholder, a route parameter and a regex group written decomposed, a pattern, a `match` arm, an `is` binding, a loop variable and a captured name; a field is sent as its composed name, and fields sort by code point"
 ---
 global g15 名前: string = index.名前
 global g16 नाम: string = index.नाम
 global g17 lettre: Text<{ prénom: string }> = index.lettre
+global g18 fiche: Route<{ prénom: string }> = index.fiche
+global g19 date: Regex<{ année: string, mois: string }> = index.date
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, UpgradeRequired => @skate.http.UpgradeRequired.message, SessionBusy => @skate.session.SessionBusy.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, UpgradeRequired => @skate.http.UpgradeRequired.status, SessionBusy => @skate.session.SessionBusy.status
@@ -19,6 +21,50 @@ dispatch r9 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBacke
 
 fn index.identité(valeur%0: $Élément): $Élément {
     return valeur%0
+}
+
+fn index.annéeDe(texte%0: string): string {
+    let trouvé%1: Match<{ année: string, mois: string }> = or_else(call @skate.regex.Regex.matchFirst(g19, texte%0), {
+        return "aucune"
+        null
+    })
+    return trouvé%1.groups#2.année#0
+}
+
+fn index.élèveDe(chemin%0: string): string {
+    let trouvé%8: Request<{ prénom: string }> = or_else(call @skate.http.Route.match(g18, {
+        let arg0%1: Method = coerce("GET" to Method)
+        let arg1%2: string = chemin%0
+        let arg2%3: Query = call @skate.http.Request.create#default.query(arg0%1, arg1%2)
+        let arg3%4: Headers = call @skate.http.Request.create#default.headers(arg0%1, arg1%2, arg2%3)
+        let arg4%5: bytes = call @skate.http.Request.create#default.body(arg0%1, arg1%2, arg2%3, arg3%4)
+        let arg5%6: {} = call @skate.http.Request.create#default.params(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5)
+        let arg6%7: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6)
+        call @skate.http.Request.create(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6, arg6%7, type {})
+    }), {
+        return "aucun"
+        null
+    })
+    return trouvé%8.params#4.prénom#0
+}
+
+fn index.décodé(texte%0: string): string {
+    return {
+        let matched%5: Result<Carte, DecodeError | InvalidJson> = {
+            let arg0%1: Carte = type Carte
+            let arg1%2: string = texte%0
+            let arg2%3: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%1, arg1%2)
+            let arg3%4: Validator<Carte> | null = call @skate.json.Json.decode#default.rules(arg0%1, arg1%2, arg2%3)
+            call @skate.json.Json.decode(arg0%1, arg1%2, arg2%3, arg3%4)
+        }
+        if(test(matched%5 is Carte), {
+            let carte%6: Carte = downcast(matched%5 to Carte)
+            to_text(carte%6.café#0)
+        }, if(test(matched%5 is Error), {
+            let failed%7: Error = downcast(matched%5 to Error)
+            call_required r2(failed%7)
+        }, unreachable))
+    }
 }
 
 fn index.décrire(animal%0: Animal): string {
@@ -47,7 +93,7 @@ fn index.nomDuChien(animal%0: Animal): string {
     return "aucun"
 }
 
-fn index.main(): { associated: string, bytes: integer, captured: string, composed: boolean, destructured: string, devanagari: string, getter: boolean, han: string, imported: string, looped: string, matched: string, named: string, narrowed: string, order: string, placeholder: string, spread: string, typeVariable: string } {
+fn index.main(): { associated: string, bytes: integer, captured: string, composed: boolean, decodedComposed: string, decodedDecomposed: string, decodedLookalike: string, destructured: string, devanagari: string, getter: boolean, han: string, imported: string, looped: string, matched: string, named: string, narrowed: string, order: string, placeholder: string, regexGroup: string, route: string, spread: string, typeVariable: string } {
     let zoé%0: Élève = Élève { "Zoé", 19: integer }
     let value%1: Élève = zoé%0
     let prénom%2: string = value%1.prénom#0
@@ -65,17 +111,39 @@ fn index.main(): { associated: string, bytes: integer, captured: string, compose
         call_mutating @skate.array.$Item[].push(prénoms%5, élève%8.prénom#0) into prénoms%5
     }
     let crier%9: () => string = closure index.main#1 [prénom%2]
-    return record { call lib.élèves.Élève.présenter(call lib.élèves.Élève.créer("Léa")), call @skate.string.string.byteLength(call @skate.json.Json.encode(record { 1: integer }, type { café: integer })), call_value crier%9(), equal({
-        let entry%10: Result<string, IndexOutOfRange> = get(call @skate.iterator.Iterator.toArray(call @skate.map.Map.keys(map_from_record(record { 1: integer }))), 0: integer)
-        if(is_failure(entry%10), coerce(null to string | null), coerce(unwrap_ok(entry%10) to string | null))
-    }, "café"), add(add(prénom%2, "/"), to_text(âge%3)), g16, call lib.élèves.Élève.majeur(zoé%0), g15, call lib.élèves.Élève.présenter(zoé%0), call @skate.array.string[].join(prénoms%5, ","), add(add(call index.décrire(coerce(Chat { "Mimi" } to Animal)), "/"), call index.décrire(coerce(Chien { "Rex", 3: integer } to Animal))), call lib.élèves.saluer("Zoé", true), call index.nomDuChien(coerce(Chien { "Rex", 3: integer } to Animal)), call @skate.array.string[].join(call @skate.iterator.Iterator.toArray(call @skate.map.Map.keys(écrits%4)), ","), {
-        let values%11: { prénom: string } = record { "Zoé" }
-        render(g17, prénom: values%11.prénom#0)
-    }, call lib.élèves.Élève.présenter({
-        let spread%12: Élève = zoé%0
-        let âge%13: integer = 20: integer
-        Élève { spread%12.prénom#0, âge%13 }
-    }), call index.identité("même") }
+    return {
+        let written%14: string = call lib.élèves.Élève.présenter(call lib.élèves.Élève.créer("Léa"))
+        let written%15: integer = call @skate.string.string.byteLength(call @skate.json.Json.encode(record { 1: integer }, type { café: integer }))
+        let written%16: string = call_value crier%9()
+        let written%17: boolean = equal({
+            let entry%10: Result<string, IndexOutOfRange> = get(call @skate.iterator.Iterator.toArray(call @skate.map.Map.keys(map_from_record(record { 1: integer }))), 0: integer)
+            if(is_failure(entry%10), coerce(null to string | null), coerce(unwrap_ok(entry%10) to string | null))
+        }, "café")
+        let written%18: string = add(add(prénom%2, "/"), to_text(âge%3))
+        let written%19: string = call index.décodé("{\"café\": 3.5}")
+        let written%20: string = call index.décodé("{\"cafe\\u0301\": 3.5}")
+        let written%21: string = call index.décodé("{\"c\\u0430fé\": 3.5}")
+        let written%22: boolean = call lib.élèves.Élève.majeur(zoé%0)
+        let written%23: string = call lib.élèves.Élève.présenter(zoé%0)
+        let written%24: string = call @skate.array.string[].join(prénoms%5, ",")
+        let written%25: string = add(add(call index.décrire(coerce(Chat { "Mimi" } to Animal)), "/"), call index.décrire(coerce(Chien { "Rex", 3: integer } to Animal)))
+        let written%26: string = call lib.élèves.saluer("Zoé", true)
+        let written%27: string = call index.nomDuChien(coerce(Chien { "Rex", 3: integer } to Animal))
+        let written%28: string = call @skate.array.string[].join(call @skate.iterator.Iterator.toArray(call @skate.map.Map.keys(écrits%4)), ",")
+        let written%29: string = {
+            let values%11: { prénom: string } = record { "Zoé" }
+            render(g17, prénom: values%11.prénom#0)
+        }
+        let written%30: string = call index.annéeDe("le 2026-11")
+        let written%31: string = call index.élèveDe("/élèves/Zoé")
+        let written%32: string = call lib.élèves.Élève.présenter({
+            let spread%12: Élève = zoé%0
+            let âge%13: integer = 20: integer
+            Élève { spread%12.prénom#0, âge%13 }
+        })
+        let written%33: string = call index.identité("même")
+        record { written%14, written%15, written%16, written%17, written%19, written%20, written%21, written%18, g16, written%22, g15, written%23, written%24, written%25, written%26, written%27, written%28, written%29, written%30, written%31, written%32, written%33 }
+    }
 }
 
 fn lib.élèves.Élève.majeur(self%0: Élève): boolean {
@@ -104,6 +172,14 @@ fn index.नाम(): string {
 
 fn index.lettre(): Text<{ prénom: string }> {
     return coerce(template("Chère ", $prénom) to Text<{ prénom: string }>)
+}
+
+fn index.fiche(): Route<{ prénom: string }> {
+    return call @skate.http.Route.create("/élèves/:pre\u{301}nom", type { prénom: string })
+}
+
+fn index.date(): Regex<{ année: string, mois: string }> {
+    return call @skate.regex.literal("(?<année>[0-9]{4})-(?<mois>[0-9]{2})", type { année: string, mois: string })
 }
 
 fn index.main#1(): string captures [prénom%0: string] {

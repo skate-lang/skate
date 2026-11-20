@@ -189,7 +189,11 @@ do for you.
   filler) is E0018. Emoji aren't names yet. File and folder names in
   an import path may use them too (`import lib.élèves [Élève];`),
   composed when read from disk; two files whose names compose to one
-  are refused.
+  are refused. So may a route's `:placeholder`, a regex group, a
+  command-line option and a `.mf2` key, which E0746 no longer refuses
+  for a letter outside ASCII. An incoming JSON, form or query key is
+  still matched exactly, and a decode error says when a key is the
+  field composed differently or in look-alike letters.
 - **Two declared names that look the same are refused** (E0228):
   `paypal` beside `pаypal` with a Cyrillic `а`, or a look-alike of a
   standard library name such as `Rеsponse`. Two ASCII names are never

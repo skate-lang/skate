@@ -911,7 +911,10 @@ impl Decoding<'_, '_> {
                         Some(member) => self.decode(&field_ty, member, &field_path),
                         None if allows_null(&field_ty) => Some(Value::Null),
                         None => {
-                            self.wanted(&field_path, &field_ty, "missing");
+                            match near_miss(members.keys().map(|k| k.as_str()), name) {
+                                Some(why) => self.issues.push(&field_path, why),
+                                None => self.wanted(&field_path, &field_ty, "missing"),
+                            }
                             None
                         }
                     };
@@ -928,6 +931,46 @@ impl Decoding<'_, '_> {
             _ => self.mismatch(path, ty, json),
         }
     }
+}
+
+/// Why a field is missing when a key given is the field spelled another
+/// way: its letters composed differently (`cafe` and U+0301 for
+/// `café`), or letters that only look like the field's (a Cyrillic `а`
+/// in `admin`). A key is matched exactly, since Skate never changes the
+/// data it's given, so this says what the eye can't see.
+fn near_miss<'k>(keys: impl Iterator<Item = &'k str>, field: &str) -> Option<String> {
+    use unicode_normalization::UnicodeNormalization;
+    let points = |text: &str| -> String {
+        text.chars()
+            .filter(|c| !c.is_ascii())
+            .map(|c| format!("U+{:04X}", c as u32))
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let skeleton: String = unicode_security::skeleton(field).collect();
+    let mut looks_alike = None;
+    for key in keys {
+        if key == field {
+            continue;
+        }
+        if key.nfc().eq(field.chars()) {
+            return Some(format!(
+                "is missing; the key given as `{key}` ({}) is this field with its letters composed differently ({}), and keys are matched exactly",
+                points(key),
+                points(field)
+            ));
+        }
+        if looks_alike.is_none()
+            && !(key.is_ascii() && field.is_ascii())
+            && unicode_security::skeleton(key).eq(skeleton.chars())
+        {
+            looks_alike = Some(format!(
+                "is missing; the key given as `{key}` ({}) only looks like it, and keys are matched exactly",
+                points(key)
+            ));
+        }
+    }
+    looks_alike
 }
 
 /// A decoded value with every stored field that has a setter passed

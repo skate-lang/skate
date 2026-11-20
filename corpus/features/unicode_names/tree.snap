@@ -1,14 +1,37 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "names in any script, as a binding, a parameter, a field, a type, a type variable, a named argument, an import, an associated and a `self` function, a getter, a placeholder, a pattern, a `match` arm, an `is` binding, a loop variable and a captured name; a field is sent as its composed name, and fields sort by code point"
+description: "names in any script, as a binding, a parameter, a field, a type, a type variable, a named argument, an import, an associated and a `self` function, a getter, a placeholder, a route parameter and a regex group written decomposed, a pattern, a `match` arm, an `is` binding, a loop variable and a captured name; a field is sent as its composed name, and fields sort by code point"
 ---
 SOURCE_FILE
-  COMMENT "// feature: names in any script, as a binding, a parameter, a field, a type, a type variable, a named argument, an import, an associated and a `self` function, a getter, a placeholder, a pattern, a `match` arm, an `is` binding, a loop variable and a captured name; a field is sent as its composed name, and fields sort by code point"
+  COMMENT "// feature: names in any script, as a binding, a parameter, a field, a type, a type variable, a named argument, an import, an associated and a `self` function, a getter, a placeholder, a route parameter and a regex group written decomposed, a pattern, a `match` arm, an `is` binding, a loop variable and a captured name; a field is sent as its composed name, and fields sort by code point"
   WHITESPACE "\n"
   COMMENT "// describes: \"Names\""
   WHITESPACE "\n"
-  COMMENT "// expect: { associated: 'Léa (11)', bytes: 11, captured: 'Zoé!', composed: true, destructured: 'Zoé/19', devanagari: 'राम', getter: true, han: '太郎', imported: 'Zoé (19)', looped: 'Zoé,Léa', matched: 'chat Mimi/chien Rex 3', named: 'Bonjour, Zoé', narrowed: 'Rex', order: 'a,z,é,名', placeholder: 'Chère Zoé', spread: 'Zoé (20)', typeVariable: 'même' }"
+  COMMENT "// expect: { associated: 'Léa (11)', bytes: 11, captured: 'Zoé!', composed: true, decodedComposed: '3.5', decodedDecomposed: '`/café` is missing; the key given as `cafe\u{301}` (U+0301) is this field with its letters composed differently (U+00E9), and keys are matched exactly', decodedLookalike: '`/café` is missing; the key given as `cаfé` (U+0430 U+00E9) only looks like it, and keys are matched exactly', destructured: 'Zoé/19', devanagari: 'राम', getter: true, han: '太郎', imported: 'Zoé (19)', looped: 'Zoé,Léa', matched: 'chat Mimi/chien Rex 3', named: 'Bonjour, Zoé', narrowed: 'Rex', order: 'a,z,é,名', placeholder: 'Chère Zoé', regexGroup: '2026', route: 'Zoé', spread: 'Zoé (20)', typeVariable: 'même' }"
   WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "http"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Request"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Route"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
   IMPORT_DECL
     IMPORT_KW "import"
     WHITESPACE " "
@@ -24,6 +47,24 @@ SOURCE_FILE
       IMPORT_ITEM
         NAME_REF
           IDENT "Json"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "regex"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "regex"
       R_BRACK "]"
     SEMICOLON ";"
   WHITESPACE "\n"
@@ -172,6 +213,393 @@ SOURCE_FILE
       TEMPLATE_PLACEHOLDER
         PLACEHOLDER "{$prénom}"
       TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A route's parameter and a regex group are names read out of text,"
+    WHITESPACE "\n"
+    COMMENT "// so they're composed too: both are written here with `e` and a"
+    WHITESPACE "\n"
+    COMMENT "// separate accent, and read by the composed field. The literal part of"
+    WHITESPACE "\n"
+    COMMENT "// the route is text, matched as written."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "fiche"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        NAME_REF
+          IDENT "Route"
+        DOT "."
+        NAME_REF
+          IDENT "create"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'/élèves/:pre\u{301}nom'"
+        COMMA ","
+        WHITESPACE " "
+        TYPE_ARG_EXPR
+          TYPE_KW "type"
+          WHITESPACE " "
+          RECORD_TYPE
+            L_CURLY "{"
+            WHITESPACE " "
+            RECORD_TYPE_FIELD
+              NAME
+                IDENT "prénom"
+              TYPE_ANNOTATION
+                COLON ":"
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+            WHITESPACE " "
+            R_CURLY "}"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "date"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    TEMPLATE_LITERAL
+      NAME_REF
+        IDENT "regex"
+      TEMPLATE_START "`"
+      TEMPLATE_FRAGMENT
+        TEMPLATE_TEXT "(?<anne\u{301}e>\\d\\{4})-(?<mois>\\d\\{2})"
+      TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "annéeDe"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "texte"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "trouvé"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "date"
+                DOT "."
+                NAME_REF
+                  IDENT "matchFirst"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "texte"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            RETURN_EXPR
+              RETURN_KW "return"
+              WHITESPACE " "
+              LITERAL
+                STRING "'aucune'"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            FIELD_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "trouvé"
+                DOT "."
+                NAME_REF
+                  IDENT "groups"
+              DOT "."
+              NAME_REF
+                IDENT "année"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "élèveDe"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "chemin"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "trouvé"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "fiche"
+                DOT "."
+                NAME_REF
+                  MATCH_KW "match"
+              ARG_LIST
+                L_PAREN "("
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "Request"
+                    DOT "."
+                    NAME_REF
+                      IDENT "create"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'GET'"
+                    COMMA ","
+                    WHITESPACE " "
+                    NAME_REF
+                      IDENT "chemin"
+                    R_PAREN ")"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            RETURN_EXPR
+              RETURN_KW "return"
+              WHITESPACE " "
+              LITERAL
+                STRING "'aucun'"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            FIELD_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "trouvé"
+                DOT "."
+                NAME_REF
+                  IDENT "params"
+              DOT "."
+              NAME_REF
+                IDENT "prénom"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    COMMENT "// An incoming key is matched exactly: Skate never changes the data it's"
+    WHITESPACE "\n"
+    COMMENT "// given. A key that's the field spelled another way says so."
+    WHITESPACE "\n"
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Carte"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "café"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "float"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "décodé"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "texte"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "Json"
+            DOT "."
+            NAME_REF
+              IDENT "decode"
+          ARG_LIST
+            L_PAREN "("
+            NAME_REF
+              IDENT "Carte"
+            COMMA ","
+            WHITESPACE " "
+            NAME_REF
+              IDENT "texte"
+            R_PAREN ")"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "carte"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Carte"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "carte"
+                DOT "."
+                NAME_REF
+                  IDENT "café"
+              HOLE_END "}"
+            TEMPLATE_END "`"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "failed"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "failed"
+            DOT "."
+            NAME_REF
+              IDENT "message"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
@@ -448,6 +876,39 @@ SOURCE_FILE
           WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
+              IDENT "decodedComposed"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "decodedDecomposed"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "decodedLookalike"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
               IDENT "devanagari"
             TYPE_ANNOTATION
               COLON ":"
@@ -548,6 +1009,28 @@ SOURCE_FILE
           RECORD_TYPE_FIELD
             NAME
               IDENT "placeholder"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "regexGroup"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "route"
             TYPE_ANNOTATION
               COLON ":"
               WHITESPACE " "
@@ -976,6 +1459,51 @@ SOURCE_FILE
               WHITESPACE "\n        "
               OBJECT_FIELD
                 NAME_REF
+                  IDENT "decodedComposed"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "décodé"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'{\"café\": 3.5}'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "decodedDecomposed"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "décodé"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'{\"cafe\\\\u0301\": 3.5}'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "decodedLookalike"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "décodé"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'{\"c\\\\u0430fé\": 3.5}'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
                   IDENT "devanagari"
                 COLON ":"
                 WHITESPACE " "
@@ -1244,6 +1772,36 @@ SOURCE_FILE
                           STRING "'Zoé'"
                       WHITESPACE " "
                       R_CURLY "}"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "regexGroup"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "annéeDe"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'le 2026-11'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "route"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "élèveDe"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'/élèves/Zoé'"
                     R_PAREN ")"
               COMMA ","
               WHITESPACE "\n        "

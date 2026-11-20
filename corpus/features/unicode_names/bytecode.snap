@@ -1,186 +1,337 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "names in any script, as a binding, a parameter, a field, a type, a type variable, a named argument, an import, an associated and a `self` function, a getter, a placeholder, a pattern, a `match` arm, an `is` binding, a loop variable and a captured name; a field is sent as its composed name, and fields sort by code point"
+description: "names in any script, as a binding, a parameter, a field, a type, a type variable, a named argument, an import, an associated and a `self` function, a getter, a placeholder, a route parameter and a regex group written decomposed, a pattern, a `match` arm, an `is` binding, a loop variable and a captured name; a field is sent as its composed name, and fields sort by code point"
 ---
 global g15 名前 = index.名前
 global g16 नाम = index.नाम
 global g17 lettre = index.lettre
+global g18 fiche = index.fiche
+global g19 date = index.date
 
 fn index.identité (src/index.sk8) params=1 captures=0 frame=2
     ; r0=valeur
-    0  Move r1, r0                          ; 14:53
+    0  Move r1, r0                          ; 16:53
     1  Return r1
+
+fn index.annéeDe (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=texte r1=trouvé
+    0  LoadGlobal r2, g19 date              ; 29:23
+    1  Move r3, r0                          ; 29:39
+    2  Call r2, @skate.regex.Regex.matchFirst ; 29:23
+    3  Move r1, r2
+    4  IsNull r4, r1
+    5  JumpIfFalse r4, -> 9
+    6  LoadConst r5, "aucune"               ; 29:56
+    7  Return r5                            ; 29:49
+    8  LoadNull r1
+    9  GetField r3, r1, .groups, #2         ; 30:12
+   10  GetField r2, r3, .année, #0
+   11  Return r2
+
+fn index.élèveDe (src/index.sk8) params=1 captures=0 frame=41
+    ; r0=chemin r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=arg5 r7=arg6 r8=trouvé
+    0  LoadGlobal r9, g18 fiche             ; 34:23
+    1  LoadConst r1, "GET"                  ; 34:50
+    2  Move r2, r0                          ; 34:57
+    3  Copy r11, r1                         ; 34:50
+    4  Copy r12, r2                         ; 34:57
+    5  Call r11, @skate.http.Request.create#default.query ; 34:35
+    6  Move r3, r11
+    7  Copy r13, r1                         ; 34:50
+    8  Copy r14, r2                         ; 34:57
+    9  Copy r15, r3                         ; 34:35
+   10  Call r13, @skate.http.Request.create#default.headers
+   11  Move r4, r13
+   12  Copy r16, r1                         ; 34:50
+   13  Copy r17, r2                         ; 34:57
+   14  Copy r18, r3                         ; 34:35
+   15  Copy r19, r4
+   16  Call r16, @skate.http.Request.create#default.body
+   17  Move r5, r16
+   18  Copy r20, r1                         ; 34:50
+   19  Copy r21, r2                         ; 34:57
+   20  Copy r22, r3                         ; 34:35
+   21  Copy r23, r4
+   22  Copy r24, r5
+   23  Call r20, @skate.http.Request.create#default.params
+   24  Move r6, r20
+   25  Copy r25, r1                         ; 34:50
+   26  Copy r26, r2                         ; 34:57
+   27  Copy r27, r3                         ; 34:35
+   28  Copy r28, r4
+   29  Copy r29, r5
+   30  Copy r30, r6
+   31  Call r25, @skate.http.Request.create#default.clientAddress
+   32  Move r7, r25
+   33  Move r31, r1                         ; 34:50
+   34  Move r32, r2                         ; 34:57
+   35  Move r33, r3                         ; 34:35
+   36  Move r34, r4
+   37  Move r35, r5
+   38  Move r36, r6
+   39  Move r37, r7
+   40  LoadConst r38, type {}
+   41  Call r31, @skate.http.Request.create
+   42  Move r10, r31
+   43  Call r9, @skate.http.Route.match     ; 34:23
+   44  Move r8, r9
+   45  IsNull r39, r8
+   46  JumpIfFalse r39, -> 50
+   47  LoadConst r40, "aucun"               ; 34:76
+   48  Return r40                           ; 34:69
+   49  LoadNull r8
+   50  GetField r10, r8, .params, #4        ; 35:12
+   51  GetField r9, r10, .prénom, #0
+   52  Return r9
+
+fn index.décodé (src/index.sk8) params=1 captures=0 frame=26
+    ; r0=texte r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=matched r6=carte r7=failed
+    0  LoadConst r1, type Carte             ; 41:65
+    1  Move r2, r0                          ; 41:72
+    2  Copy r9, r1                          ; 41:65
+    3  Copy r10, r2                         ; 41:72
+    4  Call r9, @skate.json.Json.decode#default.maxIssues ; 41:53
+    5  Move r3, r9
+    6  Copy r11, r1                         ; 41:65
+    7  Copy r12, r2                         ; 41:72
+    8  Copy r13, r3                         ; 41:53
+    9  Call r11, @skate.json.Json.decode#default.rules
+   10  Move r4, r11
+   11  Move r14, r1                         ; 41:65
+   12  Move r15, r2                         ; 41:72
+   13  Move r16, r3                         ; 41:53
+   14  Move r17, r4
+   15  Call r14, @skate.json.Json.decode
+   16  Move r5, r14
+   17  IsFailure r19, r5                    ; 41:46
+   18  LoadBool r18, false
+   19  JumpIfTrue r19, -> 22
+   20  UnwrapOk r20, r5
+   21  IsTag r18, r20, Carte
+   22  JumpIfFalse r18, -> 27
+   23  UnwrapOk r6, r5
+   24  GetField r21, r6, .café, #0         ; 42:23
+   25  ToText r8, r21, f64                  ; 42:21
+   26  Jump -> 39                           ; 41:46
+   27  IsFailure r23, r5
+   28  LoadBool r22, false
+   29  JumpIfFalse r23, -> 32
+   30  UnwrapFailure r24, r5
+   31  IsTag r22, r24, Error
+   32  JumpIfFalse r22, -> 38
+   33  UnwrapFailure r7, r5
+   34  Move r25, r7                         ; 43:22
+   35  CallRequired r25, required message, 1
+   36  Move r8, r25
+   37  Jump -> 39                           ; 41:46
+   38  Unreachable
+   39  Return r8
 
 fn index.décrire (src/index.sk8) params=1 captures=0 frame=16
     ; r0=animal r1=matched r2=chat r3=chien
-    0  Move r1, r0                          ; 19:55
-    1  IsTag r5, r1, Chat                   ; 19:48
+    0  Move r1, r0                          ; 46:55
+    1  IsTag r5, r1, Chat                   ; 46:48
     2  JumpIfFalse r5, -> 8
     3  Move r2, r1
-    4  LoadConst r6, "chat "                ; 20:19
-    5  GetField r7, r2, .nom, #0            ; 20:26
-    6  ConcatStr r4, r6, r7                 ; 20:19
-    7  Jump -> 21                           ; 19:48
+    4  LoadConst r6, "chat "                ; 47:19
+    5  GetField r7, r2, .nom, #0            ; 47:26
+    6  ConcatStr r4, r6, r7                 ; 47:19
+    7  Jump -> 21                           ; 46:48
     8  IsTag r8, r1, Chien
     9  JumpIfFalse r8, -> 20
    10  Move r3, r1
-   11  LoadConst r11, "chien "              ; 21:21
-   12  GetField r12, r3, .nom, #0           ; 21:29
-   13  ConcatStr r10, r11, r12              ; 21:21
+   11  LoadConst r11, "chien "              ; 48:21
+   12  GetField r12, r3, .nom, #0           ; 48:29
+   13  ConcatStr r10, r11, r12              ; 48:21
    14  LoadConst r13, " "
    15  ConcatStr r9, r10, r13
-   16  GetField r15, r3, .âge, #1          ; 21:41
+   16  GetField r15, r3, .âge, #1          ; 48:41
    17  ToText r14, r15, s64
-   18  ConcatStr r4, r9, r14                ; 21:21
-   19  Jump -> 21                           ; 19:48
+   18  ConcatStr r4, r9, r14                ; 48:21
+   19  Jump -> 21                           ; 46:48
    20  Unreachable
    21  Return r4
 
 fn index.nomDuChien (src/index.sk8) params=1 captures=0 frame=5
     ; r0=animal r1=tested r2=chien
-    0  Move r1, r0                          ; 25:9
+    0  Move r1, r0                          ; 52:9
     1  IsTag r3, r1, Chien
     2  JumpIfFalse r3, -> 5
     3  Move r2, r1
     4  LoadBool r3, true
     5  JumpIfFalse r3, -> 8
-    6  GetField r4, r2, .nom, #0            ; 26:16
+    6  GetField r4, r2, .nom, #0            ; 53:16
     7  Return r4
-    8  LoadConst r3, "aucun"                ; 28:12
+    8  LoadConst r3, "aucun"                ; 55:12
     9  Return r3
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=81
-    ; r0=zoé r1=value r2=prénom r3=âge r4=écrits r5=prénoms r6=items r7=index r8=élève r9=crier r10=entry r11=values r12=spread r13=âge
-    0  LoadConst r14, "Zoé"                ; 50:36
-    1  LoadInt r15, 19                      ; 50:48
-    2  MakeRecord r0, Élève, r14          ; 50:26
-    3  Copy r1, r0                          ; 51:32
+fn index.main (src/index.sk8) params=0 captures=0 frame=111
+    ; r0=zoé r1=value r2=prénom r3=âge r4=écrits r5=prénoms r6=items r7=index r8=élève r9=crier r10=entry r11=values r12=spread r13=âge r14=written r15=written r16=written r17=written r18=written r19=written r20=written r21=written r22=written r23=written r24=written r25=written r26=written r27=written r28=written r29=written r30=written r31=written r32=written r33=written
+    0  LoadConst r34, "Zoé"                ; 82:36
+    1  LoadInt r35, 19                      ; 82:48
+    2  MakeRecord r0, Élève, r34          ; 82:26
+    3  Copy r1, r0                          ; 83:32
     4  GetField r2, r1, .prénom, #0
     5  GetField r3, r1, .âge, #1
-    6  LoadInt r15, 3                       ; 53:44
-    7  LoadInt r16, 2                       ; 53:38
-    8  LoadInt r17, 1                       ; 53:32
-    9  LoadInt r18, 4                       ; 53:50
-   10  MakeRecord r14, { a: integer, z: integer, é: integer, 名: integer }, r15 ; 53:27
-   11  CallNative r14, native map_from_record, 1 ; 53:23
-   12  Move r4, r14
-   13  MakeArray r5, r14, 0                 ; 54:33
-   14  Copy r14, r0                         ; 55:29
-   15  LoadConst r16, "Léa"                ; 55:46
-   16  Call r16, lib.élèves.Élève.créer ; 55:34
-   17  Move r15, r16
-   18  MakeArray r6, r14, 2                 ; 55:28
-   19  LoadInt r7, 0                        ; 55:5
-   20  ArrayLen r15, r6
-   21  CmpS64 r14, r7, r15, >=
-   22  JumpIfTrue r14, -> 32
+    6  LoadInt r35, 3                       ; 85:44
+    7  LoadInt r36, 2                       ; 85:38
+    8  LoadInt r37, 1                       ; 85:32
+    9  LoadInt r38, 4                       ; 85:50
+   10  MakeRecord r34, { a: integer, z: integer, é: integer, 名: integer }, r35 ; 85:27
+   11  CallNative r34, native map_from_record, 1 ; 85:23
+   12  Move r4, r34
+   13  MakeArray r5, r34, 0                 ; 86:33
+   14  Copy r34, r0                         ; 87:29
+   15  LoadConst r36, "Léa"                ; 87:46
+   16  Call r36, lib.élèves.Élève.créer ; 87:34
+   17  Move r35, r36
+   18  MakeArray r6, r34, 2                 ; 87:28
+   19  LoadInt r7, 0                        ; 87:5
+   20  ArrayLen r35, r6
+   21  CmpS64 r34, r7, r35, >=
+   22  JumpIfTrue r34, -> 32
    23  ArrayElement r8, r6, r7
-   24  LoadInt r14, 1
-   25  AddS64 r7, r7, r14
-   26  GetField r16, r8, .prénom, #0       ; 56:22
-   27  Move r15, r5                         ; 56:9
-   28  Call r15, @skate.array.$Item[].push
-   29  Move r5, r16
-   30  Move r14, r15
+   24  LoadInt r34, 1
+   25  AddS64 r7, r7, r34
+   26  GetField r36, r8, .prénom, #0       ; 88:22
+   27  Move r35, r5                         ; 88:9
+   28  Call r35, @skate.array.$Item[].push
+   29  Move r5, r36
+   30  Move r34, r35
    31  Jump -> 20
-   32  Copy r15, r2                         ; 58:22
-   33  MakeClosure r14, index.main#1
-   34  Move r9, r14
-   35  LoadConst r33, "Léa"                ; 60:33
-   36  Call r33, lib.élèves.Élève.créer ; 60:21
-   37  Move r32, r33
-   38  Call r32, lib.élèves.Élève.présenter
-   39  Move r15, r32
-   40  LoadInt r37, 1                       ; 63:36
-   41  MakeRecord r35, { café: integer }, r37 ; 63:28
-   42  LoadConst r36, type { café: integer } ; 63:16
-   43  Call r35, @skate.json.Json.encode
-   44  Move r34, r35
-   45  Call r34, @skate.string.string.byteLength
-   46  Move r16, r34
-   47  Move r38, r9                         ; 64:19
-   48  CallClosure r38, r39, 0
-   49  Move r17, r39
-   50  LoadInt r45, 1                       ; 66:31
-   51  MakeRecord r44, { café: integer }, r45 ; 66:23
-   52  CallNative r44, native map_from_record, 1 ; 66:19
-   53  Move r43, r44
-   54  Call r43, @skate.map.Map.keys
-   55  Move r42, r43
-   56  Call r42, @skate.iterator.Iterator.toArray
-   57  Move r41, r42
-   58  LoadInt r46, 0                       ; 66:51
-   59  IndexGet r10, r41, r46               ; 66:19
-   60  IsFailure r47, r10
-   61  JumpIfFalse r47, -> 64
-   62  LoadNull r40
+   32  Copy r35, r2                         ; 90:22
+   33  MakeClosure r34, index.main#1
+   34  Move r9, r34
+   35  LoadConst r36, "Léa"                ; 92:33
+   36  Call r36, lib.élèves.Élève.créer ; 92:21
+   37  Move r35, r36
+   38  Call r35, lib.élèves.Élève.présenter
+   39  Move r14, r35
+   40  LoadInt r40, 1                       ; 95:36
+   41  MakeRecord r38, { café: integer }, r40 ; 95:28
+   42  LoadConst r39, type { café: integer } ; 95:16
+   43  Call r38, @skate.json.Json.encode
+   44  Move r37, r38
+   45  Call r37, @skate.string.string.byteLength
+   46  Move r15, r37
+   47  Move r41, r9                         ; 96:19
+   48  CallClosure r41, r42, 0
+   49  Move r16, r42
+   50  LoadInt r48, 1                       ; 98:31
+   51  MakeRecord r47, { café: integer }, r48 ; 98:23
+   52  CallNative r47, native map_from_record, 1 ; 98:19
+   53  Move r46, r47
+   54  Call r46, @skate.map.Map.keys
+   55  Move r45, r46
+   56  Call r45, @skate.iterator.Iterator.toArray
+   57  Move r44, r45
+   58  LoadInt r49, 0                       ; 98:51
+   59  IndexGet r10, r44, r49               ; 98:19
+   60  IsFailure r50, r10
+   61  JumpIfFalse r50, -> 64
+   62  LoadNull r43
    63  Jump -> 65
-   64  UnwrapOk r40, r10
-   65  LoadConst r48, "café"               ; 66:57
-   66  Eq r18, r40, r48                     ; 66:19
-   67  LoadConst r50, "/"                   ; 67:23
-   68  ConcatStr r49, r2, r50
-   69  ToText r51, r3, s64                  ; 67:34
-   70  ConcatStr r19, r49, r51              ; 67:23
-   71  LoadGlobal r20, g16 नाम        ; 68:21
-   72  Copy r52, r0                         ; 69:17
-   73  Call r52, lib.élèves.Élève.majeur
-   74  Move r21, r52
-   75  LoadGlobal r22, g15 名前           ; 70:14
-   76  Copy r53, r0                         ; 71:19
-   77  Call r53, lib.élèves.Élève.présenter
-   78  Move r23, r53
-   79  Move r54, r5                         ; 72:17
-   80  LoadConst r55, ","                   ; 72:30
-   81  Call r54, @skate.array.string[].join ; 72:17
-   82  Move r24, r54
-   83  LoadConst r59, "Mimi"                ; 73:40
-   84  MakeRecord r58, Chat, r59            ; 73:33
-   85  Call r58, index.décrire             ; 73:20
-   86  Move r57, r58
-   87  LoadConst r60, "/"                   ; 73:18
-   88  ConcatStr r56, r57, r60
-   89  LoadConst r63, "Rex"                 ; 73:74
-   90  LoadInt r64, 3                       ; 73:86
-   91  MakeRecord r62, Chien, r63           ; 73:67
-   92  Call r62, index.décrire             ; 73:53
-   93  Move r61, r62
-   94  ConcatStr r25, r56, r61              ; 73:18
-   95  LoadConst r65, "Zoé"                ; 74:45
-   96  LoadBool r66, true                   ; 74:30
-   97  Call r65, lib.élèves.saluer        ; 74:16
-   98  Move r26, r65
-   99  LoadConst r68, "Rex"                 ; 75:43
-  100  LoadInt r69, 3                       ; 75:55
-  101  MakeRecord r67, Chien, r68           ; 75:36
-  102  Call r67, index.nomDuChien           ; 75:19
-  103  Move r27, r67
-  104  Move r73, r4                         ; 76:16
-  105  Call r73, @skate.map.Map.keys
-  106  Move r72, r73
-  107  Call r72, @skate.iterator.Iterator.toArray
-  108  Move r70, r72
-  109  LoadConst r71, ","                   ; 76:43
-  110  Call r70, @skate.array.string[].join ; 76:16
-  111  Move r28, r70
-  112  LoadConst r74, "Zoé"                ; 77:44
-  113  MakeRecord r11, { prénom: string }, r74 ; 77:34
-  114  LoadGlobal r75, g17 lettre           ; 77:22
-  115  GetField r76, r11, .prénom, #0      ; 77:34
-  116  TemplateFill r75, "prénom", r76
-  117  TemplateFinish r29, r75
-  118  Move r12, r0                         ; 78:28
-  119  LoadInt r13, 20                      ; 78:38
-  120  GetField r78, r12, .prénom, #0      ; 78:23
-  121  Move r79, r13
-  122  MakeRecord r77, Élève, r78
-  123  Call r77, lib.élèves.Élève.présenter ; 78:17
-  124  Move r30, r77
-  125  LoadConst r80, "même"               ; 79:32
-  126  Call r80, index.identité            ; 79:23
-  127  Move r31, r80
-  128  MakeRecord r14, { associated: string, bytes: integer, captured: string, composed: boolean, destructured: string, devanagari: string, getter: boolean, han: string, imported: string, looped: string, matched: string, named: string, narrowed: string, order: string, placeholder: string, spread: string, typeVariable: string }, r15 ; 59:12
-  129  Return r14
+   64  UnwrapOk r43, r10
+   65  LoadConst r51, "café"               ; 98:57
+   66  Eq r17, r43, r51                     ; 98:19
+   67  LoadConst r53, "/"                   ; 99:23
+   68  ConcatStr r52, r2, r53
+   69  ToText r54, r3, s64                  ; 99:34
+   70  ConcatStr r18, r52, r54              ; 99:23
+   71  LoadConst r55, "{\"café\": 3.5}"    ; 100:33
+   72  Call r55, index.décodé             ; 100:26
+   73  Move r19, r55
+   74  LoadConst r56, "{\"cafe\\u0301\": 3.5}" ; 101:35
+   75  Call r56, index.décodé             ; 101:28
+   76  Move r20, r56
+   77  LoadConst r57, "{\"c\\u0430fé\": 3.5}" ; 102:34
+   78  Call r57, index.décodé             ; 102:27
+   79  Move r21, r57
+   80  Copy r58, r0                         ; 104:17
+   81  Call r58, lib.élèves.Élève.majeur
+   82  Move r22, r58
+   83  Copy r59, r0                         ; 106:19
+   84  Call r59, lib.élèves.Élève.présenter
+   85  Move r23, r59
+   86  Move r60, r5                         ; 107:17
+   87  LoadConst r61, ","                   ; 107:30
+   88  Call r60, @skate.array.string[].join ; 107:17
+   89  Move r24, r60
+   90  LoadConst r65, "Mimi"                ; 108:40
+   91  MakeRecord r64, Chat, r65            ; 108:33
+   92  Call r64, index.décrire             ; 108:20
+   93  Move r63, r64
+   94  LoadConst r66, "/"                   ; 108:18
+   95  ConcatStr r62, r63, r66
+   96  LoadConst r69, "Rex"                 ; 108:74
+   97  LoadInt r70, 3                       ; 108:86
+   98  MakeRecord r68, Chien, r69           ; 108:67
+   99  Call r68, index.décrire             ; 108:53
+  100  Move r67, r68
+  101  ConcatStr r25, r62, r67              ; 108:18
+  102  LoadConst r71, "Zoé"                ; 109:45
+  103  LoadBool r72, true                   ; 109:30
+  104  Call r71, lib.élèves.saluer        ; 109:16
+  105  Move r26, r71
+  106  LoadConst r74, "Rex"                 ; 110:43
+  107  LoadInt r75, 3                       ; 110:55
+  108  MakeRecord r73, Chien, r74           ; 110:36
+  109  Call r73, index.nomDuChien           ; 110:19
+  110  Move r27, r73
+  111  Move r79, r4                         ; 111:16
+  112  Call r79, @skate.map.Map.keys
+  113  Move r78, r79
+  114  Call r78, @skate.iterator.Iterator.toArray
+  115  Move r76, r78
+  116  LoadConst r77, ","                   ; 111:43
+  117  Call r76, @skate.array.string[].join ; 111:16
+  118  Move r28, r76
+  119  LoadConst r80, "Zoé"                ; 112:44
+  120  MakeRecord r11, { prénom: string }, r80 ; 112:34
+  121  LoadGlobal r81, g17 lettre           ; 112:22
+  122  GetField r82, r11, .prénom, #0      ; 112:34
+  123  TemplateFill r81, "prénom", r82
+  124  TemplateFinish r29, r81
+  125  LoadConst r83, "le 2026-11"          ; 113:29
+  126  Call r83, index.annéeDe             ; 113:21
+  127  Move r30, r83
+  128  LoadConst r84, "/élèves/Zoé"      ; 114:24
+  129  Call r84, index.élèveDe            ; 114:16
+  130  Move r31, r84
+  131  Move r12, r0                         ; 115:28
+  132  LoadInt r13, 20                      ; 115:38
+  133  GetField r86, r12, .prénom, #0      ; 115:23
+  134  Move r87, r13
+  135  MakeRecord r85, Élève, r86
+  136  Call r85, lib.élèves.Élève.présenter ; 115:17
+  137  Move r32, r85
+  138  LoadConst r88, "même"               ; 116:32
+  139  Call r88, index.identité            ; 116:23
+  140  Move r33, r88
+  141  Move r89, r14                        ; 92:21
+  142  Move r90, r15                        ; 95:16
+  143  Move r91, r16                        ; 96:19
+  144  Move r92, r17                        ; 98:19
+  145  Move r93, r19                        ; 100:26
+  146  Move r94, r20                        ; 101:28
+  147  Move r95, r21                        ; 102:27
+  148  Move r96, r18                        ; 99:23
+  149  LoadGlobal r97, g16 नाम        ; 103:21
+  150  Move r98, r22                        ; 104:17
+  151  LoadGlobal r99, g15 名前           ; 105:14
+  152  Move r100, r23                       ; 106:19
+  153  Move r101, r24                       ; 107:17
+  154  Move r102, r25                       ; 108:18
+  155  Move r103, r26                       ; 109:16
+  156  Move r104, r27                       ; 110:19
+  157  Move r105, r28                       ; 111:16
+  158  Move r106, r29                       ; 112:22
+  159  Move r107, r30                       ; 113:21
+  160  Move r108, r31                       ; 114:16
+  161  Move r109, r32                       ; 115:17
+  162  Move r110, r33                       ; 116:23
+  163  MakeRecord r34, { associated: string, bytes: integer, captured: string, composed: boolean, decodedComposed: string, decodedDecomposed: string, decodedLookalike: string, destructured: string, devanagari: string, getter: boolean, han: string, imported: string, looped: string, matched: string, named: string, narrowed: string, order: string, placeholder: string, regexGroup: string, route: string, spread: string, typeVariable: string }, r89 ; 91:12
+  164  Return r34
 
 fn lib.élèves.Élève.majeur (src/lib/élèves.sk8) params=1 captures=0 frame=4
     ; r0=self
@@ -219,22 +370,36 @@ fn lib.élèves.saluer (src/lib/élèves.sk8) params=2 captures=0 frame=5
     6  Return r2
 
 fn index.名前 (src/index.sk8) params=0 captures=0 frame=1
-    0  LoadConst r0, "太郎"               ; 10:15
+    0  LoadConst r0, "太郎"               ; 12:15
     1  Return r0
 
 fn index.नाम (src/index.sk8) params=0 captures=0 frame=1
-    0  LoadConst r0, "राम"            ; 11:16
+    0  LoadConst r0, "राम"            ; 13:16
     1  Return r0
 
 fn index.lettre (src/index.sk8) params=0 captures=0 frame=1
-    0  TemplateNew r0                       ; 17:45
+    0  TemplateNew r0                       ; 19:45
     1  TemplateText r0, "Chère "
     2  TemplateSlot r0, "prénom", text
     3  Return r0
 
+fn index.fiche (src/index.sk8) params=0 captures=0 frame=3
+    0  LoadConst r1, "/élèves/:pre\u{301}nom" ; 25:31
+    1  LoadConst r2, type { prénom: string } ; 25:51
+    2  Call r1, @skate.http.Route.create    ; 25:18
+    3  Move r0, r1
+    4  Return r0
+
+fn index.date (src/index.sk8) params=0 captures=0 frame=3
+    0  LoadConst r1, "(?<année>[0-9]{4})-(?<mois>[0-9]{2})" ; 26:17
+    1  LoadConst r2, type { année: string, mois: string }
+    2  Call r1, @skate.regex.literal
+    3  Move r0, r1
+    4  Return r0
+
 fn index.main#1 (src/index.sk8) params=0 captures=1 frame=3
     ; r0=prénom
     0  GetCapture r0, capture 0
-    1  LoadConst r2, "!"                    ; 58:36
+    1  LoadConst r2, "!"                    ; 90:36
     2  ConcatStr r1, r0, r2
     3  Return r1

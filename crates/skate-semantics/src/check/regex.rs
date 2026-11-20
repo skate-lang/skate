@@ -257,6 +257,12 @@ impl Checker<'_> {
         // The named groups, and whether each may not take part.
         let mut captures: Vec<(String, bool)> = Vec::new();
         collect_captures(&hir, false, &mut captures);
+        // A group names a field, so it's read composed like any name.
+        for (name, _) in &mut captures {
+            if is_field_name(name) {
+                *name = skate_syntax::names::normalized(name).into_owned();
+            }
+        }
         let mut fields: Vec<Field> = Vec::new();
         let mut taken: Vec<String> = Vec::new();
         for (name, optional) in &captures {
@@ -288,7 +294,7 @@ impl Checker<'_> {
                 self.analysis.diagnostics.push(
                     Diagnostic::error("E0684", format!("`{name}` can't name a group"))
                         .primary(span(file, at), "not a field name")
-                        .note("A group's name is a field of the match's `groups` record, so it's a Skate name: letters, digits and `_`, not starting with a digit.")
+                        .note("A group's name is a field of the match's `groups` record, so it's a Skate name: letters from any script, digits and `_`, not starting with a digit.")
                         .help("rename the group, for example in camelCase: `(?<firstName>…)`"),
                 );
                 return self.error_expr(node);
@@ -462,6 +468,27 @@ fn rewrite(text: &str, in_class: &mut usize) -> Rewritten {
                 }
                 push(&mut out, &mut map, "(", at);
             }
+            // A group's name is a field's, so it's composed like any
+            // name: `(?<anne\u{301}e>` is the group `année`.
+            '(' if *in_class == 0
+                && text[at..].starts_with("(?<")
+                && !text[at..].starts_with("(?<=")
+                && !text[at..].starts_with("(?<!") =>
+            {
+                let name_at = at + 3;
+                let len = text[name_at..].find('>').unwrap_or(0);
+                let name = &text[name_at..name_at + len];
+                push(&mut out, &mut map, "(?<", at);
+                push(
+                    &mut out,
+                    &mut map,
+                    &skate_syntax::names::normalized(name),
+                    name_at,
+                );
+                for _ in 0..2 + name.chars().count() {
+                    chars.next();
+                }
+            }
             _ => {
                 let mut buffer = [0; 4];
                 push(&mut out, &mut map, c.encode_utf8(&mut buffer), at);
@@ -612,9 +639,5 @@ fn span(file: FileId, range: Range<usize>) -> skate_diagnostics::Span {
 
 /// Whether `name` is a Skate name a record field can have.
 fn is_field_name(name: &str) -> bool {
-    let mut chars = name.chars();
-    chars
-        .next()
-        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
-        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+    skate_syntax::names::is_name(name)
 }

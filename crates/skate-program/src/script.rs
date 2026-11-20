@@ -174,6 +174,10 @@ pub fn read(script: &CompiledScript, words: &[String]) -> Result<Line, Refusal> 
                 Some((name, value)) => (name, Some(value.to_string())),
                 None => (option, None),
             };
+            // The option's name is a name the user typed, so it's
+            // composed like one (pasted text may be decomposed); its
+            // value is data, and kept as given.
+            let name = &*skate_syntax::names::normalized(name);
             let Some(index) = parameters.iter().position(|p| p.name == name) else {
                 return Err(unknown_option(script, name));
             };

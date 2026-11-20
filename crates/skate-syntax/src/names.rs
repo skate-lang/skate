@@ -93,6 +93,16 @@ pub fn compatibility(c: char) -> Option<String> {
     (compatible != canonical).then_some(compatible)
 }
 
+/// `text` with each compatibility character written in its ordinary
+/// spelling, composed: `café` for `ｃａｆé`.
+pub fn plain(text: &str) -> String {
+    let written: String = text
+        .chars()
+        .map(|c| compatibility(c).unwrap_or_else(|| c.to_string()))
+        .collect();
+    normalized(&written).into_owned()
+}
+
 /// What kind of compatibility form `c` is, for a message: "full-width
 /// letters", "a ligature", and so on.
 pub fn compatibility_kind(c: char) -> &'static str {

@@ -324,22 +324,23 @@ fn find_allowed_gaps(resource: &Resource) -> Vec<String> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KeyProblem {
     Digit,
-    NotAscii,
+    /// Holds a character a name can't: a symbol, an invisible
+    /// character, a compatibility form of a letter.
+    NotAName,
     Escaped,
     /// Starts or ends with `-`, or has two together.
     Hyphen,
 }
 
 /// A part of a key as a Skate name: a hyphen is dropped and the letter
-/// after it made a capital (`greeting-casual` is `greetingCasual`).
+/// after it made a capital (`greeting-casual` is `greetingCasual`). The
+/// result follows the name rule, and is composed (NFC) like any name,
+/// so two keys spelled with `é` composed and decomposed are one name.
 pub fn map_key_part(part: &str, escaped: bool) -> Result<String, KeyProblem> {
     if escaped {
         return Err(KeyProblem::Escaped);
     }
-    if !part.is_ascii() {
-        return Err(KeyProblem::NotAscii);
-    }
-    if part.starts_with(|c: char| c.is_ascii_digit()) {
+    if part.starts_with(char::is_numeric) {
         return Err(KeyProblem::Digit);
     }
     if part.starts_with('-') || part.ends_with('-') || part.contains("--") {
@@ -351,13 +352,17 @@ pub fn map_key_part(part: &str, escaped: bool) -> Result<String, KeyProblem> {
         if c == '-' {
             upper = true;
         } else if upper {
-            name.push(c.to_ascii_uppercase());
+            // A letter without case stays itself.
+            name.extend(c.to_uppercase());
             upper = false;
         } else {
             name.push(c);
         }
     }
-    Ok(name)
+    if !skate_syntax::names::is_name(&name) {
+        return Err(KeyProblem::NotAName);
+    }
+    Ok(skate_syntax::names::normalized(&name).into_owned())
 }
 
 /// E0746: a part of a key that code couldn't name.
@@ -377,10 +382,19 @@ fn unmappable_key(
                 suggest_letter_start(part)
             ),
         ),
-        KeyProblem::NotAscii => (
-            "has a letter outside ASCII",
-            "Names in code are ASCII for now, so a key with other letters has no name to be read by.",
-            "rename it with ASCII letters, digits, `_` and `-`".to_string(),
+        KeyProblem::NotAName => (
+            "holds a character a name can't",
+            "Each part of a key becomes a name in code, which is letters from any script, marks, digits and `_` (and `-` here, which is dropped).",
+            {
+                let plain = skate_syntax::names::plain(part);
+                match skate_syntax::names::problem(&part.replace('-', "")) {
+                    Some(why) if plain != part && map_key_part(&plain, false).is_ok() => {
+                        format!("rename it `{plain}`: the part `{part}` {why}")
+                    }
+                    Some(why) => format!("rename it: the part `{part}` {why}"),
+                    None => "rename it with letters, digits, `_` and `-` only".to_string(),
+                }
+            },
         ),
         KeyProblem::Escaped => (
             "uses an escape",

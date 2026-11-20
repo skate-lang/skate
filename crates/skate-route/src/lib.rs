@@ -291,11 +291,15 @@ impl Parser<'_> {
         match self.bump() {
             Some(':') => {
                 let begin = self.at;
+                // A parameter's name is a Skate name, in any script, as
+                // the field of the type it fills; read broadly, so a
+                // character a name can't hold is named in the error.
                 while let Some(c) = self.peek() {
                     let ok = c == '_'
-                        || c.is_ascii_alphabetic()
-                        || (self.at > begin && c.is_ascii_digit());
-                    if !ok {
+                        || c.is_alphanumeric()
+                        || skate_syntax::names::is_name_continue(c)
+                        || (!c.is_ascii() && skate_syntax::names::compatibility(c).is_some());
+                    if !ok || (self.at == begin && c.is_ascii_digit()) {
                         break;
                     }
                     self.bump();
@@ -303,7 +307,15 @@ impl Parser<'_> {
                 if self.at == begin {
                     return self.error(start, "a `:` names a parameter: `:id`");
                 }
-                let found = self.source[begin..self.at].to_string();
+                let written = &self.source[begin..self.at];
+                if let Some(why) = skate_syntax::names::problem(written) {
+                    return self.error(
+                        start,
+                        format!("`:{written}` can't name a parameter: it {why}"),
+                    );
+                }
+                // Compared with the type's fields, which are composed.
+                let found = skate_syntax::names::normalized(written).into_owned();
                 if self.names.contains(&found) {
                     return self.error(start, format!("`:{found}` is named twice"));
                 }
@@ -1011,6 +1023,28 @@ mod tests {
         );
         // The regex the runtime matches with is valid for the engine.
         assert!(regex_syntax::parse(&p("/posts/:year(\\d+)/:slug?/{tags/:tag+}?").regex()).is_ok());
+    }
+
+    /// A parameter's name is a Skate name in any script, composed as the
+    /// field it fills is. The case that runs is
+    /// `corpus/features/unicode_names`.
+    #[test]
+    fn a_parameter_is_named_in_any_script() {
+        let names = |source: &str| -> Vec<String> {
+            p(source).params().into_iter().map(|p| p.name).collect()
+        };
+        assert_eq!(names("/u/:名前"), ["名前"]);
+        // Written with `e` and a separate accent, read composed.
+        assert_eq!(names("/u/:pre\u{301}nom"), ["pr\u{e9}nom"]);
+        assert!(regex_syntax::parse(&p("/u/:名前/:pre\u{301}nom").regex()).is_ok());
+        // Full-width letters can't name one, and the error says why.
+        let error = parse("/u/:ｉｄ").expect_err("not a name");
+        assert_eq!(
+            error.message,
+            "`:ｉｄ` can't name a parameter: it is written with full-width letters (`ｉ` for `i`)"
+        );
+        // A digit can't start one, in any script.
+        assert!(parse("/u/:1d").is_err());
     }
 
     #[test]

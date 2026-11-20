@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a key that code can't name, starting with a digit, outside ASCII, escaped or with a stray hyphen, is refused with a rename"
+description: "a key that code can't name, starting with a digit, in full-width letters, escaped or with a stray hyphen, is refused with a rename"
 ---
 error[E0746]: the key `2fa` can't be read as a name in code
   ╭▸ i18n/pages.en.mf2:4:1
@@ -11,14 +11,14 @@ error[E0746]: the key `2fa` can't be read as a name in code
   ├ note: A name in code can't start with a digit.
   ╰ help: rename it so it starts with a letter: `two-fa`
 
-error[E0746]: the key `café` can't be read as a name in code
+error[E0746]: the key `ｃａｆé` can't be read as a name in code
   ╭▸ i18n/pages.en.mf2:5:1
   │
-5 │ café = Coffee
-  │ ━━━━ has a letter outside ASCII
+5 │ ｃａｆé = Coffee
+  │ ━━━━━━━ holds a character a name can't
   │
-  ├ note: Names in code are ASCII for now, so a key with other letters has no name to be read by.
-  ╰ help: rename it with ASCII letters, digits, `_` and `-`
+  ├ note: Each part of a key becomes a name in code, which is letters from any script, marks, digits and `_` (and `-` here, which is dropped).
+  ╰ help: rename it `café`: the part `ｃａｆé` is written with full-width letters (`ｃ` for `c`)
 
 error[E0746]: the key `button\:save` can't be read as a name in code
   ╭▸ i18n/pages.en.mf2:6:1
