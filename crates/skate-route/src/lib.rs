@@ -110,6 +110,52 @@ pub enum Relation {
     Conflict,
 }
 
+/// What's wrong with a group's prefix (`addRoutes(group, prefix =
+/// '/admin')`), which must be fixed segments: it starts with `/`,
+/// doesn't end with one, and has no parameter, wildcard or group.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PrefixProblem {
+    /// `''`, written: leaving `prefix` out says the same.
+    Empty,
+    /// `admin`: the fix is `/admin`.
+    NoLeadingSlash,
+    /// `/admin/`, or `/`: the fix removes the last `/`.
+    TrailingSlash,
+    /// `:org` in `/orgs/:org`, as a byte range of the prefix.
+    Varying(std::ops::Range<usize>),
+    /// Not a pattern at all.
+    Invalid(PatternError),
+}
+
+/// Checks a group's prefix: fixed segments, starting with `/` and not
+/// ending with one.
+pub fn check_prefix(prefix: &str) -> Result<(), PrefixProblem> {
+    if prefix.is_empty() {
+        return Err(PrefixProblem::Empty);
+    }
+    if !prefix.starts_with('/') {
+        return Err(PrefixProblem::NoLeadingSlash);
+    }
+    let pattern = parse(prefix).map_err(PrefixProblem::Invalid)?;
+    if let Some(at) = pattern.first_varying() {
+        return Err(PrefixProblem::Varying(at));
+    }
+    if prefix.ends_with('/') {
+        return Err(PrefixProblem::TrailingSlash);
+    }
+    Ok(())
+}
+
+/// A group's pattern under a prefix already checked: `/users` under
+/// `/admin` is `/admin/users`, and `/` is `/admin` itself. No prefix
+/// (`''`) leaves the pattern as it is.
+pub fn join_prefix(prefix: &str, pattern: &str) -> String {
+    if pattern == "/" && !prefix.is_empty() {
+        return prefix.to_string();
+    }
+    format!("{prefix}{pattern}")
+}
+
 pub fn parse(source: &str) -> Result<Pattern, PatternError> {
     if !source.starts_with('/') {
         return Err(PatternError {
@@ -872,6 +918,27 @@ pub fn shapes_overlap(shapes: &[Vec<Segment>]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_prefix_is_fixed_segments_joined_before_the_pattern() {
+        assert_eq!(check_prefix("/admin"), Ok(()));
+        assert_eq!(check_prefix("/api/v1"), Ok(()));
+        assert_eq!(check_prefix(""), Err(PrefixProblem::Empty));
+        assert_eq!(check_prefix("admin"), Err(PrefixProblem::NoLeadingSlash));
+        assert_eq!(check_prefix("/admin/"), Err(PrefixProblem::TrailingSlash));
+        assert_eq!(check_prefix("/"), Err(PrefixProblem::TrailingSlash));
+        assert_eq!(
+            check_prefix("/orgs/:org/x"),
+            Err(PrefixProblem::Varying(6..10))
+        );
+        assert_eq!(check_prefix("/files/*"), Err(PrefixProblem::Varying(7..8)));
+        assert_eq!(join_prefix("/admin", "/users"), "/admin/users");
+        // A group's root is the prefix itself, with no slash added.
+        assert_eq!(join_prefix("/admin", "/"), "/admin");
+        assert_eq!(join_prefix("/admin", "/feed{/}?"), "/admin/feed{/}?");
+        assert_eq!(join_prefix("", "/"), "/");
+        assert_eq!(join_prefix("", "/users"), "/users");
+    }
 
     #[test]
     fn shapes_list_every_way_a_path_can_look() {
