@@ -830,12 +830,18 @@ constant readMatched = (request: Request, $Params: type extends Data): Request<$
 // the file's contents and `Cache-Control: no-cache` (and, as every
 // response does, `X-Content-Type-Options: nosniff`), and a browser that
 // already holds this version is answered `304 Not Modified` with no body.
+// With `immutable = true` it says `Cache-Control: public,
+// max-age=31536000, immutable` instead, so a browser keeps the file a
+// year without asking: for a file whose name changes with its contents,
+// such as a build's `app.3f9a1c.css` served at `` `/{css.name}` ``.
 export constant addFile = (
     self: Routes<$Given, $Inner>,
     path: string,
     file: EmbeddedFile,
     contentType: string | null = null,
+    immutable: boolean = false,
 ): Routes<$Given, $Inner> => {
+    constant caching = (immutable) ? 'public, max-age=31536000, immutable' : 'no-cache';
     constant mediaType = fileContentType(path, file.path, contentType);
     // The first 16 bytes of the SHA-256: plenty to tell versions apart.
     constant tag = `"{file.hash.slice(0, 16).toHex()}"`;
@@ -843,7 +849,7 @@ export constant addFile = (
         'GET',
         path,
         (context: $Inner, request: Request, response: Response): Result<Response, Error> =>
-            ok(serveFile(file, mediaType, tag, request, response)),
+            ok(serveFile(file, mediaType, tag, caching, request, response)),
     );
 };
 
@@ -861,10 +867,11 @@ constant serveFile = (
     file: EmbeddedFile,
     mediaType: string,
     tag: string,
+    caching: string,
     request: Request,
     response: Response,
 ): Response => {
-    constant headers = response.setHeader('etag', tag).setHeader('cache-control', 'no-cache');
+    constant headers = response.setHeader('etag', tag).setHeader('cache-control', caching);
     if (namesTag(request.headers.get('if-none-match'), tag)) {
         return headers.setStatus(Status.notModified);
     }
