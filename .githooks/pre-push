@@ -26,9 +26,15 @@ passed="$(git rev-parse --git-common-dir)/pre-push-passed"
 if grep -qx "$tree" "$passed" 2>/dev/null; then
     printf 'pre-push: this tree already passed the tests; not running them again.\n' >&2
 else
-    output=$(cargo test --quiet --workspace --all-targets 2>&1) || {
-        printf '%s\n' "$output" >&2
-        printf '\npre-push: tests failed (see above).\n' >&2
+    # The whole run goes to a file that outlasts the push: a failure
+    # that an identical retry doesn't repeat can only be read there.
+    mkdir -p target
+    log="$(pwd)/target/pre-push.log"
+    cargo test --quiet --workspace --all-targets >"$log" 2>&1 || {
+        # What failed and where, from the harness's own summary; the
+        # file has the rest.
+        grep -E '^thread .* panicked at |^    [A-Za-z0-9_:]+$|^test result: FAILED|^error' "$log" >&2
+        printf '\npre-push: tests failed (above, and the whole run in %s).\n' "$log" >&2
         printf '  Fix them and push again.\n' >&2
         printf '  (To push anyway, use `git push --no-verify`.)\n' >&2
         exit 1
