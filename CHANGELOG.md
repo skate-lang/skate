@@ -150,6 +150,17 @@ do for you.
 
 ### Other changes
 
+- **An alias may take type arguments**: `type Step<$Context> =
+  (context: $Context, count: integer) => integer;`, and `Step<string>`
+  is that function type with `string` filled in, interchangeable with
+  it both ways. Every variable must be used (E0763), an alias can't
+  refer to itself, its variables have no defaults, and a wrong number
+  of arguments says how many it takes, where it used to be accepted at
+  the declaration and refused at every use as not generic. Messages and
+  hover show an alias as the code they're about wrote it, with what it
+  stands for where that matters. Calling one, `Step(value)`, is E0764.
+  `@skate.http` exports `Handler<$Context>`, the type of a handler
+  given that context.
 - **Translated messages, `@skate.i18n`.** `Translator.create(default,
   complete, fallback).addMessages('i18n/pages')` reads the `.mf2`
   message catalogs `i18n/pages.<locale>.mf2` when the program is
