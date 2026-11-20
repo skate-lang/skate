@@ -241,6 +241,30 @@ impl Server {
         }
     }
 
+    /// Waits for a log line after the first `skip` that start with
+    /// `start` and is `wanted`; that line. A count of lines alone can't
+    /// tell which rebuild a line is from: one still to be logged when
+    /// the lines were counted is taken for the next.
+    fn wait_for_after(&self, start: &str, skip: usize, wanted: impl Fn(&str) -> bool) -> String {
+        let started = Instant::now();
+        loop {
+            if let Some(line) = self
+                .lines(start)
+                .into_iter()
+                .skip(skip)
+                .find(|line| wanted(line))
+            {
+                return line;
+            }
+            assert!(
+                started.elapsed() < WAIT,
+                "timed out waiting for a line after {skip} starting {start:?}:\n{}",
+                self.log()
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
     /// The process serving: the child in the foreground, the one the pid
     /// file names in the background.
     fn pid(&self, project: &Project) -> u32 {
@@ -334,17 +358,28 @@ fn edits_take_effect(mode: Mode) {
     project.write("src/index.sk8", &index("import words [word];\n", "word"));
     server.wait_for("reloaded in ", 2);
     // The two saves may be one rebuild or two; the last serves both.
-    eventually("the new import", || project.text() == "three");
+    eventually("the new import", || project.get("/", None).body == "three");
+    // Each edit below waits for the line naming the file it saved, and
+    // for what it serves: a line still to come from the rebuild before
+    // may be logged after the count, so the next line isn't
+    // necessarily this edit's.
     let before = server.lines("reloaded in ").len();
     project.write("src/words.sk8", "export constant word = 'four';\n");
-    let line = server.wait_for("reloaded in ", before + 1);
-    assert!(line.contains("after src/words.sk8 changed"), "{line}");
-    assert_eq!(project.text(), "four");
+    server.wait_for_after("reloaded in ", before, |line| {
+        line.contains("after src/words.sk8 changed")
+    });
+    eventually("the edited import", || {
+        project.get("/", None).body == "four"
+    });
 
     let before = server.lines("reloaded in ").len();
     project.write("assets/site.css", "body { margin: 1px; }\n");
-    let line = server.wait_for("reloaded in ", before + 1);
-    assert!(line.contains("after assets/site.css changed"), "{line}");
+    server.wait_for_after("reloaded in ", before, |line| {
+        line.contains("after assets/site.css changed")
+    });
+    eventually("the edited stylesheet", || {
+        project.get("/site.css", None).body == "body { margin: 1px; }\n"
+    });
     let css = project.get("/site.css", None);
     assert_eq!(css.body, "body { margin: 1px; }\n");
     assert_eq!(
