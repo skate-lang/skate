@@ -1,0 +1,40 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a pipeline's replies come back in the shape the commands went in, so an array of commands can't fill a record (its fields are found by name) and named commands can't fill an array"
+---
+error[E0761]: `sendPipeline` reads these replies into `Window`, a record, but the commands have no names
+   ╭▸ src/index.sk8:13:32
+   │
+13 │     cache.sendPipeline(Window, [redis`INCR hits`, redis`PTTL hits`], atomic = true);
+   │                        ┬─────  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ an array of commands
+   │                        │
+   │                        a record
+   │
+   ╰ note: A record's fields are found by name, so each command says which field its reply fills. An array of commands is read as an array type, such as `integer[]`.
+help: name each command: `{ count: redis`INCR hits`, remaining: redis`PTTL hits` }`
+   ╭╴
+13 -     cache.sendPipeline(Window, [redis`INCR hits`, redis`PTTL hits`], atomic = true);
+13 +     cache.sendPipeline(Window, { count: redis`INCR hits`, remaining: redis`PTTL hits` }, atomic = true);
+   ╰╴
+
+error[E0761]: `sendPipeline` reads these replies into `Window`, a record, but the commands have no names
+   ╭▸ src/index.sk8:19:75
+   │
+19 │ ): Result<Window, RedisError | DecodeError> => cache.sendPipeline(Window, commands);
+   │                                                                   ┬─────  ━━━━━━━━ commands with no names
+   │                                                                   │
+   │                                                                   a record
+   │
+   ├ note: A record's fields are found by name, so each command says which field its reply fills. An array of commands is read as an array type, such as `integer[]`.
+   ╰ help: read the replies as an array type, such as `integer[]`, or write the commands in the call with a name each: `{ count: redis`INCR …`, remaining: redis`PTTL …` }`
+
+error[E0761]: `sendPipeline` reads these replies into `integer[]`, an array, but the commands have names
+   ╭▸ src/index.sk8:23:35
+   │
+23 │     cache.sendPipeline(integer[], { hits: redis`INCR hits`, visits: redis`INCR visits` });
+   │                        ┬────────  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ named commands
+   │                        │
+   │                        an array
+   │
+   ├ note: Replies come back in the shape the commands went in: named commands fill a record's fields, and an array of commands fills an array.
+   ╰ help: send them as an array: `[redis`INCR hits`, redis`INCR visits`]`, or name a record type to read them into, with a field for each: `hits` and `visits`

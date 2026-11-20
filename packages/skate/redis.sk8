@@ -6,7 +6,7 @@
 // command's name. A hole is one argument whatever it holds, so a value
 // with a space or a newline in it can't become two, and `bytes` go as
 // they are. `cache.call(Type, command)` sends one and reads the reply as
-// `Type`; `cache.pipeline(Type, commands)` sends several at once, and
+// `Type`; `cache.sendPipeline(Type, commands)` sends several at once, and
 // `cache.lock(key, wait)` takes a lock every process using the server
 // sees.
 
@@ -79,8 +79,11 @@ export constant connect = (self: Redis): Result<void, ConnectError> => native;
 // 0 and 1, `T | null` for a reply that may be null, `T[]` or `Set<T>`
 // from an array or a set, `Map<K, V>` from a map, and a record from a
 // map by its fields' names or from an array of one item per field, in
-// order. A reply that doesn't fit is a `DecodeError` saying where. An
-// error reply, or one inside an array, is a `CommandError`.
+// order. The array is the one place a record's field order matters:
+// Redis fixes the order of a reply such as `ZRANGE … WITHSCORES`'s
+// pairs, and Skate has no tuples to name its parts. A reply that doesn't
+// fit is a `DecodeError` saying where. An error reply, or one inside an
+// array, is a `CommandError`.
 //
 // It waits no longer than `timeout`, nor past the request's own time.
 // A command that runs out of time, or whose reply can't be read, leaves
@@ -91,12 +94,16 @@ export constant call = (
     command: RedisCommand,
 ): Result<$Reply, RedisError | DecodeError> => native;
 
-// Sends every command in one write, and reads their replies, in order,
-// as a `$Replies`: an array (`integer[]`) when each is read as one type,
-// or a record with one field per command, the first command's reply in
-// the first field. Each reply is read as `call` reads one, and together
-// they're held to `maxReplyBytes`. Other clients' commands may run in
-// between.
+// Sends every command in one write, and reads their replies as a
+// `$Replies`, in the shape the commands went in. An array of commands is
+// read as an array type (`integer[]`), each reply as its item type.
+// Commands named in a record written in the call, `{ count: redis`…`,
+// remaining: redis`…` }`, are read as a record type, each reply into the
+// field with its command's name; they're sent in the order they're
+// written, which is why the record has to be written in the call: a
+// stored one keeps its fields by name, not in that order. Each reply is
+// read as `call` reads one, and together they're held to
+// `maxReplyBytes`. Other clients' commands may run in between.
 //
 // `atomic = true` runs the commands isolated, not rolled back: no other
 // client's command runs between them (Redis's `MULTI` and `EXEC`), but
@@ -105,7 +112,7 @@ export constant call = (
 // Any error reply fails the whole call, with that command's
 // `CommandError`, which says which command it was and whether the others
 // ran. An empty `commands` panics: there's nothing to send.
-export constant pipeline = (
+export constant sendPipeline = (
     self: Redis,
     $Replies: type extends Data,
     commands: RedisCommand[],
@@ -143,3 +150,13 @@ constant words = (texts: string[], shown: string): RedisCommand => native;
 constant argument = (value: $Value, $Value: type): RedisCommand => native;
 
 constant joined = (parts: RedisCommand[]): RedisCommand => native;
+
+// `sendPipeline` with named commands, as the checker writes the call:
+// the commands in the order they're written, and the name of each.
+constant sendNamedPipeline = (
+    cache: Redis,
+    $Replies: type extends Data,
+    commands: RedisCommand[],
+    names: string[],
+    atomic: boolean,
+): Result<$Replies, RedisError | DecodeError> => native;

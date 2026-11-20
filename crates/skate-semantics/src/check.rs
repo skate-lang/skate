@@ -5515,6 +5515,13 @@ impl Checker<'_> {
         let mut erroneous_argument = false;
         let mut mutating = None;
         let receiver_ty = receiver.as_ref().map(|(value, _, _)| value.ty);
+        // `cache.sendPipeline(Type, { name: command, … })`: the commands
+        // named in a record written in the call, which is lowered to
+        // `sendNamedPipeline` with the names beside the commands.
+        let pipeline = name == "sendPipeline"
+            && matches!(&callee_def.kind, DefKind::SelfFunction { type_name, .. } if type_name == "Redis")
+            && self.program.info(callee_def.file).module == "@skate.redis";
+        let mut named_commands: Option<redis::NamedCommands> = None;
         if let Some((value, receiver_node, place)) = receiver {
             let param_ty = function.params[0].ty;
             if self.mentions_vars(param_ty, &vars) {
@@ -5551,7 +5558,32 @@ impl Checker<'_> {
                     self.type_for_value(arg, &function.params[i].name, &name);
                     return self.error_expr(node);
                 }
+                // What the replies are read as, given before the commands.
+                let replies = match values.get(1).and_then(Option::as_ref) {
+                    Some(Expr {
+                        kind: ExprKind::TypeArg(ty),
+                        ..
+                    }) if pipeline => Some(*ty),
+                    _ => None,
+                };
+                if pipeline && i == 2 && arg.kind() == OBJECT_EXPR {
+                    let (value, named) = self.named_commands(arg, replies);
+                    if named.names.is_empty() {
+                        return self.error_expr(node);
+                    }
+                    named_commands = Some(named);
+                    values[i] = Some(value);
+                    continue;
+                }
                 let wanted = self.sig.types.substitute(param_ty, &bound);
+                if pipeline && i == 2 && arg.kind() != ARRAY_EXPR {
+                    let value = self.infer(arg);
+                    if self.named_commands_stored(arg, value.ty, replies) {
+                        return self.error_expr(node);
+                    }
+                    values[i] = Some(self.coerce(value, wanted, arg));
+                    continue;
+                }
                 let next = (arg.parent().is_some_and(|p| p.kind() != NAMED_ARG)
                     && given_at.get(i + 1).is_some_and(Option::is_none))
                 .then(|| self.sig.types.substitute(function.params[i + 1].ty, &bound));
@@ -5745,10 +5777,7 @@ impl Checker<'_> {
                 .and_then(|var| bound.get(var).copied());
             self.check_route_call(node, &name, &slots, params);
         }
-        if name == "pipeline"
-            && matches!(&callee_def.kind, DefKind::SelfFunction { type_name, .. } if type_name == "Redis")
-            && self.program.info(callee_def.file).module == "@skate.redis"
-        {
+        if pipeline {
             let replies = vars
                 .iter()
                 .find(|&&var| {
@@ -5756,7 +5785,7 @@ impl Checker<'_> {
                     self.sig.types.display(ty) == "$Replies"
                 })
                 .and_then(|var| bound.get(var).copied());
-            self.check_pipeline_call(&slots, replies);
+            self.check_pipeline_call(&slots, replies, named_commands.as_ref());
         }
         // Where a close's code is among the arguments, `self` first.
         let close_code_at = match (
@@ -5875,7 +5904,27 @@ impl Checker<'_> {
                 final_args.push(arg);
             }
         }
-        let fid = self.functions[&def];
+        let mut fid = self.functions[&def];
+        // Named commands go to `sendNamedPipeline`, their names after
+        // the commands: `(cache, Type, commands, names, atomic)`.
+        if let Some(named) = &named_commands {
+            let Some(named_fid) = self.redis_function("sendNamedPipeline") else {
+                return self.error_expr(node);
+            };
+            let names: Vec<Expr> = named
+                .names
+                .iter()
+                .map(|(name, _)| {
+                    let span = self.span(file, trimmed_range(node));
+                    self.string_const(name.clone(), span)
+                })
+                .collect();
+            let string = self.sig.types.string;
+            let array = self.sig.types.intern(TypeKind::Array(string));
+            let names = self.make(node, ExprKind::MakeArray(names), array);
+            final_args.insert(3, names);
+            fid = named_fid;
+        }
         let kind = match mutating {
             Some(place) => ExprKind::CallMutating {
                 callee: fid,

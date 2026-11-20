@@ -1,13 +1,15 @@
-// feature: `cache.pipeline(Type, commands)` sends several commands in one write and reads their replies, in order, as an array or a record by position, and `atomic = true` runs them with no other client's command between; a record without a field per command is refused before anything is sent, and a server that isn't there is a `ConnectError`
+// feature: `cache.sendPipeline(Type, commands)` sends several commands in one write and reads their replies in the shape the commands went in, an array as an array and commands named in the call as a record by name, and `atomic = true` runs them with no other client's command between; a record type a generic function passes on with unnamed commands is refused before anything is sent, and a server that isn't there is a `ConnectError`
 // describes: "Redis"
-// expect: { atomic: 'connect: couldn\'t connect to redis://127.0.0.1:1: nothing is listening at 127.0.0.1:1: check the port, and that the server is running', plain: 'connect: couldn\'t connect to redis://127.0.0.1:1: nothing is listening at 127.0.0.1:1: check the port, and that the server is running', short: 'decode: the value should be `Window`, but it would be the replies to 3 commands: a pipeline\'s replies fill a record by position, one field per command, and `Window` has 2 fields, so nothing was sent' }
+// expect: { atomic: 'connect: couldn\'t connect to redis://127.0.0.1:1: nothing is listening at 127.0.0.1:1: check the port, and that the server is running', plain: 'connect: couldn\'t connect to redis://127.0.0.1:1: nothing is listening at 127.0.0.1:1: check the port, and that the server is running', unnamed: 'decode: the value should be `Window`, but the commands have no names: a pipeline\'s replies fill a record by name, so each command is named in the call, `{ field: redis`…` }`, and nothing was sent' }
 //
 // Pipelines on a real server (the replies in order, one write, a
 // transaction that isn't rolled back and that no other client's command
 // lands inside) are in `corpus/redis/client` and `skate-test`'s
 // `tests/redis.rs`. This case is the call's shape at every stage, and
-// what it does before it sends anything. A record whose fields the
-// checker can count against the commands is `rejects/field_count`.
+// what it does before it sends anything. Named commands that don't
+// match a record's fields are `rejects/field_names`; commands without
+// names for a record, `rejects/unnamed_record`; and named commands not
+// written in the call, `rejects/stored_commands`.
 
 import @skate.errors [ConnectError, DecodeError];
 import @skate.redis [redis, CommandError, Redis, RedisCommand, RedisError];
@@ -27,11 +29,11 @@ constant said = (result: Result<string, RedisError | DecodeError>): string =>
             },
         ));
 
-// Two commands into a record of two fields, as a transaction.
+// Two named commands into a record of two fields, as a transaction.
 constant counted = (cache: Redis, visitor: string): Result<string, RedisError | DecodeError> => {
-    constant window = try cache.pipeline(
+    constant window = try cache.sendPipeline(
         Window,
-        [redis`INCR rate:{visitor}`, redis`PTTL rate:{visitor}`],
+        { count: redis`INCR rate:{visitor}`, remaining: redis`PTTL rate:{visitor}` },
         atomic = true,
     );
     return ok(`{window.count} {window.remaining}`);
@@ -39,25 +41,27 @@ constant counted = (cache: Redis, visitor: string): Result<string, RedisError | 
 
 // One command per key, read as an array of one type.
 constant lengths = (cache: Redis, keys: string[]): Result<string, RedisError | DecodeError> => {
-    constant all = try cache.pipeline(integer[], keys.map((key) => redis`LLEN {key}`));
+    constant all = try cache.sendPipeline(integer[], keys.map((key) => redis`LLEN {key}`));
     return ok(`{all.length}`);
 };
 
-// Commands the checker can't count, so the call does, before sending.
-constant uncounted = (
+// A type the checker can't see is a record, so the call checks, before
+// sending: unnamed commands can't fill one.
+constant passedOn = (
     cache: Redis,
+    $Replies: type extends Data,
     commands: RedisCommand[],
 ): Result<string, RedisError | DecodeError> => {
-    constant read = try cache.pipeline(Window, commands);
-    return ok(`{read.count}`);
+    try cache.sendPipeline($Replies, commands);
+    return ok('sent');
 };
 
 export constant main = (): {
     atomic: string,
     plain: string,
-    short: string,
+    unnamed: string,
 } => ({
     atomic: said(counted(nowhere, 'ann')),
     plain: said(lengths(nowhere, ['queue:a', 'queue:b'])),
-    short: said(uncounted(nowhere, [redis`INCR a`, redis`PTTL a`, redis`GET a`])),
+    unnamed: said(passedOn(nowhere, Window, [redis`INCR a`, redis`PTTL a`])),
 });

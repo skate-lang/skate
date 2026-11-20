@@ -425,27 +425,20 @@ fn count(n: usize, what: &str) -> String {
     }
 }
 
-/// Why a pipeline of `commands` can't be read as `ty`, when `ty` is a
-/// record without one field per command: its replies fill a record by
-/// position. The checker refuses this when it can count the commands;
-/// this is for an array it can't.
-pub(crate) fn fields_for(vm: &Vm<'_>, ty: &TypeDesc, commands: usize) -> Option<Issues> {
-    let TypeDesc::Record { tag, .. } = ty else {
+/// Why an array of commands can't be read as `ty`, when `ty` is a
+/// record: a pipeline's replies fill a record by name, so only commands
+/// named in the call can fill one. The checker refuses this wherever it
+/// can see the type; this is for a type a generic function passed on.
+pub(crate) fn unnamed_into_record(vm: &Vm<'_>, ty: &TypeDesc) -> Option<Issues> {
+    let TypeDesc::Record { .. } = ty else {
         return None;
     };
-    let code = vm.code();
-    let fields = code.layouts[usize::from(tag.0)].fields.len();
-    if fields == commands {
-        return None;
-    }
-    let shown = skate_bytecode::type_text(code, ty);
+    let shown = skate_bytecode::type_text(vm.code(), ty);
     let mut issues = Issues::new(Some(1));
     issues.push(
         "",
         format!(
-            "should be `{shown}`, but it would be the replies to {}: a pipeline's replies fill a record by position, one field per command, and `{shown}` has {}, so nothing was sent",
-            count(commands, "command"),
-            count(fields, "field"),
+            "should be `{shown}`, but the commands have no names: a pipeline's replies fill a record by name, so each command is named in the call, `{{ field: redis`…` }}`, and nothing was sent"
         ),
     );
     Some(issues)

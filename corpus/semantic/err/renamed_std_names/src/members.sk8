@@ -4,6 +4,7 @@ import @skate.crypto [Totp];
 import @skate.http [Request];
 import @skate.json [Json];
 import @skate.process [Environment, ProfileParameters];
+import @skate.redis [redis, Redis, RedisError];
 import @skate.regex [regex];
 import @skate.sql [Database, sql];
 
@@ -26,3 +27,5 @@ constant names = (prices: Map<string, decimal>): string[] => prices.keys().toArr
 constant whole = (text: string): boolean => regex`[a-z]+`.wholeMatch(text) != null;
 constant digit = (text: string): boolean => regex`[0-9]`.firstMatch(text) != null;
 constant digits = (text: string): integer => regex`[0-9]`.allMatches(text).length;
+constant counts = (cache: Redis): Result<integer[], RedisError> =>
+    cache.pipeline(integer[], [redis`INCR a`]);

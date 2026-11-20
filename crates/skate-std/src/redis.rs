@@ -45,7 +45,8 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.redis.Redis.configure", configure),
     ("@skate.redis.Redis.connect", connect),
     ("@skate.redis.Redis.call", call),
-    ("@skate.redis.Redis.pipeline", pipeline),
+    ("@skate.redis.Redis.sendPipeline", send_pipeline),
+    ("@skate.redis.sendNamedPipeline", send_named_pipeline),
     ("@skate.redis.Redis.lock", lock::lock),
     ("@skate.redis.CommandError.message", command_error_message),
     ("@skate.redis.words", words),
@@ -943,27 +944,61 @@ fn which(at: usize, of: usize, others: Others) -> String {
     }
 }
 
-/// `redis.pipeline(Replies, commands, atomic)`: every command sent in
-/// one write (between `MULTI` and `EXEC` when `atomic`), and their
-/// replies read, in order, as one `Replies`.
-fn pipeline(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    let (resource, settings) = handle(vm, args)?;
-    let Value::Type(ty) = vm.arg(args, 1).clone() else {
-        return Err(wrong("a reply type that isn't a type"));
-    };
+/// `redis.sendPipeline(Replies, commands, atomic)`: every command sent
+/// in one write (between `MULTI` and `EXEC` when `atomic`), and their
+/// replies read, in order, as one `Replies`, an array.
+fn send_pipeline(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let Value::Array(commands) = vm.arg(args, 2).clone() else {
         return Err(wrong("a pipeline's commands that aren't an array"));
     };
     let atomic = matches!(vm.arg(args, 3), Value::Bool(true));
+    pipeline(vm, args, &commands, None, atomic)
+}
+
+/// `redis.sendPipeline(Replies, { name: command, … }, atomic)` as the
+/// checker lowers it: the commands in the order they're written, and
+/// their names, so each reply is read into the field of `Replies` with
+/// its command's name.
+fn send_named_pipeline(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let Value::Array(commands) = vm.arg(args, 2).clone() else {
+        return Err(wrong("a pipeline's commands that aren't an array"));
+    };
+    let Value::Array(names) = vm.arg(args, 3).clone() else {
+        return Err(wrong("a pipeline's names that aren't an array"));
+    };
+    let names: Vec<String> = names.iter().map(|name| name.as_str().to_string()).collect();
+    if names.len() != commands.len() {
+        return Err(wrong("a pipeline without a name for each command"));
+    }
+    let atomic = matches!(vm.arg(args, 4), Value::Bool(true));
+    pipeline(vm, args, &commands, Some(names), atomic)
+}
+
+/// Sends a pipeline and reads its replies: as an array, or with
+/// `fields`, as a map from each command's name to its reply, which a
+/// record reads by name.
+fn pipeline(
+    vm: &mut Vm<'_>,
+    args: Args,
+    commands: &[Value],
+    fields: Option<Vec<String>>,
+    atomic: bool,
+) -> Result<Value, Trap> {
+    let (resource, settings) = handle(vm, args)?;
+    let Value::Type(ty) = vm.arg(args, 1).clone() else {
+        return Err(wrong("a reply type that isn't a type"));
+    };
     if commands.is_empty() {
         return Err(crate::panic(
-            "`pipeline` was given no commands, so there's nothing to send: check that `commands` has at least one before calling it",
+            "`sendPipeline` was given no commands, so there's nothing to send: check that `commands` has at least one before calling it",
         ));
     }
-    // A record without a field for each reply can't hold them: refused
-    // before anything is sent, so nothing runs whose reply the program
-    // couldn't read.
-    if let Some(issues) = reply::fields_for(vm, &ty, commands.len()) {
+    // A record is filled by name, so commands without names can't fill
+    // one: refused before anything is sent, so nothing runs whose reply
+    // the program couldn't read.
+    if fields.is_none()
+        && let Some(issues) = reply::unnamed_into_record(vm, &ty)
+    {
         return Ok(crate::json::issues_failure(vm, "DecodeError", issues));
     }
     let mut out = Vec::new();
@@ -1055,7 +1090,17 @@ fn pipeline(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         }
     }
     vm.log(Level::Debug, &format!("{logged} {destination} {elapsed}ms"));
-    read_reply(vm, &ty, &Frame::Array(replies))
+    let replies = match fields {
+        None => Frame::Array(replies),
+        Some(fields) => Frame::Map(
+            fields
+                .into_iter()
+                .map(|name| Frame::Bulk(name.into_bytes()))
+                .zip(replies)
+                .collect(),
+        ),
+    };
+    read_reply(vm, &ty, &replies)
 }
 
 /// A `CommandError`'s message: the command, and what went wrong.

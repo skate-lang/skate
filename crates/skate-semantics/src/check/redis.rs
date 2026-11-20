@@ -128,7 +128,7 @@ fn connection_command(name: &str) -> Option<(&'static str, &'static str)> {
         ),
         "MULTI" | "EXEC" | "DISCARD" => (
             "a transaction spans several commands, and a connection that's left inside one would run the next request's commands in it",
-            "send each command on its own for now, or run them as one script with `EVAL`; a transaction sent in one piece, `pipeline(…, atomic = true)`, isn't built yet",
+            "send the commands in one piece with `cache.sendPipeline(…, atomic = true)`, which wraps them in `MULTI` and `EXEC` itself, or run them as one script with `EVAL`",
         ),
         "WATCH" => (
             "it marks keys on the connection until a transaction ends, and the connection goes on to other requests",
@@ -190,7 +190,7 @@ impl Checker<'_> {
     }
 
     /// One of `@skate.redis`'s own functions, by name.
-    fn redis_function(&self, name: &str) -> Option<crate::ir::FunctionId> {
+    pub(super) fn redis_function(&self, name: &str) -> Option<crate::ir::FunctionId> {
         let (def, _) = self.analysis.defs_named(name).find(|(_, d)| {
             self.program.info(d.file).module == "@skate.redis"
                 && matches!(d.kind, DefKind::Function | DefKind::SelfFunction { .. })
@@ -781,79 +781,331 @@ impl Checker<'_> {
         }
     }
 
-    /// E0721: `cache.pipeline(Window, [a, b, c])` when `Window` is a
-    /// record without one field per command. Its replies fill a record
-    /// by position, so a field too few or too many can't be read; an
-    /// array the checker can't count is the runtime's to refuse, before
-    /// it sends anything.
+    /// Named commands for `sendPipeline`, written in the call:
+    /// `{ count: redis`INCR …`, remaining: redis`PTTL …` }`. Each value is
+    /// checked as a `RedisCommand`, and the record becomes the commands
+    /// in the order they're written, with their names beside them, since
+    /// a record value keeps its fields by name and that order would be
+    /// lost. A spread has no order on the page, so it is E0762.
+    pub(super) fn named_commands(
+        &mut self,
+        literal: &SyntaxNode,
+        replies: Option<TypeId>,
+    ) -> (Expr, NamedCommands) {
+        let file = self.file();
+        let command_ty = match self.redis_command_decl() {
+            Some(decl) => self.sig.types.intern(TypeKind::Named(decl, Vec::new())),
+            None => self.sig.types.error,
+        };
+        let mut commands = Vec::new();
+        let mut named = NamedCommands {
+            literal: trimmed_range(literal),
+            names: Vec::new(),
+        };
+        for field in literal.children() {
+            let spread = match field.kind() {
+                SPREAD_EXPR => Some(field.clone()),
+                OBJECT_FIELD => field.children().find(|c| c.kind() == SPREAD_EXPR),
+                _ => None,
+            };
+            if let Some(spread) = spread {
+                let written = self.written_commands(replies);
+                self.analysis.diagnostics.push(named_commands_elsewhere(
+                    file,
+                    trimmed_range(&spread),
+                    None,
+                    true,
+                    &written,
+                ));
+                named.names.clear();
+                return (self.error_expr(literal), named);
+            }
+            if field.kind() != OBJECT_FIELD {
+                continue;
+            }
+            let Some((name, key_range)) = object_key(&field) else {
+                continue;
+            };
+            let shorthand = !field.children_with_tokens().any(|e| e.kind() == COLON);
+            let value = if shorthand {
+                match field.children().find(|c| c.kind() == NAME_REF) {
+                    Some(key) => {
+                        let value = self.name(&key, Some(command_ty));
+                        self.coerce(value, command_ty, &key)
+                    }
+                    None => self.error_expr(&field),
+                }
+            } else {
+                match field.children().filter(|c| is_expr(c.kind())).last() {
+                    Some(value) => self.check(&value, command_ty),
+                    None => self.error_expr(&field),
+                }
+            };
+            if let Some((_, first)) = named.names.iter().find(|(n, _)| *n == name) {
+                let first = first.clone();
+                self.analysis.diagnostics.push(errors::duplicate_argument(
+                    file,
+                    key_range.clone(),
+                    &name,
+                    first,
+                ));
+            }
+            named.names.push((name, key_range));
+            commands.push(value);
+        }
+        let array = self.sig.types.intern(TypeKind::Array(command_ty));
+        let value = self.make(literal, ExprKind::MakeArray(commands), array);
+        (value, named)
+    }
+
+    /// The commands of `sendPipeline` given as a value that is a record:
+    /// E0762, since a stored record has forgotten the order its fields
+    /// were written in.
+    pub(super) fn named_commands_stored(
+        &mut self,
+        value: &SyntaxNode,
+        ty: TypeId,
+        replies: Option<TypeId>,
+    ) -> bool {
+        let record = match self.sig.types.kind(ty).clone() {
+            TypeKind::Record(_) => true,
+            TypeKind::Named(decl, _) => {
+                let decl = self.sig.types.decl(decl);
+                !decl.native && decl.opaque.is_none() && decl.name != "RedisCommand"
+            }
+            _ => false,
+        };
+        if !record {
+            return false;
+        }
+        let file = self.file();
+        let made = (value.kind() == NAME_REF)
+            .then(|| self.analysis.resolution(file, name_range(value).start))
+            .flatten()
+            .and_then(|resolution| match resolution {
+                crate::Resolution::Local { file: at, range } if *at == file => Some(range.clone()),
+                _ => None,
+            });
+        let written = self.written_commands(replies);
+        self.analysis.diagnostics.push(named_commands_elsewhere(
+            file,
+            trimmed_range(value),
+            made,
+            false,
+            &written,
+        ));
+        true
+    }
+
+    /// How the reader's own call would look with its commands written
+    /// in it: `sendPipeline(Window, { count: …, remaining: … })`, from
+    /// the record its replies are read as.
+    fn written_commands(&mut self, replies: Option<TypeId>) -> String {
+        let Some(replies) = replies.filter(|&r| !self.sig.types.involves_error(r)) else {
+            return "sendPipeline(Type, { name: command, … })".to_string();
+        };
+        let shown = self.sig.types.display(replies);
+        match self.sig.types.fields(replies) {
+            Some(fields) if !fields.is_empty() => {
+                let named: Vec<String> = fields.iter().map(|f| format!("{}: …", f.name)).collect();
+                format!("sendPipeline({shown}, {{ {} }})", named.join(", "))
+            }
+            _ => format!("sendPipeline({shown}, {{ name: command, … }})"),
+        }
+    }
+
+    /// The shape of `sendPipeline`'s commands against the type its
+    /// replies are read as: named commands fill a record's fields by
+    /// name, and an array of commands fills an array (E0761 otherwise).
+    /// A record and its named commands have to agree on the names
+    /// (E0721).
     pub(super) fn check_pipeline_call(
         &mut self,
         slots: &[Option<SyntaxNode>],
         replies: Option<TypeId>,
+        named: Option<&NamedCommands>,
     ) {
         let (Some(Some(type_arg)), Some(Some(commands)), Some(replies)) =
             (slots.get(1), slots.get(2), replies)
         else {
             return;
         };
-        let record = match self.sig.types.kind(replies).clone() {
-            TypeKind::Record(_) => true,
-            TypeKind::Named(decl, _) => {
-                let decl = self.sig.types.decl(decl);
-                !decl.native && decl.opaque.is_none()
-            }
-            _ => false,
-        };
-        if !record || commands.kind() != ARRAY_EXPR {
-            return;
-        }
-        let elements: Vec<SyntaxNode> = commands.children().filter(|c| is_expr(c.kind())).collect();
-        if elements.iter().any(|e| e.kind() == SPREAD_EXPR) {
-            return;
-        }
-        let Some(fields) = self.sig.types.fields(replies) else {
-            return;
-        };
-        let (have, given) = (fields.len(), elements.len());
-        if have == given || given == 0 {
+        if self.sig.types.involves_error(replies) {
             return;
         }
         let file = self.file();
         let shown = self.sig.types.display(replies);
-        let count = |n: usize, what: &str| {
-            if n == 1 {
-                format!("1 {what}")
-            } else {
-                format!("{n} {what}s")
+        let fields = match self.sig.types.kind(replies).clone() {
+            TypeKind::Record(_) => self.sig.types.fields(replies),
+            TypeKind::Named(decl, _) => {
+                let decl = self.sig.types.decl(decl);
+                if !decl.native && decl.opaque.is_none() {
+                    self.sig.types.fields(replies)
+                } else {
+                    None
+                }
             }
+            _ => None,
         };
-        let help = if given > have {
-            format!(
-                "add a field to `{shown}` for each command's reply, in the order the commands are written, or send fewer commands"
-            )
-        } else {
-            format!(
-                "remove the fields of `{shown}` that no command's reply fills, or add the commands that fill them"
-            )
-        };
-        self.analysis.diagnostics.push(
-            Diagnostic::error(
-                "E0721",
-                format!(
-                    "`{shown}` has {}, but `pipeline` is given {}",
-                    count(have, "field"),
-                    count(given, "command")
-                ),
-            )
-            .primary(
-                span(file, trimmed_range(commands)),
-                count(given, "command"),
-            )
-            .secondary(span(file, trimmed_range(type_arg)), count(have, "field"))
-            .note("A pipeline's replies fill a record by position: the first command's reply is its first field, the second command's its second, and so on.")
-            .help(help),
-        );
+        let type_at = trimmed_range(type_arg);
+        match (named, fields) {
+            (Some(named), Some(fields)) => {
+                let has = listed(&fields.iter().map(|f| f.name.clone()).collect::<Vec<_>>());
+                for (name, at) in &named.names {
+                    if fields.iter().any(|f| f.name == *name) {
+                        continue;
+                    }
+                    self.analysis.diagnostics.push(
+                        Diagnostic::error(
+                            "E0721",
+                            format!("`{shown}` has no field named `{name}` for this command's reply"),
+                        )
+                        .primary(span(file, at.clone()), format!("no field of `{shown}` has this name"))
+                        .secondary(span(file, type_at.clone()), format!("has {has}"))
+                        .note(format!("Each command's reply is read into the field of `{shown}` with the command's name, so every command needs a field and every field a command."))
+                        .help(format!("add a field named `{name}` to `{shown}`, with the type to read this command's reply as, or remove this command")),
+                    );
+                }
+                for field in fields.iter() {
+                    if named.names.iter().any(|(name, _)| *name == field.name) {
+                        continue;
+                    }
+                    let given = listed(
+                        &named
+                            .names
+                            .iter()
+                            .map(|(n, _)| n.clone())
+                            .collect::<Vec<_>>(),
+                    );
+                    self.analysis.diagnostics.push(
+                        Diagnostic::error(
+                            "E0721",
+                            format!("no command is named `{}`, so nothing fills that field of `{shown}`", field.name),
+                        )
+                        .primary(span(file, named.literal.clone()), format!("names only {given}"))
+                        .secondary(span(file, type_at.clone()), format!("has {has}"))
+                        .note(format!("Each command's reply is read into the field of `{shown}` with the command's name, so every command needs a field and every field a command."))
+                        .help(format!("add a command named `{}`, or remove `{}` from `{shown}`", field.name, field.name)),
+                    );
+                }
+            }
+            (Some(named), None) => {
+                let array = matches!(self.sig.types.kind(replies), TypeKind::Array(_));
+                let what = if array { "an array" } else { "not a record" };
+                let commands_text: Vec<String> = commands
+                    .children()
+                    .filter(|f| f.kind() == OBJECT_FIELD)
+                    .filter_map(|f| f.children().filter(|c| is_expr(c.kind())).last())
+                    .map(|value| value.text().to_string().trim().to_string())
+                    .collect();
+                let mut diagnostic = Diagnostic::error(
+                    "E0761",
+                    format!("`sendPipeline` reads these replies into `{shown}`, {what}, but the commands have names"),
+                )
+                .primary(span(file, named.literal.clone()), "named commands")
+                .secondary(span(file, type_at.clone()), what)
+                .note("Replies come back in the shape the commands went in: named commands fill a record's fields, and an array of commands fills an array.");
+                diagnostic = if commands_text.len() == named.names.len()
+                    && !commands_text.is_empty()
+                {
+                    let fields: Vec<String> = named.names.iter().map(|(n, _)| n.clone()).collect();
+                    diagnostic.help(format!(
+                        "send them as an array: `[{}]`, or name a record type to read them into, with a field for each: {}",
+                        commands_text.join(", "),
+                        listed(&fields),
+                    ))
+                } else {
+                    diagnostic.help("send them as an array, or name a record type to read them into, with a field for each command")
+                };
+                self.analysis.diagnostics.push(diagnostic);
+            }
+            (None, Some(fields)) => {
+                let mut diagnostic = Diagnostic::error(
+                    "E0761",
+                    format!("`sendPipeline` reads these replies into `{shown}`, a record, but the commands have no names"),
+                )
+                .primary(span(file, trimmed_range(commands)), if commands.kind() == ARRAY_EXPR { "an array of commands" } else { "commands with no names" })
+                .secondary(span(file, type_at.clone()), "a record")
+                .note("A record's fields are found by name, so each command says which field its reply fills. An array of commands is read as an array type, such as `integer[]`.");
+                let elements: Vec<SyntaxNode> =
+                    commands.children().filter(|c| is_expr(c.kind())).collect();
+                let literal = commands.kind() == ARRAY_EXPR
+                    && !elements.iter().any(|e| e.kind() == SPREAD_EXPR)
+                    && elements.len() == fields.len();
+                diagnostic = if literal {
+                    // Read by position until now: the same fields, in
+                    // the order the record declares them, keep what the
+                    // program meant.
+                    let named: Vec<String> = fields
+                        .iter()
+                        .zip(&elements)
+                        .map(|(field, command)| {
+                            format!("{}: {}", field.name, command.text().to_string().trim())
+                        })
+                        .collect();
+                    let text = format!("{{ {} }}", named.join(", "));
+                    diagnostic.suggest(
+                        format!("name each command: `{text}`"),
+                        [Edit::replace(
+                            span(file, trimmed_range(commands)),
+                            text.clone(),
+                        )],
+                        Applicability::NeedsReview,
+                    )
+                } else {
+                    diagnostic.help("read the replies as an array type, such as `integer[]`, or write the commands in the call with a name each: `{ count: redis`INCR …`, remaining: redis`PTTL …` }`")
+                };
+                self.analysis.diagnostics.push(diagnostic);
+            }
+            (None, None) => {}
+        }
     }
+}
+
+/// The names `sendPipeline`'s commands were given in the call, in the
+/// order they're written, and where the record of them is.
+pub(super) struct NamedCommands {
+    pub(super) literal: Range<usize>,
+    pub(super) names: Vec<(String, Range<usize>)>,
+}
+
+/// `a`, `a` and `b`, `a`, `b` and `c`, each in backticks.
+fn listed(names: &[String]) -> String {
+    let quoted: Vec<String> = names.iter().map(|n| format!("`{n}`")).collect();
+    match quoted.as_slice() {
+        [] => "nothing".to_string(),
+        [one] => one.clone(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+    }
+}
+
+/// E0762: `sendPipeline`'s named commands as a record that isn't written
+/// in the call, or that a spread fills: their order isn't on the page.
+fn named_commands_elsewhere(
+    file: FileId,
+    at: Range<usize>,
+    made: Option<Range<usize>>,
+    spread: bool,
+    written: &str,
+) -> Diagnostic {
+    let (message, label) = if spread {
+        (
+            "the named commands of `sendPipeline` have to be written in the call, not spread into it",
+            "spread in",
+        )
+    } else {
+        (
+            "the named commands of `sendPipeline` have to be written in the call",
+            "a record that isn't written here",
+        )
+    };
+    let mut diagnostic = Diagnostic::error("E0762", message).primary(span(file, at), label);
+    if let Some(made) = made {
+        diagnostic = diagnostic.secondary(span(file, made), "the record is made here");
+    }
+    diagnostic
+        .note("Commands are sent in the order they're written. A record that has been stored keeps its fields by name, not in the order they were written, so `sendPipeline` couldn't tell which to send first.")
+        .help(format!("write the record in the call, a command for each field: `{written}`"))
 }
 
 /// E0695: a hole inside quotes, with the fix that takes them away.

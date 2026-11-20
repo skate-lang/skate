@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`cache.pipeline(Type, commands)` sends several commands in one write and reads their replies, in order, as an array or a record by position, and `atomic = true` runs them with no other client's command between; a record without a field per command is refused before anything is sent, and a server that isn't there is a `ConnectError`"
+description: "`cache.sendPipeline(Type, commands)` sends several commands in one write and reads their replies in the shape the commands went in, an array as an array and commands named in the call as a record by name, and `atomic = true` runs them with no other client's command between; a record type a generic function passes on with unnamed commands is refused before anything is sent, and a server that isn't there is a `ConnectError`"
 ---
 SOURCE_FILE
-  COMMENT "// feature: `cache.pipeline(Type, commands)` sends several commands in one write and reads their replies, in order, as an array or a record by position, and `atomic = true` runs them with no other client's command between; a record without a field per command is refused before anything is sent, and a server that isn't there is a `ConnectError`"
+  COMMENT "// feature: `cache.sendPipeline(Type, commands)` sends several commands in one write and reads their replies in the shape the commands went in, an array as an array and commands named in the call as a record by name, and `atomic = true` runs them with no other client's command between; a record type a generic function passes on with unnamed commands is refused before anything is sent, and a server that isn't there is a `ConnectError`"
   WHITESPACE "\n"
   COMMENT "// describes: \"Redis\""
   WHITESPACE "\n"
-  COMMENT "// expect: { atomic: 'connect: couldn\\'t connect to redis://127.0.0.1:1: nothing is listening at 127.0.0.1:1: check the port, and that the server is running', plain: 'connect: couldn\\'t connect to redis://127.0.0.1:1: nothing is listening at 127.0.0.1:1: check the port, and that the server is running', short: 'decode: the value should be `Window`, but it would be the replies to 3 commands: a pipeline\\'s replies fill a record by position, one field per command, and `Window` has 2 fields, so nothing was sent' }"
+  COMMENT "// expect: { atomic: 'connect: couldn\\'t connect to redis://127.0.0.1:1: nothing is listening at 127.0.0.1:1: check the port, and that the server is running', plain: 'connect: couldn\\'t connect to redis://127.0.0.1:1: nothing is listening at 127.0.0.1:1: check the port, and that the server is running', unnamed: 'decode: the value should be `Window`, but the commands have no names: a pipeline\\'s replies fill a record by name, so each command is named in the call, `{ field: redis`…` }`, and nothing was sent' }"
   WHITESPACE "\n"
   COMMENT "//"
   WHITESPACE "\n"
@@ -19,9 +19,13 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// `tests/redis.rs`. This case is the call's shape at every stage, and"
   WHITESPACE "\n"
-  COMMENT "// what it does before it sends anything. A record whose fields the"
+  COMMENT "// what it does before it sends anything. Named commands that don't"
   WHITESPACE "\n"
-  COMMENT "// checker can count against the commands is `rejects/field_count`."
+  COMMENT "// match a record's fields are `rejects/field_names`; commands without"
+  WHITESPACE "\n"
+  COMMENT "// names for a record, `rejects/unnamed_record`; and named commands not"
+  WHITESPACE "\n"
+  COMMENT "// written in the call, `rejects/stored_commands`."
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -351,7 +355,7 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// Two commands into a record of two fields, as a transaction."
+    COMMENT "// Two named commands into a record of two fields, as a transaction."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -435,7 +439,7 @@ SOURCE_FILE
                   IDENT "cache"
                 DOT "."
                 NAME_REF
-                  IDENT "pipeline"
+                  IDENT "sendPipeline"
               ARG_LIST
                 L_PAREN "("
                 WHITESPACE "\n        "
@@ -443,35 +447,47 @@ SOURCE_FILE
                   IDENT "Window"
                 COMMA ","
                 WHITESPACE "\n        "
-                ARRAY_EXPR
-                  L_BRACK "["
-                  TEMPLATE_LITERAL
+                OBJECT_EXPR
+                  L_CURLY "{"
+                  WHITESPACE " "
+                  OBJECT_FIELD
                     NAME_REF
-                      IDENT "redis"
-                    TEMPLATE_START "`"
-                    TEMPLATE_FRAGMENT
-                      TEMPLATE_TEXT "INCR rate:"
-                    TEMPLATE_HOLE
-                      HOLE_START "{"
+                      IDENT "count"
+                    COLON ":"
+                    WHITESPACE " "
+                    TEMPLATE_LITERAL
                       NAME_REF
-                        IDENT "visitor"
-                      HOLE_END "}"
-                    TEMPLATE_END "`"
+                        IDENT "redis"
+                      TEMPLATE_START "`"
+                      TEMPLATE_FRAGMENT
+                        TEMPLATE_TEXT "INCR rate:"
+                      TEMPLATE_HOLE
+                        HOLE_START "{"
+                        NAME_REF
+                          IDENT "visitor"
+                        HOLE_END "}"
+                      TEMPLATE_END "`"
                   COMMA ","
                   WHITESPACE " "
-                  TEMPLATE_LITERAL
+                  OBJECT_FIELD
                     NAME_REF
-                      IDENT "redis"
-                    TEMPLATE_START "`"
-                    TEMPLATE_FRAGMENT
-                      TEMPLATE_TEXT "PTTL rate:"
-                    TEMPLATE_HOLE
-                      HOLE_START "{"
+                      IDENT "remaining"
+                    COLON ":"
+                    WHITESPACE " "
+                    TEMPLATE_LITERAL
                       NAME_REF
-                        IDENT "visitor"
-                      HOLE_END "}"
-                    TEMPLATE_END "`"
-                  R_BRACK "]"
+                        IDENT "redis"
+                      TEMPLATE_START "`"
+                      TEMPLATE_FRAGMENT
+                        TEMPLATE_TEXT "PTTL rate:"
+                      TEMPLATE_HOLE
+                        HOLE_START "{"
+                        NAME_REF
+                          IDENT "visitor"
+                        HOLE_END "}"
+                      TEMPLATE_END "`"
+                  WHITESPACE " "
+                  R_CURLY "}"
                 COMMA ","
                 WHITESPACE "\n        "
                 NAMED_ARG
@@ -613,7 +629,7 @@ SOURCE_FILE
                   IDENT "cache"
                 DOT "."
                 NAME_REF
-                  IDENT "pipeline"
+                  IDENT "sendPipeline"
               ARG_LIST
                 L_PAREN "("
                 TYPE_ARG_EXPR
@@ -689,13 +705,15 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// Commands the checker can't count, so the call does, before sending."
+    COMMENT "// A type the checker can't see is a record, so the call checks, before"
+    WHITESPACE "\n"
+    COMMENT "// sending: unnamed commands can't fill one."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
     IDENT_PAT
       NAME
-        IDENT "uncounted"
+        IDENT "passedOn"
     WHITESPACE " "
     EQ "="
     WHITESPACE " "
@@ -713,6 +731,23 @@ SOURCE_FILE
             PATH_TYPE
               NAME_REF
                 IDENT "Redis"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              TYPE_VAR "$Replies"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            META_TYPE
+              TYPE_KW "type"
+              WHITESPACE " "
+              EXTENDS_KW "extends"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "Data"
         COMMA ","
         WHITESPACE "\n    "
         PARAM
@@ -761,15 +796,7 @@ SOURCE_FILE
       BLOCK_EXPR
         L_CURLY "{"
         WHITESPACE "\n    "
-        BINDING_DECL
-          CONSTANT_KW "constant"
-          WHITESPACE " "
-          IDENT_PAT
-            NAME
-              IDENT "read"
-          WHITESPACE " "
-          EQ "="
-          WHITESPACE " "
+        EXPR_STMT
           PREFIX_EXPR
             TRY_KW "try"
             WHITESPACE " "
@@ -779,11 +806,12 @@ SOURCE_FILE
                   IDENT "cache"
                 DOT "."
                 NAME_REF
-                  IDENT "pipeline"
+                  IDENT "sendPipeline"
               ARG_LIST
                 L_PAREN "("
-                NAME_REF
-                  IDENT "Window"
+                TYPE_ARG_EXPR
+                  TYPE_VAR_TYPE
+                    TYPE_VAR "$Replies"
                 COMMA ","
                 WHITESPACE " "
                 NAME_REF
@@ -800,18 +828,8 @@ SOURCE_FILE
                 IDENT "ok"
               ARG_LIST
                 L_PAREN "("
-                TEMPLATE_LITERAL
-                  TEMPLATE_START "`"
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
-                    FIELD_EXPR
-                      NAME_REF
-                        IDENT "read"
-                      DOT "."
-                      NAME_REF
-                        IDENT "count"
-                    HOLE_END "}"
-                  TEMPLATE_END "`"
+                LITERAL
+                  STRING "'sent'"
                 R_PAREN ")"
           SEMICOLON ";"
         WHITESPACE "\n"
@@ -863,7 +881,7 @@ SOURCE_FILE
           WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
-              IDENT "short"
+              IDENT "unnamed"
             TYPE_ANNOTATION
               COLON ":"
               WHITESPACE " "
@@ -940,7 +958,7 @@ SOURCE_FILE
           WHITESPACE "\n    "
           OBJECT_FIELD
             NAME_REF
-              IDENT "short"
+              IDENT "unnamed"
             COLON ":"
             WHITESPACE " "
             CALL_EXPR
@@ -950,11 +968,15 @@ SOURCE_FILE
                 L_PAREN "("
                 CALL_EXPR
                   NAME_REF
-                    IDENT "uncounted"
+                    IDENT "passedOn"
                   ARG_LIST
                     L_PAREN "("
                     NAME_REF
                       IDENT "nowhere"
+                    COMMA ","
+                    WHITESPACE " "
+                    NAME_REF
+                      IDENT "Window"
                     COMMA ","
                     WHITESPACE " "
                     ARRAY_EXPR
@@ -974,15 +996,6 @@ SOURCE_FILE
                         TEMPLATE_START "`"
                         TEMPLATE_FRAGMENT
                           TEMPLATE_TEXT "PTTL a"
-                        TEMPLATE_END "`"
-                      COMMA ","
-                      WHITESPACE " "
-                      TEMPLATE_LITERAL
-                        NAME_REF
-                          IDENT "redis"
-                        TEMPLATE_START "`"
-                        TEMPLATE_FRAGMENT
-                          TEMPLATE_TEXT "GET a"
                         TEMPLATE_END "`"
                       R_BRACK "]"
                     R_PAREN ")"

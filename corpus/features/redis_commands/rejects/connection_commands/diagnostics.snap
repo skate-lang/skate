@@ -27,7 +27,7 @@ error[E0696]: `MULTI` can't be sent as a command: a transaction spans several co
    │           ━━━━━ changes the connection
    │
    ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
-   ╰ help: send each command on its own for now, or run them as one script with `EVAL`; a transaction sent in one piece, `pipeline(…, atomic = true)`, isn't built yet
+   ╰ help: send the commands in one piece with `cache.sendPipeline(…, atomic = true)`, which wraps them in `MULTI` and `EXEC` itself, or run them as one script with `EVAL`
 
 error[E0696]: `EXEC` can't be sent as a command: a transaction spans several commands, and a connection that's left inside one would run the next request's commands in it
    ╭▸ src/index.sk8:14:11
@@ -36,7 +36,7 @@ error[E0696]: `EXEC` can't be sent as a command: a transaction spans several com
    │           ━━━━ changes the connection
    │
    ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
-   ╰ help: send each command on its own for now, or run them as one script with `EVAL`; a transaction sent in one piece, `pipeline(…, atomic = true)`, isn't built yet
+   ╰ help: send the commands in one piece with `cache.sendPipeline(…, atomic = true)`, which wraps them in `MULTI` and `EXEC` itself, or run them as one script with `EVAL`
 
 error[E0696]: `DISCARD` can't be sent as a command: a transaction spans several commands, and a connection that's left inside one would run the next request's commands in it
    ╭▸ src/index.sk8:15:11
@@ -45,7 +45,7 @@ error[E0696]: `DISCARD` can't be sent as a command: a transaction spans several 
    │           ━━━━━━━ changes the connection
    │
    ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
-   ╰ help: send each command on its own for now, or run them as one script with `EVAL`; a transaction sent in one piece, `pipeline(…, atomic = true)`, isn't built yet
+   ╰ help: send the commands in one piece with `cache.sendPipeline(…, atomic = true)`, which wraps them in `MULTI` and `EXEC` itself, or run them as one script with `EVAL`
 
 error[E0696]: `WATCH` can't be sent as a command: it marks keys on the connection until a transaction ends, and the connection goes on to other requests
    ╭▸ src/index.sk8:16:11

@@ -423,48 +423,57 @@ describe('limits', () => {
     });
 });
 
-// A pipeline's replies, each a different type in its own place, so a
-// reply read into the wrong field can't fit.
+// A pipeline's replies, each a different type, so a reply read into
+// the wrong field can't fit.
 type Trio = { set: Done, count: integer, value: string };
+// Two replies of one type, declared in the opposite order to the
+// commands that fill them: only matching by name reads them right.
+type Window = { remaining: integer, count: integer };
 type Pair = { first: integer, second: integer };
 
 // A pipeline's outcome: the replies shown, or how it failed.
 constant piped = (commands: RedisCommand[], atomic: boolean = false): Result<string, Failure> => {
-    constant counts = try cache.pipeline(integer[], commands, atomic = atomic);
+    constant counts = try cache.sendPipeline(integer[], commands, atomic = atomic);
     return ok(counts.map((n) => `{n}`).join(','));
 };
 
-constant trio = (
-    handle: Redis,
-    commands: RedisCommand[],
-    atomic: boolean,
-): Result<string, Failure> => {
-    constant read = try handle.pipeline(Trio, commands, atomic = atomic);
+// Sets `client:t` to 1, then pushes onto it, which fails, then
+// increments it.
+constant failing = (atomic: boolean): Result<string, Failure> => {
+    constant read = try cache.sendPipeline(
+        Trio,
+        { set: redis`SET client:t 1`, value: redis`LPUSH client:t x`, count: redis`INCR client:t` },
+        atomic = atomic,
+    );
     return ok(`{read.set} {read.count} {read.value}`);
 };
 
 describe('pipelines', () => {
-    test('reads the replies in order, into a record by position', () => {
-        change(redis`DEL client:p`);
+    test('reads named replies into a record by name', () => {
+        run(redis`SET client:p 41`);
+        // `remaining` is declared first and written second: by position
+        // the two integers would swap.
         assertEqual(
-            cache.pipeline(Trio, [
-                redis`SET client:p 41`,
-                redis`INCR client:p`,
-                redis`GET client:p`,
-            ]) ??
+            cache.sendPipeline(Window, {
+                count: redis`INCR client:p`,
+                remaining: redis`PTTL client:p`,
+            }) ??
+                panic('pipeline'),
+            Window({ remaining: -1, count: 42 }),
+        );
+    });
+    test('sends named commands in the order they\'re written', () => {
+        change(redis`DEL client:p`);
+        // Written `SET`, `INCR`, `GET`: by name, `count`'s `INCR` would go
+        // first, find no key, and give 1, and `GET` would read 41.
+        assertEqual(
+            cache.sendPipeline(Trio, {
+                set: redis`SET client:p 41`,
+                count: redis`INCR client:p`,
+                value: redis`GET client:p`,
+            }) ??
                 panic('pipeline'),
             Trio({ set: 'OK', count: 42, value: '42' }),
-        );
-        // In another order, the replies don't fit the fields.
-        assertEqual(
-            said(
-                trio(
-                    cache,
-                    [redis`INCR client:p`, redis`SET client:p 41`, redis`GET client:p`],
-                    false,
-                ),
-            ),
-            'decode: `/0` should be `\'OK\'`, but it\'s the integer 43; `/1` should be `integer`, but it\'s the text "OK"',
         );
     });
     test('reads the replies in order, into an array', () => {
@@ -495,13 +504,7 @@ describe('pipelines', () => {
     test('runs an atomic pipeline isolated, not rolled back', () => {
         run(redis`SET client:t 1`);
         assertEqual(
-            said(
-                trio(
-                    cache,
-                    [redis`SET client:t 1`, redis`LPUSH client:t x`, redis`INCR client:t`],
-                    true,
-                ),
-            ),
+            said(failing(true)),
             'WRONGTYPE: `LPUSH client:t x` failed: WRONGTYPE Operation against a key holding the wrong kind of value; it was the 2nd of 3 commands, and the others still ran: `atomic` keeps other clients\' commands out from between them, but undoes nothing when one fails',
         );
         // The `INCR` after the failed `LPUSH` ran, and stayed done.
@@ -545,7 +548,7 @@ describe('pipelines', () => {
         run(redis`SET client:hundred {''.padStart(100, 'a')}`);
         constant both = [redis`GET client:hundred`, redis`GET client:hundred`];
         constant pair = (handle: Redis): Result<string, Failure> => {
-            constant replies = try handle.pipeline(string[], both);
+            constant replies = try handle.sendPipeline(string[], both);
             return ok(`{replies.length}`);
         };
         assertEqual(said(pair(server(maxReplyBytes = 216))), '2');
@@ -561,7 +564,11 @@ describe('pipelines', () => {
         constant key = 'client:logged-pipeline';
         constant value = 'logged-value';
         change(redis`DEL {key}`);
-        cache.pipeline(Pair, [redis`INCR {key}`, redis`INCRBY {key} 2`], atomic = true) ??
+        cache.sendPipeline(
+            Pair,
+            { first: redis`INCR {key}`, second: redis`INCRBY {key} 2` },
+            atomic = true,
+        ) ??
             panic('pair');
         said(piped([redis`SET {key} {value}`, redis`LPUSH {key} {value}`]));
         constant entries = readLog();

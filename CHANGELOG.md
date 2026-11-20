@@ -99,6 +99,20 @@ do for you.
   --write` removes it; in strings and comments it's still text. A byte
   order mark that starts a file is skipped, and `skate fmt` removes it.
 
+- **A Redis pipeline reads a record by name, not by position**
+  (E0761). `cache.pipeline(Type, commands)` is now
+  `cache.sendPipeline(Type, commands)` (the rename is moved for you),
+  and its replies come back in the shape the commands went in: an
+  array of commands as an array type, and commands named in a record
+  written in the call, `{ count: redis`INCR …`, remaining: redis`PTTL …`
+  }`, as a record, each reply into the field with its command's name.
+  An array of commands read into a record is refused, with the record
+  of named commands that keeps today's meaning as its fix; a name with
+  no field, or a field with no command, is E0721; named commands held
+  in a constant or spread in are E0762, since they're sent in the
+  order they're written. `cache.call` still reads an array reply into
+  a record by position, for pairs such as `ZRANGE … WITHSCORES`.
+
 ### Moved for you by `skate check --write`
 
 - **Every standard-library function's name starts with a verb.** An old
@@ -131,6 +145,8 @@ do for you.
     removes them), as `json.keys` and `length` already were.
   - `@skate.regex`: `wholeMatch`, `firstMatch` and `allMatches` are
     `matchWhole`, `matchFirst` and `matchAll`.
+  - `@skate.redis`: `pipeline` is `sendPipeline`; a record of replies
+    now needs its commands named (above).
 
 ### Other changes
 

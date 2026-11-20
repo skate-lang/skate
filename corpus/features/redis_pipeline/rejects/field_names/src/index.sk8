@@ -1,0 +1,22 @@
+// feature: named commands fill a record's fields by name, so a command with no field of its name, and a field no command is named for, are refused at check time
+// describes: "Redis"
+// expect: error E0721
+
+import @skate.redis [redis, Redis, RedisError];
+import @skate.errors [DecodeError];
+
+type Window = { count: integer, remaining: integer };
+
+// `started` names no field: its reply has nowhere to go.
+constant more = (cache: Redis): Result<Window, RedisError | DecodeError> =>
+    cache.sendPipeline(Window, {
+        count: redis`INCR hits`,
+        started: redis`PEXPIRE hits 60000 NX`,
+        remaining: redis`PTTL hits`,
+    });
+
+// No command is named `remaining`: nothing would fill it.
+constant fewer = (cache: Redis): Result<Window, RedisError | DecodeError> =>
+    cache.sendPipeline(Window, { count: redis`INCR hits` }, atomic = true);
+
+export constant main = (): string => 'unreachable';

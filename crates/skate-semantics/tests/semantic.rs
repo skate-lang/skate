@@ -1000,6 +1000,11 @@ fn an_old_standard_library_name_is_fixed_to_its_new_one() {
             "allMatches",
             &["constant digits = (text: string): integer => regex`[0-9]`.matchAll(text).length;"],
         ),
+        (
+            "members.sk8",
+            "cache.pipeline",
+            &["cache.sendPipeline(integer[], [redis`INCR a`]);"],
+        ),
     ] {
         assert_eq!(
             fixed(file, old),

@@ -365,6 +365,7 @@ const RENAMED: &[(&str, &str, &str)] = &[
     ("Regex", "wholeMatch", "matchWhole"),
     ("Regex", "firstMatch", "matchFirst"),
     ("Regex", "allMatches", "matchAll"),
+    ("Redis", "pipeline", "sendPipeline"),
 ];
 
 /// What `old` is called now on `owner` (a type, or a standard-library

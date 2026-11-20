@@ -276,7 +276,8 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.redis.Redis.call",
     "@skate.redis.Redis.connect",
     "@skate.redis.Redis.lock",
-    "@skate.redis.Redis.pipeline",
+    "@skate.redis.Redis.sendPipeline",
+    "@skate.redis.sendNamedPipeline",
     "@skate.redis.words",
     // @skate.regex
     "@skate.regex.escapeText",
@@ -614,7 +615,8 @@ mod tests {
         for sending in [
             "@skate.redis.Redis.connect",
             "@skate.redis.Redis.call",
-            "@skate.redis.Redis.pipeline",
+            "@skate.redis.Redis.sendPipeline",
+            "@skate.redis.sendNamedPipeline",
             "@skate.redis.Redis.lock",
         ] {
             assert!(classify(sending).is_empty(), "{sending}");

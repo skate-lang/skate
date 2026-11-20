@@ -1,0 +1,26 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "named commands fill a record's fields by name, so a command with no field of its name, and a field no command is named for, are refused at check time"
+---
+error[E0721]: `Window` has no field named `started` for this command's reply
+   ╭▸ src/index.sk8:14:9
+   │
+12 │     cache.sendPipeline(Window, {
+   │                        ────── has `count` and `remaining`
+13 │         count: redis`INCR hits`,
+14 │         started: redis`PEXPIRE hits 60000 NX`,
+   │         ━━━━━━━ no field of `Window` has this name
+   │
+   ├ note: Each command's reply is read into the field of `Window` with the command's name, so every command needs a field and every field a command.
+   ╰ help: add a field named `started` to `Window`, with the type to read this command's reply as, or remove this command
+
+error[E0721]: no command is named `remaining`, so nothing fills that field of `Window`
+   ╭▸ src/index.sk8:20:32
+   │
+20 │     cache.sendPipeline(Window, { count: redis`INCR hits` }, atomic = true);
+   │                        ┬─────  ━━━━━━━━━━━━━━━━━━━━━━━━━━━ names only `count`
+   │                        │
+   │                        has `count` and `remaining`
+   │
+   ├ note: Each command's reply is read into the field of `Window` with the command's name, so every command needs a field and every field a command.
+   ╰ help: add a command named `remaining`, or remove `remaining` from `Window`

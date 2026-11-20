@@ -402,18 +402,18 @@ export constant length = (): integer => (cache.call(bytes, redis`GET k`) ?? pani
 export constant info = (): string => cache.call(string, redis`CLIENT INFO`) ?? panic('info');
 
 constant three = (): Result<string, RedisError | DecodeError> => {{
-    constant replies = try cache.pipeline(integer[], [redis`GET a`, redis`GET b`, redis`GET c`]);
+    constant replies = try cache.sendPipeline(integer[], [redis`GET a`, redis`GET b`, redis`GET c`]);
     return ok(replies.map((n) => `{{n}}`).join(','));
 }};
 
 export constant pipe = (): string => said(three());
 export constant lengths = (): integer => {{
-    constant replies = cache.pipeline(bytes[], [redis`GET a`, redis`GET b`]) ?? panic('get');
+    constant replies = cache.sendPipeline(bytes[], [redis`GET a`, redis`GET b`]) ?? panic('get');
     return (replies[0]?.length ?? 0) + (replies[1]?.length ?? 0);
 }};
 constant commands: RedisCommand[] = [];
 export constant empty = (): string => {{
-    cache.pipeline(integer[], commands) ?? panic('nothing');
+    cache.sendPipeline(integer[], commands) ?? panic('nothing');
     return 'sent';
 }};
 "#
@@ -772,7 +772,7 @@ fn a_pipeline_of_no_commands_panics() {
     assert_eq!(trap.kind, TrapKind::Panic, "{}", trap.message);
     assert_eq!(
         trap.message,
-        "`pipeline` was given no commands, so there's nothing to send: check that `commands` has at least one before calling it"
+        "`sendPipeline` was given no commands, so there's nothing to send: check that `commands` has at least one before calling it"
     );
     assert_eq!(listener.accepted.load(Ordering::SeqCst), 0);
 }
@@ -882,9 +882,13 @@ constant pad = ''.padStart(65_536, 'x');
 type Gap = {{ first: integer, padded: 'OK', second: integer }};
 
 constant gap = (atomic: boolean): integer => {{
-    constant read = cache.pipeline(
+    constant read = cache.sendPipeline(
         Gap,
-        [redis`INCR isolation`, redis`SET isolation:pad {{pad}}`, redis`INCR isolation`],
+        {{
+            first: redis`INCR isolation`,
+            padded: redis`SET isolation:pad {{pad}}`,
+            second: redis`INCR isolation`,
+        }},
         atomic = atomic,
     ) ?? panic('pipeline');
     return read.second - read.first;

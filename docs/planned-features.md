@@ -194,7 +194,7 @@ language as currently designed; this file lists what comes after it.
   every `sslmode` but `disable` checks the certificate, and a private
   authority is named with `sslrootcert`.
 - **More of Redis.** Each waits for its trigger. `WATCH`, as
-  `watch(keys)` before an atomic `pipeline` (a change neither a script
+  `watch(keys)` before an atomic `sendPipeline` (a change neither a script
   nor `SET … IFEQ` covers); a helper that sends a script by its SHA-1
   (a measured cost of sending one whole); a reply value read without a
   declared type (a reply no declared type reads); `interceptRedis`, a

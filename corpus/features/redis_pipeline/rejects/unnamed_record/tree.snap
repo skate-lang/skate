@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a pipeline's replies fill a record by position, so a record with a field too few or too many for the commands written is refused at check time"
+description: "a pipeline's replies come back in the shape the commands went in, so an array of commands can't fill a record (its fields are found by name) and named commands can't fill an array"
 ---
 SOURCE_FILE
-  COMMENT "// feature: a pipeline's replies fill a record by position, so a record with a field too few or too many for the commands written is refused at check time"
+  COMMENT "// feature: a pipeline's replies come back in the shape the commands went in, so an array of commands can't fill a record (its fields are found by name) and named commands can't fill an array"
   WHITESPACE "\n"
   COMMENT "// describes: \"Redis\""
   WHITESPACE "\n"
-  COMMENT "// expect: error E0721"
+  COMMENT "// expect: error E0761"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -29,6 +29,11 @@ SOURCE_FILE
       IMPORT_ITEM
         NAME_REF
           IDENT "Redis"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "RedisCommand"
       COMMA ","
       WHITESPACE " "
       IMPORT_ITEM
@@ -91,13 +96,15 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// Three commands, two fields: the `GET`'s reply has nowhere to go."
+    COMMENT "// One command per field, written in the call: the fix names each in the"
+    WHITESPACE "\n"
+    COMMENT "// order the record declares them, which is how they were read before."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
     IDENT_PAT
       NAME
-        IDENT "more"
+        IDENT "written"
     WHITESPACE " "
     EQ "="
     WHITESPACE " "
@@ -148,7 +155,7 @@ SOURCE_FILE
             IDENT "cache"
           DOT "."
           NAME_REF
-            IDENT "pipeline"
+            IDENT "sendPipeline"
         ARG_LIST
           L_PAREN "("
           NAME_REF
@@ -173,33 +180,35 @@ SOURCE_FILE
               TEMPLATE_FRAGMENT
                 TEMPLATE_TEXT "PTTL hits"
               TEMPLATE_END "`"
-            COMMA ","
-            WHITESPACE " "
-            TEMPLATE_LITERAL
-              NAME_REF
-                IDENT "redis"
-              TEMPLATE_START "`"
-              TEMPLATE_FRAGMENT
-                TEMPLATE_TEXT "GET hits"
-              TEMPLATE_END "`"
             R_BRACK "]"
+          COMMA ","
+          WHITESPACE " "
+          NAMED_ARG
+            NAME_REF
+              IDENT "atomic"
+            WHITESPACE " "
+            EQ "="
+            WHITESPACE " "
+            LITERAL
+              TRUE_KW "true"
           R_PAREN ")"
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// One command, two fields: `remaining` would be filled by nothing."
+    COMMENT "// Built while the program runs: no names to give them."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
     IDENT_PAT
       NAME
-        IDENT "fewer"
+        IDENT "built"
     WHITESPACE " "
     EQ "="
     WHITESPACE " "
     LAMBDA_EXPR
       PARAM_LIST
         L_PAREN "("
+        WHITESPACE "\n    "
         PARAM
           IDENT_PAT
             NAME
@@ -210,6 +219,23 @@ SOURCE_FILE
             PATH_TYPE
               NAME_REF
                 IDENT "Redis"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "commands"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "RedisCommand"
+              L_BRACK "["
+              R_BRACK "]"
+        COMMA ","
+        WHITESPACE "\n"
         R_PAREN ")"
       RET_TYPE
         COLON ":"
@@ -237,6 +263,79 @@ SOURCE_FILE
             GT ">"
       WHITESPACE " "
       FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "cache"
+          DOT "."
+          NAME_REF
+            IDENT "sendPipeline"
+        ARG_LIST
+          L_PAREN "("
+          NAME_REF
+            IDENT "Window"
+          COMMA ","
+          WHITESPACE " "
+          NAME_REF
+            IDENT "commands"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Named, into an array."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "counted"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "cache"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Redis"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+              L_BRACK "["
+              R_BRACK "]"
+            COMMA ","
+            WHITESPACE " "
+            UNION_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "RedisError"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "DecodeError"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
       WHITESPACE "\n    "
       CALL_EXPR
         FIELD_EXPR
@@ -244,33 +343,49 @@ SOURCE_FILE
             IDENT "cache"
           DOT "."
           NAME_REF
-            IDENT "pipeline"
+            IDENT "sendPipeline"
         ARG_LIST
           L_PAREN "("
-          NAME_REF
-            IDENT "Window"
+          TYPE_ARG_EXPR
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+              L_BRACK "["
+              R_BRACK "]"
           COMMA ","
           WHITESPACE " "
-          ARRAY_EXPR
-            L_BRACK "["
-            TEMPLATE_LITERAL
+          OBJECT_EXPR
+            L_CURLY "{"
+            WHITESPACE " "
+            OBJECT_FIELD
               NAME_REF
-                IDENT "redis"
-              TEMPLATE_START "`"
-              TEMPLATE_FRAGMENT
-                TEMPLATE_TEXT "INCR hits"
-              TEMPLATE_END "`"
-            R_BRACK "]"
-          COMMA ","
-          WHITESPACE " "
-          NAMED_ARG
-            NAME_REF
-              IDENT "atomic"
+                IDENT "hits"
+              COLON ":"
+              WHITESPACE " "
+              TEMPLATE_LITERAL
+                NAME_REF
+                  IDENT "redis"
+                TEMPLATE_START "`"
+                TEMPLATE_FRAGMENT
+                  TEMPLATE_TEXT "INCR hits"
+                TEMPLATE_END "`"
+            COMMA ","
             WHITESPACE " "
-            EQ "="
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "visits"
+              COLON ":"
+              WHITESPACE " "
+              TEMPLATE_LITERAL
+                NAME_REF
+                  IDENT "redis"
+                TEMPLATE_START "`"
+                TEMPLATE_FRAGMENT
+                  TEMPLATE_TEXT "INCR visits"
+                TEMPLATE_END "`"
             WHITESPACE " "
-            LITERAL
-              TRUE_KW "true"
+            R_CURLY "}"
           R_PAREN ")"
     SEMICOLON ";"
   WHITESPACE "\n\n"

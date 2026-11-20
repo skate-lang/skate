@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`cache.pipeline(Type, commands)` sends several commands in one write and reads their replies, in order, as an array or a record by position, and `atomic = true` runs them with no other client's command between; a record without a field per command is refused before anything is sent, and a server that isn't there is a `ConnectError`"
+description: "`cache.sendPipeline(Type, commands)` sends several commands in one write and reads their replies in the shape the commands went in, an array as an array and commands named in the call as a record by name, and `atomic = true` runs them with no other client's command between; a record type a generic function passes on with unnamed commands is refused before anything is sent, and a server that isn't there is a `ConnectError`"
 ---
 global g15 nowhere: Redis = index.nowhere
 
@@ -23,9 +23,9 @@ fn index.said(result%0: Result<string, DecodeError | ConnectError | CommandError
 
 fn index.counted(cache%0: Redis, visitor%1: string): Result<string, DecodeError | ConnectError | CommandError> {
     let window%3: Window = {
-        let result%2: Result<Window, DecodeError | ConnectError | CommandError> = call @skate.redis.Redis.pipeline(cache%0, type Window, [call @skate.redis.words(["INCR", add("rate:", visitor%1)]: string[], "INCR rate:?"), call @skate.redis.words(["PTTL", add("rate:", visitor%1)]: string[], "PTTL rate:?")]: RedisCommand[], true)
+        let result%2: Result<Window, DecodeError | ConnectError | CommandError> = call @skate.redis.sendNamedPipeline(cache%0, type Window, [call @skate.redis.words(["INCR", add("rate:", visitor%1)]: string[], "INCR rate:?"), call @skate.redis.words(["PTTL", add("rate:", visitor%1)]: string[], "PTTL rate:?")]: RedisCommand[], ["count", "remaining"]: string[], true)
         if is_failure(result%2) {
-            return propagate(result%2) @2184
+            return propagate(result%2) @2409
         }
         unwrap_ok(result%2)
     }
@@ -38,36 +38,36 @@ fn index.lengths(cache%0: Redis, keys%1: string[]): Result<string, DecodeError |
             let arg0%2: Redis = cache%0
             let arg1%3: integer[] = type integer[]
             let arg2%4: RedisCommand[] = call @skate.array.$Item[].map(keys%1, coerce(closure index.lengths#1 [] to (item: string) => RedisCommand))
-            let arg3%5: boolean = call @skate.redis.pipeline#default.atomic(arg0%2, arg1%3, arg2%4)
-            call @skate.redis.Redis.pipeline(arg0%2, arg1%3, arg2%4, arg3%5)
+            let arg3%5: boolean = call @skate.redis.sendPipeline#default.atomic(arg0%2, arg1%3, arg2%4)
+            call @skate.redis.Redis.sendPipeline(arg0%2, arg1%3, arg2%4, arg3%5)
         }
         if is_failure(result%6) {
-            return propagate(result%6) @2542
+            return propagate(result%6) @2791
         }
         unwrap_ok(result%6)
     }
     return ok(to_text(call @skate.array.$Item[].length(all%7)))
 }
 
-fn index.uncounted(cache%0: Redis, commands%1: RedisCommand[]): Result<string, DecodeError | ConnectError | CommandError> {
-    let read%7: Window = {
-        let result%6: Result<Window, DecodeError | ConnectError | CommandError> = {
-            let arg0%2: Redis = cache%0
-            let arg1%3: Window = type Window
-            let arg2%4: RedisCommand[] = commands%1
-            let arg3%5: boolean = call @skate.redis.pipeline#default.atomic(arg0%2, arg1%3, arg2%4)
-            call @skate.redis.Redis.pipeline(arg0%2, arg1%3, arg2%4, arg3%5)
+fn index.passedOn(cache%0: Redis, $Replies%1: type, commands%2: RedisCommand[]): Result<string, DecodeError | ConnectError | CommandError> {
+    {
+        let result%7: Result<$Replies, DecodeError | ConnectError | CommandError> = {
+            let arg0%3: Redis = cache%0
+            let arg1%4: $Replies = type $Replies
+            let arg2%5: RedisCommand[] = commands%2
+            let arg3%6: boolean = call @skate.redis.sendPipeline#default.atomic(arg0%3, arg1%4, arg2%5)
+            call @skate.redis.Redis.sendPipeline(arg0%3, arg1%4, arg2%5, arg3%6)
         }
-        if is_failure(result%6) {
-            return propagate(result%6) @2857
+        if is_failure(result%7) {
+            return propagate(result%7) @3172
         }
-        unwrap_ok(result%6)
+        unwrap_ok(result%7)
     }
-    return ok(to_text(read%7.count#0))
+    return ok("sent")
 }
 
-fn index.main(): { atomic: string, plain: string, short: string } {
-    return record { call index.said(call index.counted(g15, "ann")), call index.said(call index.lengths(g15, ["queue:a", "queue:b"]: string[])), call index.said(call index.uncounted(g15, [call @skate.redis.words(["INCR", "a"]: string[], "INCR a"), call @skate.redis.words(["PTTL", "a"]: string[], "PTTL a"), call @skate.redis.words(["GET", "a"]: string[], "GET a")]: RedisCommand[])) }
+fn index.main(): { atomic: string, plain: string, unnamed: string } {
+    return record { call index.said(call index.counted(g15, "ann")), call index.said(call index.lengths(g15, ["queue:a", "queue:b"]: string[])), call index.said(call index.passedOn(g15, type Window, [call @skate.redis.words(["INCR", "a"]: string[], "INCR a"), call @skate.redis.words(["PTTL", "a"]: string[], "PTTL a")]: RedisCommand[])) }
 }
 
 fn index.nowhere(): Redis {

@@ -1,0 +1,25 @@
+// feature: a pipeline's replies come back in the shape the commands went in, so an array of commands can't fill a record (its fields are found by name) and named commands can't fill an array
+// describes: "Redis"
+// expect: error E0761
+
+import @skate.redis [redis, Redis, RedisCommand, RedisError];
+import @skate.errors [DecodeError];
+
+type Window = { count: integer, remaining: integer };
+
+// One command per field, written in the call: the fix names each in the
+// order the record declares them, which is how they were read before.
+constant written = (cache: Redis): Result<Window, RedisError | DecodeError> =>
+    cache.sendPipeline(Window, [redis`INCR hits`, redis`PTTL hits`], atomic = true);
+
+// Built while the program runs: no names to give them.
+constant built = (
+    cache: Redis,
+    commands: RedisCommand[],
+): Result<Window, RedisError | DecodeError> => cache.sendPipeline(Window, commands);
+
+// Named, into an array.
+constant counted = (cache: Redis): Result<integer[], RedisError | DecodeError> =>
+    cache.sendPipeline(integer[], { hits: redis`INCR hits`, visits: redis`INCR visits` });
+
+export constant main = (): string => 'unreachable';
