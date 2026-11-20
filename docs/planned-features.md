@@ -142,6 +142,11 @@ language as currently designed; this file lists what comes after it.
 
 ## Possible
 
+- **Shaping Markdown's elements.** Like react-markdown's `components`:
+  `renderMarkdown(text, elements = { link: html`<a class="x" href="{$href}">{$content}</a>` })`,
+  each element an `Html` template with typed holes (`content`, plus
+  `href`, `level`, `language`…), as i18n fills markup. Escaping and the
+  URL check still apply. `topHeading` would become one case of it.
 - **Bit operations as functions** (`combineBits`, `shiftBits`), never
   operators. Not needed yet: the QR encoder is native, and the registry
   needs none. Add them when a real Skate program, a binary format or
