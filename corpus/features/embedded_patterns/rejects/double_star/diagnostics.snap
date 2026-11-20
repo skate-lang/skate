@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a pattern has no `**`: `*` stays within one part of the path, and the fix uses one"
+---
+error[E0652]: `**` in `assets/**.css` isn't a pattern Skate knows
+  ╭▸ src/index.sk8:7:29
+  │
+7 │ constant styles = embedFile('assets/**.css');
+  │                             ━━━━━━━━━━━━━━━ `**` here
+  │
+  ╰ note: In a pattern, `*` stands for any characters within one part of the path, never `/`, so it can't reach into folders below. A `**` that would has no meaning of its own.
+help: use one `*`, and name each folder on the way: `embedFile('assets/*.css')`
+  ╭╴
+7 - constant styles = embedFile('assets/**.css');
+7 + constant styles = embedFile('assets/*.css');
+  ╰╴

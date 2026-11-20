@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a pattern's `*` never matches `/`, and a file it would match by going past one is named in the fix"
+---
+error[E0766]: no file in `assets/` matches `assets/*.css`
+  ╭▸ src/index.sk8:8:29
+  │
+8 │ constant styles = embedFile('assets/*.css');
+  │                             ━━━━━━━━━━━━━━ matches nothing
+  │
+  ╰ note: A pattern names one file whose name a build changes, such as `app.3f9a1c.css`: `*` stands for any characters within one part of the path, never `/`, and the pattern must match exactly one file.
+help: `*` doesn't go past `/`, and `assets/css/app.3f9a1c.css` is in a folder below: name the folder, `embedFile('assets/css/*.css')`
+  ╭╴
+8 │ constant styles = embedFile('assets/css/*.css');
+  ╰╴                                    ++++

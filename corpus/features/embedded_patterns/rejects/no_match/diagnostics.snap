@@ -1,0 +1,21 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a pattern that matches no file is a check error listing what the folder holds, and one whose folder isn't there is said as for a path"
+---
+error[E0766]: no file in `assets/` matches `assets/app.*.css`
+  ╭▸ src/index.sk8:8:29
+  │
+8 │ constant styles = embedFile('assets/app.*.css');
+  │                             ━━━━━━━━━━━━━━━━━━ matches nothing
+  │
+  ├ note: A pattern names one file whose name a build changes, such as `app.3f9a1c.css`: `*` stands for any characters within one part of the path, never `/`, and the pattern must match exactly one file.
+  ╰ help: `assets/` holds `app.js` and `site.css`: correct the pattern, or build the file it names first
+
+error[E0651]: there's no file `assets/dist/app.*.js` in this project
+   ╭▸ src/index.sk8:10:29
+   │
+10 │ constant script = embedFile('assets/dist/app.*.js');
+   │                             ━━━━━━━━━━━━━━━━━━━━━━ no `assets/dist` folder
+   │
+   ├ note: An embedded file's path starts from the folder that holds `skate.toml`, not from `src/` and not from the file the call is in.
+   ╰ help: `assets/` holds `app.js` and `site.css`: correct the path, or add the file

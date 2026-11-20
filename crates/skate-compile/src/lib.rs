@@ -109,6 +109,7 @@ impl<'a> Compiler<'a> {
             .embedded
             .iter()
             .map(|file| skate_bytecode::EmbeddedFile {
+                written: file.written.clone(),
                 path: file.path.clone(),
                 hash: file.hash,
                 contents: file.contents.clone(),

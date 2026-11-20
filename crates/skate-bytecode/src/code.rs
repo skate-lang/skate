@@ -53,7 +53,11 @@ pub struct Code {
 /// A file made part of the program.
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct EmbeddedFile {
-    /// The path as written in `embedFile`.
+    /// The path as written in `embedFile`: a pattern
+    /// (`assets/app.*.css`), or the same as `path`. What the development
+    /// server watches.
+    pub written: String,
+    /// The path read, from the project's folder: `file.path`.
     pub path: String,
     /// SHA-256 of `contents`, worked out when the file was read: checked
     /// again by `skate check` on a built program.

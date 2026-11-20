@@ -1,0 +1,10 @@
+// feature: what a pattern matches is refused by the path rules, so a match whose name starts with `.` can't be embedded
+// describes: "Embedded files"
+// expect: error E0652
+
+import @skate.embed [embedFile];
+
+// `assets/` holds `.theme.css` and `logo.png`.
+constant styles = embedFile('assets/*.css');
+
+export constant main = (): string => 'never called';

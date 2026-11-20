@@ -10,6 +10,11 @@
 //! touched: absolute, `..`, `.`, `\`, empty parts, a part starting with
 //! `.`. On disk, each part must name its entry exactly, capitals
 //! included, on every platform, and no part may be a symbolic link.
+//!
+//! A path may be a pattern, `assets/app.*.css`, for a file whose name a
+//! build changes: `*` stands for any characters within one part, never
+//! `/`, and the pattern must match exactly one entry, which is then read
+//! by the same rules as a path written out.
 
 use std::ops::Range;
 use std::path::Path;
@@ -26,7 +31,10 @@ pub const LIMIT: u64 = 64 << 20;
 /// A file read for embedding.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Embedded {
-    /// The path as written: `assets/site.css`.
+    /// The path as written in the call: `assets/app.*.css`.
+    pub written: String,
+    /// The path read, from the project's folder: `assets/app.3f9a1c.css`,
+    /// the same as `written` for a path with no `*`.
     pub path: String,
     pub contents: Vec<u8>,
     /// SHA-256 of `contents`.
@@ -85,6 +93,190 @@ pub enum Problem {
     NotRegular,
     /// Over [`LIMIT`]: its size.
     TooLarge(u64),
+    /// A part holding `**`: the path with `*` in its place.
+    DoubleStar(String),
+    /// A pattern that matches nothing.
+    NoMatch {
+        /// The folder its first `*` is in, as a path (`""` for the
+        /// project's folder), and what it holds.
+        folder: String,
+        holds: Vec<String>,
+        /// A file in a folder below that the pattern would match if `*`
+        /// went past `/`: `assets/css/app.3f9a1c.css`.
+        deeper: Option<String>,
+    },
+    /// A pattern that matches more than one entry: each, sorted.
+    SeveralMatches(Vec<String>),
+}
+
+/// Whether `path` is a pattern: it has a `*`.
+pub fn is_pattern(path: &str) -> bool {
+    path.contains('*')
+}
+
+/// The one path `pattern` matches under `root`, from `root`, or why
+/// there isn't one; a path with no `*` is itself. The folder before the
+/// first `*` is found by the path rules (its capitals exact, no link);
+/// what the pattern matches isn't checked here, since [`read`] does
+/// that, so a `.`-name, a folder or a link counts as a match and is
+/// refused when read.
+pub fn find(root: Option<&Path>, pattern: &str) -> Result<String, Problem> {
+    refuse_text(pattern)?;
+    if !is_pattern(pattern) {
+        return Ok(pattern.to_string());
+    }
+    let Some(root) = root else {
+        return Err(Problem::NoProject);
+    };
+    let parts: Vec<&str> = pattern.split('/').collect();
+    let first = parts.iter().position(|p| is_pattern(p)).unwrap_or(0);
+    let prefix = parts[..first].join("/");
+    if !prefix.is_empty() {
+        // Said as it would be for a file's folder, with the rest of the
+        // pattern kept in the fix.
+        let rest = parts[first..].join("/");
+        match read(Some(root), &prefix, &[]) {
+            Err(Problem::Folder(_)) => {}
+            Err(Problem::Case {
+                actual,
+                written_part,
+                actual_part,
+            }) => {
+                return Err(Problem::Case {
+                    actual: format!("{actual}/{rest}"),
+                    written_part,
+                    actual_part,
+                });
+            }
+            Err(Problem::Missing {
+                first_missing,
+                folder,
+                holds,
+                near,
+                ..
+            }) => {
+                return Err(Problem::Missing {
+                    first_missing,
+                    folder,
+                    holds,
+                    elsewhere: None,
+                    near: near.map(|near| format!("{near}/{rest}")),
+                });
+            }
+            Err(problem) => return Err(problem),
+            // A file where the folder should be: nothing is in it.
+            Ok(_) => {
+                return Err(Problem::Missing {
+                    first_missing: parts[..=first].join("/"),
+                    folder: parts[..first - 1].join("/"),
+                    holds: listing(root.join(&prefix).parent().unwrap_or(root)),
+                    elsewhere: None,
+                    near: None,
+                });
+            }
+        }
+    }
+    let mut found: Vec<String> = vec![prefix.clone()];
+    for (i, part) in parts.iter().enumerate().skip(first) {
+        let last = i + 1 == parts.len();
+        let mut next = Vec::new();
+        for so_far in &found {
+            let dir = root.join(so_far);
+            for name in entries(&dir) {
+                let matches = if is_pattern(part) {
+                    glob(part, &name)
+                } else {
+                    name == *part
+                };
+                // A part before the last must be a folder to go on in; a
+                // link to one goes on, and is refused when read.
+                if !matches || (!last && !dir.join(&name).is_dir()) {
+                    continue;
+                }
+                next.push(if so_far.is_empty() {
+                    name
+                } else {
+                    format!("{so_far}/{name}")
+                });
+            }
+        }
+        found = next;
+    }
+    found.sort();
+    match found.len() {
+        1 => Ok(found.remove(0)),
+        0 => {
+            let at = root.join(&prefix);
+            // Only for a pattern whose one `*` part is its last.
+            let deeper = (first + 1 == parts.len())
+                .then(|| deeper(&at, parts[first]))
+                .flatten()
+                .map(|below| {
+                    if prefix.is_empty() {
+                        below
+                    } else {
+                        format!("{prefix}/{below}")
+                    }
+                });
+            Err(Problem::NoMatch {
+                folder: prefix,
+                holds: listing(&at),
+                deeper,
+            })
+        }
+        _ => Err(Problem::SeveralMatches(found)),
+    }
+}
+
+/// Whether `name` matches `pattern`, where each `*` stands for any
+/// characters, or none.
+fn glob(pattern: &str, name: &str) -> bool {
+    let pieces: Vec<&str> = pattern.split('*').collect();
+    let Some((first, rest)) = pieces.split_first() else {
+        return false;
+    };
+    let Some(mut left) = name.strip_prefix(first) else {
+        return false;
+    };
+    let Some((last, middle)) = rest.split_last() else {
+        return left.is_empty();
+    };
+    for piece in middle {
+        match left.find(piece) {
+            Some(at) => left = &left[at + piece.len()..],
+            None => return false,
+        }
+    }
+    left.ends_with(last)
+}
+
+/// The first file in a folder below `dir` (four down at most, nearest
+/// first, then by name) whose path from `dir` matches `part` if `*` went
+/// past `/`: what a pattern missing a folder meant.
+fn deeper(dir: &Path, part: &str) -> Option<String> {
+    let mut level: Vec<String> = listing(dir)
+        .into_iter()
+        .filter(|name| dir.join(name).is_dir() && !dir.join(name).is_symlink())
+        .collect();
+    for _ in 0..4 {
+        let mut next = Vec::new();
+        for folder in &level {
+            for name in listing(&dir.join(folder)) {
+                let below = format!("{folder}/{name}");
+                let at = dir.join(&below);
+                if at.is_symlink() {
+                    continue;
+                }
+                if at.is_dir() {
+                    next.push(below);
+                } else if glob(part, &below) {
+                    return Some(below);
+                }
+            }
+        }
+        level = next;
+    }
+    None
 }
 
 /// The file at `path` under `root`, read and hashed. `nearby` are
@@ -182,6 +374,7 @@ pub fn read(root: Option<&Path>, path: &str, nearby: &[String]) -> Result<Embedd
         return Err(Problem::TooLarge(contents.len() as u64));
     }
     Ok(Embedded {
+        written: path.to_string(),
         path: path.to_string(),
         hash: sha256(&contents),
         contents,
@@ -211,6 +404,13 @@ fn refuse_text(path: &str) -> Result<(), Problem> {
         && refuse_text(rest).is_ok()
     {
         return Err(Problem::DotSlash(rest.to_string()));
+    }
+    if path.contains("**") {
+        let mut fixed = path.to_string();
+        while fixed.contains("**") {
+            fixed = fixed.replace("**", "*");
+        }
+        return Err(Problem::DoubleStar(fixed));
     }
     let parts: Vec<&str> = path.split('/').collect();
     if parts.contains(&"..") {
@@ -473,8 +673,82 @@ pub(crate) fn diagnostic(
         .primary(here, size(*bytes))
         .note("An embedded file is inside the built program and in the server's memory the whole time it runs.")
         .help("serve a file this large from a disk or a file host, and link to it from the page"),
+        Problem::DoubleStar(fixed) => Diagnostic::error(
+            "E0652",
+            format!("`**` in `{path}` isn't a pattern Skate knows"),
+        )
+        .primary(here, "`**` here")
+        .note("In a pattern, `*` stands for any characters within one part of the path, never `/`, so it can't reach into folders below. A `**` that would has no meaning of its own.")
+        .suggest(
+            format!(
+                "use one `*`, and name each folder on the way: {}",
+                call(callee, fixed)
+            ),
+            [Edit::replace(inner, fixed.clone())],
+            Applicability::NeedsReview,
+        ),
+        Problem::NoMatch {
+            folder,
+            holds,
+            deeper,
+        } => {
+            let shown = if folder.is_empty() {
+                "the project's folder".to_string()
+            } else {
+                format!("`{folder}/`")
+            };
+            let diagnostic = Diagnostic::error(
+                "E0766",
+                format!("no file in {shown} matches `{path}`"),
+            )
+            .primary(here, "matches nothing")
+            .note(PATTERN);
+            match deeper {
+                Some(below) => {
+                    let (dir, _) = below.rsplit_once('/').unwrap_or(("", below));
+                    let last = path.rsplit('/').next().unwrap_or(path);
+                    let name = below.rsplit('/').next().unwrap_or(below);
+                    let fixed = if glob(last, name) {
+                        format!("{dir}/{last}")
+                    } else {
+                        below.clone()
+                    };
+                    diagnostic.suggest(
+                        format!(
+                            "`*` doesn't go past `/`, and `{below}` is in a folder below: name the folder, {}",
+                            call(callee, &fixed)
+                        ),
+                        [Edit::replace(inner, fixed.clone())],
+                        Applicability::NeedsReview,
+                    )
+                }
+                None => diagnostic.help(format!(
+                    "{shown} holds {}: correct the pattern, or build the file it names first",
+                    names(holds)
+                )),
+            }
+        }
+        Problem::SeveralMatches(found) => {
+            let one = found.last().map_or("assets/site.css", String::as_str);
+            Diagnostic::error(
+                "E0767",
+                format!(
+                    "`{path}` matches {} files, and `{callee}` takes exactly one",
+                    found.len()
+                ),
+            )
+            .primary(here, format!("matches {}", names(found)))
+            .note(PATTERN)
+            .help(format!(
+                "a previous build's file may still be there: remove the one that's out of date. Or make the pattern match only one, or name one file in full: {}",
+                call(callee, one)
+            ))
+        }
     }
 }
+
+/// What a pattern is, for its diagnostics.
+const PATTERN: &str = "A pattern names one file whose name a build changes, such as `app.3f9a1c.css`: `*` stands for any characters within one part of the path, never `/`, and the pattern must match exactly one file.";
 
 /// L0013: a file large enough to think twice about.
 pub(crate) fn large(file: FileId, at: Range<usize>, path: &str, bytes: u64) -> Diagnostic {
@@ -510,10 +784,40 @@ mod tests {
             ("a/./x.css", Problem::NotAPath),
             (".env", Problem::Hidden(".env".to_string())),
             ("a/.git/config", Problem::Hidden(".git".to_string())),
+            ("a/**/x.css", Problem::DoubleStar("a/*/x.css".to_string())),
+            ("a/***.css", Problem::DoubleStar("a/*.css".to_string())),
         ] {
             assert_eq!(refuse_text(path), Err(problem), "{path}");
         }
         assert_eq!(refuse_text("assets/site.min.css"), Ok(()));
+    }
+
+    /// Each `*` stands for any characters, none included, and the
+    /// pieces between must all be there, in order, without overlapping.
+    #[test]
+    fn a_star_stands_for_any_characters() {
+        for (pattern, name) in [
+            ("app.*.css", "app.3f9a1c.css"),
+            ("app.*.css", "app..css"),
+            ("*", "anything"),
+            ("*.css", ".css"),
+            ("a*b*c", "abc"),
+            ("a*b*c", "axxbyyc"),
+            ("*x*x", "xx"),
+        ] {
+            assert!(glob(pattern, name), "{pattern} should match {name}");
+        }
+        for (pattern, name) in [
+            ("app.*.css", "app.css"),
+            ("app.*.css", "app.3f9a1c.js"),
+            ("app.*.css", "admin.3f9a1c.css"),
+            ("app.*.css", "xapp.1.css"),
+            ("a*b*c", "acb"),
+            ("ab*bc", "abc"),
+            ("*x*x", "x"),
+        ] {
+            assert!(!glob(pattern, name), "{pattern} shouldn't match {name}");
+        }
     }
 
     #[test]

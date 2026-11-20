@@ -1,0 +1,10 @@
+// feature: a pattern's `*` never matches `/`, and a file it would match by going past one is named in the fix
+// describes: "Embedded files"
+// expect: error E0766
+
+import @skate.embed [embedFile];
+
+// The file is `assets/css/app.3f9a1c.css`, a folder below.
+constant styles = embedFile('assets/*.css');
+
+export constant main = (): string => 'never called';

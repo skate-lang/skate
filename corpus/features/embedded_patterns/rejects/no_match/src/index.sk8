@@ -1,0 +1,12 @@
+// feature: a pattern that matches no file is a check error listing what the folder holds, and one whose folder isn't there is said as for a path
+// describes: "Embedded files"
+// expect: error E0766
+
+import @skate.embed [embedFile];
+
+// `assets/` holds `app.js` and `site.css`: neither is `app.<something>.css`.
+constant styles = embedFile('assets/app.*.css');
+// No `assets/dist/` folder.
+constant script = embedFile('assets/dist/app.*.js');
+
+export constant main = (): string => 'never called';

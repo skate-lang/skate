@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a pattern that matches more than one file is a check error naming each, with a help that a previous build's file may remain"
+---
+error[E0767]: `assets/app.*.css` matches 2 files, and `embedFile` takes exactly one
+  ╭▸ src/index.sk8:8:29
+  │
+8 │ constant styles = embedFile('assets/app.*.css');
+  │                             ━━━━━━━━━━━━━━━━━━ matches `assets/app.111aaa.css` and `assets/app.222bbb.css`
+  │
+  ├ note: A pattern names one file whose name a build changes, such as `app.3f9a1c.css`: `*` stands for any characters within one part of the path, never `/`, and the pattern must match exactly one file.
+  ╰ help: a previous build's file may still be there: remove the one that's out of date. Or make the pattern match only one, or name one file in full: `embedFile('assets/app.222bbb.css')`

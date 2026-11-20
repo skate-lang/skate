@@ -572,9 +572,14 @@ fn write_module(
     // size and the start of its hash, never its bytes.
     for (i, file) in module.embedded.iter().enumerate() {
         let hash: String = file.hash[..4].iter().map(|b| format!("{b:02x}")).collect();
+        let written = if file.written == file.path {
+            String::new()
+        } else {
+            format!(" (matched by '{}')", file.written)
+        };
         let _ = writeln!(
             out,
-            "embedded #{i} '{}': {} bytes, sha256 {hash}…",
+            "embedded #{i} '{}'{written}: {} bytes, sha256 {hash}…",
             file.path,
             file.contents.len()
         );

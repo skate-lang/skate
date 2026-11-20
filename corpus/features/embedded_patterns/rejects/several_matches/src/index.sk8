@@ -1,0 +1,10 @@
+// feature: a pattern that matches more than one file is a check error naming each, with a help that a previous build's file may remain
+// describes: "Embedded files"
+// expect: error E0767
+
+import @skate.embed [embedFile];
+
+// The last build's `app.111aaa.css` is still beside `app.222bbb.css`.
+constant styles = embedFile('assets/app.*.css');
+
+export constant main = (): string => 'never called';

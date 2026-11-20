@@ -67,8 +67,27 @@ impl Checker<'_> {
         // entry.
         let index = match self.embedded_at(root.as_deref(), &path) {
             Some(index) => index,
-            None => match embed::read(root.as_deref(), &path, &nearby) {
-                Ok(read) => {
+            // A pattern's one match is then read as a path written out,
+            // and what's wrong with it is said under its own name.
+            None => match embed::find(root.as_deref(), &path).map(|found| {
+                let read = embed::read(root.as_deref(), &found, &nearby);
+                (found, read)
+            }) {
+                Err(problem) => {
+                    let diagnostic = embed::diagnostic(file, at, &callee, &path, &problem);
+                    self.analysis.diagnostics.push(diagnostic);
+                    return Some(self.error_expr(node));
+                }
+                Ok((found, Err(problem))) => {
+                    let diagnostic = embed::diagnostic(file, at, &callee, &found, &problem);
+                    self.analysis.diagnostics.push(diagnostic);
+                    return Some(self.error_expr(node));
+                }
+                Ok((_, Ok(read))) => {
+                    let read = embed::Embedded {
+                        written: path.clone(),
+                        ..read
+                    };
                     let large = read.contents.len() as u64 > LARGE;
                     if large {
                         let size = read.contents.len() as u64;
@@ -80,23 +99,18 @@ impl Checker<'_> {
                     self.embedded_roots.push(root.clone());
                     self.module.embedded.len() as u32 - 1
                 }
-                Err(problem) => {
-                    let diagnostic = embed::diagnostic(file, at, &callee, &path, &problem);
-                    self.analysis.diagnostics.push(diagnostic);
-                    return Some(self.error_expr(node));
-                }
             },
         };
         Some(self.make(node, ExprKind::EmbeddedFile(index), ret))
     }
 
-    /// The entry already read for `path` under `root`.
+    /// The entry already read for `path`, as written, under `root`.
     fn embedded_at(&self, root: Option<&Path>, path: &str) -> Option<u32> {
         self.module
             .embedded
             .iter()
             .zip(&self.embedded_roots)
-            .position(|(e, r)| e.path == path && r.as_deref() == root)
+            .position(|(e, r)| e.written == path && r.as_deref() == root)
             .map(|i| i as u32)
     }
 
@@ -180,7 +194,7 @@ impl Checker<'_> {
 
     /// The path an argument was embedded from, when it can be traced: an
     /// `embedFile('…')` call, or a name declared as one. With where that
-    /// call is.
+    /// call is. For a pattern, the path it matches.
     pub(super) fn embedded_path(
         &self,
         arg: &SyntaxNode,
@@ -214,6 +228,15 @@ impl Checker<'_> {
             return None;
         }
         let path = string_value(literal.text().to_string().trim())?;
+        // A pattern stands for the file it matches, whose name is the
+        // one served. One that matches no single file is reported at
+        // the call.
+        let path = if embed::is_pattern(&path) {
+            let root = self.program.embed_root(call_file);
+            embed::find(root, &path).ok()?
+        } else {
+            path
+        };
         Some((path, span(call_file, trimmed_range(&call))))
     }
 

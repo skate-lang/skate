@@ -43,9 +43,14 @@ pub fn disassemble_where(code: &Code, keep: &dyn Fn(&Function) -> bool) -> Strin
     // The embedded files: path, size and hash, never the bytes.
     for (i, file) in code.embedded.iter().enumerate() {
         let hash: String = file.hash.iter().map(|b| format!("{b:02x}")).collect();
+        let written = if file.written == file.path {
+            String::new()
+        } else {
+            format!(" (matched by {:?})", file.written)
+        };
         let _ = writeln!(
             out,
-            "embedded #{i} {:?}: {} bytes, sha256 {hash}",
+            "embedded #{i} {:?}{written}: {} bytes, sha256 {hash}",
             file.path,
             file.contents.len()
         );
