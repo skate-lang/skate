@@ -123,6 +123,10 @@ fn in_project(sources: &Sources, project: &skate_semantics::Project) -> Result<V
         diagnostics.extend(skate_semantics::destinations::check(
             &analysis, &settings, file, &text,
         ));
+        // Every program written in a `Command`, against `[commands]`.
+        diagnostics.extend(skate_semantics::commands::check(
+            &analysis, &settings, file, &text,
+        ));
         // Every database written with its file, against `[files]`.
         diagnostics.extend(skate_semantics::file_grants::check(
             &analysis, &settings, file, &text,

@@ -20,6 +20,7 @@ mod check;
 mod check_errors;
 mod check_lints;
 mod collect;
+pub mod commands;
 mod cycles;
 pub mod destinations;
 pub mod docs;
@@ -149,6 +150,9 @@ pub struct Analysis {
     /// program's own code whose path is a literal, and whether it writes:
     /// what `skate check` reads `[files]` against too.
     pub file_paths: Vec<(ClientDestination, bool)>,
+    /// Each `Command.configure` in the program's own code whose program is a
+    /// literal: what `skate check` reads `[commands] run` against.
+    pub command_programs: Vec<ClientDestination>,
     /// Where each local value is declared, by file and name range: not
     /// parameters, local types or top-level names, which are definitions.
     /// What the lint for names nothing reads looks through.

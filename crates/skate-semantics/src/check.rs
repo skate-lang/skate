@@ -5500,6 +5500,22 @@ impl Checker<'_> {
                     range: trimmed_range(literal),
                 });
         }
+        if name == "Command.configure"
+            && self.program.info(callee_def.file).module == "@skate.command"
+            && !self.program.info(file).is_std
+            && let Some(literal) = args.first()
+            && literal.kind() == LITERAL
+            && !literal.text().to_string().contains('\\')
+            && let Some(text) = string_value(literal.text().to_string().trim())
+        {
+            self.analysis
+                .command_programs
+                .push(crate::ClientDestination {
+                    text,
+                    file,
+                    range: trimmed_range(literal),
+                });
+        }
         // A Redis server's host and port, without the user, password or
         // database the URL may also hold; a socket is a file, and any
         // other form the runtime's to refuse.

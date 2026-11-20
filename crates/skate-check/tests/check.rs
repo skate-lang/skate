@@ -326,6 +326,7 @@ Files          read    templates/
                write   guestbook.sqlite
                Relative paths start at the working directory.
 Connects to    https://api.stripe.com
+Runs programs  none: it has no `[commands] run`
 
 Packages       none
 Embedded       nothing
@@ -680,6 +681,103 @@ export constant socket = Redis.configure('unix:///run/redis/redis.sock') ?? pani
     std::fs::write(dir.path().join("skate.toml"), &fixed).unwrap();
     let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+}
+
+/// A `Command`'s literal program is read against every profile's
+/// `[commands] run`, exactly: one every profile lists passes, one only
+/// development lists names the profile that doesn't, one a declared
+/// script lists passes, `/usr/bin/git` isn't `git`, and one nothing
+/// lists is refused under any profile, saying that a program is outside
+/// Skate's checks. The fix adds the line to `[commands] run`, and the
+/// fixed file has nothing left to report. A shell in the list warns.
+#[test]
+fn a_commands_program_is_checked_against_every_profiles_list() {
+    let config = "[commands]\nrun = ['git']\n\n[profiles.development.commands]\nrun = ['tidy']\n\n[scripts.archiver]\nentrypoint = 'archiver.sk8'\n[scripts.archiver.commands]\nrun = ['pg_dump']\n";
+    let source = "import @skate.command [Command];
+
+export constant git = Command.configure('git') ?? panic('git');
+export constant tidy = Command.configure('tidy') ?? panic('tidy');
+export constant dump = Command.configure('pg_dump') ?? panic('pg_dump');
+export constant full = Command.configure('/usr/bin/git') ?? panic('full');
+";
+    let dir = project(config, source);
+    std::fs::write(
+        dir.path().join("src/archiver.sk8"),
+        "import @skate.io [print];\n\nexport constant main = (): void => print('archived');\n",
+    )
+    .unwrap();
+    let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
+    let text = stderr(&output);
+    assert_eq!(output.status.code(), Some(1), "{text}");
+    assert!(
+        text.contains("error[E0769]: `tidy` isn't in `skate.toml`'s `[commands] run` for the `production` profile"),
+        "{text}"
+    );
+    assert!(
+        text.contains(
+            "error[E0769]: `/usr/bin/git` isn't in `skate.toml`'s `[commands] run` for any profile"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains("A program, once started, is outside every check Skate makes"),
+        "{text}"
+    );
+    assert!(!text.contains("`git` isn't"), "{text}");
+    assert!(!text.contains("`pg_dump` isn't"), "{text}");
+    assert!(text.contains("2 errors"), "{text}");
+    let output = check(&[
+        "--no-lint".as_ref(),
+        "--format=json".as_ref(),
+        dir.path().as_os_str(),
+    ]);
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let mut fixed = std::fs::read_to_string(dir.path().join("skate.toml")).unwrap();
+    // Applied from the end, so the first edit's offsets still hold.
+    let mut edits: Vec<(usize, usize, String)> = json["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| {
+            let edit = &d["help"][0]["edits"][0];
+            assert_eq!(edit["span"]["file"], "skate.toml");
+            (
+                edit["span"]["start"].as_u64().unwrap() as usize,
+                edit["span"]["end"].as_u64().unwrap() as usize,
+                edit["replacement"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect();
+    edits.sort();
+    assert_eq!(edits.len(), 2);
+    // Both add to the one list, at its end: one edit, then the other.
+    let (start, end, _) = edits[0].clone();
+    let joined: String = edits
+        .iter()
+        .map(|(_, _, r)| r.as_str())
+        .collect::<Vec<_>>()
+        .join("");
+    fixed.replace_range(start..end, &joined);
+    assert!(
+        fixed.contains("[commands]\nrun = ['git', 'tidy', '/usr/bin/git']\n")
+            || fixed.contains("[commands]\nrun = ['git', '/usr/bin/git', 'tidy']\n"),
+        "{fixed}"
+    );
+    std::fs::write(dir.path().join("skate.toml"), &fixed).unwrap();
+    let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+
+    let dir = project(
+        "[commands]\nrun = ['git', '/bin/sh']\n",
+        "import @skate.command [Command];\n\nexport constant git = Command.configure('git') ?? panic('git');\n",
+    );
+    let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
+    let text = stderr(&output);
+    assert!(
+        text.contains("warning[L0023]: listing `/bin/sh` lets this project run any program"),
+        "{text}"
+    );
+    assert!(!text.contains("listing `git`"), "{text}");
 }
 
 /// A database's literal file is read against every profile's `[files]`:

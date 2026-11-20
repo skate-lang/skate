@@ -30,6 +30,9 @@ pub struct Inspection {
     pub files: Files,
     /// Where every profile may connect (`[network] destinations`).
     pub destinations: Vec<String>,
+    /// The programs every profile may run (`[commands] run`): each, once
+    /// started, is outside every check Skate makes.
+    pub commands: Vec<String>,
     pub packages: Vec<Package>,
     pub embedded: Vec<Embedded>,
     /// The languages a translator serves with gaps that show the
@@ -53,6 +56,9 @@ pub struct ScriptReport {
     pub file: String,
     /// How it's run against the `.sk8r`, with its arguments.
     pub usage: String,
+    /// The programs it may run besides the program's own
+    /// (`[scripts.<name>.commands] run`).
+    pub commands: Vec<String>,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -106,6 +112,10 @@ pub struct ProfileReport {
     pub files: Files,
     /// Where this profile may connect, its own and every profile's.
     pub destinations: Vec<String>,
+    /// What this profile may run, its own and every profile's.
+    pub commands: Vec<String>,
+    /// `[commands] maximum`: how many may run at once.
+    pub commands_maximum: usize,
 }
 
 /// A profile's `[websockets]`, sizes and durations as written.
@@ -133,6 +143,7 @@ pub fn inspect(compiled: &Compiled, config: &Config, name: &str) -> Inspection {
         write: common(config, |p| entries(&p.files.write)),
     };
     let destinations = common(config, |p| texts(&p.destinations));
+    let commands = common(config, |p| p.commands.texts());
     Inspection {
         built_by: VERSION.to_string(),
         runs: Runs {
@@ -161,6 +172,16 @@ pub fn inspect(compiled: &Compiled, config: &Config, name: &str) -> Inspection {
                 let script_name = script.name.clone()?;
                 Some(ScriptReport {
                     usage: crate::script::usage(script, &format!("{name} {script_name}")),
+                    commands: config
+                        .script(&script_name)
+                        .map(|declared| {
+                            declared
+                                .commands
+                                .iter()
+                                .map(|e| e.program.clone())
+                                .collect()
+                        })
+                        .unwrap_or_default(),
                     name: script_name,
                     file: script.file.clone(),
                 })
@@ -168,6 +189,7 @@ pub fn inspect(compiled: &Compiled, config: &Config, name: &str) -> Inspection {
             .collect(),
         files: common_files,
         destinations,
+        commands,
         packages: compiled
             .packages
             .iter()
@@ -223,6 +245,8 @@ pub fn inspect(compiled: &Compiled, config: &Config, name: &str) -> Inspection {
                 logs_every_request: p.log.requests,
                 files: files(Some(p)),
                 destinations: texts(&p.destinations),
+                commands: p.commands.texts(),
+                commands_maximum: p.commands.maximum,
             })
             .collect(),
     }
@@ -306,6 +330,34 @@ impl Inspection {
                 self.destinations.join("\n               ")
             }
         ));
+        let scripts_run = self.scripts.iter().any(|s| !s.commands.is_empty());
+        let profiles_run = self
+            .profiles
+            .iter()
+            .any(|p| p.commands.iter().any(|c| !self.commands.contains(c)));
+        out.push_str(&format!(
+            "{:<14} {}\n",
+            "Runs programs",
+            if self.commands.is_empty() {
+                "none: it has no `[commands] run`".to_string()
+            } else {
+                self.commands.join("\n               ")
+            }
+        ));
+        for script in self.scripts.iter().filter(|s| !s.commands.is_empty()) {
+            out.push_str(&format!(
+                "{:<14} {} also runs {}\n",
+                "",
+                script.name,
+                script.commands.join(", ")
+            ));
+        }
+        if !self.commands.is_empty() || scripts_run || profiles_run {
+            out.push_str(&format!(
+                "{:<14} A program, once started, is outside every check Skate makes: it\n{:<14} reads any file its user can and connects anywhere.\n",
+                "", ""
+            ));
+        }
         out.push('\n');
         out.push_str(&format!(
             "{:<14} {}\n",
@@ -446,6 +498,21 @@ impl Inspection {
                 .collect();
             if !own_destinations.is_empty() {
                 row(&mut out, "also connects to", &join(&own_destinations));
+            }
+            let own_commands: Vec<&String> = profile
+                .commands
+                .iter()
+                .filter(|c| !self.commands.contains(c))
+                .collect();
+            if !own_commands.is_empty() {
+                row(&mut out, "also runs", &join(&own_commands));
+            }
+            if !profile.commands.is_empty() {
+                row(
+                    &mut out,
+                    "programs at once",
+                    &profile.commands_maximum.to_string(),
+                );
             }
         }
         out
