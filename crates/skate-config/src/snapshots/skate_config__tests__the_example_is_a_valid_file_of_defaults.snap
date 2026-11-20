@@ -1,6 +1,5 @@
 ---
 source: crates/skate-config/src/tests.rs
-assertion_line: 783
 expression: text
 ---
 # skate.toml: a Skate project's settings.
@@ -65,6 +64,19 @@ skate = '0.3'
 # other cross-origin request but a `GET`, `HEAD` or `OPTIONS` is refused
 # with 403. A profile's list adds to this one.
 # trustedOrigins = []
+
+# The programs the program may run with `Command`, for every profile.
+# With none, it runs no program at all. A program, once started, is
+# outside every check Skate makes: it reads any file its user can and
+# connects anywhere. This list says which programs, not what they do.
+[commands]
+
+# Programs the program may run, each a bare name ('git'), found on
+# `PATH` once as the server starts and never looked up again, or an
+# absolute path ('/usr/bin/convert'). `Command.configure` must be given
+# exactly an entry. No patterns, `~` or `..`. A listed program that
+# isn't found refuses the start. A profile's list adds to this one.
+# run = []
 
 # How the program runs differs by deployment, so the rest is set per
 # profile. `skate serve --profile <name>` picks one, and `production` is
@@ -317,6 +329,21 @@ skate = '0.3'
 # Required with `trustedProxies`, and has no default.
 # forwardedHeader = 'x-forwarded-for'
 
+# The programs this profile may also run, added to the top-level
+# `[commands] run`, and how many may run at once.
+[profiles.production.commands]
+
+# Programs the program may run, each a bare name ('git'), found on
+# `PATH` once as the server starts and never looked up again, or an
+# absolute path ('/usr/bin/convert'). `Command.configure` must be given
+# exactly an entry. No patterns, `~` or `..`. A listed program that
+# isn't found refuses the start. A profile's list adds to this one.
+# run = []
+
+# How many programs may run at once in this process. One more is a
+# `StartError` at once, without waiting.
+# maximum = 4
+
 # The app's own values for this profile, which it reads with
 # `ProfileParameters.decode(Parameters, ProfileParameters.read())` from
 # `@skate.process`. Each profile lists its own, and `skate check` reads
@@ -343,6 +370,11 @@ skate = '0.3'
 # profile's own when it runs.
 # [scripts.prune.network]
 # destinations = ['https://api.example.com']
+
+# Programs this script may also run, added to `[commands]` and the
+# profile's own when it runs.
+# [scripts.prune.commands]
+# run = ['pg_dump']
 
 # Where `skate run -d` keeps this script's files, relative to the
 # profile's `workingDirectory`. Without them, `-d` takes `--log` and

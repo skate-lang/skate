@@ -23,12 +23,19 @@
 //! annotated file listing every setting, as `skate explain config`
 //! prints it.
 
+mod commands;
+#[cfg(test)]
+mod commands_tests;
 #[cfg(test)]
 mod package_tests;
 mod packages;
 mod proxies;
 mod schema;
 
+pub use commands::{
+    CommandEntry, CommandGrants, DEFAULT_MAXIMUM as DEFAULT_COMMANDS_MAXIMUM, SHELLS,
+    command_entry_problem, is_shell,
+};
 pub use packages::{
     CAPABILITIES, Dependency, PackagePolicy, PackageSettings, Revision, Version, is_package_name,
 };
@@ -85,6 +92,8 @@ pub struct Script {
     pub files: FileGrants,
     /// `[scripts.<name>.network] destinations`, besides the program's.
     pub destinations: Vec<Destination>,
+    /// `[scripts.<name>.commands] run`, besides the program's.
+    pub commands: Vec<CommandEntry>,
     /// `[scripts.<name>.daemon]`: where `skate run -d` keeps its files,
     /// as written.
     pub daemon: ScriptDaemon,
@@ -139,6 +148,9 @@ pub struct Profile {
     /// What the program may open while it runs: `[files]`, then this
     /// profile's own. Empty means no file at all.
     pub files: FileGrants,
+    /// The programs it may run: `[commands] run`, then this profile's
+    /// own, and its `maximum`. Empty means no program at all.
+    pub commands: CommandGrants,
     /// Other sites trusted to send requests that change something:
     /// `[http] trustedOrigins`, then this profile's own. Never wildcards.
     pub trusted_origins: Vec<Destination>,
@@ -567,6 +579,11 @@ impl Profile {
         profile
             .destinations
             .extend(script.destinations.iter().cloned());
+        for entry in &script.commands {
+            if !profile.commands.lists(&entry.program) {
+                profile.commands.run.push(entry.clone());
+            }
+        }
         profile
     }
 
@@ -1046,6 +1063,7 @@ enum Value {
     Boolean(bool),
     Destinations(Vec<Destination>),
     Files(Vec<FileEntry>),
+    Commands(Vec<CommandEntry>),
     SkateVersion(SkateVersion),
     Rotation(LogInterval),
     Proxies(Vec<TrustedProxy>),
@@ -1342,8 +1360,10 @@ impl Reader {
                     )
                 })
                 // Running in the background is a choice a profile makes
-                // by writing `[daemon]`, not a setting it has to decide.
+                // by writing `[daemon]`, not a setting it has to decide;
+                // so is running programs, by writing `[commands]`.
                 .filter(|(path, _)| !path.starts_with(&format!("{DAEMON}.")))
+                .filter(|(path, _)| !path.starts_with("commands."))
                 .filter(|(path, _)| !self.written.contains(&format!("profiles.{name}.{path}")))
                 .collect();
             if !missing.is_empty() {
@@ -1506,6 +1526,15 @@ impl Reader {
                 }
                 if matches!(name, "trustedProxies" | "forwardedHeader") && path == "http" {
                     self.proxies_outside_profile(key.span(), name);
+                    continue;
+                }
+                if name == "maximum" && path == "commands" {
+                    self.diagnostics.push(
+                        Diagnostic::error("E0704", "`maximum` belongs to a profile")
+                            .primary(self.span(key.span()), "under the top-level `[commands]`")
+                            .note("How many programs may run at once depends on the machine, so it's set per profile, as a server's workers are.")
+                            .help(format!("move it under the profile it's for, such as `[profiles.{PRODUCTION}.commands]`")),
+                    );
                     continue;
                 }
                 let names: Vec<&str> = settings.iter().map(|s| s.name).collect();
@@ -1688,6 +1717,43 @@ impl Reader {
                 }
                 ok.then_some(Value::Files(list))
             }
+            (Kind::Commands, DeValue::Array(items)) => {
+                let mut list: Vec<CommandEntry> = Vec::new();
+                let mut ok = true;
+                for item in items.iter() {
+                    let at = item.span();
+                    let DeValue::String(text) = item.get_ref() else {
+                        self.wrong_type(
+                            at,
+                            name,
+                            "a program in quotes, such as `'git'` or `'/usr/bin/convert'`",
+                            item.get_ref(),
+                        );
+                        ok = false;
+                        continue;
+                    };
+                    if let Some((problem, help)) = command_entry_problem(text) {
+                        self.invalid(at, name, &problem, &help);
+                        ok = false;
+                        continue;
+                    }
+                    if list.iter().any(|e| e.program == **text) {
+                        self.invalid(
+                            at,
+                            name,
+                            &format!("`'{text}'` is listed twice"),
+                            "remove one of them",
+                        );
+                        ok = false;
+                        continue;
+                    }
+                    list.push(CommandEntry {
+                        program: text.to_string(),
+                        at,
+                    });
+                }
+                ok.then_some(Value::Commands(list))
+            }
             (Kind::SkateVersion, DeValue::String(text)) => match SkateVersion::parse(text) {
                 Ok(version) => Some(Value::SkateVersion(version)),
                 Err(problem) => {
@@ -1846,6 +1912,7 @@ impl Reader {
                         "a list of files and folders, such as `['guestbook.sqlite', 'uploads/']`"
                             .to_string()
                     }
+                    Kind::Commands => "a list of programs, such as `['git']`".to_string(),
                     Kind::Origins => {
                         "a list of origins, such as `['https://admin.example.com']`".to_string()
                     }
@@ -2487,6 +2554,10 @@ impl Reader {
                         Some(Value::Destinations(list)) => list.clone(),
                         _ => Vec::new(),
                     },
+                    commands: match self.values.get(&path("commands.run")) {
+                        Some(Value::Commands(list)) => list.clone(),
+                        _ => Vec::new(),
+                    },
                     daemon: {
                         let file =
                             |key: &str| match self.values.get(&path(&format!("{DAEMON}.{key}"))) {
@@ -2603,6 +2674,28 @@ impl Reader {
                 FileGrants {
                     read: list("read"),
                     write: list("write"),
+                }
+            },
+            commands: {
+                let mut run = match self.get("commands.run", None) {
+                    Value::Commands(list) => list,
+                    other => unreachable!("{other:?}"),
+                };
+                if let Some(Value::Commands(own)) =
+                    self.values.get(&format!("profiles.{name}.commands.run"))
+                {
+                    for entry in own {
+                        if !run.iter().any(|e| e.program == entry.program) {
+                            run.push(entry.clone());
+                        }
+                    }
+                }
+                CommandGrants {
+                    run,
+                    maximum: match get("commands.maximum") {
+                        Value::Count(count) => count,
+                        other => unreachable!("{other:?}"),
+                    },
                 }
             },
             trusted_origins: {

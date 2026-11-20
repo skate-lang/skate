@@ -17,7 +17,7 @@ pub const CAPABILITIES: &[&str] = &[
     "environment",
     "network",
     "files",
-    "process",
+    "commands",
     "log",
     "crypto",
 ];

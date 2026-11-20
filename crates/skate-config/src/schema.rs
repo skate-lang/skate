@@ -31,6 +31,9 @@ pub(crate) enum Kind {
     /// folders written with a trailing `/`, absolute or relative to the
     /// profile's `workingDirectory`: `['guestbook.sqlite', 'uploads/']`.
     Files,
+    /// Programs the program may run: bare names found on `PATH` as it
+    /// starts, or absolute paths: `['git', '/usr/bin/convert']`.
+    Commands,
     /// The oldest Skate the project runs on: `'0.1'`, `MAJOR.MINOR`.
     SkateVersion,
     /// A folder on the machine the program runs on: absolute, or relative
@@ -131,6 +134,11 @@ pub(crate) const SCRIPT_SECTIONS: &[Section] = &[
         settings: &[DESTINATIONS],
     },
     Section {
+        name: "commands",
+        doc: "Programs this script may also run, added to `[commands]` and the\nprofile's own when it runs.",
+        settings: &[RUN],
+    },
+    Section {
         name: DAEMON,
         doc: "Where `skate run -d` keeps this script's files, relative to the\nprofile's `workingDirectory`. Without them, `-d` takes `--log` and\n`--pid-file`; with them, those flags are refused.",
         settings: &[
@@ -191,6 +199,11 @@ pub(crate) const SECTIONS: &[Section] = &[
         doc: "Which other sites' pages may send the program requests that change\nsomething, for every profile.",
         settings: &[TRUSTED_ORIGINS],
     },
+    Section {
+        name: "commands",
+        doc: "The programs the program may run with `Command`, for every profile.\nWith none, it runs no program at all. A program, once started, is\noutside every check Skate makes: it reads any file its user can and\nconnects anywhere. This list says which programs, not what they do.",
+        settings: &[RUN],
+    },
 ];
 
 /// `[project] skate`: the one setting every file must write, so an older
@@ -231,6 +244,26 @@ pub(crate) const WRITE: Setting = Setting {
     default: Some("[]"),
     development: None,
     doc: "Files and folders the program may read, create, change and delete:\n'guestbook.sqlite', 'uploads/'. A database's entry covers SQLite's own\nfiles beside it (`-journal`, `-wal`, `-shm`). A profile's list adds to\nthis one.",
+};
+
+/// `[commands] run`: every program `Command.configure` may be given. A
+/// profile's list adds to the top-level one, and a script's to both.
+pub(crate) const RUN: Setting = Setting {
+    name: "run",
+    kind: Kind::Commands,
+    default: Some("[]"),
+    development: None,
+    doc: "Programs the program may run, each a bare name ('git'), found on\n`PATH` once as the server starts and never looked up again, or an\nabsolute path ('/usr/bin/convert'). `Command.configure` must be given\nexactly an entry. No patterns, `~` or `..`. A listed program that\nisn't found refuses the start. A profile's list adds to this one.",
+};
+
+/// `[profiles.<name>.commands] maximum`: how many programs may run at
+/// once in one process.
+pub(crate) const COMMANDS_MAXIMUM: Setting = Setting {
+    name: "maximum",
+    kind: Kind::Count,
+    default: Some("4"),
+    development: None,
+    doc: "How many programs may run at once in this process. One more is a\n`StartError` at once, without waiting.",
 };
 
 /// `[http] trustedOrigins`: other sites whose pages may send requests
@@ -524,6 +557,11 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
         doc: "Which origins this profile also trusts, added to the top-level\n`[http] trustedOrigins`, and the proxies in front of it.",
         settings: &[TRUSTED_ORIGINS, TRUSTED_PROXIES, FORWARDED_HEADER],
     },
+    Section {
+        name: "commands",
+        doc: "The programs this profile may also run, added to the top-level\n`[commands] run`, and how many may run at once.",
+        settings: &[RUN, COMMANDS_MAXIMUM],
+    },
 ];
 
 /// The annotated `skate.toml`: every setting with what it does and, as
@@ -575,6 +613,7 @@ pub(crate) fn example() -> String {
         let example = match section.name {
             "files" => "# write = ['exports/']",
             "network" => "# destinations = ['https://api.example.com']",
+            "commands" => "# run = ['pg_dump']",
             _ => "# logFile = 'prune.log'\n# pidFile = 'prune.pid'",
         };
         out.push_str(&format!("{example}\n"));
