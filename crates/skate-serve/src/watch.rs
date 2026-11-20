@@ -5,7 +5,9 @@
 //!
 //! The server watches `skate.toml`, the folders under the source root
 //! (so a file saved there is seen, though it counts only once something
-//! the entrypoint reaches imports it) and every file `embedFile` names.
+//! the entrypoint reaches imports it), every file `embedFile` names and
+//! `addMessages` reads, and the patterns they were found by, so a new
+//! file that matches one is seen too.
 //! A rebuild compiles only the files the entrypoint reaches. It watches the
 //! folders holding them rather than the files, through the system's own
 //! notifications (FSEvents, inotify, kqueue), so a save that writes a

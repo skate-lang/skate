@@ -688,6 +688,69 @@ fn the_files_watched_follow_the_program() {
     assert_eq!(server.lines("reloaded in ").len(), 2, "{}", server.log());
 }
 
+/// An embedded pattern is watched, not the file it last matched, as a
+/// frontend build replaces `app.111aaa.css` with `app.222bbb.css`: the
+/// new file beside the old makes the pattern match twice, which the
+/// error page shows (E0767); removing the old one serves the new, and
+/// the new one is watched from then on.
+#[test]
+fn a_new_hashed_file_in_place_of_the_old_is_picked_up() {
+    let project = Project::new();
+    let _cleanup = Cleanup::of(&project);
+    std::fs::remove_file(project.file("assets/site.css")).unwrap();
+    project.write("assets/app.111aaa.css", "a { color: red; }\n");
+    project.write("src/index.sk8", &embedding("assets/app.*.css", "", "'one'"));
+    let server = project.serve(Mode::Foreground, "development");
+    assert_eq!(project.get("/site.css", None).body, "a { color: red; }\n");
+
+    project.write("assets/app.222bbb.css", "b { color: blue; }\n");
+    let line = server.wait_for("rebuild failed after ", 1);
+    assert!(line.contains("assets/app.222bbb.css changed"), "{line}");
+    let json = project.get("/site.css", None);
+    assert_eq!(json.status, 500);
+    let body: serde_json::Value = serde_json::from_str(&json.body).unwrap();
+    assert_eq!(body["diagnostics"][0]["code"], "E0767", "{}", json.body);
+
+    std::fs::remove_file(project.file("assets/app.111aaa.css")).unwrap();
+    let line = server.wait_for("reloaded in ", 1);
+    assert!(line.contains("assets/app.111aaa.css changed"), "{line}");
+    assert_eq!(project.get("/site.css", None).body, "b { color: blue; }\n");
+
+    project.write("assets/app.222bbb.css", "b { color: green; }\n");
+    let line = server.wait_for("reloaded in ", 2);
+    assert!(line.contains("assets/app.222bbb.css changed"), "{line}");
+    assert_eq!(project.get("/site.css", None).body, "b { color: green; }\n");
+    // A file the pattern doesn't match changes nothing.
+    project.write("assets/app.css", "c {}\n");
+    std::thread::sleep(QUIET);
+    assert_eq!(server.lines("reloaded in ").len(), 2, "{}", server.log());
+}
+
+/// A message catalog added beside the others is picked up with no
+/// restart: `addMessages('i18n/site')` is watched as the pattern
+/// `i18n/site.*.mf2`. Before it, French is answered in English, the
+/// default; after it, in French.
+#[test]
+fn a_new_message_catalog_is_picked_up() {
+    let project = Project::new();
+    let _cleanup = Cleanup::of(&project);
+    std::fs::create_dir_all(project.file("i18n")).unwrap();
+    project.write("i18n/site.en.mf2", "@locale en\n---\n\ntitle = Guestbook\n");
+    let translator = "import @skate.i18n [Translator];\n\nconstant translator = Translator.create('en', ['en']).addMessages('i18n/site');\n";
+    let answer = "`{translator.matchLocale(header = 'fr').locale} {translator.matchLocale(header = 'fr').title}`";
+    project.write("src/index.sk8", &index(translator, answer));
+    let server = project.serve(Mode::Foreground, "development");
+    assert_eq!(project.text(), "en Guestbook");
+
+    project.write(
+        "i18n/site.fr.mf2",
+        "@locale fr\n---\n\ntitle = Livre d’or\n",
+    );
+    let line = server.wait_for("reloaded in ", 1);
+    assert!(line.contains("i18n/site.fr.mf2 changed"), "{line}");
+    assert_eq!(project.text(), "fr Livre d’or");
+}
+
 /// A `.sk8r` has no source to watch: under the development profile the
 /// server says so, and serves what was built.
 #[test]
