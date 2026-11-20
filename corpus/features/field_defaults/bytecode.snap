@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a field's default is what it has when it's left out: of a record literal (given to `T(…)`, an annotation or a parameter), of `T(value)` from a record lacking it, and of a spread that doesn't bring it; it runs each time, after the fields written, then the setters; a written value or a spread's is kept; a subtype inherits it, a generic record's fits every argument, and a record type with no name takes one too"
+description: "a field's default is what it has when it's left out: of a record literal (given to `T(…)`, an annotation or a parameter), of `T(value)` from a record lacking it, and of a spread that doesn't bring it; it runs each time, after the fields written, then the setters; a written value or a spread's is kept; a subtype inherits it, a generic record's fits every argument, and a record type with no name takes one too, which comparing it with one without ignores"
 ---
 global g15 log = index.log
 global g16 limit = index.limit
@@ -68,357 +68,383 @@ fn index.settle (src/index.sk8) params=1 captures=0 frame=2
     0  Move r1, r0                          ; 72:53
     1  Return r1
 
+fn index.opened (src/index.sk8) params=1 captures=0 frame=3
+    ; r0=box
+    0  GetField r2, r0, .item, #0           ; 78:61
+    1  GetField r1, r2, .size, #0
+    2  Return r1
+
 fn index.local (src/index.sk8) params=0 captures=0 frame=7
     ; r0=default
-    0  Call r4, index.Sized#default.size    ; 76:20
+    0  Call r4, index.Sized#default.size    ; 82:20
     1  Move r0, r4
-    2  LoadConst r5, "box"                  ; 76:28
-    3  Move r6, r0                          ; 76:20
+    2  LoadConst r5, "box"                  ; 82:28
+    3  Move r6, r0                          ; 82:20
     4  MakeRecord r3, Sized, r5
-    5  GetField r2, r3, .size, #1           ; 76:14
-    6  ToText r1, r2, s64                   ; 76:12
+    5  GetField r2, r3, .size, #1           ; 82:14
+    6  ToText r1, r2, s64                   ; 82:12
     7  Return r1
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=247
-    ; r0=default r1=default r2=default r3=guestbook r4=default r5=default r6=annotated r7=default r8=default r9=default r10=passed r11=default r12=default r13=each r14=written r15=written r16=default r17=default r18=order r19=draft r20=darkDraft r21=overrides r22=spread r23=title r24=default r25=default r26=fromSpread r27=written r28=default r29=default r30=dark r31=spread r32=pageSize r33=wider r34=default r35=default r36=page r37=written r38=default r39=default r40=other r41=default r42=default r43=default r44=default r45=written r46=default r47=default r48=written r49=default r50=default r51=default r52=value r53=default r54=default r55=value r56=default r57=default r58=value r59=default r60=default r61=value r62=default r63=default
-    0  Call r64, index.Settings#default.theme ; 96:35
-    1  Move r0, r64
-    2  Call r65, index.Settings#default.pageSize
-    3  Move r1, r65
-    4  Call r66, index.Settings#default.retries
-    5  Move r2, r66
-    6  Move r67, r0
-    7  Move r68, r1
-    8  LoadConst r69, "Guestbook"           ; 96:44
-    9  Move r70, r2                         ; 96:35
-   10  MakeRecord r3, Settings, r67
-   11  Call r64, index.Settings#default.theme ; 97:36
-   12  Move r4, r64
-   13  Call r65, index.Settings#default.retries
-   14  Move r5, r65
-   15  Move r66, r4
-   16  LoadInt r67, 50                      ; 97:63
-   17  LoadConst r68, "Shop"                ; 97:45
-   18  Move r69, r5                         ; 97:36
-   19  MakeRecord r6, Settings, r66
-   20  Call r65, index.Settings#default.theme ; 98:30
-   21  Move r7, r65
-   22  Call r66, index.Settings#default.pageSize
-   23  Move r8, r66
-   24  Call r67, index.Settings#default.retries
-   25  Move r9, r67
-   26  Move r68, r7
-   27  Move r69, r8
-   28  LoadConst r70, "Blog"                ; 98:39
-   29  Move r71, r9                         ; 98:30
-   30  MakeRecord r64, Settings, r68
-   31  Call r64, index.settle               ; 98:23
-   32  Move r10, r64
-   33  Call r65, index.Stamped#default.stamp ; 99:13
-   34  Move r11, r65
-   35  Move r66, r11
-   36  MakeRecord r64, Stamped, r66
-   37  Call r65, index.Stamped#default.stamp ; 100:13
-   38  Move r12, r65
-   39  Move r66, r12
-   40  MakeRecord r64, Stamped, r66
-   41  Call r64, index.taken                ; 101:21
-   42  Move r13, r64
-   43  LoadConst r65, "b"                   ; 102:23
-   44  Call r65, index.mark                 ; 102:18
-   45  Move r14, r65
-   46  LoadConst r66, "a"                   ; 102:37
-   47  Call r66, index.mark                 ; 102:32
-   48  Move r15, r66
-   49  Call r67, index.Ordered#default.c    ; 102:13
-   50  Move r16, r67
-   51  Call r68, index.Ordered#default.d
-   52  Move r17, r68
-   53  Move r73, r15                        ; 102:32
-   54  Call r73, index.a
-   55  Move r69, r73
-   56  Move r70, r14                        ; 102:18
-   57  Move r71, r16                        ; 102:13
-   58  Move r72, r17
-   59  MakeRecord r64, Ordered, r69
-   60  Call r64, index.taken                ; 103:22
-   61  Move r18, r64
-   62  LoadInt r64, 5                       ; 104:50
-   63  LoadConst r65, "Draft"               ; 104:31
-   64  MakeRecord r19, { pageSize: integer, title: string }, r64 ; 104:22
-   65  LoadConst r64, "dark"                ; 108:33
-   66  LoadConst r65, "Dark"                ; 108:18
-   67  MakeRecord r20, { theme: 'light' | 'dark', title: string }, r64 ; 108:9
-   68  LoadInt r64, 50                      ; 109:38
-   69  MakeRecord r21, { pageSize: integer }, r64 ; 109:26
-   70  Move r22, r21                        ; 110:42
-   71  LoadConst r23, "Spread"              ; 110:60
-   72  Call r64, index.Settings#default.theme ; 110:37
-   73  Move r24, r64
-   74  Call r65, index.Settings#default.retries
-   75  Move r25, r65
-   76  Move r66, r24
-   77  GetField r67, r22, .pageSize, #0
-   78  Move r68, r23
-   79  Move r69, r25
-   80  MakeRecord r26, Settings, r66
-   81  LoadConst r27, "dark"                ; 111:54
-   82  Call r64, index.Settings#default.pageSize ; 111:30
-   83  Move r28, r64
-   84  Call r65, index.Settings#default.retries
-   85  Move r29, r65
-   86  Move r66, r27                        ; 111:54
-   87  Move r67, r28                        ; 111:30
-   88  LoadConst r68, "Dark"                ; 111:39
-   89  Move r69, r29                        ; 111:30
-   90  MakeRecord r30, Settings, r66
-   91  Move r31, r30                        ; 112:37
-   92  LoadInt r32, 100                     ; 112:53
-   93  GetField r64, r31, .theme, #0        ; 112:32
-   94  Move r65, r32
-   95  GetField r66, r31, .title, #2
-   96  GetField r67, r31, .retries, #3
-   97  MakeRecord r33, Settings, r64
-   98  Call r64, index.Page#default.items   ; 113:41
-   99  Move r34, r64
-  100  Call r65, index.Page#default.next
-  101  Move r35, r65
-  102  Move r66, r34
-  103  LoadInt r67, 0                       ; 113:50
-  104  Move r68, r35                        ; 113:41
-  105  MakeRecord r36, Page, r66
-  106  MakeArray r37, r64, 0                ; 114:54
-  107  Call r65, index.Page#default.total   ; 114:45
-  108  Move r38, r65
-  109  Call r66, index.Page#default.next
-  110  Move r39, r66
-  111  Move r67, r37                        ; 114:54
-  112  Move r68, r38                        ; 114:45
-  113  Move r69, r39
-  114  MakeRecord r40, Page, r67
-  115  GetField r84, r3, .pageSize, #1      ; 116:18
-  116  ToText r83, r84, s64
-  117  LoadConst r85, " "                   ; 116:16
-  118  ConcatStr r82, r83, r85
-  119  GetField r87, r6, .pageSize, #1      ; 116:39
-  120  ToText r86, r87, s64
-  121  ConcatStr r81, r82, r86              ; 116:16
-  122  LoadConst r88, " "
-  123  ConcatStr r80, r81, r88
-  124  GetField r90, r10, .theme, #0        ; 116:60
-  125  ToText r89, r90, s64
-  126  ConcatStr r65, r80, r89              ; 116:16
-  127  GetField r93, r33, .theme, #0        ; 117:19
-  128  ToText r92, r93, s64
-  129  LoadConst r94, " "                   ; 117:17
-  130  ConcatStr r91, r92, r94
-  131  GetField r96, r33, .pageSize, #1     ; 117:33
-  132  ToText r95, r96, s64
-  133  ConcatStr r66, r91, r95              ; 117:17
-  134  Move r67, r13                        ; 118:9
-  135  Copy r97, r3                         ; 119:30
-  136  LoadConst r98, type Settings         ; 119:18
-  137  Call r97, @skate.json.Json.encode
-  138  Move r68, r97
-  139  LoadConst r103, "light"              ; 120:69
-  140  LoadInt r104, 20                     ; 120:88
-  141  LoadConst r105, "Guestbook"          ; 120:49
-  142  LoadInt r106, 3                      ; 120:101
-  143  MakeRecord r102, Settings, r103      ; 120:40
-  144  Eq r101, r3, r102                    ; 120:18
-  145  ToText r100, r101, s64
-  146  LoadConst r107, " "                  ; 120:16
-  147  ConcatStr r99, r100, r107
-  148  Call r111, index.Settings#default.theme ; 120:130
-  149  Move r41, r111
-  150  Call r112, index.Settings#default.retries
-  151  Move r42, r112
-  152  Move r113, r41
-  153  LoadInt r114, 21                     ; 120:162
-  154  LoadConst r115, "Guestbook"          ; 120:139
-  155  Move r116, r42                       ; 120:130
-  156  MakeRecord r110, Settings, r113
-  157  Eq r109, r3, r110                    ; 120:108
-  158  ToText r108, r109, s64
-  159  ConcatStr r69, r99, r108             ; 120:16
-  160  GetField r124, r36, .items, #0       ; 121:20
-  161  Call r124, @skate.array.$Item[].length
-  162  Move r123, r124
-  163  ToText r122, r123, s64
-  164  LoadConst r125, " "                  ; 121:18
-  165  ConcatStr r121, r122, r125
-  166  GetField r126, r36, .next, #2        ; 121:40
-  167  IsNull r127, r126
-  168  JumpIfFalse r127, -> 170
-  169  LoadConst r126, "none"               ; 121:53
-  170  ConcatStr r120, r121, r126           ; 121:18
-  171  LoadConst r128, " "
-  172  ConcatStr r119, r120, r128
-  173  GetField r131, r40, .items, #0       ; 121:62
-  174  Call r131, @skate.array.$Item[].length
-  175  Move r130, r131
-  176  ToText r129, r130, s64
-  177  ConcatStr r118, r119, r129           ; 121:18
-  178  LoadConst r132, " "
-  179  ConcatStr r117, r118, r132
-  180  GetField r134, r40, .next, #2        ; 121:83
-  181  IsNull r135, r134
-  182  JumpIfFalse r135, -> 184
-  183  LoadInt r134, -1                     ; 121:98
-  184  ToText r133, r134, s64               ; 121:83
-  185  ConcatStr r70, r117, r133            ; 121:18
-  186  LoadBool r138, true                  ; 122:34
-  187  MakeRecord r137, Guarded, r138       ; 122:26
-  188  GetField r136, r137, .flag, #0       ; 122:18
-  189  ToText r71, r136, s64                ; 122:16
-  190  Call r143, index.Account#default.role ; 123:28
-  191  Move r43, r143
-  192  LoadConst r144, "kim@example.test"   ; 123:37
-  193  Move r145, r43                       ; 123:28
-  194  LoadInt r146, 7                      ; 123:64
-  195  MakeRecord r142, Staff, r144         ; 123:28
-  196  GetField r141, r142, .role, #1       ; 123:22
-  197  ToText r140, r141, s64
-  198  LoadConst r147, " "                  ; 123:20
-  199  ConcatStr r139, r140, r147
-  200  LoadConst r151, "lee@example.test"   ; 123:91
-  201  LoadConst r152, "admin"              ; 123:117
-  202  LoadInt r153, 8                      ; 123:133
-  203  MakeRecord r150, Staff, r151         ; 123:82
-  204  GetField r149, r150, .role, #1       ; 123:76
-  205  ToText r148, r149, s64
-  206  ConcatStr r72, r139, r148            ; 123:20
-  207  Call r157, index.type#default.limit  ; 124:26
-  208  Move r44, r157
-  209  Move r158, r44
-  210  LoadConst r159, "a"                  ; 124:34
-  211  MakeRecord r156, { limit: integer, term: string }, r158 ; 124:26
-  212  Call r156, index.search              ; 124:19
-  213  Move r155, r156
-  214  LoadConst r160, " "                  ; 124:17
-  215  ConcatStr r154, r155, r160
-  216  LoadInt r163, 2                      ; 124:70
-  217  LoadConst r164, "b"                  ; 124:58
-  218  MakeRecord r162, { limit: integer, term: string }, r163 ; 124:50
-  219  Call r162, index.search              ; 124:43
-  220  Move r161, r162
-  221  ConcatStr r73, r154, r161            ; 124:17
-  222  Call r165, index.local               ; 125:16
-  223  Move r74, r165
-  224  GetField r170, r3, .retries, #3      ; 126:21
-  225  IsNull r171, r170
-  226  JumpIfFalse r171, -> 228
-  227  LoadInt r170, -1                     ; 126:43
-  228  ToText r169, r170, s64               ; 126:21
-  229  LoadConst r172, " "                  ; 126:19
-  230  ConcatStr r168, r169, r172
-  231  LoadNull r45                         ; 126:79
-  232  Call r176, index.Settings#default.theme ; 126:56
-  233  Move r46, r176
-  234  Call r177, index.Settings#default.pageSize
-  235  Move r47, r177
-  236  Move r178, r46
-  237  Move r179, r47
-  238  LoadConst r180, "x"                  ; 126:65
-  239  Move r181, r45                       ; 126:79
-  240  MakeRecord r175, Settings, r178      ; 126:56
-  241  GetField r174, r175, .retries, #3    ; 126:47
-  242  IsNull r182, r174
-  243  JumpIfFalse r182, -> 245
-  244  LoadInt r174, -1                     ; 126:99
-  245  ToText r173, r174, s64               ; 126:47
-  246  ConcatStr r167, r168, r173           ; 126:19
-  247  LoadConst r183, " "
-  248  ConcatStr r166, r167, r183
-  249  LoadInt r48, 5                       ; 126:135
-  250  Call r187, index.Settings#default.theme ; 126:112
-  251  Move r49, r187
-  252  Call r188, index.Settings#default.pageSize
-  253  Move r50, r188
-  254  Move r189, r49
-  255  Move r190, r50
-  256  LoadConst r191, "x"                  ; 126:121
-  257  Move r192, r48                       ; 126:135
-  258  MakeRecord r186, Settings, r189      ; 126:112
-  259  GetField r185, r186, .retries, #3    ; 126:103
-  260  IsNull r193, r185
-  261  JumpIfFalse r193, -> 263
-  262  LoadInt r185, -1                     ; 126:152
-  263  ToText r184, r185, s64               ; 126:103
-  264  ConcatStr r75, r166, r184            ; 126:19
-  265  Move r76, r18                        ; 127:9
-  266  Call r195, index.Product#default.sku ; 128:25
-  267  Move r51, r195
-  268  Move r197, r51
-  269  Call r197, index.sku
-  270  Move r196, r197
-  271  MakeRecord r194, Product, r196
-  272  GetField r77, r194, .sku, #0         ; 128:17
-  273  GetField r200, r26, .theme, #0       ; 129:19
-  274  ToText r199, r200, s64
-  275  LoadConst r201, " "                  ; 129:17
-  276  ConcatStr r198, r199, r201
-  277  GetField r203, r26, .pageSize, #1    ; 129:38
-  278  ToText r202, r203, s64
-  279  ConcatStr r78, r198, r202            ; 129:17
-  280  Copy r52, r19                        ; 130:27
-  281  Call r211, index.Settings#default.theme
-  282  Move r53, r211
-  283  Call r212, index.Settings#default.retries
-  284  Move r54, r212
-  285  Move r213, r53
-  286  GetField r214, r52, .pageSize, #0
-  287  GetField r215, r52, .title, #1
-  288  Move r216, r54
-  289  MakeRecord r210, Settings, r213      ; 130:18
-  290  GetField r209, r210, .title, #2
-  291  LoadConst r217, " "                  ; 130:16
-  292  ConcatStr r208, r209, r217
-  293  Copy r55, r19                        ; 130:51
-  294  Call r221, index.Settings#default.theme
-  295  Move r56, r221
-  296  Call r222, index.Settings#default.retries
-  297  Move r57, r222
-  298  Move r223, r56
-  299  GetField r224, r55, .pageSize, #0
-  300  GetField r225, r55, .title, #1
-  301  Move r226, r57
-  302  MakeRecord r220, Settings, r223      ; 130:42
-  303  GetField r219, r220, .pageSize, #1
-  304  ToText r218, r219, s64
-  305  ConcatStr r207, r208, r218           ; 130:16
-  306  LoadConst r227, " "
-  307  ConcatStr r206, r207, r227
-  308  Move r58, r19                        ; 130:78
-  309  Call r231, index.Settings#default.theme
-  310  Move r59, r231
-  311  Call r232, index.Settings#default.retries
-  312  Move r60, r232
-  313  Move r233, r59
-  314  GetField r234, r58, .pageSize, #0
-  315  GetField r235, r58, .title, #1
-  316  Move r236, r60
-  317  MakeRecord r230, Settings, r233      ; 130:69
-  318  GetField r229, r230, .theme, #0
-  319  ToText r228, r229, s64
-  320  ConcatStr r205, r206, r228           ; 130:16
-  321  LoadConst r237, " "
-  322  ConcatStr r204, r205, r237
-  323  Move r61, r20                        ; 130:102
-  324  Call r241, index.Settings#default.pageSize
-  325  Move r62, r241
-  326  Call r242, index.Settings#default.retries
-  327  Move r63, r242
-  328  GetField r243, r61, .theme, #0
-  329  Move r244, r62
-  330  GetField r245, r61, .title, #1
-  331  Move r246, r63
-  332  MakeRecord r240, Settings, r243      ; 130:93
-  333  GetField r239, r240, .theme, #0
-  334  ToText r238, r239, s64
-  335  ConcatStr r79, r204, r238            ; 130:16
-  336  MakeRecord r64, { built: string, copied: string, each: string, encoded: string, equal: string, generic: string, given: string, inherited: string, inline: string, local: string, nullable: string, order: string, setter: string, spread: string, value: string }, r65 ; 115:12
-  337  Return r64
+fn index.main (src/index.sk8) params=0 captures=0 frame=260
+    ; r0=default r1=default r2=default r3=guestbook r4=default r5=default r6=annotated r7=default r8=default r9=default r10=passed r11=default r12=default r13=each r14=written r15=written r16=default r17=default r18=order r19=draft r20=darkDraft r21=overrides r22=spread r23=title r24=default r25=default r26=fromSpread r27=written r28=default r29=default r30=dark r31=spread r32=pageSize r33=wider r34=default r35=default r36=page r37=written r38=default r39=default r40=other r41=default r42=box r43=sizes r44=plainSizes r45=default r46=default r47=default r48=default r49=written r50=default r51=default r52=written r53=default r54=default r55=default r56=value r57=default r58=default r59=value r60=default r61=default r62=value r63=default r64=default r65=value r66=default r67=default
+    0  Call r68, index.Settings#default.theme ; 103:35
+    1  Move r0, r68
+    2  Call r69, index.Settings#default.pageSize
+    3  Move r1, r69
+    4  Call r70, index.Settings#default.retries
+    5  Move r2, r70
+    6  Move r71, r0
+    7  Move r72, r1
+    8  LoadConst r73, "Guestbook"           ; 103:44
+    9  Move r74, r2                         ; 103:35
+   10  MakeRecord r3, Settings, r71
+   11  Call r68, index.Settings#default.theme ; 104:36
+   12  Move r4, r68
+   13  Call r69, index.Settings#default.retries
+   14  Move r5, r69
+   15  Move r70, r4
+   16  LoadInt r71, 50                      ; 104:63
+   17  LoadConst r72, "Shop"                ; 104:45
+   18  Move r73, r5                         ; 104:36
+   19  MakeRecord r6, Settings, r70
+   20  Call r69, index.Settings#default.theme ; 105:30
+   21  Move r7, r69
+   22  Call r70, index.Settings#default.pageSize
+   23  Move r8, r70
+   24  Call r71, index.Settings#default.retries
+   25  Move r9, r71
+   26  Move r72, r7
+   27  Move r73, r8
+   28  LoadConst r74, "Blog"                ; 105:39
+   29  Move r75, r9                         ; 105:30
+   30  MakeRecord r68, Settings, r72
+   31  Call r68, index.settle               ; 105:23
+   32  Move r10, r68
+   33  Call r69, index.Stamped#default.stamp ; 106:13
+   34  Move r11, r69
+   35  Move r70, r11
+   36  MakeRecord r68, Stamped, r70
+   37  Call r69, index.Stamped#default.stamp ; 107:13
+   38  Move r12, r69
+   39  Move r70, r12
+   40  MakeRecord r68, Stamped, r70
+   41  Call r68, index.taken                ; 108:21
+   42  Move r13, r68
+   43  LoadConst r69, "b"                   ; 109:23
+   44  Call r69, index.mark                 ; 109:18
+   45  Move r14, r69
+   46  LoadConst r70, "a"                   ; 109:37
+   47  Call r70, index.mark                 ; 109:32
+   48  Move r15, r70
+   49  Call r71, index.Ordered#default.c    ; 109:13
+   50  Move r16, r71
+   51  Call r72, index.Ordered#default.d
+   52  Move r17, r72
+   53  Move r77, r15                        ; 109:32
+   54  Call r77, index.a
+   55  Move r73, r77
+   56  Move r74, r14                        ; 109:18
+   57  Move r75, r16                        ; 109:13
+   58  Move r76, r17
+   59  MakeRecord r68, Ordered, r73
+   60  Call r68, index.taken                ; 110:22
+   61  Move r18, r68
+   62  LoadInt r68, 5                       ; 111:50
+   63  LoadConst r69, "Draft"               ; 111:31
+   64  MakeRecord r19, { pageSize: integer, title: string }, r68 ; 111:22
+   65  LoadConst r68, "dark"                ; 115:33
+   66  LoadConst r69, "Dark"                ; 115:18
+   67  MakeRecord r20, { theme: 'light' | 'dark', title: string }, r68 ; 115:9
+   68  LoadInt r68, 50                      ; 116:38
+   69  MakeRecord r21, { pageSize: integer }, r68 ; 116:26
+   70  Move r22, r21                        ; 117:42
+   71  LoadConst r23, "Spread"              ; 117:60
+   72  Call r68, index.Settings#default.theme ; 117:37
+   73  Move r24, r68
+   74  Call r69, index.Settings#default.retries
+   75  Move r25, r69
+   76  Move r70, r24
+   77  GetField r71, r22, .pageSize, #0
+   78  Move r72, r23
+   79  Move r73, r25
+   80  MakeRecord r26, Settings, r70
+   81  LoadConst r27, "dark"                ; 118:54
+   82  Call r68, index.Settings#default.pageSize ; 118:30
+   83  Move r28, r68
+   84  Call r69, index.Settings#default.retries
+   85  Move r29, r69
+   86  Move r70, r27                        ; 118:54
+   87  Move r71, r28                        ; 118:30
+   88  LoadConst r72, "Dark"                ; 118:39
+   89  Move r73, r29                        ; 118:30
+   90  MakeRecord r30, Settings, r70
+   91  Move r31, r30                        ; 119:37
+   92  LoadInt r32, 100                     ; 119:53
+   93  GetField r68, r31, .theme, #0        ; 119:32
+   94  Move r69, r32
+   95  GetField r70, r31, .title, #2
+   96  GetField r71, r31, .retries, #3
+   97  MakeRecord r33, Settings, r68
+   98  Call r68, index.Page#default.items   ; 120:41
+   99  Move r34, r68
+  100  Call r69, index.Page#default.next
+  101  Move r35, r69
+  102  Move r70, r34
+  103  LoadInt r71, 0                       ; 120:50
+  104  Move r72, r35                        ; 120:41
+  105  MakeRecord r36, Page, r70
+  106  MakeArray r37, r68, 0                ; 121:54
+  107  Call r69, index.Page#default.total   ; 121:45
+  108  Move r38, r69
+  109  Call r70, index.Page#default.next
+  110  Move r39, r70
+  111  Move r71, r37                        ; 121:54
+  112  Move r72, r38                        ; 121:45
+  113  Move r73, r39
+  114  MakeRecord r40, Page, r71
+  115  Call r69, index.type#default.size    ; 122:56
+  116  Move r41, r69
+  117  Move r70, r41
+  118  MakeRecord r68, { size: integer }, r70
+  119  MakeRecord r42, Box, r68             ; 122:48
+  120  MakeRecord r68, {}, r69              ; 123:58
+  121  CallNative r68, native map_from_record, 1
+  122  Move r43, r68
+  123  Move r44, r43                        ; 124:59
+  124  GetField r89, r3, .pageSize, #1      ; 126:18
+  125  ToText r88, r89, s64
+  126  LoadConst r90, " "                   ; 126:16
+  127  ConcatStr r87, r88, r90
+  128  GetField r92, r6, .pageSize, #1      ; 126:39
+  129  ToText r91, r92, s64
+  130  ConcatStr r86, r87, r91              ; 126:16
+  131  LoadConst r93, " "
+  132  ConcatStr r85, r86, r93
+  133  GetField r95, r10, .theme, #0        ; 126:60
+  134  ToText r94, r95, s64
+  135  ConcatStr r69, r85, r94              ; 126:16
+  136  GetField r98, r33, .theme, #0        ; 127:19
+  137  ToText r97, r98, s64
+  138  LoadConst r99, " "                   ; 127:17
+  139  ConcatStr r96, r97, r99
+  140  GetField r101, r33, .pageSize, #1    ; 127:33
+  141  ToText r100, r101, s64
+  142  ConcatStr r70, r96, r100             ; 127:17
+  143  Move r71, r13                        ; 128:9
+  144  Copy r102, r3                        ; 129:30
+  145  LoadConst r103, type Settings        ; 129:18
+  146  Call r102, @skate.json.Json.encode
+  147  Move r72, r102
+  148  LoadConst r108, "light"              ; 130:69
+  149  LoadInt r109, 20                     ; 130:88
+  150  LoadConst r110, "Guestbook"          ; 130:49
+  151  LoadInt r111, 3                      ; 130:101
+  152  MakeRecord r107, Settings, r108      ; 130:40
+  153  Eq r106, r3, r107                    ; 130:18
+  154  ToText r105, r106, s64
+  155  LoadConst r112, " "                  ; 130:16
+  156  ConcatStr r104, r105, r112
+  157  Call r116, index.Settings#default.theme ; 130:130
+  158  Move r45, r116
+  159  Call r117, index.Settings#default.retries
+  160  Move r46, r117
+  161  Move r118, r45
+  162  LoadInt r119, 21                     ; 130:162
+  163  LoadConst r120, "Guestbook"          ; 130:139
+  164  Move r121, r46                       ; 130:130
+  165  MakeRecord r115, Settings, r118
+  166  Eq r114, r3, r115                    ; 130:108
+  167  ToText r113, r114, s64
+  168  ConcatStr r73, r104, r113            ; 130:16
+  169  GetField r129, r36, .items, #0       ; 131:20
+  170  Call r129, @skate.array.$Item[].length
+  171  Move r128, r129
+  172  ToText r127, r128, s64
+  173  LoadConst r130, " "                  ; 131:18
+  174  ConcatStr r126, r127, r130
+  175  GetField r131, r36, .next, #2        ; 131:40
+  176  IsNull r132, r131
+  177  JumpIfFalse r132, -> 179
+  178  LoadConst r131, "none"               ; 131:53
+  179  ConcatStr r125, r126, r131           ; 131:18
+  180  LoadConst r133, " "
+  181  ConcatStr r124, r125, r133
+  182  GetField r136, r40, .items, #0       ; 131:62
+  183  Call r136, @skate.array.$Item[].length
+  184  Move r135, r136
+  185  ToText r134, r135, s64
+  186  ConcatStr r123, r124, r134           ; 131:18
+  187  LoadConst r137, " "
+  188  ConcatStr r122, r123, r137
+  189  GetField r139, r40, .next, #2        ; 131:83
+  190  IsNull r140, r139
+  191  JumpIfFalse r140, -> 193
+  192  LoadInt r139, -1                     ; 131:98
+  193  ToText r138, r139, s64               ; 131:83
+  194  ConcatStr r74, r122, r138            ; 131:18
+  195  LoadBool r143, true                  ; 132:34
+  196  MakeRecord r142, Guarded, r143       ; 132:26
+  197  GetField r141, r142, .flag, #0       ; 132:18
+  198  ToText r75, r141, s64                ; 132:16
+  199  Call r148, index.Account#default.role ; 133:28
+  200  Move r47, r148
+  201  LoadConst r149, "kim@example.test"   ; 133:37
+  202  Move r150, r47                       ; 133:28
+  203  LoadInt r151, 7                      ; 133:64
+  204  MakeRecord r147, Staff, r149         ; 133:28
+  205  GetField r146, r147, .role, #1       ; 133:22
+  206  ToText r145, r146, s64
+  207  LoadConst r152, " "                  ; 133:20
+  208  ConcatStr r144, r145, r152
+  209  LoadConst r156, "lee@example.test"   ; 133:91
+  210  LoadConst r157, "admin"              ; 133:117
+  211  LoadInt r158, 8                      ; 133:133
+  212  MakeRecord r155, Staff, r156         ; 133:82
+  213  GetField r154, r155, .role, #1       ; 133:76
+  214  ToText r153, r154, s64
+  215  ConcatStr r76, r144, r153            ; 133:20
+  216  Call r162, index.type#default.limit  ; 134:26
+  217  Move r48, r162
+  218  Move r163, r48
+  219  LoadConst r164, "a"                  ; 134:34
+  220  MakeRecord r161, { limit: integer, term: string }, r163 ; 134:26
+  221  Call r161, index.search              ; 134:19
+  222  Move r160, r161
+  223  LoadConst r165, " "                  ; 134:17
+  224  ConcatStr r159, r160, r165
+  225  LoadInt r168, 2                      ; 134:70
+  226  LoadConst r169, "b"                  ; 134:58
+  227  MakeRecord r167, { limit: integer, term: string }, r168 ; 134:50
+  228  Call r167, index.search              ; 134:43
+  229  Move r166, r167
+  230  ConcatStr r77, r159, r166            ; 134:17
+  231  Call r170, index.local               ; 135:16
+  232  Move r78, r170
+  233  GetField r175, r3, .retries, #3      ; 136:21
+  234  IsNull r176, r175
+  235  JumpIfFalse r176, -> 237
+  236  LoadInt r175, -1                     ; 136:43
+  237  ToText r174, r175, s64               ; 136:21
+  238  LoadConst r177, " "                  ; 136:19
+  239  ConcatStr r173, r174, r177
+  240  LoadNull r49                         ; 136:79
+  241  Call r181, index.Settings#default.theme ; 136:56
+  242  Move r50, r181
+  243  Call r182, index.Settings#default.pageSize
+  244  Move r51, r182
+  245  Move r183, r50
+  246  Move r184, r51
+  247  LoadConst r185, "x"                  ; 136:65
+  248  Move r186, r49                       ; 136:79
+  249  MakeRecord r180, Settings, r183      ; 136:56
+  250  GetField r179, r180, .retries, #3    ; 136:47
+  251  IsNull r187, r179
+  252  JumpIfFalse r187, -> 254
+  253  LoadInt r179, -1                     ; 136:99
+  254  ToText r178, r179, s64               ; 136:47
+  255  ConcatStr r172, r173, r178           ; 136:19
+  256  LoadConst r188, " "
+  257  ConcatStr r171, r172, r188
+  258  LoadInt r52, 5                       ; 136:135
+  259  Call r192, index.Settings#default.theme ; 136:112
+  260  Move r53, r192
+  261  Call r193, index.Settings#default.pageSize
+  262  Move r54, r193
+  263  Move r194, r53
+  264  Move r195, r54
+  265  LoadConst r196, "x"                  ; 136:121
+  266  Move r197, r52                       ; 136:135
+  267  MakeRecord r191, Settings, r194      ; 136:112
+  268  GetField r190, r191, .retries, #3    ; 136:103
+  269  IsNull r198, r190
+  270  JumpIfFalse r198, -> 272
+  271  LoadInt r190, -1                     ; 136:152
+  272  ToText r189, r190, s64               ; 136:103
+  273  ConcatStr r79, r171, r189            ; 136:19
+  274  Move r80, r18                        ; 137:9
+  275  Call r200, index.Product#default.sku ; 138:25
+  276  Move r55, r200
+  277  Move r202, r55
+  278  Call r202, index.sku
+  279  Move r201, r202
+  280  MakeRecord r199, Product, r201
+  281  GetField r81, r199, .sku, #0         ; 138:17
+  282  GetField r205, r26, .theme, #0       ; 139:19
+  283  ToText r204, r205, s64
+  284  LoadConst r206, " "                  ; 139:17
+  285  ConcatStr r203, r204, r206
+  286  GetField r208, r26, .pageSize, #1    ; 139:38
+  287  ToText r207, r208, s64
+  288  ConcatStr r82, r203, r207            ; 139:17
+  289  Move r212, r42                       ; 140:30
+  290  Call r212, index.opened              ; 140:23
+  291  Move r211, r212
+  292  ToText r210, r211, s64
+  293  LoadConst r213, " "                  ; 140:21
+  294  ConcatStr r209, r210, r213
+  295  Move r216, r44                       ; 140:37
+  296  Call r216, @skate.map.Map.length
+  297  Move r215, r216
+  298  ToText r214, r215, s64
+  299  ConcatStr r83, r209, r214            ; 140:21
+  300  Copy r56, r19                        ; 141:27
+  301  Call r224, index.Settings#default.theme
+  302  Move r57, r224
+  303  Call r225, index.Settings#default.retries
+  304  Move r58, r225
+  305  Move r226, r57
+  306  GetField r227, r56, .pageSize, #0
+  307  GetField r228, r56, .title, #1
+  308  Move r229, r58
+  309  MakeRecord r223, Settings, r226      ; 141:18
+  310  GetField r222, r223, .title, #2
+  311  LoadConst r230, " "                  ; 141:16
+  312  ConcatStr r221, r222, r230
+  313  Copy r59, r19                        ; 141:51
+  314  Call r234, index.Settings#default.theme
+  315  Move r60, r234
+  316  Call r235, index.Settings#default.retries
+  317  Move r61, r235
+  318  Move r236, r60
+  319  GetField r237, r59, .pageSize, #0
+  320  GetField r238, r59, .title, #1
+  321  Move r239, r61
+  322  MakeRecord r233, Settings, r236      ; 141:42
+  323  GetField r232, r233, .pageSize, #1
+  324  ToText r231, r232, s64
+  325  ConcatStr r220, r221, r231           ; 141:16
+  326  LoadConst r240, " "
+  327  ConcatStr r219, r220, r240
+  328  Move r62, r19                        ; 141:78
+  329  Call r244, index.Settings#default.theme
+  330  Move r63, r244
+  331  Call r245, index.Settings#default.retries
+  332  Move r64, r245
+  333  Move r246, r63
+  334  GetField r247, r62, .pageSize, #0
+  335  GetField r248, r62, .title, #1
+  336  Move r249, r64
+  337  MakeRecord r243, Settings, r246      ; 141:69
+  338  GetField r242, r243, .theme, #0
+  339  ToText r241, r242, s64
+  340  ConcatStr r218, r219, r241           ; 141:16
+  341  LoadConst r250, " "
+  342  ConcatStr r217, r218, r250
+  343  Move r65, r20                        ; 141:102
+  344  Call r254, index.Settings#default.pageSize
+  345  Move r66, r254
+  346  Call r255, index.Settings#default.retries
+  347  Move r67, r255
+  348  GetField r256, r65, .theme, #0
+  349  Move r257, r66
+  350  GetField r258, r65, .title, #1
+  351  Move r259, r67
+  352  MakeRecord r253, Settings, r256      ; 141:93
+  353  GetField r252, r253, .theme, #0
+  354  ToText r251, r252, s64
+  355  ConcatStr r84, r217, r251            ; 141:16
+  356  MakeRecord r68, { built: string, copied: string, each: string, encoded: string, equal: string, generic: string, given: string, inherited: string, inline: string, local: string, nullable: string, order: string, setter: string, spread: string, structural: string, value: string }, r69 ; 125:12
+  357  Return r68
 
 fn index.log (src/index.sk8) params=0 captures=0 frame=3
     0  LoadConst r1, ""                     ; 9:30
@@ -432,7 +458,7 @@ fn index.limit (src/index.sk8) params=0 captures=0 frame=1
     1  Return r0
 
 fn index.Sized#default.size (src/index.sk8) params=0 captures=0 frame=1
-    0  LoadInt r0, 3                        ; 75:50
+    0  LoadInt r0, 3                        ; 81:50
     1  Return r0
 
 fn index.Settings#default.theme (src/index.sk8) params=0 captures=0 frame=1
@@ -477,6 +503,10 @@ fn index.Page#default.total (src/index.sk8) params=0 captures=0 frame=1
     0  LoadInt r0, 0                        ; 62:22
     1  Return r0
 
+fn index.type#default.size (src/index.sk8) params=0 captures=0 frame=1
+    0  LoadInt r0, 3                        ; 122:41
+    1  Return r0
+
 fn index.Account#default.role (src/index.sk8) params=0 captures=0 frame=1
     0  LoadConst r0, "member"               ; 57:60
     1  Return r0
@@ -493,3 +523,7 @@ fn index.Guarded#default.flag (src/index.sk8) params=0 captures=0 frame=2
     0  LoadConst r1, "a default that runs when the field is given" ; 34:40
     1  Panic r1                             ; 34:34
     2  Return r0
+
+fn index.type#default.size~2 (src/index.sk8) params=0 captures=0 frame=1
+    0  LoadInt r0, 2                        ; 123:43
+    1  Return r0

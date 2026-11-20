@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a field's default is what it has when it's left out: of a record literal (given to `T(…)`, an annotation or a parameter), of `T(value)` from a record lacking it, and of a spread that doesn't bring it; it runs each time, after the fields written, then the setters; a written value or a spread's is kept; a subtype inherits it, a generic record's fits every argument, and a record type with no name takes one too"
+description: "a field's default is what it has when it's left out: of a record literal (given to `T(…)`, an annotation or a parameter), of `T(value)` from a record lacking it, and of a spread that doesn't bring it; it runs each time, after the fields written, then the setters; a written value or a spread's is kept; a subtype inherits it, a generic record's fits every argument, and a record type with no name takes one too, which comparing it with one without ignores"
 ---
 SOURCE_FILE
-  COMMENT "// feature: a field's default is what it has when it's left out: of a record literal (given to `T(…)`, an annotation or a parameter), of `T(value)` from a record lacking it, and of a spread that doesn't bring it; it runs each time, after the fields written, then the setters; a written value or a spread's is kept; a subtype inherits it, a generic record's fits every argument, and a record type with no name takes one too"
+  COMMENT "// feature: a field's default is what it has when it's left out: of a record literal (given to `T(…)`, an annotation or a parameter), of `T(value)` from a record lacking it, and of a spread that doesn't bring it; it runs each time, after the fields written, then the setters; a written value or a spread's is kept; a subtype inherits it, a generic record's fits every argument, and a record type with no name takes one too, which comparing it with one without ignores"
   WHITESPACE "\n"
   COMMENT "// describes: \"Field defaults\""
   WHITESPACE "\n"
-  COMMENT "// expect: { built: '20 50 light', copied: 'dark 100', each: 'stamp stamp', encoded: '{\"theme\":\"light\",\"pageSize\":20,\"title\":\"Guestbook\",\"retries\":3}', equal: 'true false', generic: '0 none 0 -1', given: 'true', inherited: 'member admin', inline: 'a:10 b:2', local: '3', nullable: '3 -1 5', order: 'b a c d gate', setter: 'AB', spread: 'light 50', value: 'Draft 5 light dark' }"
+  COMMENT "// expect: { built: '20 50 light', copied: 'dark 100', each: 'stamp stamp', encoded: '{\"theme\":\"light\",\"pageSize\":20,\"title\":\"Guestbook\",\"retries\":3}', equal: 'true false', generic: '0 none 0 -1', given: 'true', inherited: 'member admin', inline: 'a:10 b:2', local: '3', nullable: '3 -1 5', order: 'b a c d gate', setter: 'AB', spread: 'light 50', structural: '3 0', value: 'Draft 5 light dark' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -931,6 +931,99 @@ SOURCE_FILE
         IDENT "settings"
     SEMICOLON ";"
   WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Box"
+    GENERIC_PARAM_LIST
+      LT "<"
+      GENERIC_PARAM
+        TYPE_VAR "$Item"
+      GT ">"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "item"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          TYPE_VAR_TYPE
+            TYPE_VAR "$Item"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Takes a box of a record type with no default: one whose type differs"
+    WHITESPACE "\n"
+    COMMENT "// only by a default is the same type."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "opened"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "box"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Box"
+              GENERIC_ARG_LIST
+                LT "<"
+                RECORD_TYPE
+                  L_CURLY "{"
+                  WHITESPACE " "
+                  RECORD_TYPE_FIELD
+                    NAME
+                      IDENT "size"
+                    TYPE_ANNOTATION
+                      COLON ":"
+                      WHITESPACE " "
+                      PATH_TYPE
+                        NAME_REF
+                          IDENT "integer"
+                  WHITESPACE " "
+                  R_CURLY "}"
+                GT ">"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      FIELD_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "box"
+          DOT "."
+          NAME_REF
+            IDENT "item"
+        DOT "."
+        NAME_REF
+          IDENT "size"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
   BINDING_DECL
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -1201,6 +1294,17 @@ SOURCE_FILE
           RECORD_TYPE_FIELD
             NAME
               IDENT "spread"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "structural"
             TYPE_ANNOTATION
               COLON ":"
               WHITESPACE " "
@@ -1736,6 +1840,151 @@ SOURCE_FILE
                 R_BRACK "]"
             WHITESPACE " "
             R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "box"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Box"
+              GENERIC_ARG_LIST
+                LT "<"
+                RECORD_TYPE
+                  L_CURLY "{"
+                  WHITESPACE " "
+                  RECORD_TYPE_FIELD
+                    NAME
+                      IDENT "size"
+                    TYPE_ANNOTATION
+                      COLON ":"
+                      WHITESPACE " "
+                      PATH_TYPE
+                        NAME_REF
+                          IDENT "integer"
+                    WHITESPACE " "
+                    DEFAULT
+                      EQ "="
+                      WHITESPACE " "
+                      LITERAL
+                        INT_NUMBER "3"
+                  WHITESPACE " "
+                  R_CURLY "}"
+                GT ">"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          OBJECT_EXPR
+            L_CURLY "{"
+            WHITESPACE " "
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "item"
+              COLON ":"
+              WHITESPACE " "
+              OBJECT_EXPR
+                L_CURLY "{"
+                R_CURLY "}"
+            WHITESPACE " "
+            R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "sizes"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Map"
+              GENERIC_ARG_LIST
+                LT "<"
+                RECORD_TYPE
+                  L_CURLY "{"
+                  WHITESPACE " "
+                  RECORD_TYPE_FIELD
+                    NAME
+                      IDENT "size"
+                    TYPE_ANNOTATION
+                      COLON ":"
+                      WHITESPACE " "
+                      PATH_TYPE
+                        NAME_REF
+                          IDENT "integer"
+                    WHITESPACE " "
+                    DEFAULT
+                      EQ "="
+                      WHITESPACE " "
+                      LITERAL
+                        INT_NUMBER "2"
+                  WHITESPACE " "
+                  R_CURLY "}"
+                COMMA ","
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                GT ">"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "Map"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "plainSizes"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Map"
+              GENERIC_ARG_LIST
+                LT "<"
+                RECORD_TYPE
+                  L_CURLY "{"
+                  WHITESPACE " "
+                  RECORD_TYPE_FIELD
+                    NAME
+                      IDENT "size"
+                    TYPE_ANNOTATION
+                      COLON ":"
+                      WHITESPACE " "
+                      PATH_TYPE
+                        NAME_REF
+                          IDENT "integer"
+                  WHITESPACE " "
+                  R_CURLY "}"
+                COMMA ","
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                GT ">"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          NAME_REF
+            IDENT "sizes"
           SEMICOLON ";"
         WHITESPACE "\n    "
         EXPR_STMT
@@ -2382,6 +2631,38 @@ SOURCE_FILE
                       DOT "."
                       NAME_REF
                         IDENT "pageSize"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "structural"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "opened"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "box"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "plainSizes"
+                      DOT "."
+                      NAME_REF
+                        IDENT "length"
                     HOLE_END "}"
                   TEMPLATE_END "`"
               COMMA ","

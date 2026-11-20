@@ -25,6 +25,9 @@ impl Checker<'_> {
                 if let Some(value) = default.children().find(|c| is_expr(c.kind())) {
                     self.default_nodes.insert(at, value);
                 }
+                if let Some(lint) = unused_default(*file, &default) {
+                    self.analysis.lints.push(lint);
+                }
             }
         }
     }
@@ -179,6 +182,43 @@ impl Checker<'_> {
         table.sort();
         self.module.field_defaults = table;
     }
+}
+
+/// L0020: a default in a record type that a type test reads, where
+/// nothing is built or decoded, so no field is ever left out. `None`
+/// for a default anywhere else.
+fn unused_default(file: FileId, default: &SyntaxNode) -> Option<Diagnostic> {
+    let field = default.parent()?;
+    let test = field
+        .ancestors()
+        .skip(1)
+        .find(|a| is_expr(a.kind()) || matches!(a.kind(), TYPE_PAT | BINDING_PAT))
+        .filter(|a| matches!(a.kind(), IS_EXPR | TYPE_PAT | BINDING_PAT))?;
+    let name = field
+        .children()
+        .find(|c| c.kind() == NAME)
+        .map(|n| name_text(&n))
+        .unwrap_or_default();
+    let what = if test.kind() == IS_EXPR {
+        "an `is` test"
+    } else {
+        "a `match` arm"
+    };
+    let from = field
+        .children()
+        .filter(|c| matches!(c.kind(), NAME | TYPE_ANNOTATION))
+        .last()
+        .map_or_else(|| trimmed_range(default).start, |c| trimmed_range(&c).end);
+    Some(
+        Diagnostic::warning("L0020", format!("the default for `{name}` does nothing in {what}"))
+            .primary(span(file, trimmed_range(default)), "never used")
+            .note("A type test asks what a value already is, and builds nothing, so no field is left out to take a default. Defaults belong to a type that values are built or decoded as.")
+            .suggest(
+                "remove the default",
+                [Edit::delete(span(file, from..trimmed_range(default).end))],
+                Applicability::Mechanical,
+            ),
+    )
 }
 
 /// E0229: `label: string = (self) => …`, a getter written without

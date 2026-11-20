@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a field's default is what it has when it's left out: of a record literal (given to `T(…)`, an annotation or a parameter), of `T(value)` from a record lacking it, and of a spread that doesn't bring it; it runs each time, after the fields written, then the setters; a written value or a spread's is kept; a subtype inherits it, a generic record's fits every argument, and a record type with no name takes one too"
+description: "a field's default is what it has when it's left out: of a record literal (given to `T(…)`, an annotation or a parameter), of `T(value)` from a record lacking it, and of a spread that doesn't bring it; it runs each time, after the fields written, then the setters; a written value or a spread's is kept; a subtype inherits it, a generic record's fits every argument, and a record type with no name takes one too, which comparing it with one without ignores"
 ---
 global g15 log: Shared<string> = index.log
 global g16 limit: integer = index.limit
@@ -45,6 +45,10 @@ fn index.settle(settings%0: Settings): Settings {
     return settings%0
 }
 
+fn index.opened(box%0: Box<{ size: integer }>): integer {
+    return box%0.item#0.size#0
+}
+
 fn index.local(): string {
     return to_text({
         let default%0: integer = call index.Sized#default.size()
@@ -52,7 +56,7 @@ fn index.local(): string {
     }.size#1)
 }
 
-fn index.main(): { built: string, copied: string, each: string, encoded: string, equal: string, generic: string, given: string, inherited: string, inline: string, local: string, nullable: string, order: string, setter: string, spread: string, value: string } {
+fn index.main(): { built: string, copied: string, each: string, encoded: string, equal: string, generic: string, given: string, inherited: string, inline: string, local: string, nullable: string, order: string, setter: string, spread: string, structural: string, value: string } {
     let guestbook%3: Settings = {
         let default%0: 'light' | 'dark' = call index.Settings#default.theme()
         let default%1: integer = call index.Settings#default.pageSize()
@@ -119,49 +123,55 @@ fn index.main(): { built: string, copied: string, each: string, encoded: string,
         let default%39: integer | null = call index.Page#default.next()
         Page { written%37, default%38, default%39 }
     }
+    let box%42: Box<{ size: integer }> = Box { {
+        let default%41: integer = call index.type#default.size()
+        record { default%41 }
+    } }
+    let sizes%43: Map<{ size: integer }, string> = map_from_record(record {  })
+    let plainSizes%44: Map<{ size: integer }, string> = coerce(sizes%43 to Map<{ size: integer }, string>)
     return record { add(add(add(add(to_text(guestbook%3.pageSize#1), " "), to_text(annotated%6.pageSize#1)), " "), to_text(passed%10.theme#0)), add(add(to_text(wider%33.theme#0), " "), to_text(wider%33.pageSize#1)), each%13, call @skate.json.Json.encode(guestbook%3, type Settings), add(add(to_text(equal(guestbook%3, Settings { coerce("light" to 'light' | 'dark'), 20: integer, "Guestbook", coerce(3: integer to integer | null) })), " "), to_text(equal(guestbook%3, {
-        let default%41: 'light' | 'dark' = call index.Settings#default.theme()
-        let default%42: integer | null = call index.Settings#default.retries()
-        Settings { default%41, 21: integer, "Guestbook", default%42 }
+        let default%45: 'light' | 'dark' = call index.Settings#default.theme()
+        let default%46: integer | null = call index.Settings#default.retries()
+        Settings { default%45, 21: integer, "Guestbook", default%46 }
     }))), add(add(add(add(add(add(to_text(call @skate.array.$Item[].length(page%36.items#0)), " "), or_else(page%36.next#2, "none")), " "), to_text(call @skate.array.$Item[].length(other%40.items#0))), " "), to_text(or_else(other%40.next#2, -1: integer))), to_text(Guarded { true }.flag#0), add(add(to_text({
-        let default%43: 'member' | 'admin' = call index.Account#default.role()
-        Staff { "kim@example.test", default%43, 7: integer }
+        let default%47: 'member' | 'admin' = call index.Account#default.role()
+        Staff { "kim@example.test", default%47, 7: integer }
     }.role#1), " "), to_text(Staff { "lee@example.test", coerce("admin" to 'member' | 'admin'), 8: integer }.role#1)), add(add(call index.search({
-        let default%44: integer = call index.type#default.limit()
-        record { default%44, "a" }
+        let default%48: integer = call index.type#default.limit()
+        record { default%48, "a" }
     }), " "), call index.search(record { 2: integer, "b" })), call index.local(), add(add(add(add(to_text(or_else(guestbook%3.retries#3, -1: integer)), " "), to_text(or_else({
-        let written%45: integer | null = coerce(null to integer | null)
-        let default%46: 'light' | 'dark' = call index.Settings#default.theme()
-        let default%47: integer = call index.Settings#default.pageSize()
-        Settings { default%46, default%47, "x", written%45 }
+        let written%49: integer | null = coerce(null to integer | null)
+        let default%50: 'light' | 'dark' = call index.Settings#default.theme()
+        let default%51: integer = call index.Settings#default.pageSize()
+        Settings { default%50, default%51, "x", written%49 }
     }.retries#3, -1: integer))), " "), to_text(or_else({
-        let written%48: integer | null = coerce(5: integer to integer | null)
-        let default%49: 'light' | 'dark' = call index.Settings#default.theme()
-        let default%50: integer = call index.Settings#default.pageSize()
-        Settings { default%49, default%50, "x", written%48 }
-    }.retries#3, -1: integer))), order%18, {
-        let default%51: string = call index.Product#default.sku()
-        Product { call index.sku(default%51) }
-    }.sku#0, add(add(to_text(fromSpread%26.theme#0), " "), to_text(fromSpread%26.pageSize#1)), add(add(add(add(add(add({
-        let value%52: { pageSize: integer, title: string } = draft%19
+        let written%52: integer | null = coerce(5: integer to integer | null)
         let default%53: 'light' | 'dark' = call index.Settings#default.theme()
-        let default%54: integer | null = call index.Settings#default.retries()
-        Settings { default%53, value%52.pageSize#0, value%52.title#1, default%54 }
+        let default%54: integer = call index.Settings#default.pageSize()
+        Settings { default%53, default%54, "x", written%52 }
+    }.retries#3, -1: integer))), order%18, {
+        let default%55: string = call index.Product#default.sku()
+        Product { call index.sku(default%55) }
+    }.sku#0, add(add(to_text(fromSpread%26.theme#0), " "), to_text(fromSpread%26.pageSize#1)), add(add(to_text(call index.opened(coerce(box%42 to Box<{ size: integer }>))), " "), to_text(call @skate.map.Map.length(plainSizes%44))), add(add(add(add(add(add({
+        let value%56: { pageSize: integer, title: string } = draft%19
+        let default%57: 'light' | 'dark' = call index.Settings#default.theme()
+        let default%58: integer | null = call index.Settings#default.retries()
+        Settings { default%57, value%56.pageSize#0, value%56.title#1, default%58 }
     }.title#2, " "), to_text({
-        let value%55: { pageSize: integer, title: string } = draft%19
-        let default%56: 'light' | 'dark' = call index.Settings#default.theme()
-        let default%57: integer | null = call index.Settings#default.retries()
-        Settings { default%56, value%55.pageSize#0, value%55.title#1, default%57 }
+        let value%59: { pageSize: integer, title: string } = draft%19
+        let default%60: 'light' | 'dark' = call index.Settings#default.theme()
+        let default%61: integer | null = call index.Settings#default.retries()
+        Settings { default%60, value%59.pageSize#0, value%59.title#1, default%61 }
     }.pageSize#1)), " "), to_text({
-        let value%58: { pageSize: integer, title: string } = draft%19
-        let default%59: 'light' | 'dark' = call index.Settings#default.theme()
-        let default%60: integer | null = call index.Settings#default.retries()
-        Settings { default%59, value%58.pageSize#0, value%58.title#1, default%60 }
+        let value%62: { pageSize: integer, title: string } = draft%19
+        let default%63: 'light' | 'dark' = call index.Settings#default.theme()
+        let default%64: integer | null = call index.Settings#default.retries()
+        Settings { default%63, value%62.pageSize#0, value%62.title#1, default%64 }
     }.theme#0)), " "), to_text({
-        let value%61: { theme: 'light' | 'dark', title: string } = darkDraft%20
-        let default%62: integer = call index.Settings#default.pageSize()
-        let default%63: integer | null = call index.Settings#default.retries()
-        Settings { value%61.theme#0, default%62, value%61.title#1, default%63 }
+        let value%65: { theme: 'light' | 'dark', title: string } = darkDraft%20
+        let default%66: integer = call index.Settings#default.pageSize()
+        let default%67: integer | null = call index.Settings#default.retries()
+        Settings { value%65.theme#0, default%66, value%65.title#1, default%67 }
     }.theme#0)) }
 }
 
@@ -213,6 +223,10 @@ fn index.Page#default.total(): integer {
     return 0: integer
 }
 
+fn index.type#default.size(): integer {
+    return 3: integer
+}
+
 fn index.Account#default.role(): 'member' | 'admin' {
     return coerce("member" to 'member' | 'admin')
 }
@@ -227,4 +241,8 @@ fn index.Product#default.sku(): string {
 
 fn index.Guarded#default.flag(): boolean {
     return coerce(panic("a default that runs when the field is given") to boolean)
+}
+
+fn index.type#default.size~2(): integer {
+    return 2: integer
 }

@@ -133,3 +133,7 @@ export constant lookup = (
 ): Result<Response, SendError> => client.send(Request.create('GET', request.url.path));
 export constant deliver = (client: HttpClient, request: Request): Result<Response, SendError> =>
     client.send(request);
+
+// L0020: a default in a type test, which builds nothing.
+export constant sized = (value: { size: integer } | null): boolean =>
+    value is { size: integer = 1 };

@@ -1,6 +1,6 @@
-// feature: a field's default is what it has when it's left out: of a record literal (given to `T(…)`, an annotation or a parameter), of `T(value)` from a record lacking it, and of a spread that doesn't bring it; it runs each time, after the fields written, then the setters; a written value or a spread's is kept; a subtype inherits it, a generic record's fits every argument, and a record type with no name takes one too
+// feature: a field's default is what it has when it's left out: of a record literal (given to `T(…)`, an annotation or a parameter), of `T(value)` from a record lacking it, and of a spread that doesn't bring it; it runs each time, after the fields written, then the setters; a written value or a spread's is kept; a subtype inherits it, a generic record's fits every argument, and a record type with no name takes one too, which comparing it with one without ignores
 // describes: "Field defaults"
-// expect: { built: '20 50 light', copied: 'dark 100', each: 'stamp stamp', encoded: '{"theme":"light","pageSize":20,"title":"Guestbook","retries":3}', equal: 'true false', generic: '0 none 0 -1', given: 'true', inherited: 'member admin', inline: 'a:10 b:2', local: '3', nullable: '3 -1 5', order: 'b a c d gate', setter: 'AB', spread: 'light 50', value: 'Draft 5 light dark' }
+// expect: { built: '20 50 light', copied: 'dark 100', each: 'stamp stamp', encoded: '{"theme":"light","pageSize":20,"title":"Guestbook","retries":3}', equal: 'true false', generic: '0 none 0 -1', given: 'true', inherited: 'member admin', inline: 'a:10 b:2', local: '3', nullable: '3 -1 5', order: 'b a c d gate', setter: 'AB', spread: 'light 50', structural: '3 0', value: 'Draft 5 light dark' }
 
 import @skate.json [Json];
 import @skate.process [Shared];
@@ -71,6 +71,12 @@ constant search = (options: { term: string, limit: integer = limit }): string =>
 
 constant settle = (settings: Settings): Settings => settings;
 
+type Box<$Item> = { item: $Item };
+
+// Takes a box of a record type with no default: one whose type differs
+// only by a default is the same type.
+constant opened = (box: Box<{ size: integer }>): integer => box.item.size;
+
 constant local = (): string => {
     type Sized = { name: string, size: integer = 3 };
     return `{Sized({ name: 'box' }).size}`;
@@ -91,6 +97,7 @@ export constant main = (): {
     order: string,
     setter: string,
     spread: string,
+    structural: string,
     value: string,
 } => {
     constant guestbook = Settings({ title: 'Guestbook' });
@@ -112,6 +119,9 @@ export constant main = (): {
     constant wider: Settings = { ...dark, pageSize: 100 };
     constant page: Page<integer> = Page({ total: 0 });
     constant other: Page<string, integer> = { items: [] };
+    constant box: Box<{ size: integer = 3 }> = { item: {} };
+    constant sizes: Map<{ size: integer = 2 }, string> = Map();
+    constant plainSizes: Map<{ size: integer }, string> = sizes;
     return {
         built: `{guestbook.pageSize} {annotated.pageSize} {passed.theme}`,
         copied: `{wider.theme} {wider.pageSize}`,
@@ -127,6 +137,7 @@ export constant main = (): {
         order,
         setter: Product({}).sku,
         spread: `{fromSpread.theme} {fromSpread.pageSize}`,
+        structural: `{opened(box)} {plainSizes.length}`,
         value: `{Settings(draft).title} {Settings(draft).pageSize} {Settings(draft).theme} {Settings(darkDraft).theme}`,
     };
 };

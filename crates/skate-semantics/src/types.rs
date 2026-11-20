@@ -817,6 +817,41 @@ impl Types {
         }
     }
 
+    /// Whether two types are the same apart from field defaults, which
+    /// structural comparison ignores: `{ note: string | null = null }` is
+    /// `{ note: string | null }`.
+    pub fn same(&mut self, a: TypeId, b: TypeId) -> bool {
+        a == b || self.plain(a) == self.plain(b)
+    }
+
+    /// `ty` with every field default taken out of the record types with
+    /// no name inside it.
+    pub fn plain(&mut self, ty: TypeId) -> TypeId {
+        let kind = match self.kind(ty).clone() {
+            TypeKind::Record(fields) => TypeKind::Record(
+                fields
+                    .into_iter()
+                    .map(|f| Field::new(f.name, self.plain(f.ty)))
+                    .collect(),
+            ),
+            TypeKind::Array(inner) => TypeKind::Array(self.plain(inner)),
+            TypeKind::Set(inner) => TypeKind::Set(self.plain(inner)),
+            TypeKind::Iterator(inner) => TypeKind::Iterator(self.plain(inner)),
+            TypeKind::Map(key, value) => TypeKind::Map(self.plain(key), self.plain(value)),
+            TypeKind::Result(value, error) => {
+                TypeKind::Result(self.plain(value), self.plain(error))
+            }
+            TypeKind::Union(items) => {
+                TypeKind::Union(items.iter().map(|&t| self.plain(t)).collect())
+            }
+            TypeKind::Named(decl, args) => {
+                TypeKind::Named(decl, args.iter().map(|&t| self.plain(t)).collect())
+            }
+            _ => return ty,
+        };
+        self.intern(kind)
+    }
+
     /// Replaces type variables by the types `map` gives them.
     pub fn substitute(&mut self, ty: TypeId, map: &HashMap<TypeParamId, TypeId>) -> TypeId {
         if map.is_empty() {
@@ -967,7 +1002,9 @@ impl Types {
             (TypeKind::Array(a), TypeKind::Array(b))
             | (TypeKind::Set(a), TypeKind::Set(b))
             | (TypeKind::Iterator(a), TypeKind::Iterator(b)) => self.fits(*a, *b),
-            (TypeKind::Map(ka, va), TypeKind::Map(kb, vb)) => ka == kb && self.fits(*va, *vb),
+            (TypeKind::Map(ka, va), TypeKind::Map(kb, vb)) => {
+                self.same(*ka, *kb) && self.fits(*va, *vb)
+            }
             (TypeKind::Result(va, ea), TypeKind::Result(vb, eb)) => {
                 self.fits(*va, *vb) && self.fits(*ea, *eb)
             }
@@ -976,7 +1013,9 @@ impl Types {
                     return true;
                 }
                 if a == b {
-                    return args_a == args_b;
+                    let (args_a, args_b) = (args_a.clone(), args_b.clone());
+                    return args_a.len() == args_b.len()
+                        && args_a.iter().zip(&args_b).all(|(&x, &y)| self.same(x, y));
                 }
                 if !self.decl(*a).ancestors.contains(b) {
                     return false;
