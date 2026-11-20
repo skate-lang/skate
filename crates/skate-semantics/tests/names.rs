@@ -23,6 +23,172 @@ fn codes(text: &str) -> (Vec<String>, String) {
     (problems.into_iter().map(|d| d.code).collect(), rendered)
 }
 
+/// The lint codes reported for a one-file program, in order.
+fn lints(text: &str) -> (Vec<String>, String) {
+    let mut program = Program::new();
+    let id = program.add_file("index", "src/index.sk8", text.to_string());
+    let analysis = analyze(&program);
+    let found: Vec<_> = analysis
+        .lints
+        .iter()
+        .filter(|d| d.labels.iter().any(|l| l.span.file == id))
+        .cloned()
+        .collect();
+    let rendered = render_human(&found, &program.files, false);
+    (found.into_iter().map(|d| d.code).collect(), rendered)
+}
+
+/// Each row of the look-alike witnesses tells the right answer from the
+/// nearest wrong one. The feature cases are in
+/// `corpus/features/lookalike_names`.
+#[test]
+fn two_declared_names_that_look_the_same_are_an_error() {
+    // Cyrillic `а` in the second: E0228, naming the letter and the
+    // other declaration.
+    let (found, rendered) = codes(
+        "constant paypal = 1;\n\
+         constant p\u{430}ypal = 2;\n\
+         export constant main = (): integer => paypal + p\u{430}ypal;\n",
+    );
+    assert_eq!(found, ["E0228"], "{rendered}");
+    assert!(
+        rendered.contains("`pаypal` and `paypal` look the same but are different names"),
+        "{rendered}"
+    );
+    assert!(
+        rendered.contains("`а` here is Cyrillic (U+0430)"),
+        "{rendered}"
+    );
+    assert!(
+        rendered.contains("`paypal`, in Latin letters"),
+        "{rendered}"
+    );
+    // Wholly Cyrillic, so no one name mixes scripts: a mixed-script
+    // test alone would miss it.
+    let (found, rendered) = codes(
+        "constant scope = 1;\n\
+         constant \u{455}\u{441}\u{43E}\u{440}\u{435} = 2;\n\
+         export constant main = (): integer => scope;\n",
+    );
+    assert_eq!(found, ["E0228"], "{rendered}");
+    // `ß` and capital `ẞ` look alike; `ss` doesn't look like `ß`, so
+    // case folding isn't the mechanism.
+    let (found, _) =
+        codes("constant ß = 1;\nconstant ẞ = 2;\nexport constant main = (): integer => ß + ẞ;\n");
+    assert_eq!(found, ["E0228"]);
+    let (found, _) =
+        codes("constant ß = 1;\nconstant ss = 2;\nexport constant main = (): integer => ß + ss;\n");
+    assert_eq!(found, Vec::<String>::new());
+    // Both ASCII: `l1` and `ll` share a skeleton, and are exempt.
+    let (found, _) = codes(
+        "constant l1 = 1;\nconstant ll = 2;\nexport constant main = (): integer => l1 + ll;\n",
+    );
+    assert_eq!(found, Vec::<String>::new());
+    // Any two declarations count, not only top-level ones: a field and
+    // a parameter.
+    let (found, _) = codes(
+        "type Account = { admin: boolean };\n\
+         export constant main = (\u{430}dmin: Account): boolean => \u{430}dmin.admin;\n",
+    );
+    assert_eq!(found, ["E0228"]);
+}
+
+#[test]
+fn a_look_alike_of_a_standard_library_name_is_an_error() {
+    // `Rеsponse` with a Cyrillic `е` beside `@skate.http`'s `Response`.
+    let (found, rendered) = codes(
+        "type R\u{435}sponse = { status: integer };\n\
+         export constant main = (): integer => R\u{435}sponse({ status: 200 }).status;\n",
+    );
+    assert_eq!(found, ["E0228"], "{rendered}");
+    assert!(
+        rendered.contains("`Response`, in Latin letters"),
+        "{rendered}"
+    );
+}
+
+#[test]
+fn one_name_mixing_latin_with_look_alike_letters_is_a_warning() {
+    // Alone, with no Latin twin: a warning, not an error.
+    let source =
+        "constant \u{430}dmin = true;\nexport constant main = (): boolean => \u{430}dmin;\n";
+    let (found, rendered) = codes(source);
+    assert_eq!(found, Vec::<String>::new(), "{rendered}");
+    let (found, rendered) = lints(source);
+    assert_eq!(found, ["L0019"], "{rendered}");
+    assert!(
+        rendered.contains("`аdmin` mixes a Cyrillic letter into a Latin name"),
+        "{rendered}"
+    );
+    assert!(
+        rendered.contains("type it with Latin letters, here and where it's used: `admin`"),
+        "{rendered}"
+    );
+    // Wholly Russian: its skeleton is all Latin, and it's just Russian.
+    // Mixed, but `И`, `м` and `я` look like no Latin letter.
+    for honest in ["хорошо", "setИмя"] {
+        let source =
+            format!("constant {honest} = 1;\nexport constant main = (): integer => {honest};\n");
+        assert_eq!(lints(&source).0, Vec::<String>::new(), "{honest}");
+        assert_eq!(codes(&source).0, Vec::<String>::new(), "{honest}");
+    }
+}
+
+/// An unknown name or a field the type lacks, whose spelling matches a
+/// declared one by look or by composition, says so: the alternative is
+/// an hour spent staring at two names that look identical.
+#[test]
+fn an_unknown_name_that_looks_like_a_declared_one_says_so() {
+    let (found, rendered) = codes(
+        "constant \u{430}dmin = true;\n\
+         export constant main = (): boolean => admin;\n",
+    );
+    assert_eq!(found, ["E0206"], "{rendered}");
+    assert!(
+        rendered.contains("this is `аdmin`: `а` here is Cyrillic (U+0430)"),
+        "{rendered}"
+    );
+    assert!(
+        rendered.contains("The two look the same but are different names."),
+        "{rendered}"
+    );
+    // Merely similar isn't a look-alike: the usual "did you mean".
+    let (_, rendered) = codes(
+        "constant admins = true;\n\
+         export constant main = (): boolean => admin;\n",
+    );
+    assert!(!rendered.contains("look the same"), "{rendered}");
+}
+
+#[test]
+fn a_quoted_key_that_composes_differently_from_a_field_says_so() {
+    let (found, rendered) = codes(
+        "type Menu = { café: float };\n\
+         export constant main = (): Menu => { 'cafe\u{301}': 3.5 };\n",
+    );
+    assert_eq!(found, ["E0306"], "{rendered}");
+    assert!(
+        rendered.contains("this key spells `é` as `e` plus a separate mark (U+0065 U+0301)"),
+        "{rendered}"
+    );
+    assert!(
+        rendered.contains("drop the quotes, so the key is a name: `café`"),
+        "{rendered}"
+    );
+    // And a key whose letters only look like the field's.
+    let (found, rendered) = codes(
+        "type Account = { admin: boolean };\n\
+         export constant main = (): Account => { '\u{430}dmin': true };\n",
+    );
+    assert_eq!(found, ["E0306"], "{rendered}");
+    assert!(
+        rendered.contains(
+            "`Account` has a field `admin`, which looks the same: `а` here is Cyrillic (U+0430)."
+        ),
+        "{rendered}"
+    );
+}
+
 #[test]
 fn a_name_declared_composed_is_found_decomposed() {
     // `é` as one character where it's declared, and as `e` and U+0301

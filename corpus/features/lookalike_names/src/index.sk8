@@ -1,0 +1,27 @@
+// feature: names that are only similar are not look-alikes: a word wholly in one script, a mixed name whose other letters look like no Latin one, two ASCII names a font confuses, and `ß` beside `ss`
+// describes: "Names"
+// expect: { ascii: 3, mixed: 'Ada', russian: 'good', sharp: 'Straße/Strasse' }
+
+// `хорошо` is Russian, and every one of its letters looks like a
+// Latin one: a name wholly in one script is never a look-alike.
+constant хорошо = 'good';
+
+// `И`, `м` and `я` look like no Latin letter, so this reads as what
+// it is.
+constant setИмя = (имя: string): string => имя;
+
+// `l1` and `ll` look alike in some fonts, but two ASCII names are
+// never a look-alike pair.
+constant l1 = 1;
+constant ll = 2;
+
+// `ß` doesn't look like `ss`.
+constant ß = 'Straße';
+constant ss = 'Strasse';
+
+export constant main = (): {
+    ascii: integer,
+    mixed: string,
+    russian: string,
+    sharp: string,
+} => ({ ascii: l1 + ll, mixed: setИмя('Ada'), russian: хорошо, sharp: `{ß}/{ss}` });

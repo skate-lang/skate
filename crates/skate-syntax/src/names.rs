@@ -64,6 +64,23 @@ pub fn normalized(text: &str) -> Cow<'_, str> {
     }
 }
 
+/// The letters of `text` written as a letter and separate marks, each
+/// with the characters it's written as: `('é', "e\u{301}")` for `cafe`
+/// plus U+0301. For a message about text that composes differently.
+pub fn decomposed_letters(text: &str) -> Vec<(char, String)> {
+    let mut found = Vec::new();
+    for letter in normalized(text).chars().filter(|c| !c.is_ascii()) {
+        let parts: String = std::iter::once(letter).nfd().collect();
+        if parts.chars().count() > 1
+            && text.contains(&parts)
+            && !found.iter().any(|(l, _)| *l == letter)
+        {
+            found.push((letter, parts));
+        }
+    }
+    found
+}
+
 /// The ordinary spelling of a compatibility character (`u` for the
 /// full-width `ｕ`, `fi` for the ligature `ﬁ`), or `None` when `c`
 /// isn't one: its NFKC form differs from its NFC form.

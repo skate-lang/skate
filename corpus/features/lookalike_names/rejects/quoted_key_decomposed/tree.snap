@@ -1,0 +1,76 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a quoted key that spells a field with a separate accent says so, and the fix drops the quotes"
+---
+SOURCE_FILE
+  COMMENT "// feature: a quoted key that spells a field with a separate accent says so, and the fix drops the quotes"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Names\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0306"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Menu"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "café"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "float"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Menu"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      PAREN_EXPR
+        L_PAREN "("
+        OBJECT_EXPR
+          L_CURLY "{"
+          WHITESPACE " "
+          OBJECT_FIELD
+            LITERAL
+              STRING "'cafe\u{301}'"
+            COLON ":"
+            WHITESPACE " "
+            LITERAL
+              FRACTION_NUMBER "3.5"
+          WHITESPACE " "
+          R_CURLY "}"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"

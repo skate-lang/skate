@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "two declared names that differ only in a Cyrillic `а` are refused"
+---
+error[E0228]: `pаypal` and `paypal` look the same but are different names
+  ╭▸ src/index.sk8:6:10
+  │
+5 │ constant paypal = 'https://pay.example.com';
+  │          ────── `paypal`, in Latin letters
+6 │ constant pаypal = 'https://elsewhere.example.com';
+  │          ━━━━━━ `а` here is Cyrillic (U+0430)
+  │
+  ├ note: Skate tells names apart by their characters, so these are two names, and nobody reading a line can tell which one it uses.
+  ╰ help: rename `pаypal` or `paypal` so the two read differently

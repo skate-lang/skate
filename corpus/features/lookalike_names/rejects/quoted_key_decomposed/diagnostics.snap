@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a quoted key that spells a field with a separate accent says so, and the fix drops the quotes"
+---
+error[E0306]: `Menu` has no field `café`
+  ╭▸ src/index.sk8:7:39
+  │
+7 │ export constant main = (): Menu => ({ 'café': 3.5 });
+  │                                       ━━━━━━ this key spells `é` as `e` plus a separate mark (U+0065 U+0301)
+  │
+  ╰ note: `Menu` has a field `café` spelled with the single character `é` (U+00E9). A quoted key is text, and Skate compares text character by character.
+help: drop the quotes, so the key is a name: `café`
+  ╭╴
+7 - export constant main = (): Menu => ({ 'café': 3.5 });
+7 + export constant main = (): Menu => ({ café: 3.5 });
+  ╰╴

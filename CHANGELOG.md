@@ -187,6 +187,14 @@ do for you.
   (E0019) and `skate check --write` writes the ordinary letters; an
   invisible letter inside a name (a zero-width joiner, a Hangul
   filler) is E0018. Emoji aren't names yet.
+- **Two declared names that look the same are refused** (E0228):
+  `paypal` beside `pаypal` with a Cyrillic `а`, or a look-alike of a
+  standard library name such as `Rеsponse`. Two ASCII names are never
+  a pair. A single name that mixes Latin with look-alike letters of
+  another script (`аdmin`) is a warning, L0019. An unknown name, or a
+  field the type lacks, says when it looks like one that exists, or
+  when a quoted key spells a field with its letters composed
+  differently.
 - **`string` has `slice(start, end)`**, counted in code points as
   `length` and `indexOf` are, so `'héllo'.slice(1, 4)` is `'éll'` and
   a cut never lands inside a character's bytes. It has the array's

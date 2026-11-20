@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: an unknown name that looks like a declared one says which letter differs
+---
+error[E0206]: unknown name `admin`
+  ╭▸ src/index.sk8:7:39
+  │
+5 │ constant аdmin = true;
+  │          ───── this is `аdmin`: `а` here is Cyrillic (U+0430)
+6 │
+7 │ export constant main = (): boolean => admin;
+  │                                       ━━━━━ not declared or imported
+  │
+  ├ note: The two look the same but are different names.
+  ╰ help: retype the declaration with the letters typed here, so it's `admin`, or write `аdmin` here

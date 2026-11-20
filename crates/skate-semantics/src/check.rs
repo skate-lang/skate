@@ -4512,9 +4512,22 @@ impl Checker<'_> {
         };
         let fields = target_fields.unwrap_or_default();
         let type_name = self.sig.types.display(target);
-        // Unknown fields.
+        // Unknown fields. One that's a field spelled another way (a
+        // quoted key composed differently, or with look-alike letters)
+        // is reported as that, and the field isn't also missing.
+        let mut meant: Vec<String> = Vec::new();
         for (name, _, range) in &given {
             if !fields.iter().any(|f| f.name == *name) {
+                let composed = skate_syntax::names::normalized(name);
+                let field_names = fields.iter().map(|f| f.name.as_str());
+                if let Some(field) = fields
+                    .iter()
+                    .find(|f| f.name == composed)
+                    .map(|f| f.name.as_str())
+                    .or_else(|| crate::lookalikes::lookalike(name, field_names))
+                {
+                    meant.push(field.to_string());
+                }
                 // A getter is computed from the stored fields, never given.
                 if self
                     .find_self_function(target, name)
@@ -4572,7 +4585,9 @@ impl Checker<'_> {
         let missing: Vec<(String, String)> = fields
             .iter()
             .filter(|f| {
-                !given.iter().any(|(n, _, _)| *n == f.name) && !spread_fields.contains(&f.name)
+                !given.iter().any(|(n, _, _)| *n == f.name)
+                    && !spread_fields.contains(&f.name)
+                    && !meant.contains(&f.name)
             })
             .map(|f| (f.name.clone(), self.sig.types.display(f.ty)))
             .collect();

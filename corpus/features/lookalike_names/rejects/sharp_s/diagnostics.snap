@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`ß` and the capital `ẞ` look the same, and are refused together"
+---
+error[E0228]: `ẞ` and `ß` look the same but are different names
+  ╭▸ src/index.sk8:6:10
+  │
+5 │ constant ß = 1;
+  │          ─ `ß` is declared here
+6 │ constant ẞ = 2;
+  │          ━ `ẞ` here is U+1E9E, where `ß` has `ß` (U+00DF)
+  │
+  ├ note: Skate tells names apart by their characters, so these are two names, and nobody reading a line can tell which one it uses.
+  ╰ help: rename `ẞ` or `ß` so the two read differently

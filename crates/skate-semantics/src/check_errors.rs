@@ -564,6 +564,55 @@ pub(crate) fn unknown_field(
                 .join(", ")
         )
     });
+    // A quoted key is text, compared as written: one that differs from
+    // a field only in how its letters are composed, or only in letters
+    // that look alike, says so.
+    let composed = skate_syntax::names::normalized(field);
+    if composed != field && known.iter().any(|k| *k == composed) {
+        let split = skate_syntax::names::decomposed_letters(field);
+        let label = split
+            .iter()
+            .map(|(letter, parts)| {
+                let points: Vec<String> = parts
+                    .chars()
+                    .map(|c| format!("U+{:04X}", c as u32))
+                    .collect();
+                let first = parts.chars().next().unwrap_or(*letter);
+                format!(
+                    "`{letter}` as `{first}` plus a separate mark ({})",
+                    points.join(" ")
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(", ");
+        let letters: Vec<String> = split
+            .iter()
+            .map(|(letter, _)| format!("`{letter}` (U+{:04X})", *letter as u32))
+            .collect();
+        return Diagnostic::error("E0306", format!("`{type_name}` has no field `{field}`"))
+            .primary(span(file, at.clone()), format!("this key spells {label}"))
+            .note(format!(
+                "`{type_name}` has a field `{composed}` spelled with the single character {}. A quoted key is text, and Skate compares text character by character.",
+                letters.join(", ")
+            ))
+            .suggest(
+                format!("drop the quotes, so the key is a name: `{composed}`"),
+                [Edit::replace(span(file, at), composed.as_ref())],
+                Applicability::NeedsReview,
+            );
+    }
+    if let Some(other) = crate::lookalikes::lookalike(field, known.iter().map(String::as_str)) {
+        return diagnostic
+            .note(format!(
+                "`{type_name}` has a field `{other}`, which looks the same: {}.",
+                crate::lookalikes::what_differs(field, other)
+            ))
+            .suggest(
+                format!("write the field's own spelling: `{other}`"),
+                [Edit::replace(span(file, at), other)],
+                Applicability::NeedsReview,
+            );
+    }
     match similar {
         Some(similar) => diagnostic.suggest(
             format!("did you mean `{similar}`?"),

@@ -1,0 +1,50 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "names that are only similar are not look-alikes: a word wholly in one script, a mixed name whose other letters look like no Latin one, two ASCII names a font confuses, and `ß` beside `ss`"
+---
+global g15 хорошо = index.хорошо
+global g16 l1 = index.l1
+global g17 ll = index.ll
+global g18 ß = index.ß
+global g19 ss = index.ss
+
+fn index.setИмя (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=имя
+    0  Move r1, r0                          ; 11:44
+    1  Return r1
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=12
+    0  LoadGlobal r5, g16 l1                ; 27:16
+    1  LoadGlobal r6, g17 ll                ; 27:21
+    2  AddS64 r1, r5, r6                    ; 27:16
+    3  LoadConst r7, "Ada"                  ; 27:39
+    4  Call r7, index.setИмя             ; 27:32
+    5  Move r2, r7
+    6  LoadGlobal r3, g15 хорошо      ; 27:56
+    7  LoadGlobal r9, g18 ß                ; 27:73
+    8  LoadConst r10, "/"                   ; 27:71
+    9  ConcatStr r8, r9, r10
+   10  LoadGlobal r11, g19 ss               ; 27:77
+   11  ConcatStr r4, r8, r11                ; 27:71
+   12  MakeRecord r0, { ascii: integer, mixed: string, russian: string, sharp: string }, r1 ; 27:7
+   13  Return r0
+
+fn index.хорошо (src/index.sk8) params=0 captures=0 frame=1
+    0  LoadConst r0, "good"                 ; 7:19
+    1  Return r0
+
+fn index.l1 (src/index.sk8) params=0 captures=0 frame=1
+    0  LoadInt r0, 1                        ; 15:15
+    1  Return r0
+
+fn index.ll (src/index.sk8) params=0 captures=0 frame=1
+    0  LoadInt r0, 2                        ; 16:15
+    1  Return r0
+
+fn index.ß (src/index.sk8) params=0 captures=0 frame=1
+    0  LoadConst r0, "Straße"              ; 19:14
+    1  Return r0
+
+fn index.ss (src/index.sk8) params=0 captures=0 frame=1
+    0  LoadConst r0, "Strasse"              ; 20:15
+    1  Return r0

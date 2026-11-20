@@ -575,6 +575,34 @@ impl Resolver<'_> {
         }
         let mut diagnostic = Diagnostic::error("E0206", format!("unknown name `{name}`"))
             .primary(span(self.file, range.clone()), "not declared or imported");
+        // A declared name that reads the same, with a letter from
+        // another script: the worst hour of debugging, unless it's said.
+        let visible: Vec<(&String, &Range<usize>)> = self
+            .stack
+            .iter()
+            .flat_map(|scope| scope.iter())
+            .chain(self.scope.names.iter().map(|(name, (_, at))| (name, at)))
+            .collect();
+        if let Some(other) =
+            crate::lookalikes::lookalike(name, visible.iter().map(|(name, _)| name.as_str()))
+            && let Some((_, at)) = visible.iter().find(|(n, _)| n.as_str() == other)
+        {
+            self.analysis.diagnostics.push(
+                diagnostic
+                    .secondary(
+                        span(self.file, (*at).clone()),
+                        format!(
+                            "this is `{other}`: {}",
+                            crate::lookalikes::what_differs(other, name)
+                        ),
+                    )
+                    .note("The two look the same but are different names.")
+                    .help(format!(
+                        "retype the declaration with the letters typed here, so it's `{name}`, or write `{other}` here"
+                    )),
+            );
+            return;
+        }
         // `x => …` in a `match`: the Rust habit of a catch-all binding.
         let arm_pattern = node
             .ancestors()

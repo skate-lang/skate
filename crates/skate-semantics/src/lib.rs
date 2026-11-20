@@ -32,6 +32,7 @@ mod forms;
 mod hooks;
 pub mod i18n;
 pub mod ir;
+pub mod lookalikes;
 pub mod parameters;
 mod program;
 pub mod reach;
@@ -417,6 +418,7 @@ pub fn analyze(program: &Program) -> Analysis {
     let mut analysis = Analysis::default();
     let parsed = collect::parse_all(program);
     let tables = collect::collect(program, &parsed, &mut analysis);
+    lookalikes::check(program, &parsed, &mut analysis);
     forms::check(program, &parsed, &mut analysis);
     let calls = resolve::resolve(program, &parsed, &tables, &mut analysis);
     cycles::report(program, &tables, &calls, &mut analysis);

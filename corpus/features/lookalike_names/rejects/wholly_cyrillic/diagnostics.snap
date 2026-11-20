@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a name wholly in Cyrillic that looks like a Latin one is refused, though neither name mixes scripts"
+---
+error[E0228]: `ѕсоре` and `scope` look the same but are different names
+  ╭▸ src/index.sk8:6:10
+  │
+5 │ constant scope = 'admin';
+  │          ───── `scope`, in Latin letters
+6 │ constant ѕсоре = 'guest';
+  │          ━━━━━ `ѕ`, `с`, `о`, `р`, `е` here are Cyrillic (U+0455, U+0441, U+043E, U+0440, U+0435)
+  │
+  ├ note: Skate tells names apart by their characters, so these are two names, and nobody reading a line can tell which one it uses.
+  ╰ help: rename `ѕсоре` or `scope` so the two read differently
