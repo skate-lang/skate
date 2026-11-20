@@ -1986,3 +1986,138 @@ fn later_skate() -> skate_config::SkateVersion {
         ..running
     }
 }
+
+/// Saves an upload under a name it makes and serves it back.
+const UPLOADS: &str = "import @skate.http [Application, FormFile, Request, Response, Status];
+import @skate.image [Image];
+import @skate.io [FileReader, FileWriter, OpenError, ReadError, WriteError];
+
+type NewAvatar = { caption: string, picture: FormFile };
+
+// Never the name the browser sent: one of the app's own.
+constant save = (contents: bytes): Result<string, OpenError | WriteError> => {
+    constant name = `{bytes.generateRandom(16).toHex()}.png`;
+    constant file = try FileWriter.open(`uploads/{name}`, 'create');
+    defer file.close();
+    try file.write(contents);
+    try file.flush();
+    return ok(name);
+};
+
+constant load = (path: string): Result<bytes, OpenError | ReadError> => {
+    constant file = try FileReader.open(path);
+    defer file.close();
+    return file.readAll();
+};
+
+constant upload = (request: Request, response: Response): Response => match (
+    request.decodeForm(NewAvatar)
+) {
+    form: NewAvatar => match (Image.parse(form.picture.contents)) {
+        image: Image => match (save(form.picture.contents)) {
+            name: string => response.setJson({
+                caption: form.caption,
+                clientName: form.picture.clientName,
+                name,
+                width: image.width,
+            }),
+            else => response.setStatus(Status.internalServerError),
+        },
+        else => response.setStatus(Status.unprocessableContent),
+    },
+    else => response.setStatus(Status.badRequest),
+};
+
+constant respond = (context: {}, request: Request, response: Response): Response => {
+    if (request.method == 'POST') {
+        return upload(request, response);
+    }
+    constant path = request.url.path.slice(1, request.url.path.length);
+    return match (load(path)) {
+        data: bytes => response.setBody(data, 'image/png'),
+        else => response.setStatus(Status.notFound),
+    };
+};
+
+export constant app = Application.create(context = {}, onRequest = respond);
+";
+
+/// A one-pixel PNG.
+const PNG: &[u8] = &[
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x04, 0x00, 0x00, 0x00, 0xb5, 0x1c, 0x0c,
+    0x02, 0x00, 0x00, 0x00, 0x0b, 0x49, 0x44, 0x41, 0x54, 0x78, 0xda, 0x63, 0x64, 0x60, 0x00, 0x00,
+    0x00, 0x06, 0x00, 0x02, 0x30, 0x81, 0xd0, 0x2f, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44,
+    0xae, 0x42, 0x60, 0x82,
+];
+
+/// A multipart POST of a caption and a file, as a browser sends one.
+fn upload_request(file_name: &str, contents: &[u8]) -> Vec<u8> {
+    let body = [
+        &b"--b0und\r\ncontent-disposition: form-data; name=\"caption\"\r\n\r\nA cat\r\n"[..],
+        format!("--b0und\r\ncontent-disposition: form-data; name=\"picture\"; filename=\"{file_name}\"\r\ncontent-type: image/png\r\n\r\n").as_bytes(),
+        contents,
+        b"\r\n--b0und--\r\n",
+    ]
+    .concat();
+    [
+        format!(
+            "POST /avatar HTTP/1.1\r\nHost: t\r\nContent-Type: multipart/form-data; boundary=b0und\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            body.len()
+        )
+        .as_bytes(),
+        &body,
+    ]
+    .concat()
+}
+
+/// An upload over a real socket: the multipart body is read, the PNG in
+/// it parses, it's saved under a name the app made (not the path the
+/// browser sent) and served back byte for byte. A body over
+/// `limits.body` is still refused with 413 before the app runs, and
+/// logged.
+#[test]
+fn an_upload_is_saved_under_its_own_name_and_served_back() {
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        "[files]\nwrite = ['uploads/']\n\n[profiles.production.server]\naddress = '127.0.0.1:0'\n[profiles.production.limits]\nbody = '1KB'\n",
+        UPLOADS,
+    );
+    std::fs::create_dir(dir.path().join("uploads")).unwrap();
+    let server = start(dir.path());
+    let reply = server.raw(&upload_request("../../etc/passwd", PNG));
+    assert!(reply.starts_with("HTTP/1.1 200"), "{reply}");
+    let json: serde_json::Value =
+        serde_json::from_str(reply.split_once("\r\n\r\n").unwrap().1).unwrap();
+    assert_eq!(json["caption"], "A cat");
+    assert_eq!(json["clientName"], "../../etc/passwd");
+    assert_eq!(json["width"], 1);
+    let name = json["name"].as_str().unwrap();
+    assert_eq!(
+        name.len(),
+        "0123456789abcdef0123456789abcdef.png".len(),
+        "{name}"
+    );
+    let saved: Vec<_> = std::fs::read_dir(dir.path().join("uploads"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    assert_eq!(saved, [name.to_string()]);
+    let served = server.raw_bytes(
+        format!("GET /uploads/{name} HTTP/1.1\r\nHost: t\r\nConnection: close\r\n\r\n").as_bytes(),
+    );
+    let at = served.windows(4).position(|w| w == b"\r\n\r\n").unwrap() + 4;
+    assert!(served.starts_with(b"HTTP/1.1 200"));
+    assert_eq!(&served[at..], PNG);
+
+    let too_big = server.raw(&upload_request("big.png", &[0xff; 2000]));
+    assert!(too_big.starts_with("HTTP/1.1 413"), "{too_big}");
+    let log = server.log_with(&["POST /avatar 413 "]);
+    let line = refusal(&log, "POST /avatar 413 _ms: ");
+    assert_eq!(
+        without_duration(&line.message),
+        "POST /avatar 413 _ms: the body is over limits.body (1KB)"
+    );
+    server.stop();
+}

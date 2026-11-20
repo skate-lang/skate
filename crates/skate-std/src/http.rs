@@ -841,6 +841,13 @@ fn message_set_form(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let Value::Type(ty) = vm.arg(args, 2).clone() else {
         return Err(wrong("`setForm` without a type"));
     };
+    let value = vm.arg(args, 1).clone();
+    if let Some(file_tag) = crate::json::form_file_tag(vm)
+        && holds_file(&value, file_tag)
+    {
+        let (body, content_type) = crate::multipart::write(&form_parts(vm, &ty, &value, file_tag)?);
+        return Ok(with_body(vm, args, &content_type, body));
+    }
     let mut text = String::new();
     crate::json::encode(vm, Some(&ty), vm.arg(args, 1), &mut text)?;
     let tree = crate::json::parse(&text)
@@ -862,6 +869,91 @@ fn message_set_form(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         "application/x-www-form-urlencoded",
         body.join("&").into_bytes(),
     ))
+}
+
+/// Whether a value holds a `FormFile` anywhere in it.
+fn holds_file(value: &Value, file_tag: u16) -> bool {
+    match value {
+        Value::Record(record) => {
+            record.tag == file_tag || record.fields.iter().any(|f| holds_file(f, file_tag))
+        }
+        Value::Array(items) => items.iter().any(|item| holds_file(item, file_tag)),
+        _ => false,
+    }
+}
+
+/// A record holding a file, as the parts of a multipart form: each
+/// field's text as a urlencoded form would write it, a file (or each
+/// file of an array) as a part of its own, and a `null` left out. A
+/// file deeper in it has no name a form gives it, so it's refused.
+fn form_parts(
+    vm: &Vm<'_>,
+    ty: &skate_bytecode::TypeDesc,
+    value: &Value,
+    file_tag: u16,
+) -> Result<Vec<crate::multipart::Part>, Trap> {
+    use crate::multipart::Part;
+    let (Value::Record(record), skate_bytecode::TypeDesc::Record { tag, args }) = (value, ty)
+    else {
+        return Err(panic(
+            "a form is a record's fields: `setForm` takes a record",
+        ));
+    };
+    let code = vm.code();
+    let layout = &code.layouts[usize::from(tag.0)];
+    let mut parts = Vec::new();
+    for ((field, field_ty), field_value) in layout
+        .fields
+        .iter()
+        .zip(&layout.field_types)
+        .zip(record.fields.iter())
+    {
+        let name = code.fields[usize::from(field.0)].clone();
+        let file = |value: &Value| Part::File {
+            name: name.clone(),
+            file_name: vm.field(value, "clientName").as_str().to_string(),
+            content_type: vm.field(value, "clientType").as_str().to_string(),
+            contents: match vm.field(value, "contents") {
+                Value::Bytes(data) => data.to_vec(),
+                _ => Vec::new(),
+            },
+        };
+        let is_file = |value: &Value| matches!(value, Value::Record(r) if r.tag == file_tag);
+        match field_value {
+            Value::Null => {}
+            value if is_file(value) => parts.push(file(value)),
+            Value::Array(items) if items.iter().any(is_file) => {
+                for item in items.iter() {
+                    if !is_file(item) {
+                        return Err(panic(format!(
+                            "`setForm`'s field `{name}` mixes files with other values, and a form sends a field as one or the other"
+                        )));
+                    }
+                    parts.push(file(item));
+                }
+            }
+            value if holds_file(value, file_tag) => {
+                return Err(panic(format!(
+                    "`setForm`'s field `{name}` holds a file inside it, and a form sends a file only as a field of its own (or an array of them): move it to the top"
+                )));
+            }
+            value => {
+                let field_ty = crate::json::substitute(field_ty, args);
+                let mut text = String::new();
+                crate::json::encode(vm, Some(&field_ty), value, &mut text)?;
+                let tree = crate::json::parse(&text)
+                    .map_err(|_| wrong("`setForm`'s field didn't read back as JSON"))?;
+                let mut pairs = Vec::new();
+                flatten_form(&tree, &name, &mut pairs);
+                parts.extend(
+                    pairs
+                        .into_iter()
+                        .map(|(name, text)| Part::Text { name, text }),
+                );
+            }
+        }
+    }
+    Ok(parts)
 }
 
 fn flatten_form(value: &Value, name: &str, out: &mut Vec<(String, String)>) {
@@ -1114,16 +1206,29 @@ fn message_form(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         return Err(wrong("`message.form` without a type"));
     };
     const URLENCODED: &str = "application/x-www-form-urlencoded";
-    // `multipart/form-data` is refused here too, deliberately: an upload
-    // must stream to disk, which waits for `@skate.io`.
-    if let Some(refused) = unreadable_body(vm, &message, URLENCODED, is_urlencoded) {
+    let is_form = |content_type: &str| is_urlencoded(content_type) || is_multipart(content_type);
+    if let Some(refused) = unreadable_body(vm, &message, URLENCODED, is_form) {
         return Ok(refused);
     }
     let Value::Bytes(body) = vm.field(&message, "body") else {
         return Err(wrong("read a form from a body that isn't bytes"));
     };
-    let pairs = match form_pairs(&body) {
-        Ok(pairs) => pairs,
+    let content_type = header(vm, &message, "content-type").unwrap_or_default();
+    let multipart = is_multipart(&content_type);
+    let fields = if multipart {
+        multipart_fields(vm, &content_type, &body)
+    } else {
+        form_pairs(&body)
+            .map(|pairs| {
+                pairs
+                    .into_iter()
+                    .map(|(name, value)| (name, Value::json(Json::String(value))))
+                    .collect()
+            })
+            .map_err(|(reason, at)| (reason.to_string(), at))
+    };
+    let fields = match fields {
+        Ok(fields) => fields,
         Err((reason, at)) => {
             let error = vm.std_record(
                 "InvalidForm",
@@ -1135,10 +1240,10 @@ fn message_form(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             return Ok(Value::failure(error, Vec::new()));
         }
     };
-    let shape = form_shape(pairs);
+    let shape = form_shape(fields);
     let max = crate::json::max_issues(vm.arg(args, 2))?;
     let rules = vm.arg(args, 3).clone();
-    match crate::json::decode_form(vm, &ty, &shape, max) {
+    match crate::json::decode_form(vm, &ty, &shape, multipart, max) {
         Err(issues) => Ok(crate::json::issues_failure(vm, "InvalidBody", issues)),
         Ok(value) => {
             let value = crate::json::gated(vm, &ty, value)?;
@@ -1202,28 +1307,73 @@ fn form_decode(part: &[u8], start: usize) -> Result<String, (&'static str, usize
     })
 }
 
-/// The form's pairs as the JSON the decoder expects: a member per name,
-/// its text as a string -- or an array of strings where the name was
-/// given more than once, or where the field it fills is an array. A
-/// trailing `[]` is stripped from a name, as it is from a query
-/// parameter.
-fn form_shape(pairs: Vec<(String, String)>) -> Value {
-    let mut members: IndexMap<String, Vec<String>> = IndexMap::new();
-    for (name, value) in pairs {
+/// A multipart body's fields, in the order sent: each text as a JSON
+/// string, each file as the `FormFile` it fills. An input left empty
+/// sends a part with no file name and no bytes, which is no file, so
+/// it's left out: the field is then `null`, or missing, and never a
+/// file of no bytes. Why the body can't be read, and where, otherwise.
+fn multipart_fields(
+    vm: &Vm<'_>,
+    content_type: &str,
+    body: &[u8],
+) -> Result<Vec<(String, Value)>, (String, usize)> {
+    let Some(boundary) = crate::multipart::boundary(content_type) else {
+        return Err((
+            "its content type, `multipart/form-data`, names no `boundary` to tell its parts apart"
+                .to_string(),
+            0,
+        ));
+    };
+    let parts = crate::multipart::parse(body, &boundary).map_err(|e| (e.reason, e.at))?;
+    Ok(parts
+        .into_iter()
+        .filter_map(|part| match part {
+            crate::multipart::Part::Text { name, text } => {
+                Some((name, Value::json(Json::String(text))))
+            }
+            crate::multipart::Part::File {
+                file_name,
+                contents,
+                ..
+            } if file_name.is_empty() && contents.is_empty() => None,
+            crate::multipart::Part::File {
+                name,
+                file_name,
+                content_type,
+                contents,
+            } => Some((
+                name,
+                vm.std_record(
+                    "FormFile",
+                    &[
+                        ("clientName", Value::str(file_name)),
+                        ("clientType", Value::str(content_type)),
+                        ("contents", Value::bytes(contents)),
+                    ],
+                ),
+            )),
+        })
+        .collect())
+}
+
+/// The form's fields as the JSON the decoder expects: a member per name,
+/// its text as a string (or its file as a `FormFile`) -- or an array
+/// where the name was given more than once, or where the field it fills
+/// is an array. A trailing `[]` is stripped from a name, as it is from a
+/// query parameter.
+fn form_shape(fields: Vec<(String, Value)>) -> Value {
+    let mut members: IndexMap<String, Vec<Value>> = IndexMap::new();
+    for (name, value) in fields {
         let name = name.strip_suffix("[]").unwrap_or(&name).to_string();
         members.entry(name).or_default().push(value);
     }
     let object = members
         .into_iter()
-        .map(|(name, values)| {
-            let value = match values.as_slice() {
-                [only] => Value::json(Json::String(only.clone())),
-                _ => Value::json(Json::Array(
-                    values
-                        .into_iter()
-                        .map(|value| Value::json(Json::String(value)))
-                        .collect(),
-                )),
+        .map(|(name, mut values)| {
+            let value = if values.len() == 1 {
+                values.remove(0)
+            } else {
+                Value::json(Json::Array(values))
             };
             (name, value)
         })
@@ -1236,15 +1386,14 @@ fn invalid_form_message(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let reason = vm.field(error, "reason").as_str().to_string();
     let at = vm.field(error, "at").as_int();
     Ok(Value::str(format!(
-        "the body isn't a urlencoded form: {reason}, at {at}"
+        "the body isn't a form that can be read: {reason}, at byte {at}"
     )))
 }
 
 /// `message.bodyFormat`: which reader the body is for, or `null`.
 ///
-/// A form is either encoding a browser sends, so `multipart/form-data`
-/// answers `'form'` even though `decodeForm` refuses it: that refusal
-/// names the media type, which is the message an upload should get.
+/// A form is either encoding a browser sends, urlencoded or
+/// `multipart/form-data`, and `decodeForm` reads both.
 fn message_body_format(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let message = vm.arg(args, 0).clone();
     let Some(content_type) = header(vm, &message, "content-type") else {

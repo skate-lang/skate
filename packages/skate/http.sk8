@@ -278,9 +278,13 @@ export type UnsupportedMediaType extends HttpError = {
     getter status: integer = (self) => Status.unsupportedMediaType,
 };
 
-// A urlencoded body that isn't: a `%` escape that isn't two hex digits,
-// or bytes that aren't UTF-8 once the escapes are undone. `reason` says
-// which, and `at` is the character the reader stopped at.
+// A form's body that can't be read as the form its content type says.
+// Urlencoded: a `%` escape that isn't two hex digits, or bytes that
+// aren't UTF-8 once the escapes are undone. Multipart: a content type
+// with no boundary, a body that doesn't start with its boundary or ends
+// before the one that closes it, a part that isn't a form field, or
+// more than 1,000 parts. `reason` says which, and `at` is the byte the
+// reader stopped at.
 export type InvalidForm extends HttpError = {
     reason: string,
     at: integer,
@@ -345,21 +349,38 @@ export type InvalidJsonBody extends InvalidJson, HttpError = {
     getter status: integer = (self) => Status.badRequest,
 };
 
-// Which reader a body is for. `multipart/form-data` is a `'form'`, so
-// a file input reaches `decodeForm` and is refused by name there,
-// rather than the JSON reader telling a form to send JSON.
+// Which reader a body is for. A form is either encoding a browser
+// sends, urlencoded or `multipart/form-data`, and `decodeForm` reads both.
 export type BodyFormat = 'json' | 'form';
 
+// A file sent in a form, `<input type="file">`, as a field of the type
+// `decodeForm` reads: `FormFile`, `FormFile | null` for an input that may
+// be left empty, or `FormFile[]` for `<input multiple>`. It's held in
+// memory, within the profile's `limits.body`.
+//
+// `clientName` and `clientType` are what the visitor's browser said,
+// which a visitor controls, so they arrive exactly as sent: never use
+// `clientName` as a path (it may be `../../etc/passwd`), but store the
+// file under a name the app makes, and find out what a file is from its
+// `contents` (`Image.parse`). A limit on its size is a rule on
+// `contents.length`.
+export type FormFile = { clientName: string, clientType: string, contents: bytes };
+
 // The body read as an HTML form into a `$Form`. The request must say
-// its body is a form (`content-type: application/x-www-form-urlencoded`);
-// `multipart/form-data`, which a file input needs, waits for uploads and
-// is refused until then.
+// its body is a form: `content-type: application/x-www-form-urlencoded`,
+// or `multipart/form-data`, which a form with a file input sends
+// (`<form method="post" enctype="multipart/form-data">`).
 //
 // Form values arrive as text, so they are read into the field's type as
 // `Json.decode` reads text into one: `'42'` fits an `integer` field and
 // `'x'` fails with an `InvalidBody` naming the field. A name given more
 // than once fills an array field, and a trailing `[]` is stripped from a
 // name, so `tag[]=a&tag[]=b` and `tag=a&tag=b` are the same.
+//
+// A file arrives in a `FormFile` field, from a multipart body only: the
+// same field sent urlencoded (a form without its `enctype`) is an issue
+// saying to add it. An input left empty is `null` for a `FormFile |
+// null`, and an issue for a `FormFile`; it's never a file of no bytes.
 //
 // As for `decodeJson`, every issue is reported, up to `maxIssues`, and
 // `rules` are checked once the form fits its type.
@@ -419,7 +440,9 @@ export constant setText = (self: $M extends Message, content: string): $M => nat
 // `application/x-www-form-urlencoded`, as payment and sign-in services
 // take one: `{ amount: 2000, card: { number: '4242…' } }` is
 // `amount=2000&card[number]=4242…`. An array repeats its name; a `null`
-// field is left out. `value` must be a record.
+// field is left out. `value` must be a record. One that holds a
+// `FormFile` is written as `multipart/form-data` instead, as a browser
+// sends an upload, each file a part of its own.
 export constant setForm = (self: $M extends Message, value: $Value extends Data): $M => native;
 // Binary content as the body, with the content type given: an image, a
 // PDF, a download. `response.setBody(thumbnail.toJpeg(), 'image/jpeg')`.

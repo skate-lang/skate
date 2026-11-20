@@ -292,6 +292,10 @@ pub struct Types {
     pub duration_decl: Option<TypeDeclId>,
     /// The built-in `Secret<$Value>`, declared opaque in `@skate.secret`.
     pub secret_decl: Option<TypeDeclId>,
+    /// `@skate.http`'s `FormFile`, a file sent in a form: its `bytes`
+    /// keep it out of every format but a form's, which `decodeForm`
+    /// reads it from and `setForm` writes it to as a part of its own.
+    pub form_file_decl: Option<TypeDeclId>,
     /// The type parameters a caller passes a *type* to (`$Row: type
     /// extends Data`), as against those inferred from a value
     /// (`$Value extends Data`). The difference is the direction: the
@@ -333,6 +337,7 @@ impl Types {
             timestamp_decl: None,
             duration_decl: None,
             secret_decl: None,
+            form_file_decl: None,
             type_args: std::collections::HashSet::new(),
         };
         types.error = types.raw(TypeKind::Error);

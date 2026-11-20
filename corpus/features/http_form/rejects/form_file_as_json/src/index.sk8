@@ -1,0 +1,14 @@
+// feature: a `FormFile` is read from a form only: JSON has no byte type for its `contents`, so `decodeJson` refuses a type that holds one
+// describes: "Web runtime model"
+// expect: error E0416
+
+import @skate.http [FormFile, InvalidBody, InvalidJsonBody, Request, UnsupportedMediaType];
+
+type NewAvatar = { caption: string, picture: FormFile };
+
+constant read = (
+    request: Request,
+): Result<NewAvatar, UnsupportedMediaType | InvalidJsonBody | InvalidBody> =>
+    request.decodeJson(NewAvatar);
+
+export constant main = (): string => 'never called';

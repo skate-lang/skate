@@ -180,6 +180,20 @@ do for you.
   covered only databases). `close()` can't fail, so it's deferred; a
   file left open is closed, and written out, when the run ends. A
   package that opens or removes a file needs the `files` capability.
+- **File uploads: `decodeForm` reads `multipart/form-data`**, which a
+  form with a file input sends, instead of refusing it with 415. A
+  file arrives in a field of the new `FormFile` type, `{ clientName,
+  clientType, contents }`, held in memory within `limits.body`:
+  `FormFile`, `FormFile | null` for an input that may be left empty
+  (never a file of no bytes), or `FormFile[]`. `clientName` arrives as
+  the browser sent it, so store a file under a name the app makes.
+  A `FormFile` field sent urlencoded is an issue saying to add
+  `enctype="multipart/form-data"` to the form; a body with no
+  boundary, one cut short, or one of more than 1,000 parts is an
+  `InvalidForm`, whose message now reads `the body isn't a form that
+  can be read: …, at byte …`. `setForm` writes multipart when its
+  record holds a `FormFile`, so a test builds an upload with it, and
+  it now refuses a `Map`, which no form can read back.
 - **A test's folder holds the folders `[files]` lists, and the files
   it declares.** Under `skate test`, every folder entry (`uploads/`) is
   made, empty, in each test's folder, and `test(name, files = Map({

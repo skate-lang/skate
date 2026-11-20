@@ -29,6 +29,7 @@ pub mod json;
 pub mod lock;
 mod log;
 mod markdown;
+mod multipart;
 pub mod network;
 mod number;
 mod postgres;

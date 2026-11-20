@@ -1,0 +1,203 @@
+// `multipart/form-data`, which a form with a file input sends, read by
+// `decodeForm` into a type with `FormFile` fields, and written by
+// `setForm` when its value holds one.
+
+import @skate.errors [Validator];
+import @skate.http [FormFile, Headers, InvalidBody, InvalidForm, Request, UnsupportedMediaType];
+
+type NewAvatar = { caption: string, picture: FormFile };
+type MaybeAvatar = { caption: string, picture: FormFile | null };
+type Gallery = { pictures: FormFile[] };
+
+// A file of 21 bytes that tells a right reader from the near wrong
+// ones: bytes that aren't UTF-8 and a zero (a reader decoding text),
+// `\r\n` pairs (a reader splitting lines), and the boundary after `\n`
+// and after `\r`, each a byte short of the `\r\n--XyZ` that ends a part
+// (a reader splitting on the boundary alone).
+constant witness = bytes.fromHex(
+    'ff 00 0d 0a 0d 0a 0a 2d 2d 58 79 5a 0d 2d 2d 58 79 5a 2d 2d fe',
+) ??
+    panic('hex');
+
+constant multipart = 'multipart/form-data; boundary=XyZ';
+
+// A template's text is as written, so a line break goes in by a hole.
+constant crlf = '\r\n';
+
+// A part, as a browser writes one: `disposition` after `form-data; `.
+constant part = (disposition: string, contents: bytes): bytes =>
+    bytes(`--XyZ{crlf}content-disposition: form-data; {disposition}{crlf}{crlf}`) + contents +
+        bytes('\r\n');
+
+// A file's part, with its content type.
+constant filePart = (name: string, fileName: string, contents: bytes): bytes =>
+    bytes(
+        `--XyZ{crlf}content-disposition: form-data; name="{name}"; filename="{fileName}"{crlf}content-type: image/png{crlf}{crlf}`,
+    ) +
+        contents +
+        bytes('\r\n');
+
+constant closing = bytes('--XyZ--\r\n');
+
+constant uploaded = (body: bytes, contentType: string): Request =>
+    Request.create(
+        'POST',
+        '/avatar',
+        headers = Headers({ 'content-type': contentType }),
+        body = body,
+    );
+
+// At most 21 bytes: the witness fits, and one byte more doesn't.
+constant avatarRules = Validator.create(NewAvatar).require(
+    '/picture',
+    (sent) => sent.picture.contents.length <= 21,
+    'is over 21 bytes',
+);
+
+constant avatar = (
+    request: Request,
+): string => match (request.decodeForm(NewAvatar, rules = avatarRules)) {
+    e: UnsupportedMediaType => e.message,
+    e: InvalidForm => e.message,
+    e: InvalidBody => e.message,
+    read: NewAvatar => `{read.caption}/{read.picture.clientName}/{read.picture.clientType}/{read.picture.contents.toHex()}`,
+};
+
+constant maybe = (request: Request): string => match (request.decodeForm(MaybeAvatar)) {
+    e: UnsupportedMediaType => e.message,
+    e: InvalidForm => e.message,
+    e: InvalidBody => e.message,
+    read: MaybeAvatar => match (read.picture) {
+        null => `{read.caption}/no picture`,
+        picture: FormFile => `{read.caption}/{picture.clientName}`,
+    },
+};
+
+constant gallery = (request: Request): string => match (request.decodeForm(Gallery)) {
+    e: UnsupportedMediaType => e.message,
+    e: InvalidForm => e.message,
+    e: InvalidBody => e.message,
+    read: Gallery => read.pictures.map((p) => `{p.clientName}={p.contents.toHex()}`).join(','),
+};
+
+// `count` parts, each an empty field but the last, the caption, and
+// the closing boundary.
+constant parts = (count: integer): bytes => {
+    mutable body = bytes('');
+    mutable made = 1;
+    while (made < count) {
+        body = body + part('name="tag"', bytes(''));
+        made += 1;
+    }
+    return body + part('name="caption"', bytes('A cat')) + closing;
+};
+
+constant cat = FormFile({ clientName: 'a "cat".png', clientType: 'image/png', contents: witness });
+
+export constant uploads = (): {
+    cutShort: string,
+    emptyOptional: string,
+    emptyRequired: string,
+    fileForText: string,
+    names: string,
+    noBoundary: string,
+    noEnctype: string,
+    onePartOver: string,
+    oneByteOver: string,
+    read: string,
+    roundTrip: string,
+    roundTripMany: string,
+    textForFile: string,
+    twoFiles: string,
+    upToTheCap: string,
+} => {
+    constant caption = part('name="caption"', bytes('A cat'));
+    return {
+        read: avatar(
+            uploaded(caption + filePart('picture', 'cat.png', witness) + closing, multipart),
+        ),
+        // Twenty-two bytes, through the rule on `contents.length`.
+        oneByteOver: avatar(
+            uploaded(
+                caption + filePart('picture', 'cat.png', witness + bytes('!')) + closing,
+                multipart,
+            ),
+        ),
+        // A file input left empty: a part with no file name and no bytes.
+        emptyOptional: maybe(
+            uploaded(caption + filePart('picture', '', bytes('')) + closing, multipart),
+        ),
+        emptyRequired: avatar(
+            uploaded(caption + filePart('picture', '', bytes('')) + closing, multipart),
+        ),
+        twoFiles: gallery(
+            uploaded(
+                filePart('pictures', 'a.png', bytes('a')) +
+                    filePart('pictures', 'b.png', bytes('b')) +
+                    closing,
+                multipart,
+            ),
+        ),
+        // The form without `enctype`: the browser sends the file's name
+        // as text.
+        noEnctype: avatar(
+            uploaded(bytes('caption=A+cat&picture=cat.png'), 'application/x-www-form-urlencoded'),
+        ),
+        fileForText: avatar(
+            uploaded(
+                filePart('caption', 'caption.txt', bytes('A cat')) +
+                    filePart('picture', 'cat.png', witness) +
+                    closing,
+                multipart,
+            ),
+        ),
+        textForFile: avatar(
+            uploaded(caption + part('name="picture"', bytes('cat.png')) + closing, multipart),
+        ),
+        noBoundary: avatar(
+            uploaded(
+                caption + filePart('picture', 'cat.png', witness) + closing,
+                'multipart/form-data',
+            ),
+        ),
+        cutShort: avatar(
+            uploaded(
+                caption +
+                    bytes(
+                        '--XyZ\r\ncontent-disposition: form-data; name="picture"; filename="cat.png"\r\n\r\nhalf a c',
+                    ),
+                multipart,
+            ),
+        ),
+        upToTheCap: maybe(uploaded(parts(1000), multipart)),
+        onePartOver: maybe(uploaded(parts(1001), multipart)),
+        // A browser writes `"` in a name as `%22`, which is turned back;
+        // a path is never cleaned, so the app names the file itself.
+        names: gallery(
+            uploaded(
+                filePart('pictures', '../../etc/passwd', bytes('p')) +
+                    filePart('pictures', 'a %22quoted%22 name.png', bytes('q')) +
+                    closing,
+                multipart,
+            ),
+        ),
+        roundTrip: avatar(
+            Request.create('POST', '/avatar').setForm({ caption: 'A cat', picture: cat }),
+        ),
+        roundTripMany: gallery(
+            Request.create(
+                'POST',
+                '/avatar',
+            ).setForm({
+                pictures: [
+                    cat,
+                    FormFile({
+                        clientName: 'b.png',
+                        clientType: 'image/png',
+                        contents: bytes('b'),
+                    }),
+                ],
+            }),
+        ),
+    };
+};

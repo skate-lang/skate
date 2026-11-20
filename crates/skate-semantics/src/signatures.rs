@@ -1481,6 +1481,14 @@ pub(crate) fn collect(
         }
     }
 
+    // `FormFile` is an ordinary record, found the same way: a program's
+    // own `FormFile` is its own type.
+    if let [key] = keys(analysis, "FormFile", "@skate.http")[..]
+        && let Some(TypeEntry::Decl(decl)) = signatures.entry(analysis, key)
+    {
+        signatures.types.form_file_decl = Some(decl);
+    }
+
     for key in top_level {
         signatures.entry(analysis, key);
     }

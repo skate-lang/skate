@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`message.decodeForm(Type)`, a urlencoded body read into a record type"
+description: "`message.decodeForm(Type)`, a urlencoded or multipart body read into a record type, a file into a `FormFile`, and `setForm` writing multipart when its value holds one"
 ---
 SOURCE_FILE
-  COMMENT "// feature: `message.decodeForm(Type)`, a urlencoded body read into a record type"
+  COMMENT "// feature: `message.decodeForm(Type)`, a urlencoded or multipart body read into a record type, a file into a `FormFile`, and `setForm` writing multipart when its value holds one"
   WHITESPACE "\n"
   COMMENT "// describes: \"Web runtime model\""
   WHITESPACE "\n"
-  COMMENT "// expect: { escaped: 'Ada/café/3/solo', missing: '`/message` should be `string`, but it\\'s missing', multipart: 'the request\\'s body should be `application/x-www-form-urlencoded`, but its content type is `multipart/form-data`', notANumber: '`/votes` should be `integer`, but it\\'s the string \"lots\"', repeated: 'Ada/Hello there/3/a,b', torn: 'the body isn\\'t a urlencoded form: a `%` escape needs two hexadecimal digits after it, at 17' }"
+  COMMENT "// expect: { escaped: 'Ada/café/3/solo', missing: '`/message` should be `string`, but it\\'s missing', multipart: 'the body isn\\'t a form that can be read: its content type, `multipart/form-data`, names no `boundary` to tell its parts apart, at byte 0', notANumber: '`/votes` should be `integer`, but it\\'s the string \"lots\"', repeated: 'Ada/Hello there/3/a,b', torn: 'the body isn\\'t a form that can be read: a `%` escape needs two hexadecimal digits after it, at byte 17', uploads: { cutShort: 'the body isn\\'t a form that can be read: it ends before the boundary that closes it, so it was cut short, at byte 149', emptyOptional: 'A cat/no picture', emptyRequired: '`/picture` is missing: no file was chosen, so choose one', fileForText: '`/caption` should be `string`, but it\\'s a file, \"caption.txt\"', names: '../../etc/passwd=70,a \"quoted\" name.png=71', noBoundary: 'the body isn\\'t a form that can be read: its content type, `multipart/form-data`, names no `boundary` to tell its parts apart, at byte 0', noEnctype: '`/picture` should be a file, but the form sent text, the string \"cat.png\": add `enctype=\"multipart/form-data\"` to the `<form>`, which a file input needs', oneByteOver: '`/picture` is over 21 bytes', onePartOver: 'the body isn\\'t a form that can be read: it has more than 1000 parts, at byte 55007', read: 'A cat/cat.png/image/png/ff000d0a0d0a0a2d2d58795a0d2d2d58795a2d2dfe', roundTrip: 'A cat/a \"cat\".png/image/png/ff000d0a0d0a0a2d2d58795a0d2d2d58795a2d2dfe', roundTripMany: 'a \"cat\".png=ff000d0a0d0a0a2d2d58795a0d2d2d58795a2d2dfe,b.png=62', textForFile: '`/picture` should be a file, but the form sent text, the string \"cat.png\": make its input a file input, `<input type=\"file\" name=\"picture\">`', twoFiles: 'a.png=61,b.png=62', upToTheCap: 'A cat/no picture' } }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -54,6 +54,21 @@ SOURCE_FILE
       IMPORT_ITEM
         NAME_REF
           IDENT "Url"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        IDENT "uploads"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "uploads"
       R_BRACK "]"
     SEMICOLON ";"
   WHITESPACE "\n\n"
@@ -644,6 +659,183 @@ SOURCE_FILE
                 NAME_REF
                   IDENT "string"
           COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "uploads"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              RECORD_TYPE
+                L_CURLY "{"
+                WHITESPACE "\n        "
+                RECORD_TYPE_FIELD
+                  NAME
+                    IDENT "cutShort"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "string"
+                COMMA ","
+                WHITESPACE "\n        "
+                RECORD_TYPE_FIELD
+                  NAME
+                    IDENT "emptyOptional"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "string"
+                COMMA ","
+                WHITESPACE "\n        "
+                RECORD_TYPE_FIELD
+                  NAME
+                    IDENT "emptyRequired"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "string"
+                COMMA ","
+                WHITESPACE "\n        "
+                RECORD_TYPE_FIELD
+                  NAME
+                    IDENT "fileForText"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "string"
+                COMMA ","
+                WHITESPACE "\n        "
+                RECORD_TYPE_FIELD
+                  NAME
+                    IDENT "names"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "string"
+                COMMA ","
+                WHITESPACE "\n        "
+                RECORD_TYPE_FIELD
+                  NAME
+                    IDENT "noBoundary"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "string"
+                COMMA ","
+                WHITESPACE "\n        "
+                RECORD_TYPE_FIELD
+                  NAME
+                    IDENT "noEnctype"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "string"
+                COMMA ","
+                WHITESPACE "\n        "
+                RECORD_TYPE_FIELD
+                  NAME
+                    IDENT "onePartOver"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "string"
+                COMMA ","
+                WHITESPACE "\n        "
+                RECORD_TYPE_FIELD
+                  NAME
+                    IDENT "oneByteOver"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "string"
+                COMMA ","
+                WHITESPACE "\n        "
+                RECORD_TYPE_FIELD
+                  NAME
+                    IDENT "read"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "string"
+                COMMA ","
+                WHITESPACE "\n        "
+                RECORD_TYPE_FIELD
+                  NAME
+                    IDENT "roundTrip"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "string"
+                COMMA ","
+                WHITESPACE "\n        "
+                RECORD_TYPE_FIELD
+                  NAME
+                    IDENT "roundTripMany"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "string"
+                COMMA ","
+                WHITESPACE "\n        "
+                RECORD_TYPE_FIELD
+                  NAME
+                    IDENT "textForFile"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "string"
+                COMMA ","
+                WHITESPACE "\n        "
+                RECORD_TYPE_FIELD
+                  NAME
+                    IDENT "twoFiles"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "string"
+                COMMA ","
+                WHITESPACE "\n        "
+                RECORD_TYPE_FIELD
+                  NAME
+                    IDENT "upToTheCap"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "string"
+                COMMA ","
+                WHITESPACE "\n    "
+                R_CURLY "}"
+          COMMA ","
           WHITESPACE "\n"
           R_CURLY "}"
       WHITESPACE " "
@@ -748,9 +940,9 @@ SOURCE_FILE
               COMMA ","
               WHITESPACE "\n        "
               OBJECT_FIELD
-                COMMENT "// A file input needs `multipart/form-data`, which waits for"
+                COMMENT "// Read as multipart, by its content type, and refused as one"
                 WHITESPACE "\n        "
-                COMMENT "// uploads, so it is refused by name rather than half-read."
+                COMMENT "// with no boundary rather than half-read as urlencoded."
                 WHITESPACE "\n        "
                 NAME_REF
                   IDENT "multipart"
@@ -790,6 +982,19 @@ SOURCE_FILE
                     WHITESPACE " "
                     NAME_REF
                       IDENT "urlencoded"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "uploads"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "uploads"
+                  ARG_LIST
+                    L_PAREN "("
                     R_PAREN ")"
               COMMA ","
               WHITESPACE "\n    "

@@ -488,7 +488,7 @@ pub fn decode(
                     .collect(),
             )),
         };
-        match skate_std::json::decode_form(vm, &parameter.ty, &text, Some(1)) {
+        match skate_std::json::decode_form(vm, &parameter.ty, &text, false, Some(1)) {
             Ok(value) => read.push(Some(value)),
             Err(issues) => {
                 let (path, reason) = issues.list.into_iter().next().unwrap_or_default();

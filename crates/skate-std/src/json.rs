@@ -486,15 +486,22 @@ pub enum Failed {
 }
 
 /// A `Json` tree already in hand, read as a value of `ty`: what
-/// `decode_text` does once it has parsed. A urlencoded form uses it,
-/// having built its tree from the form's pairs.
+/// `decode_text` does once it has parsed. A form uses it, having built
+/// its tree from the form's fields; a `multipart` one's files are
+/// `FormFile` values in the tree, which only a `FormFile` field takes.
 pub fn decode_form(
     vm: &Vm<'_>,
     ty: &TypeDesc,
     value: &Value,
+    multipart: bool,
     max: Option<usize>,
 ) -> Result<Value, Issues> {
-    read(vm, ty, value, Source::Form, Paths::Pointer, max)
+    let from = if multipart {
+        Source::Multipart
+    } else {
+        Source::Form
+    };
+    read(vm, ty, value, from, Paths::Pointer, max)
 }
 
 /// A URL's query read into a type, as a form is (text read as the
@@ -647,7 +654,10 @@ pub(crate) fn validator_check(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap
 #[derive(Clone, Copy, PartialEq)]
 enum Source {
     Json,
+    /// A urlencoded form, all text.
     Form,
+    /// A multipart form: text, and files.
+    Multipart,
     Environment,
     /// A route's values, from a request's path.
     Path,
@@ -657,7 +667,15 @@ impl Source {
     /// Whether every value arrived as text, so the field's type says how
     /// to read it rather than the value saying what it is.
     fn is_text(self) -> bool {
-        matches!(self, Source::Form | Source::Environment | Source::Path)
+        matches!(
+            self,
+            Source::Form | Source::Multipart | Source::Environment | Source::Path
+        )
+    }
+
+    /// Whether it's a form, either encoding.
+    fn is_form(self) -> bool {
+        matches!(self, Source::Form | Source::Multipart)
     }
 }
 
@@ -690,7 +708,7 @@ fn as_form_value(ty: &TypeDesc, json: &Json, from: Source) -> Option<Json> {
         // `TAGS=a,b` into the single tag `a,b` and call it a list. The
         // mismatch names the text instead.
         (TypeDesc::Array(_), Json::String(_) | Json::Number(_) | Json::Bool(_))
-            if from == Source::Form =>
+            if from.is_form() =>
         {
             Some(Json::Array(vec![Value::json(json.clone())]))
         }
@@ -765,6 +783,31 @@ impl Decoding<'_, '_> {
         None
     }
 
+    /// A file a form sent, as an issue names it: by the name the
+    /// browser gave it.
+    fn file_found(&self, value: &Value) -> String {
+        let name = self.vm.field(value, "clientName");
+        format!("a file, {}", quoted(name.as_str()))
+    }
+
+    /// Text sent for a `FormFile` field: urlencoded, the form is missing
+    /// the `enctype` a file input needs, the mistake every first upload
+    /// makes; multipart, the field's input isn't a file input.
+    fn text_for_file(&mut self, path: &str, json: &Json) {
+        let sent = found(json, self.from);
+        let name = path.rsplit('/').next().unwrap_or(path);
+        let fix = if self.from == Source::Form {
+            "add `enctype=\"multipart/form-data\"` to the `<form>`, which a file input needs"
+                .to_string()
+        } else {
+            format!("make its input a file input, `<input type=\"file\" name=\"{name}\">`")
+        };
+        self.issues.push(
+            path,
+            format!("should be a file, but the form sent text, {sent}: {fix}"),
+        );
+    }
+
     fn wanted(&mut self, path: &str, ty: &TypeDesc, found: &str) {
         let expected = skate_bytecode::type_text(self.vm.code(), ty);
         self.issues
@@ -796,6 +839,30 @@ impl Decoding<'_, '_> {
                 }
             };
         }
+        // A file a multipart form sent, and a field that takes one.
+        let file_tag = form_file_tag(self.vm);
+        let is_file = matches!(value, Value::Record(record) if Some(record.tag) == file_tag);
+        let wants_file = matches!(ty, TypeDesc::Record { tag, .. } if Some(tag.0) == file_tag);
+        if is_file {
+            match ty {
+                _ if wants_file => return Some(value.clone()),
+                // One file fills an array of one, as one value does.
+                TypeDesc::Array(item) => {
+                    return self
+                        .decode(item, value, &format!("{path}/0"))
+                        .map(|file| Value::array(vec![file]));
+                }
+                TypeDesc::Union(_) => {}
+                _ => {
+                    let sent = self.file_found(value);
+                    self.wanted(path, ty, &sent);
+                    return None;
+                }
+            }
+        } else if wants_file && self.from.is_form() {
+            self.text_for_file(path, node(value));
+            return None;
+        }
         let json = node(value);
         if self.from.is_text()
             && let Some(retyped) = as_form_value(ty, json, self.from)
@@ -820,6 +887,22 @@ impl Decoding<'_, '_> {
                     {
                         return Some(found);
                     }
+                }
+                if is_file {
+                    let sent = self.file_found(value);
+                    self.wanted(path, ty, &sent);
+                    return None;
+                }
+                // Text where a file may go: the reason it can't be one is
+                // the useful thing to say.
+                if self.from.is_form()
+                    && members.iter().any(
+                        |m| matches!(m, TypeDesc::Record { tag, .. } if Some(tag.0) == file_tag),
+                    )
+                    && !matches!(json, Json::Null)
+                {
+                    self.text_for_file(path, json);
+                    return None;
                 }
                 self.mismatch(path, ty, json)
             }
@@ -910,6 +993,13 @@ impl Decoding<'_, '_> {
                     let read = match members.get(name.as_str()) {
                         Some(member) => self.decode(&field_ty, member, &field_path),
                         None if allows_null(&field_ty) => Some(Value::Null),
+                        // A file input left empty sends no file.
+                        None if matches!(&field_ty, TypeDesc::Record { tag, .. } if Some(tag.0) == form_file_tag(self.vm)) =>
+                        {
+                            self.issues
+                                .push(&field_path, "is missing: no file was chosen, so choose one");
+                            None
+                        }
                         None => {
                             match near_miss(members.keys().map(|k| k.as_str()), name) {
                                 Some(why) => self.issues.push(&field_path, why),
@@ -1023,6 +1113,16 @@ fn allows_null(ty: &TypeDesc) -> bool {
         TypeDesc::Union(members) => members.iter().any(allows_null),
         _ => false,
     }
+}
+
+/// The tag of `@skate.http`'s `FormFile`, the record a form's file
+/// arrives as.
+pub(crate) fn form_file_tag(vm: &Vm<'_>) -> Option<u16> {
+    vm.code()
+        .std_types
+        .iter()
+        .find(|(name, _)| name == "FormFile")
+        .map(|(_, tag)| tag.0)
 }
 
 /// A JSON value as a `DecodeError` shows it.

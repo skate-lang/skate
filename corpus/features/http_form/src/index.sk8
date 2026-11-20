@@ -1,8 +1,9 @@
-// feature: `message.decodeForm(Type)`, a urlencoded body read into a record type
+// feature: `message.decodeForm(Type)`, a urlencoded or multipart body read into a record type, a file into a `FormFile`, and `setForm` writing multipart when its value holds one
 // describes: "Web runtime model"
-// expect: { escaped: 'Ada/café/3/solo', missing: '`/message` should be `string`, but it\'s missing', multipart: 'the request\'s body should be `application/x-www-form-urlencoded`, but its content type is `multipart/form-data`', notANumber: '`/votes` should be `integer`, but it\'s the string "lots"', repeated: 'Ada/Hello there/3/a,b', torn: 'the body isn\'t a urlencoded form: a `%` escape needs two hexadecimal digits after it, at 17' }
+// expect: { escaped: 'Ada/café/3/solo', missing: '`/message` should be `string`, but it\'s missing', multipart: 'the body isn\'t a form that can be read: its content type, `multipart/form-data`, names no `boundary` to tell its parts apart, at byte 0', notANumber: '`/votes` should be `integer`, but it\'s the string "lots"', repeated: 'Ada/Hello there/3/a,b', torn: 'the body isn\'t a form that can be read: a `%` escape needs two hexadecimal digits after it, at byte 17', uploads: { cutShort: 'the body isn\'t a form that can be read: it ends before the boundary that closes it, so it was cut short, at byte 149', emptyOptional: 'A cat/no picture', emptyRequired: '`/picture` is missing: no file was chosen, so choose one', fileForText: '`/caption` should be `string`, but it\'s a file, "caption.txt"', names: '../../etc/passwd=70,a "quoted" name.png=71', noBoundary: 'the body isn\'t a form that can be read: its content type, `multipart/form-data`, names no `boundary` to tell its parts apart, at byte 0', noEnctype: '`/picture` should be a file, but the form sent text, the string "cat.png": add `enctype="multipart/form-data"` to the `<form>`, which a file input needs', oneByteOver: '`/picture` is over 21 bytes', onePartOver: 'the body isn\'t a form that can be read: it has more than 1000 parts, at byte 55007', read: 'A cat/cat.png/image/png/ff000d0a0d0a0a2d2d58795a0d2d2d58795a2d2dfe', roundTrip: 'A cat/a "cat".png/image/png/ff000d0a0d0a0a2d2d58795a0d2d2d58795a2d2dfe', roundTripMany: 'a "cat".png=ff000d0a0d0a0a2d2d58795a0d2d2d58795a2d2dfe,b.png=62', textForFile: '`/picture` should be a file, but the form sent text, the string "cat.png": make its input a file input, `<input type="file" name="picture">`', twoFiles: 'a.png=61,b.png=62', upToTheCap: 'A cat/no picture' } }
 
 import @skate.http [Headers, InvalidBody, InvalidForm, Query, Request, UnsupportedMediaType, Url];
+import uploads [uploads];
 
 // A form's fields are a record type, as a JSON body's are: the type is
 // the shape the handler expects.
@@ -46,6 +47,23 @@ export constant main = (): {
     notANumber: string,
     repeated: string,
     torn: string,
+    uploads: {
+        cutShort: string,
+        emptyOptional: string,
+        emptyRequired: string,
+        fileForText: string,
+        names: string,
+        noBoundary: string,
+        noEnctype: string,
+        onePartOver: string,
+        oneByteOver: string,
+        read: string,
+        roundTrip: string,
+        roundTripMany: string,
+        textForFile: string,
+        twoFiles: string,
+        upToTheCap: string,
+    },
 } => {
     return {
         // `+` is a space, a name given twice fills an array, and a
@@ -58,11 +76,12 @@ export constant main = (): {
         // fails with an `InvalidBody` naming the field.
         notANumber: read('name=Ada&message=x&votes=lots&tags=a', urlencoded),
         missing: read('name=Ada&votes=1&tags=a', urlencoded),
-        // A file input needs `multipart/form-data`, which waits for
-        // uploads, so it is refused by name rather than half-read.
+        // Read as multipart, by its content type, and refused as one
+        // with no boundary rather than half-read as urlencoded.
         multipart: read('name=Ada&message=x&votes=1&tags=a', 'multipart/form-data'),
         // Strict about escapes: a lenient reader would pass `%zz`
         // through as text and mangle the value in silence.
         torn: read('name=Ada&message=%zz&votes=1&tags=a', urlencoded),
+        uploads: uploads(),
     };
 };

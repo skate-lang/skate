@@ -330,7 +330,11 @@ impl Checker<'_> {
             "@skate.sql" => Boundary::Sql,
             // `decodeForm` reads a form; `decodeJson` and `response.json`
             // read and write JSON.
-            "@skate.http" if def.name == "decodeForm" => Boundary::Form,
+            // `decodeForm` reads a form and `setForm` writes one, a file
+            // in it as a part of its own.
+            "@skate.http" if matches!(def.name.as_str(), "decodeForm" | "setForm") => {
+                Boundary::Form
+            }
             "@skate.http" => Boundary::Json,
             // A profile's parameters arrive typed and nested, as JSON
             // does; environment variables are flat text.
@@ -601,6 +605,14 @@ impl Checker<'_> {
                 ))
             }
             TypeKind::Named(decl, _) if Some(decl) == self.sig.types.json_decl => None,
+            // A file a form sends, as a part of its own: a form's reader
+            // builds one and its writer sends one. No other format has a
+            // place for its `bytes`.
+            TypeKind::Named(decl, _) if Some(decl) == self.sig.types.form_file_decl => {
+                (boundary != Boundary::Form).then(|| {
+                    at("a `FormFile`, a file a form sends, which only `decodeForm` reads and `setForm` writes: no other format has a place for its `bytes`".to_string())
+                })
+            }
             // A secret is read like what it holds, and wrapped; it's
             // never written out, at any boundary.
             TypeKind::Named(decl, args) if Some(decl) == self.sig.types.secret_decl => {
