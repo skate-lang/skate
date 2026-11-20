@@ -15,6 +15,11 @@
 //! even with no Latin twin declared: it reads as a word it isn't. A
 //! name wholly in one script never is, whatever it resembles: the
 //! Russian `хорошо` has an all-Latin skeleton and is just Russian.
+//!
+//! Emoji names pair the same way, with one addition: the skeleton
+//! leaves out skin tones, so `👍` and `👍🏽` are different names that
+//! one program may not both declare. The skeleton already leaves out
+//! the joiner, so a joined `👨‍👩‍👧` pairs with the three emoji `👨👩👧`.
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -26,10 +31,68 @@ use unicode_script::{Script, UnicodeScript};
 use crate::collect::{name_range, name_text, sigil_name};
 use crate::{Analysis, Program};
 
-/// What a name looks like: its UTS #39 skeleton. Two names with one
-/// skeleton read the same.
+/// What a name looks like: its UTS #39 skeleton, without skin tones.
+/// Two names with one skeleton read the same.
 pub(crate) fn skeleton(name: &str) -> String {
-    unicode_security::skeleton(name).collect()
+    let toneless: String = name.chars().filter(|&c| !names::is_skin_tone(c)).collect();
+    unicode_security::skeleton(&toneless).collect()
+}
+
+/// The skin tones in `name`.
+fn tones(name: &str) -> Vec<char> {
+    name.chars().filter(|&c| names::is_skin_tone(c)).collect()
+}
+
+/// How many emoji `name` is made of, when it's an emoji name.
+fn emoji_count(name: &str) -> Option<usize> {
+    names::emoji_in(name).map(|emoji| emoji.len())
+}
+
+/// The labels for two emoji names that look the same, when what sets
+/// them apart is a skin tone or a joiner, and whether it's a skin tone.
+fn emoji_labels(here: &str, there: &str) -> Option<(String, String, bool)> {
+    let (mine, theirs) = (emoji_count(here)?, emoji_count(there)?);
+    let toneless =
+        |name: &str| -> String { name.chars().filter(|&c| !names::is_skin_tone(c)).collect() };
+    if toneless(here) == toneless(there) {
+        let label = |name: &str, end: &str| match tones(name).as_slice() {
+            [] => format!("`{name}` has no skin tone{end}"),
+            tones => format!(
+                "`{name}` has {} ({}){end}",
+                if tones.len() == 1 {
+                    "a skin tone"
+                } else {
+                    "skin tones"
+                },
+                code_points(tones)
+            ),
+        };
+        return Some((
+            label(here, ""),
+            label(there, ", and is declared here"),
+            true,
+        ));
+    }
+    if mine == theirs {
+        return None;
+    }
+    let label = |name: &str, count: usize, end: &str| match count {
+        1 => format!("`{name}` is one emoji, joined with U+200D{end}"),
+        count => {
+            let words = [
+                "two", "three", "four", "five", "six", "seven", "eight", "nine",
+            ];
+            let count = words
+                .get(count - 2)
+                .map_or_else(|| count.to_string(), |word| word.to_string());
+            format!("`{name}` is {count} emoji side by side{end}")
+        }
+    };
+    Some((
+        label(here, mine, ""),
+        label(there, theirs, ", and is declared here"),
+        false,
+    ))
 }
 
 /// A letter's script, or `None` for characters every script shares
@@ -79,6 +142,13 @@ fn code_points(chars: &[char]) -> String {
 /// What sets `name` apart from `other`, which looks the same: "`р`,
 /// `а`, `у` here are Cyrillic (U+0440, U+0430, U+0443)".
 pub(crate) fn what_differs(name: &str, other: &str) -> String {
+    if let Some((_, _, tone)) = emoji_labels(name, other) {
+        return if tone {
+            format!("`{name}` and `{other}` differ only in skin tone")
+        } else {
+            format!("`{name}` and `{other}` differ only in the joiner (U+200D) between emoji")
+        };
+    }
     let mine = differing(name, other);
     if mine.is_empty() {
         return format!("spelled differently from `{other}`");
@@ -224,26 +294,57 @@ pub(crate) fn check(program: &Program, parsed: &[(FileId, Parse)], analysis: &mu
 }
 
 fn pair(here: &Declared, there: &Declared) -> Diagnostic {
-    Diagnostic::error(
-        "E0228",
-        format!(
-            "`{}` and `{}` look the same but are different names",
-            here.name, there.name
-        ),
-    )
-    .primary(
-        span(here.file, here.range.clone()),
-        what_differs(&here.name, &there.name),
-    )
-    .secondary(
-        span(there.file, there.range.clone()),
-        other_label(&there.name, &here.name),
-    )
-    .note("Skate tells names apart by their characters, so these are two names, and nobody reading a line can tell which one it uses.")
-    .help(format!(
+    let rename = format!(
         "rename `{}` or `{}` so the two read differently",
         here.name, there.name
-    ))
+    );
+    let (headline, primary, secondary, note, help) = match emoji_labels(&here.name, &there.name) {
+        Some((primary, secondary, true)) => (
+            format!(
+                "`{}` and `{}` differ only in skin tone, so they look alike but are different names",
+                here.name, there.name
+            ),
+            primary,
+            secondary,
+            "A skin tone is hard to see on many screens, so nobody reading a line could be sure which of the two it uses.",
+            rename,
+        ),
+        Some((primary, secondary, false)) => {
+            // The joined one prints as its parts, so the message
+            // says which is which.
+            let (joined, apart) = if emoji_count(&here.name) < emoji_count(&there.name) {
+                (&here.name, &there.name)
+            } else {
+                (&there.name, &here.name)
+            };
+            (
+                format!(
+                    "`{joined}`, joined with U+200D, and `{apart}`, side by side, look the same but are different names"
+                ),
+                primary,
+                secondary,
+                "Where a device has no picture for a joined emoji it shows the emoji it joins side by side, as Skate's own messages do, so nobody reading a line could be sure which of the two it uses.",
+                format!(
+                    "rename the joined emoji or the side-by-side `{apart}` so the two read differently"
+                ),
+            )
+        }
+        None => (
+            format!(
+                "`{}` and `{}` look the same but are different names",
+                here.name, there.name
+            ),
+            what_differs(&here.name, &there.name),
+            other_label(&there.name, &here.name),
+            "Skate tells names apart by their characters, so these are two names, and nobody reading a line can tell which one it uses.",
+            rename,
+        ),
+    };
+    Diagnostic::error("E0228", headline)
+        .primary(span(here.file, here.range.clone()), primary)
+        .secondary(span(there.file, there.range.clone()), secondary)
+        .note(note)
+        .help(help)
 }
 
 /// The Latin spelling a mixed-script name reads as, when every one of
@@ -361,6 +462,37 @@ mod tests {
         // Merely similar isn't the same: `ss` doesn't look like `ß`.
         assert_ne!(skeleton("ss"), skeleton("ß"));
         assert_ne!(skeleton("admin"), skeleton("adrnin2"));
+    }
+
+    #[test]
+    fn emoji_that_differ_in_skin_tone_or_a_joiner_share_a_skeleton() {
+        assert_eq!(skeleton("👍"), skeleton("👍🏽"));
+        assert_eq!(skeleton("👍🏻"), skeleton("👍🏿"));
+        assert_eq!(skeleton("👨\u{200D}👩\u{200D}👧"), skeleton("👨👩👧"));
+        // A different emoji is a different skeleton.
+        assert_ne!(skeleton("👍"), skeleton("👎"));
+        assert_ne!(skeleton("🇫🇷"), skeleton("🇩🇪"));
+    }
+
+    #[test]
+    fn an_emoji_pair_says_what_sets_it_apart() {
+        assert_eq!(
+            emoji_labels("👍🏽", "👍"),
+            Some((
+                "`👍🏽` has a skin tone (U+1F3FD)".to_string(),
+                "`👍` has no skin tone, and is declared here".to_string(),
+                true
+            ))
+        );
+        assert_eq!(
+            emoji_labels("👨👩👧", "👨\u{200D}👩\u{200D}👧"),
+            Some((
+                "`👨👩👧` is three emoji side by side".to_string(),
+                "`👨\u{200D}👩\u{200D}👧` is one emoji, joined with U+200D, and is declared here"
+                    .to_string(),
+                false
+            ))
+        );
     }
 
     #[test]

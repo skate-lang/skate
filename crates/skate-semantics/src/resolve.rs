@@ -597,9 +597,13 @@ impl Resolver<'_> {
                         ),
                     )
                     .note("The two look the same but are different names.")
-                    .help(format!(
-                        "retype the declaration with the letters typed here, so it's `{name}`, or write `{other}` here"
-                    )),
+                    .help(if skate_syntax::names::is_emoji_name(name) {
+                        format!("write `{other}` here, or change the declaration to `{name}`")
+                    } else {
+                        format!(
+                            "retype the declaration with the letters typed here, so it's `{name}`, or write `{other}` here"
+                        )
+                    }),
             );
             return;
         }

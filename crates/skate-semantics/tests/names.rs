@@ -277,3 +277,64 @@ fn the_kelvin_sign_is_the_letter_k() {
     );
     assert_eq!(found, ["E0203"]);
 }
+
+// Emoji names. The feature case is `corpus/features/emoji_names`; these
+// need an emoji written without its U+FE0F, which the formatter adds,
+// or a program for each of two names that can't share one.
+
+#[test]
+fn a_heart_with_and_without_its_selector_is_one_name_declared_twice() {
+    // `❤` alone is text; with U+FE0F it's the emoji. As names they're
+    // one, so declaring both is E0203, not two names (no normalization)
+    // nor a look-alike pair (normalized after comparing).
+    let (found, rendered) = codes(
+        "constant \u{2764} = 1;\n\
+         constant \u{2764}\u{FE0F} = 2;\n\
+         export constant main = (): integer => \u{2764};\n",
+    );
+    assert_eq!(found, ["E0203"], "{rendered}");
+    // Declared without it and used with it, and the other way round.
+    let (found, rendered) = codes(
+        "constant \u{2764} = 1;\n\
+         constant \u{263A}\u{FE0F} = 2;\n\
+         export constant main = (): integer => \u{2764}\u{FE0F} + \u{263A};\n",
+    );
+    assert_eq!(found, Vec::<String>::new(), "{rendered}");
+}
+
+#[test]
+fn each_thumb_is_fine_alone_and_refused_beside_the_other() {
+    for thumb in ["👍", "👍🏽"] {
+        let (found, rendered) = codes(&format!(
+            "constant {thumb} = 1;\nexport constant main = (): integer => {thumb};\n"
+        ));
+        assert_eq!(found, Vec::<String>::new(), "{thumb}: {rendered}");
+    }
+    let (found, rendered) = codes(
+        "constant 👍 = 1;\n\
+         constant 👍🏽 = 2;\n\
+         export constant main = (): integer => 👍 + 👍🏽;\n",
+    );
+    assert_eq!(found, ["E0228"], "{rendered}");
+    assert!(
+        rendered.contains("`👍🏽` and `👍` differ only in skin tone"),
+        "{rendered}"
+    );
+    // Two skin tones are a pair too, and so is a field beside a binding.
+    let (found, rendered) = codes(
+        "type Votes = { 👍🏻: integer };\n\
+         constant 👍🏿 = 2;\n\
+         export constant main = (): integer => 👍🏿;\n",
+    );
+    assert_eq!(found, ["E0228"], "{rendered}");
+}
+
+#[test]
+fn an_unknown_emoji_that_differs_in_skin_tone_says_so() {
+    let (found, rendered) = codes(
+        "constant 👍 = 1;\n\
+         export constant main = (): integer => 👍🏽;\n",
+    );
+    assert_eq!(found, ["E0206"], "{rendered}");
+    assert!(rendered.contains("this is `👍`"), "{rendered}");
+}
