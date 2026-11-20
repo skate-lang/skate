@@ -1,0 +1,1310 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "names in any script, as a binding, a parameter, a field, a type, a type variable, a named argument, an import, an associated and a `self` function, a getter, a placeholder, a pattern, a `match` arm, an `is` binding, a loop variable and a captured name; a field is sent as its composed name, and fields sort by code point"
+---
+SOURCE_FILE
+  COMMENT "// feature: names in any script, as a binding, a parameter, a field, a type, a type variable, a named argument, an import, an associated and a `self` function, a getter, a placeholder, a pattern, a `match` arm, an `is` binding, a loop variable and a captured name; a field is sent as its composed name, and fields sort by code point"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Names\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { associated: 'Léa (11)', bytes: 11, captured: 'Zoé!', composed: true, destructured: 'Zoé/19', devanagari: 'राम', getter: true, han: '太郎', imported: 'Zoé (19)', looped: 'Zoé,Léa', matched: 'chat Mimi/chien Rex 3', named: 'Bonjour, Zoé', narrowed: 'Rex', order: 'a,z,é,名', placeholder: 'Chère Zoé', spread: 'Zoé (20)', typeVariable: 'même' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "json"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Json"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        IDENT "lib"
+      DOT "."
+      NAME
+        IDENT "eleves"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Animal"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Chat"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Chien"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Élève"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "saluer"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Letters from any script, and the marks that go with them: the vowel"
+    WHITESPACE "\n"
+    COMMENT "// sign in `नाम` is part of the name."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "名前"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LITERAL
+      STRING "'太郎'"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "नाम"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LITERAL
+      STRING "'राम'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A type variable takes the same letters after its `$`."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "identité"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "valeur"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            TYPE_VAR_TYPE
+              TYPE_VAR "$Élément"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        TYPE_VAR_TYPE
+          TYPE_VAR "$Élément"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      NAME_REF
+        IDENT "valeur"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A placeholder's name is a name too, and `fill` takes it as a field."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "lettre"
+    TYPE_ANNOTATION
+      COLON ":"
+      WHITESPACE " "
+      PATH_TYPE
+        NAME_REF
+          IDENT "Text"
+        GENERIC_ARG_LIST
+          LT "<"
+          RECORD_TYPE
+            L_CURLY "{"
+            WHITESPACE " "
+            RECORD_TYPE_FIELD
+              NAME
+                IDENT "prénom"
+              TYPE_ANNOTATION
+                COLON ":"
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+            WHITESPACE " "
+            R_CURLY "}"
+          GT ">"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    TEMPLATE_LITERAL
+      TEMPLATE_START "`"
+      TEMPLATE_FRAGMENT
+        TEMPLATE_TEXT "Chère "
+      TEMPLATE_PLACEHOLDER
+        PLACEHOLDER "{$prénom}"
+      TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "décrire"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "animal"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Animal"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        NAME_REF
+          IDENT "animal"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "chat"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Chat"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "chat "
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "chat"
+                DOT "."
+                NAME_REF
+                  IDENT "nom"
+              HOLE_END "}"
+            TEMPLATE_END "`"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "chien"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Chien"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "chien "
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "chien"
+                DOT "."
+                NAME_REF
+                  IDENT "nom"
+              HOLE_END "}"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT " "
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "chien"
+                DOT "."
+                NAME_REF
+                  IDENT "âge"
+              HOLE_END "}"
+            TEMPLATE_END "`"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "nomDuChien"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "animal"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Animal"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        IF_STMT
+          IF_KW "if"
+          WHITESPACE " "
+          CONDITION
+            L_PAREN "("
+            IS_EXPR
+              NAME_REF
+                IDENT "animal"
+              WHITESPACE " "
+              IS_KW "is"
+              WHITESPACE " "
+              BINDING_PAT
+                NAME
+                  IDENT "chien"
+                COLON ":"
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Chien"
+            R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            EXPR_STMT
+              RETURN_EXPR
+                RETURN_KW "return"
+                WHITESPACE " "
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "chien"
+                  DOT "."
+                  NAME_REF
+                    IDENT "nom"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            LITERAL
+              STRING "'aucun'"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "associated"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "bytes"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "captured"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "composed"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "boolean"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "destructured"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "devanagari"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "getter"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "boolean"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "han"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "imported"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "looped"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "matched"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "named"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "narrowed"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "order"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "placeholder"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "spread"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "typeVariable"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "zoé"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "Élève"
+            ARG_LIST
+              L_PAREN "("
+              OBJECT_EXPR
+                L_CURLY "{"
+                WHITESPACE " "
+                OBJECT_FIELD
+                  NAME_REF
+                    IDENT "prénom"
+                  COLON ":"
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'Zoé'"
+                COMMA ","
+                WHITESPACE " "
+                OBJECT_FIELD
+                  NAME_REF
+                    IDENT "âge"
+                  COLON ":"
+                  WHITESPACE " "
+                  LITERAL
+                    INT_NUMBER "19"
+                WHITESPACE " "
+                R_CURLY "}"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          RECORD_PAT
+            L_CURLY "{"
+            WHITESPACE " "
+            RECORD_PAT_FIELD
+              NAME_REF
+                IDENT "prénom"
+            COMMA ","
+            WHITESPACE " "
+            RECORD_PAT_FIELD
+              NAME_REF
+                IDENT "âge"
+            WHITESPACE " "
+            R_CURLY "}"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          NAME_REF
+            IDENT "zoé"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// Fields in the order they're written, which isn't code point order."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "écrits"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "Map"
+            ARG_LIST
+              L_PAREN "("
+              OBJECT_EXPR
+                L_CURLY "{"
+                WHITESPACE " "
+                OBJECT_FIELD
+                  NAME_REF
+                    IDENT "é"
+                  COLON ":"
+                  WHITESPACE " "
+                  LITERAL
+                    INT_NUMBER "1"
+                COMMA ","
+                WHITESPACE " "
+                OBJECT_FIELD
+                  NAME_REF
+                    IDENT "z"
+                  COLON ":"
+                  WHITESPACE " "
+                  LITERAL
+                    INT_NUMBER "2"
+                COMMA ","
+                WHITESPACE " "
+                OBJECT_FIELD
+                  NAME_REF
+                    IDENT "a"
+                  COLON ":"
+                  WHITESPACE " "
+                  LITERAL
+                    INT_NUMBER "3"
+                COMMA ","
+                WHITESPACE " "
+                OBJECT_FIELD
+                  NAME_REF
+                    IDENT "名"
+                  COLON ":"
+                  WHITESPACE " "
+                  LITERAL
+                    INT_NUMBER "4"
+                WHITESPACE " "
+                R_CURLY "}"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "prénoms"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+              L_BRACK "["
+              R_BRACK "]"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          ARRAY_EXPR
+            L_BRACK "["
+            R_BRACK "]"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        FOR_STMT
+          FOR_KW "for"
+          WHITESPACE " "
+          L_PAREN "("
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "élève"
+          WHITESPACE " "
+          IN_KW "in"
+          WHITESPACE " "
+          ARRAY_EXPR
+            L_BRACK "["
+            NAME_REF
+              IDENT "zoé"
+            COMMA ","
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Élève"
+                DOT "."
+                NAME_REF
+                  IDENT "créer"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'Léa'"
+                R_PAREN ")"
+            R_BRACK "]"
+          R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            EXPR_STMT
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "prénoms"
+                  DOT "."
+                  NAME_REF
+                    IDENT "push"
+                ARG_LIST
+                  L_PAREN "("
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "élève"
+                    DOT "."
+                    NAME_REF
+                      IDENT "prénom"
+                  R_PAREN ")"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "crier"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          LAMBDA_EXPR
+            PARAM_LIST
+              L_PAREN "("
+              R_PAREN ")"
+            RET_TYPE
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+            WHITESPACE " "
+            FAT_ARROW "=>"
+            WHITESPACE " "
+            TEMPLATE_LITERAL
+              TEMPLATE_START "`"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                NAME_REF
+                  IDENT "prénom"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT "!"
+              TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "associated"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "Élève"
+                        DOT "."
+                        NAME_REF
+                          IDENT "créer"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'Léa'"
+                        R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "présenter"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// `{\"café\":1}` is 11 bytes with the composed `é` (two bytes);"
+                WHITESPACE "\n        "
+                COMMENT "// `e` and a separate accent would make it 12."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "bytes"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "Json"
+                      DOT "."
+                      NAME_REF
+                        IDENT "encode"
+                    ARG_LIST
+                      L_PAREN "("
+                      OBJECT_EXPR
+                        L_CURLY "{"
+                        WHITESPACE " "
+                        OBJECT_FIELD
+                          NAME_REF
+                            IDENT "café"
+                          COLON ":"
+                          WHITESPACE " "
+                          LITERAL
+                            INT_NUMBER "1"
+                        WHITESPACE " "
+                        R_CURLY "}"
+                      R_PAREN ")"
+                  DOT "."
+                  NAME_REF
+                    IDENT "byteLength"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "captured"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "crier"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// The key is the composed character, U+00E9."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "composed"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  INDEX_EXPR
+                    CALL_EXPR
+                      FIELD_EXPR
+                        FIELD_EXPR
+                          CALL_EXPR
+                            NAME_REF
+                              IDENT "Map"
+                            ARG_LIST
+                              L_PAREN "("
+                              OBJECT_EXPR
+                                L_CURLY "{"
+                                WHITESPACE " "
+                                OBJECT_FIELD
+                                  NAME_REF
+                                    IDENT "café"
+                                  COLON ":"
+                                  WHITESPACE " "
+                                  LITERAL
+                                    INT_NUMBER "1"
+                                WHITESPACE " "
+                                R_CURLY "}"
+                              R_PAREN ")"
+                          DOT "."
+                          NAME_REF
+                            IDENT "keys"
+                        DOT "."
+                        NAME_REF
+                          IDENT "toArray"
+                      ARG_LIST
+                        L_PAREN "("
+                        R_PAREN ")"
+                    L_BRACK "["
+                    LITERAL
+                      INT_NUMBER "0"
+                    R_BRACK "]"
+                  WHITESPACE " "
+                  EQ2 "=="
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'caf\\u{E9}'"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "destructured"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    NAME_REF
+                      IDENT "prénom"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "/"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    NAME_REF
+                      IDENT "âge"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "devanagari"
+                COLON ":"
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "नाम"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "getter"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "zoé"
+                  DOT "."
+                  NAME_REF
+                    IDENT "majeur"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "han"
+                COLON ":"
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "名前"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "imported"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "zoé"
+                    DOT "."
+                    NAME_REF
+                      IDENT "présenter"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "looped"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "prénoms"
+                    DOT "."
+                    NAME_REF
+                      IDENT "join"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "','"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "matched"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "décrire"
+                      ARG_LIST
+                        L_PAREN "("
+                        CALL_EXPR
+                          NAME_REF
+                            IDENT "Chat"
+                          ARG_LIST
+                            L_PAREN "("
+                            OBJECT_EXPR
+                              L_CURLY "{"
+                              WHITESPACE " "
+                              OBJECT_FIELD
+                                NAME_REF
+                                  IDENT "nom"
+                                COLON ":"
+                                WHITESPACE " "
+                                LITERAL
+                                  STRING "'Mimi'"
+                              WHITESPACE " "
+                              R_CURLY "}"
+                            R_PAREN ")"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "/"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "décrire"
+                      ARG_LIST
+                        L_PAREN "("
+                        CALL_EXPR
+                          NAME_REF
+                            IDENT "Chien"
+                          ARG_LIST
+                            L_PAREN "("
+                            OBJECT_EXPR
+                              L_CURLY "{"
+                              WHITESPACE " "
+                              OBJECT_FIELD
+                                NAME_REF
+                                  IDENT "nom"
+                                COLON ":"
+                                WHITESPACE " "
+                                LITERAL
+                                  STRING "'Rex'"
+                              COMMA ","
+                              WHITESPACE " "
+                              OBJECT_FIELD
+                                NAME_REF
+                                  IDENT "âge"
+                                COLON ":"
+                                WHITESPACE " "
+                                LITERAL
+                                  INT_NUMBER "3"
+                              WHITESPACE " "
+                              R_CURLY "}"
+                            R_PAREN ")"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "named"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "saluer"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAMED_ARG
+                      NAME_REF
+                        IDENT "poli"
+                      WHITESPACE " "
+                      EQ "="
+                      WHITESPACE " "
+                      LITERAL
+                        TRUE_KW "true"
+                    COMMA ","
+                    WHITESPACE " "
+                    NAMED_ARG
+                      NAME_REF
+                        IDENT "prénom"
+                      WHITESPACE " "
+                      EQ "="
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'Zoé'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "narrowed"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "nomDuChien"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "Chien"
+                      ARG_LIST
+                        L_PAREN "("
+                        OBJECT_EXPR
+                          L_CURLY "{"
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "nom"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'Rex'"
+                          COMMA ","
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "âge"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              INT_NUMBER "3"
+                          WHITESPACE " "
+                          R_CURLY "}"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "order"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      FIELD_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "écrits"
+                          DOT "."
+                          NAME_REF
+                            IDENT "keys"
+                        DOT "."
+                        NAME_REF
+                          IDENT "toArray"
+                      ARG_LIST
+                        L_PAREN "("
+                        R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "join"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "','"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "placeholder"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "lettre"
+                    DOT "."
+                    NAME_REF
+                      IDENT "fill"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "prénom"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'Zoé'"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "spread"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "Élève"
+                      ARG_LIST
+                        L_PAREN "("
+                        OBJECT_EXPR
+                          L_CURLY "{"
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            SPREAD_EXPR
+                              DOT3 "..."
+                              NAME_REF
+                                IDENT "zoé"
+                          COMMA ","
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "âge"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              INT_NUMBER "20"
+                          WHITESPACE " "
+                          R_CURLY "}"
+                        R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "présenter"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "typeVariable"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "identité"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'même'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

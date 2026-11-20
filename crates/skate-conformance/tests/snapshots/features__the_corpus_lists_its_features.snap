@@ -381,6 +381,13 @@ type_arguments: a type passed as an ordinary argument, for a variable that appea
 type_defaults: a type variable may have a default, used where the type is written without that argument -> { both: 'ab', counted: 2, explicit: 3, meta: 'none' }
 type_defaults/rejects/default_follows_key: a default stands for the type it names: `Pair<string>` is `Pair<string, string>`, so an integer value doesn't fit -> error E0304
 type_defaults/rejects/default_not_last: a type variable without a default can't follow one with a default, since arguments are given by position -> error E0353
+unicode_names: names in any script, as a binding, a parameter, a field, a type, a type variable, a named argument, an import, an associated and a `self` function, a getter, a placeholder, a pattern, a `match` arm, an `is` binding, a loop variable and a captured name; a field is sent as its composed name, and fields sort by code point -> { associated: 'Léa (11)', bytes: 11, captured: 'Zoé!', composed: true, destructured: 'Zoé/19', devanagari: 'राम', getter: true, han: '太郎', imported: 'Zoé (19)', looped: 'Zoé,Léa', matched: 'chat Mimi/chien Rex 3', named: 'Bonjour, Zoé', narrowed: 'Rex', order: 'a,z,é,名', placeholder: 'Chère Zoé', spread: 'Zoé (20)', typeVariable: 'même' }
+unicode_names/rejects/compatibility_letters: full-width letters in a name are refused, and the fix writes the ordinary ones -> error E0019
+unicode_names/rejects/digit_from_another_script: a number is written with the digits 0 to 9, not another script's -> error E0011
+unicode_names/rejects/hangul_filler: a Hangul filler, a letter that shows as nothing, is refused inside a name -> error E0018
+unicode_names/rejects/joiner_in_a_name: a zero-width joiner inside a name is refused, though Unicode counts it as part of a word -> error E0018
+unicode_names/rejects/ligature: a ligature in a name is refused, and the fix writes its letters -> error E0019
+unicode_names/rejects/mark_first: a name can't start with an accent on its own -> error E0011
 unions: unions of named types and of literals, with `null` joining one, and fields, properties and `self` functions read or called through the union -> { described: 'paid by card 4242/paid by Deutsche', dispatched: 'paid by card 4242/unpaid', generic: '7', greeted: 'hello Ada', holder: 'Ada/Bo', inherited: 'Ada/Bo', initial: 'ADA/DEUTSCHE', matched: '4242/Deutsche', nickname: 'Amazing/n/a', status: 'green/amber' }
 unions/rejects/call_on_a_nullable: calling a `self` function on a value that might be `null` is refused the same way, not as a missing function -> error E0338
 unions/rejects/differing_parameters: a `self` function called through a union needs the same parameters on every alternative -> error E0348

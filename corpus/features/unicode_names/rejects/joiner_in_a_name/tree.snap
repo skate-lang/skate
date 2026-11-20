@@ -1,0 +1,39 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a zero-width joiner inside a name is refused, though Unicode counts it as part of a word"
+---
+SOURCE_FILE
+  COMMENT "// feature: a zero-width joiner inside a name is refused, though Unicode counts it as part of a word"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Names\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0018"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "ma\u{200d}in"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      LITERAL
+        INT_NUMBER "1"
+    SEMICOLON ";"
+  WHITESPACE "\n"

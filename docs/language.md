@@ -41,6 +41,12 @@ A description of Skate as currently designed. Skate is young: this document will
 - **Keywords as names:** keywords and reserved words can be used where a name is always reached through `.`: field names and object keys (`{ class: 'card' }`, `routes.match`), associated declarations (`Routes.match`) and `self` functions (`constant match = (self: Routes, request: Request) => …`). Anywhere else, a keyword can't be a name. **`property`, `getter` and `setter` are keywords only where a declaration starts** (`property` at a file's top level, `getter` and `setter` at the start of an entry in a record type's body), so they stay usable as names elsewhere; in that position `setter` is reserved until setters are built (later).
 - **Reserved words**, each with a helpful error: `public`, `private` (for private fields, later), `protected`, `final`, `discard`, `class`, `elseif`, `elif`, `new`, `async`, `await`, `typeof`, `where`. Habits from other languages (`const`, `let`, `function`, `throw`, `try { }`, `->`, `and`, …) aren't reserved, but the compiler recognises them and suggests the Skate form.
 
+### Names
+
+- **A name may use letters from any script:** `café`, `Élève`, `名前`, `नाम`. It starts with a letter or `_` and goes on with letters, marks (accents, vowel signs), digits and `_`: Unicode's `XID_Start` and `XID_Continue` (UAX #31). A digit from another script may follow the first character (`x٣`); numbers are written with `0` to `9` (E0011). The same rule covers `$Item` type variables and `{$name}` placeholders. Emoji aren't names (later).
+- **Two kinds of letter are refused**, because they'd let two different names look the same. A **compatibility form** of an ordinary letter (full-width `ｕｓｅｒ`, the ligature `ﬁ`, mathematical `𝐱`, a superscript `²`) is E0019, and `skate check --write` writes the ordinary letters. An **invisible character** inside a name (a zero-width joiner, a variation selector, a Hangul filler) is E0018, and the fix removes it.
+- **A name is its composed form (NFC).** `é` typed as one character and as `e` plus a combining accent is one name everywhere: in scopes, fields, named arguments, imports, the bytecode and every message. `skate fmt` writes names composed. Only names are normalized, never the text of a string: `'cafe\u{301}'` stays five characters. A record's fields are its wire names, so a JSON key is sent and expected composed.
+
 ### Operator precedence (highest first)
 
 | Level | Operators |

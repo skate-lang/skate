@@ -1,0 +1,21 @@
+// The case's other file: a name outside ASCII is exported and imported
+// like any other, and its type's `self` functions come with it.
+
+export type Élève = {
+    prénom: string,
+    âge: integer,
+    getter majeur: boolean = (self) => self.âge >= 18,
+};
+
+// An associated function, reached through the type's name.
+export constant Élève.créer = (prénom: string): Élève => Élève({ prénom, âge: 11 });
+
+export constant présenter = (self: Élève): string => `{self.prénom} ({self.âge})`;
+
+export constant saluer = (prénom: string, poli: boolean = false): string =>
+    (poli) ? `Bonjour, {prénom}` : `Salut {prénom}`;
+
+// Types told apart by `match` and `is`, by their names.
+export type Chat = { nom: string };
+export type Chien = { nom: string, âge: integer };
+export type Animal = Chat | Chien;

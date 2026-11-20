@@ -174,6 +174,19 @@ do for you.
   covered only databases). `close()` can't fail, so it's deferred; a
   file left open is closed, and written out, when the run ends. A
   package that opens or removes a file needs the `files` capability.
+- **Names may use letters from any script**: `café`, `Élève`, `名前`,
+  `नाम`, with the marks (accents, vowel signs) and digits that go with
+  them after the first character, as Unicode's `XID_Start` and
+  `XID_Continue` say. E0011 no longer refuses a letter outside ASCII;
+  it now covers a name that starts with a mark on its own, and a
+  number written in another script's digits. A name is its composed
+  form (NFC), so `é` typed as one character and as `e` plus an accent
+  is one name, and `skate fmt` writes it composed; the text of a
+  string is never changed. Compatibility forms of letters (full-width
+  `ｕｓｅｒ`, the ligature `ﬁ`, mathematical `𝐱`) are refused in a name
+  (E0019) and `skate check --write` writes the ordinary letters; an
+  invisible letter inside a name (a zero-width joiner, a Hangul
+  filler) is E0018. Emoji aren't names yet.
 - **`string` has `slice(start, end)`**, counted in code points as
   `length` and `indexOf` are, so `'héllo'.slice(1, 4)` is `'éll'` and
   a cut never lands inside a character's bytes. It has the array's

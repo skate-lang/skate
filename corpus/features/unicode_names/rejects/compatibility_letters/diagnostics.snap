@@ -1,0 +1,29 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "full-width letters in a name are refused, and the fix writes the ordinary ones"
+---
+error[E0019]: the name `ｕｓｅｒ` is written with full-width letters
+  ╭▸ src/index.sk8:6:14
+  │
+6 │     constant ｕｓｅｒ = 'Ada';
+  │              ━━━━━━━━ `ｕｓｅｒ` is the full-width form of `user`
+  │
+  ╰ note: These are different characters from the ordinary ones, so `ｕｓｅｒ` and `user` would be two names that read the same. An input method left in full-width mode, or text copied from a document, usually causes this.
+help: write it with ordinary letters: `user` (`skate check --write` can apply this)
+  ╭╴
+6 -     constant ｕｓｅｒ = 'Ada';
+6 +     constant user = 'Ada';
+  ╰╴
+
+error[E0019]: the name `ｕｓｅｒ` is written with full-width letters
+  ╭▸ src/index.sk8:7:12
+  │
+7 │     return ｕｓｅｒ;
+  │            ━━━━━━━━ `ｕｓｅｒ` is the full-width form of `user`
+  │
+  ╰ note: These are different characters from the ordinary ones, so `ｕｓｅｒ` and `user` would be two names that read the same. An input method left in full-width mode, or text copied from a document, usually causes this.
+help: write it with ordinary letters: `user` (`skate check --write` can apply this)
+  ╭╴
+7 -     return ｕｓｅｒ;
+7 +     return user;
+  ╰╴

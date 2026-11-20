@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a zero-width joiner inside a name is refused, though Unicode counts it as part of a word"
+---
+error[E0018]: the name `main` has an invisible character inside it (U+200D ZERO WIDTH JOINER)
+  ╭▸ src/index.sk8:5:19
+  │
+5 │ export constant main = (): integer => 1;
+  │                   ━ between `ma` and `in`
+  │
+  ╰ note: A name may only hold characters you can see: otherwise two different names would look the same. This one usually arrives with text copied from a web page or a chat.
+help: remove it, leaving `main` (`skate check --write` can apply this)
+  ╭╴
+5 - export constant main = (): integer => 1;
+5 + export constant main = (): integer => 1;
+  ╰╴

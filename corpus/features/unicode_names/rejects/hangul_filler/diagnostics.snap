@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a Hangul filler, a letter that shows as nothing, is refused inside a name"
+---
+error[E0018]: the name `한글` has an invisible character inside it (U+3164 HANGUL FILLER)
+  ╭▸ src/index.sk8:5:18
+  │
+5 │ export constant 한ㅤ글 = (): integer => 1;
+  │                   ━ between `한` and `글`
+  │
+  ╰ note: A name may only hold characters you can see: otherwise two different names would look the same. This one usually arrives with text copied from a web page or a chat.
+help: remove it, leaving `한글` (`skate check --write` can apply this)
+  ╭╴
+5 - export constant 한ㅤ글 = (): integer => 1;
+5 + export constant 한글 = (): integer => 1;
+  ╰╴

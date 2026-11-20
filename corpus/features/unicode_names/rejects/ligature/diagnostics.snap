@@ -1,0 +1,29 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a ligature in a name is refused, and the fix writes its letters"
+---
+error[E0019]: the name `ﬁle` is written with a ligature
+  ╭▸ src/index.sk8:5:10
+  │
+5 │ constant ﬁle = 'notes.txt';
+  │          ━━━ `ﬁ` is a ligature of `fi`
+  │
+  ╰ note: These are different characters from the ordinary ones, so `ﬁle` and `file` would be two names that read the same. An input method left in full-width mode, or text copied from a document, usually causes this.
+help: write it with ordinary letters: `file` (`skate check --write` can apply this)
+  ╭╴
+5 - constant ﬁle = 'notes.txt';
+5 + constant file = 'notes.txt';
+  ╰╴
+
+error[E0019]: the name `ﬁle` is written with a ligature
+  ╭▸ src/index.sk8:7:38
+  │
+7 │ export constant main = (): string => ﬁle;
+  │                                      ━━━ `ﬁ` is a ligature of `fi`
+  │
+  ╰ note: These are different characters from the ordinary ones, so `ﬁle` and `file` would be two names that read the same. An input method left in full-width mode, or text copied from a document, usually causes this.
+help: write it with ordinary letters: `file` (`skate check --write` can apply this)
+  ╭╴
+7 - export constant main = (): string => ﬁle;
+7 + export constant main = (): string => file;
+  ╰╴
