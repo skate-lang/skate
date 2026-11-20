@@ -12,7 +12,7 @@ global g21 sessions: SessionStore<Visitor> = index.sessions
 global g22 empty: string[] = index.empty
 global g23 chat: WebSocketHandler<Context, {}> = index.chat
 global g24 feed: EventStreamHandler<Context, {}> = index.feed
-global g25 pages: Routes<Context> = index.pages
+global g25 pages: Routes<Context, Context> = index.pages
 global g26 notes: Shared<string[]> = index.notes
 global g27 app: Application<Context> = index.app
 
@@ -885,7 +885,7 @@ fn index.renaming#1(current%0: Visitor | null): Visitor captures [name%1: string
     return Visitor { name%1 }
 }
 
-fn index.pages(): Routes<Context> {
+fn index.pages(): Routes<Context, Context> {
     return call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add({
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)

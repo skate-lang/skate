@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a route's parameters pass through their fields' setters, as every decoder's do: the handler and `route.match` see the gated value, not the one in the path"
 ---
-global g15 orders: Routes<Context> = index.orders
+global g15 orders: Routes<Context, Context> = index.orders
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, UpgradeRequired => @skate.http.UpgradeRequired.message, SessionBusy => @skate.session.SessionBusy.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, UpgradeRequired => @skate.http.UpgradeRequired.status, SessionBusy => @skate.session.SessionBusy.status
@@ -55,7 +55,7 @@ fn index.main(): { byHand: string, dispatched: string, plain: string } {
     return record { matched%7.params#4.code#0, call index.dispatched("/orders/%20%20l-1%20"), call index.dispatched("/orders/l-2") }
 }
 
-fn index.orders(): Routes<Context> {
+fn index.orders(): Routes<Context, Context> {
     return call @skate.http.Routes.add({
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)

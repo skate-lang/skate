@@ -2,8 +2,8 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`Routes`'s `dispatch` refuses a cross-origin request that changes something with 403, logging a warning, once a route has taken it (a path no route has is 404, and one with no route for the method 405, neither logged): `GET` passes, `Sec-Fetch-Site` must say `same-origin` or `none`, without it `Origin`'s host must be `host` (port included), a request with neither header passes, `[http] trustedOrigins` (and a profile's additions) pass; `checkOrigin = false` turns it off and `request.checkOrigin()` checks by hand"
 ---
-global g15 pages: Routes<Context> = index.pages
-global g16 api: Routes<Context> = index.api
+global g15 pages: Routes<Context, Context> = index.pages
+global g16 api: Routes<Context, Context> = index.api
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, UpgradeRequired => @skate.http.UpgradeRequired.message, SessionBusy => @skate.session.SessionBusy.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, UpgradeRequired => @skate.http.UpgradeRequired.status, SessionBusy => @skate.session.SessionBusy.status
@@ -31,7 +31,7 @@ fn index.sent(method%0: Method, headers%1: Map<string, string>, path%2: string):
     }
 }
 
-fn index.status(table%0: Routes<Context>, request%1: Request): string {
+fn index.status(table%0: Routes<Context, Context>, request%1: Request): string {
     let response%2: Response = call @skate.test.createResponse()
     let answered%4: Response = {
         let result%3: Result<Response, Error> = call @skate.http.Routes.dispatch(table%0, Context {  }, request%1, response%2)
@@ -129,7 +129,7 @@ fn index.main(): { allowedElsewhere: string, answered: string, byHand: string, c
     }) }
 }
 
-fn index.pages(): Routes<Context> {
+fn index.pages(): Routes<Context, Context> {
     return call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add({
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
@@ -137,7 +137,7 @@ fn index.pages(): Routes<Context> {
     }, coerce("GET" to Method), "/entries", index.handleEntries, type {}), coerce("POST" to Method), "/entries", index.handleEntries, type {}), coerce("DELETE" to Method), "/entries", index.handleEntries, type {}), coerce("GET" to Method), "/about", index.handleEntries, type {})
 }
 
-fn index.api(): Routes<Context> {
+fn index.api(): Routes<Context, Context> {
     return call @skate.http.Routes.add(call @skate.http.Routes.create(type Context, false), coerce("POST" to Method), "/entries", index.handleEntries, type {})
 }
 

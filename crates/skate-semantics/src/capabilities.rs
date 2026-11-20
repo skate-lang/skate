@@ -169,8 +169,10 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.http.Route.create",
     "@skate.http.Route.fill",
     "@skate.http.Route.match",
+    "@skate.http.readMatched",
     "@skate.http.routeRequest",
-    "@skate.http.Routes.add",
+    "@skate.http.Routes.addRoute",
+    "@skate.http.Routes.joinRoutes",
     // The profile's `[http] trustedOrigins`, which `checkOrigin` reads:
     // public settings, not secrets, and nothing outside the program.
     "@skate.http.trustedOrigins",

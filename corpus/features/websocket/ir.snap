@@ -5,7 +5,7 @@ description: "WebSockets: a `GET` handler accepts one with `response.upgrade`, c
 global g15 empty: string[] = index.empty
 global g16 notText: bytes = index.notText
 global g17 counter: WebSocketHandler<Context, Count> = index.counter
-global g18 pages: Routes<Context> = index.pages
+global g18 pages: Routes<Context, Context> = index.pages
 global g19 notes: Shared<string[]> = index.notes
 global g20 app: Application<Context> = index.app
 
@@ -660,7 +660,7 @@ fn index.pages#2(context%0: Context, request%1: Request, response%2: Response): 
     } to Result<Response, Error>)
 }
 
-fn index.pages(): Routes<Context> {
+fn index.pages(): Routes<Context, Context> {
     return call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add({
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)

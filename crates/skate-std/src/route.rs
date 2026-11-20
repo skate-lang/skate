@@ -30,8 +30,10 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.Route.create", create),
     ("@skate.http.Route.match", match_route),
     ("@skate.http.Route.fill", fill),
-    ("@skate.http.Routes.add", add),
+    ("@skate.http.Routes.addRoute", add_route),
+    ("@skate.http.Routes.joinRoutes", join_routes),
     ("@skate.http.fileContentType", file_content_type),
+    ("@skate.http.readMatched", read_matched),
     ("@skate.http.routeRequest", dispatch),
     ("@skate.http.trustedOrigins", trusted_origins),
 ];
@@ -241,47 +243,184 @@ fn items(value: &Value) -> Vec<Value> {
     }
 }
 
-/// `routes.add(method, pattern, handler)`: a copy with one more route,
-/// refused if it conflicts with one already there for the method. The
-/// last argument is the handler's parameters' type, put in by the
-/// checker.
-fn add(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    let routes = vm.arg(args, 0).clone();
-    let method = vm.arg(args, 1).clone();
-    let source = vm.arg(args, 2).as_str().to_string();
-    let handler = vm.arg(args, 3).clone();
-    let Value::Type(ty) = vm.arg(args, 4).clone() else {
-        return Err(wrong("a route added without its parameters' type"));
-    };
-    let route = new_route(vm, source.clone(), (*ty).clone())?;
-    let mut methods = items(&vm.field(&routes, "methods"));
-    let mut existing = items(&vm.field(&routes, "routes"));
-    let mut handlers = items(&vm.field(&routes, "handlers"));
-    let new = compiled(&source)?;
-    for (other_method, other) in methods.iter().zip(&existing) {
-        if other_method.as_str() != method.as_str() {
+/// A conflict between a route already in a table and one being added,
+/// for the method: a panic naming both patterns in full.
+fn refuse_conflict(
+    methods: &[Value],
+    existing: &[Value],
+    method: &str,
+    source: &str,
+) -> Result<(), Trap> {
+    let new = compiled(source)?;
+    for (other_method, other) in methods.iter().zip(existing) {
+        if other_method.as_str() != method {
             continue;
         }
         let (other_source, _) = route_of(other)?;
         if new.0.relation(&compiled(&other_source)?.0) == Relation::Conflict {
             return Err(panic(format!(
-                "the routes `{m} {other_source}` and `{m} {source}` conflict: a path can match both, and neither is more specific",
-                m = method.as_str()
+                "the routes `{method} {other_source}` and `{method} {source}` conflict: a path can match both, and neither is more specific"
             )));
         }
     }
-    methods.push(method);
-    existing.push(route);
-    handlers.push(handler);
-    Ok(vm.std_record(
+    Ok(())
+}
+
+/// A copy of `routes` with `methods`, `routes`, `handlers` and
+/// `origins` replaced, the rest kept.
+fn with_routes(
+    vm: &Vm<'_>,
+    routes: &Value,
+    methods: Vec<Value>,
+    existing: Vec<Value>,
+    handlers: Vec<Value>,
+    origins: Vec<Value>,
+) -> Value {
+    vm.std_record(
         "Routes",
         &[
-            ("checkOrigin", vm.field(&routes, "checkOrigin")),
+            ("checkOrigin", vm.field(routes, "checkOrigin")),
             ("methods", Value::array(methods)),
             ("routes", Value::array(existing)),
             ("handlers", Value::array(handlers)),
+            ("origins", Value::array(origins)),
+            ("wrap", vm.field(routes, "wrap")),
         ],
+    )
+}
+
+/// `add`'s `addRoute(method, route, handler)`: a copy with one more
+/// route, its handler already inside the table's steps, refused if it
+/// conflicts with one already there for the method.
+fn add_route(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let routes = vm.arg(args, 0).clone();
+    let method = vm.arg(args, 1).clone();
+    let route = vm.arg(args, 2).clone();
+    let handler = vm.arg(args, 3).clone();
+    let (source, _) = route_of(&route)?;
+    let mut methods = items(&vm.field(&routes, "methods"));
+    let mut existing = items(&vm.field(&routes, "routes"));
+    let mut handlers = items(&vm.field(&routes, "handlers"));
+    let mut origins = items(&vm.field(&routes, "origins"));
+    refuse_conflict(&methods, &existing, method.as_str(), &source)?;
+    methods.push(method);
+    existing.push(route);
+    handlers.push(handler);
+    origins.push(vm.field(&routes, "checkOrigin"));
+    Ok(with_routes(
+        vm, &routes, methods, existing, handlers, origins,
     ))
+}
+
+/// `addRoutes`'s `joinRoutes(group, prefix, handlers)`: a copy with
+/// each of the group's routes at its pattern under `prefix`, its
+/// handler from `handlers` (the group's, inside this table's steps), and
+/// its origin setting the group's. A prefix the checker couldn't read is
+/// checked here, and a conflict refused, both as a panic: at load, for a
+/// top-level table, so the program doesn't start.
+fn join_routes(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let routes = vm.arg(args, 0).clone();
+    let group = vm.arg(args, 1).clone();
+    let prefix = vm.arg(args, 2).as_str().to_string();
+    let grouped = items(vm.arg(args, 3));
+    if let Err(problem) = skate_route::check_prefix(&prefix)
+        && problem != skate_route::PrefixProblem::Empty
+    {
+        return Err(panic(prefix_refusal(&prefix, &problem)));
+    }
+    let mut methods = items(&vm.field(&routes, "methods"));
+    let mut existing = items(&vm.field(&routes, "routes"));
+    let mut handlers = items(&vm.field(&routes, "handlers"));
+    let mut origins = items(&vm.field(&routes, "origins"));
+    let group_origins = items(&vm.field(&group, "origins"));
+    let group_methods = items(&vm.field(&group, "methods"));
+    let group_routes = items(&vm.field(&group, "routes"));
+    for (i, (method, route)) in group_methods.into_iter().zip(group_routes).enumerate() {
+        let (source, ty) = route_of(&route)?;
+        let joined = skate_route::join_prefix(&prefix, &source);
+        refuse_conflict(&methods, &existing, method.as_str(), &joined)?;
+        let route = if joined == source {
+            route
+        } else {
+            new_route(vm, joined, ty)?
+        };
+        let handler = grouped
+            .get(i)
+            .cloned()
+            .ok_or_else(|| wrong("a group without a handler for each route"))?;
+        methods.push(method);
+        existing.push(route);
+        handlers.push(handler);
+        origins.push(group_origins.get(i).cloned().unwrap_or(Value::Bool(true)));
+    }
+    Ok(with_routes(
+        vm, &routes, methods, existing, handlers, origins,
+    ))
+}
+
+/// Why a prefix isn't one, for the panic of a prefix built while the
+/// program runs.
+fn prefix_refusal(prefix: &str, problem: &skate_route::PrefixProblem) -> String {
+    use skate_route::PrefixProblem;
+    match problem {
+        PrefixProblem::Empty => {
+            "`addRoutes` was given an empty prefix: leave `prefix` out to add the routes at their own paths".to_string()
+        }
+        PrefixProblem::NoLeadingSlash => {
+            format!("`{prefix}` can't be a prefix: it must start with `/`, as `/{prefix}`")
+        }
+        PrefixProblem::TrailingSlash => format!(
+            "`{prefix}` can't be a prefix: it must not end with `/`, as `{}`",
+            prefix.trim_end_matches('/')
+        ),
+        PrefixProblem::Varying(at) => format!(
+            "`{prefix}` can't be a prefix: it has `{}`, which matches more than one segment, and a prefix is fixed segments",
+            &prefix[at.clone()]
+        ),
+        PrefixProblem::Invalid(error) => {
+            format!("`{prefix}` can't be a prefix: {}", error.message)
+        }
+    }
+}
+
+thread_local! {
+    /// The values matched by each route `dispatch` is running on this
+    /// thread, innermost last: set around a route's chain of steps, for
+    /// its innermost step (`readMatched`) to give the handler, so no
+    /// closure is made per request to carry them. A run doesn't pause,
+    /// so a thread runs one chain at a time, and a handler that
+    /// dispatches another table nests.
+    static MATCHED: RefCell<Vec<Value>> = const { RefCell::new(Vec::new()) };
+}
+
+/// A route's matched values, there while its chain runs, and taken off
+/// again however the chain ends.
+struct Running;
+
+impl Running {
+    fn start(params: Value) -> Running {
+        MATCHED.with(|matched| matched.borrow_mut().push(params));
+        Running
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        MATCHED.with(|matched| matched.borrow_mut().pop());
+    }
+}
+
+/// `readMatched(request, Params)`: the request a route's last step
+/// handed on, with the values its route matched in `params`.
+fn read_matched(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let request = vm.arg(args, 0).clone();
+    let Some(params) = MATCHED.with(|matched| matched.borrow().last().cloned()) else {
+        return Err(panic(
+            "a route's handler ran outside `dispatch`, so nothing matched its values: dispatch the table rather than calling its `handlers`, and call a step's `next` only while the step runs",
+        ));
+    };
+    let url = vm.field(&request, "url");
+    Ok(with_params(vm, &request, url, params))
 }
 
 /// `addFile`'s checks when the table is built, for what `skate check`
@@ -379,16 +518,15 @@ fn index_of(vm: &Vm<'_>, routes: &Value) -> Result<Rc<Index>, Trap> {
 /// the table's tree; one whose values don't fit is passed over, so a
 /// less specific route may take the path. Once a route has, the
 /// request's origin is checked with `check` (`request.checkOrigin()`),
-/// if the table checks it: after the match, so that a setting that
-/// travels with a route can decide for its route. Otherwise a failed
+/// if the route's table checked it (`origins`, which a group's routes
+/// keep): after the match, so the route decides. Otherwise a failed
 /// `MethodNotAllowed` when a route has the path for other methods, or a
-/// failed `NotFound`.
+/// failed `NotFound`, with no step run.
 ///
-/// The matched values stay in this function between the match and the
-/// handler, never in a closure: when a route's handler is a chain of
-/// steps composed at load, they go in a slot of the run's, set around
-/// the chain's call and restored after it (a handler may dispatch
-/// another table), for the innermost step to give the handler.
+/// A route's handler is its chain of steps, composed at load, and is
+/// given the request as it came. The matched values never go in a
+/// closure: they're in [`MATCHED`] while the chain runs, for its
+/// innermost step (`readMatched`) to give the handler.
 fn dispatch(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let routes = vm.arg(args, 0).clone();
     let context = vm.arg(args, 1).clone();
@@ -409,7 +547,11 @@ fn dispatch(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     })?;
     let allowed = match found {
         Found::Route(i, params) => {
-            if matches!(vm.field(&routes, "checkOrigin"), Value::Bool(true)) {
+            let checks = match vm.field(&routes, "origins") {
+                Value::Array(origins) => matches!(origins.get(i), Some(Value::Bool(true))),
+                _ => return Err(wrong("a `Routes` without its origin settings")),
+            };
+            if checks {
                 let checked = vm.call_value(&check, vec![request.clone()])?;
                 if let Value::Failure(_) = checked {
                     return Ok(checked);
@@ -419,8 +561,8 @@ fn dispatch(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
                 Value::Array(handlers) => handlers[i].clone(),
                 _ => return Err(wrong("a `Routes` without its handlers")),
             };
-            let matched = with_params(vm, &request, url, params);
-            return vm.call_value(&handler, vec![context, matched, response]);
+            let _running = Running::start(params);
+            return vm.call_value(&handler, vec![context, request, response]);
         }
         Found::Allowed(allowed) => allowed,
     };

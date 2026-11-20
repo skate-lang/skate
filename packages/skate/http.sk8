@@ -683,42 +683,135 @@ export type Handler<$Context> = (
 // refused. A `GET` route answers `HEAD` too.
 //
 // `pages.dispatch(context, request, response)` finds the route, checks
-// where the request came from (`checkOrigin`), then runs the handler, or
-// fails with `NotFound`, `MethodNotAllowed` or `Forbidden`, for
-// `response.answer` to send.
-// Build one with `Routes.create` and `add`, which check each route's
-// handler against its pattern; the fields are the table's workings.
-export type Routes<$Context> = {
+// where the request came from (`checkOrigin`), then runs the handler
+// inside the steps added above it, or fails with `NotFound`,
+// `MethodNotAllowed` or `Forbidden`, for `response.answer` to send; a
+// request no route takes runs no step. Build one with `Routes.create`,
+// `add`, `addStep` and `addRoutes`: `$Given` is the context `dispatch`
+// is given, and `$Inner` the one a handler added now receives, once the
+// steps above it have run. The fields are the table's workings.
+export type Routes<$Given, $Inner = $Given> = {
     checkOrigin: boolean,
     methods: Method[],
     routes: Route<{}>[],
-    handlers: ((
-        context: $Context,
-        request: Request,
-        response: Response,
-    ) => Result<Response, Error>)[],
+    handlers: Handler<$Given>[],
+    // Whether `dispatch` checks the origin, for each route: the
+    // `checkOrigin` of the table it was added to, which it keeps in a
+    // group.
+    origins: boolean[],
+    // A handler added now, inside the steps added so far.
+    wrap: (handler: Handler<$Inner>) => Handler<$Given>,
 };
 
 // An empty table for handlers given a `Context`: `Routes.create(Context)`.
 // Its `dispatch` refuses a request another site's page sent
 // (`request.checkOrigin()`); `checkOrigin = false` turns that off for the
-// whole table, for an API no browser calls with its cookies.
-export constant Routes.create = ($Context: type, checkOrigin: boolean = true): Routes<$Context> =>
-    Routes({ checkOrigin, methods: [], routes: [], handlers: [] });
+// table's routes, for an API no browser calls with its cookies.
+export constant Routes.create = (
+    $Context: type,
+    checkOrigin: boolean = true,
+): Routes<$Context, $Context> => Routes({
+    checkOrigin,
+    methods: [],
+    routes: [],
+    handlers: [],
+    origins: [],
+    wrap: (handler: Handler<$Context>): Handler<$Context> => handler,
+});
 
-// A copy with one more route. The parameters' type is the handler's:
-// `handleEntry`'s `request: Request<{ id: integer }>` makes `/entries/:id`'s
-// `:id` an `integer`, and the pattern's names must be its fields.
+// A copy with one more route, inside the steps added before it. The
+// parameters' type is the handler's: `handleEntry`'s
+// `request: Request<{ id: integer }>` makes `/entries/:id`'s `:id` an
+// `integer`, and the pattern's names must be its fields.
 export constant add = (
-    self: Routes<$Context>,
+    self: Routes<$Given, $Inner>,
     method: Method,
     pattern: string,
+    handler: (
+        context: $Inner,
+        request: Request<$Params extends Data>,
+        response: Response,
+    ) => Result<Response, Error>,
+): Routes<$Given, $Inner> =>
+    self.addRoute(method, Route.create(pattern, $Params), self.wrap(fillParams(handler)));
+
+// A copy whose routes added after this run inside `step`, steps in the
+// order they were added. `step` is a handler with a `next`: it is given
+// the context the routes above it receive, and calls `next` with the one
+// those below it do. It can answer without calling `next`, run code
+// after it, or `.catch` what it returned.
+export constant addStep = (
+    self: Routes<$Given, $Inner>,
+    step: (
+        context: $Inner,
+        request: Request,
+        response: Response,
+        next: Handler<$Next>,
+    ) => Result<Response, Error>,
+): Routes<$Given, $Next> => {
+    // The steps so far, and not the table: the closure holds no routes.
+    constant outer = self.wrap;
+    return Routes({
+        checkOrigin: self.checkOrigin,
+        methods: self.methods,
+        routes: self.routes,
+        handlers: self.handlers,
+        origins: self.origins,
+        wrap: (handler: Handler<$Next>): Handler<$Given> =>
+            outer((context: $Inner, request: Request, response: Response): Result<Response, Error> =>
+                step(context, request, response, handler)),
+    });
+};
+
+// A copy with every route of `group` added, each inside the group's
+// steps and then this table's steps so far, at its pattern under
+// `prefix`: `/users` in a group added with `prefix = '/admin'` is
+// `/admin/users`, and its `/` is `/admin`. The routes join this table's,
+// so the most specific still wins and two that conflict are refused.
+// `prefix` is fixed segments, starting with `/` and not ending with one;
+// leave it out to add the routes at their own paths.
+export constant addRoutes = (
+    self: Routes<$Given, $Inner>,
+    group: Routes<$Inner, $Grouped>,
+    prefix: string = '',
+): Routes<$Given, $Inner> =>
+    self.joinRoutes(group, prefix, group.handlers.map((handler) => self.wrap(handler)));
+
+// `add`'s route, its handler already inside the table's steps: a copy
+// with it, refused if it conflicts with one already there for the
+// method.
+constant addRoute = (
+    self: Routes<$Given, $Inner>,
+    method: Method,
+    route: Route<$Params>,
+    handler: Handler<$Given>,
+): Routes<$Given, $Inner> => native;
+
+// `addRoutes`'s routes, `handlers` the group's inside this table's
+// steps: a copy with each at its pattern under `prefix`, refused if one
+// conflicts with a route already there.
+constant joinRoutes = (
+    self: Routes<$Given, $Inner>,
+    group: Routes<$Inner, $Grouped>,
+    prefix: string,
+    handlers: Handler<$Given>[],
+): Routes<$Given, $Inner> => native;
+
+// `handler` as its route's innermost step: given the request the steps
+// handed on, with the values the route matched in `params`, so they are
+// the route's whatever request a step made.
+constant fillParams = (
     handler: (
         context: $Context,
         request: Request<$Params extends Data>,
         response: Response,
     ) => Result<Response, Error>,
-): Routes<$Context> => native;
+): Handler<$Context> =>
+    (context: $Context, request: Request, response: Response): Result<Response, Error> =>
+        handler(context, readMatched(request, $Params), response);
+
+// `request` with the values matched by the route `dispatch` is running.
+constant readMatched = (request: Request, $Params: type extends Data): Request<$Params> => native;
 
 // A copy with one more route, answering `GET` and `HEAD` at `path` with
 // `file`, embedded with `embedFile`. `path` is the whole path, with no
@@ -730,18 +823,18 @@ export constant add = (
 // response does, `X-Content-Type-Options: nosniff`), and a browser that
 // already holds this version is answered `304 Not Modified` with no body.
 export constant addFile = (
-    self: Routes<$Context>,
+    self: Routes<$Given, $Inner>,
     path: string,
     file: EmbeddedFile,
     contentType: string | null = null,
-): Routes<$Context> => {
+): Routes<$Given, $Inner> => {
     constant mediaType = fileContentType(path, file.path, contentType);
     // The first 16 bytes of the SHA-256: plenty to tell versions apart.
     constant tag = `"{file.hash.slice(0, 16).toHex()}"`;
     return self.add(
         'GET',
         path,
-        (context: $Context, request: Request, response: Response): Result<Response, Error> =>
+        (context: $Inner, request: Request, response: Response): Result<Response, Error> =>
             ok(serveFile(file, mediaType, tag, request, response)),
     );
 };
@@ -785,15 +878,16 @@ constant namesTag = (header: string | null, tag: string): boolean => {
     return false;
 };
 
-// The handler of the most specific route that takes the request, or a
-// `NotFound` (no route has the path), a `MethodNotAllowed` (one does,
-// for other methods) or a `Forbidden` (a route has it, and
-// `request.checkOrigin()` refused it, unless the table was created with
-// `checkOrigin = false`). A route whose values don't fit its types
-// doesn't take the request, so a less specific one may.
+// The handler of the most specific route that takes the request, run
+// inside the steps added above it, or a `NotFound` (no route has the
+// path), a `MethodNotAllowed` (one does, for other methods) or a
+// `Forbidden` (a route has it, and `request.checkOrigin()` refused it,
+// unless the route's table was created with `checkOrigin = false`). A
+// route whose values don't fit its types doesn't take the request, so a
+// less specific one may. A request no route takes runs no step.
 export constant dispatch = (
-    self: Routes<$Context>,
-    context: $Context,
+    self: Routes<$Given, $Inner>,
+    context: $Given,
     request: Request,
     response: Response,
 ): Result<Response, Error> => routeRequest(self, context, request, response, checkRouted);
@@ -801,8 +895,8 @@ export constant dispatch = (
 // `dispatch`, given the origin check to make once a route has taken the
 // request and before its handler runs.
 constant routeRequest = (
-    routes: Routes<$Context>,
-    context: $Context,
+    routes: Routes<$Given, $Inner>,
+    context: $Given,
     request: Request,
     response: Response,
     check: (request: Request) => Result<void, Forbidden>,

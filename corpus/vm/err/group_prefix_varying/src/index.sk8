@@ -1,0 +1,19 @@
+// A prefix the program computes is checked as the group is added, as
+// the program loads: one with a parameter is refused, naming it, since
+// the group's routes were checked against their own patterns. The
+// request-pipeline feature case's `prefixes` rejection covers a literal.
+import @skate.http [Request, Response, Routes];
+
+constant handleEntry = (
+    context: {},
+    request: Request,
+    response: Response,
+): Result<Response, Error> => ok(response);
+
+constant group = Routes.create(type {}).add('GET', '/entries', handleEntry);
+
+constant organisation = ':org';
+
+constant pages = Routes.create(type {}).addRoutes(group, prefix = `/orgs/{organisation}`);
+
+export constant main = (): integer => pages.methods.length;

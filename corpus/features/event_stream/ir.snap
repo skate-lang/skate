@@ -5,7 +5,7 @@ description: "Event streams: a `GET` handler answers with `response.setEventStre
 global g15 empty: string[] = index.empty
 global g16 member: EventStreamHandler<Context, {}> = index.member
 global g17 silent: EventStreamHandler<Context, {}> = index.silent
-global g18 pages: Routes<Context> = index.pages
+global g18 pages: Routes<Context, Context> = index.pages
 global g19 groups: ConnectionGroups = index.groups
 global g20 notes: Shared<string[]> = index.notes
 global g21 app: Application<Context> = index.app
@@ -437,7 +437,7 @@ fn index.pages#1(context%0: Context, request%1: Request, response%2: Response): 
     } to Result<Response, Error>)
 }
 
-fn index.pages(): Routes<Context> {
+fn index.pages(): Routes<Context, Context> {
     return call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add({
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
