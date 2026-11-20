@@ -975,7 +975,7 @@ fn kind_hint(kind: &TypeKind, shown: &str) -> String {
 
 /// A template fragment's text: `` \` ``, `\{` and `\\` are escapes; any
 /// other backslash is itself.
-fn unescape(raw: &str) -> String {
+pub(super) fn unescape(raw: &str) -> String {
     let mut out = String::with_capacity(raw.len());
     let mut chars = raw.chars().peekable();
     while let Some(c) = chars.next() {

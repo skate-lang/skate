@@ -199,7 +199,15 @@ impl Checker<'_> {
         &self,
         arg: &SyntaxNode,
     ) -> Option<(String, skate_diagnostics::Span)> {
-        let file = self.file();
+        self.embedded_path_in(self.file(), arg)
+    }
+
+    /// [`embedded_path`](Self::embedded_path) for an argument in `file`.
+    pub(super) fn embedded_path_in(
+        &self,
+        file: FileId,
+        arg: &SyntaxNode,
+    ) -> Option<(String, skate_diagnostics::Span)> {
         let (call_file, call) = if arg.kind() == CALL_EXPR {
             (file, arg.clone())
         } else {

@@ -1,0 +1,535 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a route path computed from an embedded file is folded when the program is checked, so it takes part in a table's conflict check"
+---
+SOURCE_FILE
+  COMMENT "// feature: a route path computed from an embedded file is folded when the program is checked, so it takes part in a table's conflict check"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Embedded files\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0692"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "embed"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "embedFile"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "http"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Request"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Response"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Routes"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "handleStyles"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "context"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            RECORD_TYPE
+              L_CURLY "{"
+              R_CURLY "}"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "request"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Request"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "response"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Response"
+        COMMA ","
+        WHITESPACE "\n"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "Response"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "ok"
+        ARG_LIST
+          L_PAREN "("
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "response"
+              DOT "."
+              NAME_REF
+                IDENT "setText"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'generated'"
+              R_PAREN ")"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "css"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      NAME_REF
+        IDENT "embedFile"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'assets/app.*.css'"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// `/{css.name}` is `/app.3f9a1c.css`. The pattern's own text,"
+    WHITESPACE "\n"
+    COMMENT "// `/app.*.css`, wouldn't conflict."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "handlerFirst"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Routes"
+                DOT "."
+                NAME_REF
+                  IDENT "create"
+              ARG_LIST
+                L_PAREN "("
+                TYPE_ARG_EXPR
+                  TYPE_KW "type"
+                  WHITESPACE " "
+                  RECORD_TYPE
+                    L_CURLY "{"
+                    R_CURLY "}"
+                R_PAREN ")"
+            WHITESPACE "\n    "
+            DOT "."
+            NAME_REF
+              IDENT "add"
+          ARG_LIST
+            L_PAREN "("
+            LITERAL
+              STRING "'GET'"
+            COMMA ","
+            WHITESPACE " "
+            LITERAL
+              STRING "'/app.3f9a1c.css'"
+            COMMA ","
+            WHITESPACE " "
+            NAME_REF
+              IDENT "handleStyles"
+            R_PAREN ")"
+        WHITESPACE "\n    "
+        DOT "."
+        NAME_REF
+          IDENT "addFile"
+      ARG_LIST
+        L_PAREN "("
+        TEMPLATE_LITERAL
+          TEMPLATE_START "`"
+          TEMPLATE_FRAGMENT
+            TEMPLATE_TEXT "/"
+          TEMPLATE_HOLE
+            HOLE_START "{"
+            FIELD_EXPR
+              NAME_REF
+                IDENT "css"
+              DOT "."
+              NAME_REF
+                IDENT "name"
+            HOLE_END "}"
+          TEMPLATE_END "`"
+        COMMA ","
+        WHITESPACE " "
+        NAME_REF
+          IDENT "css"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "fileFirst"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Routes"
+                DOT "."
+                NAME_REF
+                  IDENT "create"
+              ARG_LIST
+                L_PAREN "("
+                TYPE_ARG_EXPR
+                  TYPE_KW "type"
+                  WHITESPACE " "
+                  RECORD_TYPE
+                    L_CURLY "{"
+                    R_CURLY "}"
+                R_PAREN ")"
+            WHITESPACE "\n    "
+            DOT "."
+            NAME_REF
+              IDENT "addFile"
+          ARG_LIST
+            L_PAREN "("
+            TEMPLATE_LITERAL
+              TEMPLATE_START "`"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT "/"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "css"
+                  DOT "."
+                  NAME_REF
+                    IDENT "path"
+                HOLE_END "}"
+              TEMPLATE_END "`"
+            COMMA ","
+            WHITESPACE " "
+            NAME_REF
+              IDENT "css"
+            R_PAREN ")"
+        WHITESPACE "\n    "
+        DOT "."
+        NAME_REF
+          IDENT "addFile"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'/assets/app.3f9a1c.css'"
+        COMMA ","
+        WHITESPACE " "
+        NAME_REF
+          IDENT "css"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Read through a group: `/static/{css.name}` under nothing meets the"
+    WHITESPACE "\n"
+    COMMENT "// same path written out."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "files"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "Routes"
+            DOT "."
+            NAME_REF
+              IDENT "create"
+          ARG_LIST
+            L_PAREN "("
+            TYPE_ARG_EXPR
+              TYPE_KW "type"
+              WHITESPACE " "
+              RECORD_TYPE
+                L_CURLY "{"
+                R_CURLY "}"
+            R_PAREN ")"
+        DOT "."
+        NAME_REF
+          IDENT "addFile"
+      ARG_LIST
+        L_PAREN "("
+        TEMPLATE_LITERAL
+          TEMPLATE_START "`"
+          TEMPLATE_FRAGMENT
+            TEMPLATE_TEXT "/static/"
+          TEMPLATE_HOLE
+            HOLE_START "{"
+            FIELD_EXPR
+              NAME_REF
+                IDENT "css"
+              DOT "."
+              NAME_REF
+                IDENT "name"
+            HOLE_END "}"
+          TEMPLATE_END "`"
+        COMMA ","
+        WHITESPACE " "
+        NAME_REF
+          IDENT "css"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "throughGroup"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Routes"
+                DOT "."
+                NAME_REF
+                  IDENT "create"
+              ARG_LIST
+                L_PAREN "("
+                TYPE_ARG_EXPR
+                  TYPE_KW "type"
+                  WHITESPACE " "
+                  RECORD_TYPE
+                    L_CURLY "{"
+                    R_CURLY "}"
+                R_PAREN ")"
+            WHITESPACE "\n    "
+            DOT "."
+            NAME_REF
+              IDENT "add"
+          ARG_LIST
+            L_PAREN "("
+            LITERAL
+              STRING "'GET'"
+            COMMA ","
+            WHITESPACE " "
+            LITERAL
+              STRING "'/static/app.3f9a1c.css'"
+            COMMA ","
+            WHITESPACE " "
+            NAME_REF
+              IDENT "handleStyles"
+            R_PAREN ")"
+        WHITESPACE "\n    "
+        DOT "."
+        NAME_REF
+          IDENT "addRoutes"
+      ARG_LIST
+        L_PAREN "("
+        NAME_REF
+          IDENT "files"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Two paths, no conflict."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "apart"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Routes"
+                DOT "."
+                NAME_REF
+                  IDENT "create"
+              ARG_LIST
+                L_PAREN "("
+                TYPE_ARG_EXPR
+                  TYPE_KW "type"
+                  WHITESPACE " "
+                  RECORD_TYPE
+                    L_CURLY "{"
+                    R_CURLY "}"
+                R_PAREN ")"
+            DOT "."
+            NAME_REF
+              IDENT "addFile"
+          ARG_LIST
+            L_PAREN "("
+            TEMPLATE_LITERAL
+              TEMPLATE_START "`"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT "/"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "css"
+                  DOT "."
+                  NAME_REF
+                    IDENT "name"
+                HOLE_END "}"
+              TEMPLATE_END "`"
+            COMMA ","
+            WHITESPACE " "
+            NAME_REF
+              IDENT "css"
+            R_PAREN ")"
+        DOT "."
+        NAME_REF
+          IDENT "addFile"
+      ARG_LIST
+        L_PAREN "("
+        TEMPLATE_LITERAL
+          TEMPLATE_START "`"
+          TEMPLATE_FRAGMENT
+            TEMPLATE_TEXT "/"
+          TEMPLATE_HOLE
+            HOLE_START "{"
+            FIELD_EXPR
+              NAME_REF
+                IDENT "css"
+              DOT "."
+              NAME_REF
+                IDENT "path"
+            HOLE_END "}"
+          TEMPLATE_END "`"
+        COMMA ","
+        WHITESPACE " "
+        NAME_REF
+          IDENT "css"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      LITERAL
+        STRING "'never called'"
+    SEMICOLON ";"
+  WHITESPACE "\n"

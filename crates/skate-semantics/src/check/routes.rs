@@ -92,6 +92,43 @@ pub(super) fn method_parts(call: &SyntaxNode) -> Option<(SyntaxNode, String)> {
 }
 
 impl Checker<'_> {
+    /// A route's path as the checker can read it: a string literal, as
+    /// [`literal_string`] reads it, or a text template whose every hole
+    /// is an embedded file's `name` or `path` (`` `/{css.name}` ``), which
+    /// is known when the program is compiled and so is folded here. A
+    /// folded template has no offsets into its text.
+    fn route_path(
+        &self,
+        file: FileId,
+        node: &SyntaxNode,
+    ) -> Option<(String, Range<usize>, Option<usize>)> {
+        if node.kind() != TEMPLATE_LITERAL {
+            return literal_string(node);
+        }
+        let mut path = String::new();
+        for child in node.children() {
+            match child.kind() {
+                TEMPLATE_FRAGMENT => path.push_str(&templates::unescape(&child.text().to_string())),
+                TEMPLATE_HOLE => {
+                    let value = templates::hole_value(&child)?;
+                    if value.kind() != FIELD_EXPR {
+                        return None;
+                    }
+                    let base = value.children().find(|c| is_expr(c.kind()))?;
+                    let property = value.children().filter(|c| c.kind() == NAME_REF).last()?;
+                    let (embedded, _) = self.embedded_path_in(file, &base)?;
+                    match name_text(&property).as_str() {
+                        "path" => path.push_str(&embedded),
+                        "name" => path.push_str(embedded.rsplit('/').next().unwrap_or(&embedded)),
+                        _ => return None,
+                    }
+                }
+                _ => return None,
+            }
+        }
+        Some((path, trimmed_range(node), None))
+    }
+
     /// Checks a call to `Route.create` or `Routes`'s `add` whose pattern
     /// is a literal. `params` is the parameters' type as bound for the
     /// call; `pattern_at` and `method_at` index `slots`.
@@ -117,7 +154,7 @@ impl Checker<'_> {
         let Some(Some(literal)) = slots.get(pattern_at) else {
             return;
         };
-        let Some((mut source, range, inner)) = literal_string(literal) else {
+        let Some((mut source, range, inner)) = self.route_path(self.file(), literal) else {
             return;
         };
         if callee == "Request.create"
@@ -572,7 +609,7 @@ impl Checker<'_> {
             // A `GET` route at a fixed path, answered with the file.
             "addFile" => match argument(&args, 0, "path")
                 .as_ref()
-                .map(|p| (p, literal_string(p)))
+                .map(|p| (p, self.route_path(file, p)))
             {
                 Some((_, Some((pattern, range, _)))) => table.routes.push(ReadRoute {
                     method: "GET".to_string(),

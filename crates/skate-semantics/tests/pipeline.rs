@@ -278,3 +278,30 @@ export constant pages = Routes.create(type {})
     let (_, at) = table.unread.clone().expect("where it stopped");
     assert_eq!(&text[at], "path()", "the pattern it couldn't read");
 }
+
+/// A route path computed from an embedded file is listed as the path it
+/// folds to, the file's name, not the pattern it was found by. The case
+/// is `corpus/features/embedded_patterns`.
+#[test]
+fn a_path_computed_from_an_embedded_file_is_listed_as_its_value() {
+    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/features/embedded_patterns/skate.toml");
+    let project = Project::from_config(&config).unwrap();
+    let program = Program::load(&project).unwrap();
+    let analysis = analyze(&program);
+    assert!(errors(&analysis).is_empty());
+    let table = analysis
+        .route_tables
+        .iter()
+        .find(|table| table.name == "files")
+        .expect("the table `files`");
+    assert_eq!(table.unread, None, "read to the end");
+    let lines: Vec<String> = table.routes.iter().map(|route| route.line()).collect();
+    assert_eq!(
+        lines,
+        [
+            "GET /app.3f9a1c.css  css",
+            "GET /assets/app.3f9a1c.css  css"
+        ]
+    );
+}

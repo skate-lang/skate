@@ -1,0 +1,39 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a route path computed from an embedded file is folded when the program is checked, so it takes part in a table's conflict check"
+---
+error[E0692]: the routes `GET /app.3f9a1c.css` and `GET /app.3f9a1c.css` conflict
+   ╭▸ src/index.sk8:20:14
+   │
+19 │     .add('GET', '/app.3f9a1c.css', handleStyles)
+   │                 ───────────────── and this one
+20 │     .addFile(`/{css.name}`, css);
+   │              ━━━━━━━━━━━━━ this route
+   │
+   ├ note: A path both could take would have no clear winner: neither pattern is more specific (a literal segment beats a parameter, a parameter beats a wildcard), and two parameters of different kinds at one position conflict.
+   ╰ help: make one more specific, with a literal segment, or remove one
+
+error[E0692]: the routes `GET /assets/app.3f9a1c.css` and `GET /assets/app.3f9a1c.css` conflict
+   ╭▸ src/index.sk8:24:14
+   │
+23 │     .addFile(`/{css.path}`, css)
+   │              ───────────── and this one
+24 │     .addFile('/assets/app.3f9a1c.css', css);
+   │              ━━━━━━━━━━━━━━━━━━━━━━━━ this route
+   │
+   ├ note: A path both could take would have no clear winner: neither pattern is more specific (a literal segment beats a parameter, a parameter beats a wildcard), and two parameters of different kinds at one position conflict.
+   ╰ help: make one more specific, with a literal segment, or remove one
+
+error[E0692]: the routes `GET /static/app.3f9a1c.css` and `GET /static/app.3f9a1c.css` conflict
+   ╭▸ src/index.sk8:32:16
+   │
+28 │ constant files = Routes.create(type {}).addFile(`/static/{css.name}`, css);
+   │                                                 ──────────────────── from this route
+   ‡
+31 │     .add('GET', '/static/app.3f9a1c.css', handleStyles)
+   │                 ──────────────────────── conflicting with this one
+32 │     .addRoutes(files);
+   │                ━━━━━ `files` adds `GET /static/app.3f9a1c.css`
+   │
+   ├ note: A path both could take would have no clear winner: neither pattern is more specific (a literal segment beats a parameter, a parameter beats a wildcard), and two parameters of different kinds at one position conflict. A group's routes join the table they're added to, so this holds across groups.
+   ╰ help: make one more specific, with a literal segment, or remove one
