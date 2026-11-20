@@ -574,6 +574,31 @@ export constant main = (): string =>
 /// a `time` limit, in a project whose `skate.toml` has `grants`: this
 /// thread's, so a file `sslrootcert` names can be read.
 fn run_main(grants: &str, source: &str, time: Duration) -> Result<String, skate_vm::Trap> {
+    load_main(grants, source, time).run()
+}
+
+/// [`run_main`]'s program, loaded and not yet run: a test can time the
+/// run without the compile, which a busy machine can make take as long
+/// as the run itself.
+struct Main {
+    _dir: tempfile::TempDir,
+    loaded: skate_program::Loaded,
+    limits: skate_vm::Limits,
+}
+
+impl Main {
+    /// Runs `main` on this thread, which [`load_main`] gave the
+    /// project's grants.
+    fn run(&self) -> Result<String, skate_vm::Trap> {
+        let main = self.loaded.entry_function("main").expect("main");
+        self.loaded
+            .run(self.limits)
+            .call(main, Vec::new())
+            .map(|value| value.as_str().to_string())
+    }
+}
+
+fn load_main(grants: &str, source: &str, time: Duration) -> Main {
     let dir = tempfile::tempdir().expect("a temporary project");
     std::fs::create_dir(dir.path().join("src")).expect("src/");
     std::fs::write(
@@ -609,11 +634,11 @@ fn run_main(grants: &str, source: &str, time: Duration) -> Result<String, skate_
         skate_program::Tests::LeaveOut,
     )
     .unwrap_or_else(|error| panic!("the program loads: {error}"));
-    let main = loaded.entry_function("main").expect("main");
-    loaded
-        .run(limits)
-        .call(main, Vec::new())
-        .map(|value| value.as_str().to_string())
+    Main {
+        _dir: dir,
+        loaded,
+        limits,
+    }
 }
 
 /// TLS to a Postgres of the test's own, whose certificate for
@@ -812,12 +837,15 @@ export constant main = (): string => match (db.fetchOne(string, sql`{query}`)) {
         )
     };
     let (url, grants) = at(proxy);
-    let started = Instant::now();
-    let slept = run_main(
+    let sleeps = load_main(
         &grants,
         &program(&url, "SELECT pg_sleep(60)::text"),
         Duration::from_millis(300),
     );
+    // The run alone is timed: compiling the program first can take most
+    // of a second on a busy machine, and says nothing about the cancel.
+    let started = Instant::now();
+    let slept = sleeps.run();
     let took = started.elapsed();
     let trap = slept.expect_err("the sleep is stopped");
     assert_eq!(trap.kind, skate_vm::TrapKind::Timeout, "{}", trap.message);
