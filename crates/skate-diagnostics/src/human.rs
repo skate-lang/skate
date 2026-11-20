@@ -210,6 +210,34 @@ mod tests {
         assert_eq!(starts, [0, 6, 18]);
     }
 
+    /// An underline is as wide as what it underlines looks: a Han
+    /// character takes two columns, so `名前` gets four marks and the
+    /// `=` after it is underlined where it shows, not two columns early.
+    /// A letter written with a separate accent takes one.
+    #[test]
+    fn underlines_follow_display_width() {
+        let mut files = Files::new();
+        let text = "constant 名前 = cafe\u{301};\n";
+        let file = files.add("index.sk8", text);
+        let name = text.find('名').unwrap();
+        let equals = text.find('=').unwrap();
+        let cafe = text.find("cafe").unwrap();
+        let at = |start: usize, end: usize| Span { file, start, end };
+        let diagnostic = Diagnostic::error("E0000", "widths")
+            .primary(at(name, name + "名前".len()), "name")
+            .secondary(at(equals, equals + 1), "equals")
+            .secondary(at(cafe, cafe + "cafe\u{301}".len()), "accent");
+        let rendered = render_human(&[diagnostic], &files, false);
+        let marks = rendered
+            .lines()
+            .find(|line| line.contains('━'))
+            .expect("an underline");
+        let marks = marks.split_once('│').unwrap().1;
+        // `constant ` is nine columns, then four for `名前`, a space,
+        // one for `=`, a space, and four for `café`.
+        assert_eq!(marks, "          ┯━━━ ┬ ──── accent", "{rendered}");
+    }
+
     /// A fix's edits belong to its own place, so errors carrying them
     /// stay apart, as do errors whose advice differs.
     #[test]

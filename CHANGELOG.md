@@ -194,6 +194,10 @@ do for you.
   for a letter outside ASCII. An incoming JSON, form or query key is
   still matched exactly, and a decode error says when a key is the
   field composed differently or in look-alike letters.
+- **`skate fmt` measures a line in the columns it takes on screen**,
+  not in characters: a Han character or a wide emoji takes two, a
+  combining accent none. A file with wide characters, in strings
+  especially, may wrap differently the next time it's formatted.
 - **Two declared names that look the same are refused** (E0228):
   `paypal` beside `pаypal` with a Cyrillic `а`, or a look-alike of a
   standard library name such as `Rеsponse`. Two ASCII names are never

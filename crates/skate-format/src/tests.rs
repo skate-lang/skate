@@ -77,6 +77,29 @@ fn names_are_written_composed_and_strings_as_they_are() {
     );
 }
 
+/// A line is measured in the columns it takes on screen. Two strings of
+/// 30 Han characters are 81 characters on the line, which fits in 100,
+/// but 141 columns, which doesn't: counted in characters, the list
+/// would stay on one line twice as wide as the margin.
+#[test]
+fn a_line_is_as_wide_as_it_shows() {
+    let one = "一".repeat(30);
+    let two = "二".repeat(30);
+    let line = format!("constant a = ['{one}', '{two}'];\n");
+    assert!(line.chars().count() < 100);
+    assert_eq!(
+        fmt(&line),
+        format!("constant a = [\n    '{one}',\n    '{two}',\n];\n")
+    );
+    // The same characters in ASCII fit, so nothing else broke it.
+    let ascii = format!(
+        "constant a = ['{}', '{}'];\n",
+        "a".repeat(30),
+        "b".repeat(30)
+    );
+    assert_eq!(fmt(&ascii), ascii);
+}
+
 #[test]
 fn files_with_errors_are_refused() {
     assert!(format("constant a = ;").is_err());

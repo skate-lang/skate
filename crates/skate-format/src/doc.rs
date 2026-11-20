@@ -103,8 +103,8 @@ pub fn print(doc: &Doc) -> String {
             Doc::Text(text) => {
                 out.push_str(text);
                 column = match text.rfind('\n') {
-                    Some(newline) => text.len() - newline - 1,
-                    None => column + text.chars().count(),
+                    Some(newline) => columns(&text[newline + 1..]),
+                    None => column + columns(text),
                 };
             }
             Doc::Line | Doc::SoftLine if mode == Mode::Flat => {
@@ -125,7 +125,7 @@ pub fn print(doc: &Doc) -> String {
             Doc::IfBreak(text) => {
                 if mode == Mode::Break {
                     out.push_str(text);
-                    column += text.chars().count();
+                    column += columns(text);
                 }
             }
             Doc::LineSuffix(text) => suffixes.push(text.clone()),
@@ -204,7 +204,7 @@ pub fn print(doc: &Doc) -> String {
 /// How wide a doc prints flat (a newline counts as the rest of a line).
 fn flat_width(doc: &Doc) -> usize {
     match doc {
-        Doc::Text(text) => text.chars().count(),
+        Doc::Text(text) => columns(text),
         Doc::Line => 1,
         Doc::SoftLine | Doc::HardLine | Doc::IfBreak(_) | Doc::LineSuffix(_) | Doc::MayEndLine => 0,
         Doc::Group(docs) | Doc::Concat(docs) | Doc::Indent(docs) => {
@@ -249,7 +249,7 @@ fn fits(docs: &[Doc], width: usize, rest: &[(usize, Mode, &Doc)]) -> bool {
                 if text.contains('\n') {
                     return in_rest && remaining >= 0;
                 }
-                remaining -= text.chars().count() as isize;
+                remaining -= columns(text) as isize;
             }
             Doc::Line if mode == Mode::Flat => remaining -= 1,
             Doc::SoftLine if mode == Mode::Flat => {}
@@ -257,7 +257,7 @@ fn fits(docs: &[Doc], width: usize, rest: &[(usize, Mode, &Doc)]) -> bool {
             Doc::Line | Doc::SoftLine => return remaining >= 0,
             Doc::IfBreak(text) => {
                 if mode == Mode::Break {
-                    remaining -= text.chars().count() as isize;
+                    remaining -= columns(text) as isize;
                 }
             }
             Doc::LineSuffix(_) => {
@@ -305,6 +305,13 @@ fn fits(docs: &[Doc], width: usize, rest: &[(usize, Mode, &Doc)]) -> bool {
             return false;
         }
     }
+}
+
+/// How many columns `text` takes on screen: a Han character or a wide
+/// emoji takes two, a combining accent none, so a line of Japanese
+/// breaks where it reaches the margin rather than at half of it.
+pub(crate) fn columns(text: &str) -> usize {
+    unicode_width::UnicodeWidthStr::width(text)
 }
 
 #[cfg(test)]
