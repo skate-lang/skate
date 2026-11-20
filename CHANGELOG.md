@@ -158,6 +158,22 @@ do for you.
 
 ### Moved for you by `skate check --write`
 
+- **Every encoder takes the type it writes, first**, as decoding does:
+  `Json.encode(Public, user)`, `Json.fromData(Public, user)`,
+  `response.setJson(Public, user)`, `message.setForm(Public, user)`,
+  `socket.sendJson(Public, user)`, `stream.sendJson(Public, user)`,
+  `groups.sendJson(name, Public, user)` and
+  `broadcast.sendJson(group, Public, user)`. It writes exactly that
+  type's fields, named types included: a `User extends Public`
+  written as `Public` no longer writes the fields only `User` has. The
+  old form is E0419, whose fix names the value's own type, which
+  writes what it wrote before unless the value was a subtype held as
+  its parent; name a narrower type where fewer fields should leave
+  the program. A type with arguments, `Map<string, decimal>`, has no
+  fix: declare a name for it (`type Prices = Map<string, decimal>;`)
+  and pass that. A function of your own that writes a value it's
+  given takes the type as well, `($Body: type extends Data, value:
+  $Body) => Json.encode($Body, value)`.
 - **Every standard-library function's name starts with a verb.** An old
   name is refused where it's imported (E0202) or used (E0206, E0325),
   with its new name as the fix:
@@ -193,6 +209,10 @@ do for you.
 
 ### Other changes
 
+- **`==` or `!=` on a record type written in braces warns** (L0021):
+  it compares every field the values hold, which can be more than the
+  type lists. Compare the fields you mean, `user.name == 'ann'`, or
+  convert both sides to a named type first.
 - **`skate check` no longer overflows its stack on an alias that is its
   argument.** With `type Same<$T> = $T;`, `Same<{ x: integer }>` is the
   record itself, and naming the record by it in a message named the

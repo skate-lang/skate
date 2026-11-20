@@ -50,7 +50,7 @@ each row here is a pointer into it, not a definition.
 | `items.splice(…)` | `items.remove(i)`, `items.insert(i, x)`, `items.slice(a, b)` | |
 | `parseInt(text)` | `integer.parse(text)` | It gives a `Result`: the text may not be a number. |
 | `JSON.parse(text)` | `Json.decode(Order, text)` | Read into a type, checked; `Json.decode(Json, text)` for any JSON. |
-| `JSON.stringify(order)` | `Json.encode(order)` | |
+| `JSON.stringify(order)` | `Json.encode(Order, order)` | Written as the type named, with only the fields it lists. |
 | `payload.user.name` (parsed JSON) | `payload['user']?.['name']` | A bracket is a lookup that may miss. |
 | `payload.price as number` | `payload['price']?.readAs(decimal)` | `readAs` checks, and gives `null` when it isn't one. |
 | `Date.now()` | `Timestamp.now()` | |
