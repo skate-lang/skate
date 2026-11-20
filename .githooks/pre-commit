@@ -21,7 +21,8 @@ CARGO_TARGET_DIR=target/clippy cargo clippy --quiet --workspace --all-targets --
         "Fix them, stage the changes and commit again."
 
 # Staged .sk8 files, except the corpora of deliberately broken files.
-sk8_files=$(git diff --cached --name-only --diff-filter=ACM -- '*.sk8' ':!corpus/err/*' ':!corpus/semantic/err/*' ':!corpus/vm/err/syntax_error/*' ':!corpus/features/*/rejects/*')
+# Named as they are, not quoted, since a file name may be an emoji.
+sk8_files=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACM -- '*.sk8' ':!corpus/err/*' ':!corpus/semantic/err/*' ':!corpus/vm/err/syntax_error/*' ':!corpus/features/*/rejects/*')
 if [ -n "$sk8_files" ]; then
     # One file at a time: the files may belong to different projects,
     # and `skate check` checks one project per run.
