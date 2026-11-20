@@ -137,6 +137,10 @@ language as currently designed; this file lists what comes after it.
 
 ## Possible
 
+- **Bit operations as functions** (`combineBits`, `shiftBits`), never
+  operators. Not needed yet: the QR encoder is native, and the registry
+  needs none. Add them when a real Skate program, a binary format or
+  protocol, is painful without them.
 - **Top-level statements in a script.** A script's top level holding
   statements, run top to bottom, as sugar for a `main` with no
   parameters. Only if real scripts show `export constant main = …` as
