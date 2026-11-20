@@ -326,7 +326,10 @@ impl Analysis {
             .find_map(|ancestor| {
                 let ancestor = self.types.decl(*ancestor);
                 let module = &program.info(ancestor.file).module;
-                let path = [ancestor.name.clone(), token.text().to_string()];
+                let path = [
+                    ancestor.name.clone(),
+                    skate_syntax::names::normalized(token.text()).into_owned(),
+                ];
                 self.docs.item(&item_id(module, &path))
             })?;
         Some((range, item))

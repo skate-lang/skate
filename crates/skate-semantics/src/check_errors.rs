@@ -372,7 +372,15 @@ pub(crate) fn mismatch(
             }
         }
         Shape::ParentForChild { text } => {
-            let name = format!("{}{}", expected[..1].to_lowercase(), &expected[1..]);
+            // The type's name with its first letter lowercase, as a
+            // binding; in a script without case that's the type's own
+            // name, so a plain word stands in.
+            let mut letters = expected.chars();
+            let name: String = letters
+                .next()
+                .map(|first| first.to_lowercase().chain(letters).collect())
+                .unwrap_or_default();
+            let name = if name == expected { "value".to_string() } else { name };
             let diagnostic = diagnostic
                 .note(format!(
                     "Every `{expected}` is {}, but not every `{found}` is {}.",

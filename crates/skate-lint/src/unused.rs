@@ -67,7 +67,9 @@ pub(crate) fn imports(
             let Some(name_ref) = item.children().find(|c| c.kind() == NAME_REF) else {
                 continue;
             };
-            let name = name_ref.text().to_string();
+            // Compared in the composed spelling declarations are kept in.
+            let name =
+                skate_syntax::names::normalized(name_ref.text().to_string().trim()).into_owned();
             // The imported declaration: `self` functions and associated
             // declarations can't be imported, so the name is unique.
             let Some(id) = analysis
@@ -188,7 +190,7 @@ pub(crate) fn locals(analysis: &Analysis, file: FileId, root: &SyntaxNode) -> Ve
         else {
             continue;
         };
-        let text = name.text().to_string();
+        let text = skate_syntax::names::normalized(&name.text().to_string()).into_owned();
         let Some(parent) = name.parent() else {
             continue;
         };
@@ -357,7 +359,7 @@ pub(crate) fn loop_variables(
             if changes.is_empty() || read {
                 continue;
             }
-            let text = name.text().to_string();
+            let text = skate_syntax::names::normalized(&name.text().to_string()).into_owned();
             found.push(
                 Diagnostic::warning("L0006", format!("the changes to `{text}` are lost"))
                     .primary(span(file, range), "changed in the loop, never read")

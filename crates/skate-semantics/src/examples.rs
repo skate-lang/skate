@@ -118,9 +118,9 @@ fn import_line(
         // A name the example declares (`constant total`, a parameter) or
         // imports itself.
         if parent == Some(NAME) || token.parent_ancestors().any(|a| a.kind() == IMPORT_DECL) {
-            own.insert(token.text().to_string());
+            own.insert(skate_syntax::names::normalized(token.text()).into_owned());
         } else {
-            used.insert(token.text().to_string());
+            used.insert(skate_syntax::names::normalized(token.text()).into_owned());
         }
     }
     let mut names: Vec<(usize, String)> = analysis

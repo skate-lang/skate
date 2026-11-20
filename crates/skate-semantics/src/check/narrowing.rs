@@ -379,7 +379,7 @@ impl Checker<'_> {
             return;
         };
         let file = self.file();
-        let name = strip_parens(operand).text().to_string().trim().to_string();
+        let name = crate::collect::spelled(&strip_parens(operand));
         let shown = self.sig.types.display(narrow.ty);
         let Some(mut last) = self.analysis.diagnostics.pop() else {
             return;

@@ -477,12 +477,7 @@ impl Checker<'_> {
                 .children()
                 .filter(|c| c.kind() == PARAM)
                 .filter(|param| !param.children().any(|c| c.kind() == TYPE_ANNOTATION))
-                .map(|param| {
-                    (
-                        param.text().to_string().trim().to_string(),
-                        trimmed_range(&param),
-                    )
-                })
+                .map(|param| (crate::collect::spelled(&param), trimmed_range(&param)))
                 .collect();
             let ret = !lambda.children().any(|c| c.kind() == RET_TYPE);
             if !params.is_empty() || ret {
@@ -4250,7 +4245,7 @@ impl Checker<'_> {
                         let name = param
                             .children()
                             .find(|c| c.kind().is_declaration_pattern())
-                            .map(|p| p.text().to_string().trim().to_string())
+                            .map(|p| crate::collect::spelled(&p))
                             .unwrap_or_default();
                         self.analysis.diagnostics.push(errors::untyped_parameter(
                             file,
@@ -4263,7 +4258,7 @@ impl Checker<'_> {
                 let name = param
                     .children()
                     .find(|c| c.kind().is_declaration_pattern())
-                    .map(|p| p.text().to_string().trim().to_string())
+                    .map(|p| crate::collect::spelled(&p))
                     .unwrap_or_default();
                 params.push(FnParam {
                     name,
@@ -6299,7 +6294,7 @@ impl Checker<'_> {
                 };
                 let annotation = self.defaulted(wanted.ty, var, bound);
                 return Some(errors::LambdaParam {
-                    name: pattern.text().to_string().trim().to_string(),
+                    name: crate::collect::spelled(&pattern),
                     at: trimmed_range(&pattern),
                     annotation,
                 });

@@ -54,7 +54,7 @@ fn argument(args: &[SyntaxNode], index: usize, name: &str) -> Option<SyntaxNode>
 
 /// A function written by name, as a listing shows it.
 fn written_name(node: &SyntaxNode) -> Option<String> {
-    (node.kind() == NAME_REF).then(|| node.text().to_string().trim().to_string())
+    (node.kind() == NAME_REF).then(|| crate::collect::spelled(node))
 }
 
 /// Where a string literal's text is, for pointing into it: the literal's
@@ -88,7 +88,7 @@ pub(super) fn method_parts(call: &SyntaxNode) -> Option<(SyntaxNode, String)> {
     let field = call.children().find(|c| c.kind() == FIELD_EXPR)?;
     let base = field.children().find(|c| is_expr(c.kind()))?;
     let name = field.children().filter(|c| c.kind() == NAME_REF).last()?;
-    Some((base, name.text().to_string().trim().to_string()))
+    Some((base, crate::collect::spelled(&name)))
 }
 
 impl Checker<'_> {

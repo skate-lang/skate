@@ -770,7 +770,7 @@ impl Signatures {
                 let name = param
                     .children()
                     .find(|c| c.kind().is_declaration_pattern())
-                    .map(|p| p.text().to_string().trim().to_string())
+                    .map(|p| crate::collect::spelled(&p))
                     .unwrap_or_default();
                 let annotation = param
                     .children()
@@ -1729,7 +1729,7 @@ impl Signatures {
                     .map(|p| {
                         p.children()
                             .find(|c| c.kind().is_declaration_pattern())
-                            .map(|n| n.text().to_string().trim().to_string())
+                            .map(|n| crate::collect::spelled(&n))
                             .unwrap_or_default()
                     })
                     .collect()
@@ -1899,7 +1899,11 @@ fn used_as_type_argument(lambda: &SyntaxNode, name: &str) -> bool {
         .flat_map(|c| c.descendants())
         .filter(|n| n.kind() == TYPE_ARG_EXPR)
         .flat_map(|n| n.descendants_with_tokens())
-        .any(|e| e.kind() == TYPE_VAR && e.as_token().is_some_and(|t| t.text() == name))
+        .any(|e| {
+            e.kind() == TYPE_VAR
+                && e.as_token()
+                    .is_some_and(|t| crate::collect::sigil_name(t.text()) == name)
+        })
 }
 
 /// Whether a type variable is in a requirement member: a function type

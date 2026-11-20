@@ -122,8 +122,19 @@ pub(crate) fn name_text(node: &SyntaxNode) -> String {
 
 /// A `$Item` or `@add` token's name. The lexer reads `$ Item` as one token
 /// after reporting the space (E0015), and it's the same name without it.
+///
+/// Like every name, it's read in its composed spelling (NFC), so `café`
+/// typed as `e` plus an accent is the same name as with `é`.
 pub(crate) fn sigil_name(text: &str) -> String {
-    text.replace(' ', "")
+    skate_syntax::names::normalized(&text.replace(' ', "")).into_owned()
+}
+
+/// The name a node spells (a `NAME_REF`, a pattern, a parameter), in
+/// the composed spelling names are compared in. For a node that holds
+/// more than a name, the same text with its names composed.
+pub(crate) fn spelled(node: &SyntaxNode) -> String {
+    let text = node.text().to_string();
+    skate_syntax::names::normalized(text.trim()).into_owned()
 }
 
 pub(crate) fn name_range(node: &SyntaxNode) -> Range<usize> {

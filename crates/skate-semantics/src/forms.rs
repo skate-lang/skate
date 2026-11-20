@@ -39,7 +39,12 @@ fn keyword(node: &SyntaxNode) -> (String, Range<usize>) {
     node.children_with_tokens()
         .filter_map(|element| element.into_token())
         .find(|token| !token.kind().is_trivia())
-        .map(|token| (token.text().to_string(), token.text_range().into()))
+        .map(|token| {
+            (
+                skate_syntax::names::normalized(token.text()).into_owned(),
+                token.text_range().into(),
+            )
+        })
         .unwrap_or_default()
 }
 

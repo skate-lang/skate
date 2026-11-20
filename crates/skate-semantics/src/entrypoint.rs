@@ -128,7 +128,7 @@ fn taken(program: &Program, analysis: &Analysis, entry: FileId) -> HashSet<Strin
             .descendants()
             .filter(|n| n.kind() == NAME || n.kind() == NAME_REF)
         {
-            names.insert(name.text().to_string().trim().to_string());
+            names.insert(crate::collect::spelled(&name));
         }
     }
     names

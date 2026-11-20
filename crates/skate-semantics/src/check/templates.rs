@@ -14,6 +14,7 @@
 use super::*;
 use crate::ir::{Filling, TemplatePart};
 use crate::types::Types;
+use skate_syntax::names;
 
 /// The template languages the compiler knows: bare backticks, and
 /// `@skate.html`'s `html`.
@@ -86,7 +87,7 @@ impl Checker<'_> {
                 TEMPLATE_PLACEHOLDER => {
                     let name = child.text().to_string();
                     let name = name.trim_start_matches('{').trim_end_matches('}');
-                    let name = name.trim_start_matches('$').to_string();
+                    let name = names::normalized(name.trim_start_matches('$')).into_owned();
                     let displayable = self.displayable();
                     failed |= !self.merge_placeholder(&mut params, &name, displayable, &child);
                     parts.push(TemplatePart::Placeholder(name, None));
@@ -493,7 +494,7 @@ impl Checker<'_> {
                 .filter(|c| c.kind() == OBJECT_FIELD)
                 .find(|f| {
                     f.children()
-                        .any(|c| c.kind() == NAME_REF && c.text() == field.name.as_str())
+                        .any(|c| c.kind() == NAME_REF && crate::collect::spelled(&c) == field.name)
                 })
                 .and_then(|f| f.children().filter(|c| super::is_expr(c.kind())).last())
                 .unwrap_or(arg.clone());
@@ -1058,10 +1059,8 @@ pub(super) fn sources(node: &SyntaxNode) -> Vec<Source> {
             TEMPLATE_PLACEHOLDER => {
                 gap(&mut sources, start);
                 let name = child.text().to_string();
-                let name = name
-                    .trim_start_matches("{$")
-                    .trim_end_matches('}')
-                    .to_string();
+                let name = names::normalized(name.trim_start_matches("{$").trim_end_matches('}'))
+                    .into_owned();
                 sources.push(Source::Placeholder(child.clone(), name));
             }
             _ => continue,

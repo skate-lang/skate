@@ -581,7 +581,7 @@ impl Resolver<'_> {
             .skip_while(|n| n.kind() != TYPE_PAT)
             .nth(1)
             .is_some_and(|n| n.kind() == MATCH_ARM);
-        if arm_pattern && name.starts_with(|c: char| c.is_ascii_lowercase()) {
+        if arm_pattern && !name.starts_with(char::is_uppercase) {
             self.analysis.diagnostics.push(
                 diagnostic
                     .note("A bare name in a `match` arm is a type the value is tested against. To match anything, write `else =>`; to test a type and name the value, write `name: Type =>`.")
@@ -649,11 +649,15 @@ impl Resolver<'_> {
                 } else if let Some(similar) = self.similar(name) {
                     diagnostic = diagnostic.help(format!("did you mean `{similar}`?"));
                 } else {
-                    // A capitalised name is usually a type.
-                    let declaration = if name.starts_with(|c: char| c.is_uppercase()) {
+                    // A capitalised name is usually a type. A script
+                    // without case doesn't say, so both are offered.
+                    let first = name.chars().next().unwrap_or('_');
+                    let declaration = if first.is_uppercase() {
                         format!("type {name} = {{ … }};")
-                    } else {
+                    } else if first.is_lowercase() || first == '_' {
                         format!("constant {name} = …;")
+                    } else {
+                        format!("constant {name} = …;` or `type {name} = {{ … }};")
                     };
                     diagnostic = diagnostic.help(format!(
                         "declare it before this use (`{declaration}`), or import it from the file that exports it: `import lib.file [{name}];`"

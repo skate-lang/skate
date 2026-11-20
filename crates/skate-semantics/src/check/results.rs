@@ -714,8 +714,5 @@ fn enclosing_binding(node: &SyntaxNode) -> Option<(String, String)> {
         .children()
         .find(|c| c.kind() == IDENT_PAT)
         .and_then(|pattern| pattern.children().find(|c| c.kind() == NAME))?;
-    Some((
-        keyword.to_string(),
-        name.text().to_string().trim().to_string(),
-    ))
+    Some((keyword.to_string(), crate::collect::spelled(&name)))
 }
