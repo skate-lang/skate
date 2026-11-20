@@ -173,6 +173,11 @@ do for you.
   error report) show characters a reader can't see, such as the
   isolates a translated message puts around a placeholder, as escapes:
   `'\u{2068}Ada\u{2069}'`.
+- **`docs/skate-for-javascript.md`** lists where Skate is close to
+  JavaScript and TypeScript but spelt differently (`contains`, `test`,
+  `Json.decode`, `== false`, `{}` in templates, `fetchAll`, `readAs`,
+  `divideWhole`, …), and `docs/language.md` states the naming rule:
+  every function's name starts with a verb.
 - **`skate run` runs a script**: a `.sk8` file that exports `main`,
   named by its path, by its name under `[scripts.<name>]` in
   `skate.toml`, or by name in a `.sk8r` (`skate run app.sk8r prune`).

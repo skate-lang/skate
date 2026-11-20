@@ -18,6 +18,9 @@ skate serve --profile development    # http://127.0.0.1:8080
 [`docs/language.md`](docs/language.md) describes the language as it's
 currently designed, and [`docs/planned-features.md`](docs/planned-features.md)
 lists what's planned or being considered.
+Coming from JavaScript or TypeScript,
+[`docs/skate-for-javascript.md`](docs/skate-for-javascript.md) lists
+where Skate is close but spelt differently.
 
 ## Layout
 
