@@ -150,6 +150,13 @@ do for you.
 
 ### Other changes
 
+- **Markdown, in the new `@skate.markdown`**: `renderMarkdown(text,
+  topHeading = 1)` renders CommonMark, with tables, strikethrough and
+  task lists, as `Html` for a page, such as a README under a page's
+  own `<h1>` (`topHeading = 2`). It's safe for text from anyone: HTML
+  in the text is shown as text, a link whose URL a URL hole would
+  refuse (`javascript:`, `data:`) is its text alone, and an image
+  loads only from an `https` or relative URL.
 - **QR codes, in the new `@skate.qr`**: `QrCode.encode(text,
   correction = 'medium')` makes the smallest code that holds the text
   (UTF-8 in byte mode, versions 1 to 40), or a `QrTooLong` saying how
