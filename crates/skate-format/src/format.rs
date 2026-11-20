@@ -557,8 +557,9 @@ impl Formatter {
                 docs.push(text(" "));
             }
             // The body breaks on its own: it mustn't split the header's
-            // `<…>` (or `extends` list) for its own length.
-            if element.kind() == RECORD_TYPE {
+            // `<…>` (or `extends` list) for its own length, whether it's a
+            // record or an alias's function type.
+            if matches!(element.kind(), RECORD_TYPE | FUNCTION_TYPE) {
                 docs.push(Doc::MayEndLine);
             }
             docs.push(self.element(element));

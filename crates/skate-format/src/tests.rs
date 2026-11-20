@@ -244,6 +244,20 @@ fn a_long_record_body_keeps_the_type_header_on_one_line() {
     );
 }
 
+/// An alias's function type that breaks doesn't split the header
+/// either: its parameters go one per line, as a function's do. The
+/// witness is `@skate.http`'s `Handler`, which broke `<$Context>` onto
+/// three lines and kept the function type on one.
+#[test]
+fn a_long_alias_function_type_keeps_the_type_header_on_one_line() {
+    assert_eq!(
+        fmt(
+            "type Handler<$Context> = (context: $Context, request: Request, response: Response) => Result<Response, Error>;\n"
+        ),
+        "type Handler<$Context> = (\n    context: $Context,\n    request: Request,\n    response: Response,\n) => Result<Response, Error>;\n"
+    );
+}
+
 /// A record or array last, after simple arguments, hugs: the call's line
 /// ends at its `{` or `[` and the literal breaks inside. The witnesses:
 /// after an argument with a call in it, each argument keeps its own line;
