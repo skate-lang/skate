@@ -6,7 +6,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// A project in `dir`. `config` is the rest of `skate.toml`, after the
 /// `[project] skate` line every project has.
@@ -56,7 +56,15 @@ struct Server {
     /// What follows `listening on `: `http://…` or `unix:…`.
     address: String,
     log: Arc<Mutex<String>>,
+    /// Reads the server's stderr into `log`, a line at a time, until the
+    /// server exits.
+    reader: Option<std::thread::JoinHandle<()>>,
 }
+
+/// How long to wait for a line the server writes: a debug build under a
+/// full test run can be slow, and the deadline is only for what never
+/// comes.
+const WAIT: Duration = Duration::from_secs(20);
 
 /// Starts `skate serve` on the project and waits until it listens.
 fn start(dir: &Path) -> Server {
@@ -91,6 +99,7 @@ fn start_from(dir: &Path, flags: &[&str], cwd: &Path) -> Server {
         child,
         address: String::new(),
         log: Arc::clone(&log),
+        reader: None,
     };
     let mut address = None;
     for line in lines.by_ref() {
@@ -103,11 +112,11 @@ fn start_from(dir: &Path, flags: &[&str], cwd: &Path) -> Server {
     }
     server.address = address.unwrap_or_else(|| panic!("didn't start:\n{}", log.lock().unwrap()));
     let rest = Arc::clone(&log);
-    std::thread::spawn(move || {
+    server.reader = Some(std::thread::spawn(move || {
         for line in lines.map_while(Result::ok) {
             rest.lock().unwrap().push_str(&format!("{line}\n"));
         }
-    });
+    }));
     server
 }
 
@@ -183,9 +192,24 @@ fn without_duration(message: &str) -> String {
 }
 
 impl Server {
-    fn log(&self) -> String {
-        std::thread::sleep(Duration::from_millis(100));
-        self.log.lock().unwrap().clone()
+    /// The log, once it holds each of `texts`. A request's own line is
+    /// written as its run ends, after the response, and a thread copies
+    /// each line from the server's stderr some time after that, so a
+    /// test waits for what it reads; what must not be there is checked
+    /// in the whole log `stop` gives.
+    fn log_with(&self, texts: &[&str]) -> String {
+        let started = Instant::now();
+        loop {
+            let log = self.log.lock().unwrap().clone();
+            if texts.iter().all(|text| log.contains(text)) {
+                return log;
+            }
+            assert!(
+                started.elapsed() < WAIT,
+                "timed out waiting for {texts:?} in the log:\n{log}"
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
     }
 
     fn get(&self, target: &str) -> (u16, String) {
@@ -223,7 +247,8 @@ impl Server {
         response
     }
 
-    /// Sends SIGTERM and waits for a clean exit; returns the log.
+    /// Sends SIGTERM and waits for a clean exit; returns the whole log,
+    /// once every line the server wrote has been read.
     fn stop(mut self) -> String {
         let status = Command::new("kill")
             .args(["-TERM", &self.child.id().to_string()])
@@ -231,7 +256,9 @@ impl Server {
             .unwrap();
         assert!(status.success());
         let exit = self.child.wait().unwrap();
-        std::thread::sleep(Duration::from_millis(50));
+        if let Some(reader) = self.reader.take() {
+            reader.join().unwrap();
+        }
         let log = self.log.lock().unwrap().clone();
         assert!(exit.success(), "{log}");
         log
@@ -457,7 +484,7 @@ fn the_app_answers_each_request() {
     // A panic: 500, and one entry says what it said, its trace on lines
     // of their own that carry the same prefix.
     assert_eq!(server.get("/broken").0, 500);
-    let log = server.log();
+    let log = server.log_with(&["TRACE / 501 ", "  at respond (src/index.sk8:"]);
     let failed: Vec<Line> = lines(&log)
         .into_iter()
         .filter(|line| line.level == "error" && line.reference != "-")
@@ -478,13 +505,13 @@ fn the_app_answers_each_request() {
         "{log}"
     );
     assert_eq!(failed[1].reference, failed[2].reference, "{log}");
+    let log = server.stop();
     assert!(
         !lines(&log)
             .iter()
             .any(|l| l.message.starts_with("GET /user 200")),
         "production writes no entry for a request below 500:\n{log}"
     );
-    server.stop();
 }
 
 /// An entrypoint that exports no `app` has nothing to serve (E0727),
@@ -653,7 +680,11 @@ fn production_errors_show_only_a_reference() {
     assert!(!body.contains("no user"), "{body}");
     // The whole story is in the log under the page's reference: the
     // panic, its cause and the trace, each line an `error` of its own.
-    let log = server.log();
+    let log = server.log_with(&[
+        "GET /failure 500 ",
+        "  failed at find (src/index.sk8:6:5)",
+        "  passed on at load (src/index.sk8:8:21)",
+    ]);
     let story = request_lines(&log, reference(&body));
     assert!(story.iter().all(|line| line.level == "error"), "{log}");
     let messages: Vec<String> = story.iter().map(|l| without_duration(&l.message)).collect();
@@ -689,20 +720,11 @@ fn production_errors_show_only_a_reference() {
         &reply[split + 4..],
         &[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0xff]
     );
-    assert!(
-        !server.log().contains("after its response was sent"),
-        "{}",
-        server.log()
-    );
 
-    // A body turned down for its content type says nothing here: in
-    // production that line is one any stranger could ask for.
+    // A body turned down for its content type says nothing here (see
+    // the whole log, below): in production that line is one any
+    // stranger could ask for.
     assert_eq!(server.get("/read").0, 415);
-    assert!(
-        !server.log().contains("the body wasn't read as"),
-        "{}",
-        server.log()
-    );
 
     // A blocked URL is a warning in the log; the page has the inert URL.
     let (status, body) = server.get("/link?to=javascript:alert(1)");
@@ -710,7 +732,7 @@ fn production_errors_show_only_a_reference() {
         (status, body.as_str()),
         (200, "<a href=\"about:invalid#blocked\">go</a>")
     );
-    let log = server.log();
+    let log = server.log_with(&["blocked a URL in `href`"]);
     let warning = lines(&log)
         .into_iter()
         .find(|line| line.level == "warning")
@@ -720,7 +742,11 @@ fn production_errors_show_only_a_reference() {
         "blocked a URL in `href` at src/index.sk8:33:52 (in `respond`): \"javascript:alert(1)\""
     );
     assert_ne!(warning.reference, "-", "{log}");
-    server.stop();
+    // What isn't written is looked for once the server has written
+    // everything.
+    let log = server.stop();
+    assert!(!log.contains("after its response was sent"), "{log}");
+    assert!(!log.contains("the body wasn't read as"), "{log}");
 }
 
 #[test]
@@ -739,7 +765,7 @@ fn development_errors_show_the_details() {
     // development writes an entry for every request, under the same
     // reference.
     assert_eq!(server.get("/read").0, 415);
-    let log = server.log();
+    let log = server.log_with(&["GET /read 415 "]);
     let note = lines(&log)
         .into_iter()
         .find(|line| line.level == "debug")
@@ -786,7 +812,7 @@ fn development_errors_show_the_details() {
     assert_eq!(json["problem"]["message"], "the handler broke");
     assert_eq!(json["problem"]["stack"][0]["function"], "respond");
     assert_eq!(json["request"], "GET /panic");
-    let log = server.log();
+    let log = server.log_with(&["GET /panic 500 "]);
     let reference = json["reference"].as_str().unwrap();
     assert_eq!(reference.len(), 12, "{body}");
     let story = request_lines(&log, reference);
@@ -1050,7 +1076,12 @@ fn requests_the_server_refuses_are_logged() {
     assert!(broken.starts_with("HTTP/1.1 400"), "{broken}");
     let garbage = server.raw(b"NOT A REQUEST\r\n\r\n");
     assert!(garbage.starts_with("HTTP/1.1 400"), "{garbage}");
-    let log = server.log();
+    let log = server.log_with(&[
+        "POST /upload 413 ",
+        "POST /slow 408 ",
+        "POST /broken 400 ",
+        "a request the server couldn't read was answered 400: ",
+    ]);
 
     let line = refusal(&log, "POST /upload 413 _ms: ");
     assert_eq!(line.level, "warning");
@@ -1114,7 +1145,7 @@ export constant app = Application.create(context = {}, onRequest = respond);
     assert_eq!(status, 503);
     assert_eq!(running.join().unwrap().0, 200);
     assert_eq!(waiting.join().unwrap().0, 503);
-    let log = server.log();
+    let log = server.log_with(&["GET /full 503 ", "GET /waiting 503 "]);
     let line = refusal(&log, "GET /full 503 _ms: ");
     assert_eq!(
         without_duration(&line.message),
@@ -1142,7 +1173,7 @@ fn a_connection_whose_headers_never_arrive_is_logged() {
     let server = start(dir.path());
     let answer = server.raw(b"GET / HTTP/1.1\r\nHost: t\r\n");
     assert_eq!(answer, "", "closed without an answer");
-    let log = server.log();
+    let log = server.log_with(&["a connection's request headers took longer than 10s"]);
     let line = refusal(
         &log,
         "a connection's request headers took longer than 10s to arrive, so it was closed without an answer",
@@ -1180,8 +1211,7 @@ fn serves_a_compiled_file_without_the_source_or_its_settings() {
         server.get("/from/file"),
         (200, "\"/from/file\"".to_string())
     );
-    let log = server.log();
-    server.stop();
+    let log = server.stop();
     let said = lines(&log);
     assert!(
         said.iter().any(|line| line.message
@@ -1229,8 +1259,7 @@ fn a_compiled_file_ignores_a_different_settings_file_beside_it() {
         server.address
     );
     assert!(!socket.exists());
-    let log = server.log();
-    server.stop();
+    let log = server.stop();
     let warned = lines(&log)
         .into_iter()
         .find(|line| line.message.starts_with("ignoring "))
@@ -1310,8 +1339,7 @@ fn working_directory_moves_where_relative_paths_start() {
         );
         let server = start(dir.path());
         assert_eq!(server.get("/"), (200, "\"opened\"".to_string()));
-        let log = server.log();
-        server.stop();
+        let log = server.stop();
         let expected = if absolute {
             data.path().to_path_buf()
         } else {
