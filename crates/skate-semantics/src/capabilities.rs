@@ -267,6 +267,9 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.process.Timers.cancel",
     "@skate.process.Timers.create",
     "@skate.process.Timers.set",
+    // @skate.qr: arithmetic on the text it's given.
+    "@skate.qr.QrCode.encode",
+    "@skate.qr.QrCode.toSvg",
     // @skate.redis: building a command from a template reaches nothing,
     // and sending one, or taking a lock there, uses a handle the app
     // configured, as a query does.

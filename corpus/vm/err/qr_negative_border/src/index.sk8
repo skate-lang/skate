@@ -1,0 +1,12 @@
+// A negative border is a mistake the types can't rule out, so `toSvg`
+// panics, as a negative `maxBytes` for `decompress` does. Its siblings
+// are in `corpus/features/qr_codes`.
+
+import @skate.qr [QrCode];
+
+constant border = (): integer => -1;
+
+export constant main = (): integer => {
+    constant code = QrCode.encode('HELLO WORLD') ?? panic('fits');
+    return `{code.toSvg(border = border())}`.length;
+};

@@ -131,6 +131,10 @@ language as currently designed; this file lists what comes after it.
   a response for the client that asked, by `Accept-Encoding`; zstd in
   the HTTP client; and the zlib format and raw deflate, if something
   needs them.
+- **More of `@skate.qr`.** Built: `QrCode.encode`, `modules` and
+  `toSvg`. To come: PNG output, once an `Image` can be made from
+  pixels; then colours, a logo in the middle, Micro QR, kanji mode,
+  structured append and `bytes` input, each when something needs it.
 
 ## Possible
 

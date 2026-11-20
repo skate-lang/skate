@@ -1,0 +1,1267 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`QrCode.encode` makes the smallest code that holds the text at the correction asked for, module for module as a second encoder draws it; past the largest code it's a `QrTooLong` naming both numbers; `toSvg` draws it as an `Html` with a border, which goes into a page as a hole"
+---
+SOURCE_FILE
+  COMMENT "// feature: `QrCode.encode` makes the smallest code that holds the text at the correction asked for, module for module as a second encoder draws it; past the largest code it's a `QrTooLong` naming both numbers; `toSvg` draws it as an `Html` with a border, which goes into a page as a hole"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"QR codes\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { bordered: true, holeInPage: true, largest: 177, levels: 'low 17:21 18:25, medium 14:21 15:25, quartile 11:21 12:25, high 7:21 8:25', lowAndHigh: '21 25', overHigh: 'shorten the text to 1273 bytes or fewer, or lower the correction from \\'high\\': at 1274 bytes it\\'s more than the largest QR code holds at \\'high\\'', overLow: 'shorten the text to 2953 bytes or fewer: at 2954 bytes it\\'s more than the largest QR code holds, even at correction \\'low\\'', sameAsSegno: true, tooLong: '2954 2953 low', unbordered: true }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "html"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "html"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "qr"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Correction"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "QrCode"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "QrTooLong"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// `HELLO WORLD` at `'quartile'`, as segno 1.6 draws it in byte mode"
+    WHITESPACE "\n"
+    COMMENT "// with the correction not raised (`segno.make('HELLO WORLD', error='q',"
+    WHITESPACE "\n"
+    COMMENT "// mode='byte', boost_error=False, mask=7)`), `#` for a dark module."
+    WHITESPACE "\n"
+    COMMENT "// The mask is pinned to the one Skate chooses: encoders read the"
+    WHITESPACE "\n"
+    COMMENT "// standard's mask scoring differently, and everything else (the data,"
+    WHITESPACE "\n"
+    COMMENT "// its error correction, where each bit goes, the format bits and the"
+    WHITESPACE "\n"
+    COMMENT "// masking itself) is the second encoder's."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "helloWorld"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    ARRAY_EXPR
+      L_BRACK "["
+      WHITESPACE "\n    "
+      LITERAL
+        STRING "'#######.#..#..#######'"
+      COMMA ","
+      WHITESPACE "\n    "
+      LITERAL
+        STRING "'#.....#..#....#.....#'"
+      COMMA ","
+      WHITESPACE "\n    "
+      LITERAL
+        STRING "'#.###.#.#..#..#.###.#'"
+      COMMA ","
+      WHITESPACE "\n    "
+      LITERAL
+        STRING "'#.###.#.#.##..#.###.#'"
+      COMMA ","
+      WHITESPACE "\n    "
+      LITERAL
+        STRING "'#.###.#..##.#.#.###.#'"
+      COMMA ","
+      WHITESPACE "\n    "
+      LITERAL
+        STRING "'#.....#.##.#..#.....#'"
+      COMMA ","
+      WHITESPACE "\n    "
+      LITERAL
+        STRING "'#######.#.#.#.#######'"
+      COMMA ","
+      WHITESPACE "\n    "
+      LITERAL
+        STRING "'........#.###........'"
+      COMMA ","
+      WHITESPACE "\n    "
+      LITERAL
+        STRING "'.#.#.####..#####.##.#'"
+      COMMA ","
+      WHITESPACE "\n    "
+      LITERAL
+        STRING "'..####...#....##...#.'"
+      COMMA ","
+      WHITESPACE "\n    "
+      LITERAL
+        STRING "'.#..#.##.#.##..#.##.#'"
+      COMMA ","
+      WHITESPACE "\n    "
+      LITERAL
+        STRING "'#.###..#.####.#.##.##'"
+      COMMA ","
+      WHITESPACE "\n    "
+      LITERAL
+        STRING "'.#.##.#.#.##.####.#..'"
+      COMMA ","
+      WHITESPACE "\n    "
+      LITERAL
+        STRING "'........##..#...#.#..'"
+      COMMA ","
+      WHITESPACE "\n    "
+      LITERAL
+        STRING "'#######.##.#..######.'"
+      COMMA ","
+      WHITESPACE "\n    "
+      LITERAL
+        STRING "'#.....#.#####..#....#'"
+      COMMA ","
+      WHITESPACE "\n    "
+      LITERAL
+        STRING "'#.###.#..#..###...##.'"
+      COMMA ","
+      WHITESPACE "\n    "
+      LITERAL
+        STRING "'#.###.#.#.#....######'"
+      COMMA ","
+      WHITESPACE "\n    "
+      LITERAL
+        STRING "'#.###.#...#.#.#.#.#.#'"
+      COMMA ","
+      WHITESPACE "\n    "
+      LITERAL
+        STRING "'#.....#.#.##.#.......'"
+      COMMA ","
+      WHITESPACE "\n    "
+      LITERAL
+        STRING "'#######...#.#..#.###.'"
+      COMMA ","
+      WHITESPACE "\n"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// That grid drawn with the standard's border of 4: a 29-module white"
+    WHITESPACE "\n"
+    COMMENT "// square, and each row's runs of dark modules as one-module-high"
+    WHITESPACE "\n"
+    COMMENT "// rectangles in a single path, offset by the border. Written from the"
+    WHITESPACE "\n"
+    COMMENT "// grid above, not from Skate's output."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "helloWorldSvg"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LITERAL
+      STRING "'<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 29 29\" shape-rendering=\"crispEdges\"><rect width=\"29\" height=\"29\" fill=\"#fff\"/><path d=\"M4 4h7v1h-7zM12 4h1v1h-1zM15 4h1v1h-1zM18 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM13 5h1v1h-1zM18 5h1v1h-1zM24 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h1v1h-1zM15 6h1v1h-1zM18 6h1v1h-1zM20 6h3v1h-3zM24 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h1v1h-1zM14 7h2v1h-2zM18 7h1v1h-1zM20 7h3v1h-3zM24 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM13 8h2v1h-2zM16 8h1v1h-1zM18 8h1v1h-1zM20 8h3v1h-3zM24 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h2v1h-2zM15 9h1v1h-1zM18 9h1v1h-1zM24 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h7v1h-7zM12 11h1v1h-1zM14 11h3v1h-3zM5 12h1v1h-1zM7 12h1v1h-1zM9 12h4v1h-4zM15 12h5v1h-5zM21 12h2v1h-2zM24 12h1v1h-1zM6 13h4v1h-4zM13 13h1v1h-1zM18 13h2v1h-2zM23 13h1v1h-1zM5 14h1v1h-1zM8 14h1v1h-1zM10 14h2v1h-2zM13 14h1v1h-1zM15 14h2v1h-2zM19 14h1v1h-1zM21 14h2v1h-2zM24 14h1v1h-1zM4 15h1v1h-1zM6 15h3v1h-3zM11 15h1v1h-1zM13 15h4v1h-4zM18 15h1v1h-1zM20 15h2v1h-2zM23 15h2v1h-2zM5 16h1v1h-1zM7 16h2v1h-2zM10 16h1v1h-1zM12 16h1v1h-1zM14 16h2v1h-2zM17 16h4v1h-4zM22 16h1v1h-1zM12 17h2v1h-2zM16 17h1v1h-1zM20 17h1v1h-1zM22 17h1v1h-1zM4 18h7v1h-7zM12 18h2v1h-2zM15 18h1v1h-1zM18 18h6v1h-6zM4 19h1v1h-1zM10 19h1v1h-1zM12 19h5v1h-5zM19 19h1v1h-1zM24 19h1v1h-1zM4 20h1v1h-1zM6 20h3v1h-3zM10 20h1v1h-1zM13 20h1v1h-1zM16 20h3v1h-3zM22 20h2v1h-2zM4 21h1v1h-1zM6 21h3v1h-3zM10 21h1v1h-1zM12 21h1v1h-1zM14 21h1v1h-1zM19 21h6v1h-6zM4 22h1v1h-1zM6 22h3v1h-3zM10 22h1v1h-1zM14 22h1v1h-1zM16 22h1v1h-1zM18 22h1v1h-1zM20 22h1v1h-1zM22 22h1v1h-1zM24 22h1v1h-1zM4 23h1v1h-1zM10 23h1v1h-1zM12 23h1v1h-1zM14 23h2v1h-2zM17 23h1v1h-1zM4 24h7v1h-7zM14 24h1v1h-1zM16 24h1v1h-1zM19 24h1v1h-1zM21 24h3v1h-3z\" fill=\"#000\"/></svg>'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// The same grid with no border: a 21-module square, and the first row's"
+    WHITESPACE "\n"
+    COMMENT "// runs from the left edge."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "unborderedStart"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LITERAL
+      STRING "'<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 21 21\" shape-rendering=\"crispEdges\"><rect width=\"21\" height=\"21\" fill=\"#fff\"/><path d=\"M0 0h7v1h-7zM8 0h1v1h-1zM11 0h1v1h-1zM14 0h7v1h-7zM0 1h1v1h-1z'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "encode"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "text"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "correction"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Correction"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "QrCode"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      BIN_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "QrCode"
+            DOT "."
+            NAME_REF
+              IDENT "encode"
+          ARG_LIST
+            L_PAREN "("
+            NAME_REF
+              IDENT "text"
+            COMMA ","
+            WHITESPACE " "
+            NAME_REF
+              IDENT "correction"
+            R_PAREN ")"
+        WHITESPACE " "
+        QUESTION2 "??"
+        WHITESPACE " "
+        CALL_EXPR
+          NAME_REF
+            IDENT "panic"
+          ARG_LIST
+            L_PAREN "("
+            LITERAL
+              STRING "'fits'"
+            R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// How many modules a side the code for `count` bytes has."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "side"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "count"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "integer"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "correction"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Correction"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      FIELD_EXPR
+        FIELD_EXPR
+          CALL_EXPR
+            NAME_REF
+              IDENT "encode"
+            ARG_LIST
+              L_PAREN "("
+              CALL_EXPR
+                FIELD_EXPR
+                  LITERAL
+                    STRING "''"
+                  DOT "."
+                  NAME_REF
+                    IDENT "padEnd"
+                ARG_LIST
+                  L_PAREN "("
+                  NAME_REF
+                    IDENT "count"
+                  COMMA ","
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'a'"
+                  R_PAREN ")"
+              COMMA ","
+              WHITESPACE " "
+              NAME_REF
+                IDENT "correction"
+              R_PAREN ")"
+          DOT "."
+          NAME_REF
+            IDENT "modules"
+        DOT "."
+        NAME_REF
+          IDENT "length"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// The most bytes version 1 (21 a side) holds at each level, from the"
+    WHITESPACE "\n"
+    COMMENT "// standard's capacity table, and one more, which takes version 2 (25)."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "steps"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "correction"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Correction"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "most"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "integer"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      TEMPLATE_LITERAL
+        TEMPLATE_START "`"
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          NAME_REF
+            IDENT "correction"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT " "
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          NAME_REF
+            IDENT "most"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT ":"
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          CALL_EXPR
+            NAME_REF
+              IDENT "side"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "most"
+              COMMA ","
+              WHITESPACE " "
+              NAME_REF
+                IDENT "correction"
+              R_PAREN ")"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT " "
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          BIN_EXPR
+            NAME_REF
+              IDENT "most"
+            WHITESPACE " "
+            PLUS "+"
+            WHITESPACE " "
+            LITERAL
+              INT_NUMBER "1"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT ":"
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          CALL_EXPR
+            NAME_REF
+              IDENT "side"
+            ARG_LIST
+              L_PAREN "("
+              BIN_EXPR
+                NAME_REF
+                  IDENT "most"
+                WHITESPACE " "
+                PLUS "+"
+                WHITESPACE " "
+                LITERAL
+                  INT_NUMBER "1"
+              COMMA ","
+              WHITESPACE " "
+              NAME_REF
+                IDENT "correction"
+              R_PAREN ")"
+          HOLE_END "}"
+        TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "refusal"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "count"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "integer"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "correction"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Correction"
+        COMMA ","
+        WHITESPACE "\n"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "QrTooLong"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "QrCode"
+            DOT "."
+            NAME_REF
+              IDENT "encode"
+          ARG_LIST
+            L_PAREN "("
+            CALL_EXPR
+              FIELD_EXPR
+                LITERAL
+                  STRING "''"
+                DOT "."
+                NAME_REF
+                  IDENT "padEnd"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "count"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'a'"
+                R_PAREN ")"
+            COMMA ","
+            WHITESPACE " "
+            NAME_REF
+              IDENT "correction"
+            R_PAREN ")"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "failed"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "QrTooLong"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          NAME_REF
+            IDENT "failed"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          TYPE_PAT
+            PATH_TYPE
+              NAME_REF
+                IDENT "QrCode"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "panic"
+            ARG_LIST
+              L_PAREN "("
+              TEMPLATE_LITERAL
+                TEMPLATE_START "`"
+                TEMPLATE_HOLE
+                  HOLE_START "{"
+                  NAME_REF
+                    IDENT "count"
+                  HOLE_END "}"
+                TEMPLATE_FRAGMENT
+                  TEMPLATE_TEXT " bytes at '"
+                TEMPLATE_HOLE
+                  HOLE_START "{"
+                  NAME_REF
+                    IDENT "correction"
+                  HOLE_END "}"
+                TEMPLATE_FRAGMENT
+                  TEMPLATE_TEXT "' should be too long"
+                TEMPLATE_END "`"
+              R_PAREN ")"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "bordered"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "boolean"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "holeInPage"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "boolean"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "largest"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "levels"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "lowAndHigh"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "overHigh"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "overLow"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "sameAsSegno"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "boolean"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "tooLong"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "unbordered"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "boolean"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "code"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "encode"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'HELLO WORLD'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'quartile'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "drawn"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "code"
+                DOT "."
+                NAME_REF
+                  IDENT "modules"
+              DOT "."
+              NAME_REF
+                IDENT "map"
+            ARG_LIST
+              L_PAREN "("
+              LAMBDA_EXPR
+                PARAM_LIST
+                  L_PAREN "("
+                  PARAM
+                    IDENT_PAT
+                      NAME
+                        IDENT "row"
+                  R_PAREN ")"
+                WHITESPACE " "
+                FAT_ARROW "=>"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "row"
+                        DOT "."
+                        NAME_REF
+                          IDENT "map"
+                      ARG_LIST
+                        L_PAREN "("
+                        LAMBDA_EXPR
+                          PARAM_LIST
+                            L_PAREN "("
+                            PARAM
+                              IDENT_PAT
+                                NAME
+                                  IDENT "dark"
+                            R_PAREN ")"
+                          WHITESPACE " "
+                          FAT_ARROW "=>"
+                          WHITESPACE " "
+                          TERNARY_EXPR
+                            PAREN_EXPR
+                              L_PAREN "("
+                              NAME_REF
+                                IDENT "dark"
+                              R_PAREN ")"
+                            WHITESPACE " "
+                            QUESTION "?"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'#'"
+                            WHITESPACE " "
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'.'"
+                        R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "join"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "''"
+                    R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "overLow"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "refusal"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                INT_NUMBER "2954"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'low'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "page"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            NAME_REF
+              IDENT "html"
+            TEMPLATE_START "`"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "<figure>"
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "code"
+                  DOT "."
+                  NAME_REF
+                    IDENT "toSvg"
+                ARG_LIST
+                  L_PAREN "("
+                  R_PAREN ")"
+              HOLE_END "}"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "</figure>"
+            TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "sameAsSegno"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  NAME_REF
+                    IDENT "drawn"
+                  WHITESPACE " "
+                  EQ2 "=="
+                  WHITESPACE " "
+                  NAME_REF
+                    IDENT "helloWorld"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "levels"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    ARRAY_EXPR
+                      L_BRACK "["
+                      WHITESPACE "\n            "
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "steps"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'low'"
+                          COMMA ","
+                          WHITESPACE " "
+                          LITERAL
+                            INT_NUMBER "17"
+                          R_PAREN ")"
+                      COMMA ","
+                      WHITESPACE "\n            "
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "steps"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'medium'"
+                          COMMA ","
+                          WHITESPACE " "
+                          LITERAL
+                            INT_NUMBER "14"
+                          R_PAREN ")"
+                      COMMA ","
+                      WHITESPACE "\n            "
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "steps"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'quartile'"
+                          COMMA ","
+                          WHITESPACE " "
+                          LITERAL
+                            INT_NUMBER "11"
+                          R_PAREN ")"
+                      COMMA ","
+                      WHITESPACE "\n            "
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "steps"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'high'"
+                          COMMA ","
+                          WHITESPACE " "
+                          LITERAL
+                            INT_NUMBER "7"
+                          R_PAREN ")"
+                      COMMA ","
+                      WHITESPACE "\n        "
+                      R_BRACK "]"
+                    DOT "."
+                    NAME_REF
+                      IDENT "join"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "', '"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// 12 bytes fit version 1 at `'low'`, and need version 2 at `'high'`."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "lowAndHigh"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "side"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          INT_NUMBER "12"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'low'"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "side"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          INT_NUMBER "12"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'high'"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// The largest code, version 40, holds 2,953 bytes at `'low'`."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "largest"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "side"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      INT_NUMBER "2953"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'low'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "tooLong"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "overLow"
+                      DOT "."
+                      NAME_REF
+                        IDENT "length"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "overLow"
+                      DOT "."
+                      NAME_REF
+                        IDENT "maximum"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "overLow"
+                      DOT "."
+                      NAME_REF
+                        IDENT "correction"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "overLow"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "overLow"
+                  DOT "."
+                  NAME_REF
+                    IDENT "message"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "overHigh"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "refusal"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        INT_NUMBER "1274"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'high'"
+                      R_PAREN ")"
+                  DOT "."
+                  NAME_REF
+                    IDENT "message"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "bordered"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  TEMPLATE_LITERAL
+                    TEMPLATE_START "`"
+                    TEMPLATE_HOLE
+                      HOLE_START "{"
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "code"
+                          DOT "."
+                          NAME_REF
+                            IDENT "toSvg"
+                        ARG_LIST
+                          L_PAREN "("
+                          R_PAREN ")"
+                      HOLE_END "}"
+                    TEMPLATE_END "`"
+                  WHITESPACE " "
+                  EQ2 "=="
+                  WHITESPACE " "
+                  NAME_REF
+                    IDENT "helloWorldSvg"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "unbordered"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    TEMPLATE_LITERAL
+                      TEMPLATE_START "`"
+                      TEMPLATE_HOLE
+                        HOLE_START "{"
+                        CALL_EXPR
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "code"
+                            DOT "."
+                            NAME_REF
+                              IDENT "toSvg"
+                          ARG_LIST
+                            L_PAREN "("
+                            NAMED_ARG
+                              NAME_REF
+                                IDENT "border"
+                              WHITESPACE " "
+                              EQ "="
+                              WHITESPACE " "
+                              LITERAL
+                                INT_NUMBER "0"
+                            R_PAREN ")"
+                        HOLE_END "}"
+                      TEMPLATE_END "`"
+                    DOT "."
+                    NAME_REF
+                      IDENT "startsWith"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "unborderedStart"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "holeInPage"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  TEMPLATE_LITERAL
+                    TEMPLATE_START "`"
+                    TEMPLATE_HOLE
+                      HOLE_START "{"
+                      NAME_REF
+                        IDENT "page"
+                      HOLE_END "}"
+                    TEMPLATE_END "`"
+                  WHITESPACE " "
+                  EQ2 "=="
+                  WHITESPACE " "
+                  TEMPLATE_LITERAL
+                    TEMPLATE_START "`"
+                    TEMPLATE_FRAGMENT
+                      TEMPLATE_TEXT "<figure>"
+                    TEMPLATE_HOLE
+                      HOLE_START "{"
+                      NAME_REF
+                        IDENT "helloWorldSvg"
+                      HOLE_END "}"
+                    TEMPLATE_FRAGMENT
+                      TEMPLATE_TEXT "</figure>"
+                    TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

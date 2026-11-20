@@ -1,0 +1,90 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`QrCode.encode` makes the smallest code that holds the text at the correction asked for, module for module as a second encoder draws it; past the largest code it's a `QrTooLong` naming both numbers; `toSvg` draws it as an `Html` with a border, which goes into a page as a hole"
+---
+global g15 helloWorld: string[] = index.helloWorld
+global g16 helloWorldSvg: string = index.helloWorldSvg
+global g17 unborderedStart: string = index.unborderedStart
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, UpgradeRequired => @skate.http.UpgradeRequired.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, UpgradeRequired => @skate.http.UpgradeRequired.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, WebSocketClosed => @skate.http.WebSocketClosed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, EventStreamClosed => @skate.http.EventStreamClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, LockBusy => @skate.lock.LockBusy.message, QrTooLong => @skate.qr.QrTooLong.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r3 Writer.write: Stdout => @skate.io.Stdout.write, Stderr => @skate.io.Stderr.write
+dispatch r4 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r5 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r6 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r7 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r8 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+fn index.encode(text%0: string, correction%1: Correction): QrCode {
+    return {
+        let result%2: Result<QrCode, QrTooLong> = call @skate.qr.QrCode.encode(text%0, correction%1)
+        if(is_failure(result%2), panic("fits", cause: result%2), unwrap_ok(result%2))
+    }
+}
+
+fn index.side(count%0: integer, correction%1: Correction): integer {
+    return call @skate.array.$Item[].length(call @skate.qr.QrCode.modules(call index.encode(call @skate.string.string.padEnd("", count%0, "a"), correction%1)))
+}
+
+fn index.steps(correction%0: Correction, most%1: integer): string {
+    return add(add(add(add(add(add(add(add(to_text(correction%0), " "), to_text(most%1)), ":"), to_text(call index.side(most%1, correction%0))), " "), to_text(add(most%1, 1: integer))), ":"), to_text(call index.side(add(most%1, 1: integer), correction%0)))
+}
+
+fn index.refusal(count%0: integer, correction%1: Correction): QrTooLong {
+    return {
+        let matched%2: Result<QrCode, QrTooLong> = call @skate.qr.QrCode.encode(call @skate.string.string.padEnd("", count%0, "a"), correction%1)
+        if(test(matched%2 is QrTooLong), {
+            let failed%3: QrTooLong = downcast(matched%2 to QrTooLong)
+            failed%3
+        }, if(test(matched%2 is not null), coerce(panic(add(add(add(to_text(count%0), " bytes at '"), to_text(correction%1)), "' should be too long")) to QrTooLong), unreachable))
+    }
+}
+
+fn index.main(): { bordered: boolean, holeInPage: boolean, largest: integer, levels: string, lowAndHigh: string, overHigh: string, overLow: string, sameAsSegno: boolean, tooLong: string, unbordered: boolean } {
+    let code%0: QrCode = call index.encode("HELLO WORLD", coerce("quartile" to Correction))
+    let drawn%1: string[] = call @skate.array.$Item[].map(call @skate.qr.QrCode.modules(code%0), coerce(closure index.main#1 [] to (item: boolean[]) => string))
+    let overLow%2: QrTooLong = call index.refusal(2954: integer, coerce("low" to Correction))
+    let page%5: Html = add(add("<figure>", {
+        let arg0%3: QrCode = code%0
+        let arg1%4: integer = call @skate.qr.toSvg#default.border(arg0%3)
+        call @skate.qr.QrCode.toSvg(arg0%3, arg1%4)
+    }), "</figure>")
+    return {
+        let written%8: boolean = equal(drawn%1, g15)
+        let written%9: string = call @skate.array.string[].join([call index.steps(coerce("low" to Correction), 17: integer), call index.steps(coerce("medium" to Correction), 14: integer), call index.steps(coerce("quartile" to Correction), 11: integer), call index.steps(coerce("high" to Correction), 7: integer)]: string[], ", ")
+        let written%10: string = add(add(to_text(call index.side(12: integer, coerce("low" to Correction))), " "), to_text(call index.side(12: integer, coerce("high" to Correction))))
+        let written%11: integer = call index.side(2953: integer, coerce("low" to Correction))
+        let written%12: string = add(add(add(add(to_text(overLow%2.length#0), " "), to_text(overLow%2.maximum#1)), " "), to_text(overLow%2.correction#2))
+        let written%13: string = call @skate.qr.QrTooLong.message(overLow%2)
+        let written%14: string = call @skate.qr.QrTooLong.message(call index.refusal(1274: integer, coerce("high" to Correction)))
+        let written%15: boolean = equal(to_text({
+            let arg0%6: QrCode = code%0
+            let arg1%7: integer = call @skate.qr.toSvg#default.border(arg0%6)
+            call @skate.qr.QrCode.toSvg(arg0%6, arg1%7)
+        }), g16)
+        let written%16: boolean = call @skate.string.string.startsWith(to_text(call @skate.qr.QrCode.toSvg(code%0, 0: integer)), g17)
+        let written%17: boolean = equal(to_text(page%5), add(add("<figure>", g16), "</figure>"))
+        record { written%15, written%17, written%11, written%9, written%10, written%14, written%13, written%8, written%12, written%16 }
+    }
+}
+
+fn index.helloWorld(): string[] {
+    return ["#######.#..#..#######", "#.....#..#....#.....#", "#.###.#.#..#..#.###.#", "#.###.#.#.##..#.###.#", "#.###.#..##.#.#.###.#", "#.....#.##.#..#.....#", "#######.#.#.#.#######", "........#.###........", ".#.#.####..#####.##.#", "..####...#....##...#.", ".#..#.##.#.##..#.##.#", "#.###..#.####.#.##.##", ".#.##.#.#.##.####.#..", "........##..#...#.#..", "#######.##.#..######.", "#.....#.#####..#....#", "#.###.#..#..###...##.", "#.###.#.#.#....######", "#.###.#...#.#.#.#.#.#", "#.....#.#.##.#.......", "#######...#.#..#.###."]: string[]
+}
+
+fn index.helloWorldSvg(): string {
+    return "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 29 29\" shape-rendering=\"crispEdges\"><rect width=\"29\" height=\"29\" fill=\"#fff\"/><path d=\"M4 4h7v1h-7zM12 4h1v1h-1zM15 4h1v1h-1zM18 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM13 5h1v1h-1zM18 5h1v1h-1zM24 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h1v1h-1zM15 6h1v1h-1zM18 6h1v1h-1zM20 6h3v1h-3zM24 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h1v1h-1zM14 7h2v1h-2zM18 7h1v1h-1zM20 7h3v1h-3zM24 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM13 8h2v1h-2zM16 8h1v1h-1zM18 8h1v1h-1zM20 8h3v1h-3zM24 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h2v1h-2zM15 9h1v1h-1zM18 9h1v1h-1zM24 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h7v1h-7zM12 11h1v1h-1zM14 11h3v1h-3zM5 12h1v1h-1zM7 12h1v1h-1zM9 12h4v1h-4zM15 12h5v1h-5zM21 12h2v1h-2zM24 12h1v1h-1zM6 13h4v1h-4zM13 13h1v1h-1zM18 13h2v1h-2zM23 13h1v1h-1zM5 14h1v1h-1zM8 14h1v1h-1zM10 14h2v1h-2zM13 14h1v1h-1zM15 14h2v1h-2zM19 14h1v1h-1zM21 14h2v1h-2zM24 14h1v1h-1zM4 15h1v1h-1zM6 15h3v1h-3zM11 15h1v1h-1zM13 15h4v1h-4zM18 15h1v1h-1zM20 15h2v1h-2zM23 15h2v1h-2zM5 16h1v1h-1zM7 16h2v1h-2zM10 16h1v1h-1zM12 16h1v1h-1zM14 16h2v1h-2zM17 16h4v1h-4zM22 16h1v1h-1zM12 17h2v1h-2zM16 17h1v1h-1zM20 17h1v1h-1zM22 17h1v1h-1zM4 18h7v1h-7zM12 18h2v1h-2zM15 18h1v1h-1zM18 18h6v1h-6zM4 19h1v1h-1zM10 19h1v1h-1zM12 19h5v1h-5zM19 19h1v1h-1zM24 19h1v1h-1zM4 20h1v1h-1zM6 20h3v1h-3zM10 20h1v1h-1zM13 20h1v1h-1zM16 20h3v1h-3zM22 20h2v1h-2zM4 21h1v1h-1zM6 21h3v1h-3zM10 21h1v1h-1zM12 21h1v1h-1zM14 21h1v1h-1zM19 21h6v1h-6zM4 22h1v1h-1zM6 22h3v1h-3zM10 22h1v1h-1zM14 22h1v1h-1zM16 22h1v1h-1zM18 22h1v1h-1zM20 22h1v1h-1zM22 22h1v1h-1zM24 22h1v1h-1zM4 23h1v1h-1zM10 23h1v1h-1zM12 23h1v1h-1zM14 23h2v1h-2zM17 23h1v1h-1zM4 24h7v1h-7zM14 24h1v1h-1zM16 24h1v1h-1zM19 24h1v1h-1zM21 24h3v1h-3z\" fill=\"#000\"/></svg>"
+}
+
+fn index.unborderedStart(): string {
+    return "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 21 21\" shape-rendering=\"crispEdges\"><rect width=\"21\" height=\"21\" fill=\"#fff\"/><path d=\"M0 0h7v1h-7zM8 0h1v1h-1zM11 0h1v1h-1zM14 0h7v1h-7zM0 1h1v1h-1z"
+}
+
+fn index.main#1#1(dark%0: boolean): string {
+    return if(dark%0, "#", ".")
+}
+
+fn index.main#1(row%0: boolean[]): string {
+    return call @skate.array.string[].join(call @skate.array.$Item[].map(row%0, coerce(closure index.main#1#1 [] to (item: boolean) => string)), "")
+}

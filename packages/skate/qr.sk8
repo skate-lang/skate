@@ -1,0 +1,58 @@
+// QR codes: text in, a square of dark and light modules out, drawn as
+// an SVG for a page. `import @skate.qr [QrCode];`
+//
+// A TOTP setup page is two steps:
+// `(try QrCode.encode(totp.createSetupLink('Shop', email))).toSvg()`.
+//
+// What it can't do: draw a PNG, colour the modules, put a logo in the
+// middle, make Micro QR codes, or read a code back.
+
+import @skate.html [Html];
+import @skate.typing [opaque];
+
+// How much damage a code survives: about 7%, 15%, 25% and 30% of its
+// modules (the standard's levels L, M, Q and H). Higher means a bigger
+// code for the same text.
+export type Correction = 'low' | 'medium' | 'quartile' | 'high';
+
+// What a code is once made: its modules, row by row from the top.
+type QrModules = { grid: boolean[][] };
+
+// A QR code (ISO/IEC 18004), made and finished: it can be drawn, and
+// its modules read, but not changed.
+export type QrCode = opaque(QrModules);
+
+// Text too long for any QR code at `correction`: it's `length` bytes as
+// UTF-8, and the largest code holds `maximum`.
+export type QrTooLong extends Error = {
+    length: integer,
+    maximum: integer,
+    correction: Correction,
+    getter message: string = (self) =>
+        (self.correction == 'low')
+            ? `shorten the text to {self.maximum} bytes or fewer: at {self.length} bytes it's more than the largest QR code holds, even at correction 'low'`
+            : `shorten the text to {self.maximum} bytes or fewer, or lower the correction from '{self.correction}': at {self.length} bytes it's more than the largest QR code holds at '{self.correction}'`,
+};
+
+// The smallest code that holds `text`, as its UTF-8 in byte mode: one
+// of the standard's 40 versions, 21 to 177 modules a side, with the
+// mask the standard's penalty scoring prefers. (Encoders read that
+// scoring differently, so another may choose another mask; every mask
+// reads the same.) The code has exactly the `correction` asked for.
+// Text longer than the largest code holds (2,953 bytes at `'low'`,
+// 1,273 at `'high'`) is a `QrTooLong`.
+export constant QrCode.encode = (
+    text: string,
+    correction: Correction = 'medium',
+): Result<QrCode, QrTooLong> => native;
+
+// The modules, row by row from the top: `true` is a dark one. It's
+// square, 21 to 177 a side, without the light border around it.
+export property modules = (self: QrCode): boolean[][] => self.grid;
+
+// The code as an `<svg>` element: a white square with the dark modules
+// as one black path, and `border` light modules on every side (the
+// standard asks for 4; a negative one panics). It has a `viewBox` and
+// no size, so it fills the box it's put in, and the page's CSS decides
+// how large that is.
+export constant toSvg = (self: QrCode, border: integer = 4): Html => native;

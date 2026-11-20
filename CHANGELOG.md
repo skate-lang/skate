@@ -150,6 +150,12 @@ do for you.
 
 ### Other changes
 
+- **QR codes, in the new `@skate.qr`**: `QrCode.encode(text,
+  correction = 'medium')` makes the smallest code that holds the text
+  (UTF-8 in byte mode, versions 1 to 40), or a `QrTooLong` saying how
+  far over it is, and `code.toSvg()` draws it as `Html` for a page, so
+  a TOTP setup page needs no JavaScript: `examples/two-factor` is one.
+  `modules` is the grid itself.
 - **An alias may take type arguments**: `type Step<$Context> =
   (context: $Context, count: integer) => integer;`, and `Step<string>`
   is that function type with `string` filled in, interchangeable with

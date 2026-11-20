@@ -1,0 +1,104 @@
+// feature: `QrCode.encode` makes the smallest code that holds the text at the correction asked for, module for module as a second encoder draws it; past the largest code it's a `QrTooLong` naming both numbers; `toSvg` draws it as an `Html` with a border, which goes into a page as a hole
+// describes: "QR codes"
+// expect: { bordered: true, holeInPage: true, largest: 177, levels: 'low 17:21 18:25, medium 14:21 15:25, quartile 11:21 12:25, high 7:21 8:25', lowAndHigh: '21 25', overHigh: 'shorten the text to 1273 bytes or fewer, or lower the correction from \'high\': at 1274 bytes it\'s more than the largest QR code holds at \'high\'', overLow: 'shorten the text to 2953 bytes or fewer: at 2954 bytes it\'s more than the largest QR code holds, even at correction \'low\'', sameAsSegno: true, tooLong: '2954 2953 low', unbordered: true }
+
+import @skate.html [html];
+import @skate.qr [Correction, QrCode, QrTooLong];
+
+// `HELLO WORLD` at `'quartile'`, as segno 1.6 draws it in byte mode
+// with the correction not raised (`segno.make('HELLO WORLD', error='q',
+// mode='byte', boost_error=False, mask=7)`), `#` for a dark module.
+// The mask is pinned to the one Skate chooses: encoders read the
+// standard's mask scoring differently, and everything else (the data,
+// its error correction, where each bit goes, the format bits and the
+// masking itself) is the second encoder's.
+constant helloWorld = [
+    '#######.#..#..#######',
+    '#.....#..#....#.....#',
+    '#.###.#.#..#..#.###.#',
+    '#.###.#.#.##..#.###.#',
+    '#.###.#..##.#.#.###.#',
+    '#.....#.##.#..#.....#',
+    '#######.#.#.#.#######',
+    '........#.###........',
+    '.#.#.####..#####.##.#',
+    '..####...#....##...#.',
+    '.#..#.##.#.##..#.##.#',
+    '#.###..#.####.#.##.##',
+    '.#.##.#.#.##.####.#..',
+    '........##..#...#.#..',
+    '#######.##.#..######.',
+    '#.....#.#####..#....#',
+    '#.###.#..#..###...##.',
+    '#.###.#.#.#....######',
+    '#.###.#...#.#.#.#.#.#',
+    '#.....#.#.##.#.......',
+    '#######...#.#..#.###.',
+];
+
+// That grid drawn with the standard's border of 4: a 29-module white
+// square, and each row's runs of dark modules as one-module-high
+// rectangles in a single path, offset by the border. Written from the
+// grid above, not from Skate's output.
+constant helloWorldSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" shape-rendering="crispEdges"><rect width="29" height="29" fill="#fff"/><path d="M4 4h7v1h-7zM12 4h1v1h-1zM15 4h1v1h-1zM18 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM13 5h1v1h-1zM18 5h1v1h-1zM24 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h1v1h-1zM15 6h1v1h-1zM18 6h1v1h-1zM20 6h3v1h-3zM24 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h1v1h-1zM14 7h2v1h-2zM18 7h1v1h-1zM20 7h3v1h-3zM24 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM13 8h2v1h-2zM16 8h1v1h-1zM18 8h1v1h-1zM20 8h3v1h-3zM24 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h2v1h-2zM15 9h1v1h-1zM18 9h1v1h-1zM24 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h7v1h-7zM12 11h1v1h-1zM14 11h3v1h-3zM5 12h1v1h-1zM7 12h1v1h-1zM9 12h4v1h-4zM15 12h5v1h-5zM21 12h2v1h-2zM24 12h1v1h-1zM6 13h4v1h-4zM13 13h1v1h-1zM18 13h2v1h-2zM23 13h1v1h-1zM5 14h1v1h-1zM8 14h1v1h-1zM10 14h2v1h-2zM13 14h1v1h-1zM15 14h2v1h-2zM19 14h1v1h-1zM21 14h2v1h-2zM24 14h1v1h-1zM4 15h1v1h-1zM6 15h3v1h-3zM11 15h1v1h-1zM13 15h4v1h-4zM18 15h1v1h-1zM20 15h2v1h-2zM23 15h2v1h-2zM5 16h1v1h-1zM7 16h2v1h-2zM10 16h1v1h-1zM12 16h1v1h-1zM14 16h2v1h-2zM17 16h4v1h-4zM22 16h1v1h-1zM12 17h2v1h-2zM16 17h1v1h-1zM20 17h1v1h-1zM22 17h1v1h-1zM4 18h7v1h-7zM12 18h2v1h-2zM15 18h1v1h-1zM18 18h6v1h-6zM4 19h1v1h-1zM10 19h1v1h-1zM12 19h5v1h-5zM19 19h1v1h-1zM24 19h1v1h-1zM4 20h1v1h-1zM6 20h3v1h-3zM10 20h1v1h-1zM13 20h1v1h-1zM16 20h3v1h-3zM22 20h2v1h-2zM4 21h1v1h-1zM6 21h3v1h-3zM10 21h1v1h-1zM12 21h1v1h-1zM14 21h1v1h-1zM19 21h6v1h-6zM4 22h1v1h-1zM6 22h3v1h-3zM10 22h1v1h-1zM14 22h1v1h-1zM16 22h1v1h-1zM18 22h1v1h-1zM20 22h1v1h-1zM22 22h1v1h-1zM24 22h1v1h-1zM4 23h1v1h-1zM10 23h1v1h-1zM12 23h1v1h-1zM14 23h2v1h-2zM17 23h1v1h-1zM4 24h7v1h-7zM14 24h1v1h-1zM16 24h1v1h-1zM19 24h1v1h-1zM21 24h3v1h-3z" fill="#000"/></svg>';
+
+// The same grid with no border: a 21-module square, and the first row's
+// runs from the left edge.
+constant unborderedStart = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21 21" shape-rendering="crispEdges"><rect width="21" height="21" fill="#fff"/><path d="M0 0h7v1h-7zM8 0h1v1h-1zM11 0h1v1h-1zM14 0h7v1h-7zM0 1h1v1h-1z';
+
+constant encode = (text: string, correction: Correction): QrCode =>
+    QrCode.encode(text, correction) ?? panic('fits');
+
+// How many modules a side the code for `count` bytes has.
+constant side = (count: integer, correction: Correction): integer =>
+    encode(''.padEnd(count, 'a'), correction).modules.length;
+
+// The most bytes version 1 (21 a side) holds at each level, from the
+// standard's capacity table, and one more, which takes version 2 (25).
+constant steps = (correction: Correction, most: integer): string =>
+    `{correction} {most}:{side(most, correction)} {most + 1}:{side(most + 1, correction)}`;
+
+constant refusal = (
+    count: integer,
+    correction: Correction,
+): QrTooLong => match (QrCode.encode(''.padEnd(count, 'a'), correction)) {
+    failed: QrTooLong => failed,
+    QrCode => panic(`{count} bytes at '{correction}' should be too long`),
+};
+
+export constant main = (): {
+    bordered: boolean,
+    holeInPage: boolean,
+    largest: integer,
+    levels: string,
+    lowAndHigh: string,
+    overHigh: string,
+    overLow: string,
+    sameAsSegno: boolean,
+    tooLong: string,
+    unbordered: boolean,
+} => {
+    constant code = encode('HELLO WORLD', 'quartile');
+    constant drawn = code.modules.map((row) => row.map((dark) => (dark) ? '#' : '.').join(''));
+    constant overLow = refusal(2954, 'low');
+    constant page = html`<figure>{code.toSvg()}</figure>`;
+    return {
+        sameAsSegno: drawn == helloWorld,
+        levels: [
+            steps('low', 17),
+            steps('medium', 14),
+            steps('quartile', 11),
+            steps('high', 7),
+        ].join(', '),
+        // 12 bytes fit version 1 at `'low'`, and need version 2 at `'high'`.
+        lowAndHigh: `{side(12, 'low')} {side(12, 'high')}`,
+        // The largest code, version 40, holds 2,953 bytes at `'low'`.
+        largest: side(2953, 'low'),
+        tooLong: `{overLow.length} {overLow.maximum} {overLow.correction}`,
+        overLow: overLow.message,
+        overHigh: refusal(1274, 'high').message,
+        bordered: `{code.toSvg()}` == helloWorldSvg,
+        unbordered: `{code.toSvg(border = 0)}`.startsWith(unborderedStart),
+        holeInPage: `{page}` == `<figure>{helloWorldSvg}</figure>`,
+    };
+};

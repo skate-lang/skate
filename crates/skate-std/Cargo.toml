@@ -30,6 +30,9 @@ indexmap = "2.14"
 libc = "0.2"
 jiff = { version = "0.2.38", default-features = false, features = ["std"] }
 regex = { version = "1.13", default-features = false, features = ["std", "unicode", "perf"] }
+# QR codes (ISO/IEC 18004): Nayuki's reference encoder, one file with
+# no dependencies, called from `src/qr.rs` only. The SVG is ours.
+qrcodegen = "1.8"
 rusqlite = { version = "0.37", features = ["bundled", "hooks"] }
 # PostgreSQL, called from `src/postgres.rs` only: a current-thread
 # runtime per connection, every call bounded by the request's deadline.
@@ -59,6 +62,10 @@ rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", 
 ureq = { version = "3.5", default-features = false, features = ["rustls-no-provider", "platform-verifier", "gzip"] }
 
 [dev-dependencies]
+# A QR reader, so `src/qr.rs`'s tests check codes with a decoder that
+# isn't the encoder. Its default feature pulls in `image` for loading
+# files, which they don't need.
+rqrr = { version = "0.11", default-features = false }
 tempfile = "3"
 
 [lints]

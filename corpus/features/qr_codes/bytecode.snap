@@ -1,0 +1,287 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`QrCode.encode` makes the smallest code that holds the text at the correction asked for, module for module as a second encoder draws it; past the largest code it's a `QrTooLong` naming both numbers; `toSvg` draws it as an `Html` with a border, which goes into a page as a hole"
+---
+global g15 helloWorld = index.helloWorld
+global g16 helloWorldSvg = index.helloWorldSvg
+global g17 unborderedStart = index.unborderedStart
+
+fn index.encode (src/index.sk8) params=2 captures=0 frame=8
+    ; r0=text r1=correction r2=result
+    0  Move r4, r0                          ; 50:19
+    1  Move r5, r1                          ; 50:25
+    2  Call r4, @skate.qr.QrCode.encode     ; 50:5
+    3  Move r2, r4
+    4  IsFailure r6, r2
+    5  JumpIfFalse r6, -> 9
+    6  LoadConst r7, "fits"                 ; 50:46
+    7  PanicWithCause r7, r2                ; 50:40
+    8  Jump -> 10                           ; 50:5
+    9  UnwrapOk r3, r2
+   10  Return r3
+
+fn index.side (src/index.sk8) params=2 captures=0 frame=10
+    ; r0=count r1=correction
+    0  LoadConst r7, ""                     ; 54:12
+    1  Move r8, r0                          ; 54:22
+    2  LoadConst r9, "a"                    ; 54:29
+    3  Call r7, @skate.string.string.padEnd ; 54:12
+    4  Move r5, r7
+    5  Move r6, r1                          ; 54:35
+    6  Call r5, index.encode                ; 54:5
+    7  Move r4, r5
+    8  Call r4, @skate.qr.QrCode.modules
+    9  Move r3, r4
+   10  Call r3, @skate.array.$Item[].length
+   11  Move r2, r3
+   12  Return r2
+
+fn index.steps (src/index.sk8) params=2 captures=0 frame=28
+    ; r0=correction r1=most
+    0  ToText r10, r0, s64                  ; 59:7
+    1  LoadConst r11, " "                   ; 59:5
+    2  ConcatStr r9, r10, r11
+    3  ToText r12, r1, s64                  ; 59:20
+    4  ConcatStr r8, r9, r12                ; 59:5
+    5  LoadConst r13, ":"
+    6  ConcatStr r7, r8, r13
+    7  Copy r16, r1                         ; 59:32
+    8  Copy r17, r0                         ; 59:38
+    9  Call r16, index.side                 ; 59:27
+   10  Move r15, r16
+   11  ToText r14, r15, s64
+   12  ConcatStr r6, r7, r14                ; 59:5
+   13  LoadConst r18, " "
+   14  ConcatStr r5, r6, r18
+   15  LoadInt r21, 1                       ; 59:59
+   16  AddS64 r20, r1, r21                  ; 59:52
+   17  ToText r19, r20, s64
+   18  ConcatStr r4, r5, r19                ; 59:5
+   19  LoadConst r22, ":"
+   20  ConcatStr r3, r4, r22
+   21  LoadInt r27, 1                       ; 59:75
+   22  AddS64 r25, r1, r27                  ; 59:68
+   23  Move r26, r0                         ; 59:78
+   24  Call r25, index.side                 ; 59:63
+   25  Move r24, r25
+   26  ToText r23, r24, s64
+   27  ConcatStr r2, r3, r23                ; 59:5
+   28  Return r2
+
+fn index.refusal (src/index.sk8) params=2 captures=0 frame=23
+    ; r0=count r1=correction r2=matched r3=failed
+    0  LoadConst r7, ""                     ; 64:38
+    1  Copy r8, r0                          ; 64:48
+    2  LoadConst r9, "a"                    ; 64:55
+    3  Call r7, @skate.string.string.padEnd ; 64:38
+    4  Move r5, r7
+    5  Copy r6, r1                          ; 64:61
+    6  Call r5, @skate.qr.QrCode.encode     ; 64:24
+    7  Move r2, r5
+    8  IsFailure r11, r2                    ; 64:17
+    9  LoadBool r10, false
+   10  JumpIfFalse r11, -> 13
+   11  UnwrapFailure r12, r2
+   12  IsTag r10, r12, QrTooLong
+   13  JumpIfFalse r10, -> 17
+   14  UnwrapFailure r3, r2
+   15  Move r4, r3                          ; 65:26
+   16  Jump -> 33                           ; 64:17
+   17  IsFailure r14, r2
+   18  LoadBool r13, false
+   19  JumpIfTrue r14, -> 22
+   20  UnwrapOk r15, r2
+   21  IsNotNull r13, r15
+   22  JumpIfFalse r13, -> 32
+   23  ToText r19, r0, s64                  ; 66:23
+   24  LoadConst r20, " bytes at '"         ; 66:21
+   25  ConcatStr r18, r19, r20
+   26  ToText r21, r1, s64                  ; 66:41
+   27  ConcatStr r17, r18, r21              ; 66:21
+   28  LoadConst r22, "' should be too long"
+   29  ConcatStr r16, r17, r22
+   30  Panic r16                            ; 66:15
+   31  Jump -> 33                           ; 64:17
+   32  Unreachable
+   33  Return r4
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=88
+    ; r0=code r1=drawn r2=overLow r3=arg0 r4=arg1 r5=page r6=arg0 r7=arg1 r8=written r9=written r10=written r11=written r12=written r13=written r14=written r15=written r16=written r17=written
+    0  LoadConst r18, "HELLO WORLD"         ; 81:28
+    1  LoadConst r19, "quartile"            ; 81:43
+    2  Call r18, index.encode               ; 81:21
+    3  Move r0, r18
+    4  Copy r20, r0                         ; 82:22
+    5  Call r20, @skate.qr.QrCode.modules
+    6  Move r18, r20
+    7  MakeClosure r21, index.main#1        ; 82:39
+    8  Move r19, r21
+    9  Call r18, @skate.array.$Item[].map   ; 82:22
+   10  Move r1, r18
+   11  LoadInt r18, 2954                    ; 83:32
+   12  LoadConst r19, "low"                 ; 83:38
+   13  Call r18, index.refusal              ; 83:24
+   14  Move r2, r18
+   15  LoadConst r19, "<figure>"            ; 84:21
+   16  Copy r3, r0                          ; 84:35
+   17  Copy r21, r3
+   18  Call r21, @skate.qr.toSvg#default.border
+   19  Move r4, r21
+   20  Move r22, r3
+   21  Move r23, r4
+   22  Call r22, @skate.qr.QrCode.toSvg
+   23  Move r20, r22
+   24  ConcatStr r18, r19, r20              ; 84:21
+   25  LoadConst r24, "</figure>"
+   26  ConcatStr r5, r18, r24
+   27  LoadGlobal r19, g15 helloWorld       ; 86:31
+   28  Eq r8, r1, r19                       ; 86:22
+   29  LoadConst r26, "low"                 ; 88:19
+   30  LoadInt r27, 17                      ; 88:26
+   31  Call r26, index.steps                ; 88:13
+   32  Move r22, r26
+   33  LoadConst r28, "medium"              ; 89:19
+   34  LoadInt r29, 14                      ; 89:29
+   35  Call r28, index.steps                ; 89:13
+   36  Move r23, r28
+   37  LoadConst r30, "quartile"            ; 90:19
+   38  LoadInt r31, 11                      ; 90:31
+   39  Call r30, index.steps                ; 90:13
+   40  Move r24, r30
+   41  LoadConst r32, "high"                ; 91:19
+   42  LoadInt r33, 7                       ; 91:27
+   43  Call r32, index.steps                ; 91:13
+   44  Move r25, r32
+   45  MakeArray r20, r22, 4                ; 87:17
+   46  LoadConst r21, ", "                  ; 92:16
+   47  Call r20, @skate.array.string[].join ; 87:17
+   48  Move r9, r20
+   49  LoadInt r37, 12                      ; 94:28
+   50  LoadConst r38, "low"                 ; 94:32
+   51  Call r37, index.side                 ; 94:23
+   52  Move r36, r37
+   53  ToText r35, r36, s64
+   54  LoadConst r39, " "                   ; 94:21
+   55  ConcatStr r34, r35, r39
+   56  LoadInt r42, 12                      ; 94:46
+   57  LoadConst r43, "high"                ; 94:50
+   58  Call r42, index.side                 ; 94:41
+   59  Move r41, r42
+   60  ToText r40, r41, s64
+   61  ConcatStr r10, r34, r40              ; 94:21
+   62  LoadInt r44, 2953                    ; 96:23
+   63  LoadConst r45, "low"                 ; 96:29
+   64  Call r44, index.side                 ; 96:18
+   65  Move r11, r44
+   66  GetField r50, r2, .length, #0        ; 97:20
+   67  ToText r49, r50, s64
+   68  LoadConst r51, " "                   ; 97:18
+   69  ConcatStr r48, r49, r51
+   70  GetField r53, r2, .maximum, #1       ; 97:37
+   71  ToText r52, r53, s64
+   72  ConcatStr r47, r48, r52              ; 97:18
+   73  LoadConst r54, " "
+   74  ConcatStr r46, r47, r54
+   75  GetField r56, r2, .correction, #2    ; 97:55
+   76  ToText r55, r56, s64
+   77  ConcatStr r12, r46, r55              ; 97:18
+   78  Move r57, r2                         ; 98:18
+   79  Call r57, @skate.qr.QrTooLong.message
+   80  Move r13, r57
+   81  LoadInt r59, 1274                    ; 99:27
+   82  LoadConst r60, "high"                ; 99:33
+   83  Call r59, index.refusal              ; 99:19
+   84  Move r58, r59
+   85  Call r58, @skate.qr.QrTooLong.message
+   86  Move r14, r58
+   87  Copy r6, r0                          ; 100:21
+   88  Copy r63, r6
+   89  Call r63, @skate.qr.toSvg#default.border
+   90  Move r7, r63
+   91  Move r64, r6
+   92  Move r65, r7
+   93  Call r64, @skate.qr.QrCode.toSvg
+   94  Move r62, r64
+   95  ToText r61, r62, s64                 ; 100:19
+   96  LoadGlobal r66, g16 helloWorldSvg    ; 100:39
+   97  Eq r15, r61, r66                     ; 100:19
+   98  Move r70, r0                         ; 101:23
+   99  LoadInt r71, 0                       ; 101:43
+  100  Call r70, @skate.qr.QrCode.toSvg     ; 101:23
+  101  Move r69, r70
+  102  ToText r67, r69, s64                 ; 101:21
+  103  LoadGlobal r68, g17 unborderedStart  ; 101:59
+  104  Call r67, @skate.string.string.startsWith ; 101:21
+  105  Move r16, r67
+  106  ToText r72, r5, s64                  ; 102:21
+  107  LoadConst r75, "<figure>"            ; 102:33
+  108  LoadGlobal r76, g16 helloWorldSvg    ; 102:43
+  109  ConcatStr r74, r75, r76              ; 102:33
+  110  LoadConst r77, "</figure>"
+  111  ConcatStr r73, r74, r77
+  112  Eq r17, r72, r73                     ; 102:21
+  113  Move r78, r15                        ; 100:19
+  114  Move r79, r17                        ; 102:21
+  115  Move r80, r11                        ; 96:18
+  116  Move r81, r9                         ; 87:17
+  117  Move r82, r10                        ; 94:21
+  118  Move r83, r14                        ; 99:19
+  119  Move r84, r13                        ; 98:18
+  120  Move r85, r8                         ; 86:22
+  121  Move r86, r12                        ; 97:18
+  122  Move r87, r16                        ; 101:21
+  123  MakeRecord r18, { bordered: boolean, holeInPage: boolean, largest: integer, levels: string, lowAndHigh: string, overHigh: string, overLow: string, sameAsSegno: boolean, tooLong: string, unbordered: boolean }, r78 ; 85:12
+  124  Return r18
+
+fn index.helloWorld (src/index.sk8) params=0 captures=0 frame=22
+    0  LoadConst r1, "#######.#..#..#######" ; 16:5
+    1  LoadConst r2, "#.....#..#....#.....#" ; 17:5
+    2  LoadConst r3, "#.###.#.#..#..#.###.#" ; 18:5
+    3  LoadConst r4, "#.###.#.#.##..#.###.#" ; 19:5
+    4  LoadConst r5, "#.###.#..##.#.#.###.#" ; 20:5
+    5  LoadConst r6, "#.....#.##.#..#.....#" ; 21:5
+    6  LoadConst r7, "#######.#.#.#.#######" ; 22:5
+    7  LoadConst r8, "........#.###........" ; 23:5
+    8  LoadConst r9, ".#.#.####..#####.##.#" ; 24:5
+    9  LoadConst r10, "..####...#....##...#." ; 25:5
+   10  LoadConst r11, ".#..#.##.#.##..#.##.#" ; 26:5
+   11  LoadConst r12, "#.###..#.####.#.##.##" ; 27:5
+   12  LoadConst r13, ".#.##.#.#.##.####.#.." ; 28:5
+   13  LoadConst r14, "........##..#...#.#.." ; 29:5
+   14  LoadConst r15, "#######.##.#..######." ; 30:5
+   15  LoadConst r16, "#.....#.#####..#....#" ; 31:5
+   16  LoadConst r17, "#.###.#..#..###...##." ; 32:5
+   17  LoadConst r18, "#.###.#.#.#....######" ; 33:5
+   18  LoadConst r19, "#.###.#...#.#.#.#.#.#" ; 34:5
+   19  LoadConst r20, "#.....#.#.##.#......." ; 35:5
+   20  LoadConst r21, "#######...#.#..#.###." ; 36:5
+   21  MakeArray r0, r1, 21                 ; 15:23
+   22  Return r0
+
+fn index.helloWorldSvg (src/index.sk8) params=0 captures=0 frame=1
+    0  LoadConst r0, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 29 29\" shape-rendering=\"crispEdges\"><rect width=\"29\" height=\"29\" fill=\"#fff\"/><path d=\"M4 4h7v1h-7zM12 4h1v1h-1zM15 4h1v1h-1zM18 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM13 5h1v1h-1zM18 5h1v1h-1zM24 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h1v1h-1zM15 6h1v1h-1zM18 6h1v1h-1zM20 6h3v1h-3zM24 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h1v1h-1zM14 7h2v1h-2zM18 7h1v1h-1zM20 7h3v1h-3zM24 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM13 8h2v1h-2zM16 8h1v1h-1zM18 8h1v1h-1zM20 8h3v1h-3zM24 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h2v1h-2zM15 9h1v1h-1zM18 9h1v1h-1zM24 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h7v1h-7zM12 11h1v1h-1zM14 11h3v1h-3zM5 12h1v1h-1zM7 12h1v1h-1zM9 12h4v1h-4zM15 12h5v1h-5zM21 12h2v1h-2zM24 12h1v1h-1zM6 13h4v1h-4zM13 13h1v1h-1zM18 13h2v1h-2zM23 13h1v1h-1zM5 14h1v1h-1zM8 14h1v1h-1zM10 14h2v1h-2zM13 14h1v1h-1zM15 14h2v1h-2zM19 14h1v1h-1zM21 14h2v1h-2zM24 14h1v1h-1zM4 15h1v1h-1zM6 15h3v1h-3zM11 15h1v1h-1zM13 15h4v1h-4zM18 15h1v1h-1zM20 15h2v1h-2zM23 15h2v1h-2zM5 16h1v1h-1zM7 16h2v1h-2zM10 16h1v1h-1zM12 16h1v1h-1zM14 16h2v1h-2zM17 16h4v1h-4zM22 16h1v1h-1zM12 17h2v1h-2zM16 17h1v1h-1zM20 17h1v1h-1zM22 17h1v1h-1zM4 18h7v1h-7zM12 18h2v1h-2zM15 18h1v1h-1zM18 18h6v1h-6zM4 19h1v1h-1zM10 19h1v1h-1zM12 19h5v1h-5zM19 19h1v1h-1zM24 19h1v1h-1zM4 20h1v1h-1zM6 20h3v1h-3zM10 20h1v1h-1zM13 20h1v1h-1zM16 20h3v1h-3zM22 20h2v1h-2zM4 21h1v1h-1zM6 21h3v1h-3zM10 21h1v1h-1zM12 21h1v1h-1zM14 21h1v1h-1zM19 21h6v1h-6zM4 22h1v1h-1zM6 22h3v1h-3zM10 22h1v1h-1zM14 22h1v1h-1zM16 22h1v1h-1zM18 22h1v1h-1zM20 22h1v1h-1zM22 22h1v1h-1zM24 22h1v1h-1zM4 23h1v1h-1zM10 23h1v1h-1zM12 23h1v1h-1zM14 23h2v1h-2zM17 23h1v1h-1zM4 24h7v1h-7zM14 24h1v1h-1zM16 24h1v1h-1zM19 24h1v1h-1zM21 24h3v1h-3z\" fill=\"#000\"/></svg>" ; 43:26
+    1  Return r0
+
+fn index.unborderedStart (src/index.sk8) params=0 captures=0 frame=1
+    0  LoadConst r0, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 21 21\" shape-rendering=\"crispEdges\"><rect width=\"21\" height=\"21\" fill=\"#fff\"/><path d=\"M0 0h7v1h-7zM8 0h1v1h-1zM11 0h1v1h-1zM14 0h7v1h-7zM0 1h1v1h-1z" ; 47:28
+    1  Return r0
+
+fn index.main#1#1 (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=dark
+    0  JumpIfFalse r0, -> 3                 ; 82:66
+    1  LoadConst r1, "#"                    ; 82:75
+    2  Jump -> 4                            ; 82:66
+    3  LoadConst r1, "."                    ; 82:81
+    4  Return r1
+
+fn index.main#1 (src/index.sk8) params=1 captures=0 frame=7
+    ; r0=row
+    0  Move r4, r0                          ; 82:48
+    1  MakeClosure r6, index.main#1#1       ; 82:56
+    2  Move r5, r6
+    3  Call r4, @skate.array.$Item[].map    ; 82:48
+    4  Move r2, r4
+    5  LoadConst r3, ""                     ; 82:91
+    6  Call r2, @skate.array.string[].join  ; 82:48
+    7  Move r1, r2
+    8  Return r1

@@ -1863,7 +1863,7 @@ constant step = totp.verify(form.code, after = user.lastTotpStep) ?? fail Forbid
 - **Keys and passwords are taken as a `Secret`** (see *Secrets*): `hashPassword`, `verifyPassword`, `computeHmac`'s key, `EncryptionKey.parse`, `SigningKey.parse` and `Totp.parse`. Text in hand is wrapped with `Secret.create(text)`.
 - **Passwords:** `hashPassword(password)` gives a string to store (PBKDF2-HMAC-SHA-512, 220,000 iterations, in the PHC format, salt and settings inside); `verifyPassword(password, stored)` answers `'correct'`, `'incorrect'`, or `'outdated'` (correct, but made with older settings: store a new hash). `stored` may be `null` for an account that doesn't exist, and the time taken is the same.
 - **Encryption:** `EncryptionKey.parse(text)` reads 32 bytes of base64 (`skate keys encryption`, or `openssl rand -base64 32`), usually from the environment; a key can't be printed, logged or encoded. `key.encrypt(data, context)` seals with AES-256-GCM under a key derived for `context`, which isn't secret, isn't stored and must be given again to `decrypt`: sealed bytes moved to another row don't open. A context that never changes allows about four billion messages per key, so put an id in it.
-- **One-time codes (TOTP)** for authenticator apps: `Totp.generate()`, `toBase32()` (a `Secret<string>`, as sensitive as the secret) to store (encrypted) and `Totp.parse` to read back, `createSetupLink(issuer, account)` for the QR code the page draws, and `verify(code, after)`, which returns the time step matched, or `null`. Passing the last step accepted as `after` makes each code work once; limiting attempts is the app's job.
+- **One-time codes (TOTP)** for authenticator apps: `Totp.generate()`, `toBase32()` (a `Secret<string>`, as sensitive as the secret) to store (encrypted) and `Totp.parse` to read back, `createSetupLink(issuer, account)` for the link an authenticator app scans, which `@skate.qr` draws as a QR code (see *QR codes*), and `verify(code, after)`, which returns the time step matched, or `null`. Passing the last step accepted as `after` makes each code work once; limiting attempts is the app's job.
 - **Errors never repeat what was read**: a bad key, a bad TOTP secret, and `InvalidHex`, `InvalidBase64` and `InvalidBase32` say where and why, not what, since what's decoded is often a secret.
 - **Signatures:** `SigningKey.parse(pem)` and `VerifyingKey.parse(pem)` read ML-DSA-87 keys (FIPS 204, post-quantum), `key.sign(data)` gives 4,627 bytes, and `verifyingKey.verify(data, signature)` fails with `InvalidSignature`; `signingKey.verifyingKey` is the public half, and `toPem()` writes it for whoever checks. For a service that checks what another signed, with only the public key. `skate keys signing` makes a pair, and `skate keys encryption` an `EncryptionKey`.
 - **Not provided:** checking RSA, ECDSA or Ed25519 signatures (tokens from identity providers, passkeys, webhooks signed that way), MD5, and reading bcrypt or Argon2 hashes. No outside service checks ML-DSA signatures yet, and a pairing with a classical signature (as Germany's BSI and the EU recommend) is **(later)**.
@@ -1887,6 +1887,26 @@ return ok(response.setBody(thumbnail, 'image/jpeg'));
 - **`resize(width, height, fit, enlarge = false)`** fits the picture to a box without distorting it: `'cover'` fills the box and crops what overflows from the centre, `'inside'` keeps the whole picture as large as fits. There's no default fit. A picture smaller than the box isn't enlarged unless `enlarge` says so (under `'cover'` it's cropped to the box's shape at its own size). Resampling is Lanczos3. To fix only the width, give the picture's own height with `'inside'`: `resize(1600, photo.height, 'inside')`.
 - **A thumbnail takes a worker's time** (tens of milliseconds for a phone photo), so make it once, when the picture arrives, and store it (`bytes` binds as a BLOB), rather than for each view.
 - **(later):** WebP output, crop and rotate, `'contain'` with a background colour, blur and sharpen, overlays and text, AVIF and HEIC, animation, reading at a reduced size.
+
+### QR codes
+
+<!-- fragment: lines from a handler that returns a `Result<Response, Error>` -->
+```sk8
+import @skate.qr [QrCode];
+
+constant code = try QrCode.encode(totp.createSetupLink('Skate Shop', user.email));
+return ok(response.setHtml(html`<div style="max-width: 16rem">{code.toSvg()}</div>`));
+```
+
+`@skate.qr` makes QR codes (ISO/IEC 18004) and draws them for a page: one type, a function to make one and one to draw it. The case it's for is the TOTP setup page, where an authenticator app scans the `otpauth://` link `createSetupLink` gives; tickets, payment links and "open this on your phone" are the same job.
+
+- **`QrCode.encode(text, correction = 'medium')`** makes the smallest code that holds `text`, as its UTF-8 in byte mode: a version from 1 to 40, 21 to 177 modules a side, chosen by length. **`correction`** is how much damage the code survives: `'low'`, `'medium'`, `'quartile'` or `'high'` (the standard's L, M, Q and H, about 7%, 15%, 25% and 30%); higher means a bigger code for the same text, and the code has exactly the level asked for, never more. The mask is the one the standard's penalty scoring prefers; encoders read that scoring differently, so another encoder may draw the same text with another mask, and every mask reads the same.
+- **UTF-8, with no ECI header.** The standard's default for byte mode is ISO 8859-1, but phone readers take UTF-8 and some refuse the header that would say so, so `é` and emoji are written as UTF-8 bytes and read back as themselves.
+- **Text too long for the largest code is a `QrTooLong`**, with the text's `length` in bytes, the `maximum` the largest code holds and the `correction`; its message says to shorten the text or lower the correction, with both numbers. The largest code holds 2,953 bytes at `'low'`, 2,331 at `'medium'`, 1,663 at `'quartile'` and 1,273 at `'high'`. Making a code can't fail otherwise.
+- **`toSvg(border = 4)`** draws the code as an `Html`: an `<svg>` element with a white square and the dark modules as one black path, and `border` light modules on every side (the standard asks for 4; a negative one panics). It has a `viewBox` and no size, so it fills the box it's put in and the page's CSS decides how large; it goes into an `html` template as a hole, and a text template, `` `{code.toSvg()}` ``, gives its markup for a file.
+- **`modules`** is the grid, `boolean[][]`, row by row from the top, `true` for dark, without the border: for drawing it some other way.
+- **It needs no capability**: making and drawing a code is arithmetic on the text.
+- **(later):** PNG output (it needs an `Image` made from pixels), colours, a logo in the middle, Micro QR, kanji mode, structured append, `bytes` input, and reading a code.
 
 ### Compression
 
