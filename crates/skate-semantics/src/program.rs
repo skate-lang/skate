@@ -422,14 +422,14 @@ impl Program {
             let mut paths = Vec::new();
             collect(&package.source_root, &mut paths)?;
             paths.sort();
-            for path in paths {
+            let locals = module_paths(&package.source_root, &paths)?;
+            for (path, local) in paths.into_iter().zip(locals) {
                 // A package's tests are its own: a dependent never runs them.
                 if path.to_string_lossy().ends_with(".test.sk8") {
                     continue;
                 }
                 let text = std::fs::read_to_string(&path)
                     .map_err(|error| format!("couldn't read {}: {error}", path.display()))?;
-                let local = module_path(&package.source_root, &path);
                 let relative = path.strip_prefix(&package.source_root).unwrap_or(&path);
                 // Not `<@…>`: that marks the standard library's files,
                 // which a log entry skips to find the app's line.
@@ -442,16 +442,20 @@ impl Program {
                 program.add_package_file(&package.info.name, &local, &display, text);
             }
         }
-        for path in project.source_files()? {
+        let paths = project.source_files()?;
+        let modules = module_paths(&project.source_root, &paths)?;
+        for (path, module) in paths.into_iter().zip(modules) {
             let canonical = path.canonicalize().unwrap_or_else(|_| path.clone());
             let text = match overlays.get(&canonical) {
                 Some(text) => text.clone(),
                 None => std::fs::read_to_string(&path)
                     .map_err(|error| format!("couldn't read {}: {error}", path.display()))?,
             };
-            let module = module_path(&project.source_root, &path);
+            // Shown composed in every message, as the module is.
             let display = path.strip_prefix(&project.root).unwrap_or(&path);
-            let id = program.add_file(&module, &display.display().to_string(), text);
+            let display =
+                skate_syntax::names::normalized(&display.display().to_string()).into_owned();
+            let id = program.add_file(&module, &display, text);
             if path == project.entrypoint {
                 program.entrypoint = Some(id);
             }
@@ -569,12 +573,48 @@ fn collect(dir: &Path, found: &mut Vec<PathBuf>) -> Result<(), String> {
     Ok(())
 }
 
-/// `src/lib/users.sk8` under `src` is `lib.users`.
+/// `src/lib/users.sk8` under `src` is `lib.users`. A file or folder
+/// name is a name in an import path, so it's composed (NFC) like any
+/// other: a name a file system or git stored decomposed still matches
+/// `import lib.café`.
 fn module_path(source_root: &Path, path: &Path) -> String {
     let relative = path.strip_prefix(source_root).unwrap_or(path);
     let text = relative.to_string_lossy();
     let text = text.strip_suffix(".sk8").unwrap_or(&text);
-    text.replace(['/', '\\'], ".")
+    skate_syntax::names::normalized(&text.replace(['/', '\\'], ".")).into_owned()
+}
+
+/// Each file's module path, refusing two files whose names compose to
+/// one: `café.sk8` written once with `é` and once with `e` and an
+/// accent would be two files `import lib.café` could mean.
+fn module_paths(source_root: &Path, paths: &[PathBuf]) -> Result<Vec<String>, String> {
+    let mut seen: std::collections::HashMap<String, &PathBuf> = std::collections::HashMap::new();
+    let mut modules = Vec::with_capacity(paths.len());
+    for path in paths {
+        let module = module_path(source_root, path);
+        if let Some(other) = seen.insert(module.clone(), path) {
+            let shown = |p: &Path| {
+                let relative = p.strip_prefix(source_root).unwrap_or(p).to_string_lossy();
+                format!(
+                    "`{}` ({})",
+                    relative,
+                    relative
+                        .chars()
+                        .filter(|c| !c.is_ascii())
+                        .map(|c| format!("U+{:04X}", c as u32))
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                )
+            };
+            return Err(format!(
+                "{} and {} are both the file `{module}`: their names differ only in how their letters are composed, so an import can't tell them apart. Rename or remove one of them.",
+                shown(other),
+                shown(path)
+            ));
+        }
+        modules.push(module);
+    }
+    Ok(modules)
 }
 
 /// A Skate project: a directory with a `skate.toml`.
@@ -750,4 +790,49 @@ fn refused(config: &Path, refusal: &skate_diagnostics::Diagnostic) -> String {
         line.push_str(&format!("; {}", help.message));
     }
     line
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A file name is composed like any name, so one stored decomposed
+    /// still matches its import. The case that runs is
+    /// `corpus/features/unicode_names`, which `skate-conformance`'s
+    /// `normalization` test also loads with its file names decomposed.
+    #[test]
+    fn a_file_name_is_composed() {
+        let root = Path::new("src");
+        let decomposed = root.join("lib/e\u{301}cole.sk8");
+        assert_eq!(module_path(root, &decomposed), "lib.\u{e9}cole");
+        // A folder too.
+        let folder = root.join("cafe\u{301}/menu.sk8");
+        assert_eq!(module_path(root, &folder), "caf\u{e9}.menu");
+    }
+
+    /// Two files whose names compose to one are an error naming both.
+    /// This can't be a project on disk here: APFS, like most macOS file
+    /// systems, treats the two spellings as one name, so it can't hold
+    /// both, while Linux file systems and git can.
+    #[test]
+    fn two_files_composing_to_one_name_are_refused() {
+        let root = Path::new("src");
+        let paths = [
+            root.join("lib/caf\u{e9}.sk8"),
+            root.join("lib/cafe\u{301}.sk8"),
+        ];
+        let error = module_paths(root, &paths).expect_err("two files, one module");
+        assert_eq!(
+            error,
+            "`lib/caf\u{e9}.sk8` (U+00E9) and `lib/cafe\u{301}.sk8` (U+0301) are both the file \
+             `lib.caf\u{e9}`: their names differ only in how their letters are composed, so an \
+             import can't tell them apart. Rename or remove one of them."
+        );
+        // Merely similar names are two files.
+        let paths = [root.join("lib/caf\u{e9}.sk8"), root.join("lib/cafe.sk8")];
+        assert_eq!(
+            module_paths(root, &paths).unwrap(),
+            ["lib.caf\u{e9}", "lib.cafe"]
+        );
+    }
 }

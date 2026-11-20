@@ -61,7 +61,12 @@ fn copy(from: &Path, to: &Path) -> bool {
         .flatten()
     {
         let path = entry.path();
-        let target = to.join(entry.file_name());
+        // A file or folder name is a name in an import path, so it's
+        // decomposed too, as old macOS or git can store one.
+        let name = entry.file_name().to_string_lossy().to_string();
+        let decomposed: String = name.nfd().collect();
+        changed |= decomposed != name;
+        let target = to.join(decomposed);
         if path.is_dir() {
             // A rejection beside the feature is a case of its own.
             if entry.file_name() != "rejects" {

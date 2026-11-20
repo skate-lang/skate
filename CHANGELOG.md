@@ -186,7 +186,10 @@ do for you.
   `ｕｓｅｒ`, the ligature `ﬁ`, mathematical `𝐱`) are refused in a name
   (E0019) and `skate check --write` writes the ordinary letters; an
   invisible letter inside a name (a zero-width joiner, a Hangul
-  filler) is E0018. Emoji aren't names yet.
+  filler) is E0018. Emoji aren't names yet. File and folder names in
+  an import path may use them too (`import lib.élèves [Élève];`),
+  composed when read from disk; two files whose names compose to one
+  are refused.
 - **Two declared names that look the same are refused** (E0228):
   `paypal` beside `pаypal` with a Cyrillic `а`, or a look-alike of a
   standard library name such as `Rеsponse`. Two ASCII names are never

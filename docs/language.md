@@ -50,6 +50,7 @@ A description of Skate as currently designed. Skate is young: this document will
 - **One name that mixes Latin with look-alike letters of another script is a warning** (L0019): `аdmin` reads as `admin` and isn't. Only when every letter outside Latin has a Latin look-alike, so `setИмя` doesn't warn, and a name wholly in one script never does (`хорошо`).
 - **An unknown name or a field the type lacks says when it looks like one that exists**, or when a quoted key spells a field with its letters composed differently (`'cafe\u{301}'` for the field `café`): a quoted key is text, compared as written.
 - A Unicode upgrade can make two names that compiled into a look-alike pair; the changelog says so when one does.
+- **File and folder names in an import path may use letters from any script** (`import lib.élèves [Élève];` reads `src/lib/élèves.sk8`). Each is a name, composed when it's read from disk, so a name a file system or git stored decomposed still matches; two files whose names compose to one are refused, naming both. Package and namespace names (`@acme.billing`) stay ASCII lowercase. A path given to `FileReader.open` or `[files]` is text, not a name, and is used exactly as written.
 
 ### Operator precedence (highest first)
 
