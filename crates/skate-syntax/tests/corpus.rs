@@ -69,6 +69,7 @@ fn never_gets_stuck_on_garbage() {
         "]",
         "<",
         ">",
+        ">=",
         "|",
         "=>",
         ".",
@@ -148,8 +149,64 @@ fn valid_unformatted_forms_parse() {
         "type T = { a: integer, b: string, };",
         "constant h = f(a, b,);",
         "constant m = match (x) { 'a' => 1, else => 2 };",
+        "constant tags: Map<string,string>=Map();",
+        "type Lookup<$Value>= Map<string, $Value>;",
     ] {
         let parsed = parse(text);
         assert!(parsed.errors().is_empty(), "{text}: {:#?}", parsed.errors());
     }
+}
+
+/// `>=` straight after a type argument list is the list's `>` and then
+/// `=`: the lexer joins them, and the parser splits them again, into two
+/// tokens in two nodes. A comparison keeps its `>=`. The formatter's
+/// round trip is in `skate-format`'s tests.
+#[test]
+fn a_type_argument_list_closes_before_an_equals_sign() {
+    use skate_syntax::SyntaxKind::*;
+    let tokens = |text: &str| {
+        let parsed = parse(text);
+        assert!(parsed.errors().is_empty(), "{text}: {:#?}", parsed.errors());
+        parsed
+            .syntax_node()
+            .descendants_with_tokens()
+            .filter_map(|e| e.into_token())
+            .filter(|t| !t.kind().is_trivia())
+            .map(|t| (t.kind(), t.text().to_string(), t.parent().unwrap().kind()))
+            .collect::<Vec<_>>()
+    };
+    let closing = |text: &str| {
+        tokens(text)
+            .into_iter()
+            .filter(|(kind, ..)| matches!(kind, GT | EQ | GTEQ))
+            .collect::<Vec<_>>()
+    };
+    let token = |kind, text: &str, parent| (kind, text.to_string(), parent);
+    assert_eq!(
+        closing("constant tags: Map<string,string>=Map();"),
+        [
+            token(GT, ">", GENERIC_ARG_LIST),
+            token(EQ, "=", BINDING_DECL),
+        ]
+    );
+    assert_eq!(
+        closing("constant nested: Map<string, Map<string,string>>=Map();"),
+        [
+            token(GT, ">", GENERIC_ARG_LIST),
+            token(GT, ">", GENERIC_ARG_LIST),
+            token(EQ, "=", BINDING_DECL),
+        ]
+    );
+    assert_eq!(
+        closing("type Lookup<$Value>= Map<string, $Value>;"),
+        [
+            token(GT, ">", GENERIC_PARAM_LIST),
+            token(EQ, "=", TYPE_DECL),
+            token(GT, ">", GENERIC_ARG_LIST),
+        ]
+    );
+    assert_eq!(
+        closing("constant atLeast = count>=3;"),
+        [token(EQ, "=", BINDING_DECL), token(GTEQ, ">=", BIN_EXPR),]
+    );
 }

@@ -412,7 +412,7 @@ fn delimited(
 ) {
     p.bump(open);
     let mut keys_reported = false;
-    while !p.at(close) && !p.at_eof() {
+    while !at_close(p, close) && !p.at_eof() {
         let before = p.position();
         // An element that claims success without consuming anything would
         // loop forever; treat it as no element.
@@ -423,7 +423,7 @@ fn delimited(
             p.err_and_bump(&format!("expected {what}"));
             continue;
         }
-        if p.at(close) {
+        if at_close(p, close) {
             break;
         }
         if !p.eat(COMMA) {
@@ -509,5 +509,16 @@ fn delimited(
         }
     }
     let close_text = close.fixed_text().unwrap_or("");
+    at_close(p, close);
     p.expect(close, &format!("`{close_text}`"));
+}
+
+/// Whether the list ends here. A list of types ends at `>`, which the
+/// lexer joins to an `=` after it: `Map<string, string>=` closes the list
+/// and then assigns, so the `>=` is split into the two.
+fn at_close(p: &mut Parser<'_>, close: SyntaxKind) -> bool {
+    if close == GT && p.at(GTEQ) {
+        p.split_current(GT, EQ);
+    }
+    p.at(close)
 }

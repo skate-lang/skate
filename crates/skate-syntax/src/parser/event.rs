@@ -16,6 +16,10 @@ pub(crate) enum Event {
     Finish,
     /// The next non-trivia token belongs here.
     Token,
+    /// The next `len` bytes of the next non-trivia token belong here, as
+    /// a token of `kind`: a token the parser split, such as the `>` and
+    /// `=` of `Map<string, string>=`.
+    Part { kind: SyntaxKind, len: usize },
 }
 
 /// Kind used for start events whose node isn't (or will never be)

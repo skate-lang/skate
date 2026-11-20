@@ -714,6 +714,9 @@ do for you.
 - A getter in the body of a type declared inside a function is a
   member, as a top-level type's is. Reading it was E0325, "no field,
   property or function".
+- `>=` straight after a list of type arguments closes the list and
+  then assigns: `constant tags: Map<string,string>=Map();` parses as
+  `Map<string, string> = Map()`. It was two E0100 errors about `>=`.
 
 ## 0.2 (2026-11-16)
 

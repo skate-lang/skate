@@ -14,7 +14,7 @@ pub(crate) mod event;
 pub(crate) mod grammar;
 
 use std::cell::Cell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 pub(crate) use event::Event;
@@ -31,6 +31,9 @@ pub(crate) struct Parser<'t> {
     lexed: &'t LexedStr<'t>,
     /// Lexer indices of the tokens the parser sees (not trivia).
     tokens: Vec<usize>,
+    /// Tokens the parser split into parts, by position in `tokens`: each
+    /// part's kind and range (`>=` closing `Map<string, string>=`).
+    parts: HashMap<usize, (SyntaxKind, Range<usize>)>,
     pos: usize,
     events: Vec<Event>,
     errors: Vec<SyntaxError>,
@@ -64,6 +67,7 @@ impl<'t> Parser<'t> {
         Parser {
             lexed,
             tokens,
+            parts: HashMap::new(),
             pos: 0,
             events: Vec::new(),
             errors: Vec::new(),
@@ -87,9 +91,43 @@ impl<'t> Parser<'t> {
         let steps = self.steps.get();
         assert!(steps < STEP_LIMIT, "the parser is stuck");
         self.steps.set(steps + 1);
+        self.kind_at(self.pos + n)
+    }
+
+    /// The kind of the token at position `at` in `tokens`, or of the
+    /// part of one it is.
+    fn kind_at(&self, at: usize) -> SyntaxKind {
+        if let Some((kind, _)) = self.parts.get(&at) {
+            return *kind;
+        }
         self.tokens
-            .get(self.pos + n)
+            .get(at)
             .map_or(EOF, |&index| self.lexed.kind(index))
+    }
+
+    /// The byte range of the token at position `at`, or of the part of
+    /// one it is.
+    fn range_at(&self, at: usize) -> Option<Range<usize>> {
+        if let Some((_, range)) = self.parts.get(&at) {
+            return Some(range.clone());
+        }
+        self.tokens.get(at).map(|&index| self.lexed.range(index))
+    }
+
+    /// Splits the current token after its first character, into `first`
+    /// and `rest`: `>=` after a type argument list is the list's `>` and
+    /// then `=`, as the lexer can't know that `Map<string, string>=` closes
+    /// a list.
+    pub(crate) fn split_current(&mut self, first: SyntaxKind, rest: SyntaxKind) {
+        let range = self.current_range();
+        let Some(c) = self.text_at(range.clone()).chars().next() else {
+            return;
+        };
+        let middle = range.start + c.len_utf8();
+        let index = self.tokens[self.pos];
+        self.tokens.insert(self.pos + 1, index);
+        self.parts.insert(self.pos, (first, range.start..middle));
+        self.parts.insert(self.pos + 1, (rest, middle..range.end));
     }
 
     /// How many tokens have been consumed (for progress checks).
@@ -115,21 +153,17 @@ impl<'t> Parser<'t> {
 
     /// The text of the token `n` places ahead (empty past the end).
     pub(crate) fn nth_text(&self, n: usize) -> &'t str {
-        self.tokens
-            .get(self.pos + n)
-            .map_or("", |&index| self.lexed.text(index))
+        self.range_at(self.pos + n)
+            .map_or("", |range| self.text_at(range))
     }
 
     /// The byte range of the token `n` places ahead (an empty range at the
     /// end of the text past the end).
     pub(crate) fn nth_range(&self, n: usize) -> Range<usize> {
-        match self.tokens.get(self.pos + n) {
-            Some(&index) => self.lexed.range(index),
-            None => {
-                let end = self.lexed.text_len();
-                end..end
-            }
-        }
+        self.range_at(self.pos + n).unwrap_or_else(|| {
+            let end = self.lexed.text_len();
+            end..end
+        })
     }
 
     /// The source text in `range`.
@@ -161,16 +195,16 @@ impl<'t> Parser<'t> {
 
     /// The kind of the previous token, or `EOF` at the start.
     pub(crate) fn previous_kind(&self) -> SyntaxKind {
-        match self.pos.checked_sub(1).and_then(|i| self.tokens.get(i)) {
-            Some(&index) => self.lexed.kind(index),
+        match self.pos.checked_sub(1) {
+            Some(at) => self.kind_at(at),
             None => EOF,
         }
     }
 
     /// The text of the previous token, or `""` at the start.
     pub(crate) fn previous_text(&self) -> &'t str {
-        match self.pos.checked_sub(1).and_then(|i| self.tokens.get(i)) {
-            Some(&index) => self.text_at(self.lexed.range(index)),
+        match self.pos.checked_sub(1).and_then(|at| self.range_at(at)) {
+            Some(range) => self.text_at(range),
             None => "",
         }
     }
@@ -178,8 +212,8 @@ impl<'t> Parser<'t> {
     /// An empty range just after the previous token: where a missing token
     /// should go.
     pub(crate) fn after_previous(&self) -> Range<usize> {
-        let end = match self.pos.checked_sub(1).and_then(|i| self.tokens.get(i)) {
-            Some(&index) => self.lexed.range(index).end,
+        let end = match self.pos.checked_sub(1).and_then(|at| self.range_at(at)) {
+            Some(range) => range.end,
             None => 0,
         };
         end..end
@@ -208,9 +242,16 @@ impl<'t> Parser<'t> {
         if self.at_eof() {
             return;
         }
+        let event = match self.parts.get(&self.pos) {
+            Some((kind, range)) => Event::Part {
+                kind: *kind,
+                len: range.len(),
+            },
+            None => Event::Token,
+        };
         self.pos += 1;
         self.steps.set(0);
-        self.events.push(Event::Token);
+        self.events.push(event);
     }
 
     /// Consumes the current token if it's `kind`.

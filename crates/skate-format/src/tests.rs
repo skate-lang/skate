@@ -127,6 +127,23 @@ fn a_line_is_as_wide_as_it_shows() {
     assert_eq!(fmt(&ascii), ascii);
 }
 
+/// `>=` straight after a type argument list is the list's `>` and then
+/// `=`: the lexer joins them, and the parser splits them again. The
+/// trees are in `corpus/ok/bindings.sk8` and `corpus/ok/types.sk8`.
+#[test]
+fn a_type_argument_list_closes_before_an_equals_sign() {
+    let text = "type Lookup<$Value>= Map<string,$Value>;\n\
+                constant tags: Map<string,string>=Map();\n\
+                constant nested: Map<string, Map<string,string>>=Map();\n\
+                constant atLeast = count>=3;\n";
+    let expected = "type Lookup<$Value> = Map<string, $Value>;\n\
+                    constant tags: Map<string, string> = Map();\n\
+                    constant nested: Map<string, Map<string, string>> = Map();\n\
+                    constant atLeast = count >= 3;\n";
+    assert_eq!(fmt(text), expected);
+    assert_eq!(meaning(text), meaning(expected));
+}
+
 #[test]
 fn files_with_errors_are_refused() {
     assert!(format("constant a = ;").is_err());

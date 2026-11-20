@@ -47,6 +47,7 @@ pub(crate) fn build(lexed: &LexedStr<'_>, mut events: Vec<Event>) -> GreenNode {
     let mut builder = Builder {
         lexed,
         pos: 0,
+        split: 0,
         inner: GreenNodeBuilder::new(),
         open: Vec::new(),
     };
@@ -83,6 +84,7 @@ pub(crate) fn build(lexed: &LexedStr<'_>, mut events: Vec<Event>) -> GreenNode {
             }
             Event::Finish => builder.finish(),
             Event::Token => builder.token(),
+            Event::Part { kind, len } => builder.part(kind, len),
         }
     }
     builder.inner.finish()
@@ -92,6 +94,8 @@ struct Builder<'a> {
     lexed: &'a LexedStr<'a>,
     /// The next lexer token to place in the tree.
     pos: usize,
+    /// How much of the token at `pos` its parts have placed already.
+    split: usize,
     inner: GreenNodeBuilder<'static>,
     /// Kinds of the open nodes, innermost last.
     open: Vec<SyntaxKind>,
@@ -201,5 +205,21 @@ impl Builder<'_> {
         let pending = self.pending_trivia();
         self.eat_trivia(pending);
         self.push_token();
+    }
+
+    /// The next `len` bytes of the next token, as a token of `kind`.
+    fn part(&mut self, kind: SyntaxKind, len: usize) {
+        if self.split == 0 {
+            let pending = self.pending_trivia();
+            self.eat_trivia(pending);
+        }
+        let text = self.lexed.text(self.pos);
+        self.inner
+            .token(Self::raw(kind), &text[self.split..self.split + len]);
+        self.split += len;
+        if self.split == text.len() {
+            self.split = 0;
+            self.pos += 1;
+        }
     }
 }
