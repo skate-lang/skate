@@ -235,8 +235,9 @@ impl Client {
 /// scope), usually subscriptions.
 ///
 /// Its handler logs `heard TEXT on CHANNEL by LABEL`; a message `fail`
-/// fails, `sleep:N` holds its lane N milliseconds first, and `quiet`
-/// logs nothing. Its
+/// fails, `sleep:N` holds its lane N milliseconds first (logging
+/// `holding CHANNEL by LABEL` as it starts, for a test to wait for), and
+/// `quiet` logs nothing. Its
 /// `onMissed` logs `missed CHANNEL by LABEL`.
 ///
 /// - `/subscribe?name=n` (`&pattern=1` for a pattern), `/unsubscribe`,
@@ -267,6 +268,7 @@ constant heard = (context: Context, message: ChannelMessage): Result<void, Error
         fail SimpleError({ reason: 'the disk is full' });
     }
     if (message.text.startsWith('sleep:')) {
+        log('info', `holding {message.channel} by {context.label}`);
         pause(Duration.fromMilliseconds(integer.parse(message.text.replace('sleep:', '')) ?? panic('a number')));
     }
     log('info', `heard {message.text} on {message.channel} by {context.label}`);
@@ -672,7 +674,7 @@ fn a_slow_handler_holds_up_its_own_channel_only() {
     let mut client = redis.client();
     client.publish("a", b"sleep:500");
     client.publish("a", b"second");
-    std::thread::sleep(Duration::from_millis(100));
+    server.wait_for("holding a by one");
     client.publish("b", b"other");
     server.wait_for("heard second ");
     let said = server.messages();
@@ -893,7 +895,10 @@ fn falling_behind_the_buffer_drops_what_waits_and_runs_on_missed() {
     let server = project.serve();
     let mut client = redis.client();
     let text = |n: usize| format!("{n:x<128}");
+    // Each burst waits until the slow one is running: until then it's
+    // waiting too, and counts against the buffer.
     client.publish("news", b"sleep:500");
+    server.wait_for("holding news by one");
     for n in 1..=8 {
         client.publish("news", text(n).as_bytes());
     }
@@ -902,6 +907,7 @@ fn falling_behind_the_buffer_drops_what_waits_and_runs_on_missed() {
     assert!(server.lines("missed ").is_empty(), "{}", server.log());
 
     client.publish("news", b"sleep:500");
+    server.wait_for_count("holding news by one", 2);
     for n in 11..=19 {
         client.publish("news", text(n).as_bytes());
     }
@@ -1098,9 +1104,11 @@ fn shutdown_drops_what_waits_and_says_how_many() {
     let server = project.serve();
     let mut client = redis.client();
     client.publish("news", b"sleep:800");
+    server.wait_for("holding news by one");
     for n in 1..=5 {
         client.publish("news", n.to_string().as_bytes());
     }
+    // Time for the five to reach the server, which logs nothing then.
     std::thread::sleep(Duration::from_millis(200));
     let started = Instant::now();
     let log = server.stop();
@@ -1166,6 +1174,8 @@ fn unsubscribing_drops_what_waits_in_the_lane() {
     let mut client = redis.client();
     client.publish("news", b"sleep:600");
     client.publish("news", b"waiting");
+    server.wait_for("holding news by one");
+    // Time for `waiting` to reach the server, which logs nothing then.
     std::thread::sleep(Duration::from_millis(200));
     assert_eq!(
         server.get("/unsubscribe?name=news"),
