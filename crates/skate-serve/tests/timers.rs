@@ -330,6 +330,8 @@ fn a_timer_that_fails_is_logged_with_its_key() {
     let server = project.serve();
     server.get("/fail?key=boom&ms=100");
     server.wait_for("the timer `boom` failed: ");
+    // Its trace follows, a line at a time.
+    server.wait_for("  failed at failing (src/index.sk8:");
     std::thread::sleep(Duration::from_millis(300));
     let log = server.log();
     let failed: Vec<&str> = log
@@ -416,6 +418,10 @@ fn a_reload_drops_the_old_version_s_timers_once_it_is_released() {
     );
     assert_eq!(slow.join().unwrap(), (200, "one".into()));
     server.wait_for("version 1 has finished its last request");
+    // The log is read a line at a time: the line after the release
+    // line may not be in it yet, and the one wanted is waited for.
+    server.wait_for("version 1: ");
+    server.wait_for("fired start on two");
     let log = server.log();
     assert_eq!(
         after_release(&log, 1).as_deref(),
@@ -437,6 +443,7 @@ fn a_reload_drops_the_old_version_s_timers_once_it_is_released() {
     // single timer says it in the singular.
     server.get("/set?key=last&ms=60000");
     signal_and_release(&server, &project, "three", 2);
+    server.wait_for("version 2: ");
     let log = server.log();
     assert_eq!(
         after_release(&log, 2).as_deref(),
@@ -444,12 +451,13 @@ fn a_reload_drops_the_old_version_s_timers_once_it_is_released() {
         "{log}"
     );
     signal_and_release(&server, &project, "four", 3);
-    let log = server.log();
+    // No second line is looked for in the whole log, once the server
+    // has written everything.
+    let log = server.stop();
     assert!(
         after_release(&log, 3).is_none_or(|next| !next.starts_with("version 3:")),
         "{log}"
     );
-    let log = server.stop();
     assert!(!log.contains("fired reminder:"), "{log}");
 }
 
@@ -581,14 +589,10 @@ fn a_reload_that_changes_the_timer_maximum_is_refused() {
         refused.starts_with("reload refused, so version 1 keeps serving: "),
         "{refused}"
     );
-    assert!(
-        server
-            .messages()
-            .iter()
-            .any(|m| m.trim() == "timers.maximum: 100000 → 5"),
-        "{}",
-        server.log()
-    );
+    // The setting is named on a line of the entry's own, which may
+    // arrive after the first.
+    let named = server.wait_for("  timers.maximum: ");
+    assert_eq!(named.trim(), "timers.maximum: 100000 → 5");
     assert_eq!(server.get("/"), (200, "one".into()));
     server.stop();
 }
