@@ -163,6 +163,20 @@ do for you.
   far over it is, and `code.toSvg()` draws it as `Html` for a page, so
   a TOTP setup page needs no JavaScript: `examples/two-factor` is one.
   `modules` is the grid itself.
+- **An embedded file by a pattern**, for frontend builds that put a
+  content hash in each name: `embedFile('assets/app.*.css')` embeds the
+  one file the pattern matches, where `*` stands for any characters
+  within one part of the path, never `/`. No match (E0766) or more
+  than one (E0767) is a `skate check` error saying what's there, and
+  `**` is refused (E0652). `file.path` is now the path read, and the
+  new `file.name` is its last part, so `` routes.addFile(`/{css.name}`,
+  css, immutable = true) `` serves it under its own name, as a fixed
+  route `skate check` still reads for conflicts and `skate routes`
+  lists. `immutable = true` sends `Cache-Control: public,
+  max-age=31536000, immutable` instead of `no-cache`. In development
+  the server watches the pattern, not the file it last matched, so a
+  new build's file is picked up with no restart, and so is a message
+  catalog added beside the others for `addMessages`.
 - **Steps and route groups.** A step is a handler with a fourth
   parameter, `next: Handler<UserContext>`: it can answer without
   calling `next`, run code after it, `.catch` what it returned, and

@@ -119,9 +119,6 @@ language as currently designed; this file lists what comes after it.
   animation, reading a JPEG at a reduced size, and converting a file's
   colour profile to sRGB (colours are kept as the file has them today).
 
-- **Embedding a file by pattern.** `embedFile('assets/app.*.css')`
-  matching exactly one file, for frontend builds whose output names
-  carry a content hash, with `file.name` for the name on disk.
 - **More compression.** `@skate.compression` has `compress` and
   `decompress` for gzip and zstd on whole `bytes`. To come: streaming,
   with `@skate.io`; brotli, for pre-compressed static files; compressing
