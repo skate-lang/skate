@@ -1,0 +1,1079 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`IpAddress.parse` reads IPv4 and IPv6 text into one type, which a template writes back in RFC 5952's canonical form; `bytes` is its 4 or 16 bytes in network order and `version` its family; `==` compares the address, not the spelling, and keeps a mapped address apart from its IPv4 one; `<` puts IPv4 first, then numeric order; a refusal says what to write instead, and `bytes.fromHex` given an address names `IpAddress.parse`"
+---
+SOURCE_FILE
+  COMMENT "// feature: `IpAddress.parse` reads IPv4 and IPv6 text into one type, which a template writes back in RFC 5952's canonical form; `bytes` is its 4 or 16 bytes in network order and `version` its family; `==` compares the address, not the spelling, and keeps a mapped address apart from its IPv4 one; `<` puts IPv4 first, then numeric order; a refusal says what to write instead, and `bytes.fromHex` given an address names `IpAddress.parse`"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"IP addresses\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { canonical: ['192.0.2.1', '2001:db8::1', '2001:db8:0:0:1::', '2001:db8::1:0:0:1', '::ffff:192.0.2.1', '::', '0.0.0.0'], equal: 'true false false', hexAddress: 'this isn\\'t hexadecimal: the character at 2 is neither a hex digit nor a space, and only whitespace may separate bytes (this reads like an IP address: read it with `IpAddress.parse` from `@skate.network`)', hexBytes: 'this isn\\'t hexadecimal: the character at 2 is neither a hex digit nor a space, and only whitespace may separate bytes', ordered: 'true true true true false', refused: ['`fe80::1%eth0` isn\\'t an IP address: `%eth0` is a zone, which names a network interface on one machine, and an `IpAddress` holds no zone: write `fe80::1`', '`010.0.0.1` isn\\'t an IP address: `010` has a leading zero, which some readers take as octal: write `10` if it\\'s decimal', '`[2001:db8::1]` isn\\'t an IP address: the brackets are how a URL writes an IPv6 address, not part of it: write `2001:db8::1`', '`127.1` isn\\'t an IP address: it has 2 numbers, and an IPv4 address has four (a shortened form such as `127.1` isn\\'t read)'], shown: '<td>2001:db8::1</td> 192.0.2.1', versions: '4 6 6', wire: ['c0000201', '20010db8000000000000000000000001', '00000000000000000000ffffc0000201'] }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "errors"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "InvalidHex"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "html"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "html"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "network"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "InvalidAddress"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "IpAddress"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "address"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "text"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "IpAddress"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BIN_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "IpAddress"
+            DOT "."
+            NAME_REF
+              IDENT "parse"
+          ARG_LIST
+            L_PAREN "("
+            NAME_REF
+              IDENT "text"
+            R_PAREN ")"
+        WHITESPACE " "
+        QUESTION2 "??"
+        WHITESPACE " "
+        CALL_EXPR
+          NAME_REF
+            IDENT "panic"
+          ARG_LIST
+            L_PAREN "("
+            LITERAL
+              STRING "'an address'"
+            R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// The text a template writes for the address `text` reads as."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "canonical"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "text"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      TEMPLATE_LITERAL
+        TEMPLATE_START "`"
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          CALL_EXPR
+            NAME_REF
+              IDENT "address"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "text"
+              R_PAREN ")"
+          HOLE_END "}"
+        TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "refusal"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "text"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "IpAddress"
+            DOT "."
+            NAME_REF
+              IDENT "parse"
+          ARG_LIST
+            L_PAREN "("
+            NAME_REF
+              IDENT "text"
+            R_PAREN ")"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "refused"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "InvalidAddress"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "refused"
+            DOT "."
+            NAME_REF
+              IDENT "message"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          TYPE_PAT
+            PATH_TYPE
+              NAME_REF
+                IDENT "IpAddress"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "panic"
+            ARG_LIST
+              L_PAREN "("
+              TEMPLATE_LITERAL
+                TEMPLATE_START "`"
+                TEMPLATE_HOLE
+                  HOLE_START "{"
+                  NAME_REF
+                    IDENT "text"
+                  HOLE_END "}"
+                TEMPLATE_FRAGMENT
+                  TEMPLATE_TEXT " should be refused"
+                TEMPLATE_END "`"
+              R_PAREN ")"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// `text` comes in as a parameter, so this is the runtime refusal, not"
+    WHITESPACE "\n"
+    COMMENT "// the lint a literal gets."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "hexProblem"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "text"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "bytes"
+            DOT "."
+            NAME_REF
+              IDENT "fromHex"
+          ARG_LIST
+            L_PAREN "("
+            NAME_REF
+              IDENT "text"
+            R_PAREN ")"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "refused"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "InvalidHex"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "refused"
+            DOT "."
+            NAME_REF
+              IDENT "message"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "data"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "bytes"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "data"
+              DOT "."
+              NAME_REF
+                IDENT "toHex"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "canonical"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              ARRAY_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                L_BRACK "["
+                R_BRACK "]"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "equal"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "hexAddress"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "hexBytes"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "ordered"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "refused"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              ARRAY_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                L_BRACK "["
+                R_BRACK "]"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "shown"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "versions"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "wire"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              ARRAY_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                L_BRACK "["
+                R_BRACK "]"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "server"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "address"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'2001:db8::1'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "mapped"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "address"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'::ffff:192.0.2.1'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "v4"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "address"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'192.0.2.1'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// Uppercase and leading zeros go; the longest run of zero"
+                WHITESPACE "\n        "
+                COMMENT "// groups is `::`, not the first, and of two as long the first."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "canonical"
+                COLON ":"
+                WHITESPACE " "
+                ARRAY_EXPR
+                  L_BRACK "["
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "canonical"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'192.0.2.1'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "canonical"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'2001:0DB8:0000:0000:0000:0000:0000:0001'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "canonical"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'2001:db8:0:0:1:0:0:0'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "canonical"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'2001:db8:0:0:1:0:0:1'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "canonical"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'::FFFF:192.0.2.1'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "canonical"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'0:0:0:0:0:0:0:0'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "canonical"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'0.0.0.0'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  R_BRACK "]"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// Two spellings of one address are equal; a mapped address"
+                WHITESPACE "\n        "
+                COMMENT "// isn't its IPv4 address; and neighbours differ."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "equal"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      NAME_REF
+                        IDENT "server"
+                      WHITESPACE " "
+                      EQ2 "=="
+                      WHITESPACE " "
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "address"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'2001:DB8:0:0:0:0:0:1'"
+                          R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      NAME_REF
+                        IDENT "mapped"
+                      WHITESPACE " "
+                      EQ2 "=="
+                      WHITESPACE " "
+                      NAME_REF
+                        IDENT "v4"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      NAME_REF
+                        IDENT "v4"
+                      WHITESPACE " "
+                      EQ2 "=="
+                      WHITESPACE " "
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "address"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'192.0.2.2'"
+                          R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// Numeric, not text, order (`'10.0.0.10' < '10.0.0.9'` as"
+                WHITESPACE "\n        "
+                COMMENT "// strings); IPv4 before IPv6, though `::` is all zeros."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "ordered"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "address"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'10.0.0.9'"
+                          R_PAREN ")"
+                      WHITESPACE " "
+                      LT "<"
+                      WHITESPACE " "
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "address"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'10.0.0.10'"
+                          R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "address"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'255.255.255.255'"
+                          R_PAREN ")"
+                      WHITESPACE " "
+                      LT "<"
+                      WHITESPACE " "
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "address"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'::'"
+                          R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "address"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'::1'"
+                          R_PAREN ")"
+                      WHITESPACE " "
+                      GT ">"
+                      WHITESPACE " "
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "address"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'::'"
+                          R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      NAME_REF
+                        IDENT "v4"
+                      WHITESPACE " "
+                      LTEQ "<="
+                      WHITESPACE " "
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "address"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'192.0.2.1'"
+                          R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "address"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'10.0.0.10'"
+                          R_PAREN ")"
+                      WHITESPACE " "
+                      LT "<"
+                      WHITESPACE " "
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "address"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'10.0.0.9'"
+                          R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "versions"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "v4"
+                      DOT "."
+                      NAME_REF
+                        IDENT "version"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "server"
+                      DOT "."
+                      NAME_REF
+                        IDENT "version"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "mapped"
+                      DOT "."
+                      NAME_REF
+                        IDENT "version"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "wire"
+                COLON ":"
+                WHITESPACE " "
+                ARRAY_EXPR
+                  L_BRACK "["
+                  CALL_EXPR
+                    FIELD_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "v4"
+                        DOT "."
+                        NAME_REF
+                          IDENT "bytes"
+                      DOT "."
+                      NAME_REF
+                        IDENT "toHex"
+                    ARG_LIST
+                      L_PAREN "("
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE " "
+                  CALL_EXPR
+                    FIELD_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "server"
+                        DOT "."
+                        NAME_REF
+                          IDENT "bytes"
+                      DOT "."
+                      NAME_REF
+                        IDENT "toHex"
+                    ARG_LIST
+                      L_PAREN "("
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE " "
+                  CALL_EXPR
+                    FIELD_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "mapped"
+                        DOT "."
+                        NAME_REF
+                          IDENT "bytes"
+                      DOT "."
+                      NAME_REF
+                        IDENT "toHex"
+                    ARG_LIST
+                      L_PAREN "("
+                      R_PAREN ")"
+                  R_BRACK "]"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "shown"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    TEMPLATE_LITERAL
+                      NAME_REF
+                        IDENT "html"
+                      TEMPLATE_START "`"
+                      TEMPLATE_FRAGMENT
+                        TEMPLATE_TEXT "<td>"
+                      TEMPLATE_HOLE
+                        HOLE_START "{"
+                        NAME_REF
+                          IDENT "server"
+                        HOLE_END "}"
+                      TEMPLATE_FRAGMENT
+                        TEMPLATE_TEXT "</td>"
+                      TEMPLATE_END "`"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    NAME_REF
+                      IDENT "v4"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "refused"
+                COLON ":"
+                WHITESPACE " "
+                ARRAY_EXPR
+                  L_BRACK "["
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "refusal"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'fe80::1%eth0'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "refusal"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'010.0.0.1'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "refusal"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'[2001:db8::1]'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "refusal"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'127.1'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  R_BRACK "]"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "hexAddress"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "hexProblem"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'10.0.0.1'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "hexBytes"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "hexProblem"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'de:ad'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

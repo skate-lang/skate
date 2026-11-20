@@ -1,0 +1,56 @@
+// Addresses on a network: `import @skate.network [IpAddress];`
+//
+// One type for both families. `IpAddress.parse('203.0.113.9')` and
+// `IpAddress.parse('2001:db8::1')` give an `IpAddress`; `{address}` in
+// a template writes it back in its one canonical spelling.
+//
+// What it can't do yet: ranges (`10.0.0.0/8`), ports, zones
+// (`fe80::1%eth0`), host names, or making an address from its bytes.
+
+import @skate.typing [opaque];
+
+// An IPv4 or IPv6 address, read and checked. What it holds is its
+// bytes in network order: 4 for IPv4, 16 for IPv6.
+//
+// An IPv4-mapped IPv6 address (`::ffff:192.0.2.1`) is an IPv6 address,
+// as it was written: it isn't equal to `192.0.2.1`, and it's written
+// back as `::ffff:192.0.2.1`. Treating the two as one would make `==`
+// answer a question about routing that the text didn't ask.
+export type IpAddress = opaque(bytes);
+
+// Text that isn't an IP address: `reason` says why, and what to write
+// instead where there's one thing it could have meant.
+export type InvalidAddress extends Error = {
+    text: string,
+    reason: string,
+    getter message: string = (self) => `\`{self.text}\` isn't an IP address: {self.reason}`,
+};
+
+// `text` read as an IPv4 address (`192.0.2.1`: four numbers from 0 to
+// 255, with no leading zeros, since `010` reads as 8 in some readers
+// and 10 in others) or an IPv6 address (`2001:db8::1`, in either case,
+// with `::` and an IPv4 tail as RFC 4291 writes them). Nothing else is
+// read: no spaces, brackets (`[::1]`), ports (`192.0.2.1:80`), zones
+// (`fe80::1%eth0`), shortened IPv4 (`127.1`) or host names. Each of
+// those is an `InvalidAddress` saying what to write instead.
+export constant IpAddress.parse = (text: string): Result<IpAddress, InvalidAddress> => native;
+
+// The address as it travels: 4 bytes for IPv4, 16 for IPv6, in network
+// order (`192.0.2.1` is `c0000201`).
+export property bytes = (self: IpAddress): bytes => self;
+
+// `4` or `6`: which family the address is in. A mapped address
+// (`::ffff:192.0.2.1`) is `6`.
+export property version = (self: IpAddress): 4 | 6 => (self.bytes.length == 4) ? 4 : 6;
+
+// IPv4 addresses come before IPv6 ones, and within a family addresses
+// are in numeric order, so `10.0.0.9 < 10.0.0.10`, which text order
+// gets wrong.
+export constant @compare = (left: IpAddress, right: IpAddress): Ordering => native;
+
+// The canonical text (RFC 5952): IPv4 as four decimal numbers, IPv6 in
+// lowercase with leading zeros dropped and the longest run of two or
+// more zero groups written `::` (the first, if two are as long). So
+// `2001:0DB8:0000:0000:0000:0000:0000:0001` is written `2001:db8::1`.
+// A mapped address keeps its IPv4 tail: `::ffff:192.0.2.1`.
+export constant @toString = (self: IpAddress): string => native;

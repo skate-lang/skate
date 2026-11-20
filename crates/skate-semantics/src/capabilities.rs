@@ -252,6 +252,11 @@ pub const NEEDS_NONE: &[&str] = &[
     // @skate.markdown: parsing the text it's given. A link or image in
     // it is written for the page, never fetched.
     "@skate.markdown.renderMarkdown",
+    // @skate.network: reading and writing an address's text. Nothing
+    // is looked up or reached.
+    "@skate.network.@compare",
+    "@skate.network.@toString",
+    "@skate.network.IpAddress.parse",
     // @skate.number
     "@skate.number.decimal.compare",
     "@skate.number.decimal.parse",

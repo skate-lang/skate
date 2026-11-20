@@ -1,0 +1,55 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`IpAddress.parse` reads IPv4 and IPv6 text into one type, which a template writes back in RFC 5952's canonical form; `bytes` is its 4 or 16 bytes in network order and `version` its family; `==` compares the address, not the spelling, and keeps a mapped address apart from its IPv4 one; `<` puts IPv4 first, then numeric order; a refusal says what to write instead, and `bytes.fromHex` given an address names `IpAddress.parse`"
+---
+fn index.address(text%0: string): IpAddress {
+    return {
+        let result%1: Result<IpAddress, InvalidAddress> = call @skate.network.IpAddress.parse(text%0)
+        if(is_failure(result%1), panic("an address", cause: result%1), unwrap_ok(result%1))
+    }
+}
+
+fn index.canonical(text%0: string): string {
+    return call @skate.network.@toString(call index.address(text%0))
+}
+
+fn index.refusal(text%0: string): string {
+    return {
+        let matched%1: Result<IpAddress, InvalidAddress> = call @skate.network.IpAddress.parse(text%0)
+        if(test(matched%1 is InvalidAddress), {
+            let refused%2: InvalidAddress = downcast(matched%1 to InvalidAddress)
+            call @skate.network.InvalidAddress.message(refused%2)
+        }, if(test(matched%1 is not null), coerce(panic(add(text%0, " should be refused")) to string), unreachable))
+    }
+}
+
+fn index.hexProblem(text%0: string): string {
+    return {
+        let matched%1: Result<bytes, InvalidHex> = call @skate.bytes.bytes.fromHex(text%0)
+        if(test(matched%1 is InvalidHex), {
+            let refused%2: InvalidHex = downcast(matched%1 to InvalidHex)
+            call @skate.errors.InvalidHex.message(refused%2)
+        }, if(test(matched%1 is bytes), {
+            let data%3: bytes = downcast(matched%1 to bytes)
+            call @skate.bytes.bytes.toHex(data%3)
+        }, unreachable))
+    }
+}
+
+fn index.main(): { canonical: string[], equal: string, hexAddress: string, hexBytes: string, ordered: string, refused: string[], shown: string, versions: string, wire: string[] } {
+    let server%0: IpAddress = call index.address("2001:db8::1")
+    let mapped%1: IpAddress = call index.address("::ffff:192.0.2.1")
+    let v4%2: IpAddress = call index.address("192.0.2.1")
+    return {
+        let written%3: string[] = [call index.canonical("192.0.2.1"), call index.canonical("2001:0DB8:0000:0000:0000:0000:0000:0001"), call index.canonical("2001:db8:0:0:1:0:0:0"), call index.canonical("2001:db8:0:0:1:0:0:1"), call index.canonical("::FFFF:192.0.2.1"), call index.canonical("0:0:0:0:0:0:0:0"), call index.canonical("0.0.0.0")]: string[]
+        let written%4: string = add(add(add(add(to_text(equal(server%0, call index.address("2001:DB8:0:0:0:0:0:1"))), " "), to_text(equal(mapped%1, v4%2))), " "), to_text(equal(v4%2, call index.address("192.0.2.2"))))
+        let written%5: string = add(add(add(add(add(add(add(add(to_text(equal(call @skate.network.@compare(call index.address("10.0.0.9"), call index.address("10.0.0.10")), "less")), " "), to_text(equal(call @skate.network.@compare(call index.address("255.255.255.255"), call index.address("::")), "less"))), " "), to_text(equal(call @skate.network.@compare(call index.address("::1"), call index.address("::")), "greater"))), " "), to_text(not_equal(call @skate.network.@compare(v4%2, call index.address("192.0.2.1")), "greater"))), " "), to_text(equal(call @skate.network.@compare(call index.address("10.0.0.10"), call index.address("10.0.0.9")), "less")))
+        let written%6: string = add(add(add(add(to_text(call @skate.network.IpAddress.version(v4%2)), " "), to_text(call @skate.network.IpAddress.version(server%0))), " "), to_text(call @skate.network.IpAddress.version(mapped%1)))
+        let written%7: string[] = [call @skate.bytes.bytes.toHex(call @skate.network.IpAddress.bytes(v4%2)), call @skate.bytes.bytes.toHex(call @skate.network.IpAddress.bytes(server%0)), call @skate.bytes.bytes.toHex(call @skate.network.IpAddress.bytes(mapped%1))]: string[]
+        let written%8: string = add(add(to_text(add(add("<td>", escape(call @skate.network.@toString(server%0) @text)), "</td>")), " "), call @skate.network.@toString(v4%2))
+        let written%9: string[] = [call index.refusal("fe80::1%eth0"), call index.refusal("010.0.0.1"), call index.refusal("[2001:db8::1]"), call index.refusal("127.1")]: string[]
+        let written%10: string = call index.hexProblem("10.0.0.1")
+        let written%11: string = call index.hexProblem("de:ad")
+        record { written%3, written%4, written%10, written%11, written%5, written%9, written%8, written%6, written%7 }
+    }
+}

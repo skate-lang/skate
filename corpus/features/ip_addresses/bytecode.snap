@@ -1,0 +1,280 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`IpAddress.parse` reads IPv4 and IPv6 text into one type, which a template writes back in RFC 5952's canonical form; `bytes` is its 4 or 16 bytes in network order and `version` its family; `==` compares the address, not the spelling, and keeps a mapped address apart from its IPv4 one; `<` puts IPv4 first, then numeric order; a refusal says what to write instead, and `bytes.fromHex` given an address names `IpAddress.parse`"
+---
+fn index.address (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=text r1=result
+    0  Move r3, r0                          ; 9:65
+    1  Call r3, @skate.network.IpAddress.parse ; 9:49
+    2  Move r1, r3
+    3  IsFailure r4, r1
+    4  JumpIfFalse r4, -> 8
+    5  LoadConst r5, "an address"           ; 9:80
+    6  PanicWithCause r5, r1                ; 9:74
+    7  Jump -> 9                            ; 9:49
+    8  UnwrapOk r2, r1
+    9  Return r2
+
+fn index.canonical (src/index.sk8) params=1 captures=0 frame=4
+    ; r0=text
+    0  Move r3, r0                          ; 12:58
+    1  Call r3, index.address               ; 12:50
+    2  Move r2, r3
+    3  Call r2, @skate.network.@toString    ; 12:48
+    4  Move r1, r2
+    5  Return r1
+
+fn index.refusal (src/index.sk8) params=1 captures=0 frame=14
+    ; r0=text r1=matched r2=refused
+    0  Copy r4, r0                          ; 14:69
+    1  Call r4, @skate.network.IpAddress.parse ; 14:53
+    2  Move r1, r4
+    3  IsFailure r6, r1                     ; 14:46
+    4  LoadBool r5, false
+    5  JumpIfFalse r6, -> 8
+    6  UnwrapFailure r7, r1
+    7  IsTag r5, r7, InvalidAddress
+    8  JumpIfFalse r5, -> 14
+    9  UnwrapFailure r2, r1
+   10  Move r8, r2                          ; 15:32
+   11  Call r8, @skate.network.InvalidAddress.message
+   12  Move r3, r8
+   13  Jump -> 25                           ; 14:46
+   14  IsFailure r10, r1
+   15  LoadBool r9, false
+   16  JumpIfTrue r10, -> 19
+   17  UnwrapOk r11, r1
+   18  IsNotNull r9, r11
+   19  JumpIfFalse r9, -> 24
+   20  LoadConst r13, " should be refused"  ; 16:24
+   21  ConcatStr r12, r0, r13
+   22  Panic r12                            ; 16:18
+   23  Jump -> 25                           ; 14:46
+   24  Unreachable
+   25  Return r3
+
+fn index.hexProblem (src/index.sk8) params=1 captures=0 frame=14
+    ; r0=text r1=matched r2=refused r3=data
+    0  Move r5, r0                          ; 21:70
+    1  Call r5, @skate.bytes.bytes.fromHex  ; 21:56
+    2  Move r1, r5
+    3  IsFailure r7, r1                     ; 21:49
+    4  LoadBool r6, false
+    5  JumpIfFalse r7, -> 8
+    6  UnwrapFailure r8, r1
+    7  IsTag r6, r8, InvalidHex
+    8  JumpIfFalse r6, -> 14
+    9  UnwrapFailure r2, r1
+   10  Move r9, r2                          ; 22:28
+   11  Call r9, @skate.errors.InvalidHex.message
+   12  Move r4, r9
+   13  Jump -> 26                           ; 21:49
+   14  IsFailure r11, r1
+   15  LoadBool r10, false
+   16  JumpIfTrue r11, -> 19
+   17  UnwrapOk r12, r1
+   18  IsKind r10, r12, bytes
+   19  JumpIfFalse r10, -> 25
+   20  UnwrapOk r3, r1
+   21  Move r13, r3                         ; 23:20
+   22  Call r13, @skate.bytes.bytes.toHex
+   23  Move r4, r13
+   24  Jump -> 26                           ; 21:49
+   25  Unreachable
+   26  Return r4
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=146
+    ; r0=server r1=mapped r2=v4 r3=written r4=written r5=written r6=written r7=written r8=written r9=written r10=written r11=written
+    0  LoadConst r12, "2001:db8::1"         ; 37:31
+    1  Call r12, index.address              ; 37:23
+    2  Move r0, r12
+    3  LoadConst r12, "::ffff:192.0.2.1"    ; 38:31
+    4  Call r12, index.address              ; 38:23
+    5  Move r1, r12
+    6  LoadConst r12, "192.0.2.1"           ; 39:27
+    7  Call r12, index.address              ; 39:19
+    8  Move r2, r12
+    9  LoadConst r20, "192.0.2.1"           ; 44:23
+   10  Call r20, index.canonical            ; 44:13
+   11  Move r13, r20
+   12  LoadConst r21, "2001:0DB8:0000:0000:0000:0000:0000:0001" ; 45:23
+   13  Call r21, index.canonical            ; 45:13
+   14  Move r14, r21
+   15  LoadConst r22, "2001:db8:0:0:1:0:0:0" ; 46:23
+   16  Call r22, index.canonical            ; 46:13
+   17  Move r15, r22
+   18  LoadConst r23, "2001:db8:0:0:1:0:0:1" ; 47:23
+   19  Call r23, index.canonical            ; 47:13
+   20  Move r16, r23
+   21  LoadConst r24, "::FFFF:192.0.2.1"    ; 48:23
+   22  Call r24, index.canonical            ; 48:13
+   23  Move r17, r24
+   24  LoadConst r25, "0:0:0:0:0:0:0:0"     ; 49:23
+   25  Call r25, index.canonical            ; 49:13
+   26  Move r18, r25
+   27  LoadConst r26, "0.0.0.0"             ; 50:23
+   28  Call r26, index.canonical            ; 50:13
+   29  Move r19, r26
+   30  MakeArray r3, r13, 7                 ; 43:20
+   31  LoadConst r33, "2001:DB8:0:0:0:0:0:1" ; 54:36
+   32  Call r33, index.address              ; 54:28
+   33  Move r32, r33
+   34  Eq r31, r0, r32                      ; 54:18
+   35  ToText r30, r31, s64
+   36  LoadConst r34, " "                   ; 54:16
+   37  ConcatStr r29, r30, r34
+   38  Eq r36, r1, r2                       ; 54:62
+   39  ToText r35, r36, s64
+   40  ConcatStr r28, r29, r35              ; 54:16
+   41  LoadConst r37, " "
+   42  ConcatStr r27, r28, r37
+   43  LoadConst r41, "192.0.2.2"           ; 54:91
+   44  Call r41, index.address              ; 54:83
+   45  Move r40, r41
+   46  Eq r39, r2, r40                      ; 54:77
+   47  ToText r38, r39, s64
+   48  ConcatStr r4, r27, r38               ; 54:16
+   49  LoadConst r54, "10.0.0.9"            ; 57:28
+   50  Call r54, index.address              ; 57:20
+   51  Move r52, r54
+   52  LoadConst r55, "10.0.0.10"           ; 57:50
+   53  Call r55, index.address              ; 57:42
+   54  Move r53, r55
+   55  Call r52, @skate.network.@compare    ; 57:20
+   56  Move r51, r52
+   57  LoadConst r56, "less"
+   58  Eq r50, r51, r56
+   59  ToText r49, r50, s64
+   60  LoadConst r57, " "                   ; 57:18
+   61  ConcatStr r48, r49, r57
+   62  LoadConst r63, "255.255.255.255"     ; 57:73
+   63  Call r63, index.address              ; 57:65
+   64  Move r61, r63
+   65  LoadConst r64, "::"                  ; 57:102
+   66  Call r64, index.address              ; 57:94
+   67  Move r62, r64
+   68  Call r61, @skate.network.@compare    ; 57:65
+   69  Move r60, r61
+   70  LoadConst r65, "less"
+   71  Eq r59, r60, r65
+   72  ToText r58, r59, s64
+   73  ConcatStr r47, r48, r58              ; 57:18
+   74  LoadConst r66, " "
+   75  ConcatStr r46, r47, r66
+   76  LoadConst r72, "::1"                 ; 57:118
+   77  Call r72, index.address              ; 57:110
+   78  Move r70, r72
+   79  LoadConst r73, "::"                  ; 57:135
+   80  Call r73, index.address              ; 57:127
+   81  Move r71, r73
+   82  Call r70, @skate.network.@compare    ; 57:110
+   83  Move r69, r70
+   84  LoadConst r74, "greater"
+   85  Eq r68, r69, r74
+   86  ToText r67, r68, s64
+   87  ConcatStr r45, r46, r67              ; 57:18
+   88  LoadConst r75, " "
+   89  ConcatStr r44, r45, r75
+   90  Copy r79, r2                         ; 57:143
+   91  LoadConst r81, "192.0.2.1"           ; 57:157
+   92  Call r81, index.address              ; 57:149
+   93  Move r80, r81
+   94  Call r79, @skate.network.@compare    ; 57:143
+   95  Move r78, r79
+   96  LoadConst r82, "greater"
+   97  Ne r77, r78, r82
+   98  ToText r76, r77, s64
+   99  ConcatStr r43, r44, r76              ; 57:18
+  100  LoadConst r83, " "
+  101  ConcatStr r42, r43, r83
+  102  LoadConst r89, "10.0.0.10"           ; 57:180
+  103  Call r89, index.address              ; 57:172
+  104  Move r87, r89
+  105  LoadConst r90, "10.0.0.9"            ; 57:203
+  106  Call r90, index.address              ; 57:195
+  107  Move r88, r90
+  108  Call r87, @skate.network.@compare    ; 57:172
+  109  Move r86, r87
+  110  LoadConst r91, "less"
+  111  Eq r85, r86, r91
+  112  ToText r84, r85, s64
+  113  ConcatStr r5, r42, r84               ; 57:18
+  114  Copy r97, r2                         ; 58:21
+  115  Call r97, @skate.network.IpAddress.version
+  116  Move r96, r97
+  117  ToText r95, r96, s64
+  118  LoadConst r98, " "                   ; 58:19
+  119  ConcatStr r94, r95, r98
+  120  Copy r101, r0                        ; 58:34
+  121  Call r101, @skate.network.IpAddress.version
+  122  Move r100, r101
+  123  ToText r99, r100, s64
+  124  ConcatStr r93, r94, r99              ; 58:19
+  125  LoadConst r102, " "
+  126  ConcatStr r92, r93, r102
+  127  Copy r105, r1                        ; 58:51
+  128  Call r105, @skate.network.IpAddress.version
+  129  Move r104, r105
+  130  ToText r103, r104, s64
+  131  ConcatStr r6, r92, r103              ; 58:19
+  132  Copy r110, r2                        ; 59:16
+  133  Call r110, @skate.network.IpAddress.bytes
+  134  Move r109, r110
+  135  Call r109, @skate.bytes.bytes.toHex
+  136  Move r106, r109
+  137  Copy r112, r0                        ; 59:34
+  138  Call r112, @skate.network.IpAddress.bytes
+  139  Move r111, r112
+  140  Call r111, @skate.bytes.bytes.toHex
+  141  Move r107, r111
+  142  Move r114, r1                        ; 59:56
+  143  Call r114, @skate.network.IpAddress.bytes
+  144  Move r113, r114
+  145  Call r113, @skate.bytes.bytes.toHex
+  146  Move r108, r113
+  147  MakeArray r7, r106, 3                ; 59:15
+  148  LoadConst r119, "<td>"               ; 60:18
+  149  Move r122, r0                        ; 60:28
+  150  Call r122, @skate.network.@toString
+  151  Move r121, r122
+  152  Escape r120, r121, Text
+  153  ConcatStr r118, r119, r120           ; 60:18
+  154  LoadConst r123, "</td>"
+  155  ConcatStr r117, r118, r123
+  156  ToText r116, r117, s64
+  157  LoadConst r124, " "                  ; 60:16
+  158  ConcatStr r115, r116, r124
+  159  Move r126, r2                        ; 60:44
+  160  Call r126, @skate.network.@toString
+  161  Move r125, r126
+  162  ConcatStr r8, r115, r125             ; 60:16
+  163  LoadConst r131, "fe80::1%eth0"       ; 62:21
+  164  Call r131, index.refusal             ; 62:13
+  165  Move r127, r131
+  166  LoadConst r132, "010.0.0.1"          ; 63:21
+  167  Call r132, index.refusal             ; 63:13
+  168  Move r128, r132
+  169  LoadConst r133, "[2001:db8::1]"      ; 64:21
+  170  Call r133, index.refusal             ; 64:13
+  171  Move r129, r133
+  172  LoadConst r134, "127.1"              ; 65:21
+  173  Call r134, index.refusal             ; 65:13
+  174  Move r130, r134
+  175  MakeArray r9, r127, 4                ; 61:18
+  176  LoadConst r135, "10.0.0.1"           ; 67:32
+  177  Call r135, index.hexProblem          ; 67:21
+  178  Move r10, r135
+  179  LoadConst r136, "de:ad"              ; 68:30
+  180  Call r136, index.hexProblem          ; 68:19
+  181  Move r11, r136
+  182  Move r137, r3                        ; 43:20
+  183  Move r138, r4                        ; 54:16
+  184  Move r139, r10                       ; 67:21
+  185  Move r140, r11                       ; 68:19
+  186  Move r141, r5                        ; 57:18
+  187  Move r142, r9                        ; 61:18
+  188  Move r143, r8                        ; 60:16
+  189  Move r144, r6                        ; 58:19
+  190  Move r145, r7                        ; 59:15
+  191  MakeRecord r12, { canonical: string[], equal: string, hexAddress: string, hexBytes: string, ordered: string, refused: string[], shown: string, versions: string, wire: string[] }, r137 ; 40:12
+  192  Return r12

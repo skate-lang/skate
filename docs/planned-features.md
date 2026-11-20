@@ -106,10 +106,15 @@ language as currently designed; this file lists what comes after it.
 - **Beside regular expressions** (built: `docs/language.md` §11):
   `Regex.compile(text)` for a pattern whose syntax arrives at run time (a
   search box, rules kept in a database), with `InvalidRegex`; a computed
-  replacement, under its own name; a `string` hole inside `[…]`;
+  replacement, under its own name; a `string` hole inside `[…]`; and
   `Url.parse` on the WHATWG URL Standard, since "is this a URL" is what a
-  pattern can't answer; and `IpAddress.parse` for both families, since
-  IPv6 text has many spellings for one address.
+  pattern can't answer.
+
+- **More of `@skate.network`.** Built: `IpAddress` (`docs/language.md`
+  §12, *IP addresses*). To come: ranges (`10.0.0.0/8`) with a test for
+  whether an address is in one, an address made from its 4 or 16 bytes,
+  and the IPv4 address inside a mapped one (`::ffff:192.0.2.1`), each
+  under its own name rather than folded into `==`.
 
 - **More of `@skate.image`.** Built: `Image.parse`, `resize` with
   `'cover'` and `'inside'`, `toJpeg` and `toPng`. To come, as functions on

@@ -150,6 +150,15 @@ do for you.
 
 ### Other changes
 
+- **IP addresses, in the new `@skate.network`**: `IpAddress.parse(text)`
+  reads IPv4 or IPv6 into one type, or gives an `InvalidAddress`
+  saying what to write instead (a zone such as `%eth0`, brackets, a
+  port and a leading zero are refused). `{address}` writes it back in
+  RFC 5952's canonical form, `address.bytes` is its 4 or 16 bytes and
+  `address.version` its family; `==` compares addresses, and `<` puts
+  IPv4 first, then numeric order. An IPv4-mapped address stays IPv6.
+  `fromHex`'s `InvalidHex` names `IpAddress.parse` for text that reads
+  like an address.
 - **Markdown, in the new `@skate.markdown`**: `renderMarkdown(text,
   topHeading = 1)` renders CommonMark, with tables, strikethrough and
   task lists, as `Html` for a page, such as a README under a page's

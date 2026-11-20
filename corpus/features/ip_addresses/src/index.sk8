@@ -1,0 +1,70 @@
+// feature: `IpAddress.parse` reads IPv4 and IPv6 text into one type, which a template writes back in RFC 5952's canonical form; `bytes` is its 4 or 16 bytes in network order and `version` its family; `==` compares the address, not the spelling, and keeps a mapped address apart from its IPv4 one; `<` puts IPv4 first, then numeric order; a refusal says what to write instead, and `bytes.fromHex` given an address names `IpAddress.parse`
+// describes: "IP addresses"
+// expect: { canonical: ['192.0.2.1', '2001:db8::1', '2001:db8:0:0:1::', '2001:db8::1:0:0:1', '::ffff:192.0.2.1', '::', '0.0.0.0'], equal: 'true false false', hexAddress: 'this isn\'t hexadecimal: the character at 2 is neither a hex digit nor a space, and only whitespace may separate bytes (this reads like an IP address: read it with `IpAddress.parse` from `@skate.network`)', hexBytes: 'this isn\'t hexadecimal: the character at 2 is neither a hex digit nor a space, and only whitespace may separate bytes', ordered: 'true true true true false', refused: ['`fe80::1%eth0` isn\'t an IP address: `%eth0` is a zone, which names a network interface on one machine, and an `IpAddress` holds no zone: write `fe80::1`', '`010.0.0.1` isn\'t an IP address: `010` has a leading zero, which some readers take as octal: write `10` if it\'s decimal', '`[2001:db8::1]` isn\'t an IP address: the brackets are how a URL writes an IPv6 address, not part of it: write `2001:db8::1`', '`127.1` isn\'t an IP address: it has 2 numbers, and an IPv4 address has four (a shortened form such as `127.1` isn\'t read)'], shown: '<td>2001:db8::1</td> 192.0.2.1', versions: '4 6 6', wire: ['c0000201', '20010db8000000000000000000000001', '00000000000000000000ffffc0000201'] }
+
+import @skate.errors [InvalidHex];
+import @skate.html [html];
+import @skate.network [InvalidAddress, IpAddress];
+
+constant address = (text: string): IpAddress => IpAddress.parse(text) ?? panic('an address');
+
+// The text a template writes for the address `text` reads as.
+constant canonical = (text: string): string => `{address(text)}`;
+
+constant refusal = (text: string): string => match (IpAddress.parse(text)) {
+    refused: InvalidAddress => refused.message,
+    IpAddress => panic(`{text} should be refused`),
+};
+
+// `text` comes in as a parameter, so this is the runtime refusal, not
+// the lint a literal gets.
+constant hexProblem = (text: string): string => match (bytes.fromHex(text)) {
+    refused: InvalidHex => refused.message,
+    data: bytes => data.toHex(),
+};
+
+export constant main = (): {
+    canonical: string[],
+    equal: string,
+    hexAddress: string,
+    hexBytes: string,
+    ordered: string,
+    refused: string[],
+    shown: string,
+    versions: string,
+    wire: string[],
+} => {
+    constant server = address('2001:db8::1');
+    constant mapped = address('::ffff:192.0.2.1');
+    constant v4 = address('192.0.2.1');
+    return {
+        // Uppercase and leading zeros go; the longest run of zero
+        // groups is `::`, not the first, and of two as long the first.
+        canonical: [
+            canonical('192.0.2.1'),
+            canonical('2001:0DB8:0000:0000:0000:0000:0000:0001'),
+            canonical('2001:db8:0:0:1:0:0:0'),
+            canonical('2001:db8:0:0:1:0:0:1'),
+            canonical('::FFFF:192.0.2.1'),
+            canonical('0:0:0:0:0:0:0:0'),
+            canonical('0.0.0.0'),
+        ],
+        // Two spellings of one address are equal; a mapped address
+        // isn't its IPv4 address; and neighbours differ.
+        equal: `{server == address('2001:DB8:0:0:0:0:0:1')} {mapped == v4} {v4 == address('192.0.2.2')}`,
+        // Numeric, not text, order (`'10.0.0.10' < '10.0.0.9'` as
+        // strings); IPv4 before IPv6, though `::` is all zeros.
+        ordered: `{address('10.0.0.9') < address('10.0.0.10')} {address('255.255.255.255') < address('::')} {address('::1') > address('::')} {v4 <= address('192.0.2.1')} {address('10.0.0.10') < address('10.0.0.9')}`,
+        versions: `{v4.version} {server.version} {mapped.version}`,
+        wire: [v4.bytes.toHex(), server.bytes.toHex(), mapped.bytes.toHex()],
+        shown: `{html`<td>{server}</td>`} {v4}`,
+        refused: [
+            refusal('fe80::1%eth0'),
+            refusal('010.0.0.1'),
+            refusal('[2001:db8::1]'),
+            refusal('127.1'),
+        ],
+        hexAddress: hexProblem('10.0.0.1'),
+        hexBytes: hexProblem('de:ad'),
+    };
+};

@@ -87,24 +87,14 @@ fn hex_reason(text: &str, at: usize) -> String {
         ),
         None => String::from("it isn't pairs of hex digits"),
     };
-    let address = if looks_like_an_address(text) {
-        " (this reads like an address, which has its own parser)"
+    // Every digit of `10.0.0.1` is also a hex digit, so a reader that
+    // allowed any separator would turn it into bytes.
+    let address = if crate::network::looks_like_an_address(text) {
+        " (this reads like an IP address: read it with `IpAddress.parse` from `@skate.network`)"
     } else {
         ""
     };
     format!("{reason}{address}")
-}
-
-/// Whether the text reads as an address rather than as hex: every digit
-/// of `10.0.0.1` is also a hex digit, so a reader that allowed any
-/// separator would turn it into bytes. The lint that says the same
-/// thing about a literal is `check_lints::hex_separators`.
-fn looks_like_an_address(text: &str) -> bool {
-    let groups = |separator: char| {
-        let parts: Vec<&str> = text.split(separator).collect();
-        parts.len() > 1 && parts.iter().all(|p| !p.is_empty())
-    };
-    groups('.') || groups(':')
 }
 
 /// Why a padded encoding (base64, base32) stopped at `at`: `group` is
