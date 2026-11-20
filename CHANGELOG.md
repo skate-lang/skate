@@ -112,6 +112,10 @@ do for you.
   in a constant or spread in are E0762, since they're sent in the
   order they're written. `cache.call` still reads an array reply into
   a record by position, for pairs such as `ZRANGE … WITHSCORES`.
+- **A `Request` has a `clientAddress`**, so one written out as a
+  record, `Request({ method, url, headers, body, params })`, needs
+  `clientAddress: null` added (E0305 names the field). `Request.create`
+  gives it `null` by default.
 
 ### Moved for you by `skate check --write`
 
@@ -155,6 +159,23 @@ do for you.
   a cut never lands inside a character's bytes. It has the array's
   rules: an `end` past the last character stops there, and a negative
   index panics. A cut can still split a grapheme, such as a flag.
+- **A request says who sent it, behind a proxy too**:
+  `request.clientAddress` is an `IpAddress`, the peer that connected,
+  or `null` over a Unix socket. A forwarding header is never read
+  unless the profile names the proxies:
+  `[profiles.production.http] trustedProxies = ['127.0.0.1',
+  '10.0.0.0/8']` (addresses, ranges, or `'unix'` for the server's own
+  socket) with `forwardedHeader = 'x-forwarded-for'` or `'forwarded'`.
+  From a trusted proxy the header is read from the right, past every
+  trusted address, so a client can't choose its own; and
+  `x-forwarded-proto: https` (or `proto=https`) makes `url.scheme`
+  `'https'`. A dual-stack socket's `::ffff:192.0.2.1` is read as
+  `192.0.2.1`. The first header ignored from an untrusted peer is
+  logged once, with the lines that would trust it. `skate.toml`
+  refuses an entry that isn't an address or a range, `0.0.0.0/0` and
+  `::/0` (E0703), either setting without the other (E0768), and both
+  under the top-level `[http]` (E0704); a reload applies a change.
+  `Request.create(…, clientAddress = …)` sets it in a test.
 - **IP addresses, in the new `@skate.network`**: `IpAddress.parse(text)`
   reads IPv4 or IPv6 into one type, or gives an `InvalidAddress`
   saying what to write instead (a zone such as `%eth0`, brackets, a

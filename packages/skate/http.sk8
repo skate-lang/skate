@@ -5,6 +5,7 @@ import @skate.errors [ConfigurationError, ConnectError, DecodeError, Validator];
 import @skate.html [Html];
 import @skate.json [InvalidJson];
 import @skate.log [log];
+import @skate.network [IpAddress];
 import @skate.regex [regex];
 import @skate.timestamp [Duration];
 
@@ -141,10 +142,18 @@ export type Message = {
 // percent-decoded: `request.cookies['theme'] ?? 'light'`. A browser
 // sends the most specific first, and of a repeated name the first is
 // kept. A value that isn't valid percent-encoding is left out.
+//
+// `clientAddress` is who sent the request: the address that connected,
+// or, when that is a proxy `skate.toml`'s `trustedProxies` lists, the
+// client the proxy names in its `forwardedHeader`. A header from any
+// other peer is ignored, since anyone can write one. `null` when there
+// is no address to give: over a Unix socket with no trusted proxy, or
+// for a request made with `Request.create` that gave none.
 export type Request<$Params = {}> extends Message = {
     method: Method,
     url: Url,
     params: $Params,
+    clientAddress: IpAddress | null,
     getter cookies: Map<string, string> = (self) => readCookies(self.headers),
 };
 
@@ -181,6 +190,9 @@ export type SameSite = 'Strict' | 'Lax' | 'None';
 // params = { id: intent.id })`; a literal path's names are checked
 // against `params` by `skate check`. The host is the `host` header's, if
 // given; a client sends to its own destination whatever the request says.
+// `clientAddress` is who a test's request is from, as the server would
+// have worked it out: `clientAddress = IpAddress.parse('203.0.113.9') ?? panic('an address')`.
+// A client sending the request doesn't send it.
 export constant Request.create = (
     method: Method,
     path: string,
@@ -188,6 +200,7 @@ export constant Request.create = (
     headers: Headers = Headers({}),
     body: bytes = bytes(''),
     params: $Params extends Data = {},
+    clientAddress: IpAddress | null = null,
 ): Request => native;
 
 export type Response extends Message = { status: integer };

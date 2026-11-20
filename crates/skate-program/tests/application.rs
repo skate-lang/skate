@@ -58,7 +58,14 @@ fn on_request_is_called_with_the_apps_context() {
     let loaded = load(&built);
     let app = *loaded.app.as_ref().expect("an app");
     let mut run = loaded.run(Limits::default());
-    let request = skate_std::http::request(run.vm(), "GET", "/visitors", &[], &[]);
+    let request = skate_std::http::request(
+        run.vm(),
+        "GET",
+        "/visitors",
+        &[],
+        &[],
+        skate_std::http::Arrival::default(),
+    );
     let seed = skate_std::http::seed(run.vm());
     let response = run.on_request(app, request, seed).unwrap();
     let sent = skate_std::http::sent(run.vm(), response);

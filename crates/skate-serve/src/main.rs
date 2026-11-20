@@ -1239,6 +1239,9 @@ struct Program {
     version: u64,
     /// What the natives may reach under this version's settings.
     grants: Grants,
+    /// The peers trusted to say who the client is, under this version's
+    /// settings.
+    proxies: skate_config::Proxies,
     /// Set once a reload has replaced this version: dropping it, after
     /// its last request, then lets go of what it kept.
     replaced: Arc<AtomicBool>,
@@ -1246,6 +1249,53 @@ struct Program {
     /// the latest build's failure, which every request is answered with
     /// in place of the program.
     failing: Option<Arc<reload::Failing>>,
+}
+
+/// Whether a forwarding header from an untrusted peer has been logged
+/// since the server started: once is enough to say why, and a reload
+/// doesn't say it again.
+static IGNORED_FORWARDING: AtomicBool = AtomicBool::new(false);
+
+/// The warning for a forwarding `header` ignored from `peer`, with the
+/// lines under `[profiles.<profile>.http]` that would trust it.
+fn ignored_forwarding(
+    header: &str,
+    peer: skate_runtime::Peer,
+    proxies: &skate_config::Proxies,
+    profile: &str,
+) -> String {
+    let (from, entry, client) = match peer {
+        skate_runtime::Peer::Ip(address) => (
+            address.to_string(),
+            address.to_string(),
+            format!("the client is {address}"),
+        ),
+        skate_runtime::Peer::Unix => (
+            "the server's Unix socket".to_string(),
+            "unix".to_string(),
+            "the request has no client address".to_string(),
+        ),
+    };
+    let mut trusted = proxies.texts();
+    trusted.push(entry);
+    let list = trusted
+        .iter()
+        .map(|entry| format!("'{entry}'"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let lines = match proxies.header {
+        Some(_) => format!("`trustedProxies = [{list}]`"),
+        None => {
+            let named = match header {
+                "forwarded" => "forwarded",
+                _ => "x-forwarded-for",
+            };
+            format!("`trustedProxies = [{list}]` and `forwardedHeader = '{named}'`")
+        }
+    };
+    format!(
+        "ignored `{header}` from {from}, which isn't a trusted proxy, so {client}; if that's your proxy, write {lines} under `[profiles.{profile}.http]` (said once)"
+    )
 }
 
 thread_local! {
@@ -1272,8 +1322,31 @@ impl Program {
             log,
             version,
             grants,
+            proxies: profile.proxies.clone(),
             replaced,
             failing: None,
+        }
+    }
+
+    /// Who sent `request`, from its peer and, if that's a trusted proxy,
+    /// the header it names the client in. The first forwarding header
+    /// ignored since the server started is logged, once, with the
+    /// settings that would trust its peer: it's how an operator finds
+    /// out why every client is the proxy.
+    fn arrival(&self, request: &Request) -> skate_std::http::Arrival {
+        let sender =
+            skate_runtime::forwarded::sender(request.peer, &request.headers, &self.proxies);
+        if let Some(header) = sender.ignored
+            && !IGNORED_FORWARDING.swap(true, Ordering::SeqCst)
+        {
+            let message =
+                ignored_forwarding(header, request.peer, &self.proxies, &self.grants.profile);
+            self.log
+                .write(&Entry::new(Level::Warning, &message).reference(&request.reference));
+        }
+        skate_std::http::Arrival {
+            client: sender.client,
+            https: sender.https,
         }
     }
 
@@ -1333,12 +1406,14 @@ impl Handler for Program {
             log: Arc::clone(&self.log),
             reference: Some(request.reference.clone()),
         });
+        let arrival = self.arrival(&request);
         let value = skate_std::http::request(
             run.vm(),
             &request.method,
             &request.target,
             &request.headers,
             &request.body,
+            arrival,
         );
         // `onRequest` is handed a seed response carrying the server's
         // defaults and returns the one to send, so there is no way to

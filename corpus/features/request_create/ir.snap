@@ -3,30 +3,32 @@ source: crates/skate-conformance/tests/features.rs
 description: "`Request.create` builds a request as the server would take one apart: a query in the path and `query` parameters after it, escaped, the host from a `host` header"
 ---
 fn index.main(): { host: string, merged: string, path: string, tags: string[], url: string } {
-    let request%6: Request = {
+    let request%7: Request = {
         let arg0%0: Method = coerce("GET" to Method)
         let arg1%1: string = "/users?page=2"
         let arg2%2: Query = call @skate.http.Query.from(map_from_record(record { "a b" }))
         let arg3%3: Headers = call @skate.http.Headers.from(map_from_record(record { "api.example.com" }))
         let arg4%4: bytes = call @skate.http.Request.create#default.body(arg0%0, arg1%1, arg2%2, arg3%3)
         let arg5%5: {} = call @skate.http.Request.create#default.params(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4)
-        call @skate.http.Request.create(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4, arg5%5, type {})
+        let arg6%6: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4, arg5%5)
+        call @skate.http.Request.create(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4, arg5%5, arg6%6, type {})
     }
-    let twice%13: Request = {
-        let arg0%7: Method = coerce("GET" to Method)
-        let arg1%8: string = "/users?page=2&tag=a+b"
-        let arg2%9: Query = call @skate.http.Query.from(map_from_record(record { "&x" }))
-        let arg3%10: Headers = call @skate.http.Headers.from(map_from_record(record { "api.example.com" }))
-        let arg4%11: bytes = call @skate.http.Request.create#default.body(arg0%7, arg1%8, arg2%9, arg3%10)
-        let arg5%12: {} = call @skate.http.Request.create#default.params(arg0%7, arg1%8, arg2%9, arg3%10, arg4%11)
-        call @skate.http.Request.create(arg0%7, arg1%8, arg2%9, arg3%10, arg4%11, arg5%12, type {})
+    let twice%15: Request = {
+        let arg0%8: Method = coerce("GET" to Method)
+        let arg1%9: string = "/users?page=2&tag=a+b"
+        let arg2%10: Query = call @skate.http.Query.from(map_from_record(record { "&x" }))
+        let arg3%11: Headers = call @skate.http.Headers.from(map_from_record(record { "api.example.com" }))
+        let arg4%12: bytes = call @skate.http.Request.create#default.body(arg0%8, arg1%9, arg2%10, arg3%11)
+        let arg5%13: {} = call @skate.http.Request.create#default.params(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12)
+        let arg6%14: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12, arg5%13)
+        call @skate.http.Request.create(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12, arg5%13, arg6%14, type {})
     }
     return {
-        let written%14: string = twice%13.url#3.rawQuery#6
-        let written%15: string[] = call @skate.http.Query.getAll(twice%13.url#3.query#5, "tag")
-        let written%16: string = request%6.url#3.path#3
-        let written%17: string = request%6.url#3.host#1
-        let written%18: string = call @skate.http.@toString(twice%13.url#3)
-        record { written%17, written%14, written%16, written%15, written%18 }
+        let written%16: string = twice%15.url#3.rawQuery#6
+        let written%17: string[] = call @skate.http.Query.getAll(twice%15.url#3.query#5, "tag")
+        let written%18: string = request%7.url#3.path#3
+        let written%19: string = request%7.url#3.host#1
+        let written%20: string = call @skate.http.@toString(twice%15.url#3)
+        record { written%19, written%16, written%18, written%17, written%20 }
     }
 }

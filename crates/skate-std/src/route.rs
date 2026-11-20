@@ -182,6 +182,7 @@ fn with_params(vm: &Vm<'_>, request: &Value, url: Value, params: Value) -> Value
             ("headers", vm.field(request, "headers")),
             ("body", vm.field(request, "body")),
             ("params", params),
+            ("clientAddress", vm.field(request, "clientAddress")),
         ],
     )
 }

@@ -267,7 +267,8 @@ fn index.connect(path%0: string, headers%1: Headers): WebSocketClient {
         let arg2%5: Query = call @skate.http.Request.create#default.query(arg0%2, arg1%3)
         let arg4%6: bytes = call @skate.http.Request.create#default.body(arg0%2, arg1%3, arg2%5, arg3%4)
         let arg5%7: {} = call @skate.http.Request.create#default.params(arg0%2, arg1%3, arg2%5, arg3%4, arg4%6)
-        call @skate.http.Request.create(arg0%2, arg1%3, arg2%5, arg3%4, arg4%6, arg5%7, type {})
+        let arg6%8: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%2, arg1%3, arg2%5, arg3%4, arg4%6, arg5%7)
+        call @skate.http.Request.create(arg0%2, arg1%3, arg2%5, arg3%4, arg4%6, arg5%7, arg6%8, type {})
     })
 }
 

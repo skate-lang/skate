@@ -335,7 +335,16 @@ fn send(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let outcome = if let Some(handler) = intercepted {
         let mut seen = headers.clone();
         seen.push(("host".to_string(), host_header(&client)));
-        let as_sent = crate::http::request(vm, &method, &target, &seen, &body);
+        // As the destination would receive it: who sent it is the
+        // destination's to work out, so no client address.
+        let as_sent = crate::http::request(
+            vm,
+            &method,
+            &target,
+            &seen,
+            &body,
+            crate::http::Arrival::default(),
+        );
         let full = parse_absolute(&format!("{}{target}", client.destination))
             .map(|parts| crate::http::url_value(vm, &parts))
             .unwrap_or(Value::Null);

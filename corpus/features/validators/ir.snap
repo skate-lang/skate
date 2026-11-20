@@ -32,7 +32,8 @@ fn index.posted(contentType%0: string, body%1: string): Request {
         let arg4%5: bytes = bytes_from_text(body%1)
         let arg2%6: Query = call @skate.http.Request.create#default.query(arg0%2, arg1%3)
         let arg5%7: {} = call @skate.http.Request.create#default.params(arg0%2, arg1%3, arg2%6, arg3%4, arg4%5)
-        call @skate.http.Request.create(arg0%2, arg1%3, arg2%6, arg3%4, arg4%5, arg5%7, type {})
+        let arg6%8: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%2, arg1%3, arg2%6, arg3%4, arg4%5, arg5%7)
+        call @skate.http.Request.create(arg0%2, arg1%3, arg2%6, arg3%4, arg4%5, arg5%7, arg6%8, type {})
     }
 }
 

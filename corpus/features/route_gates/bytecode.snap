@@ -25,121 +25,139 @@ fn index.handleOrder (src/index.sk8) params=3 captures=0 frame=10
     7  MakeOk r3, r4                        ; 20:31
     8  Return r3
 
-fn index.dispatched (src/index.sk8) params=1 captures=0 frame=39
-    ; r0=path r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=arg5 r7=result r8=sent r9=result
-    0  LoadGlobal r10, g15 orders           ; 25:21
-    1  LoadConst r14, "test"                ; 26:17
-    2  MakeRecord r11, Context, r14         ; 26:9
+fn index.dispatched (src/index.sk8) params=1 captures=0 frame=47
+    ; r0=path r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=arg5 r7=arg6 r8=result r9=sent r10=result
+    0  LoadGlobal r11, g15 orders           ; 25:21
+    1  LoadConst r15, "test"                ; 26:17
+    2  MakeRecord r12, Context, r15         ; 26:9
     3  LoadConst r1, "GET"                  ; 27:24
     4  Move r2, r0                          ; 27:31
-    5  Copy r15, r1                         ; 27:24
-    6  Copy r16, r2                         ; 27:31
-    7  Call r15, @skate.http.Request.create#default.query ; 27:9
-    8  Move r3, r15
-    9  Copy r17, r1                         ; 27:24
-   10  Copy r18, r2                         ; 27:31
-   11  Copy r19, r3                         ; 27:9
-   12  Call r17, @skate.http.Request.create#default.headers
-   13  Move r4, r17
-   14  Copy r20, r1                         ; 27:24
-   15  Copy r21, r2                         ; 27:31
-   16  Copy r22, r3                         ; 27:9
-   17  Copy r23, r4
-   18  Call r20, @skate.http.Request.create#default.body
-   19  Move r5, r20
-   20  Copy r24, r1                         ; 27:24
-   21  Copy r25, r2                         ; 27:31
-   22  Copy r26, r3                         ; 27:9
-   23  Copy r27, r4
-   24  Copy r28, r5
-   25  Call r24, @skate.http.Request.create#default.params
-   26  Move r6, r24
-   27  Move r29, r1                         ; 27:24
-   28  Move r30, r2                         ; 27:31
-   29  Move r31, r3                         ; 27:9
-   30  Move r32, r4
-   31  Move r33, r5
-   32  Move r34, r6
-   33  LoadConst r35, type {}
-   34  Call r29, @skate.http.Request.create
-   35  Move r12, r29
-   36  Call r36, @skate.test.createResponse ; 28:9
-   37  Move r13, r36
-   38  Call r10, @skate.http.Routes.dispatch ; 25:21
-   39  Move r7, r10
-   40  IsFailure r37, r7
-   41  JumpIfFalse r37, -> 45
-   42  LoadConst r38, "the route answers"   ; 30:15
-   43  PanicWithCause r38, r7               ; 30:9
-   44  Jump -> 46                           ; 25:21
-   45  UnwrapOk r8, r7
-   46  GetField r11, r8, .body, #1          ; 31:19
-   47  CallNative r11, native text_from_bytes, 1 ; 31:12
-   48  Move r9, r11
-   49  IsFailure r12, r9
-   50  JumpIfFalse r12, -> 54
-   51  LoadConst r13, "the body is text"    ; 31:39
-   52  PanicWithCause r13, r9               ; 31:33
-   53  Jump -> 55                           ; 31:12
-   54  UnwrapOk r10, r9
-   55  Return r10
+    5  Copy r16, r1                         ; 27:24
+    6  Copy r17, r2                         ; 27:31
+    7  Call r16, @skate.http.Request.create#default.query ; 27:9
+    8  Move r3, r16
+    9  Copy r18, r1                         ; 27:24
+   10  Copy r19, r2                         ; 27:31
+   11  Copy r20, r3                         ; 27:9
+   12  Call r18, @skate.http.Request.create#default.headers
+   13  Move r4, r18
+   14  Copy r21, r1                         ; 27:24
+   15  Copy r22, r2                         ; 27:31
+   16  Copy r23, r3                         ; 27:9
+   17  Copy r24, r4
+   18  Call r21, @skate.http.Request.create#default.body
+   19  Move r5, r21
+   20  Copy r25, r1                         ; 27:24
+   21  Copy r26, r2                         ; 27:31
+   22  Copy r27, r3                         ; 27:9
+   23  Copy r28, r4
+   24  Copy r29, r5
+   25  Call r25, @skate.http.Request.create#default.params
+   26  Move r6, r25
+   27  Copy r30, r1                         ; 27:24
+   28  Copy r31, r2                         ; 27:31
+   29  Copy r32, r3                         ; 27:9
+   30  Copy r33, r4
+   31  Copy r34, r5
+   32  Copy r35, r6
+   33  Call r30, @skate.http.Request.create#default.clientAddress
+   34  Move r7, r30
+   35  Move r36, r1                         ; 27:24
+   36  Move r37, r2                         ; 27:31
+   37  Move r38, r3                         ; 27:9
+   38  Move r39, r4
+   39  Move r40, r5
+   40  Move r41, r6
+   41  Move r42, r7
+   42  LoadConst r43, type {}
+   43  Call r36, @skate.http.Request.create
+   44  Move r13, r36
+   45  Call r44, @skate.test.createResponse ; 28:9
+   46  Move r14, r44
+   47  Call r11, @skate.http.Routes.dispatch ; 25:21
+   48  Move r8, r11
+   49  IsFailure r45, r8
+   50  JumpIfFalse r45, -> 54
+   51  LoadConst r46, "the route answers"   ; 30:15
+   52  PanicWithCause r46, r8               ; 30:9
+   53  Jump -> 55                           ; 25:21
+   54  UnwrapOk r9, r8
+   55  GetField r12, r9, .body, #1          ; 31:19
+   56  CallNative r12, native text_from_bytes, 1 ; 31:12
+   57  Move r10, r12
+   58  IsFailure r13, r10
+   59  JumpIfFalse r13, -> 63
+   60  LoadConst r14, "the body is text"    ; 31:39
+   61  PanicWithCause r14, r10              ; 31:33
+   62  Jump -> 64                           ; 31:12
+   63  UnwrapOk r11, r10
+   64  Return r11
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=33
-    ; r0=route r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=arg5 r7=matched
-    0  LoadConst r8, "/orders/:code"        ; 36:35
-    1  LoadConst r9, type Order             ; 36:52
-    2  Call r8, @skate.http.Route.create    ; 36:22
-    3  Move r0, r8
-    4  Move r8, r0                          ; 37:24
+fn index.main (src/index.sk8) params=0 captures=0 frame=41
+    ; r0=route r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=arg5 r7=arg6 r8=matched
+    0  LoadConst r9, "/orders/:code"        ; 36:35
+    1  LoadConst r10, type Order            ; 36:52
+    2  Call r9, @skate.http.Route.create    ; 36:22
+    3  Move r0, r9
+    4  Move r9, r0                          ; 37:24
     5  LoadConst r1, "GET"                  ; 37:51
     6  LoadConst r2, "/orders/%20%20l-1%20" ; 37:58
-    7  Copy r10, r1                         ; 37:51
-    8  Copy r11, r2                         ; 37:58
-    9  Call r10, @skate.http.Request.create#default.query ; 37:36
-   10  Move r3, r10
-   11  Copy r12, r1                         ; 37:51
-   12  Copy r13, r2                         ; 37:58
-   13  Copy r14, r3                         ; 37:36
-   14  Call r12, @skate.http.Request.create#default.headers
-   15  Move r4, r12
-   16  Copy r15, r1                         ; 37:51
-   17  Copy r16, r2                         ; 37:58
-   18  Copy r17, r3                         ; 37:36
-   19  Copy r18, r4
-   20  Call r15, @skate.http.Request.create#default.body
-   21  Move r5, r15
-   22  Copy r19, r1                         ; 37:51
-   23  Copy r20, r2                         ; 37:58
-   24  Copy r21, r3                         ; 37:36
-   25  Copy r22, r4
-   26  Copy r23, r5
-   27  Call r19, @skate.http.Request.create#default.params
-   28  Move r6, r19
-   29  Move r24, r1                         ; 37:51
-   30  Move r25, r2                         ; 37:58
-   31  Move r26, r3                         ; 37:36
-   32  Move r27, r4
-   33  Move r28, r5
-   34  Move r29, r6
-   35  LoadConst r30, type {}
-   36  Call r24, @skate.http.Request.create
-   37  Move r9, r24
-   38  Call r8, @skate.http.Route.match     ; 37:24
-   39  Move r7, r8
-   40  IsNull r31, r7
-   41  JumpIfFalse r31, -> 44
-   42  LoadConst r32, "the route matches"   ; 38:15
-   43  Panic r32                            ; 38:9
-   44  GetField r12, r7, .params, #4        ; 40:17
-   45  GetField r9, r12, .code, #0
-   46  LoadConst r13, "/orders/%20%20l-1%20" ; 41:32
-   47  Call r13, index.dispatched           ; 41:21
-   48  Move r10, r13
-   49  LoadConst r14, "/orders/l-2"         ; 42:27
-   50  Call r14, index.dispatched           ; 42:16
-   51  Move r11, r14
-   52  MakeRecord r8, { byHand: string, dispatched: string, plain: string }, r9 ; 39:12
-   53  Return r8
+    7  Copy r11, r1                         ; 37:51
+    8  Copy r12, r2                         ; 37:58
+    9  Call r11, @skate.http.Request.create#default.query ; 37:36
+   10  Move r3, r11
+   11  Copy r13, r1                         ; 37:51
+   12  Copy r14, r2                         ; 37:58
+   13  Copy r15, r3                         ; 37:36
+   14  Call r13, @skate.http.Request.create#default.headers
+   15  Move r4, r13
+   16  Copy r16, r1                         ; 37:51
+   17  Copy r17, r2                         ; 37:58
+   18  Copy r18, r3                         ; 37:36
+   19  Copy r19, r4
+   20  Call r16, @skate.http.Request.create#default.body
+   21  Move r5, r16
+   22  Copy r20, r1                         ; 37:51
+   23  Copy r21, r2                         ; 37:58
+   24  Copy r22, r3                         ; 37:36
+   25  Copy r23, r4
+   26  Copy r24, r5
+   27  Call r20, @skate.http.Request.create#default.params
+   28  Move r6, r20
+   29  Copy r25, r1                         ; 37:51
+   30  Copy r26, r2                         ; 37:58
+   31  Copy r27, r3                         ; 37:36
+   32  Copy r28, r4
+   33  Copy r29, r5
+   34  Copy r30, r6
+   35  Call r25, @skate.http.Request.create#default.clientAddress
+   36  Move r7, r25
+   37  Move r31, r1                         ; 37:51
+   38  Move r32, r2                         ; 37:58
+   39  Move r33, r3                         ; 37:36
+   40  Move r34, r4
+   41  Move r35, r5
+   42  Move r36, r6
+   43  Move r37, r7
+   44  LoadConst r38, type {}
+   45  Call r31, @skate.http.Request.create
+   46  Move r10, r31
+   47  Call r9, @skate.http.Route.match     ; 37:24
+   48  Move r8, r9
+   49  IsNull r39, r8
+   50  JumpIfFalse r39, -> 53
+   51  LoadConst r40, "the route matches"   ; 38:15
+   52  Panic r40                            ; 38:9
+   53  GetField r13, r8, .params, #4        ; 40:17
+   54  GetField r10, r13, .code, #0
+   55  LoadConst r14, "/orders/%20%20l-1%20" ; 41:32
+   56  Call r14, index.dispatched           ; 41:21
+   57  Move r11, r14
+   58  LoadConst r15, "/orders/l-2"         ; 42:27
+   59  Call r15, index.dispatched           ; 42:16
+   60  Move r12, r15
+   61  MakeRecord r9, { byHand: string, dispatched: string, plain: string }, r10 ; 39:12
+   62  Return r9
 
 fn index.orders (src/index.sk8) params=0 captures=0 frame=11
     ; r0=arg0 r1=arg1

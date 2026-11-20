@@ -316,15 +316,17 @@ fn index.asking(method%0: Method, path%1: string, cookie%2: string): Request {
         let arg3%6: Headers = call @skate.http.Request.create#default.headers(arg0%3, arg1%4, arg2%5)
         let arg4%7: bytes = call @skate.http.Request.create#default.body(arg0%3, arg1%4, arg2%5, arg3%6)
         let arg5%8: {} = call @skate.http.Request.create#default.params(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7)
-        call @skate.http.Request.create(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, arg5%8, type {})
+        let arg6%9: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, arg5%8)
+        call @skate.http.Request.create(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, arg5%8, arg6%9, type {})
     }, {
-        let arg0%9: Method = method%0
-        let arg1%10: string = path%1
-        let arg3%11: Headers = call @skate.http.Headers.from(map_from_record(record { cookie%2 }))
-        let arg2%12: Query = call @skate.http.Request.create#default.query(arg0%9, arg1%10)
-        let arg4%13: bytes = call @skate.http.Request.create#default.body(arg0%9, arg1%10, arg2%12, arg3%11)
-        let arg5%14: {} = call @skate.http.Request.create#default.params(arg0%9, arg1%10, arg2%12, arg3%11, arg4%13)
-        call @skate.http.Request.create(arg0%9, arg1%10, arg2%12, arg3%11, arg4%13, arg5%14, type {})
+        let arg0%10: Method = method%0
+        let arg1%11: string = path%1
+        let arg3%12: Headers = call @skate.http.Headers.from(map_from_record(record { cookie%2 }))
+        let arg2%13: Query = call @skate.http.Request.create#default.query(arg0%10, arg1%11)
+        let arg4%14: bytes = call @skate.http.Request.create#default.body(arg0%10, arg1%11, arg2%13, arg3%12)
+        let arg5%15: {} = call @skate.http.Request.create#default.params(arg0%10, arg1%11, arg2%13, arg3%12, arg4%14)
+        let arg6%16: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%10, arg1%11, arg2%13, arg3%12, arg4%14, arg5%15)
+        call @skate.http.Request.create(arg0%10, arg1%11, arg2%13, arg3%12, arg4%14, arg5%15, arg6%16, type {})
     })
 }
 

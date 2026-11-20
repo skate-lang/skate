@@ -103,7 +103,8 @@ fn index.rewritten(context%0: Context, request%1: Request, response%2: Response,
         let arg3%7: Headers = call @skate.http.Request.create#default.headers(arg0%4, arg1%5, arg2%6)
         let arg4%8: bytes = call @skate.http.Request.create#default.body(arg0%4, arg1%5, arg2%6, arg3%7)
         let arg5%9: {} = call @skate.http.Request.create#default.params(arg0%4, arg1%5, arg2%6, arg3%7, arg4%8)
-        call @skate.http.Request.create(arg0%4, arg1%5, arg2%6, arg3%7, arg4%8, arg5%9, type {})
+        let arg6%10: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%4, arg1%5, arg2%6, arg3%7, arg4%8, arg5%9)
+        call @skate.http.Request.create(arg0%4, arg1%5, arg2%6, arg3%7, arg4%8, arg5%9, arg6%10, type {})
     }, response%2)
 }
 
@@ -199,20 +200,21 @@ fn index.chatted(user%0: string | null): string {
     if not_equal(user%0, null) {
         call_mutating @skate.map.Map.set(headers%1, "x-user", downcast(user%0 to string)) into headers%1
     }
-    let client%8: WebSocketClient = call @skate.test.connectWebSocket(g22, {
+    let client%9: WebSocketClient = call @skate.test.connectWebSocket(g22, {
         let arg0%2: Method = coerce("GET" to Method)
         let arg1%3: string = "/chat"
         let arg3%4: Headers = call @skate.http.Headers.from(headers%1)
         let arg2%5: Query = call @skate.http.Request.create#default.query(arg0%2, arg1%3)
         let arg4%6: bytes = call @skate.http.Request.create#default.body(arg0%2, arg1%3, arg2%5, arg3%4)
         let arg5%7: {} = call @skate.http.Request.create#default.params(arg0%2, arg1%3, arg2%5, arg3%4, arg4%6)
-        call @skate.http.Request.create(arg0%2, arg1%3, arg2%5, arg3%4, arg4%6, arg5%7, type {})
+        let arg6%8: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%2, arg1%3, arg2%5, arg3%4, arg4%6, arg5%7)
+        call @skate.http.Request.create(arg0%2, arg1%3, arg2%5, arg3%4, arg4%6, arg5%7, arg6%8, type {})
     })
-    if not_equal(call @skate.test.WebSocketClient.response(client%8).status#2, 101: integer) {
-        return to_text(call @skate.test.WebSocketClient.response(client%8).status#2)
+    if not_equal(call @skate.test.WebSocketClient.response(client%9).status#2, 101: integer) {
+        return to_text(call @skate.test.WebSocketClient.response(client%9).status#2)
     }
-    call @skate.test.WebSocketClient.sendText(client%8, "hi")
-    return add("101 ", call @skate.array.string[].join(call @skate.test.WebSocketClient.received(client%8), " | "))
+    call @skate.test.WebSocketClient.sendText(client%9, "hi")
+    return add("101 ", call @skate.array.string[].join(call @skate.test.WebSocketClient.received(client%9), " | "))
 }
 
 fn index.run(table%0: Routes<Context, $Inner>, path%1: string, user%2: string | null, method%3: Method, headers%4: Map<string, string>): string {
@@ -221,27 +223,28 @@ fn index.run(table%0: Routes<Context, $Inner>, path%1: string, user%2: string | 
     if not_equal(user%2, null) {
         call_mutating @skate.map.Map.set(sent%6, "x-user", downcast(user%2 to string)) into sent%6
     }
-    let answered%14: Response = {
-        let result%13: Result<Response, Error> = call @skate.http.Routes.dispatch(table%0, Context { "test" }, {
+    let answered%15: Response = {
+        let result%14: Result<Response, Error> = call @skate.http.Routes.dispatch(table%0, Context { "test" }, {
             let arg0%7: Method = method%3
             let arg1%8: string = path%1
             let arg3%9: Headers = call @skate.http.Headers.from(sent%6)
             let arg2%10: Query = call @skate.http.Request.create#default.query(arg0%7, arg1%8)
             let arg4%11: bytes = call @skate.http.Request.create#default.body(arg0%7, arg1%8, arg2%10, arg3%9)
             let arg5%12: {} = call @skate.http.Request.create#default.params(arg0%7, arg1%8, arg2%10, arg3%9, arg4%11)
-            call @skate.http.Request.create(arg0%7, arg1%8, arg2%10, arg3%9, arg4%11, arg5%12, type {})
+            let arg6%13: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%7, arg1%8, arg2%10, arg3%9, arg4%11, arg5%12)
+            call @skate.http.Request.create(arg0%7, arg1%8, arg2%10, arg3%9, arg4%11, arg5%12, arg6%13, type {})
         }, response%5)
-        if(is_failure(result%13), call_value closure index.run#1 [response%5](unwrap_failure(result%13)), unwrap_ok(result%13))
+        if(is_failure(result%14), call_value closure index.run#1 [response%5](unwrap_failure(result%14)), unwrap_ok(result%14))
     }
-    let body%16: string = {
-        let result%15: Result<string, InvalidUtf8> = text_from_bytes(answered%14.body#1)
-        if(is_failure(result%15), panic("the body is text", cause: result%15), unwrap_ok(result%15))
+    let body%17: string = {
+        let result%16: Result<string, InvalidUtf8> = text_from_bytes(answered%15.body#1)
+        if(is_failure(result%16), panic("the body is text", cause: result%16), unwrap_ok(result%16))
     }
-    let going%17: string | null = call @skate.http.Headers.get(answered%14.headers#0, "x-in")
-    let coming%18: string | null = call @skate.http.Headers.get(answered%14.headers#0, "x-out")
-    let marks%19: string = if(equal(going%17, null), "", add(add(add(" in: ", downcast(going%17 to string)), " out: "), or_else(coming%18, "")))
-    let timing%20: string | null = call @skate.http.Headers.get(answered%14.headers#0, "x-timed")
-    return add(add(add(add(to_text(answered%14.status#2), " "), body%16), marks%19), if(equal(timing%20, null), "", add(add(" (", downcast(timing%20 to string)), ")")))
+    let going%18: string | null = call @skate.http.Headers.get(answered%15.headers#0, "x-in")
+    let coming%19: string | null = call @skate.http.Headers.get(answered%15.headers#0, "x-out")
+    let marks%20: string = if(equal(going%18, null), "", add(add(add(" in: ", downcast(going%18 to string)), " out: "), or_else(coming%19, "")))
+    let timing%21: string | null = call @skate.http.Headers.get(answered%15.headers#0, "x-timed")
+    return add(add(add(add(to_text(answered%15.status#2), " "), body%17), marks%20), if(equal(timing%21, null), "", add(add(" (", downcast(timing%21 to string)), ")")))
 }
 
 fn index.main(): { admin: string, after: string, caught: string, covered: string, differentUser: string, head: string, json: string, nested: string, noPrefix: string, notAdmin: string, onlyOuter: string, params: string, rootOfGroup: string, sectionBesideGroup: string, stranger: string, text: string, uncheckedGroup: string, uncovered: string, unmatched: string, webSocket: string } {

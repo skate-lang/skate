@@ -194,6 +194,14 @@ fn live_changes(old: &Profile, new: &Profile) -> Vec<&'static str> {
         "http.trustedOrigins",
         texts(&old.trusted_origins) != texts(&new.trusted_origins),
     );
+    check(
+        "http.trustedProxies",
+        old.proxies.texts() != new.proxies.texts(),
+    );
+    check(
+        "http.forwardedHeader",
+        old.proxies.header != new.proxies.header,
+    );
     changed
 }
 

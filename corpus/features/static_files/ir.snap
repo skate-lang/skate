@@ -24,20 +24,21 @@ embedded #2 'assets/LOGO.PNG': 4 bytes, sha256 e1dd52c4…
 embedded #3 'assets/chair.glb': 5 bytes, sha256 88751790…
 
 fn index.send(method%0: 'GET' | 'HEAD' | 'POST', path%1: string, holding%2: string | null): Response {
-    let asked%9: Request = {
+    let asked%10: Request = {
         let arg0%3: Method = coerce(method%0 to Method)
         let arg1%4: string = path%1
         let arg2%5: Query = call @skate.http.Request.create#default.query(arg0%3, arg1%4)
         let arg3%6: Headers = call @skate.http.Request.create#default.headers(arg0%3, arg1%4, arg2%5)
         let arg4%7: bytes = call @skate.http.Request.create#default.body(arg0%3, arg1%4, arg2%5, arg3%6)
         let arg5%8: {} = call @skate.http.Request.create#default.params(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7)
-        call @skate.http.Request.create(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, arg5%8, type {})
+        let arg6%9: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, arg5%8)
+        call @skate.http.Request.create(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, arg5%8, arg6%9, type {})
     }
-    let request%10: Request = if(equal(holding%2, null), asked%9, call @skate.http.$M extends Message.setHeader(asked%9, "if-none-match", downcast(holding%2 to string)))
-    let response%11: Response = call @skate.test.createResponse()
+    let request%11: Request = if(equal(holding%2, null), asked%10, call @skate.http.$M extends Message.setHeader(asked%10, "if-none-match", downcast(holding%2 to string)))
+    let response%12: Response = call @skate.test.createResponse()
     return {
-        let result%12: Result<Response, Error> = call @skate.http.Routes.dispatch(g17, Context { "test" }, request%10, response%11)
-        if(is_failure(result%12), call_value closure index.send#1 [response%11](unwrap_failure(result%12)), unwrap_ok(result%12))
+        let result%13: Result<Response, Error> = call @skate.http.Routes.dispatch(g17, Context { "test" }, request%11, response%12)
+        if(is_failure(result%13), call_value closure index.send#1 [response%12](unwrap_failure(result%13)), unwrap_ok(result%13))
     }
 }
 

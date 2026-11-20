@@ -27,7 +27,8 @@ fn index.sent(method%0: Method, headers%1: Map<string, string>, path%2: string):
         let arg2%6: Query = call @skate.http.Request.create#default.query(arg0%3, arg1%4)
         let arg4%7: bytes = call @skate.http.Request.create#default.body(arg0%3, arg1%4, arg2%6, arg3%5)
         let arg5%8: {} = call @skate.http.Request.create#default.params(arg0%3, arg1%4, arg2%6, arg3%5, arg4%7)
-        call @skate.http.Request.create(arg0%3, arg1%4, arg2%6, arg3%5, arg4%7, arg5%8, type {})
+        let arg6%9: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%3, arg1%4, arg2%6, arg3%5, arg4%7, arg5%8)
+        call @skate.http.Request.create(arg0%3, arg1%4, arg2%6, arg3%5, arg4%7, arg5%8, arg6%9, type {})
     }
 }
 

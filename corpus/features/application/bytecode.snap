@@ -5,63 +5,72 @@ description: "an application, the entrypoint's exported `app`: `Application.crea
 global g15 app = index.app
 global g16 bare = lib.greeting.bare
 
-fn index.answer (src/index.sk8) params=2 captures=0 frame=37
-    ; r0=context r1=path r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=arg4 r7=arg5 r8=sent r9=result
-    0  LoadGlobal r11, g15 app              ; 21:21
-    1  GetField r10, r11, .onRequest, #1
-    2  Move r12, r0                         ; 21:35
+fn index.answer (src/index.sk8) params=2 captures=0 frame=45
+    ; r0=context r1=path r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=arg4 r7=arg5 r8=arg6 r9=sent r10=result
+    0  LoadGlobal r12, g15 app              ; 21:21
+    1  GetField r11, r12, .onRequest, #1
+    2  Move r13, r0                         ; 21:35
     3  LoadConst r2, "GET"                  ; 21:59
     4  Move r3, r1                          ; 21:66
-    5  Copy r15, r2                         ; 21:59
-    6  Copy r16, r3                         ; 21:66
-    7  Call r15, @skate.http.Request.create#default.query ; 21:44
-    8  Move r4, r15
-    9  Copy r17, r2                         ; 21:59
-   10  Copy r18, r3                         ; 21:66
-   11  Copy r19, r4                         ; 21:44
-   12  Call r17, @skate.http.Request.create#default.headers
-   13  Move r5, r17
-   14  Copy r20, r2                         ; 21:59
-   15  Copy r21, r3                         ; 21:66
-   16  Copy r22, r4                         ; 21:44
-   17  Copy r23, r5
-   18  Call r20, @skate.http.Request.create#default.body
-   19  Move r6, r20
-   20  Copy r24, r2                         ; 21:59
-   21  Copy r25, r3                         ; 21:66
-   22  Copy r26, r4                         ; 21:44
-   23  Copy r27, r5
-   24  Copy r28, r6
-   25  Call r24, @skate.http.Request.create#default.params
-   26  Move r7, r24
-   27  Move r29, r2                         ; 21:59
-   28  Move r30, r3                         ; 21:66
-   29  Move r31, r4                         ; 21:44
-   30  Move r32, r5
-   31  Move r33, r6
-   32  Move r34, r7
-   33  LoadConst r35, type {}
-   34  Call r29, @skate.http.Request.create
-   35  Move r13, r29
-   36  Call r36, @skate.test.createResponse ; 21:73
-   37  Move r14, r36
-   38  CallClosure r10, r12, 3              ; 21:21
-   39  Move r8, r12
-   40  GetField r13, r8, .status, #2        ; 22:14
-   41  ToText r12, r13, s64
-   42  LoadConst r14, " "                   ; 22:12
-   43  ConcatStr r11, r12, r14
-   44  GetField r16, r8, .body, #1          ; 22:35
-   45  CallNative r16, native text_from_bytes, 1 ; 22:28
-   46  Move r9, r16
-   47  IsFailure r17, r9
-   48  JumpIfFalse r17, -> 52
-   49  LoadConst r18, "text"                ; 22:55
-   50  PanicWithCause r18, r9               ; 22:49
-   51  Jump -> 53                           ; 22:28
-   52  UnwrapOk r15, r9
-   53  ConcatStr r10, r11, r15              ; 22:12
-   54  Return r10
+    5  Copy r16, r2                         ; 21:59
+    6  Copy r17, r3                         ; 21:66
+    7  Call r16, @skate.http.Request.create#default.query ; 21:44
+    8  Move r4, r16
+    9  Copy r18, r2                         ; 21:59
+   10  Copy r19, r3                         ; 21:66
+   11  Copy r20, r4                         ; 21:44
+   12  Call r18, @skate.http.Request.create#default.headers
+   13  Move r5, r18
+   14  Copy r21, r2                         ; 21:59
+   15  Copy r22, r3                         ; 21:66
+   16  Copy r23, r4                         ; 21:44
+   17  Copy r24, r5
+   18  Call r21, @skate.http.Request.create#default.body
+   19  Move r6, r21
+   20  Copy r25, r2                         ; 21:59
+   21  Copy r26, r3                         ; 21:66
+   22  Copy r27, r4                         ; 21:44
+   23  Copy r28, r5
+   24  Copy r29, r6
+   25  Call r25, @skate.http.Request.create#default.params
+   26  Move r7, r25
+   27  Copy r30, r2                         ; 21:59
+   28  Copy r31, r3                         ; 21:66
+   29  Copy r32, r4                         ; 21:44
+   30  Copy r33, r5
+   31  Copy r34, r6
+   32  Copy r35, r7
+   33  Call r30, @skate.http.Request.create#default.clientAddress
+   34  Move r8, r30
+   35  Move r36, r2                         ; 21:59
+   36  Move r37, r3                         ; 21:66
+   37  Move r38, r4                         ; 21:44
+   38  Move r39, r5
+   39  Move r40, r6
+   40  Move r41, r7
+   41  Move r42, r8
+   42  LoadConst r43, type {}
+   43  Call r36, @skate.http.Request.create
+   44  Move r14, r36
+   45  Call r44, @skate.test.createResponse ; 21:73
+   46  Move r15, r44
+   47  CallClosure r11, r13, 3              ; 21:21
+   48  Move r9, r13
+   49  GetField r14, r9, .status, #2        ; 22:14
+   50  ToText r13, r14, s64
+   51  LoadConst r15, " "                   ; 22:12
+   52  ConcatStr r12, r13, r15
+   53  GetField r17, r9, .body, #1          ; 22:35
+   54  CallNative r17, native text_from_bytes, 1 ; 22:28
+   55  Move r10, r17
+   56  IsFailure r18, r10
+   57  JumpIfFalse r18, -> 61
+   58  LoadConst r19, "text"                ; 22:55
+   59  PanicWithCause r19, r10              ; 22:49
+   60  Jump -> 62                           ; 22:28
+   61  UnwrapOk r16, r10
+   62  ConcatStr r11, r12, r16              ; 22:12
+   63  Return r11
 
 fn index.started (src/index.sk8) params=2 captures=0 frame=14
     ; r0=application r1=context r2=result r3=matched

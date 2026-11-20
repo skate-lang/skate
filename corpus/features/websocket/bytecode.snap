@@ -544,41 +544,50 @@ fn index.respond (src/index.sk8) params=3 captures=0 frame=14
    15  UnwrapOk r4, r3
    16  Return r4
 
-fn index.connect (src/index.sk8) params=2 captures=0 frame=29
-    ; r0=path r1=headers r2=arg0 r3=arg1 r4=arg3 r5=arg2 r6=arg4 r7=arg5
-    0  LoadGlobal r9, g20 app               ; 371:22
+fn index.connect (src/index.sk8) params=2 captures=0 frame=37
+    ; r0=path r1=headers r2=arg0 r3=arg1 r4=arg3 r5=arg2 r6=arg4 r7=arg5 r8=arg6
+    0  LoadGlobal r10, g20 app              ; 371:22
     1  LoadConst r2, "GET"                  ; 371:42
     2  Move r3, r0                          ; 371:49
     3  Move r4, r1                          ; 371:65
-    4  Copy r11, r2                         ; 371:42
-    5  Copy r12, r3                         ; 371:49
-    6  Call r11, @skate.http.Request.create#default.query ; 371:27
-    7  Move r5, r11
-    8  Copy r13, r2                         ; 371:42
-    9  Copy r14, r3                         ; 371:49
-   10  Copy r15, r5                         ; 371:27
-   11  Copy r16, r4                         ; 371:65
-   12  Call r13, @skate.http.Request.create#default.body ; 371:27
-   13  Move r6, r13
-   14  Copy r17, r2                         ; 371:42
-   15  Copy r18, r3                         ; 371:49
-   16  Copy r19, r5                         ; 371:27
-   17  Copy r20, r4                         ; 371:65
-   18  Copy r21, r6                         ; 371:27
-   19  Call r17, @skate.http.Request.create#default.params
-   20  Move r7, r17
-   21  Move r22, r2                         ; 371:42
-   22  Move r23, r3                         ; 371:49
-   23  Move r24, r5                         ; 371:27
-   24  Move r25, r4                         ; 371:65
-   25  Move r26, r6                         ; 371:27
-   26  Move r27, r7
-   27  LoadConst r28, type {}
-   28  Call r22, @skate.http.Request.create
-   29  Move r10, r22
-   30  Call r9, @skate.test.connectWebSocket ; 371:5
-   31  Move r8, r9
-   32  Return r8
+    4  Copy r12, r2                         ; 371:42
+    5  Copy r13, r3                         ; 371:49
+    6  Call r12, @skate.http.Request.create#default.query ; 371:27
+    7  Move r5, r12
+    8  Copy r14, r2                         ; 371:42
+    9  Copy r15, r3                         ; 371:49
+   10  Copy r16, r5                         ; 371:27
+   11  Copy r17, r4                         ; 371:65
+   12  Call r14, @skate.http.Request.create#default.body ; 371:27
+   13  Move r6, r14
+   14  Copy r18, r2                         ; 371:42
+   15  Copy r19, r3                         ; 371:49
+   16  Copy r20, r5                         ; 371:27
+   17  Copy r21, r4                         ; 371:65
+   18  Copy r22, r6                         ; 371:27
+   19  Call r18, @skate.http.Request.create#default.params
+   20  Move r7, r18
+   21  Copy r23, r2                         ; 371:42
+   22  Copy r24, r3                         ; 371:49
+   23  Copy r25, r5                         ; 371:27
+   24  Copy r26, r4                         ; 371:65
+   25  Copy r27, r6                         ; 371:27
+   26  Copy r28, r7
+   27  Call r23, @skate.http.Request.create#default.clientAddress
+   28  Move r8, r23
+   29  Move r29, r2                         ; 371:42
+   30  Move r30, r3                         ; 371:49
+   31  Move r31, r5                         ; 371:27
+   32  Move r32, r4                         ; 371:65
+   33  Move r33, r6                         ; 371:27
+   34  Move r34, r7
+   35  Move r35, r8
+   36  LoadConst r36, type {}
+   37  Call r29, @skate.http.Request.create
+   38  Move r11, r29
+   39  Call r10, @skate.test.connectWebSocket ; 371:5
+   40  Move r9, r10
+   41  Return r9
 
 fn index.written (src/index.sk8) params=0 captures=0 frame=4
     ; r0=lines

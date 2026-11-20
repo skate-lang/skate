@@ -2,103 +2,105 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`message.bodyFormat`, which reader a body is for"
 ---
-fn index.sent (src/index.sk8) params=1 captures=0 frame=24
-    ; r0=headers r1=written r2=written r3=written r4=written r5=written
+fn index.sent (src/index.sk8) params=1 captures=0 frame=26
+    ; r0=headers r1=written r2=written r3=written r4=written r5=written r6=written
     0  LoadConst r1, "POST"                 ; 10:13
-    1  LoadConst r7, "http"                 ; 12:17
-    2  LoadConst r8, "example.test"         ; 13:15
-    3  LoadInt r9, 80                       ; 14:15
-    4  LoadConst r10, "/entries"            ; 15:15
-    5  LoadConst r11, "/entries"            ; 16:18
-    6  MakeRecord r15, {}, r16              ; 17:22
-    7  CallNative r15, native map_from_record, 1 ; 17:16
-    8  Move r14, r15
-    9  Call r14, @skate.http.Query.from
-   10  Move r12, r14
-   11  LoadConst r13, ""                    ; 18:19
-   12  MakeRecord r2, Url, r7               ; 11:14
+    1  LoadConst r8, "http"                 ; 12:17
+    2  LoadConst r9, "example.test"         ; 13:15
+    3  LoadInt r10, 80                      ; 14:15
+    4  LoadConst r11, "/entries"            ; 15:15
+    5  LoadConst r12, "/entries"            ; 16:18
+    6  MakeRecord r16, {}, r17              ; 17:22
+    7  CallNative r16, native map_from_record, 1 ; 17:16
+    8  Move r15, r16
+    9  Call r15, @skate.http.Query.from
+   10  Move r13, r15
+   11  LoadConst r14, ""                    ; 18:19
+   12  MakeRecord r2, Url, r8               ; 11:14
    13  Move r3, r0                          ; 20:14
-   14  LoadConst r17, ""                    ; 21:17
-   15  CallNative r17, native bytes_from_text, 1 ; 21:11
-   16  Move r4, r17
-   17  MakeRecord r5, {}, r18               ; 22:13
-   18  Move r19, r3                         ; 20:14
-   19  Move r20, r4                         ; 21:11
-   20  Move r21, r1                         ; 10:13
-   21  Move r22, r2                         ; 11:14
-   22  Move r23, r5                         ; 22:13
-   23  MakeRecord r6, Request, r19          ; 9:56
-   24  Return r6
+   14  LoadConst r18, ""                    ; 21:17
+   15  CallNative r18, native bytes_from_text, 1 ; 21:11
+   16  Move r4, r18
+   17  MakeRecord r5, {}, r19               ; 22:13
+   18  LoadNull r6                          ; 23:20
+   19  Move r20, r3                         ; 20:14
+   20  Move r21, r4                         ; 21:11
+   21  Move r22, r1                         ; 10:13
+   22  Move r23, r2                         ; 11:14
+   23  Move r24, r5                         ; 22:13
+   24  Move r25, r6                         ; 23:20
+   25  MakeRecord r7, Request, r20          ; 9:56
+   26  Return r7
 
 fn index.format (src/index.sk8) params=1 captures=0 frame=6
     ; r0=headers r1=found
-    0  Move r3, r0                          ; 29:46
-    1  Call r3, index.sent                  ; 29:41
+    0  Move r3, r0                          ; 30:46
+    1  Call r3, index.sent                  ; 30:41
     2  Move r2, r3
     3  Call r2, @skate.http.Message.bodyFormat
     4  Move r1, r2
-    5  LoadNull r4                          ; 30:22
-    6  Eq r3, r1, r4                        ; 30:13
-    7  JumpIfFalse r3, -> 10                ; 30:12
-    8  LoadConst r2, "none"                 ; 30:30
-    9  Jump -> 12                           ; 30:12
-   10  Move r5, r1                          ; 30:41
-   11  ToText r2, r5, s64                   ; 30:39
+    5  LoadNull r4                          ; 31:22
+    6  Eq r3, r1, r4                        ; 31:13
+    7  JumpIfFalse r3, -> 10                ; 31:12
+    8  LoadConst r2, "none"                 ; 31:30
+    9  Jump -> 12                           ; 31:12
+   10  Move r5, r1                          ; 31:41
+   11  ToText r2, r5, s64                   ; 31:39
    12  Return r2
 
 fn index.of (src/index.sk8) params=1 captures=0 frame=6
     ; r0=contentType
-    0  Move r5, r0                          ; 33:81
-    1  MakeRecord r4, { content-type: string }, r5 ; 33:63
-    2  CallNative r4, native map_from_record, 1 ; 33:55
+    0  Move r5, r0                          ; 34:81
+    1  MakeRecord r4, { content-type: string }, r5 ; 34:63
+    2  CallNative r4, native map_from_record, 1 ; 34:55
     3  Move r3, r4
     4  Call r3, @skate.http.Headers.from
     5  Move r2, r3
-    6  Call r2, index.format                ; 33:48
+    6  Call r2, index.format                ; 34:48
     7  Move r1, r2
     8  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=31
     ; r0=written r1=written r2=written r3=written r4=written r5=written r6=written r7=written r8=written
-    0  LoadConst r10, "application/json"    ; 47:18
-    1  Call r10, index.of                   ; 47:15
+    0  LoadConst r10, "application/json"    ; 48:18
+    1  Call r10, index.of                   ; 48:15
     2  Move r0, r10
-    3  LoadConst r11, "application/vnd.api+json" ; 50:24
-    4  Call r11, index.of                   ; 50:21
+    3  LoadConst r11, "application/vnd.api+json" ; 51:24
+    4  Call r11, index.of                   ; 51:21
     5  Move r1, r11
-    6  LoadConst r12, "APPLICATION/JSON"    ; 52:23
-    7  Call r12, index.of                   ; 52:20
+    6  LoadConst r12, "APPLICATION/JSON"    ; 53:23
+    7  Call r12, index.of                   ; 53:20
     8  Move r2, r12
-    9  LoadConst r13, "application/jsonish" ; 55:21
-   10  Call r13, index.of                   ; 55:18
+    9  LoadConst r13, "application/jsonish" ; 56:21
+   10  Call r13, index.of                   ; 56:18
    11  Move r3, r13
-   12  LoadConst r14, "application/x-www-form-urlencoded; charset=utf-8" ; 57:18
-   13  Call r14, index.of                   ; 57:15
+   12  LoadConst r14, "application/x-www-form-urlencoded; charset=utf-8" ; 58:18
+   13  Call r14, index.of                   ; 58:15
    14  Move r4, r14
-   15  LoadConst r15, "Application/X-WWW-Form-Urlencoded" ; 60:23
-   16  Call r15, index.of                   ; 60:20
+   15  LoadConst r15, "Application/X-WWW-Form-Urlencoded" ; 61:23
+   16  Call r15, index.of                   ; 61:20
    17  Move r5, r15
-   18  LoadConst r16, "multipart/form-data; boundary=abc" ; 64:23
-   19  Call r16, index.of                   ; 64:20
+   18  LoadConst r16, "multipart/form-data; boundary=abc" ; 65:23
+   19  Call r16, index.of                   ; 65:20
    20  Move r6, r16
-   21  LoadConst r17, "text/plain"          ; 66:19
-   22  Call r17, index.of                   ; 66:16
+   21  LoadConst r17, "text/plain"          ; 67:19
+   22  Call r17, index.of                   ; 67:16
    23  Move r7, r17
-   24  MakeRecord r20, {}, r21              ; 68:32
-   25  CallNative r20, native map_from_record, 1 ; 68:24
+   24  MakeRecord r20, {}, r21              ; 69:32
+   25  CallNative r20, native map_from_record, 1 ; 69:24
    26  Move r19, r20
    27  Call r19, @skate.http.Headers.from
    28  Move r18, r19
-   29  Call r18, index.format               ; 68:17
+   29  Call r18, index.format               ; 69:17
    30  Move r8, r18
    31  Move r22, r8
-   32  Move r23, r4                         ; 57:15
-   33  Move r24, r5                         ; 60:20
-   34  Move r25, r0                         ; 47:15
-   35  Move r26, r1                         ; 50:21
-   36  Move r27, r2                         ; 52:20
-   37  Move r28, r3                         ; 55:18
-   38  Move r29, r6                         ; 64:20
-   39  Move r30, r7                         ; 66:16
-   40  MakeRecord r9, { absent: string, form: string, formUpper: string, json: string, jsonSuffix: string, jsonUpper: string, jsonish: string, multipart: string, other: string }, r22 ; 46:12
+   32  Move r23, r4                         ; 58:15
+   33  Move r24, r5                         ; 61:20
+   34  Move r25, r0                         ; 48:15
+   35  Move r26, r1                         ; 51:21
+   36  Move r27, r2                         ; 53:20
+   37  Move r28, r3                         ; 56:18
+   38  Move r29, r6                         ; 65:20
+   39  Move r30, r7                         ; 67:16
+   40  MakeRecord r9, { absent: string, form: string, formUpper: string, json: string, jsonSuffix: string, jsonUpper: string, jsonish: string, multipart: string, other: string }, r22 ; 47:12
    41  Return r9

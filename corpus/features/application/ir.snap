@@ -16,18 +16,19 @@ dispatch r7 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBac
 dispatch r8 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
 
 fn index.answer(context%0: Context, path%1: string): string {
-    let sent%8: Response = call_value g15.onRequest#1(context%0, {
+    let sent%9: Response = call_value g15.onRequest#1(context%0, {
         let arg0%2: Method = coerce("GET" to Method)
         let arg1%3: string = path%1
         let arg2%4: Query = call @skate.http.Request.create#default.query(arg0%2, arg1%3)
         let arg3%5: Headers = call @skate.http.Request.create#default.headers(arg0%2, arg1%3, arg2%4)
         let arg4%6: bytes = call @skate.http.Request.create#default.body(arg0%2, arg1%3, arg2%4, arg3%5)
         let arg5%7: {} = call @skate.http.Request.create#default.params(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6)
-        call @skate.http.Request.create(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7, type {})
+        let arg6%8: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7)
+        call @skate.http.Request.create(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7, arg6%8, type {})
     }, call @skate.test.createResponse())
-    return add(add(to_text(sent%8.status#2), " "), {
-        let result%9: Result<string, InvalidUtf8> = text_from_bytes(sent%8.body#1)
-        if(is_failure(result%9), panic("text", cause: result%9), unwrap_ok(result%9))
+    return add(add(to_text(sent%9.status#2), " "), {
+        let result%10: Result<string, InvalidUtf8> = text_from_bytes(sent%9.body#1)
+        if(is_failure(result%10), panic("text", cause: result%10), unwrap_ok(result%10))
     })
 }
 

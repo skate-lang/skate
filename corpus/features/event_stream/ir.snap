@@ -180,7 +180,8 @@ fn index.connect(path%0: string, headers%1: Headers): EventStreamClient {
         let arg2%5: Query = call @skate.http.Request.create#default.query(arg0%2, arg1%3)
         let arg4%6: bytes = call @skate.http.Request.create#default.body(arg0%2, arg1%3, arg2%5, arg3%4)
         let arg5%7: {} = call @skate.http.Request.create#default.params(arg0%2, arg1%3, arg2%5, arg3%4, arg4%6)
-        call @skate.http.Request.create(arg0%2, arg1%3, arg2%5, arg3%4, arg4%6, arg5%7, type {})
+        let arg6%8: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%2, arg1%3, arg2%5, arg3%4, arg4%6, arg5%7)
+        call @skate.http.Request.create(arg0%2, arg1%3, arg2%5, arg3%4, arg4%6, arg5%7, arg6%8, type {})
     })
 }
 
@@ -227,7 +228,8 @@ fn index.snapshotFirst(): string {
         let arg3%6: Headers = call @skate.http.Request.create#default.headers(arg0%3, arg1%4, arg2%5)
         let arg4%7: bytes = call @skate.http.Request.create#default.body(arg0%3, arg1%4, arg2%5, arg3%6)
         let arg5%8: {} = call @skate.http.Request.create#default.params(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7)
-        call @skate.http.Request.create(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, arg5%8, type {})
+        let arg6%9: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, arg5%8)
+        call @skate.http.Request.create(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, arg5%8, arg6%9, type {})
     }, call @skate.test.createResponse())
     return call index.seen(client%2)
 }
@@ -256,30 +258,31 @@ fn index.grouped(): string {
     }
     call @skate.http.ConnectionGroups.sendText(g19, "a", "to a")
     let apart%6: string = add(add(call index.seen(a%2), " "), call index.seen(b%5))
-    let socket%13: WebSocketClient = call @skate.test.connectWebSocket(g21, {
+    let socket%14: WebSocketClient = call @skate.test.connectWebSocket(g21, {
         let arg0%7: Method = coerce("GET" to Method)
         let arg1%8: string = "/socket?group=mixed"
         let arg2%9: Query = call @skate.http.Request.create#default.query(arg0%7, arg1%8)
         let arg3%10: Headers = call @skate.http.Request.create#default.headers(arg0%7, arg1%8, arg2%9)
         let arg4%11: bytes = call @skate.http.Request.create#default.body(arg0%7, arg1%8, arg2%9, arg3%10)
         let arg5%12: {} = call @skate.http.Request.create#default.params(arg0%7, arg1%8, arg2%9, arg3%10, arg4%11)
-        call @skate.http.Request.create(arg0%7, arg1%8, arg2%9, arg3%10, arg4%11, arg5%12, type {})
+        let arg6%13: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%7, arg1%8, arg2%9, arg3%10, arg4%11, arg5%12)
+        call @skate.http.Request.create(arg0%7, arg1%8, arg2%9, arg3%10, arg4%11, arg5%12, arg6%13, type {})
     })
-    let stream%16: EventStreamClient = {
-        let arg0%14: string = "/mixed?name=mixed"
-        let arg1%15: Headers = call index.connect#default.headers(arg0%14)
-        call index.connect(arg0%14, arg1%15)
+    let stream%17: EventStreamClient = {
+        let arg0%15: string = "/mixed?name=mixed"
+        let arg1%16: Headers = call index.connect#default.headers(arg0%15)
+        call index.connect(arg0%15, arg1%16)
     }
     call @skate.http.ConnectionGroups.sendText(g19, "mixed", "both")
-    let both%17: string = add(add(add("[", call @skate.array.string[].join(call @skate.test.WebSocketClient.received(socket%13), " | ")), "] "), call index.seen(stream%16))
+    let both%18: string = add(add(add("[", call @skate.array.string[].join(call @skate.test.WebSocketClient.received(socket%14), " | ")), "] "), call index.seen(stream%17))
     {
-        let arg0%18: ConnectionGroups = g19
-        let arg1%19: string = "mixed"
-        let arg2%20: integer = call @skate.http.close#default.code(arg0%18, arg1%19)
-        let arg3%21: string = call @skate.http.close#default.reason(arg0%18, arg1%19, arg2%20)
-        call @skate.http.ConnectionGroups.close(arg0%18, arg1%19, arg2%20, arg3%21)
+        let arg0%19: ConnectionGroups = g19
+        let arg1%20: string = "mixed"
+        let arg2%21: integer = call @skate.http.close#default.code(arg0%19, arg1%20)
+        let arg3%22: string = call @skate.http.close#default.reason(arg0%19, arg1%20, arg2%21)
+        call @skate.http.ConnectionGroups.close(arg0%19, arg1%20, arg2%21, arg3%22)
     }
-    return add(add(add(add(add(add(add(add(apart%6, " | "), both%17), " | "), to_text(call @skate.test.EventStreamClient.closed(stream%16))), " "), to_text(call @skate.test.EventStreamClient.closed(b%5))), " | "), call index.written())
+    return add(add(add(add(add(add(add(add(apart%6, " | "), both%18), " | "), to_text(call @skate.test.EventStreamClient.closed(stream%17))), " "), to_text(call @skate.test.EventStreamClient.closed(b%5))), " | "), call index.written())
 }
 
 fn index.closing(): string {

@@ -2,353 +2,362 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`request.cookies` reads a request's cookies, percent-decoded, the first of a name kept; `setCookie` and `removeCookie` write them with the secure defaults, replacing one with the same name, path and domain"
 ---
-fn index.main (src/index.sk8) params=0 captures=0 frame=172
-    ; r0=arg0 r1=arg1 r2=arg3 r3=arg2 r4=arg4 r5=arg5 r6=request r7=cookies r8=arg0 r9=arg1 r10=arg2 r11=arg3 r12=arg4 r13=arg5 r14=arg6 r15=arg7 r16=arg8 r17=arg0 r18=arg1 r19=arg2 r20=arg3 r21=arg4 r22=arg5 r23=arg6 r24=arg7 r25=arg8 r26=arg0 r27=arg1 r28=arg2 r29=arg6 r30=arg7 r31=arg8 r32=arg4 r33=arg3 r34=arg5 r35=arg0 r36=arg1 r37=arg2 r38=arg3 r39=arg4 r40=response r41=arg0 r42=arg1 r43=arg2 r44=arg3 r45=arg4 r46=arg5 r47=arg6 r48=arg7 r49=arg8 r50=aged r51=entry r52=entry r53=entry r54=written r55=written r56=written r57=written
+fn index.main (src/index.sk8) params=0 captures=0 frame=173
+    ; r0=arg0 r1=arg1 r2=arg3 r3=arg2 r4=arg4 r5=arg5 r6=arg6 r7=request r8=cookies r9=arg0 r10=arg1 r11=arg2 r12=arg3 r13=arg4 r14=arg5 r15=arg6 r16=arg7 r17=arg8 r18=arg0 r19=arg1 r20=arg2 r21=arg3 r22=arg4 r23=arg5 r24=arg6 r25=arg7 r26=arg8 r27=arg0 r28=arg1 r29=arg2 r30=arg6 r31=arg7 r32=arg8 r33=arg4 r34=arg3 r35=arg5 r36=arg0 r37=arg1 r38=arg2 r39=arg3 r40=arg4 r41=response r42=arg0 r43=arg1 r44=arg2 r45=arg3 r46=arg4 r47=arg5 r48=arg6 r49=arg7 r50=arg8 r51=aged r52=entry r53=entry r54=entry r55=written r56=written r57=written r58=written
     0  LoadConst r0, "GET"                  ; 14:9
     1  LoadConst r1, "/"                    ; 15:9
-    2  LoadConst r60, "a=1; theme=dark%20blue; a=2; bad=%zz" ; 16:37
-    3  MakeRecord r59, { cookie: string }, r60 ; 16:27
-    4  CallNative r59, native map_from_record, 1 ; 16:19
-    5  Move r58, r59
-    6  Call r58, @skate.http.Headers.from
-    7  Move r2, r58
-    8  Copy r61, r0                         ; 14:9
-    9  Copy r62, r1                         ; 15:9
-   10  Call r61, @skate.http.Request.create#default.query ; 13:24
-   11  Move r3, r61
-   12  Copy r63, r0                         ; 14:9
-   13  Copy r64, r1                         ; 15:9
-   14  Copy r65, r3                         ; 13:24
-   15  Copy r66, r2                         ; 16:19
-   16  Call r63, @skate.http.Request.create#default.body ; 13:24
-   17  Move r4, r63
-   18  Copy r67, r0                         ; 14:9
-   19  Copy r68, r1                         ; 15:9
-   20  Copy r69, r3                         ; 13:24
-   21  Copy r70, r2                         ; 16:19
-   22  Copy r71, r4                         ; 13:24
-   23  Call r67, @skate.http.Request.create#default.params
-   24  Move r5, r67
-   25  Move r72, r0                         ; 14:9
-   26  Move r73, r1                         ; 15:9
-   27  Move r74, r3                         ; 13:24
-   28  Move r75, r2                         ; 16:19
-   29  Move r76, r4                         ; 13:24
-   30  Move r77, r5
-   31  LoadConst r78, type {}
-   32  Call r72, @skate.http.Request.create
-   33  Move r6, r72
-   34  Move r58, r6                         ; 18:24
-   35  Call r58, @skate.http.Request.cookies
-   36  Move r7, r58
-   37  Call r58, @skate.test.createResponse ; 21:25
-   38  Move r8, r58
-   39  LoadConst r9, "theme"                ; 22:20
-   40  LoadConst r10, "dark blue; x"        ; 22:29
-   41  LoadInt r59, 1                       ; 22:72
-   42  Call r59, @skate.timestamp.Duration.fromDays ; 22:54
-   43  Move r11, r59
-   44  Copy r60, r8                         ; 21:25
-   45  Copy r61, r9                         ; 22:20
-   46  Copy r62, r10                        ; 22:29
-   47  Copy r63, r11                        ; 22:54
-   48  Call r60, @skate.http.setCookie#default.path ; 21:25
-   49  Move r12, r60
-   50  Copy r64, r8
-   51  Copy r65, r9                         ; 22:20
-   52  Copy r66, r10                        ; 22:29
-   53  Copy r67, r11                        ; 22:54
-   54  Copy r68, r12                        ; 21:25
-   55  Call r64, @skate.http.setCookie#default.domain
-   56  Move r13, r64
-   57  Copy r69, r8
-   58  Copy r70, r9                         ; 22:20
-   59  Copy r71, r10                        ; 22:29
-   60  Copy r72, r11                        ; 22:54
-   61  Copy r73, r12                        ; 21:25
-   62  Copy r74, r13
-   63  Call r69, @skate.http.setCookie#default.secure
-   64  Move r14, r69
-   65  Copy r75, r8
-   66  Copy r76, r9                         ; 22:20
-   67  Copy r77, r10                        ; 22:29
-   68  Copy r78, r11                        ; 22:54
-   69  Copy r79, r12                        ; 21:25
-   70  Copy r80, r13
-   71  Copy r81, r14
-   72  Call r75, @skate.http.setCookie#default.httpOnly
-   73  Move r15, r75
-   74  Copy r82, r8
-   75  Copy r83, r9                         ; 22:20
-   76  Copy r84, r10                        ; 22:29
-   77  Copy r85, r11                        ; 22:54
-   78  Copy r86, r12                        ; 21:25
-   79  Copy r87, r13
-   80  Copy r88, r14
-   81  Copy r89, r15
-   82  Call r82, @skate.http.setCookie#default.sameSite
-   83  Move r16, r82
-   84  Move r90, r8
-   85  Move r91, r9                         ; 22:20
-   86  Move r92, r10                        ; 22:29
-   87  Move r93, r11                        ; 22:54
-   88  Move r94, r12                        ; 21:25
-   89  Move r95, r13
-   90  Move r96, r14
-   91  Move r97, r15
-   92  Move r98, r16
-   93  Call r90, @skate.http.Response.setCookie
-   94  Move r17, r90
-   95  LoadConst r18, "theme"               ; 23:20
-   96  LoadConst r19, "light"               ; 23:29
-   97  Copy r99, r17                        ; 21:25
-   98  Copy r100, r18                       ; 23:20
-   99  Copy r101, r19                       ; 23:29
-  100  Call r99, @skate.http.setCookie#default.maxAge ; 21:25
-  101  Move r20, r99
-  102  Copy r102, r17
-  103  Copy r103, r18                       ; 23:20
-  104  Copy r104, r19                       ; 23:29
-  105  Copy r105, r20                       ; 21:25
-  106  Call r102, @skate.http.setCookie#default.path
-  107  Move r21, r102
-  108  Copy r106, r17
-  109  Copy r107, r18                       ; 23:20
-  110  Copy r108, r19                       ; 23:29
-  111  Copy r109, r20                       ; 21:25
-  112  Copy r110, r21
-  113  Call r106, @skate.http.setCookie#default.domain
-  114  Move r22, r106
-  115  Copy r111, r17
-  116  Copy r112, r18                       ; 23:20
-  117  Copy r113, r19                       ; 23:29
-  118  Copy r114, r20                       ; 21:25
-  119  Copy r115, r21
-  120  Copy r116, r22
-  121  Call r111, @skate.http.setCookie#default.secure
-  122  Move r23, r111
-  123  Copy r117, r17
-  124  Copy r118, r18                       ; 23:20
-  125  Copy r119, r19                       ; 23:29
-  126  Copy r120, r20                       ; 21:25
-  127  Copy r121, r21
-  128  Copy r122, r22
-  129  Copy r123, r23
-  130  Call r117, @skate.http.setCookie#default.httpOnly
-  131  Move r24, r117
-  132  Copy r124, r17
-  133  Copy r125, r18                       ; 23:20
-  134  Copy r126, r19                       ; 23:29
-  135  Copy r127, r20                       ; 21:25
-  136  Copy r128, r21
-  137  Copy r129, r22
-  138  Copy r130, r23
-  139  Copy r131, r24
-  140  Call r124, @skate.http.setCookie#default.sameSite
-  141  Move r25, r124
-  142  Move r132, r17
-  143  Move r133, r18                       ; 23:20
-  144  Move r134, r19                       ; 23:29
-  145  Move r135, r20                       ; 21:25
-  146  Move r136, r21
-  147  Move r137, r22
-  148  Move r138, r23
-  149  Move r139, r24
-  150  Move r140, r25
-  151  Call r132, @skate.http.Response.setCookie
-  152  Move r26, r132
-  153  LoadConst r27, "other"               ; 24:20
-  154  LoadConst r28, "x"                   ; 24:29
-  155  LoadBool r29, false                  ; 24:43
-  156  LoadBool r30, false                  ; 24:61
-  157  LoadConst r31, "Strict"              ; 24:79
-  158  LoadConst r32, "/a"                  ; 24:96
-  159  Copy r141, r26                       ; 21:25
-  160  Copy r142, r27                       ; 24:20
-  161  Copy r143, r28                       ; 24:29
-  162  Call r141, @skate.http.setCookie#default.maxAge ; 21:25
-  163  Move r33, r141
-  164  Copy r144, r26
-  165  Copy r145, r27                       ; 24:20
-  166  Copy r146, r28                       ; 24:29
-  167  Copy r147, r33                       ; 21:25
-  168  Copy r148, r32                       ; 24:96
-  169  Call r144, @skate.http.setCookie#default.domain ; 21:25
-  170  Move r34, r144
-  171  Move r149, r26
-  172  Move r150, r27                       ; 24:20
-  173  Move r151, r28                       ; 24:29
-  174  Move r152, r33                       ; 21:25
-  175  Move r153, r32                       ; 24:96
-  176  Move r154, r34                       ; 21:25
-  177  Move r155, r29                       ; 24:43
-  178  Move r156, r30                       ; 24:61
-  179  Move r157, r31                       ; 24:79
-  180  Call r149, @skate.http.Response.setCookie ; 21:25
-  181  Move r35, r149
-  182  LoadConst r36, "gone"                ; 25:23
-  183  Copy r158, r35                       ; 21:25
-  184  Copy r159, r36                       ; 25:23
-  185  Call r158, @skate.http.removeCookie#default.path ; 21:25
-  186  Move r37, r158
-  187  Copy r160, r35
-  188  Copy r161, r36                       ; 25:23
-  189  Copy r162, r37                       ; 21:25
-  190  Call r160, @skate.http.removeCookie#default.domain
-  191  Move r38, r160
-  192  Copy r163, r35
-  193  Copy r164, r36                       ; 25:23
-  194  Copy r165, r37                       ; 21:25
-  195  Copy r166, r38
-  196  Call r163, @skate.http.removeCookie#default.secure
-  197  Move r39, r163
-  198  Move r167, r35
-  199  Move r168, r36                       ; 25:23
-  200  Move r169, r37                       ; 21:25
-  201  Move r170, r38
-  202  Move r171, r39
-  203  Call r167, @skate.http.Response.removeCookie
-  204  Move r40, r167
-  205  Call r58, @skate.test.createResponse ; 26:21
-  206  Move r41, r58
-  207  LoadConst r42, "theme"               ; 27:9
-  208  LoadConst r43, "dark blue; x"        ; 28:9
-  209  LoadInt r59, 1                       ; 29:36
-  210  Call r59, @skate.timestamp.Duration.fromDays ; 29:18
-  211  Move r44, r59
-  212  Copy r60, r41                        ; 26:21
-  213  Copy r61, r42                        ; 27:9
-  214  Copy r62, r43                        ; 28:9
-  215  Copy r63, r44                        ; 29:18
-  216  Call r60, @skate.http.setCookie#default.path ; 26:21
-  217  Move r45, r60
-  218  Copy r64, r41
-  219  Copy r65, r42                        ; 27:9
-  220  Copy r66, r43                        ; 28:9
-  221  Copy r67, r44                        ; 29:18
-  222  Copy r68, r45                        ; 26:21
-  223  Call r64, @skate.http.setCookie#default.domain
-  224  Move r46, r64
-  225  Copy r69, r41
-  226  Copy r70, r42                        ; 27:9
-  227  Copy r71, r43                        ; 28:9
-  228  Copy r72, r44                        ; 29:18
-  229  Copy r73, r45                        ; 26:21
-  230  Copy r74, r46
-  231  Call r69, @skate.http.setCookie#default.secure
-  232  Move r47, r69
-  233  Copy r75, r41
-  234  Copy r76, r42                        ; 27:9
-  235  Copy r77, r43                        ; 28:9
-  236  Copy r78, r44                        ; 29:18
-  237  Copy r79, r45                        ; 26:21
-  238  Copy r80, r46
-  239  Copy r81, r47
-  240  Call r75, @skate.http.setCookie#default.httpOnly
-  241  Move r48, r75
-  242  Copy r82, r41
-  243  Copy r83, r42                        ; 27:9
-  244  Copy r84, r43                        ; 28:9
-  245  Copy r85, r44                        ; 29:18
-  246  Copy r86, r45                        ; 26:21
-  247  Copy r87, r46
-  248  Copy r88, r47
-  249  Copy r89, r48
-  250  Call r82, @skate.http.setCookie#default.sameSite
-  251  Move r49, r82
-  252  Move r90, r41
-  253  Move r91, r42                        ; 27:9
-  254  Move r92, r43                        ; 28:9
-  255  Move r93, r44                        ; 29:18
-  256  Move r94, r45                        ; 26:21
-  257  Move r95, r46
-  258  Move r96, r47
-  259  Move r97, r48
-  260  Move r98, r49
-  261  Call r90, @skate.http.Response.setCookie
-  262  Move r50, r90
-  263  LoadConst r63, "Url.encodeComponent: " ; 32:18
-  264  LoadConst r65, "café ;/~"           ; 32:61
-  265  Call r65, @skate.http.Url.encodeComponent ; 32:41
-  266  Move r64, r65
-  267  ConcatStr r62, r63, r64              ; 32:18
-  268  LoadConst r66, " back: "
-  269  ConcatStr r61, r62, r66
-  270  LoadConst r68, "caf%C3%A9%20%3B%2F~" ; 32:101
-  271  Call r68, @skate.http.Url.decodeComponent ; 32:81
-  272  Move r67, r68
-  273  IsNull r69, r67
-  274  JumpIfFalse r69, -> 276
-  275  LoadConst r67, "-"                   ; 32:127
-  276  ConcatStr r60, r61, r67              ; 32:18
-  277  LoadConst r70, " broken: "
-  278  ConcatStr r59, r60, r70
-  279  LoadConst r72, "%zz"                 ; 32:161
-  280  Call r72, @skate.http.Url.decodeComponent ; 32:141
-  281  Move r71, r72
-  282  IsNull r73, r71
-  283  JumpIfFalse r73, -> 285
-  284  LoadConst r71, "none"                ; 32:171
-  285  ConcatStr r54, r59, r71              ; 32:18
-  286  LoadConst r81, "a"                   ; 33:25
-  287  IndexGet r51, r7, r81                ; 33:17
-  288  IsFailure r82, r51
-  289  JumpIfFalse r82, -> 292
-  290  LoadNull r80
-  291  Jump -> 293
-  292  UnwrapOk r80, r51
-  293  IsNull r83, r80
-  294  JumpIfFalse r83, -> 296
-  295  LoadConst r80, "-"                   ; 33:33
-  296  LoadConst r84, " | "                 ; 33:15
-  297  ConcatStr r79, r80, r84
-  298  LoadConst r86, "theme"               ; 33:49
-  299  IndexGet r52, r7, r86                ; 33:41
-  300  IsFailure r87, r52
-  301  JumpIfFalse r87, -> 304
-  302  LoadNull r85
-  303  Jump -> 305
-  304  UnwrapOk r85, r52
-  305  IsNull r88, r85
-  306  JumpIfFalse r88, -> 308
-  307  LoadConst r85, "-"                   ; 33:61
-  308  ConcatStr r78, r79, r85              ; 33:15
-  309  LoadConst r89, " | "
-  310  ConcatStr r77, r78, r89
-  311  LoadConst r91, "bad"                 ; 33:77
-  312  IndexGet r53, r7, r91                ; 33:69
-  313  IsFailure r92, r53
-  314  JumpIfFalse r92, -> 317
-  315  LoadNull r90
-  316  Jump -> 318
-  317  UnwrapOk r90, r53
-  318  IsNull r93, r90
-  319  JumpIfFalse r93, -> 321
-  320  LoadConst r90, "none"                ; 33:87
-  321  ConcatStr r76, r77, r90              ; 33:15
-  322  LoadConst r94, " | "
-  323  ConcatStr r75, r76, r94
-  324  Move r97, r7                         ; 33:98
-  325  Call r97, @skate.map.Map.length
-  326  Move r96, r97
-  327  ToText r95, r96, s64
-  328  ConcatStr r74, r75, r95              ; 33:15
-  329  LoadConst r98, " cookies"
-  330  ConcatStr r55, r74, r98
-  331  GetField r99, r40, .headers, #0      ; 34:18
-  332  LoadConst r100, "set-cookie"         ; 34:42
-  333  Call r99, @skate.http.Headers.getAll ; 34:18
-  334  Move r56, r99
-  335  GetField r101, r50, .headers, #0     ; 35:15
-  336  LoadConst r102, "set-cookie"         ; 35:32
-  337  Call r101, @skate.http.Headers.get   ; 35:15
-  338  Move r57, r101
-  339  IsNull r103, r57
-  340  JumpIfFalse r103, -> 342
-  341  LoadConst r57, ""                    ; 35:49
-  342  Move r104, r57                       ; 35:15
-  343  Move r105, r54                       ; 32:18
-  344  Move r106, r55                       ; 33:15
-  345  Move r107, r56                       ; 34:18
-  346  MakeRecord r58, { aged: string, encoded: string, read: string, written: string[] }, r104 ; 31:12
-  347  Return r58
+    2  LoadConst r61, "a=1; theme=dark%20blue; a=2; bad=%zz" ; 16:37
+    3  MakeRecord r60, { cookie: string }, r61 ; 16:27
+    4  CallNative r60, native map_from_record, 1 ; 16:19
+    5  Move r59, r60
+    6  Call r59, @skate.http.Headers.from
+    7  Move r2, r59
+    8  Copy r62, r0                         ; 14:9
+    9  Copy r63, r1                         ; 15:9
+   10  Call r62, @skate.http.Request.create#default.query ; 13:24
+   11  Move r3, r62
+   12  Copy r64, r0                         ; 14:9
+   13  Copy r65, r1                         ; 15:9
+   14  Copy r66, r3                         ; 13:24
+   15  Copy r67, r2                         ; 16:19
+   16  Call r64, @skate.http.Request.create#default.body ; 13:24
+   17  Move r4, r64
+   18  Copy r68, r0                         ; 14:9
+   19  Copy r69, r1                         ; 15:9
+   20  Copy r70, r3                         ; 13:24
+   21  Copy r71, r2                         ; 16:19
+   22  Copy r72, r4                         ; 13:24
+   23  Call r68, @skate.http.Request.create#default.params
+   24  Move r5, r68
+   25  Copy r73, r0                         ; 14:9
+   26  Copy r74, r1                         ; 15:9
+   27  Copy r75, r3                         ; 13:24
+   28  Copy r76, r2                         ; 16:19
+   29  Copy r77, r4                         ; 13:24
+   30  Copy r78, r5
+   31  Call r73, @skate.http.Request.create#default.clientAddress
+   32  Move r6, r73
+   33  Move r79, r0                         ; 14:9
+   34  Move r80, r1                         ; 15:9
+   35  Move r81, r3                         ; 13:24
+   36  Move r82, r2                         ; 16:19
+   37  Move r83, r4                         ; 13:24
+   38  Move r84, r5
+   39  Move r85, r6
+   40  LoadConst r86, type {}
+   41  Call r79, @skate.http.Request.create
+   42  Move r7, r79
+   43  Move r59, r7                         ; 18:24
+   44  Call r59, @skate.http.Request.cookies
+   45  Move r8, r59
+   46  Call r59, @skate.test.createResponse ; 21:25
+   47  Move r9, r59
+   48  LoadConst r10, "theme"               ; 22:20
+   49  LoadConst r11, "dark blue; x"        ; 22:29
+   50  LoadInt r60, 1                       ; 22:72
+   51  Call r60, @skate.timestamp.Duration.fromDays ; 22:54
+   52  Move r12, r60
+   53  Copy r61, r9                         ; 21:25
+   54  Copy r62, r10                        ; 22:20
+   55  Copy r63, r11                        ; 22:29
+   56  Copy r64, r12                        ; 22:54
+   57  Call r61, @skate.http.setCookie#default.path ; 21:25
+   58  Move r13, r61
+   59  Copy r65, r9
+   60  Copy r66, r10                        ; 22:20
+   61  Copy r67, r11                        ; 22:29
+   62  Copy r68, r12                        ; 22:54
+   63  Copy r69, r13                        ; 21:25
+   64  Call r65, @skate.http.setCookie#default.domain
+   65  Move r14, r65
+   66  Copy r70, r9
+   67  Copy r71, r10                        ; 22:20
+   68  Copy r72, r11                        ; 22:29
+   69  Copy r73, r12                        ; 22:54
+   70  Copy r74, r13                        ; 21:25
+   71  Copy r75, r14
+   72  Call r70, @skate.http.setCookie#default.secure
+   73  Move r15, r70
+   74  Copy r76, r9
+   75  Copy r77, r10                        ; 22:20
+   76  Copy r78, r11                        ; 22:29
+   77  Copy r79, r12                        ; 22:54
+   78  Copy r80, r13                        ; 21:25
+   79  Copy r81, r14
+   80  Copy r82, r15
+   81  Call r76, @skate.http.setCookie#default.httpOnly
+   82  Move r16, r76
+   83  Copy r83, r9
+   84  Copy r84, r10                        ; 22:20
+   85  Copy r85, r11                        ; 22:29
+   86  Copy r86, r12                        ; 22:54
+   87  Copy r87, r13                        ; 21:25
+   88  Copy r88, r14
+   89  Copy r89, r15
+   90  Copy r90, r16
+   91  Call r83, @skate.http.setCookie#default.sameSite
+   92  Move r17, r83
+   93  Move r91, r9
+   94  Move r92, r10                        ; 22:20
+   95  Move r93, r11                        ; 22:29
+   96  Move r94, r12                        ; 22:54
+   97  Move r95, r13                        ; 21:25
+   98  Move r96, r14
+   99  Move r97, r15
+  100  Move r98, r16
+  101  Move r99, r17
+  102  Call r91, @skate.http.Response.setCookie
+  103  Move r18, r91
+  104  LoadConst r19, "theme"               ; 23:20
+  105  LoadConst r20, "light"               ; 23:29
+  106  Copy r100, r18                       ; 21:25
+  107  Copy r101, r19                       ; 23:20
+  108  Copy r102, r20                       ; 23:29
+  109  Call r100, @skate.http.setCookie#default.maxAge ; 21:25
+  110  Move r21, r100
+  111  Copy r103, r18
+  112  Copy r104, r19                       ; 23:20
+  113  Copy r105, r20                       ; 23:29
+  114  Copy r106, r21                       ; 21:25
+  115  Call r103, @skate.http.setCookie#default.path
+  116  Move r22, r103
+  117  Copy r107, r18
+  118  Copy r108, r19                       ; 23:20
+  119  Copy r109, r20                       ; 23:29
+  120  Copy r110, r21                       ; 21:25
+  121  Copy r111, r22
+  122  Call r107, @skate.http.setCookie#default.domain
+  123  Move r23, r107
+  124  Copy r112, r18
+  125  Copy r113, r19                       ; 23:20
+  126  Copy r114, r20                       ; 23:29
+  127  Copy r115, r21                       ; 21:25
+  128  Copy r116, r22
+  129  Copy r117, r23
+  130  Call r112, @skate.http.setCookie#default.secure
+  131  Move r24, r112
+  132  Copy r118, r18
+  133  Copy r119, r19                       ; 23:20
+  134  Copy r120, r20                       ; 23:29
+  135  Copy r121, r21                       ; 21:25
+  136  Copy r122, r22
+  137  Copy r123, r23
+  138  Copy r124, r24
+  139  Call r118, @skate.http.setCookie#default.httpOnly
+  140  Move r25, r118
+  141  Copy r125, r18
+  142  Copy r126, r19                       ; 23:20
+  143  Copy r127, r20                       ; 23:29
+  144  Copy r128, r21                       ; 21:25
+  145  Copy r129, r22
+  146  Copy r130, r23
+  147  Copy r131, r24
+  148  Copy r132, r25
+  149  Call r125, @skate.http.setCookie#default.sameSite
+  150  Move r26, r125
+  151  Move r133, r18
+  152  Move r134, r19                       ; 23:20
+  153  Move r135, r20                       ; 23:29
+  154  Move r136, r21                       ; 21:25
+  155  Move r137, r22
+  156  Move r138, r23
+  157  Move r139, r24
+  158  Move r140, r25
+  159  Move r141, r26
+  160  Call r133, @skate.http.Response.setCookie
+  161  Move r27, r133
+  162  LoadConst r28, "other"               ; 24:20
+  163  LoadConst r29, "x"                   ; 24:29
+  164  LoadBool r30, false                  ; 24:43
+  165  LoadBool r31, false                  ; 24:61
+  166  LoadConst r32, "Strict"              ; 24:79
+  167  LoadConst r33, "/a"                  ; 24:96
+  168  Copy r142, r27                       ; 21:25
+  169  Copy r143, r28                       ; 24:20
+  170  Copy r144, r29                       ; 24:29
+  171  Call r142, @skate.http.setCookie#default.maxAge ; 21:25
+  172  Move r34, r142
+  173  Copy r145, r27
+  174  Copy r146, r28                       ; 24:20
+  175  Copy r147, r29                       ; 24:29
+  176  Copy r148, r34                       ; 21:25
+  177  Copy r149, r33                       ; 24:96
+  178  Call r145, @skate.http.setCookie#default.domain ; 21:25
+  179  Move r35, r145
+  180  Move r150, r27
+  181  Move r151, r28                       ; 24:20
+  182  Move r152, r29                       ; 24:29
+  183  Move r153, r34                       ; 21:25
+  184  Move r154, r33                       ; 24:96
+  185  Move r155, r35                       ; 21:25
+  186  Move r156, r30                       ; 24:43
+  187  Move r157, r31                       ; 24:61
+  188  Move r158, r32                       ; 24:79
+  189  Call r150, @skate.http.Response.setCookie ; 21:25
+  190  Move r36, r150
+  191  LoadConst r37, "gone"                ; 25:23
+  192  Copy r159, r36                       ; 21:25
+  193  Copy r160, r37                       ; 25:23
+  194  Call r159, @skate.http.removeCookie#default.path ; 21:25
+  195  Move r38, r159
+  196  Copy r161, r36
+  197  Copy r162, r37                       ; 25:23
+  198  Copy r163, r38                       ; 21:25
+  199  Call r161, @skate.http.removeCookie#default.domain
+  200  Move r39, r161
+  201  Copy r164, r36
+  202  Copy r165, r37                       ; 25:23
+  203  Copy r166, r38                       ; 21:25
+  204  Copy r167, r39
+  205  Call r164, @skate.http.removeCookie#default.secure
+  206  Move r40, r164
+  207  Move r168, r36
+  208  Move r169, r37                       ; 25:23
+  209  Move r170, r38                       ; 21:25
+  210  Move r171, r39
+  211  Move r172, r40
+  212  Call r168, @skate.http.Response.removeCookie
+  213  Move r41, r168
+  214  Call r59, @skate.test.createResponse ; 26:21
+  215  Move r42, r59
+  216  LoadConst r43, "theme"               ; 27:9
+  217  LoadConst r44, "dark blue; x"        ; 28:9
+  218  LoadInt r60, 1                       ; 29:36
+  219  Call r60, @skate.timestamp.Duration.fromDays ; 29:18
+  220  Move r45, r60
+  221  Copy r61, r42                        ; 26:21
+  222  Copy r62, r43                        ; 27:9
+  223  Copy r63, r44                        ; 28:9
+  224  Copy r64, r45                        ; 29:18
+  225  Call r61, @skate.http.setCookie#default.path ; 26:21
+  226  Move r46, r61
+  227  Copy r65, r42
+  228  Copy r66, r43                        ; 27:9
+  229  Copy r67, r44                        ; 28:9
+  230  Copy r68, r45                        ; 29:18
+  231  Copy r69, r46                        ; 26:21
+  232  Call r65, @skate.http.setCookie#default.domain
+  233  Move r47, r65
+  234  Copy r70, r42
+  235  Copy r71, r43                        ; 27:9
+  236  Copy r72, r44                        ; 28:9
+  237  Copy r73, r45                        ; 29:18
+  238  Copy r74, r46                        ; 26:21
+  239  Copy r75, r47
+  240  Call r70, @skate.http.setCookie#default.secure
+  241  Move r48, r70
+  242  Copy r76, r42
+  243  Copy r77, r43                        ; 27:9
+  244  Copy r78, r44                        ; 28:9
+  245  Copy r79, r45                        ; 29:18
+  246  Copy r80, r46                        ; 26:21
+  247  Copy r81, r47
+  248  Copy r82, r48
+  249  Call r76, @skate.http.setCookie#default.httpOnly
+  250  Move r49, r76
+  251  Copy r83, r42
+  252  Copy r84, r43                        ; 27:9
+  253  Copy r85, r44                        ; 28:9
+  254  Copy r86, r45                        ; 29:18
+  255  Copy r87, r46                        ; 26:21
+  256  Copy r88, r47
+  257  Copy r89, r48
+  258  Copy r90, r49
+  259  Call r83, @skate.http.setCookie#default.sameSite
+  260  Move r50, r83
+  261  Move r91, r42
+  262  Move r92, r43                        ; 27:9
+  263  Move r93, r44                        ; 28:9
+  264  Move r94, r45                        ; 29:18
+  265  Move r95, r46                        ; 26:21
+  266  Move r96, r47
+  267  Move r97, r48
+  268  Move r98, r49
+  269  Move r99, r50
+  270  Call r91, @skate.http.Response.setCookie
+  271  Move r51, r91
+  272  LoadConst r64, "Url.encodeComponent: " ; 32:18
+  273  LoadConst r66, "café ;/~"           ; 32:61
+  274  Call r66, @skate.http.Url.encodeComponent ; 32:41
+  275  Move r65, r66
+  276  ConcatStr r63, r64, r65              ; 32:18
+  277  LoadConst r67, " back: "
+  278  ConcatStr r62, r63, r67
+  279  LoadConst r69, "caf%C3%A9%20%3B%2F~" ; 32:101
+  280  Call r69, @skate.http.Url.decodeComponent ; 32:81
+  281  Move r68, r69
+  282  IsNull r70, r68
+  283  JumpIfFalse r70, -> 285
+  284  LoadConst r68, "-"                   ; 32:127
+  285  ConcatStr r61, r62, r68              ; 32:18
+  286  LoadConst r71, " broken: "
+  287  ConcatStr r60, r61, r71
+  288  LoadConst r73, "%zz"                 ; 32:161
+  289  Call r73, @skate.http.Url.decodeComponent ; 32:141
+  290  Move r72, r73
+  291  IsNull r74, r72
+  292  JumpIfFalse r74, -> 294
+  293  LoadConst r72, "none"                ; 32:171
+  294  ConcatStr r55, r60, r72              ; 32:18
+  295  LoadConst r82, "a"                   ; 33:25
+  296  IndexGet r52, r8, r82                ; 33:17
+  297  IsFailure r83, r52
+  298  JumpIfFalse r83, -> 301
+  299  LoadNull r81
+  300  Jump -> 302
+  301  UnwrapOk r81, r52
+  302  IsNull r84, r81
+  303  JumpIfFalse r84, -> 305
+  304  LoadConst r81, "-"                   ; 33:33
+  305  LoadConst r85, " | "                 ; 33:15
+  306  ConcatStr r80, r81, r85
+  307  LoadConst r87, "theme"               ; 33:49
+  308  IndexGet r53, r8, r87                ; 33:41
+  309  IsFailure r88, r53
+  310  JumpIfFalse r88, -> 313
+  311  LoadNull r86
+  312  Jump -> 314
+  313  UnwrapOk r86, r53
+  314  IsNull r89, r86
+  315  JumpIfFalse r89, -> 317
+  316  LoadConst r86, "-"                   ; 33:61
+  317  ConcatStr r79, r80, r86              ; 33:15
+  318  LoadConst r90, " | "
+  319  ConcatStr r78, r79, r90
+  320  LoadConst r92, "bad"                 ; 33:77
+  321  IndexGet r54, r8, r92                ; 33:69
+  322  IsFailure r93, r54
+  323  JumpIfFalse r93, -> 326
+  324  LoadNull r91
+  325  Jump -> 327
+  326  UnwrapOk r91, r54
+  327  IsNull r94, r91
+  328  JumpIfFalse r94, -> 330
+  329  LoadConst r91, "none"                ; 33:87
+  330  ConcatStr r77, r78, r91              ; 33:15
+  331  LoadConst r95, " | "
+  332  ConcatStr r76, r77, r95
+  333  Move r98, r8                         ; 33:98
+  334  Call r98, @skate.map.Map.length
+  335  Move r97, r98
+  336  ToText r96, r97, s64
+  337  ConcatStr r75, r76, r96              ; 33:15
+  338  LoadConst r99, " cookies"
+  339  ConcatStr r56, r75, r99
+  340  GetField r100, r41, .headers, #0     ; 34:18
+  341  LoadConst r101, "set-cookie"         ; 34:42
+  342  Call r100, @skate.http.Headers.getAll ; 34:18
+  343  Move r57, r100
+  344  GetField r102, r51, .headers, #0     ; 35:15
+  345  LoadConst r103, "set-cookie"         ; 35:32
+  346  Call r102, @skate.http.Headers.get   ; 35:15
+  347  Move r58, r102
+  348  IsNull r104, r58
+  349  JumpIfFalse r104, -> 351
+  350  LoadConst r58, ""                    ; 35:49
+  351  Move r105, r58                       ; 35:15
+  352  Move r106, r55                       ; 32:18
+  353  Move r107, r56                       ; 33:15
+  354  Move r108, r57                       ; 34:18
+  355  MakeRecord r59, { aged: string, encoded: string, read: string, written: string[] }, r105 ; 31:12
+  356  Return r59

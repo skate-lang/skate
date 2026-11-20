@@ -121,7 +121,14 @@ fn a_body_is_handed_to_the_server_without_a_copy() {
     let (_dir, loaded) = load(Limits::default());
     let app = *loaded.app.as_ref().unwrap();
     let mut run = loaded.run(Limits::default());
-    let request = skate_std::http::request(run.vm(), "GET", "/", &[], &[]);
+    let request = skate_std::http::request(
+        run.vm(),
+        "GET",
+        "/",
+        &[],
+        &[],
+        skate_std::http::Arrival::default(),
+    );
     let seed = skate_std::http::seed(run.vm());
     let response = run.on_request(app, request, seed).unwrap();
     let sent = skate_std::http::sent(run.vm(), response);
@@ -132,7 +139,14 @@ fn a_body_is_handed_to_the_server_without_a_copy() {
 
     let page = loaded.entry_function("page").unwrap();
     let mut run = loaded.run(Limits::default());
-    let request = skate_std::http::request(run.vm(), "GET", "/", &[], &[]);
+    let request = skate_std::http::request(
+        run.vm(),
+        "GET",
+        "/",
+        &[],
+        &[],
+        skate_std::http::Arrival::default(),
+    );
     let seed = skate_std::http::seed(run.vm());
     let response = run.call(page, vec![request, seed]).unwrap();
     let skate_vm::Value::Bytes(body) = run.vm().field(&response, "body") else {

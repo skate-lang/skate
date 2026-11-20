@@ -54,104 +54,113 @@ fn index.answered (src/index.sk8) params=1 captures=0 frame=24
    47  ConcatStr r8, r9, r13                ; 16:12
    48  Return r8
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=42
-    ; r0=broken r1=arg0 r2=arg1 r3=arg3 r4=arg4 r5=arg2 r6=arg5 r7=request r8=arg0 r9=arg1 r10=arg2 r11=arg3 r12=own r13=arg0 r14=arg1 r15=arg2 r16=arg3 r17=matched
+fn index.main (src/index.sk8) params=0 captures=0 frame=44
+    ; r0=broken r1=arg0 r2=arg1 r3=arg3 r4=arg4 r5=arg2 r6=arg5 r7=arg6 r8=request r9=arg0 r10=arg1 r11=arg2 r12=arg3 r13=own r14=arg0 r15=arg1 r16=arg2 r17=arg3 r18=matched
     0  LoadConst r0, "{\"id\": 7,}"         ; 20:23
     1  LoadConst r1, "POST"                 ; 22:9
     2  LoadConst r2, "/orders"              ; 23:9
-    3  LoadConst r20, "application/json"    ; 24:45
-    4  MakeRecord r19, { content-type: string }, r20 ; 24:27
-    5  CallNative r19, native map_from_record, 1 ; 24:19
-    6  Move r18, r19
-    7  Call r18, @skate.http.Headers.from
-    8  Move r3, r18
-    9  Copy r21, r0                         ; 25:22
-   10  CallNative r21, native bytes_from_text, 1 ; 25:16
-   11  Move r4, r21
-   12  Copy r22, r1                         ; 22:9
-   13  Copy r23, r2                         ; 23:9
-   14  Call r22, @skate.http.Request.create#default.query ; 21:24
-   15  Move r5, r22
-   16  Copy r24, r1                         ; 22:9
-   17  Copy r25, r2                         ; 23:9
-   18  Copy r26, r5                         ; 21:24
-   19  Copy r27, r3                         ; 24:19
-   20  Copy r28, r4                         ; 25:16
-   21  Call r24, @skate.http.Request.create#default.params ; 21:24
-   22  Move r6, r24
-   23  Move r29, r1                         ; 22:9
-   24  Move r30, r2                         ; 23:9
-   25  Move r31, r5                         ; 21:24
-   26  Move r32, r3                         ; 24:19
-   27  Move r33, r4                         ; 25:16
-   28  Move r34, r6                         ; 21:24
-   29  LoadConst r35, type {}
-   30  Call r29, @skate.http.Request.create
-   31  Move r7, r29
-   32  LoadConst r8, type Order             ; 27:32
-   33  Move r9, r0                          ; 27:39
-   34  Copy r18, r8                         ; 27:32
-   35  Copy r19, r9                         ; 27:39
-   36  Call r18, @skate.json.Json.decode#default.maxIssues ; 27:20
-   37  Move r10, r18
-   38  Copy r20, r8                         ; 27:32
-   39  Copy r21, r9                         ; 27:39
-   40  Copy r22, r10                        ; 27:20
-   41  Call r20, @skate.json.Json.decode#default.rules
-   42  Move r11, r20
-   43  Move r23, r8                         ; 27:32
-   44  Move r24, r9                         ; 27:39
-   45  Move r25, r10                        ; 27:20
-   46  Move r26, r11
-   47  Call r23, @skate.json.Json.decode
-   48  Move r12, r23
-   49  Move r13, r7                         ; 30:24
-   50  LoadConst r14, type Order            ; 30:43
-   51  Copy r23, r13                        ; 30:24
-   52  Copy r24, r14                        ; 30:43
-   53  Call r23, @skate.http.decodeJson#default.maxIssues ; 30:24
-   54  Move r15, r23
-   55  Copy r25, r13
-   56  Copy r26, r14                        ; 30:43
-   57  Copy r27, r15                        ; 30:24
-   58  Call r25, @skate.http.decodeJson#default.rules
-   59  Move r16, r25
-   60  Move r28, r13
-   61  Move r29, r14                        ; 30:43
-   62  Move r30, r15                        ; 30:24
-   63  Move r31, r16
-   64  Call r28, @skate.http.Request.decodeJson
-   65  Move r22, r28
-   66  Call r22, index.answered             ; 30:15
-   67  Move r19, r22
-   68  Copy r32, r12                        ; 33:23
-   69  Call r32, index.answered             ; 33:14
-   70  Move r20, r32
-   71  Move r17, r12                        ; 34:27
-   72  IsFailure r34, r17                   ; 34:20
-   73  LoadBool r33, false
-   74  JumpIfTrue r34, -> 77
-   75  UnwrapOk r35, r17
-   76  IsTag r33, r35, HttpError
-   77  JumpIfFalse r33, -> 80
-   78  LoadConst r21, "yes"                 ; 35:26
-   79  Jump -> 97                           ; 34:20
-   80  IsFailure r37, r17
-   81  LoadBool r36, false
-   82  JumpIfFalse r37, -> 85
-   83  UnwrapFailure r38, r17
-   84  IsTag r36, r38, Error
-   85  JumpIfFalse r36, -> 88
-   86  LoadConst r21, "no"                  ; 36:22
-   87  Jump -> 97                           ; 34:20
-   88  IsFailure r40, r17
-   89  LoadBool r39, false
-   90  JumpIfTrue r40, -> 93
-   91  UnwrapOk r41, r17
-   92  IsTag r39, r41, Order
-   93  JumpIfFalse r39, -> 96
-   94  LoadConst r21, "decoded"             ; 37:22
-   95  Jump -> 97                           ; 34:20
-   96  Unreachable
-   97  MakeRecord r18, { body: string, own: string, ownIsHttp: string }, r19 ; 28:12
-   98  Return r18
+    3  LoadConst r21, "application/json"    ; 24:45
+    4  MakeRecord r20, { content-type: string }, r21 ; 24:27
+    5  CallNative r20, native map_from_record, 1 ; 24:19
+    6  Move r19, r20
+    7  Call r19, @skate.http.Headers.from
+    8  Move r3, r19
+    9  Copy r22, r0                         ; 25:22
+   10  CallNative r22, native bytes_from_text, 1 ; 25:16
+   11  Move r4, r22
+   12  Copy r23, r1                         ; 22:9
+   13  Copy r24, r2                         ; 23:9
+   14  Call r23, @skate.http.Request.create#default.query ; 21:24
+   15  Move r5, r23
+   16  Copy r25, r1                         ; 22:9
+   17  Copy r26, r2                         ; 23:9
+   18  Copy r27, r5                         ; 21:24
+   19  Copy r28, r3                         ; 24:19
+   20  Copy r29, r4                         ; 25:16
+   21  Call r25, @skate.http.Request.create#default.params ; 21:24
+   22  Move r6, r25
+   23  Copy r30, r1                         ; 22:9
+   24  Copy r31, r2                         ; 23:9
+   25  Copy r32, r5                         ; 21:24
+   26  Copy r33, r3                         ; 24:19
+   27  Copy r34, r4                         ; 25:16
+   28  Copy r35, r6                         ; 21:24
+   29  Call r30, @skate.http.Request.create#default.clientAddress
+   30  Move r7, r30
+   31  Move r36, r1                         ; 22:9
+   32  Move r37, r2                         ; 23:9
+   33  Move r38, r5                         ; 21:24
+   34  Move r39, r3                         ; 24:19
+   35  Move r40, r4                         ; 25:16
+   36  Move r41, r6                         ; 21:24
+   37  Move r42, r7
+   38  LoadConst r43, type {}
+   39  Call r36, @skate.http.Request.create
+   40  Move r8, r36
+   41  LoadConst r9, type Order             ; 27:32
+   42  Move r10, r0                         ; 27:39
+   43  Copy r19, r9                         ; 27:32
+   44  Copy r20, r10                        ; 27:39
+   45  Call r19, @skate.json.Json.decode#default.maxIssues ; 27:20
+   46  Move r11, r19
+   47  Copy r21, r9                         ; 27:32
+   48  Copy r22, r10                        ; 27:39
+   49  Copy r23, r11                        ; 27:20
+   50  Call r21, @skate.json.Json.decode#default.rules
+   51  Move r12, r21
+   52  Move r24, r9                         ; 27:32
+   53  Move r25, r10                        ; 27:39
+   54  Move r26, r11                        ; 27:20
+   55  Move r27, r12
+   56  Call r24, @skate.json.Json.decode
+   57  Move r13, r24
+   58  Move r14, r8                         ; 30:24
+   59  LoadConst r15, type Order            ; 30:43
+   60  Copy r24, r14                        ; 30:24
+   61  Copy r25, r15                        ; 30:43
+   62  Call r24, @skate.http.decodeJson#default.maxIssues ; 30:24
+   63  Move r16, r24
+   64  Copy r26, r14
+   65  Copy r27, r15                        ; 30:43
+   66  Copy r28, r16                        ; 30:24
+   67  Call r26, @skate.http.decodeJson#default.rules
+   68  Move r17, r26
+   69  Move r29, r14
+   70  Move r30, r15                        ; 30:43
+   71  Move r31, r16                        ; 30:24
+   72  Move r32, r17
+   73  Call r29, @skate.http.Request.decodeJson
+   74  Move r23, r29
+   75  Call r23, index.answered             ; 30:15
+   76  Move r20, r23
+   77  Copy r33, r13                        ; 33:23
+   78  Call r33, index.answered             ; 33:14
+   79  Move r21, r33
+   80  Move r18, r13                        ; 34:27
+   81  IsFailure r35, r18                   ; 34:20
+   82  LoadBool r34, false
+   83  JumpIfTrue r35, -> 86
+   84  UnwrapOk r36, r18
+   85  IsTag r34, r36, HttpError
+   86  JumpIfFalse r34, -> 89
+   87  LoadConst r22, "yes"                 ; 35:26
+   88  Jump -> 106                          ; 34:20
+   89  IsFailure r38, r18
+   90  LoadBool r37, false
+   91  JumpIfFalse r38, -> 94
+   92  UnwrapFailure r39, r18
+   93  IsTag r37, r39, Error
+   94  JumpIfFalse r37, -> 97
+   95  LoadConst r22, "no"                  ; 36:22
+   96  Jump -> 106                          ; 34:20
+   97  IsFailure r41, r18
+   98  LoadBool r40, false
+   99  JumpIfTrue r41, -> 102
+  100  UnwrapOk r42, r18
+  101  IsTag r40, r42, Order
+  102  JumpIfFalse r40, -> 105
+  103  LoadConst r22, "decoded"             ; 37:22
+  104  Jump -> 106                          ; 34:20
+  105  Unreachable
+  106  MakeRecord r19, { body: string, own: string, ownIsHttp: string }, r20 ; 28:12
+  107  Return r19

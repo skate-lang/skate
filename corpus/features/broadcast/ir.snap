@@ -95,17 +95,18 @@ fn index.respond(context%0: Context, request%1: Request, response%2: Response): 
 }
 
 fn index.joined(name%0: string, group%1: string, via%2: string): WebSocketClient {
-    let client%9: WebSocketClient = call @skate.test.connectWebSocket(g29, {
+    let client%10: WebSocketClient = call @skate.test.connectWebSocket(g29, {
         let arg0%3: Method = coerce("GET" to Method)
         let arg1%4: string = add(add(add("/socket?via=", via%2), "&name="), name%0)
         let arg2%5: Query = call @skate.http.Request.create#default.query(arg0%3, arg1%4)
         let arg3%6: Headers = call @skate.http.Request.create#default.headers(arg0%3, arg1%4, arg2%5)
         let arg4%7: bytes = call @skate.http.Request.create#default.body(arg0%3, arg1%4, arg2%5, arg3%6)
         let arg5%8: {} = call @skate.http.Request.create#default.params(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7)
-        call @skate.http.Request.create(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, arg5%8, type {})
+        let arg6%9: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, arg5%8)
+        call @skate.http.Request.create(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, arg5%8, arg6%9, type {})
     })
-    call @skate.test.WebSocketClient.sendText(client%9, add("join|", group%1))
-    return client%9
+    call @skate.test.WebSocketClient.sendText(client%10, add("join|", group%1))
+    return client%10
 }
 
 fn index.streaming(name%0: string, group%1: string): EventStreamClient {
@@ -116,7 +117,8 @@ fn index.streaming(name%0: string, group%1: string): EventStreamClient {
         let arg3%5: Headers = call @skate.http.Request.create#default.headers(arg0%2, arg1%3, arg2%4)
         let arg4%6: bytes = call @skate.http.Request.create#default.body(arg0%2, arg1%3, arg2%4, arg3%5)
         let arg5%7: {} = call @skate.http.Request.create#default.params(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6)
-        call @skate.http.Request.create(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7, type {})
+        let arg6%8: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7)
+        call @skate.http.Request.create(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7, arg6%8, type {})
     })
 }
 

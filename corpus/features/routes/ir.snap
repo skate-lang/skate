@@ -98,54 +98,56 @@ fn index.handleAnyGuide(context%0: Context, request%1: Request, response%2: Resp
 
 fn index.run(table%0: Routes<Context, Context>, method%1: 'GET' | 'HEAD' | 'POST' | 'DELETE', path%2: string, format%3: 'json' | 'text'): string {
     let response%4: Response = call @skate.test.createResponse()
-    let sent%12: Response = {
-        let result%11: Result<Response, Error> = call @skate.http.Routes.dispatch(table%0, Context { "test" }, {
+    let sent%13: Response = {
+        let result%12: Result<Response, Error> = call @skate.http.Routes.dispatch(table%0, Context { "test" }, {
             let arg0%5: Method = coerce(method%1 to Method)
             let arg1%6: string = path%2
             let arg2%7: Query = call @skate.http.Request.create#default.query(arg0%5, arg1%6)
             let arg3%8: Headers = call @skate.http.Request.create#default.headers(arg0%5, arg1%6, arg2%7)
             let arg4%9: bytes = call @skate.http.Request.create#default.body(arg0%5, arg1%6, arg2%7, arg3%8)
             let arg5%10: {} = call @skate.http.Request.create#default.params(arg0%5, arg1%6, arg2%7, arg3%8, arg4%9)
-            call @skate.http.Request.create(arg0%5, arg1%6, arg2%7, arg3%8, arg4%9, arg5%10, type {})
+            let arg6%11: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%5, arg1%6, arg2%7, arg3%8, arg4%9, arg5%10)
+            call @skate.http.Request.create(arg0%5, arg1%6, arg2%7, arg3%8, arg4%9, arg5%10, arg6%11, type {})
         }, response%4)
-        if(is_failure(result%11), call_value closure index.run#1 [response%4, format%3](unwrap_failure(result%11)), unwrap_ok(result%11))
+        if(is_failure(result%12), call_value closure index.run#1 [response%4, format%3](unwrap_failure(result%12)), unwrap_ok(result%12))
     }
-    let body%14: string = {
-        let result%13: Result<string, InvalidUtf8> = text_from_bytes(sent%12.body#1)
-        if(is_failure(result%13), panic("the body is text", cause: result%13), unwrap_ok(result%13))
+    let body%15: string = {
+        let result%14: Result<string, InvalidUtf8> = text_from_bytes(sent%13.body#1)
+        if(is_failure(result%14), panic("the body is text", cause: result%14), unwrap_ok(result%14))
     }
-    if and(equal(sent%12.status#2, 405: integer), equal(format%3, "text")) {
-        return add("405 ", or_else(call @skate.http.Headers.get(sent%12.headers#0, "allow"), "no allow header"))
+    if and(equal(sent%13.status#2, 405: integer), equal(format%3, "text")) {
+        return add("405 ", or_else(call @skate.http.Headers.get(sent%13.headers#0, "allow"), "no allow header"))
     }
-    if equal(sent%12.status#2, 404: integer) {
+    if equal(sent%13.status#2, 404: integer) {
         return "404"
     }
-    return add(add(to_text(sent%12.status#2), " "), body%14)
+    return add(add(to_text(sent%13.status#2), " "), body%15)
 }
 
 fn index.listing(target%0: string): string {
     return {
-        let matched%11: Result<Listing, InvalidQuery> = {
-            let arg0%7: Query = {
+        let matched%12: Result<Listing, InvalidQuery> = {
+            let arg0%8: Query = {
                 let arg0%1: Method = coerce("GET" to Method)
                 let arg1%2: string = target%0
                 let arg2%3: Query = call @skate.http.Request.create#default.query(arg0%1, arg1%2)
                 let arg3%4: Headers = call @skate.http.Request.create#default.headers(arg0%1, arg1%2, arg2%3)
                 let arg4%5: bytes = call @skate.http.Request.create#default.body(arg0%1, arg1%2, arg2%3, arg3%4)
                 let arg5%6: {} = call @skate.http.Request.create#default.params(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5)
-                call @skate.http.Request.create(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6, type {})
+                let arg6%7: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6)
+                call @skate.http.Request.create(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6, arg6%7, type {})
             }.url#3.query#5
-            let arg1%8: Listing = type Listing
-            let arg2%9: integer | null = call @skate.http.decode#default.maxIssues(arg0%7, arg1%8)
-            let arg3%10: Validator<Listing> | null = call @skate.http.decode#default.rules(arg0%7, arg1%8, arg2%9)
-            call @skate.http.Query.decode(arg0%7, arg1%8, arg2%9, arg3%10)
+            let arg1%9: Listing = type Listing
+            let arg2%10: integer | null = call @skate.http.decode#default.maxIssues(arg0%8, arg1%9)
+            let arg3%11: Validator<Listing> | null = call @skate.http.decode#default.rules(arg0%8, arg1%9, arg2%10)
+            call @skate.http.Query.decode(arg0%8, arg1%9, arg2%10, arg3%11)
         }
-        if(test(matched%11 is Error), {
-            let failed%12: Error = downcast(matched%11 to Error)
-            call index.answered(call @skate.http.Response.answer(call @skate.test.createResponse(), failed%12, coerce("json" to 'json' | 'text')))
-        }, if(test(matched%11 is Listing), {
-            let found%13: Listing = downcast(matched%11 to Listing)
-            add(add(add("page ", to_text(found%13.page#0)), " tags "), call @skate.array.string[].join(found%13.tag#1, "+"))
+        if(test(matched%12 is Error), {
+            let failed%13: Error = downcast(matched%12 to Error)
+            call index.answered(call @skate.http.Response.answer(call @skate.test.createResponse(), failed%13, coerce("json" to 'json' | 'text')))
+        }, if(test(matched%12 is Listing), {
+            let found%14: Listing = downcast(matched%12 to Listing)
+            add(add(add("page ", to_text(found%14.page#0)), " tags "), call @skate.array.string[].join(found%14.tag#1, "+"))
         }, unreachable))
     }
 }
@@ -158,19 +160,20 @@ fn index.answered(sent%0: Response): string {
 }
 
 fn index.byHand(path%0: string): string {
-    let matched%7: Request<{ id: integer }> = or_else(call @skate.http.Route.match(g19, {
+    let matched%8: Request<{ id: integer }> = or_else(call @skate.http.Route.match(g19, {
         let arg0%1: Method = coerce("GET" to Method)
         let arg1%2: string = path%0
         let arg2%3: Query = call @skate.http.Request.create#default.query(arg0%1, arg1%2)
         let arg3%4: Headers = call @skate.http.Request.create#default.headers(arg0%1, arg1%2, arg2%3)
         let arg4%5: bytes = call @skate.http.Request.create#default.body(arg0%1, arg1%2, arg2%3, arg3%4)
         let arg5%6: {} = call @skate.http.Request.create#default.params(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5)
-        call @skate.http.Request.create(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6, type {})
+        let arg6%7: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6)
+        call @skate.http.Request.create(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6, arg6%7, type {})
     }), {
         return "no match"
         null
     })
-    return add("edit ", to_text(matched%7.params#4.id#0))
+    return add("edit ", to_text(matched%8.params#4.id#0))
 }
 
 fn index.main(): { backedOut: string, badQuery: string, byHand: string, canonical: string, docsPage: string, encoded: string, fallBack: string, filled: string, guides: string, head: string, literalFirst: string, notFound: string, paramFirst: string, posts: string, query: string, repeated: string, shopItem: string, throughTail: string, trailing: string, typed: string, upALevel: string, wrongMethod: string, wrongMethodJson: string, year: string } {

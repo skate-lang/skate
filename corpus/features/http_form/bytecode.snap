@@ -4,72 +4,74 @@ description: "`message.decodeForm(Type)`, a urlencoded body read into a record t
 ---
 global g15 urlencoded = index.urlencoded
 
-fn index.posted (src/index.sk8) params=2 captures=0 frame=28
-    ; r0=body r1=contentType r2=written r3=written r4=written r5=written r6=written
+fn index.posted (src/index.sk8) params=2 captures=0 frame=30
+    ; r0=body r1=contentType r2=written r3=written r4=written r5=written r6=written r7=written
     0  LoadConst r2, "POST"                 ; 12:13
-    1  LoadConst r8, "http"                 ; 14:17
-    2  LoadConst r9, "example.test"         ; 15:15
-    3  LoadInt r10, 80                      ; 16:15
-    4  LoadConst r11, "/entries"            ; 17:15
-    5  LoadConst r12, "/entries"            ; 18:18
-    6  MakeRecord r16, {}, r17              ; 19:22
-    7  CallNative r16, native map_from_record, 1 ; 19:16
-    8  Move r15, r16
-    9  Call r15, @skate.http.Query.from
-   10  Move r13, r15
-   11  LoadConst r14, ""                    ; 20:19
-   12  MakeRecord r3, Url, r8               ; 13:14
-   13  Move r20, r1                         ; 22:40
-   14  MakeRecord r19, { content-type: string }, r20 ; 22:22
-   15  CallNative r19, native map_from_record, 1 ; 22:14
-   16  Move r18, r19
-   17  Call r18, @skate.http.Headers.from
-   18  Move r4, r18
-   19  Move r21, r0                         ; 23:17
-   20  CallNative r21, native bytes_from_text, 1 ; 23:11
-   21  Move r5, r21
-   22  MakeRecord r6, {}, r22               ; 24:13
-   23  Move r23, r4                         ; 22:14
-   24  Move r24, r5                         ; 23:11
-   25  Move r25, r2                         ; 12:13
-   26  Move r26, r3                         ; 13:14
-   27  Move r27, r6                         ; 24:13
-   28  MakeRecord r7, Request, r23          ; 11:75
-   29  Return r7
+    1  LoadConst r9, "http"                 ; 14:17
+    2  LoadConst r10, "example.test"        ; 15:15
+    3  LoadInt r11, 80                      ; 16:15
+    4  LoadConst r12, "/entries"            ; 17:15
+    5  LoadConst r13, "/entries"            ; 18:18
+    6  MakeRecord r17, {}, r18              ; 19:22
+    7  CallNative r17, native map_from_record, 1 ; 19:16
+    8  Move r16, r17
+    9  Call r16, @skate.http.Query.from
+   10  Move r14, r16
+   11  LoadConst r15, ""                    ; 20:19
+   12  MakeRecord r3, Url, r9               ; 13:14
+   13  Move r21, r1                         ; 22:40
+   14  MakeRecord r20, { content-type: string }, r21 ; 22:22
+   15  CallNative r20, native map_from_record, 1 ; 22:14
+   16  Move r19, r20
+   17  Call r19, @skate.http.Headers.from
+   18  Move r4, r19
+   19  Move r22, r0                         ; 23:17
+   20  CallNative r22, native bytes_from_text, 1 ; 23:11
+   21  Move r5, r22
+   22  MakeRecord r6, {}, r23               ; 24:13
+   23  LoadNull r7                          ; 25:20
+   24  Move r24, r4                         ; 22:14
+   25  Move r25, r5                         ; 23:11
+   26  Move r26, r2                         ; 12:13
+   27  Move r27, r3                         ; 13:14
+   28  Move r28, r6                         ; 24:13
+   29  Move r29, r7                         ; 25:20
+   30  MakeRecord r8, Request, r24          ; 11:75
+   31  Return r8
 
 fn index.read (src/index.sk8) params=2 captures=0 frame=53
     ; r0=body r1=contentType r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=matched r7=e r8=e r9=e r10=signed
-    0  Move r12, r0                         ; 32:28
-    1  Move r13, r1                         ; 32:34
-    2  Call r12, index.posted               ; 32:21
+    0  Move r12, r0                         ; 33:28
+    1  Move r13, r1                         ; 33:34
+    2  Call r12, index.posted               ; 33:21
     3  Move r2, r12
-    4  LoadConst r3, type Signing           ; 32:58
-    5  Copy r14, r2                         ; 32:21
-    6  Copy r15, r3                         ; 32:58
-    7  Call r14, @skate.http.decodeForm#default.maxIssues ; 32:21
+    4  LoadConst r3, type Signing           ; 33:58
+    5  Copy r14, r2                         ; 33:21
+    6  Copy r15, r3                         ; 33:58
+    7  Call r14, @skate.http.decodeForm#default.maxIssues ; 33:21
     8  Move r4, r14
     9  Copy r16, r2
-   10  Copy r17, r3                         ; 32:58
-   11  Copy r18, r4                         ; 32:21
+   10  Copy r17, r3                         ; 33:58
+   11  Copy r18, r4                         ; 33:21
    12  Call r16, @skate.http.decodeForm#default.rules
    13  Move r5, r16
    14  Move r19, r2
-   15  Move r20, r3                         ; 32:58
-   16  Move r21, r4                         ; 32:21
+   15  Move r20, r3                         ; 33:58
+   16  Move r21, r4                         ; 33:21
    17  Move r22, r5
    18  Call r19, @skate.http.Request.decodeForm
    19  Move r6, r19
-   20  IsFailure r24, r6                    ; 32:14
+   20  IsFailure r24, r6                    ; 33:14
    21  LoadBool r23, false
    22  JumpIfFalse r24, -> 25
    23  UnwrapFailure r25, r6
    24  IsTag r23, r25, UnsupportedMediaType
    25  JumpIfFalse r23, -> 31
    26  UnwrapFailure r7, r6
-   27  Move r26, r7                         ; 33:32
+   27  Move r26, r7                         ; 34:32
    28  Call r26, @skate.http.UnsupportedMediaType.message
    29  Move r11, r26
-   30  Jump -> 79                           ; 32:14
+   30  Jump -> 79                           ; 33:14
    31  IsFailure r28, r6
    32  LoadBool r27, false
    33  JumpIfFalse r28, -> 36
@@ -77,10 +79,10 @@ fn index.read (src/index.sk8) params=2 captures=0 frame=53
    35  IsTag r27, r29, InvalidForm
    36  JumpIfFalse r27, -> 42
    37  UnwrapFailure r8, r6
-   38  Move r30, r8                         ; 34:23
+   38  Move r30, r8                         ; 35:23
    39  Call r30, @skate.http.InvalidForm.message
    40  Move r11, r30
-   41  Jump -> 79                           ; 32:14
+   41  Jump -> 79                           ; 33:14
    42  IsFailure r32, r6
    43  LoadBool r31, false
    44  JumpIfFalse r32, -> 47
@@ -88,10 +90,10 @@ fn index.read (src/index.sk8) params=2 captures=0 frame=53
    46  IsTag r31, r33, InvalidBody
    47  JumpIfFalse r31, -> 53
    48  UnwrapFailure r9, r6
-   49  Move r34, r9                         ; 35:23
+   49  Move r34, r9                         ; 36:23
    50  Call r34, @skate.errors.DecodeError.message
    51  Move r11, r34
-   52  Jump -> 79                           ; 32:14
+   52  Jump -> 79                           ; 33:14
    53  IsFailure r36, r6
    54  LoadBool r35, false
    55  JumpIfTrue r36, -> 58
@@ -99,62 +101,62 @@ fn index.read (src/index.sk8) params=2 captures=0 frame=53
    57  IsTag r35, r37, Signing
    58  JumpIfFalse r35, -> 78
    59  UnwrapOk r10, r6
-   60  GetField r43, r10, .name, #0         ; 36:26
-   61  LoadConst r44, "/"                   ; 36:24
+   60  GetField r43, r10, .name, #0         ; 37:26
+   61  LoadConst r44, "/"                   ; 37:24
    62  ConcatStr r42, r43, r44
-   63  GetField r45, r10, .message, #1      ; 36:40
-   64  ConcatStr r41, r42, r45              ; 36:24
+   63  GetField r45, r10, .message, #1      ; 37:40
+   64  ConcatStr r41, r42, r45              ; 37:24
    65  LoadConst r46, "/"
    66  ConcatStr r40, r41, r46
-   67  GetField r48, r10, .votes, #2        ; 36:57
+   67  GetField r48, r10, .votes, #2        ; 37:57
    68  ToText r47, r48, s64
-   69  ConcatStr r39, r40, r47              ; 36:24
+   69  ConcatStr r39, r40, r47              ; 37:24
    70  LoadConst r49, "/"
    71  ConcatStr r38, r39, r49
-   72  GetField r51, r10, .tags, #3         ; 36:72
-   73  LoadConst r52, ","                   ; 36:89
-   74  Call r51, @skate.array.string[].join ; 36:72
+   72  GetField r51, r10, .tags, #3         ; 37:72
+   73  LoadConst r52, ","                   ; 37:89
+   74  Call r51, @skate.array.string[].join ; 37:72
    75  Move r50, r51
-   76  ConcatStr r11, r38, r50              ; 36:24
-   77  Jump -> 79                           ; 32:14
+   76  ConcatStr r11, r38, r50              ; 37:24
+   77  Jump -> 79                           ; 33:14
    78  Unreachable
    79  Return r11
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=25
     ; r0=written r1=written r2=written r3=written r4=written r5=written
-    0  LoadConst r7, "name=Ada&message=Hello+there&votes=3&tags[]=a&tags[]=b" ; 52:24
-    1  LoadGlobal r8, g15 urlencoded        ; 52:82
-    2  Call r7, index.read                  ; 52:19
+    0  LoadConst r7, "name=Ada&message=Hello+there&votes=3&tags[]=a&tags[]=b" ; 53:24
+    1  LoadGlobal r8, g15 urlencoded        ; 53:82
+    2  Call r7, index.read                  ; 53:19
     3  Move r0, r7
-    4  LoadConst r9, "name=Ada&message=caf%C3%A9&votes=3&tags=solo" ; 54:23
-    5  LoadGlobal r10, g15 urlencoded       ; 54:71
-    6  Call r9, index.read                  ; 54:18
+    4  LoadConst r9, "name=Ada&message=caf%C3%A9&votes=3&tags=solo" ; 55:23
+    5  LoadGlobal r10, g15 urlencoded       ; 55:71
+    6  Call r9, index.read                  ; 55:18
     7  Move r1, r9
-    8  LoadConst r11, "name=Ada&message=x&votes=lots&tags=a" ; 58:26
-    9  LoadGlobal r12, g15 urlencoded       ; 58:66
-   10  Call r11, index.read                 ; 58:21
+    8  LoadConst r11, "name=Ada&message=x&votes=lots&tags=a" ; 59:26
+    9  LoadGlobal r12, g15 urlencoded       ; 59:66
+   10  Call r11, index.read                 ; 59:21
    11  Move r2, r11
-   12  LoadConst r13, "name=Ada&votes=1&tags=a" ; 59:23
-   13  LoadGlobal r14, g15 urlencoded       ; 59:50
-   14  Call r13, index.read                 ; 59:18
+   12  LoadConst r13, "name=Ada&votes=1&tags=a" ; 60:23
+   13  LoadGlobal r14, g15 urlencoded       ; 60:50
+   14  Call r13, index.read                 ; 60:18
    15  Move r3, r13
-   16  LoadConst r15, "name=Ada&message=x&votes=1&tags=a" ; 62:25
-   17  LoadConst r16, "multipart/form-data" ; 62:62
-   18  Call r15, index.read                 ; 62:20
+   16  LoadConst r15, "name=Ada&message=x&votes=1&tags=a" ; 63:25
+   17  LoadConst r16, "multipart/form-data" ; 63:62
+   18  Call r15, index.read                 ; 63:20
    19  Move r4, r15
-   20  LoadConst r17, "name=Ada&message=%zz&votes=1&tags=a" ; 65:20
-   21  LoadGlobal r18, g15 urlencoded       ; 65:59
-   22  Call r17, index.read                 ; 65:15
+   20  LoadConst r17, "name=Ada&message=%zz&votes=1&tags=a" ; 66:20
+   21  LoadGlobal r18, g15 urlencoded       ; 66:59
+   22  Call r17, index.read                 ; 66:15
    23  Move r5, r17
-   24  Move r19, r1                         ; 54:18
-   25  Move r20, r3                         ; 59:18
-   26  Move r21, r4                         ; 62:20
-   27  Move r22, r2                         ; 58:21
-   28  Move r23, r0                         ; 52:19
-   29  Move r24, r5                         ; 65:15
-   30  MakeRecord r6, { escaped: string, missing: string, multipart: string, notANumber: string, repeated: string, torn: string }, r19 ; 49:12
+   24  Move r19, r1                         ; 55:18
+   25  Move r20, r3                         ; 60:18
+   26  Move r21, r4                         ; 63:20
+   27  Move r22, r2                         ; 59:21
+   28  Move r23, r0                         ; 53:19
+   29  Move r24, r5                         ; 66:15
+   30  MakeRecord r6, { escaped: string, missing: string, multipart: string, notANumber: string, repeated: string, torn: string }, r19 ; 50:12
    31  Return r6
 
 fn index.urlencoded (src/index.sk8) params=0 captures=0 frame=1
-    0  LoadConst r0, "application/x-www-form-urlencoded" ; 39:23
+    0  LoadConst r0, "application/x-www-form-urlencoded" ; 40:23
     1  Return r0

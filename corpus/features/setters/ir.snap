@@ -78,68 +78,70 @@ fn index.main(): { array: string, assigned: string, built: string, compound: str
         }
         if(is_failure(result%13), panic("a list", cause: result%13), unwrap_ok(result%13))
     }
-    let posted%21: Request = {
+    let posted%22: Request = {
         let arg0%15: Method = coerce("POST" to Method)
         let arg1%16: string = "/products"
         let arg3%17: Headers = call @skate.http.Headers.from(map_from_record(record { "application/x-www-form-urlencoded" }))
         let arg4%18: bytes = bytes_from_text("title=Fan&sku=+m-4&cents=5")
         let arg2%19: Query = call @skate.http.Request.create#default.query(arg0%15, arg1%16)
         let arg5%20: {} = call @skate.http.Request.create#default.params(arg0%15, arg1%16, arg2%19, arg3%17, arg4%18)
-        call @skate.http.Request.create(arg0%15, arg1%16, arg2%19, arg3%17, arg4%18, arg5%20, type {})
+        let arg6%21: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%15, arg1%16, arg2%19, arg3%17, arg4%18, arg5%20)
+        call @skate.http.Request.create(arg0%15, arg1%16, arg2%19, arg3%17, arg4%18, arg5%20, arg6%21, type {})
     }
-    let fan%27: Product = {
-        let result%26: Result<Product, UnsupportedMediaType | InvalidForm | InvalidBody> = {
-            let arg0%22: Request = posted%21
-            let arg1%23: Product = type Product
-            let arg2%24: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%22, arg1%23)
-            let arg3%25: Validator<Product> | null = call @skate.http.decodeForm#default.rules(arg0%22, arg1%23, arg2%24)
-            call @skate.http.Request.decodeForm(arg0%22, arg1%23, arg2%24, arg3%25)
+    let fan%28: Product = {
+        let result%27: Result<Product, UnsupportedMediaType | InvalidForm | InvalidBody> = {
+            let arg0%23: Request = posted%22
+            let arg1%24: Product = type Product
+            let arg2%25: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%23, arg1%24)
+            let arg3%26: Validator<Product> | null = call @skate.http.decodeForm#default.rules(arg0%23, arg1%24, arg2%25)
+            call @skate.http.Request.decodeForm(arg0%23, arg1%24, arg2%25, arg3%26)
         }
-        if(is_failure(result%26), panic("a form", cause: result%26), unwrap_ok(result%26))
+        if(is_failure(result%27), panic("a form", cause: result%27), unwrap_ok(result%27))
     }
-    let asked%34: Request = {
-        let arg0%28: Method = coerce("GET" to Method)
-        let arg1%29: string = "/products"
-        let arg2%30: Query = call @skate.http.Query.from(map_from_record(record { "9", " q-2", "Cup" }))
-        let arg3%31: Headers = call @skate.http.Request.create#default.headers(arg0%28, arg1%29, arg2%30)
-        let arg4%32: bytes = call @skate.http.Request.create#default.body(arg0%28, arg1%29, arg2%30, arg3%31)
-        let arg5%33: {} = call @skate.http.Request.create#default.params(arg0%28, arg1%29, arg2%30, arg3%31, arg4%32)
-        call @skate.http.Request.create(arg0%28, arg1%29, arg2%30, arg3%31, arg4%32, arg5%33, type {})
+    let asked%36: Request = {
+        let arg0%29: Method = coerce("GET" to Method)
+        let arg1%30: string = "/products"
+        let arg2%31: Query = call @skate.http.Query.from(map_from_record(record { "9", " q-2", "Cup" }))
+        let arg3%32: Headers = call @skate.http.Request.create#default.headers(arg0%29, arg1%30, arg2%31)
+        let arg4%33: bytes = call @skate.http.Request.create#default.body(arg0%29, arg1%30, arg2%31, arg3%32)
+        let arg5%34: {} = call @skate.http.Request.create#default.params(arg0%29, arg1%30, arg2%31, arg3%32, arg4%33)
+        let arg6%35: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%29, arg1%30, arg2%31, arg3%32, arg4%33, arg5%34)
+        call @skate.http.Request.create(arg0%29, arg1%30, arg2%31, arg3%32, arg4%33, arg5%34, arg6%35, type {})
     }
-    let cup%40: Product = {
-        let result%39: Result<Product, InvalidQuery> = {
-            let arg0%35: Query = asked%34.url#3.query#5
-            let arg1%36: Product = type Product
-            let arg2%37: integer | null = call @skate.http.decode#default.maxIssues(arg0%35, arg1%36)
-            let arg3%38: Validator<Product> | null = call @skate.http.decode#default.rules(arg0%35, arg1%36, arg2%37)
-            call @skate.http.Query.decode(arg0%35, arg1%36, arg2%37, arg3%38)
+    let cup%42: Product = {
+        let result%41: Result<Product, InvalidQuery> = {
+            let arg0%37: Query = asked%36.url#3.query#5
+            let arg1%38: Product = type Product
+            let arg2%39: integer | null = call @skate.http.decode#default.maxIssues(arg0%37, arg1%38)
+            let arg3%40: Validator<Product> | null = call @skate.http.decode#default.rules(arg0%37, arg1%38, arg2%39)
+            call @skate.http.Query.decode(arg0%37, arg1%38, arg2%39, arg3%40)
         }
-        if(is_failure(result%39), panic("a query", cause: result%39), unwrap_ok(result%39))
+        if(is_failure(result%41), panic("a query", cause: result%41), unwrap_ok(result%41))
     }
-    let set%46: Product = {
-        let result%45: Result<Product, DecodeError> = {
-            let arg0%41: Product = type Product
-            let arg1%42: Map<string, string> = map_from_record(record { "3", " e-7", "Env" })
-            let arg2%43: integer | null = call @skate.process.Environment.decode#default.maxIssues(arg0%41, arg1%42)
-            let arg3%44: Validator<Product> | null = call @skate.process.Environment.decode#default.rules(arg0%41, arg1%42, arg2%43)
-            call @skate.process.Environment.decode(arg0%41, arg1%42, arg2%43, arg3%44)
+    let set%48: Product = {
+        let result%47: Result<Product, DecodeError> = {
+            let arg0%43: Product = type Product
+            let arg1%44: Map<string, string> = map_from_record(record { "3", " e-7", "Env" })
+            let arg2%45: integer | null = call @skate.process.Environment.decode#default.maxIssues(arg0%43, arg1%44)
+            let arg3%46: Validator<Product> | null = call @skate.process.Environment.decode#default.rules(arg0%43, arg1%44, arg2%45)
+            call @skate.process.Environment.decode(arg0%43, arg1%44, arg2%45, arg3%46)
         }
-        if(is_failure(result%45), panic("the environment", cause: result%45), unwrap_ok(result%45))
+        if(is_failure(result%47), panic("the environment", cause: result%47), unwrap_ok(result%47))
     }
-    let account%47: Account = Account { "ada@example.com", 3: integer }
+    let account%49: Account = Account { "ada@example.com", 3: integer }
     return record { or_else({
-        let value%49: Product | null = {
-            let entry%48: Result<Product, IndexOutOfRange> = get(listed%14, 0: integer)
-            if(is_failure(entry%48), coerce(null to Product | null), coerce(unwrap_ok(entry%48) to Product | null))
+        let value%51: Product | null = {
+            let entry%50: Result<Product, IndexOutOfRange> = get(listed%14, 0: integer)
+            if(is_failure(entry%50), coerce(null to Product | null), coerce(unwrap_ok(entry%50) to Product | null))
         }
-        if(test(value%49 is null), coerce(null to string | null), coerce(downcast(value%49 to Product).sku#1 to string | null))
-    }, "none"), assigned%2, built%1, lamp%0.sku#1, add(add(to_text(lamp%0.cents#2), " "), to_text(call index.Product.price(lamp%0))), desk%8.sku#1, set%46.sku#1, fan%27.sku#1, Featured { "Vase", call index.sku(" f-6"), 1: integer, "new" }.sku#1, account%47.logins#1, call index.labelOf(coerce(Tag { "news" } to Named)), cup%40.sku#1, {
-        let result%50: Result<string, Error> = call index.stored()
-        if(is_failure(result%50), panic("the database case failed", cause: result%50), unwrap_ok(result%50))
+        if(test(value%51 is null), coerce(null to string | null), coerce(downcast(value%51 to Product).sku#1 to string | null))
+    }, "none"), assigned%2, built%1, lamp%0.sku#1, add(add(to_text(lamp%0.cents#2), " "), to_text(call index.Product.price(lamp%0))), desk%8.sku#1, set%48.sku#1, fan%28.sku#1, Featured { "Vase", call index.sku(" f-6"), 1: integer, "new" }.sku#1, account%49.logins#1, call index.labelOf(coerce(Tag { "news" } to Named)), cup%42.sku#1, {
+        let result%52: Result<string, Error> = call index.stored()
+        if(is_failure(result%52), panic("the database case failed", cause: result%52), unwrap_ok(result%52))
     }, {
-        let spread%51: Product = lamp%0
-        let sku%52: string = " s-5"
-        Product { spread%51.title#0, call index.sku(sku%52), spread%51.cents#2 }
+        let spread%53: Product = lamp%0
+        let sku%54: string = " s-5"
+        Product { spread%53.title#0, call index.sku(sku%54), spread%53.cents#2 }
     }.sku#1 }
 }
 

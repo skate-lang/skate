@@ -2,6 +2,7 @@
 //! the app's `onRequest` returns. `@skate.test`'s `request` and `response` are here too:
 //! a test builds them the way the server does.
 
+use std::net::IpAddr;
 use std::rc::Rc;
 
 use bytes::Bytes;
@@ -272,6 +273,17 @@ fn sent_body(body: Shared<Blob>) -> Bytes {
     }
 }
 
+/// Who sent a request, as the server worked it out from the peer and
+/// any trusted proxy's headers.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Arrival {
+    /// `request.clientAddress`.
+    pub client: Option<IpAddr>,
+    /// A trusted proxy said the client used HTTPS: `url.scheme` is
+    /// `https`.
+    pub https: bool,
+}
+
 /// A `Request` value: `target` is the path with its query string, as
 /// it arrived. Header names are lowercased and a repeat keeps both
 /// values, which is what `Headers` is for.
@@ -281,6 +293,22 @@ pub fn request(
     target: &str,
     headers: &[(String, String)],
     body: &[u8],
+    arrival: Arrival,
+) -> Value {
+    let client = arrival.client.map_or(Value::Null, crate::network::to_value);
+    request_value(vm, method, target, headers, body, client, arrival.https)
+}
+
+/// A `Request` whose `clientAddress` is `client`, an `IpAddress` value
+/// or `null`.
+fn request_value(
+    vm: &Vm<'_>,
+    method: &str,
+    target: &str,
+    headers: &[(String, String)],
+    body: &[u8],
+    client: Value,
+    https: bool,
 ) -> Value {
     let host = headers
         .iter()
@@ -291,27 +319,30 @@ pub fn request(
         "Request",
         &[
             ("method", Value::str(method)),
-            ("url", url(vm, target, host)),
+            ("url", url(vm, target, host, https)),
             ("headers", fields(headers.iter().cloned(), Fields::Headers)),
             ("body", Value::bytes(body.to_vec())),
             // No route has matched it yet.
             ("params", vm.empty_record()),
+            ("clientAddress", client),
         ],
     )
 }
 
 /// A `Url` value from the request target and the `host` header. The
 /// server speaks HTTP without TLS (a proxy terminates it), so the
-/// scheme is `http` until a trusted-proxy setting can say otherwise.
-fn url(vm: &Vm<'_>, target: &str, host_header: &str) -> Value {
+/// scheme is `http` unless a trusted proxy said the client used HTTPS,
+/// and the port without one in `host` is that scheme's.
+fn url(vm: &Vm<'_>, target: &str, host_header: &str, https: bool) -> Value {
     let (raw_path, raw_query) = target.split_once('?').unwrap_or((target, ""));
+    let (scheme, default_port) = if https { ("https", 443) } else { ("http", 80) };
     let (host, port) = match host_header.rsplit_once(':') {
         // An IPv6 host is bracketed, so a colon inside it isn't a port.
         Some((host, port)) if !host.ends_with(']') => match port.parse::<i64>() {
             Ok(port) => (host, port),
-            Err(_) => (host_header, 80),
+            Err(_) => (host_header, default_port),
         },
-        _ => (host_header, 80),
+        _ => (host_header, default_port),
     };
     let parameters = raw_query
         .split('&')
@@ -323,7 +354,7 @@ fn url(vm: &Vm<'_>, target: &str, host_header: &str) -> Value {
     vm.std_record(
         "Url",
         &[
-            ("scheme", Value::str("http")),
+            ("scheme", Value::str(scheme)),
             ("host", Value::str(host)),
             ("port", Value::Int(port)),
             ("path", Value::str(path_decode(raw_path))),
@@ -641,7 +672,8 @@ fn remove_header(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     })
 }
 
-/// `Request.create(method, path, query, headers, body, params)`: a request
+/// `Request.create(method, path, query, headers, body, params,
+/// clientAddress)`: a request
 /// the program builds, taken apart as the server takes one apart. The
 /// path before any `?` is a URL Pattern filled from `params`, each value
 /// escaped for its segment, as `route.fill` does. A path that doesn't
@@ -680,7 +712,10 @@ fn request_create(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         return Err(wrong("a request's body isn't `bytes`"));
     };
     let body = body.to_vec();
-    Ok(request(vm, &method, &target, &headers, &body))
+    let client = vm.arg(args, 6).clone();
+    Ok(request_value(
+        vm, &method, &target, &headers, &body, client, false,
+    ))
 }
 
 /// A query name or value written for a URL: `+` for a space, every byte
