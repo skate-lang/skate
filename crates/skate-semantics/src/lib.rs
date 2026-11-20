@@ -144,6 +144,10 @@ pub struct Analysis {
     /// Each `Database.configure` in the program's own code whose URL is
     /// a literal: what `skate check` reads `[files]` against.
     pub database_urls: Vec<ClientDestination>,
+    /// Each `FileReader.open`, `FileWriter.open` and `File.remove` in the
+    /// program's own code whose path is a literal, and whether it writes:
+    /// what `skate check` reads `[files]` against too.
+    pub file_paths: Vec<(ClientDestination, bool)>,
     /// Where each local value is declared, by file and name range: not
     /// parameters, local types or top-level names, which are definitions.
     /// What the lint for names nothing reads looks through.

@@ -5340,6 +5340,25 @@ impl Checker<'_> {
                 range: trimmed_range(literal),
             });
         }
+        if matches!(
+            name.as_str(),
+            "FileReader.open" | "FileWriter.open" | "File.remove"
+        ) && self.program.info(callee_def.file).module == "@skate.io"
+            && !self.program.info(file).is_std
+            && let Some(literal) = args.first()
+            && literal.kind() == LITERAL
+            && !literal.text().to_string().contains('\\')
+            && let Some(text) = string_value(literal.text().to_string().trim())
+        {
+            self.analysis.file_paths.push((
+                crate::ClientDestination {
+                    text,
+                    file,
+                    range: trimmed_range(literal),
+                },
+                name != "FileReader.open",
+            ));
+        }
         // A channel named `''` is refused every time it's configured, so
         // a literal one is refused here (decisions: *WebSockets and
         // pub/sub*, 22).

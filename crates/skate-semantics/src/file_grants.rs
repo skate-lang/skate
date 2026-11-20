@@ -1,7 +1,9 @@
-//! Every `Database.configure('sqlite:…')` whose file is written as a
-//! literal, read against `skate.toml`'s `[files]`: a database the list
-//! doesn't allow is refused when the program loads, so it's found on the
-//! laptop rather than when production boots.
+//! Every file the program opens whose path is written as a literal, read
+//! against `skate.toml`'s `[files]`: a `Database.configure('sqlite:…')`,
+//! refused when the program loads, and a `FileReader.open`,
+//! `FileWriter.open` or `File.remove`, refused when it runs. Either
+//! refusal is certain once the path is in the code, so it's found on the
+//! laptop rather than in production.
 //!
 //! `skate check` runs it. A file must be allowed under every profile,
 //! since any of them may run the program (E0719). The fix adds the line,
@@ -15,17 +17,37 @@ use crate::destinations::addition;
 use skate_config::Config;
 use skate_diagnostics::{Applicability, Diagnostic, Edit, FileId, Span};
 
-/// Each literal database file against each profile's `[files]`. `file`
-/// is `skate.toml`'s id among the diagnostics' files and `text` its text,
+/// What opens a literal path, for what it needs and the words saying so.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Opener {
+    /// A SQLite database: allowed under `read` too, and opened read-only.
+    Database,
+    Reader,
+    /// `FileWriter.open` or `File.remove`, which need `write`.
+    Writer,
+}
+
+/// Each literal file path against each profile's `[files]`. `file` is
+/// `skate.toml`'s id among the diagnostics' files and `text` its text,
 /// where the fix adds the line.
 pub fn check(analysis: &Analysis, config: &Config, file: FileId, text: &str) -> Vec<Diagnostic> {
-    let mut found = Vec::new();
-    for database in &analysis.database_urls {
-        let Some(path) = database.text.strip_prefix("sqlite:") else {
-            continue;
+    let databases = analysis.database_urls.iter().filter_map(|database| {
+        let path = database.text.strip_prefix("sqlite:")?;
+        // In memory needs no entry.
+        (path != ":memory:").then_some((database, path, Opener::Database))
+    });
+    let files = analysis.file_paths.iter().map(|(opened, writes)| {
+        let opener = if *writes {
+            Opener::Writer
+        } else {
+            Opener::Reader
         };
-        // In memory needs no entry; a `..` is the runtime's to refuse.
-        if path.is_empty() || path == ":memory:" || path.split('/').any(|p| p == "..") {
+        (opened, opened.text.as_str(), opener)
+    });
+    let mut found = Vec::new();
+    for (at, path, opener) in databases.chain(files) {
+        // A `..` is the runtime's to refuse, in its own words.
+        if path.is_empty() || path.split('/').any(|p| p == "..") {
             continue;
         }
         // Relative entries and a relative path start at the same working
@@ -36,13 +58,21 @@ pub fn check(analysis: &Analysis, config: &Config, file: FileId, text: &str) -> 
             .iter()
             .filter(|profile| {
                 let directory = profile.working_directory(base);
-                profile.files.allows(&directory, path).is_none()
+                match profile.files.allows(&directory, path) {
+                    None => true,
+                    Some(writable) => opener == Opener::Writer && !writable,
+                }
             })
             .map(|profile| profile.name.as_str())
             .collect();
         if refusing.is_empty() {
             continue;
         }
+        let key = if opener == Opener::Reader {
+            "read"
+        } else {
+            "write"
+        };
         let listed = path.strip_prefix("./").unwrap_or(path);
         let profiles = match refusing.as_slice() {
             [one] => format!("the `{one}` profile"),
@@ -55,20 +85,28 @@ pub fn check(analysis: &Analysis, config: &Config, file: FileId, text: &str) -> 
                     .join(", ")
             ),
         };
-        let at = Span {
-            file: database.file,
-            start: database.range.start,
-            end: database.range.end,
+        let span = Span {
+            file: at.file,
+            start: at.range.start,
+            end: at.range.end,
+        };
+        let refused = match opener {
+            Opener::Database => {
+                "A database whose file isn't listed is refused when the program loads."
+            }
+            Opener::Reader | Opener::Writer => {
+                "A file that isn't listed is refused when the program opens or removes it, with an `OpenError` or a `RemoveError`."
+            }
         };
         let diagnostic = Diagnostic::error(
             "E0719",
-            format!("`{listed}` isn't in `skate.toml`'s `[files] write` for {profiles}"),
+            format!("`{listed}` isn't in `skate.toml`'s `[files] {key}` for {profiles}"),
         )
-        .primary(at, "the program may not open this file")
-        .note("`skate.toml` lists every file the program may open while it runs, so a path built from a request can't reach anything else. A database whose file isn't listed is refused when the program loads.");
-        found.push(match addition(text, "files", "write", listed) {
+        .primary(span, "the program may not open this file")
+        .note(format!("`skate.toml` lists every file the program may open while it runs, so a path built from a request can't reach anything else. {refused}"));
+        found.push(match addition(text, "files", key, listed) {
             Some((range, written)) => diagnostic.suggest(
-                format!("add `'{listed}'` to `[files] write`"),
+                format!("add `'{listed}'` to `[files] {key}`"),
                 [Edit::replace(
                     Span {
                         file,
@@ -80,7 +118,7 @@ pub fn check(analysis: &Analysis, config: &Config, file: FileId, text: &str) -> 
                 Applicability::NeedsReview,
             ),
             None => diagnostic.help(format!(
-                "add `'{listed}'` to `[files] write` in `skate.toml`, or to `[profiles.<name>.files] write` for one profile"
+                "add `'{listed}'` to `[files] {key}` in `skate.toml`, or to `[profiles.<name>.files] {key}` for one profile"
             )),
         });
     }

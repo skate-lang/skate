@@ -730,6 +730,69 @@ export constant chosen = (url: string): Database => Database.configure(url) ?? p
     );
 }
 
+/// A literal path given to `FileReader.open`, `FileWriter.open` or
+/// `File.remove` is read against every profile's `[files]` as a
+/// database's is: reading needs `read` or `write`, writing and removing
+/// need `write`, so a file under `read` only is refused for writing,
+/// naming the list it's missing from. One every profile allows passes,
+/// one only development allows names production, and a path worked
+/// out at run time isn't the checker's to read.
+#[test]
+fn a_files_literal_path_is_checked_against_every_profiles_list() {
+    let config = format!(
+        "[project]\nskate = '{}'\nsource = 'src'\n\n[files]\nread = ['notes.txt']\nwrite = ['uploads/']\n\n[profiles.development.files]\nwrite = ['scratch.txt']\n",
+        skate_config::toolchain()
+    );
+    let source = "import @skate.io [File, FileReader, FileWriter, OpenError, RemoveError];
+
+export constant fine = (): Result<void, OpenError | RemoveError> => {
+    try FileReader.open('notes.txt');
+    try FileReader.open('uploads/a.png');
+    try FileWriter.open('uploads/a.png', 'append');
+    try File.remove('uploads/a.png');
+};
+
+export constant wrong = (): Result<void, OpenError | RemoveError> => {
+    try FileWriter.open('notes.txt', 'truncate');
+    try File.remove('notes.txt');
+    try FileReader.open('secret.txt');
+    try FileWriter.open('scratch.txt', 'append');
+};
+
+export constant chosen = (path: string): Result<FileReader, OpenError> => FileReader.open(path);
+";
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("skate.toml"), &config).unwrap();
+    std::fs::create_dir(dir.path().join("src")).unwrap();
+    std::fs::write(dir.path().join("src/index.sk8"), source).unwrap();
+    let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
+    let text = stderr(&output);
+    assert_eq!(output.status.code(), Some(1), "{text}");
+    assert_eq!(
+        text.matches(
+            "error[E0719]: `notes.txt` isn't in `skate.toml`'s `[files] write` for any profile"
+        )
+        .count(),
+        2,
+        "{text}"
+    );
+    assert!(
+        text.contains(
+            "error[E0719]: `secret.txt` isn't in `skate.toml`'s `[files] read` for any profile"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains("add `'secret.txt'` to `[files] read`"),
+        "{text}"
+    );
+    assert!(
+        text.contains("error[E0719]: `scratch.txt` isn't in `skate.toml`'s `[files] write` for the `production` profile"),
+        "{text}"
+    );
+    assert!(text.contains("4 errors"), "{text}");
+}
+
 /// With no `[files]` at all, the fix adds the section.
 #[test]
 fn a_databases_file_with_no_files_section_is_refused_with_the_section_to_add() {
