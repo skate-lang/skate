@@ -33,13 +33,6 @@ do for you.
   Point = { x: integer };` declares a type of its own. Remove the
   parentheses (`skate check` shows the fix); the same goes for `native`
   and `opaque(…)`.
-- **A test for a record type written inline works only beside
-  `null`** (E0523). On `{ x: integer } | null`, `point is { x: integer
-  }` and the arm `p: { x: integer } =>` now mean "isn't null"; they
-  were never true, so `match` silently took `else`, or stopped with "a
-  compiler bug" where a `null` arm made it exhaustive. Among named
-  types (`{ radius: integer }` on `Circle | Square`) the test is
-  refused: test for the named type, `Circle`, instead.
 - **A web program exports `app`, an `Application`, instead of
   `main`** (E0725). The server serves the entrypoint's exported
   constant named `app`, built with `@skate.http`'s
@@ -213,6 +206,20 @@ do for you.
   it compares every field the values hold, which can be more than the
   type lists. Compare the fields you mean, `user.name == 'ann'`, or
   convert both sides to a named type first.
+- **A test for a record type written inline is structural.** `shape
+  is { radius: integer }` and the arm `round: { radius: integer } =>`
+  match a value that has each field, holding a value of the field's
+  type, and narrow it to that record type. Among named types the
+  checker decides which have the fields (`Circle` on `Circle |
+  Square`) and tests their tags, so `match` coverage and what's left
+  after a failed test follow; a `Json` is checked as `readAs` reads it
+  and a type variable's value by its fields, as the program runs. On
+  `{ x: integer } | null` the test means "isn't null": it was never
+  true before, so `match` silently took `else`. A record type that
+  can't be checked as the program runs is refused (E0523: a `Json`
+  tested for one that isn't plain data, or a type variable for an
+  opaque field such as a `Timestamp`), and one no alternative can have
+  is a warning (L0021).
 - **`skate check` no longer overflows its stack on an alias that is its
   argument.** With `type Same<$T> = $T;`, `Same<{ x: integer }>` is the
   record itself, and naming the record by it in a message named the
