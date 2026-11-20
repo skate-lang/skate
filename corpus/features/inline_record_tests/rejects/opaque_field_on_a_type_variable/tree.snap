@@ -1,0 +1,126 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a type variable's value can't be tested for a record type with an opaque field, since a `Timestamp` is held as nothing but its number and no check could tell it from an `integer`"
+---
+SOURCE_FILE
+  COMMENT "// feature: a type variable's value can't be tested for a record type with an opaque field, since a `Timestamp` is held as nothing but its number and no check could tell it from an `integer`"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Type tests\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0523"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "timestamp"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Timestamp"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "stamped"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "value"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            TYPE_VAR_TYPE
+              TYPE_VAR "$Item"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "boolean"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      IS_EXPR
+        NAME_REF
+          IDENT "value"
+        WHITESPACE " "
+        IS_KW "is"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE " "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "when"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "Timestamp"
+          WHITESPACE " "
+          R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "boolean"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "stamped"
+        ARG_LIST
+          L_PAREN "("
+          OBJECT_EXPR
+            L_CURLY "{"
+            WHITESPACE " "
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "when"
+              COLON ":"
+              WHITESPACE " "
+              LITERAL
+                INT_NUMBER "3"
+            WHITESPACE " "
+            R_CURLY "}"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"

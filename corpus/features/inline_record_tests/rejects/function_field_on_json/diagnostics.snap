@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `Json` can't be tested for a record type that isn't plain data, since the test reads it as `readAs` does"
+---
+error[E0523]: a `Json` can't be tested for `{ run: () => integer }`
+  ╭▸ src/index.sk8:7:56
+  │
+7 │ constant callable = (value: Json): boolean => value is { run: () => integer };
+  │                                                        ━━━━━━━━━━━━━━━━━━━━━━ a `Json` is read as this type
+  │
+  ├ note: On a `Json`, the test reads the value as `readAs({ run: () => integer })` would, and that takes plain data: `run` is a function, `() => integer`.
+  ╰ help: test for the fields that are plain data, and leave the others out of the record type

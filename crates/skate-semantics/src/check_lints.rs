@@ -65,6 +65,35 @@ pub(crate) fn unreachable_arm(
         )
 }
 
+/// L0021: a test for a record type written inline that no value of the
+/// tested type can pass. `whole` says the record type is the whole
+/// pattern, so the test is always false; otherwise it's one alternative
+/// of it. `reason` is the nearest miss, and `suggestion` the record type
+/// with that alternative's own field types, when there is one.
+pub(crate) fn never_fits(
+    file: FileId,
+    at: Range<usize>,
+    record: &str,
+    found: &str,
+    reason: &str,
+    suggestion: Option<&str>,
+    whole: bool,
+) -> Diagnostic {
+    let headline = if whole {
+        format!("this test is always false: a `{found}` never has the fields of `{record}`")
+    } else {
+        format!("`{record}` never matches: a `{found}` never has its fields")
+    };
+    let help = match suggestion {
+        Some(fixed) => format!("test for the field types it has, `{fixed}`, or remove the test"),
+        None => "test for fields the alternatives have, or remove the test".to_string(),
+    };
+    Diagnostic::warning("L0021", headline)
+        .primary(span(file, at), "never matches")
+        .note(format!("A record type written inline matches a value that has each of its fields, holding a value of the field's type; {reason}."))
+        .help(help)
+}
+
 /// L0007: `x[k]` where the elements themselves can be `null`.
 pub(crate) fn nullable_index(
     file: FileId,

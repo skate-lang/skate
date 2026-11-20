@@ -1,12 +1,24 @@
-// feature: `is` and `match` test a record type written inline where it's the one alternative besides `null`, and the test means "isn't null"
+// feature: `is` and `match` test a record type written inline structurally: a value passes when it has each field, holding a value of the field's type; named types are decided by the checker and tested by tag, a `Json` or a type variable's value is checked as the program runs, and on `{ … } | null` the test means "isn't null"
 // describes: "Type tests"
-// expect: { failed: -1, matched: 2, missing: '3/7', narrowed: 5, passed: 9, tested: 'yes/no', widened: 5 }
+// expect: { failed: -1, generic: '9/-1/10/-1/13', json: '4/-1/-1/6', matched: 2, missing: '3/7', narrowed: 5, nested: '11/0/12/-1', parts: 'r3/square', passed: 9, split: '3/2', subtype: '8/0', tested: 'yes/no', typed: 'radius 1/other', whole: '7/5', widened: 5 }
 
 import @skate.errors [SimpleError];
+import @skate.json [Json];
 
-// A record type written inline has no tag, so the arm can't look for
-// one: on `{ x: integer } | null` it matches anything that isn't
-// `null`. A tag test would never pass, and would take `else` silently.
+type Circle = { radius: integer };
+type Ring = { radius: integer, width: integer };
+type Square = { side: integer };
+type Label = { radius: string };
+type Point = { x: integer, y: integer };
+type Spot = { x: string };
+type Pin = { at: Point, name: string };
+type Marker = { at: Spot };
+type Base = { id: integer };
+type Wheel extends Base = { radius: integer };
+
+// A record type written inline has no tag: on `{ x: integer } | null`
+// the test is "isn't null". A tag test would never pass, and would take
+// `else` silently.
 constant matched = (point: { x: integer } | null): integer => match (point) {
     p: { x: integer } => p.x,
     else => 0,
@@ -23,7 +35,7 @@ constant missing = (point: { x: integer } | null): integer => match (point) {
 constant tested = (point: { x: integer } | null): string =>
     (point is { x: integer }) ? 'yes' : 'no';
 
-// A passing test narrows the name, as for a named type.
+// A passing test narrows the name to the record type.
 constant narrowed = (point: { x: integer } | null): integer => {
     if (point is { x: integer }) {
         return point.x;
@@ -50,6 +62,80 @@ constant loaded = (n: integer): integer => match (load(n)) {
     SimpleError => -1,
 };
 
+// Among named types the checker knows which have the fields: `Circle`
+// does and `Square` doesn't, so the arm is a tag test for `Circle`.
+constant parts = (shape: Circle | Square): string => match (shape) {
+    r: { radius: integer } => `r{r.radius}`,
+    else => 'square',
+};
+
+// Where the test fails, the name has what's left: a `Square`.
+constant split = (shape: Circle | Square): integer => {
+    if (shape is { radius: integer }) {
+        return shape.radius;
+    }
+    return shape.side;
+};
+
+// Every alternative has the fields, so the one arm covers the type.
+constant whole = (shape: Circle | Ring): integer => match (shape) {
+    r: { radius: integer } => r.radius,
+};
+
+// A field of the right name holding another type doesn't match: a
+// `Label`'s `radius` is a `string`.
+constant typed = (shape: Circle | Label): string => match (shape) {
+    r: { radius: integer } => `radius {r.radius}`,
+    else => 'other',
+};
+
+// A subtype has the fields its parent lacks: a `Base` that is a `Wheel`.
+constant subtype = (base: Base): integer => match (base) {
+    w: { radius: integer } => w.radius,
+    else => 0,
+};
+
+// Nested: `Pin`'s `at` is a `Point`, which has an integer `x`; a
+// `Marker`'s is a `Spot`, whose `x` is a `string`.
+constant pinned = (value: Pin | Marker): integer => match (value) {
+    p: { at: { x: integer } } => p.at.x,
+    else => 0,
+};
+
+// A `Json` is checked as `readAs` reads it, and read as the record type
+// where it passed, so the narrowed name has the fields.
+constant json = (value: Json): integer => {
+    if (value is { x: integer }) {
+        return value.x;
+    }
+    return -1;
+};
+
+constant deep = (value: Json): integer => {
+    if (value is found: { at: { x: integer } }) {
+        return found.at.x;
+    }
+    return -1;
+};
+
+// A type variable's value is checked by its own fields, and a `Json`
+// passed as one as `readAs` reads it.
+constant generic = (value: $Item): integer => {
+    if (value is p: { x: integer }) {
+        return p.x;
+    }
+    return -1;
+};
+
+constant nest = (value: $Item): integer => {
+    if (value is p: { at: { x: integer } }) {
+        return p.at.x;
+    }
+    return -1;
+};
+
+constant parse = (text: string): Json => Json.decode(Json, text) ?? panic('not JSON');
+
 export constant main = (): {
     matched: integer,
     missing: string,
@@ -58,6 +144,14 @@ export constant main = (): {
     widened: integer,
     passed: integer,
     failed: integer,
+    parts: string,
+    split: string,
+    whole: string,
+    typed: string,
+    subtype: string,
+    nested: string,
+    json: string,
+    generic: string,
 } => ({
     matched: matched({ x: 2 }),
     missing: `{missing({ x: 3 })}/{missing(null)}`,
@@ -66,4 +160,12 @@ export constant main = (): {
     widened: widened({ x: 5, y: 6 }),
     passed: loaded(9),
     failed: loaded(0),
+    parts: `{parts(Circle({ radius: 3 }))}/{parts(Square({ side: 2 }))}`,
+    split: `{split(Circle({ radius: 3 }))}/{split(Square({ side: 2 }))}`,
+    whole: `{whole(Ring({ radius: 7, width: 1 }))}/{whole(Circle({ radius: 5 }))}`,
+    typed: `{typed(Circle({ radius: 1 }))}/{typed(Label({ radius: '1' }))}`,
+    subtype: `{subtype(Wheel({ id: 1, radius: 8 }))}/{subtype(Base({ id: 2 }))}`,
+    nested: `{pinned(Pin({ at: Point({ x: 11, y: 0 }), name: 'a' }))}/{pinned(Marker({ at: Spot({ x: '11' }) }))}/{nest({ at: { x: 12 } })}/{nest({ at: { x: '12' } })}`,
+    json: `{json(parse('{"x": 4}'))}/{json(parse('{"x": "4"}'))}/{json(parse('{"y": 4}'))}/{deep(parse('{"at": {"x": 6}}'))}`,
+    generic: `{generic({ x: 9 })}/{generic({ x: 'nine' })}/{generic(Point({ x: 10, y: 0 }))}/{generic(10)}/{generic(parse('{"x": 13}'))}`,
 });

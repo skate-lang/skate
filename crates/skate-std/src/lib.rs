@@ -41,6 +41,7 @@ mod regex;
 mod route;
 pub use route::set_trusted_origins;
 mod secret;
+mod shapes;
 pub mod shared;
 pub mod sql;
 mod string;
@@ -96,6 +97,7 @@ pub fn natives() -> NativeTable {
         .chain(string::NATIVES)
         .chain(timestamp::NATIVES)
         .chain(secret::NATIVES)
+        .chain(shapes::NATIVES)
         .chain(shared::NATIVES)
         .chain(timers::NATIVES)
         .chain(websocket::NATIVES)

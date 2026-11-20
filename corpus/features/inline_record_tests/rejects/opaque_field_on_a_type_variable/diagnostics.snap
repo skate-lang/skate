@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a type variable's value can't be tested for a record type with an opaque field, since a `Timestamp` is held as nothing but its number and no check could tell it from an `integer`"
+---
+error[E0523]: a `$Item` can't be tested for `{ when: Timestamp }`
+  ╭▸ src/index.sk8:7:56
+  │
+7 │ constant stamped = (value: $Item): boolean => value is { when: Timestamp };
+  │                                                        ━━━━━━━━━━━━━━━━━━━ checked when the program runs
+  │
+  ├ note: The test checks the value's fields as the program runs, by what they hold, and `when` is a `Timestamp`, held as nothing but the value inside it, so nothing there says which type it is.
+  ╰ help: if every `$Item` has these fields, say so where the type variable is declared, `$Item extends { when: Timestamp }`, and use them without a test

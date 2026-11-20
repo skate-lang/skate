@@ -511,6 +511,12 @@ pub enum Test {
     /// Anything but `null`: what an opaque type's arm tests, since a
     /// value *is* what the type holds and there is no tag to look for.
     NotNull,
+    /// The value has every field this record type names, each holding a
+    /// value of that field's type, checked at run time: a `Json` is read
+    /// as `readAs` reads it, and any other value by its own fields. What
+    /// a test on a type variable or a `Json` lowers to; named types are
+    /// told apart by their tags instead.
+    Shape(TypeId),
 }
 
 /// Writes the module as text, for `skate build --emit intermediate` and
@@ -1021,6 +1027,9 @@ impl Printer<'_> {
                     }
                     Test::Null => self.out.push_str(" is null"),
                     Test::NotNull => self.out.push_str(" is not null"),
+                    Test::Shape(ty) => {
+                        let _ = write!(self.out, " has the fields of {}", self.types.display(*ty));
+                    }
                 }
                 self.out.push(')');
             }

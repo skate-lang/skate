@@ -1,0 +1,9 @@
+// feature: a `Json` can't be tested for a record type that isn't plain data, since the test reads it as `readAs` does
+// describes: "Type tests"
+// expect: error E0523
+
+import @skate.json [Json];
+
+constant callable = (value: Json): boolean => value is { run: () => integer };
+
+export constant main = (): boolean => callable(Json.fromData(1));

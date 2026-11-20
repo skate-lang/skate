@@ -512,6 +512,53 @@ impl Emitter<'_, '_> {
         }
     }
 
+    /// Calls the native `name` with the value in `a` and the type `ty`,
+    /// into `d`: a record shape's test (`shape_test`) and read
+    /// (`shape_read`), on a value only the running program can look at.
+    fn shape_native(&mut self, name: &str, a: Reg, ty: TypeId, d: Reg) {
+        let base = self.temps(2);
+        self.push(Op::Copy { d: base, a });
+        let constant = self.c.constant_type(ty, self.substitution);
+        let k = self.constant(constant);
+        self.push(Op::LoadConst {
+            d: Reg(base.0 + 1),
+            k,
+        });
+        let n = skate_bytecode::NativeId(self.c.native(name));
+        self.push(Op::CallNative {
+            base,
+            n,
+            count: Count(2),
+        });
+        self.result(base, d);
+    }
+
+    /// Whether a value of type `from`, narrowed to `to`, may be a `Json`
+    /// that a passed shape test reads as a record: `to` has no `Json` in
+    /// it, so a `Json` that passed has to become one. A type variable's
+    /// value may be a `Json` too.
+    fn reads_json(&self, from: TypeId, to: TypeId) -> bool {
+        let json = |ty: TypeId, variables: bool| {
+            let types = &self.c.types;
+            types.members(ty).iter().any(|&m| match types.kind(m) {
+                TypeKind::Named(decl, _) => Some(*decl) == types.json_decl,
+                TypeKind::Param(_) => variables,
+                _ => false,
+            })
+        };
+        let from = match self.c.types.kind(from) {
+            TypeKind::Result(value, _) => *value,
+            _ => from,
+        };
+        let shape = self
+            .c
+            .types
+            .members(to)
+            .iter()
+            .any(|&m| matches!(self.c.types.kind(m), TypeKind::Record(_)));
+        shape && json(from, true) && !json(to, false)
+    }
+
     fn expr_into(&mut self, expr: &Expr, d: Reg) {
         let outer = self.span.replace(expr.span);
         self.expr(expr, d);
@@ -666,7 +713,14 @@ impl Emitter<'_, '_> {
                         self.push(Op::UnwrapFailure { d, a });
                     } else {
                         self.push(Op::UnwrapOk { d, a });
+                        if self.reads_json(value.ty, expr.ty) {
+                            self.shape_native("shape_read", d, expr.ty, d);
+                        }
                     }
+                }
+                None if self.reads_json(value.ty, expr.ty) => {
+                    let a = self.operand(value);
+                    self.shape_native("shape_read", a, expr.ty, d);
                 }
                 None => self.expr_into(value, d),
             },
@@ -696,6 +750,11 @@ impl Emitter<'_, '_> {
                     self.push(Op::UnwrapOk { d: side, a });
                 }
                 let op = match test {
+                    Test::Shape(ty) => {
+                        self.shape_native("shape_test", side, *ty, d);
+                        self.patch(to_end);
+                        return;
+                    }
                     // `Json` is a native type: its values aren't records.
                     Test::Tag(decl) if Some(*decl) == self.c.types.json_decl => Op::IsKind {
                         d,
@@ -761,6 +820,10 @@ impl Emitter<'_, '_> {
             ExprKind::TypeTest(value, test) => {
                 let a = self.operand(value);
                 let op = match test {
+                    Test::Shape(ty) => {
+                        self.shape_native("shape_test", a, *ty, d);
+                        return;
+                    }
                     // `Json` is a native type: its values aren't records.
                     Test::Tag(decl) if Some(*decl) == self.c.types.json_decl => Op::IsKind {
                         d,

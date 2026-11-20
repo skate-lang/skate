@@ -155,6 +155,36 @@ impl Checker<'_> {
         if let TypeKind::Result(..) = self.sig.types.kind(current) {
             return (pattern != current).then_some(pattern);
         }
+        // A record type written inline narrows to itself: the value has
+        // its fields, whichever alternative it is (`Circle`, or a `Json`
+        // read as one). Other alternatives of the pattern add the members
+        // they fit.
+        let shapes: Vec<TypeId> = self
+            .sig
+            .types
+            .members(pattern)
+            .into_iter()
+            .filter(|&m| self.is_shape(m))
+            .collect();
+        if !shapes.is_empty() && !self.sig.types.fits(current, pattern) {
+            let others: Vec<TypeId> = self
+                .sig
+                .types
+                .members(pattern)
+                .into_iter()
+                .filter(|m| !shapes.contains(m))
+                .collect();
+            let mut narrowed = shapes.clone();
+            for member in self.testable(current) {
+                let named = others.iter().any(|&o| self.sig.types.fits(member, o));
+                let shaped = shapes.iter().any(|&s| self.sig.types.fits(member, s));
+                if named && !shaped {
+                    narrowed.push(member);
+                }
+            }
+            let ty = self.sig.types.union(narrowed);
+            return (ty != current).then_some(ty);
+        }
         let hits: Vec<TypeId> = self
             .testable(current)
             .into_iter()

@@ -1677,32 +1677,45 @@ pub(crate) fn parenthesised_body(
     )
 }
 
-/// E0523: a test for a record type written inline, where the value's
-/// other alternatives aren't all `null`. `named` are the alternatives
-/// that have the record's fields, which a test can name instead.
+/// E0523: a test for a record type written inline that can't be
+/// answered when the program runs. On a `Json` the value is read as
+/// `readAs` reads it, which needs plain data; on a type variable its
+/// fields are checked by what they hold, which can't show an opaque
+/// type, a function or type arguments. `problem` names the part.
 pub(crate) fn untagged_record_test(
     file: FileId,
     at: Range<usize>,
     record: &str,
     found: &str,
-    named: &[String],
+    problem: &str,
+    json: bool,
 ) -> Diagnostic {
-    let help = match named {
-        [] => format!(
-            "give the record a name, such as `type Point = {record};`, use it in the value's type, and test for `Point`"
-        ),
-        [one] => format!("test for `{one}`, the alternative of `{found}` with these fields"),
-        _ => format!(
-            "test for `{}`, the alternatives of `{found}` with these fields",
-            named.join(" | ")
-        ),
+    let (label, note, help) = if json {
+        (
+            "a `Json` is read as this type",
+            format!(
+                "On a `Json`, the test reads the value as `readAs({record})` would, and that takes plain data: {problem}."
+            ),
+            "test for the fields that are plain data, and leave the others out of the record type"
+                .to_string(),
+        )
+    } else {
+        (
+            "checked when the program runs",
+            format!(
+                "The test checks the value's fields as the program runs, by what they hold, and {problem}, so nothing there says which type it is."
+            ),
+            format!(
+                "if every `{found}` has these fields, say so where the type variable is declared, `{found} extends {record}`, and use them without a test"
+            ),
+        )
     };
     Diagnostic::error(
         "E0523",
-        format!("a test can't tell a `{record}` from the rest of `{found}`"),
+        format!("a `{found}` can't be tested for `{record}`"),
     )
-    .primary(span(file, at), "a record type with no name")
-    .note("A record type written inline has no name, so its values carry no tag for `is` or `match` to look for. It can be tested only where it's the one alternative besides `null`, as in `{ x: integer } | null`, and there the test means \"isn't null\".")
+    .primary(span(file, at), label)
+    .note(note)
     .help(help)
 }
 

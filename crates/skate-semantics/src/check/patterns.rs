@@ -46,6 +46,26 @@ struct ArrayName {
     rest: bool,
 }
 
+/// Which values of a tested type a record shape takes (`shape_fit`).
+#[derive(Default)]
+struct ShapeFit {
+    /// The alternatives whose every value has the shape's fields.
+    always: Vec<TypeId>,
+    /// Subtypes of an alternative that have them when it doesn't.
+    tags: Vec<TypeDeclId>,
+    /// A `Json` is among the alternatives, read as `readAs` reads it.
+    json: bool,
+    /// Some other alternative may have them, depending on what a type
+    /// variable stands for: its value is checked when the program runs.
+    values: bool,
+}
+
+impl ShapeFit {
+    fn never(&self) -> bool {
+        self.always.is_empty() && self.tags.is_empty() && !self.json && !self.values
+    }
+}
+
 /// What a `match` must cover: each member of the scrutinee's type, with
 /// `boolean` split into `true` and `false`.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -324,34 +344,43 @@ impl Checker<'_> {
             alts.push(Alt::Type(ty));
             return ty;
         }
-        // Each alternative must be possible on its own.
+        // Each alternative must be possible on its own. A record type
+        // written inline is a structural test, weighed by `shape_fit`
+        // instead: one that can never hold is a warning, not an error.
         let impossible = self
             .sig
             .types
             .members(ty)
             .into_iter()
-            .find(|&m| !self.related(m, scrutinee));
+            .find(|&m| !self.is_shape(m) && !self.related(m, scrutinee));
         if let Some(member) = impossible {
             let pattern = self.sig.types.display(member);
             self.report_impossible(node, scrutinee, &pattern);
             alts.push(Alt::Type(self.sig.types.error));
             return self.sig.types.error;
         }
-        for member in self.sig.types.members(ty) {
-            if let Err(named) = self.untagged_record_testable(member, scrutinee) {
-                let file = self.file();
-                let record = self.sig.types.display(member);
-                let found = self.sig.types.display(scrutinee);
-                let named: Vec<String> = named.iter().map(|&m| self.sig.types.display(m)).collect();
-                self.analysis.diagnostics.push(untagged_record_test(
-                    file,
-                    trimmed_range(node),
-                    &record,
-                    &found,
-                    &named,
-                ));
-                alts.push(Alt::Type(self.sig.types.error));
-                return self.sig.types.error;
+        let shapes: Vec<TypeId> = self
+            .sig
+            .types
+            .members(ty)
+            .into_iter()
+            .filter(|&m| self.is_shape(m))
+            .collect();
+        if !self.sig.types.involves_error(scrutinee) {
+            for &shape in &shapes {
+                if self.sig.types.fits(scrutinee, shape) {
+                    continue;
+                }
+                let fit = self.shape_fit(shape, scrutinee);
+                if let Some(diagnostic) = self.unanswerable(node, shape, scrutinee, &fit) {
+                    self.analysis.diagnostics.push(diagnostic);
+                    alts.push(Alt::Type(self.sig.types.error));
+                    return self.sig.types.error;
+                }
+                if fit.never() {
+                    let lint = self.never_fits(node, shape, scrutinee, shapes.len() == 1);
+                    self.analysis.lints.push(lint);
+                }
             }
         }
         for member in self.sig.types.members(ty) {
@@ -364,44 +393,271 @@ impl Checker<'_> {
         ty
     }
 
-    /// Whether a test for `pattern` can be decided, when it's a record
-    /// type written inline. Such a record carries no tag, so the one test
-    /// there is for it is "isn't null" (as for an opaque type), and that
-    /// is right only where every alternative of the subject besides
-    /// `null` has its fields: `{ x: integer } | null`. On a `Result` the
-    /// failure is told apart first, so there the success types must have
-    /// them and no error type may. Otherwise it gives the alternatives
-    /// that do have them, which a test can name instead.
-    fn untagged_record_testable(
-        &mut self,
-        pattern: TypeId,
-        scrutinee: TypeId,
-    ) -> std::result::Result<(), Vec<TypeId>> {
-        let types = &mut self.sig.types;
-        if !matches!(types.kind(pattern), TypeKind::Record(_))
-            || types.involves_error(scrutinee)
-            || types.fits(scrutinee, pattern)
-        {
-            return Ok(());
+    /// Whether a pattern's alternative is a record type written inline,
+    /// which is tested structurally (`{ radius: integer }`).
+    pub(super) fn is_shape(&self, ty: TypeId) -> bool {
+        matches!(self.sig.types.kind(ty), TypeKind::Record(fields) if !fields.iter().all(Field::is_hook))
+    }
+
+    /// Which values of `scrutinee` have the fields of `shape`, each with
+    /// a value of its field's type. Named types are decided here, from
+    /// their declarations, and told apart by their tags when the program
+    /// runs; a `Json` or a type variable could be anything, so its value
+    /// is checked field by field then.
+    fn shape_fit(&mut self, shape: TypeId, scrutinee: TypeId) -> ShapeFit {
+        let mut fit = ShapeFit::default();
+        let json = self.sig.types.json_decl;
+        for member in self.testable(scrutinee) {
+            if member == self.sig.types.null {
+                continue;
+            }
+            if self.sig.types.fits(member, shape) {
+                fit.always.push(member);
+                continue;
+            }
+            match self.sig.types.kind(member).clone() {
+                TypeKind::Named(decl, _) if Some(decl) == json => fit.json = true,
+                TypeKind::Param(_) => fit.values = true,
+                TypeKind::Named(decl, _)
+                    if self.sig.types.decl(decl).opaque.is_none()
+                        && !self.sig.types.decl(decl).native =>
+                {
+                    // Its fields hold a type variable's values, which
+                    // only the running program knows.
+                    if self.could_fit(member, shape) {
+                        fit.values = true;
+                        continue;
+                    }
+                    // A subtype may have the fields its parent doesn't:
+                    // a `Circle` that is a `Shape`.
+                    let subtypes: Vec<(TypeDeclId, Vec<TypeParamId>)> = self
+                        .sig
+                        .types
+                        .decls()
+                        .filter(|(id, sub)| *id != decl && sub.ancestors.contains(&decl))
+                        .map(|(id, sub)| (id, sub.params.clone()))
+                        .collect();
+                    for (sub, params) in subtypes {
+                        let args: Vec<TypeId> = params
+                            .iter()
+                            .map(|&p| self.sig.types.intern(TypeKind::Param(p)))
+                            .collect();
+                        let generic = !args.is_empty();
+                        let ty = self.sig.types.intern(TypeKind::Named(sub, args));
+                        if !generic && self.sig.types.fits(ty, shape) {
+                            fit.tags.push(sub);
+                        } else if generic && self.could_fit(ty, shape) {
+                            fit.values = true;
+                        }
+                    }
+                }
+                _ => {}
+            }
         }
-        let (tested, failures) = match types.kind(scrutinee).clone() {
-            TypeKind::Result(value, error) => (types.members(value), types.members(error)),
-            _ => (types.members(scrutinee), Vec::new()),
+        fit
+    }
+
+    /// Whether a named type's fields could hold what `shape` asks for,
+    /// depending on what its type variables stand for: each field it
+    /// names is there, with a type that fits or that involves one.
+    fn could_fit(&mut self, ty: TypeId, shape: TypeId) -> bool {
+        let (Some(have), Some(wanted)) = (self.sig.types.fields(ty), self.sig.types.fields(shape))
+        else {
+            return false;
         };
-        let null = types.null;
-        let decided = tested
-            .iter()
-            .filter(|&&m| m != null)
-            .all(|&m| types.fits(m, pattern))
-            && !failures.iter().any(|&m| types.fits(m, pattern));
-        if decided {
-            return Ok(());
+        let mut open = false;
+        for w in &wanted {
+            let Some(h) = have.iter().find(|h| h.name == w.name) else {
+                return false;
+            };
+            if self.sig.types.fits(h.ty, w.ty) {
+                continue;
+            }
+            if self.sig.types.params_in(h.ty).is_empty()
+                && !(self.is_shape(w.ty) && self.could_fit(h.ty, w.ty))
+            {
+                return false;
+            }
+            open = true;
         }
-        Err(tested
-            .into_iter()
-            .chain(failures)
-            .filter(|&m| m != null && types.fits(m, pattern))
-            .collect())
+        open
+    }
+
+    /// The error for a test that can't be answered when the program
+    /// runs, if it can't: a `Json` is read as `readAs` reads it, which
+    /// needs plain data, and any other value is checked by what it is,
+    /// which can't show an opaque type, a function or type arguments.
+    fn unanswerable(
+        &mut self,
+        node: &SyntaxNode,
+        shape: TypeId,
+        scrutinee: TypeId,
+        fit: &ShapeFit,
+    ) -> Option<skate_diagnostics::Diagnostic> {
+        let problem = if fit.json {
+            self.not_data(shape, true, super::type_args::Boundary::Json)
+                .map(|problem| (true, problem))
+        } else {
+            None
+        };
+        let (json, problem) = match problem {
+            Some(found) => found,
+            None if fit.values => (false, self.unchecked_part(shape, "")?),
+            None => return None,
+        };
+        let file = self.file();
+        let record = self.sig.types.display(shape);
+        let found = self.sig.types.display(scrutinee);
+        Some(untagged_record_test(
+            file,
+            trimmed_range(node),
+            &record,
+            &found,
+            &problem,
+            json,
+        ))
+    }
+
+    /// The part of a shape whose values don't show their type when the
+    /// program runs, described for a message.
+    fn unchecked_part(&mut self, ty: TypeId, path: &str) -> Option<String> {
+        let at = |what: String| {
+            if path.is_empty() {
+                what
+            } else {
+                format!("`{path}` is {what}")
+            }
+        };
+        let types = &self.sig.types;
+        match types.kind(ty).clone() {
+            TypeKind::Error
+            | TypeKind::Never
+            | TypeKind::Null
+            | TypeKind::Bool
+            | TypeKind::Int(_)
+            | TypeKind::Float(_)
+            | TypeKind::Decimal
+            | TypeKind::Bytes
+            | TypeKind::Literal(_) => None,
+            TypeKind::Text(params) if params == types.empty_record => None,
+            TypeKind::Array(item) | TypeKind::Set(item) => {
+                self.unchecked_part(item, &format!("{path}[]"))
+            }
+            TypeKind::Map(_, value) => self.unchecked_part(value, &format!("{path}[]")),
+            TypeKind::Union(members) => members
+                .iter()
+                .find_map(|&member| self.unchecked_part(member, path)),
+            TypeKind::Record(fields) => fields.iter().find_map(|field| {
+                let inner = if path.is_empty() {
+                    field.name.clone()
+                } else {
+                    format!("{path}.{}", field.name)
+                };
+                self.unchecked_part(field.ty, &inner)
+            }),
+            TypeKind::Named(decl, _) if Some(decl) == types.json_decl => None,
+            TypeKind::Named(id, args) => {
+                let shown = types.display(ty);
+                let decl = types.decl(id);
+                if decl.opaque.is_some() {
+                    Some(at(format!(
+                        "a `{shown}`, held as nothing but the value inside it"
+                    )))
+                } else if decl.native || Some(id) == types.secret_decl {
+                    Some(at(format!("a `{shown}`, which isn't a record")))
+                } else if !args.is_empty() {
+                    Some(at(format!(
+                        "a `{shown}`, whose type arguments a value doesn't carry"
+                    )))
+                } else {
+                    None
+                }
+            }
+            _ => {
+                let shown = types.display(ty);
+                Some(at(format!(
+                    "a `{shown}`, which a value can't be checked against"
+                )))
+            }
+        }
+    }
+
+    /// L0021: a shape no value of `scrutinee` can have. `whole` says the
+    /// shape is the whole pattern, so the test is always false.
+    fn never_fits(
+        &mut self,
+        node: &SyntaxNode,
+        shape: TypeId,
+        scrutinee: TypeId,
+        whole: bool,
+    ) -> skate_diagnostics::Diagnostic {
+        let file = self.file();
+        let record = self.sig.types.display(shape);
+        let found = self.sig.types.display(scrutinee);
+        let wanted = self.sig.types.fields(shape).unwrap_or_default();
+        // The nearest miss: an alternative with every field the shape
+        // names, one of them of another type.
+        let mut miss = None;
+        for member in self.testable(scrutinee) {
+            let Some(have) = self.sig.types.fields(member) else {
+                continue;
+            };
+            let paired: Option<Vec<(Field, Field)>> = wanted
+                .iter()
+                .map(|w| {
+                    have.iter()
+                        .find(|h| h.name == w.name)
+                        .map(|h| (w.clone(), h.clone()))
+                })
+                .collect();
+            let Some(paired) = paired else {
+                continue;
+            };
+            let wrong = paired
+                .iter()
+                .find(|(w, h)| !self.sig.types.fits(h.ty, w.ty))
+                .cloned();
+            if let Some((w, h)) = wrong {
+                let reason = format!(
+                    "`{}` has `{}`, but as `{}`, not `{}`",
+                    self.sig.types.display(member),
+                    w.name,
+                    self.sig.types.display(h.ty),
+                    self.sig.types.display(w.ty),
+                );
+                let fixed: Vec<String> = paired
+                    .iter()
+                    .map(|(w, h)| format!("{}: {}", w.name, self.sig.types.display(h.ty)))
+                    .collect();
+                miss = Some((reason, format!("{{ {} }}", fixed.join(", "))));
+                break;
+            }
+        }
+        let names: Vec<String> = wanted.iter().map(|f| format!("`{}`", f.name)).collect();
+        let (reason, suggestion) = match miss {
+            Some((reason, suggestion)) => (reason, Some(suggestion)),
+            None => (
+                format!(
+                    "no alternative of `{found}` has {} {}",
+                    if names.len() == 1 {
+                        "a field"
+                    } else {
+                        "the fields"
+                    },
+                    names.join(", ")
+                ),
+                None,
+            ),
+        };
+        crate::check_lints::never_fits(
+            file,
+            trimmed_range(node),
+            &record,
+            &found,
+            &reason,
+            suggestion.as_deref(),
+            whole,
+        )
     }
 
     fn literal_alts(
@@ -453,6 +709,15 @@ impl Checker<'_> {
     /// unmatched: it neither covers nor narrows any item left.
     fn reaches_nothing(&mut self, alt: &Alt, items: &[Item]) -> bool {
         let boolean = self.sig.types.boolean;
+        // A shape reaches an item it might fit.
+        if let Alt::Type(shape) = alt
+            && self.is_shape(*shape)
+        {
+            return items.iter().all(|&item| match item {
+                Item::Member(m) => self.shape_fit(*shape, m).never(),
+                Item::Bool(_) => true,
+            });
+        }
         items.iter().all(|&item| match (alt, item) {
             (Alt::Else, _) => false,
             (Alt::Array { .. }, _) => false,
@@ -489,6 +754,9 @@ impl Checker<'_> {
             Alt::Type(ty) if *ty == self.sig.types.null => {
                 ExprKind::TypeTest(Box::new(value), Test::Null)
             }
+            Alt::Type(shape) if self.is_shape(*shape) => {
+                return self.shape_test(*shape, value, scrutinee, span);
+            }
             Alt::Type(ty) => match self.sig.types.kind(*ty).clone() {
                 // An opaque type has no tag: a value *is* what it
                 // holds, so a tag test could never be true. The one
@@ -498,10 +766,6 @@ impl Checker<'_> {
                     ExprKind::TypeTest(Box::new(value), Test::NotNull)
                 }
                 TypeKind::Named(decl, _) => ExprKind::TypeTest(Box::new(value), Test::Tag(decl)),
-                // A record type written inline has no tag either: the
-                // check allowed it only where every other alternative is
-                // `null` (`untagged_record_testable`).
-                TypeKind::Record(_) => ExprKind::TypeTest(Box::new(value), Test::NotNull),
                 TypeKind::Error => {
                     self.poison();
                     ExprKind::Error
@@ -596,6 +860,49 @@ impl Checker<'_> {
             ty: boolean,
             span,
         }
+    }
+
+    /// The runtime test for a record shape: a tag test for each named
+    /// type that has its fields, and a check of the value itself where
+    /// a `Json` or a type variable may have them (`shape_fit`).
+    fn shape_test(&mut self, shape: TypeId, value: Expr, scrutinee: TypeId, span: SpanId) -> Expr {
+        let boolean = self.sig.types.boolean;
+        let fit = self.shape_fit(shape, scrutinee);
+        let mut tests: Vec<Test> = Vec::new();
+        for member in fit.always {
+            tests.push(match self.sig.types.kind(member).clone() {
+                // Opaque, or a record with no name beside `null` (E0320
+                // refuses any other union of one): no tag to look for,
+                // so "is one" is "isn't null".
+                TypeKind::Named(decl, _) if self.sig.types.decl(decl).opaque.is_some() => {
+                    Test::NotNull
+                }
+                TypeKind::Named(decl, _) => Test::Tag(decl),
+                TypeKind::Record(_) => Test::NotNull,
+                _ => Test::Kind(member),
+            });
+        }
+        tests.extend(fit.tags.into_iter().map(Test::Tag));
+        if fit.json || fit.values {
+            tests.push(Test::Shape(shape));
+        }
+        let mut tests = tests.into_iter().map(|test| Expr {
+            kind: ExprKind::TypeTest(Box::new(value.clone()), test),
+            ty: boolean,
+            span,
+        });
+        let Some(first) = tests.next() else {
+            return Expr {
+                kind: ExprKind::Const(Const::Bool(false)),
+                ty: boolean,
+                span,
+            };
+        };
+        tests.fold(first, |all, next| Expr {
+            kind: ExprKind::PrimOp(PrimOp::Or, vec![all, next]),
+            ty: boolean,
+            span,
+        })
     }
 
     /// A tested value as the type a passed test gives it: itself when

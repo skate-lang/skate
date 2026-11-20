@@ -1608,16 +1608,20 @@ fn read_as(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let Value::Type(ty) = vm.arg(args, 1).clone() else {
         return Err(wrong("`as` without a type"));
     };
-    match read(
-        vm,
-        &ty,
-        vm.arg(args, 0),
-        Source::Json,
-        Paths::Pointer,
-        Some(1),
-    ) {
-        Ok(value) => gated(vm, &ty, value),
-        Err(_) => Ok(Value::Null),
+    let json = vm.arg(args, 0).clone();
+    Ok(read_as_type(vm, &ty, &json)?.unwrap_or(Value::Null))
+}
+
+/// A `Json` read as a `ty`, as `readAs` reads it: `None` when it isn't
+/// one. A record shape's test on a `Json` is this (`shapes`).
+pub(crate) fn read_as_type(
+    vm: &mut Vm<'_>,
+    ty: &TypeDesc,
+    json: &Value,
+) -> Result<Option<Value>, Trap> {
+    match read(vm, ty, json, Source::Json, Paths::Pointer, Some(1)) {
+        Ok(value) => gated(vm, ty, value).map(Some),
+        Err(_) => Ok(None),
     }
 }
 

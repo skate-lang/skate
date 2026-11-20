@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`is` and `match` test a record type written inline where it's the one alternative besides `null`, and the test means \"isn't null\""
+description: "`is` and `match` test a record type written inline structurally: a value passes when it has each field, holding a value of the field's type; named types are decided by the checker and tested by tag, a `Json` or a type variable's value is checked as the program runs, and on `{ … } | null` the test means \"isn't null\""
 ---
 fn index.matched(point%0: { x: integer } | null): integer {
     return {
@@ -52,7 +52,7 @@ fn index.widened(point%0: { x: integer, y: integer } | null): integer {
 fn index.load(n%0: integer): Result<{ x: integer }, SimpleError> {
     if less(n%0, 1: integer) {
         {
-            return failure(SimpleError { "none" }) @1710
+            return failure(SimpleError { "none" }) @2399
             null
         }
     }
@@ -69,7 +69,129 @@ fn index.loaded(n%0: integer): integer {
     }
 }
 
-fn index.main(): { failed: integer, matched: integer, missing: string, narrowed: integer, passed: integer, tested: string, widened: integer } {
+fn index.parts(shape%0: Circle | Square): string {
+    return {
+        let matched%1: Circle | Square = shape%0
+        if(test(matched%1 is Circle), {
+            let r%2: { radius: integer } = downcast(matched%1 to { radius: integer })
+            add("r", to_text(r%2.radius#0))
+        }, if(true, "square", unreachable))
+    }
+}
+
+fn index.split(shape%0: Circle | Square): integer {
+    if {
+        let tested%1: Circle | Square = shape%0
+        test(tested%1 is Circle)
+    } {
+        return downcast(shape%0 to { radius: integer }).radius#0
+    }
+    return downcast(shape%0 to Square).side#0
+}
+
+fn index.whole(shape%0: Circle | Ring): integer {
+    return {
+        let matched%1: Circle | Ring = shape%0
+        if(true, {
+            let r%2: { radius: integer } = downcast(matched%1 to { radius: integer })
+            r%2.radius#0
+        }, unreachable)
+    }
+}
+
+fn index.typed(shape%0: Circle | Label): string {
+    return {
+        let matched%1: Circle | Label = shape%0
+        if(test(matched%1 is Circle), {
+            let r%2: { radius: integer } = downcast(matched%1 to { radius: integer })
+            add("radius ", to_text(r%2.radius#0))
+        }, if(true, "other", unreachable))
+    }
+}
+
+fn index.subtype(base%0: Base): integer {
+    return {
+        let matched%1: Base = base%0
+        if(test(matched%1 is Wheel), {
+            let w%2: { radius: integer } = downcast(matched%1 to { radius: integer })
+            w%2.radius#0
+        }, if(true, 0: integer, unreachable))
+    }
+}
+
+fn index.pinned(value%0: Pin | Marker): integer {
+    return {
+        let matched%1: Pin | Marker = value%0
+        if(test(matched%1 is Pin), {
+            let p%2: { at: { x: integer } } = downcast(matched%1 to { at: { x: integer } })
+            p%2.at#0.x#0
+        }, if(true, 0: integer, unreachable))
+    }
+}
+
+fn index.json(value%0: Json): integer {
+    if {
+        let tested%1: Json = value%0
+        test(tested%1 has the fields of { x: integer })
+    } {
+        return downcast(value%0 to { x: integer }).x#0
+    }
+    return -1: integer
+}
+
+fn index.deep(value%0: Json): integer {
+    if {
+        let tested%1: Json = value%0
+        and(test(tested%1 has the fields of { at: { x: integer } }), {
+            let found%2: { at: { x: integer } } = downcast(tested%1 to { at: { x: integer } })
+            true
+        })
+    } {
+        return found%2.at#0.x#0
+    }
+    return -1: integer
+}
+
+fn index.generic(value%0: $Item): integer {
+    if {
+        let tested%1: $Item = value%0
+        and(test(tested%1 has the fields of { x: integer }), {
+            let p%2: { x: integer } = downcast(tested%1 to { x: integer })
+            true
+        })
+    } {
+        return p%2.x#0
+    }
+    return -1: integer
+}
+
+fn index.nest(value%0: $Item): integer {
+    if {
+        let tested%1: $Item = value%0
+        and(test(tested%1 has the fields of { at: { x: integer } }), {
+            let p%2: { at: { x: integer } } = downcast(tested%1 to { at: { x: integer } })
+            true
+        })
+    } {
+        return p%2.at#0.x#0
+    }
+    return -1: integer
+}
+
+fn index.parse(text%0: string): Json {
+    return {
+        let result%5: Result<Json, DecodeError | InvalidJson> = {
+            let arg0%1: Json = type Json
+            let arg1%2: string = text%0
+            let arg2%3: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%1, arg1%2)
+            let arg3%4: Validator<Json> | null = call @skate.json.Json.decode#default.rules(arg0%1, arg1%2, arg2%3)
+            call @skate.json.Json.decode(arg0%1, arg1%2, arg2%3, arg3%4)
+        }
+        if(is_failure(result%5), panic("not JSON", cause: result%5), unwrap_ok(result%5))
+    }
+}
+
+fn index.main(): { failed: integer, generic: string, json: string, matched: integer, missing: string, narrowed: integer, nested: string, parts: string, passed: integer, split: string, subtype: string, tested: string, typed: string, whole: string, widened: integer } {
     return {
         let written%0: integer = call index.matched(coerce(record { 2: integer } to { x: integer } | null))
         let written%1: string = add(add(to_text(call index.missing(coerce(record { 3: integer } to { x: integer } | null))), "/"), to_text(call index.missing(coerce(null to { x: integer } | null))))
@@ -78,6 +200,14 @@ fn index.main(): { failed: integer, matched: integer, missing: string, narrowed:
         let written%4: integer = call index.widened(coerce(record { 5: integer, 6: integer } to { x: integer, y: integer } | null))
         let written%5: integer = call index.loaded(9: integer)
         let written%6: integer = call index.loaded(0: integer)
-        record { written%6, written%0, written%1, written%3, written%5, written%2, written%4 }
+        let written%7: string = add(add(call index.parts(coerce(Circle { 3: integer } to Circle | Square)), "/"), call index.parts(coerce(Square { 2: integer } to Circle | Square)))
+        let written%8: string = add(add(to_text(call index.split(coerce(Circle { 3: integer } to Circle | Square))), "/"), to_text(call index.split(coerce(Square { 2: integer } to Circle | Square))))
+        let written%9: string = add(add(to_text(call index.whole(coerce(Ring { 7: integer, 1: integer } to Circle | Ring))), "/"), to_text(call index.whole(coerce(Circle { 5: integer } to Circle | Ring))))
+        let written%10: string = add(add(call index.typed(coerce(Circle { 1: integer } to Circle | Label)), "/"), call index.typed(coerce(Label { "1" } to Circle | Label)))
+        let written%11: string = add(add(to_text(call index.subtype(coerce(Wheel { 1: integer, 8: integer } to Base))), "/"), to_text(call index.subtype(Base { 2: integer })))
+        let written%12: string = add(add(add(add(add(add(to_text(call index.pinned(coerce(Pin { Point { 11: integer, 0: integer }, "a" } to Pin | Marker))), "/"), to_text(call index.pinned(coerce(Marker { Spot { "11" } } to Pin | Marker)))), "/"), to_text(call index.nest(record { record { 12: integer } }))), "/"), to_text(call index.nest(record { record { "12" } })))
+        let written%13: string = add(add(add(add(add(add(to_text(call index.json(call index.parse("{\"x\": 4}"))), "/"), to_text(call index.json(call index.parse("{\"x\": \"4\"}")))), "/"), to_text(call index.json(call index.parse("{\"y\": 4}")))), "/"), to_text(call index.deep(call index.parse("{\"at\": {\"x\": 6}}"))))
+        let written%14: string = add(add(add(add(add(add(add(add(to_text(call index.generic(record { 9: integer })), "/"), to_text(call index.generic(record { "nine" }))), "/"), to_text(call index.generic(Point { 10: integer, 0: integer }))), "/"), to_text(call index.generic(10: integer))), "/"), to_text(call index.generic(call index.parse("{\"x\": 13}"))))
+        record { written%6, written%14, written%13, written%0, written%1, written%3, written%12, written%7, written%5, written%8, written%11, written%2, written%10, written%9, written%4 }
     }
 }
