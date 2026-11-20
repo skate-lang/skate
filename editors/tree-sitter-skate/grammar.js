@@ -61,11 +61,16 @@ module.exports = grammar({
 
     comment: (_) => token(seq('//', /[^\n]*/)),
 
-    // A name is letters from any script (UAX #31). The compiler judges
-    // which ones it refuses (compatibility forms, invisible letters);
-    // the grammar only colours, so it takes them all.
-    identifier: (_) => /[_\p{XID_Start}][\p{XID_Continue}]*/,
-    type_variable: (_) => /\$[_\p{XID_Start}][\p{XID_Continue}]*/,
+    // A name is letters from any script (UAX #31), or emoji: a
+    // pictograph or flag letter, then more, with the skin tones,
+    // joiners, variation selectors and tags that build one emoji. The
+    // compiler judges which ones it refuses (compatibility forms,
+    // invisible letters, emoji Unicode doesn't list, letters beside
+    // emoji); the grammar only colours, so it takes them all.
+    identifier: (_) =>
+      /[_\p{XID_Start}][\p{XID_Continue}]*|[\p{Extended_Pictographic}\p{Regional_Indicator}][\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\p{Cf}\uFE0F]*/,
+    type_variable: (_) =>
+      /\$([_\p{XID_Start}][\p{XID_Continue}]*|[\p{Extended_Pictographic}\p{Regional_Indicator}][\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\p{Cf}\uFE0F]*)/,
     hook_name: (_) => /@[A-Za-z_][A-Za-z0-9_]*/,
 
     number: (_) =>
@@ -541,7 +546,14 @@ module.exports = grammar({
         ),
       ),
 
-    template_placeholder: (_) => token(seq('{$', /[_\p{XID_Start}][\p{XID_Continue}]*/, '}')),
+    template_placeholder: (_) =>
+      token(
+        seq(
+          '{$',
+          /[_\p{XID_Start}][\p{XID_Continue}]*|[\p{Extended_Pictographic}\p{Regional_Indicator}][\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\p{Cf}\uFE0F]*/,
+          '}',
+        ),
+      ),
 
     template_hole: ($) => seq('{', $._expression, '}'),
   },
