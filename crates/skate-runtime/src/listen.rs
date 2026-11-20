@@ -27,7 +27,7 @@ use crate::websocket::{self, Accepted, Refusal};
 use skate_hub::{Hub, Kind, Refused};
 use skate_log::{Entry, Level, Reference};
 
-use crate::{Answer, Current, GRACE, Handler, Hold, Request, Response, Settings};
+use crate::{Answer, Current, GRACE, Handler, Hold, Peer, Request, Response, Settings};
 
 /// How long a client may take to send a request's headers.
 const HEADERS: Duration = Duration::from_secs(10);
@@ -342,8 +342,8 @@ async fn accept(
         tokio::select! {
             () = &mut shutdown => break,
             accepted = accept_one(&listener) => match accepted {
-                Ok(Stream::Tcp(stream)) => connection(stream, &open, &server),
-                Ok(Stream::Unix(stream)) => connection(stream, &open, &server),
+                Ok((Stream::Tcp(stream), peer)) => connection(stream, peer, &open, &server),
+                Ok((Stream::Unix(stream), peer)) => connection(stream, peer, &open, &server),
                 Err(error) => {
                     server
                         .settings
@@ -455,14 +455,22 @@ enum Stream {
     Unix(tokio::net::UnixStream),
 }
 
-async fn accept_one(listener: &Listener) -> std::io::Result<Stream> {
+/// The next connection, with what connected: a TCP peer's address,
+/// unmapped, or the Unix socket, which has none.
+async fn accept_one(listener: &Listener) -> std::io::Result<(Stream, Peer)> {
     match listener {
-        Listener::Tcp(tcp) => tcp.accept().await.map(|(stream, _)| Stream::Tcp(stream)),
-        Listener::Unix(unix) => unix.accept().await.map(|(stream, _)| Stream::Unix(stream)),
+        Listener::Tcp(tcp) => tcp
+            .accept()
+            .await
+            .map(|(stream, peer)| (Stream::Tcp(stream), Peer::tcp(peer.ip()))),
+        Listener::Unix(unix) => unix
+            .accept()
+            .await
+            .map(|(stream, _)| (Stream::Unix(stream), Peer::Unix)),
     }
 }
 
-fn connection<S>(stream: S, open: &Open, server: &Arc<Server>)
+fn connection<S>(stream: S, peer: Peer, open: &Open, server: &Arc<Server>)
 where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
@@ -475,7 +483,7 @@ where
     let service = service_fn(move |request| {
         let server = Arc::clone(&server);
         let abort = Arc::clone(&aborting);
-        async move { Ok::<_, Infallible>(respond(request, server, abort).await) }
+        async move { Ok::<_, Infallible>(respond(request, peer, server, abort).await) }
     });
     let connection = http1::Builder::new()
         .timer(TokioTimer::new())
@@ -573,6 +581,7 @@ fn refused(
 
 async fn respond(
     mut request: hyper::Request<Incoming>,
+    peer: Peer,
     server: Arc<Server>,
     abort: Arc<tokio::sync::Notify>,
 ) -> hyper::Response<Body> {
@@ -636,6 +645,7 @@ async fn respond(
             })
             .collect(),
         body,
+        peer,
         reference,
         arrived,
     };

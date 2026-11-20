@@ -29,6 +29,7 @@
 
 mod clock;
 pub mod event_stream;
+pub mod forwarded;
 mod listen;
 mod open_files;
 mod pool;
@@ -42,6 +43,7 @@ use std::time::Duration;
 use arc_swap::ArcSwap;
 
 pub use clock::{Clock, ManualClock};
+pub use forwarded::{Peer, Sender};
 pub use listen::{Bound, Listening, ServeError, bind, serve, serve_on};
 pub use open_files::{OpenFiles, open_files};
 pub use skate_hub::{ConnectionId, Kind, Outbound, Outgoing};
@@ -56,6 +58,10 @@ pub struct Request {
     pub headers: Vec<(String, String)>,
     /// The body as it arrived; `message.text()` reads it as text.
     pub body: Vec<u8>,
+    /// What connected: who sent the request is worked out from it, the
+    /// headers and the profile's trusted proxies, by
+    /// [`forwarded::sender`].
+    pub peer: Peer,
     /// Made when the request arrives, and written on every log entry
     /// the request makes.
     pub reference: skate_log::Reference,
