@@ -11,6 +11,22 @@ do for you.
 
 ### Needs doing by hand
 
+- **A decoded key whose field can be `null` is no longer optional.**
+  Every decoder (JSON, `readAs`, forms, queries, the environment,
+  profile parameters, Redis maps) used to read an absent key as `null`
+  for a field that allows it; now a key is required unless its field
+  has a default, so a field that may be left out is written
+  `note: string | null = null`. Add `= null` to each such field of a
+  type you decode; a decode that relied on the old rule fails at run
+  time naming the field (`` `/note` should be `null | string`, but it's
+  missing ``), and `skate check` reports a profile parameter left out
+  (E0708). A route's optional parameter that matched nothing is now
+  left out rather than `null`, so its field needs a default too
+  (E0691): `type { slug: string | null = null }`.
+- **A subtype can no longer declare a field it inherits** (E0232),
+  except with the same type and a new default. Redeclaring one with
+  another type was accepted and ran on with a wrong value. Rename the
+  subtype's field, or remove it.
 - **A web program exports `app`, an `Application`, instead of
   `main`** (E0725). The server serves the entrypoint's exported
   constant named `app`, built with `@skate.http`'s
@@ -164,6 +180,27 @@ do for you.
 
 ### Other changes
 
+- **Record fields take defaults**, `theme: 'light' | 'dark' = 'light'`,
+  on named record types and record types with no name: a field left
+  out of a value being built, or of one being decoded (a database row
+  included), takes its default, run each time, after the fields
+  written and before the setters. A subtype may give an inherited
+  field a new default by declaring it again with the same type. New
+  diagnostics: E0172 (a default without the field's type), E0229 (a
+  getter written as a default), E0230 (a default reading another field
+  or a local name), E0231 (a default on a requirement or a hook), and
+  the warning L0020 (a default in a type test, which does nothing).
+- **The standard library's records have defaults** where the value
+  means "nothing" or is one the library already applies, so a
+  hand-built `Request({ method, url, params })` no longer writes its
+  `headers`, `body` or `clientAddress`, nor a `Url` its `query` and
+  `rawQuery`; a `Response`'s `status` is 200, an error's optional
+  `code` or content type `null`, a handler's functions `null`, an
+  `Application`'s `onStart` does nothing, and a `DecodeError`'s
+  `truncated` is `false`. A field added to an exported standard record
+  from now on has a default.
+- `json.readAs(T)` now runs a type's setters, as every other decoder
+  does.
 - **Files, in `@skate.io`**: `FileReader.open(path)` and
   `FileWriter.open(path, mode)` read and write bytes (`readAll()`,
   `readLine()`, `write(data)`, `flush()`), and `File.remove(path)`
