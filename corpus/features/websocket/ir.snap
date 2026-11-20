@@ -406,14 +406,14 @@ fn index.status(headers%0: Headers): string {
 }
 
 fn index.origins(): string {
-    let statuses%0: string[] = [call index.status(call @skate.http.Headers.from(map_from_record(record {  }))), call index.status(call @skate.http.Headers.from(map_from_record(record { "app.example.com", "https://APP.example.com" }))), call index.status(call @skate.http.Headers.from(map_from_record(record { "app.example.com", "https://evil.example" }))), call index.status(call @skate.http.Headers.from(map_from_record(record { "app.example.com", "https://chat.example.com" }))), call index.status(call @skate.http.Headers.from(map_from_record(record { "app.example.com", "http://chat.example.com" })))]: string[]
+    let statuses%0: string[] = [call index.status(call @skate.http.Headers.from(map_from_record(record {  }, type {}))), call index.status(call @skate.http.Headers.from(map_from_record(record { "app.example.com", "https://APP.example.com" }, type { host: string, origin: string }))), call index.status(call @skate.http.Headers.from(map_from_record(record { "app.example.com", "https://evil.example" }, type { host: string, origin: string }))), call index.status(call @skate.http.Headers.from(map_from_record(record { "app.example.com", "https://chat.example.com" }, type { host: string, origin: string }))), call index.status(call @skate.http.Headers.from(map_from_record(record { "app.example.com", "http://chat.example.com" }, type { host: string, origin: string })))]: string[]
     call index.written()
     return call @skate.array.string[].join(statuses%0, " ")
 }
 
 fn index.protocols(): string {
-    let chosen%0: WebSocketClient = call index.connect("/protocols", call @skate.http.Headers.from(map_from_record(record { "v1, v2" })))
-    let refused%1: WebSocketClient = call index.connect("/protocols", call @skate.http.Headers.from(map_from_record(record { "v3" })))
+    let chosen%0: WebSocketClient = call index.connect("/protocols", call @skate.http.Headers.from(map_from_record(record { "v1, v2" }, type { sec-websocket-protocol: string })))
+    let refused%1: WebSocketClient = call index.connect("/protocols", call @skate.http.Headers.from(map_from_record(record { "v3" }, type { sec-websocket-protocol: string })))
     let none%4: WebSocketClient = {
         let arg0%2: string = "/protocols"
         let arg1%3: Headers = call index.connect#default.headers(arg0%2)
@@ -425,8 +425,8 @@ fn index.protocols(): string {
 }
 
 fn index.who(): string {
-    let ann%0: WebSocketClient = call index.connect("/who?name=ann", call @skate.http.Headers.from(map_from_record(record { "Ann" })))
-    let bob%1: WebSocketClient = call index.connect("/who?name=bob", call @skate.http.Headers.from(map_from_record(record { "Bob" })))
+    let ann%0: WebSocketClient = call index.connect("/who?name=ann", call @skate.http.Headers.from(map_from_record(record { "Ann" }, type { x-name: string })))
+    let bob%1: WebSocketClient = call index.connect("/who?name=bob", call @skate.http.Headers.from(map_from_record(record { "Bob" }, type { x-name: string })))
     call @skate.test.WebSocketClient.sendText(ann%0, "1")
     call @skate.test.WebSocketClient.sendText(bob%1, "1")
     call @skate.test.WebSocketClient.sendText(ann%0, "2")
@@ -751,7 +751,7 @@ fn index.allBytes#1(data%0: bytes): string {
 }
 
 fn index.connect#default.headers(path%0: string): Headers {
-    return call @skate.http.Headers.from(map_from_record(record {  }))
+    return call @skate.http.Headers.from(map_from_record(record {  }, type {}))
 }
 
 fn index.failed#1(entry%0: LogEntry): boolean {

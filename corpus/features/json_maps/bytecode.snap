@@ -35,7 +35,7 @@ fn index.invalid (src/index.sk8) params=0 captures=0 frame=18
    28  MakeOk r6, r7                        ; 19:12
    29  Return r6
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=64
+fn index.main (src/index.sk8) params=0 captures=0 frame=65
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=result r5=prices r6=arg0 r7=arg1 r8=arg2 r9=arg3 r10=result r11=order r12=arg0 r13=arg1 r14=arg2 r15=arg3 r16=result r17=payload r18=flags r19=entry r20=result r21=value r22=value r23=entry r24=written r25=written r26=written r27=written r28=written r29=written
     0  LoadConst r0, type Map<string, decimal> ; 32:35
     1  LoadConst r1, "{\"pear\":1.50,\"apple\":0.25}" ; 32:43
@@ -132,56 +132,57 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=64
    92  LoadConst r37, ","                   ; 40:49
    93  Call r36, @skate.array.string[].join ; 40:16
    94  Move r26, r36
-   95  LoadInt r44, 1                       ; 41:40
-   96  LoadInt r45, 2                       ; 41:43
-   97  MakeArray r43, r44, 2                ; 41:39
-   98  MakeRecord r42, { k: integer[] }, r43 ; 41:34
-   99  CallNative r42, native map_from_record, 1 ; 41:30
-  100  Move r40, r42
-  101  LoadConst r41, type Map<string, integer[]> ; 41:18
-  102  Call r40, @skate.json.Json.encode
-  103  Move r27, r40
-  104  Call r46, index.invalid              ; 42:18
-  105  Move r20, r46
-  106  IsFailure r47, r20
-  107  JumpIfFalse r47, -> 114
-  108  MakeClosure r49, index.main#1        ; 42:34
-  109  Move r48, r49
-  110  UnwrapFailure r50, r20               ; 42:18
-  111  CallClosure r48, r50, 1
-  112  Move r28, r50
-  113  Jump -> 115
-  114  UnwrapOk r28, r20
-  115  Move r21, r18                        ; 50:17
-  116  IsNull r51, r21
-  117  JumpIfFalse r51, -> 120
-  118  LoadNull r22
-  119  Jump -> 122
-  120  Move r52, r21
-  121  GetField r22, r52, .flags, #0
-  122  IsNull r53, r22
-  123  JumpIfFalse r53, -> 126
-  124  LoadNull r29
-  125  Jump -> 134
-  126  Move r54, r22
-  127  LoadConst r55, "beta"                ; 50:32
-  128  IndexGet r23, r54, r55               ; 50:17
-  129  IsFailure r56, r23
-  130  JumpIfFalse r56, -> 133
-  131  LoadNull r29
-  132  Jump -> 134
-  133  UnwrapOk r29, r23
-  134  IsNull r57, r29
-  135  JumpIfFalse r57, -> 137
-  136  LoadBool r29, false                  ; 50:43
-  137  Move r58, r25                        ; 39:16
-  138  Move r59, r28                        ; 42:18
-  139  Move r60, r29                        ; 50:17
-  140  Move r61, r26                        ; 40:16
-  141  Move r62, r24                        ; 38:17
-  142  Move r63, r27                        ; 41:18
-  143  MakeRecord r30, { found: decimal, invalid: string, nested: boolean, order: string, prices: string, written: string }, r58 ; 37:12
-  144  Return r30
+   95  LoadInt r45, 1                       ; 41:40
+   96  LoadInt r46, 2                       ; 41:43
+   97  MakeArray r44, r45, 2                ; 41:39
+   98  MakeRecord r42, { k: integer[] }, r44 ; 41:34
+   99  LoadConst r43, type { k: integer[] }
+  100  CallNative r42, native map_from_record, 2 ; 41:30
+  101  Move r40, r42
+  102  LoadConst r41, type Map<string, integer[]> ; 41:18
+  103  Call r40, @skate.json.Json.encode
+  104  Move r27, r40
+  105  Call r47, index.invalid              ; 42:18
+  106  Move r20, r47
+  107  IsFailure r48, r20
+  108  JumpIfFalse r48, -> 115
+  109  MakeClosure r50, index.main#1        ; 42:34
+  110  Move r49, r50
+  111  UnwrapFailure r51, r20               ; 42:18
+  112  CallClosure r49, r51, 1
+  113  Move r28, r51
+  114  Jump -> 116
+  115  UnwrapOk r28, r20
+  116  Move r21, r18                        ; 50:17
+  117  IsNull r52, r21
+  118  JumpIfFalse r52, -> 121
+  119  LoadNull r22
+  120  Jump -> 123
+  121  Move r53, r21
+  122  GetField r22, r53, .flags, #0
+  123  IsNull r54, r22
+  124  JumpIfFalse r54, -> 127
+  125  LoadNull r29
+  126  Jump -> 135
+  127  Move r55, r22
+  128  LoadConst r56, "beta"                ; 50:32
+  129  IndexGet r23, r55, r56               ; 50:17
+  130  IsFailure r57, r23
+  131  JumpIfFalse r57, -> 134
+  132  LoadNull r29
+  133  Jump -> 135
+  134  UnwrapOk r29, r23
+  135  IsNull r58, r29
+  136  JumpIfFalse r58, -> 138
+  137  LoadBool r29, false                  ; 50:43
+  138  Move r59, r25                        ; 39:16
+  139  Move r60, r28                        ; 42:18
+  140  Move r61, r29                        ; 50:17
+  141  Move r62, r26                        ; 40:16
+  142  Move r63, r24                        ; 38:17
+  143  Move r64, r27                        ; 41:18
+  144  MakeRecord r30, { found: decimal, invalid: string, nested: boolean, order: string, prices: string, written: string }, r59 ; 37:12
+  145  Return r30
 
 fn index.main#1#1 (src/index.sk8) params=1 captures=0 frame=6
     ; r0=issue

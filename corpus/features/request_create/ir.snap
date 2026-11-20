@@ -6,8 +6,8 @@ fn index.main(): { host: string, merged: string, path: string, tags: string[], u
     let request%7: Request = {
         let arg0%0: Method = coerce("GET" to Method)
         let arg1%1: string = "/users?page=2"
-        let arg2%2: Query = call @skate.http.Query.from(map_from_record(record { "a b" }))
-        let arg3%3: Headers = call @skate.http.Headers.from(map_from_record(record { "api.example.com" }))
+        let arg2%2: Query = call @skate.http.Query.from(map_from_record(record { "a b" }, type { tag: string }))
+        let arg3%3: Headers = call @skate.http.Headers.from(map_from_record(record { "api.example.com" }, type { host: string }))
         let arg4%4: bytes = call @skate.http.Request.create#default.body(arg0%0, arg1%1, arg2%2, arg3%3)
         let arg5%5: {} = call @skate.http.Request.create#default.params(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4)
         let arg6%6: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4, arg5%5)
@@ -16,8 +16,8 @@ fn index.main(): { host: string, merged: string, path: string, tags: string[], u
     let twice%15: Request = {
         let arg0%8: Method = coerce("GET" to Method)
         let arg1%9: string = "/users?page=2&tag=a+b"
-        let arg2%10: Query = call @skate.http.Query.from(map_from_record(record { "&x" }))
-        let arg3%11: Headers = call @skate.http.Headers.from(map_from_record(record { "api.example.com" }))
+        let arg2%10: Query = call @skate.http.Query.from(map_from_record(record { "&x" }, type { tag: string }))
+        let arg3%11: Headers = call @skate.http.Headers.from(map_from_record(record { "api.example.com" }, type { host: string }))
         let arg4%12: bytes = call @skate.http.Request.create#default.body(arg0%8, arg1%9, arg2%10, arg3%11)
         let arg5%13: {} = call @skate.http.Request.create#default.params(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12)
         let arg6%14: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12, arg5%13)

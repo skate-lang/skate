@@ -23,7 +23,7 @@ fn index.main(): { kinds: string, named: string, position: integer | null, same:
         let result%0: Result<Database, ConfigurationError> = call @skate.sql.Database.configure("sqlite::memory:")
         if(is_failure(result%0), panic("again", cause: result%0), unwrap_ok(result%0))
     } to Service)
-    let mutable byService%2: Map<Service, string> = map_from_record(record {  })
+    let mutable byService%2: Map<Service, string> = map_from_record(record {  }, type {})
     call_mutating @skate.map.Map.set(byService%2, g15, "database") into byService%2
     call_mutating @skate.map.Map.set(byService%2, g16, "cache") into byService%2
     call_mutating @skate.map.Map.set(byService%2, g17, "client") into byService%2

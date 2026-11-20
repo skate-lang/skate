@@ -1,6 +1,7 @@
 //! The language's own natives: iteration over maps, sets and iterators,
 //! and building maps and sets by conversion.
 
+use crate::fields::{Narrowing, written_fields};
 use crate::trap::{Trap, TrapKind};
 use skate_bytecode::TypeDesc;
 
@@ -155,18 +156,24 @@ fn iterator_next(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     }
 }
 
-/// `Map({ apple: 1.20 })`: field names to values.
+/// `Map({ apple: 1.20 })`: field names to values. The compiler passes
+/// the record's type after it, and the entries are the fields that type
+/// lists, as the map's value type is worked out from them: a record
+/// held as `{ name: string }` may have more fields, of any type.
 fn map_from_record(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let Value::Type(ty) = vm.take_arg(args, 1) else {
+        return Err(wrong("made a map from a record without its type"));
+    };
     let Value::Record(record) = vm.take_arg(args, 0) else {
         return Err(wrong("made a map from a value that isn't a record"));
     };
     let code = vm.code();
-    let layout = &code.layouts[usize::from(record.tag)];
+    let fields = written_fields(code, Some(&ty), &record, Narrowing::Every)
+        .ok_or_else(|| wrong("made a map from a record without a field its type lists"))?;
     let mut map = new_map();
-    let record = unshare(record);
-    for (field, value) in layout.fields.iter().zip(record.fields) {
+    for (field, _, value) in fields {
         let name = &code.fields[usize::from(field.0)];
-        map.insert(Key(Value::str(name.clone())), value);
+        map.insert(Key(Value::str(name.clone())), value.clone());
     }
     Ok(Value::map(map))
 }

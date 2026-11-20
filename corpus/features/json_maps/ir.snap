@@ -58,7 +58,7 @@ fn index.main(): { found: decimal, invalid: string, nested: boolean, order: stri
             if(is_failure(entry%19), coerce(null to decimal | null), coerce(unwrap_ok(entry%19) to decimal | null))
         }, 0: decimal)
         let written%26: string = call @skate.array.string[].join(call @skate.iterator.Iterator.toArray(call @skate.map.Map.keys(order%11.extras#1)), ",")
-        let written%27: string = call @skate.json.Json.encode(map_from_record(record { [1: integer, 2: integer]: integer[] }), type Map<string, integer[]>)
+        let written%27: string = call @skate.json.Json.encode(map_from_record(record { [1: integer, 2: integer]: integer[] }, type { k: integer[] }), type Map<string, integer[]>)
         let written%28: string = {
             let result%20: Result<string, DecodeError | InvalidJson> = call index.invalid()
             if(is_failure(result%20), call_value closure index.main#1 [](unwrap_failure(result%20)), unwrap_ok(result%20))

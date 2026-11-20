@@ -43,7 +43,7 @@ fn index.status(table%0: Routes<Context, Context>, request%1: Request): string {
 }
 
 fn index.main(): { allowedElsewhere: string, answered: string, byHand: string, crossSite: string, getElsewhere: string, hostMatches: string, logged: string, neither: string, none: string, nowhere: string, otherPort: string, profileTrusted: string, sameOrigin: string, sibling: string, trusted: string, unchecked: string } {
-    let evil%0: Map<string, string> = map_from_record(record { "https://evil.example", "cross-site" })
+    let evil%0: Map<string, string> = map_from_record(record { "https://evil.example", "cross-site" }, type { origin: string, sec-fetch-site: string })
     let nowhere%1: string = call index.status(g15, call index.sent(coerce("POST" to Method), evil%0, "/nowhere"))
     let allowedElsewhere%2: string = call index.status(g15, call index.sent(coerce("POST" to Method), evil%0, "/about"))
     let crossSite%6: string = call index.status(g15, {
@@ -54,7 +54,7 @@ fn index.main(): { allowedElsewhere: string, answered: string, byHand: string, c
     })
     let otherPort%10: string = call index.status(g15, {
         let arg0%7: Method = coerce("DELETE" to Method)
-        let arg1%8: Map<string, string> = map_from_record(record { "shop.example.com", "https://shop.example.com:8443" })
+        let arg1%8: Map<string, string> = map_from_record(record { "shop.example.com", "https://shop.example.com:8443" }, type { host: string, origin: string })
         let arg2%9: string = call index.sent#default.path(arg0%7, arg1%8)
         call index.sent(arg0%7, arg1%8, arg2%9)
     })
@@ -90,37 +90,37 @@ fn index.main(): { allowedElsewhere: string, answered: string, byHand: string, c
         call index.sent(arg0%24, arg1%25, arg2%26)
     }), call index.status(g15, {
         let arg0%27: Method = coerce("POST" to Method)
-        let arg1%28: Map<string, string> = map_from_record(record { "shop.example.com:8443", "https://shop.example.com:8443" })
+        let arg1%28: Map<string, string> = map_from_record(record { "shop.example.com:8443", "https://shop.example.com:8443" }, type { host: string, origin: string })
         let arg2%29: string = call index.sent#default.path(arg0%27, arg1%28)
         call index.sent(arg0%27, arg1%28, arg2%29)
     }), call @skate.array.string[].join(call @skate.array.$Item[].map(entries%11, coerce(closure index.main#2 [] to (item: LogEntry) => string)), "|"), call index.status(g15, {
         let arg0%30: Method = coerce("POST" to Method)
-        let arg1%31: Map<string, string> = map_from_record(record {  })
+        let arg1%31: Map<string, string> = map_from_record(record {  }, type {})
         let arg2%32: string = call index.sent#default.path(arg0%30, arg1%31)
         call index.sent(arg0%30, arg1%31, arg2%32)
     }), call index.status(g15, {
         let arg0%33: Method = coerce("POST" to Method)
-        let arg1%34: Map<string, string> = map_from_record(record { "none" })
+        let arg1%34: Map<string, string> = map_from_record(record { "none" }, type { sec-fetch-site: string })
         let arg2%35: string = call index.sent#default.path(arg0%33, arg1%34)
         call index.sent(arg0%33, arg1%34, arg2%35)
     }), nowhere%1, otherPort%10, call index.status(g15, {
         let arg0%36: Method = coerce("POST" to Method)
-        let arg1%37: Map<string, string> = map_from_record(record { "http://localhost:5173", "cross-site" })
+        let arg1%37: Map<string, string> = map_from_record(record { "http://localhost:5173", "cross-site" }, type { origin: string, sec-fetch-site: string })
         let arg2%38: string = call index.sent#default.path(arg0%36, arg1%37)
         call index.sent(arg0%36, arg1%37, arg2%38)
     }), call index.status(g15, {
         let arg0%39: Method = coerce("POST" to Method)
-        let arg1%40: Map<string, string> = map_from_record(record { "https://shop.example.com", "same-origin" })
+        let arg1%40: Map<string, string> = map_from_record(record { "https://shop.example.com", "same-origin" }, type { origin: string, sec-fetch-site: string })
         let arg2%41: string = call index.sent#default.path(arg0%39, arg1%40)
         call index.sent(arg0%39, arg1%40, arg2%41)
     }), call index.status(g15, {
         let arg0%42: Method = coerce("POST" to Method)
-        let arg1%43: Map<string, string> = map_from_record(record { "https://other.example.com", "cross-site" })
+        let arg1%43: Map<string, string> = map_from_record(record { "https://other.example.com", "cross-site" }, type { origin: string, sec-fetch-site: string })
         let arg2%44: string = call index.sent#default.path(arg0%42, arg1%43)
         call index.sent(arg0%42, arg1%43, arg2%44)
     }), call index.status(g15, {
         let arg0%45: Method = coerce("POST" to Method)
-        let arg1%46: Map<string, string> = map_from_record(record { "https://admin.example.com", "cross-site" })
+        let arg1%46: Map<string, string> = map_from_record(record { "https://admin.example.com", "cross-site" }, type { origin: string, sec-fetch-site: string })
         let arg2%47: string = call index.sent#default.path(arg0%45, arg1%46)
         call index.sent(arg0%45, arg1%46, arg2%47)
     }), call index.status(g16, {

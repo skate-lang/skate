@@ -43,10 +43,10 @@ fn index.sorted(): string {
 }
 
 fn index.maps(): string {
-    let mutable prices%0: Map<string, decimal> = map_from_record(record { 1.50: decimal })
+    let mutable prices%0: Map<string, decimal> = map_from_record(record { 1.50: decimal }, type { tea: decimal })
     prices%0["cake"] = 2.25: decimal
     call_mutating @skate.map.Map.set(prices%0, "tea", 1.75: decimal) into prices%0
-    let mutable numbered%1: Map<integer, string> = map_from_record(record {  })
+    let mutable numbered%1: Map<integer, string> = map_from_record(record {  }, type {})
     call_mutating @skate.map.Map.set(numbered%1, 1: integer, "one") into numbered%1
     return add(add(add(add(add(add(to_text(call @skate.map.Map.length(prices%0)), "/"), to_text(or_else({
         let entry%2: Result<decimal, MissingKey> = get(prices%0, "tea")
@@ -58,7 +58,7 @@ fn index.sets(): string {
     let tags%0: Set<string> = set_from(["b", "a", "b", "c"]: string[])
     let mutable none%1: Set<string> = set_from([]: string[])
     call_mutating @skate.set.Set.add(none%1, "a") into none%1
-    let entries%2: Set<{ key: string, value: decimal }> = set_from(map_entries(map_from_record(record { 1.50: decimal }), type { key: string, value: decimal }))
+    let entries%2: Set<{ key: string, value: decimal }> = set_from(map_entries(map_from_record(record { 1.50: decimal }, type { tea: decimal }), type { key: string, value: decimal }))
     return add(add(add(add(add(add(add(add(to_text(call @skate.set.Set.length(tags%0)), "/"), to_text(call @skate.set.Set.has(tags%0, "a"))), "/"), to_text(call @skate.set.Set.length(call @skate.set.Set.union(tags%0, set_from(["d"]: string[]))))), "/"), to_text(call @skate.set.Set.length(none%1))), "/"), to_text(call @skate.set.Set.has(entries%2, record { "tea", 1.50: decimal })))
 }
 
@@ -69,7 +69,7 @@ fn index.setsCompare(): string {
 }
 
 fn index.walked(): string {
-    let mutable prices%0: Map<string, decimal> = map_from_record(record { 1.50: decimal })
+    let mutable prices%0: Map<string, decimal> = map_from_record(record { 1.50: decimal }, type { tea: decimal })
     call_mutating @skate.map.Map.set(prices%0, "cake", 2.25: decimal) into prices%0
     call_mutating @skate.map.Map.set(prices%0, "tea", 1.75: decimal) into prices%0
     let mutable keys%1: string = ""

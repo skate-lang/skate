@@ -26,7 +26,7 @@ fn index.main(): { body: string, own: string, ownIsHttp: string } {
     let request%8: Request = {
         let arg0%1: Method = coerce("POST" to Method)
         let arg1%2: string = "/orders"
-        let arg3%3: Headers = call @skate.http.Headers.from(map_from_record(record { "application/json" }))
+        let arg3%3: Headers = call @skate.http.Headers.from(map_from_record(record { "application/json" }, type { content-type: string }))
         let arg4%4: bytes = bytes_from_text(broken%0)
         let arg2%5: Query = call @skate.http.Request.create#default.query(arg0%1, arg1%2)
         let arg5%6: {} = call @skate.http.Request.create#default.params(arg0%1, arg1%2, arg2%5, arg3%3, arg4%4)

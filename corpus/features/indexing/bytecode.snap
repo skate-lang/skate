@@ -100,41 +100,42 @@ fn index.written (src/index.sk8) params=0 captures=0 frame=15
     3  LoadInt r4, 1                        ; 47:11
     4  LoadConst r5, "c"                    ; 47:16
     5  IndexSet r0, r4, r5
-    6  LoadInt r5, 1                        ; 48:35
-    7  MakeRecord r4, { apple: decimal }, r5 ; 48:26
-    8  CallNative r4, native map_from_record, 1 ; 48:22
-    9  Move r1, r4
-   10  LoadConst r4, "apple"                ; 49:12
-   11  LoadConst r7, "apple"
-   12  IndexGet r2, r1, r7                  ; 49:5
-   13  IsFailure r8, r2
-   14  JumpIfFalse r8, -> 18
-   15  LoadConst r9, "no entry to update at this key"
-   16  Panic r9
-   17  Jump -> 19
-   18  UnwrapOk r6, r2
-   19  LoadInt r10, 2                       ; 49:24
-   20  AddS64 r5, r6, r10                   ; 49:5
-   21  IndexSet r1, r4, r5
-   22  Move r7, r0                          ; 50:14
-   23  LoadConst r8, ""                     ; 50:25
-   24  Call r7, @skate.array.string[].join  ; 50:14
-   25  Move r6, r7
-   26  LoadConst r9, "/"                    ; 50:12
-   27  ConcatStr r5, r6, r9
-   28  LoadConst r12, "apple"               ; 50:38
-   29  IndexGet r3, r1, r12                 ; 50:31
-   30  IsFailure r13, r3
-   31  JumpIfFalse r13, -> 34
-   32  LoadNull r11
-   33  Jump -> 35
-   34  UnwrapOk r11, r3
-   35  IsNull r14, r11
-   36  JumpIfFalse r14, -> 38
-   37  LoadInt r11, 0                       ; 50:50
-   38  ToText r10, r11, s64                 ; 50:31
-   39  ConcatStr r4, r5, r10                ; 50:12
-   40  Return r4
+    6  LoadInt r6, 1                        ; 48:35
+    7  MakeRecord r4, { apple: decimal }, r6 ; 48:26
+    8  LoadConst r5, type { apple: integer }
+    9  CallNative r4, native map_from_record, 2 ; 48:22
+   10  Move r1, r4
+   11  LoadConst r4, "apple"                ; 49:12
+   12  LoadConst r7, "apple"
+   13  IndexGet r2, r1, r7                  ; 49:5
+   14  IsFailure r8, r2
+   15  JumpIfFalse r8, -> 19
+   16  LoadConst r9, "no entry to update at this key"
+   17  Panic r9
+   18  Jump -> 20
+   19  UnwrapOk r6, r2
+   20  LoadInt r10, 2                       ; 49:24
+   21  AddS64 r5, r6, r10                   ; 49:5
+   22  IndexSet r1, r4, r5
+   23  Move r7, r0                          ; 50:14
+   24  LoadConst r8, ""                     ; 50:25
+   25  Call r7, @skate.array.string[].join  ; 50:14
+   26  Move r6, r7
+   27  LoadConst r9, "/"                    ; 50:12
+   28  ConcatStr r5, r6, r9
+   29  LoadConst r12, "apple"               ; 50:38
+   30  IndexGet r3, r1, r12                 ; 50:31
+   31  IsFailure r13, r3
+   32  JumpIfFalse r13, -> 35
+   33  LoadNull r11
+   34  Jump -> 36
+   35  UnwrapOk r11, r3
+   36  IsNull r14, r11
+   37  JumpIfFalse r14, -> 39
+   38  LoadInt r11, 0                       ; 50:50
+   39  ToText r10, r11, s64                 ; 50:31
+   40  ConcatStr r4, r5, r10                ; 50:12
+   41  Return r4
 
 fn index.safe (src/index.sk8) params=1 captures=0 frame=15
     ; r0=rows r1=value r2=entry r3=value r4=entry
@@ -272,47 +273,48 @@ fn index.nested (src/index.sk8) params=0 captures=0 frame=44
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=35
     ; r0=prices r1=written r2=written r3=written r4=written r5=written r6=written
-    0  LoadConst r8, 1.20d                  ; 78:36
-    1  MakeRecord r7, { apple: decimal }, r8 ; 78:27
-    2  CallNative r7, native map_from_record, 1 ; 78:23
-    3  Move r0, r7
-    4  LoadConst r10, "a"                   ; 80:27
-    5  LoadConst r11, "b"                   ; 80:32
-    6  MakeArray r8, r10, 2                 ; 80:26
-    7  Copy r9, r0                          ; 80:38
-    8  Call r8, index.lenient               ; 80:18
-    9  Move r1, r8
-   10  LoadConst r14, "a"                   ; 81:27
-   11  MakeArray r12, r14, 1                ; 81:26
-   12  Move r13, r0                         ; 81:33
-   13  Call r12, index.precise              ; 81:18
-   14  Move r2, r12
-   15  LoadConst r16, "dark"                ; 82:40
-   16  LoadConst r17, "en"                  ; 82:56
-   17  MakeRecord r15, Settings, r16        ; 82:31
-   18  Call r15, index.byKey                ; 82:16
-   19  Move r3, r15
-   20  Call r18, index.written              ; 83:18
-   21  Move r4, r18
-   22  LoadConst r23, "x"                   ; 84:24
-   23  LoadConst r24, "y"                   ; 84:29
-   24  MakeArray r22, r23, 2                ; 84:23
-   25  MakeArray r21, r22, 1                ; 84:22
-   26  Call r21, index.safe                 ; 84:17
-   27  Move r20, r21
-   28  LoadConst r25, "/"                   ; 84:15
-   29  ConcatStr r19, r20, r25
-   30  LoadNull r27                         ; 84:43
-   31  Call r27, index.safe                 ; 84:38
-   32  Move r26, r27
-   33  ConcatStr r5, r19, r26               ; 84:15
-   34  Call r28, index.nested               ; 85:17
-   35  Move r6, r28
-   36  Move r29, r3                         ; 82:16
-   37  Move r30, r1                         ; 80:18
-   38  Move r31, r6                         ; 85:17
-   39  Move r32, r2                         ; 81:18
-   40  Move r33, r5                         ; 84:15
-   41  Move r34, r4                         ; 83:18
-   42  MakeRecord r7, { byKey: string, lenient: string, nested: string, precise: string, safe: string, written: string }, r29 ; 79:12
-   43  Return r7
+    0  LoadConst r9, 1.20d                  ; 78:36
+    1  MakeRecord r7, { apple: decimal }, r9 ; 78:27
+    2  LoadConst r8, type { apple: decimal }
+    3  CallNative r7, native map_from_record, 2 ; 78:23
+    4  Move r0, r7
+    5  LoadConst r10, "a"                   ; 80:27
+    6  LoadConst r11, "b"                   ; 80:32
+    7  MakeArray r8, r10, 2                 ; 80:26
+    8  Copy r9, r0                          ; 80:38
+    9  Call r8, index.lenient               ; 80:18
+   10  Move r1, r8
+   11  LoadConst r14, "a"                   ; 81:27
+   12  MakeArray r12, r14, 1                ; 81:26
+   13  Move r13, r0                         ; 81:33
+   14  Call r12, index.precise              ; 81:18
+   15  Move r2, r12
+   16  LoadConst r16, "dark"                ; 82:40
+   17  LoadConst r17, "en"                  ; 82:56
+   18  MakeRecord r15, Settings, r16        ; 82:31
+   19  Call r15, index.byKey                ; 82:16
+   20  Move r3, r15
+   21  Call r18, index.written              ; 83:18
+   22  Move r4, r18
+   23  LoadConst r23, "x"                   ; 84:24
+   24  LoadConst r24, "y"                   ; 84:29
+   25  MakeArray r22, r23, 2                ; 84:23
+   26  MakeArray r21, r22, 1                ; 84:22
+   27  Call r21, index.safe                 ; 84:17
+   28  Move r20, r21
+   29  LoadConst r25, "/"                   ; 84:15
+   30  ConcatStr r19, r20, r25
+   31  LoadNull r27                         ; 84:43
+   32  Call r27, index.safe                 ; 84:38
+   33  Move r26, r27
+   34  ConcatStr r5, r19, r26               ; 84:15
+   35  Call r28, index.nested               ; 85:17
+   36  Move r6, r28
+   37  Move r29, r3                         ; 82:16
+   38  Move r30, r1                         ; 80:18
+   39  Move r31, r6                         ; 85:17
+   40  Move r32, r2                         ; 81:18
+   41  Move r33, r5                         ; 84:15
+   42  Move r34, r4                         ; 83:18
+   43  MakeRecord r7, { byKey: string, lenient: string, nested: string, precise: string, safe: string, written: string }, r29 ; 79:12
+   44  Return r7

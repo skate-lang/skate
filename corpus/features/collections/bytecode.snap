@@ -199,63 +199,65 @@ fn index.sorted (src/index.sk8) params=0 captures=0 frame=26
 
 fn index.maps (src/index.sk8) params=0 captures=0 frame=28
     ; r0=prices r1=numbered r2=entry
-    0  LoadConst r4, 1.50d                  ; 66:33
-    1  MakeRecord r3, { tea: decimal }, r4  ; 66:26
-    2  CallNative r3, native map_from_record, 1 ; 66:22
-    3  Move r0, r3
-    4  LoadConst r3, "cake"                 ; 67:12
-    5  LoadConst r4, 2.25d                  ; 67:22
-    6  IndexSet r0, r3, r4
-    7  LoadConst r5, "tea"                  ; 68:16
-    8  LoadConst r6, 1.75d                  ; 68:23
-    9  Move r4, r0                          ; 68:5
-   10  Call r4, @skate.map.Map.set
-   11  Move r0, r5
-   12  Move r3, r4
-   13  MakeRecord r3, {}, r4                ; 69:46
-   14  CallNative r3, native map_from_record, 1
-   15  Move r1, r3
-   16  LoadInt r5, 1                        ; 70:18
-   17  LoadConst r6, "one"                  ; 70:21
-   18  Move r4, r1                          ; 70:5
-   19  Call r4, @skate.map.Map.set
-   20  Move r1, r5
-   21  Move r3, r4
-   22  Copy r11, r0                         ; 71:14
-   23  Call r11, @skate.map.Map.length
-   24  Move r10, r11
-   25  ToText r9, r10, s64
-   26  LoadConst r12, "/"                   ; 71:12
-   27  ConcatStr r8, r9, r12
-   28  LoadConst r15, "tea"                 ; 71:37
-   29  IndexGet r2, r0, r15                 ; 71:30
-   30  IsFailure r16, r2
-   31  JumpIfFalse r16, -> 34
-   32  LoadNull r14
-   33  Jump -> 35
-   34  UnwrapOk r14, r2
-   35  IsNull r17, r14
-   36  JumpIfFalse r17, -> 38
-   37  LoadConst r14, 0.00d                 ; 71:47
-   38  ToText r13, r14, decimal             ; 71:30
-   39  ConcatStr r7, r8, r13                ; 71:12
-   40  LoadConst r18, "/"
-   41  ConcatStr r6, r7, r18
-   42  Move r21, r0                         ; 71:54
-   43  LoadConst r22, "cake"                ; 71:65
-   44  Call r21, @skate.map.Map.has         ; 71:54
-   45  Move r20, r21
-   46  ToText r19, r20, s64
-   47  ConcatStr r5, r6, r19                ; 71:12
-   48  LoadConst r23, "/"
-   49  ConcatStr r4, r5, r23
-   50  Move r26, r1                         ; 71:75
-   51  LoadInt r27, 3                       ; 71:88
-   52  Call r26, @skate.map.Map.has         ; 71:75
-   53  Move r25, r26
-   54  ToText r24, r25, s64
-   55  ConcatStr r3, r4, r24                ; 71:12
-   56  Return r3
+    0  LoadConst r5, 1.50d                  ; 66:33
+    1  MakeRecord r3, { tea: decimal }, r5  ; 66:26
+    2  LoadConst r4, type { tea: decimal }
+    3  CallNative r3, native map_from_record, 2 ; 66:22
+    4  Move r0, r3
+    5  LoadConst r3, "cake"                 ; 67:12
+    6  LoadConst r4, 2.25d                  ; 67:22
+    7  IndexSet r0, r3, r4
+    8  LoadConst r5, "tea"                  ; 68:16
+    9  LoadConst r6, 1.75d                  ; 68:23
+   10  Move r4, r0                          ; 68:5
+   11  Call r4, @skate.map.Map.set
+   12  Move r0, r5
+   13  Move r3, r4
+   14  MakeRecord r3, {}, r5                ; 69:46
+   15  LoadConst r4, type {}
+   16  CallNative r3, native map_from_record, 2
+   17  Move r1, r3
+   18  LoadInt r5, 1                        ; 70:18
+   19  LoadConst r6, "one"                  ; 70:21
+   20  Move r4, r1                          ; 70:5
+   21  Call r4, @skate.map.Map.set
+   22  Move r1, r5
+   23  Move r3, r4
+   24  Copy r11, r0                         ; 71:14
+   25  Call r11, @skate.map.Map.length
+   26  Move r10, r11
+   27  ToText r9, r10, s64
+   28  LoadConst r12, "/"                   ; 71:12
+   29  ConcatStr r8, r9, r12
+   30  LoadConst r15, "tea"                 ; 71:37
+   31  IndexGet r2, r0, r15                 ; 71:30
+   32  IsFailure r16, r2
+   33  JumpIfFalse r16, -> 36
+   34  LoadNull r14
+   35  Jump -> 37
+   36  UnwrapOk r14, r2
+   37  IsNull r17, r14
+   38  JumpIfFalse r17, -> 40
+   39  LoadConst r14, 0.00d                 ; 71:47
+   40  ToText r13, r14, decimal             ; 71:30
+   41  ConcatStr r7, r8, r13                ; 71:12
+   42  LoadConst r18, "/"
+   43  ConcatStr r6, r7, r18
+   44  Move r21, r0                         ; 71:54
+   45  LoadConst r22, "cake"                ; 71:65
+   46  Call r21, @skate.map.Map.has         ; 71:54
+   47  Move r20, r21
+   48  ToText r19, r20, s64
+   49  ConcatStr r5, r6, r19                ; 71:12
+   50  LoadConst r23, "/"
+   51  ConcatStr r4, r5, r23
+   52  Move r26, r1                         ; 71:75
+   53  LoadInt r27, 3                       ; 71:88
+   54  Call r26, @skate.map.Map.has         ; 71:75
+   55  Move r25, r26
+   56  ToText r24, r25, s64
+   57  ConcatStr r3, r4, r24                ; 71:12
+   58  Return r3
 
 fn index.sets (src/index.sk8) params=0 captures=0 frame=38
     ; r0=tags r1=none r2=entries
@@ -274,58 +276,59 @@ fn index.sets (src/index.sk8) params=0 captures=0 frame=38
    12  Call r4, @skate.set.Set.add
    13  Move r1, r5
    14  Move r3, r4
-   15  LoadConst r7, 1.50d                  ; 82:39
-   16  MakeRecord r6, { tea: decimal }, r7  ; 82:32
-   17  CallNative r6, native map_from_record, 1 ; 82:28
-   18  Move r4, r6
-   19  LoadConst r5, type { key: string, value: decimal }
-   20  CallNative r4, native map_entries, 2
-   21  Move r3, r4
-   22  CallNative r3, native set_from, 1    ; 82:24
-   23  Move r2, r3
-   24  Copy r13, r0                         ; 83:14
-   25  Call r13, @skate.set.Set.length
-   26  Move r12, r13
-   27  ToText r11, r12, s64
-   28  LoadConst r14, "/"                   ; 83:12
-   29  ConcatStr r10, r11, r14
-   30  Copy r17, r0                         ; 83:28
-   31  LoadConst r18, "a"                   ; 83:37
-   32  Call r17, @skate.set.Set.has         ; 83:28
-   33  Move r16, r17
-   34  ToText r15, r16, s64
-   35  ConcatStr r9, r10, r15               ; 83:12
-   36  LoadConst r19, "/"
-   37  ConcatStr r8, r9, r19
-   38  Move r23, r0                         ; 83:44
-   39  LoadConst r26, "d"                   ; 83:60
-   40  MakeArray r25, r26, 1                ; 83:59
-   41  CallNative r25, native set_from, 1   ; 83:55
-   42  Move r24, r25
-   43  Call r23, @skate.set.Set.union       ; 83:44
-   44  Move r22, r23
-   45  Call r22, @skate.set.Set.length
-   46  Move r21, r22
-   47  ToText r20, r21, s64
-   48  ConcatStr r7, r8, r20                ; 83:12
-   49  LoadConst r27, "/"
-   50  ConcatStr r6, r7, r27
-   51  Move r30, r1                         ; 83:76
-   52  Call r30, @skate.set.Set.length
-   53  Move r29, r30
-   54  ToText r28, r29, s64
-   55  ConcatStr r5, r6, r28                ; 83:12
-   56  LoadConst r31, "/"
-   57  ConcatStr r4, r5, r31
-   58  Move r34, r2                         ; 83:90
-   59  LoadConst r36, "tea"                 ; 83:109
-   60  LoadConst r37, 1.50d                 ; 83:123
-   61  MakeRecord r35, { key: string, value: decimal }, r36 ; 83:102
-   62  Call r34, @skate.set.Set.has         ; 83:90
-   63  Move r33, r34
-   64  ToText r32, r33, s64
-   65  ConcatStr r3, r4, r32                ; 83:12
-   66  Return r3
+   15  LoadConst r8, 1.50d                  ; 82:39
+   16  MakeRecord r6, { tea: decimal }, r8  ; 82:32
+   17  LoadConst r7, type { tea: decimal }
+   18  CallNative r6, native map_from_record, 2 ; 82:28
+   19  Move r4, r6
+   20  LoadConst r5, type { key: string, value: decimal }
+   21  CallNative r4, native map_entries, 2
+   22  Move r3, r4
+   23  CallNative r3, native set_from, 1    ; 82:24
+   24  Move r2, r3
+   25  Copy r13, r0                         ; 83:14
+   26  Call r13, @skate.set.Set.length
+   27  Move r12, r13
+   28  ToText r11, r12, s64
+   29  LoadConst r14, "/"                   ; 83:12
+   30  ConcatStr r10, r11, r14
+   31  Copy r17, r0                         ; 83:28
+   32  LoadConst r18, "a"                   ; 83:37
+   33  Call r17, @skate.set.Set.has         ; 83:28
+   34  Move r16, r17
+   35  ToText r15, r16, s64
+   36  ConcatStr r9, r10, r15               ; 83:12
+   37  LoadConst r19, "/"
+   38  ConcatStr r8, r9, r19
+   39  Move r23, r0                         ; 83:44
+   40  LoadConst r26, "d"                   ; 83:60
+   41  MakeArray r25, r26, 1                ; 83:59
+   42  CallNative r25, native set_from, 1   ; 83:55
+   43  Move r24, r25
+   44  Call r23, @skate.set.Set.union       ; 83:44
+   45  Move r22, r23
+   46  Call r22, @skate.set.Set.length
+   47  Move r21, r22
+   48  ToText r20, r21, s64
+   49  ConcatStr r7, r8, r20                ; 83:12
+   50  LoadConst r27, "/"
+   51  ConcatStr r6, r7, r27
+   52  Move r30, r1                         ; 83:76
+   53  Call r30, @skate.set.Set.length
+   54  Move r29, r30
+   55  ToText r28, r29, s64
+   56  ConcatStr r5, r6, r28                ; 83:12
+   57  LoadConst r31, "/"
+   58  ConcatStr r4, r5, r31
+   59  Move r34, r2                         ; 83:90
+   60  LoadConst r36, "tea"                 ; 83:109
+   61  LoadConst r37, 1.50d                 ; 83:123
+   62  MakeRecord r35, { key: string, value: decimal }, r36 ; 83:102
+   63  Call r34, @skate.set.Set.has         ; 83:90
+   64  Move r33, r34
+   65  ToText r32, r33, s64
+   66  ConcatStr r3, r4, r32                ; 83:12
+   67  Return r3
 
 fn index.setsCompare (src/index.sk8) params=0 captures=0 frame=10
     ; r0=same r1=sized
@@ -360,76 +363,77 @@ fn index.setsCompare (src/index.sk8) params=0 captures=0 frame=10
 
 fn index.walked (src/index.sk8) params=0 captures=0 frame=17
     ; r0=prices r1=keys r2=iterator r3=key r4=total r5=iterator r6=price r7=tags r8=iterator r9=tag
-    0  LoadConst r11, 1.50d                 ; 105:33
-    1  MakeRecord r10, { tea: decimal }, r11 ; 105:26
-    2  CallNative r10, native map_from_record, 1 ; 105:22
-    3  Move r0, r10
-    4  LoadConst r12, "cake"                ; 106:16
-    5  LoadConst r13, 2.25d                 ; 106:24
-    6  Move r11, r0                         ; 106:5
-    7  Call r11, @skate.map.Map.set
-    8  Move r0, r12
-    9  Move r10, r11
-   10  LoadConst r12, "tea"                 ; 107:16
-   11  LoadConst r13, 1.75d                 ; 107:23
-   12  Move r11, r0                         ; 107:5
-   13  Call r11, @skate.map.Map.set
-   14  Move r0, r12
-   15  Move r10, r11
-   16  LoadConst r1, ""                     ; 108:20
-   17  Copy r10, r0                         ; 109:26
-   18  Call r10, @skate.map.Map.keys
-   19  Move r2, r10
-   20  Copy r11, r2                         ; 109:5
-   21  CallNative r11, native iterator_done, 1
-   22  Move r10, r11
-   23  JumpIfTrue r10, -> 31
-   24  Copy r10, r2
-   25  CallNative r10, native iterator_next, 1
-   26  Move r3, r10
-   27  ConcatStr r10, r1, r3                ; 110:16
-   28  LoadConst r11, ";"                   ; 110:29
-   29  ConcatStr r1, r10, r11               ; 110:16
-   30  Jump -> 20
-   31  LoadConst r4, 0.00d                  ; 112:21
-   32  Move r10, r0                         ; 113:28
-   33  Call r10, @skate.map.Map.values
-   34  Move r5, r10
-   35  Copy r11, r5                         ; 113:5
-   36  CallNative r11, native iterator_done, 1
-   37  Move r10, r11
-   38  JumpIfTrue r10, -> 44
-   39  Copy r10, r5
-   40  CallNative r10, native iterator_next, 1
-   41  Move r6, r10
-   42  AddDec r4, r4, r6                    ; 114:17
-   43  Jump -> 35
-   44  LoadConst r7, ""                     ; 116:20
-   45  LoadConst r12, "b"                   ; 117:31
-   46  LoadConst r13, "a"                   ; 117:36
-   47  LoadConst r14, "b"                   ; 117:41
-   48  MakeArray r11, r12, 3                ; 117:30
-   49  CallNative r11, native set_from, 1   ; 117:26
-   50  Move r10, r11
-   51  Call r10, @skate.set.Set.values
-   52  Move r8, r10
-   53  Copy r11, r8                         ; 117:5
-   54  CallNative r11, native iterator_done, 1
-   55  Move r10, r11
-   56  JumpIfTrue r10, -> 62
-   57  Copy r10, r8
-   58  CallNative r10, native iterator_next, 1
-   59  Move r9, r10
-   60  ConcatStr r7, r7, r9                 ; 118:16
-   61  Jump -> 53
-   62  LoadConst r14, "/"                   ; 120:12
-   63  ConcatStr r13, r1, r14
-   64  ToText r15, r4, decimal              ; 120:21
-   65  ConcatStr r12, r13, r15              ; 120:12
-   66  LoadConst r16, "/"
-   67  ConcatStr r11, r12, r16
-   68  ConcatStr r10, r11, r7
-   69  Return r10
+    0  LoadConst r12, 1.50d                 ; 105:33
+    1  MakeRecord r10, { tea: decimal }, r12 ; 105:26
+    2  LoadConst r11, type { tea: decimal }
+    3  CallNative r10, native map_from_record, 2 ; 105:22
+    4  Move r0, r10
+    5  LoadConst r12, "cake"                ; 106:16
+    6  LoadConst r13, 2.25d                 ; 106:24
+    7  Move r11, r0                         ; 106:5
+    8  Call r11, @skate.map.Map.set
+    9  Move r0, r12
+   10  Move r10, r11
+   11  LoadConst r12, "tea"                 ; 107:16
+   12  LoadConst r13, 1.75d                 ; 107:23
+   13  Move r11, r0                         ; 107:5
+   14  Call r11, @skate.map.Map.set
+   15  Move r0, r12
+   16  Move r10, r11
+   17  LoadConst r1, ""                     ; 108:20
+   18  Copy r10, r0                         ; 109:26
+   19  Call r10, @skate.map.Map.keys
+   20  Move r2, r10
+   21  Copy r11, r2                         ; 109:5
+   22  CallNative r11, native iterator_done, 1
+   23  Move r10, r11
+   24  JumpIfTrue r10, -> 32
+   25  Copy r10, r2
+   26  CallNative r10, native iterator_next, 1
+   27  Move r3, r10
+   28  ConcatStr r10, r1, r3                ; 110:16
+   29  LoadConst r11, ";"                   ; 110:29
+   30  ConcatStr r1, r10, r11               ; 110:16
+   31  Jump -> 21
+   32  LoadConst r4, 0.00d                  ; 112:21
+   33  Move r10, r0                         ; 113:28
+   34  Call r10, @skate.map.Map.values
+   35  Move r5, r10
+   36  Copy r11, r5                         ; 113:5
+   37  CallNative r11, native iterator_done, 1
+   38  Move r10, r11
+   39  JumpIfTrue r10, -> 45
+   40  Copy r10, r5
+   41  CallNative r10, native iterator_next, 1
+   42  Move r6, r10
+   43  AddDec r4, r4, r6                    ; 114:17
+   44  Jump -> 36
+   45  LoadConst r7, ""                     ; 116:20
+   46  LoadConst r12, "b"                   ; 117:31
+   47  LoadConst r13, "a"                   ; 117:36
+   48  LoadConst r14, "b"                   ; 117:41
+   49  MakeArray r11, r12, 3                ; 117:30
+   50  CallNative r11, native set_from, 1   ; 117:26
+   51  Move r10, r11
+   52  Call r10, @skate.set.Set.values
+   53  Move r8, r10
+   54  Copy r11, r8                         ; 117:5
+   55  CallNative r11, native iterator_done, 1
+   56  Move r10, r11
+   57  JumpIfTrue r10, -> 63
+   58  Copy r10, r8
+   59  CallNative r10, native iterator_next, 1
+   60  Move r9, r10
+   61  ConcatStr r7, r7, r9                 ; 118:16
+   62  Jump -> 54
+   63  LoadConst r14, "/"                   ; 120:12
+   64  ConcatStr r13, r1, r14
+   65  ToText r15, r4, decimal              ; 120:21
+   66  ConcatStr r12, r13, r15              ; 120:12
+   67  LoadConst r16, "/"
+   68  ConcatStr r11, r12, r16
+   69  ConcatStr r10, r11, r7
+   70  Return r10
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=32
     ; r0=written r1=written r2=written r3=written r4=written r5=written r6=written r7=written

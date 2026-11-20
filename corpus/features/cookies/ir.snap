@@ -6,7 +6,7 @@ fn index.main(): { aged: string, encoded: string, read: string, written: string[
     let request%7: Request = {
         let arg0%0: Method = coerce("GET" to Method)
         let arg1%1: string = "/"
-        let arg3%2: Headers = call @skate.http.Headers.from(map_from_record(record { "a=1; theme=dark%20blue; a=2; bad=%zz" }))
+        let arg3%2: Headers = call @skate.http.Headers.from(map_from_record(record { "a=1; theme=dark%20blue; a=2; bad=%zz" }, type { cookie: string }))
         let arg2%3: Query = call @skate.http.Request.create#default.query(arg0%0, arg1%1)
         let arg4%4: bytes = call @skate.http.Request.create#default.body(arg0%0, arg1%1, arg2%3, arg3%2)
         let arg5%5: {} = call @skate.http.Request.create#default.params(arg0%0, arg1%1, arg2%3, arg3%2, arg4%4)

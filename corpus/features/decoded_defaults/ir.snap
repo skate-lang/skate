@@ -63,7 +63,7 @@ fn index.posted(body%0: string): Request {
     return {
         let arg0%1: Method = coerce("POST" to Method)
         let arg1%2: string = "/subscribe"
-        let arg3%3: Headers = call @skate.http.Headers.from(map_from_record(record { "application/x-www-form-urlencoded" }))
+        let arg3%3: Headers = call @skate.http.Headers.from(map_from_record(record { "application/x-www-form-urlencoded" }, type { content-type: string }))
         let arg4%4: bytes = bytes_from_text(body%0)
         let arg2%5: Query = call @skate.http.Request.create#default.query(arg0%1, arg1%2)
         let arg5%6: {} = call @skate.http.Request.create#default.params(arg0%1, arg1%2, arg2%5, arg3%3, arg4%4)
@@ -158,7 +158,7 @@ fn index.main(): { environment: string, environmentRequired: string, failed: str
             let arg0%55: Query = {
                 let arg0%48: Method = coerce("GET" to Method)
                 let arg1%49: string = "/search"
-                let arg2%50: Query = call @skate.http.Query.from(map_from_record(record { "tea" }))
+                let arg2%50: Query = call @skate.http.Query.from(map_from_record(record { "tea" }, type { term: string }))
                 let arg3%51: Headers = call @skate.http.Request.create#default.headers(arg0%48, arg1%49, arg2%50)
                 let arg4%52: bytes = call @skate.http.Request.create#default.body(arg0%48, arg1%49, arg2%50, arg3%51)
                 let arg5%53: {} = call @skate.http.Request.create#default.params(arg0%48, arg1%49, arg2%50, arg3%51, arg4%52)
@@ -177,7 +177,7 @@ fn index.main(): { environment: string, environmentRequired: string, failed: str
             let arg0%68: Query = {
                 let arg0%61: Method = coerce("GET" to Method)
                 let arg1%62: string = "/search"
-                let arg2%63: Query = call @skate.http.Query.from(map_from_record(record { "3", "tea" }))
+                let arg2%63: Query = call @skate.http.Query.from(map_from_record(record { "3", "tea" }, type { page: string, term: string }))
                 let arg3%64: Headers = call @skate.http.Request.create#default.headers(arg0%61, arg1%62, arg2%63)
                 let arg4%65: bytes = call @skate.http.Request.create#default.body(arg0%61, arg1%62, arg2%63, arg3%64)
                 let arg5%66: {} = call @skate.http.Request.create#default.params(arg0%61, arg1%62, arg2%63, arg3%64, arg4%65)
@@ -194,7 +194,7 @@ fn index.main(): { environment: string, environmentRequired: string, failed: str
     let unset%79: Settings = {
         let result%78: Result<Settings, DecodeError> = {
             let arg0%74: Settings = type Settings
-            let arg1%75: Map<string, string> = map_from_record(record {  })
+            let arg1%75: Map<string, string> = map_from_record(record {  }, type {})
             let arg2%76: integer | null = call @skate.process.Environment.decode#default.maxIssues(arg0%74, arg1%75)
             let arg3%77: Validator<Settings> | null = call @skate.process.Environment.decode#default.rules(arg0%74, arg1%75, arg2%76)
             call @skate.process.Environment.decode(arg0%74, arg1%75, arg2%76, arg3%77)
@@ -204,7 +204,7 @@ fn index.main(): { environment: string, environmentRequired: string, failed: str
     let dev%85: Settings = {
         let result%84: Result<Settings, DecodeError> = {
             let arg0%80: Settings = type Settings
-            let arg1%81: Map<string, string> = map_from_record(record { "dev" })
+            let arg1%81: Map<string, string> = map_from_record(record { "dev" }, type { MODE: string })
             let arg2%82: integer | null = call @skate.process.Environment.decode#default.maxIssues(arg0%80, arg1%81)
             let arg3%83: Validator<Settings> | null = call @skate.process.Environment.decode#default.rules(arg0%80, arg1%81, arg2%82)
             call @skate.process.Environment.decode(arg0%80, arg1%81, arg2%82, arg3%83)
@@ -234,7 +234,7 @@ fn index.main(): { environment: string, environmentRequired: string, failed: str
     })
     return record { add(add(add(add(add(add(add(add(add(add(to_text(unset%79.MODE#0), " "), to_text(unset%79.PORT#1)), " "), or_else(unset%79.SENTRY_DSN#2, "none")), " / "), to_text(dev%85.MODE#0)), " "), to_text(dev%85.PORT#1)), " "), or_else(dev%85.SENTRY_DSN#2, "none")), call index.reason(coerce({
         let arg0%103: { SENTRY_DSN: string | null } = type { SENTRY_DSN: string | null }
-        let arg1%104: Map<string, string> = map_from_record(record {  })
+        let arg1%104: Map<string, string> = map_from_record(record {  }, type {})
         let arg2%105: integer | null = call @skate.process.Environment.decode#default.maxIssues(arg0%103, arg1%104)
         let arg3%106: Validator<{ SENTRY_DSN: string | null }> | null = call @skate.process.Environment.decode#default.rules(arg0%103, arg1%104, arg2%105)
         call @skate.process.Environment.decode(arg0%103, arg1%104, arg2%105, arg3%106)

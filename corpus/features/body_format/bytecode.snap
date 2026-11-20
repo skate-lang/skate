@@ -48,19 +48,20 @@ fn index.format (src/index.sk8) params=1 captures=0 frame=6
    11  ToText r2, r5, s64                   ; 27:39
    12  Return r2
 
-fn index.of (src/index.sk8) params=1 captures=0 frame=6
+fn index.of (src/index.sk8) params=1 captures=0 frame=7
     ; r0=contentType
-    0  Move r5, r0                          ; 30:81
-    1  MakeRecord r4, { content-type: string }, r5 ; 30:63
-    2  CallNative r4, native map_from_record, 1 ; 30:55
-    3  Move r3, r4
-    4  Call r3, @skate.http.Headers.from
-    5  Move r2, r3
-    6  Call r2, index.format                ; 30:48
-    7  Move r1, r2
-    8  Return r1
+    0  Move r6, r0                          ; 30:81
+    1  MakeRecord r4, { content-type: string }, r6 ; 30:63
+    2  LoadConst r5, type { content-type: string }
+    3  CallNative r4, native map_from_record, 2 ; 30:55
+    4  Move r3, r4
+    5  Call r3, @skate.http.Headers.from
+    6  Move r2, r3
+    7  Call r2, index.format                ; 30:48
+    8  Move r1, r2
+    9  Return r1
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=31
+fn index.main (src/index.sk8) params=0 captures=0 frame=32
     ; r0=written r1=written r2=written r3=written r4=written r5=written r6=written r7=written r8=written
     0  LoadConst r10, "application/json"    ; 44:18
     1  Call r10, index.of                   ; 44:15
@@ -86,21 +87,22 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=31
    21  LoadConst r17, "text/plain"          ; 63:19
    22  Call r17, index.of                   ; 63:16
    23  Move r7, r17
-   24  MakeRecord r20, {}, r21              ; 65:32
-   25  CallNative r20, native map_from_record, 1 ; 65:24
-   26  Move r19, r20
-   27  Call r19, @skate.http.Headers.from
-   28  Move r18, r19
-   29  Call r18, index.format               ; 65:17
-   30  Move r8, r18
-   31  Move r22, r8
-   32  Move r23, r4                         ; 54:15
-   33  Move r24, r5                         ; 57:20
-   34  Move r25, r0                         ; 44:15
-   35  Move r26, r1                         ; 47:21
-   36  Move r27, r2                         ; 49:20
-   37  Move r28, r3                         ; 52:18
-   38  Move r29, r6                         ; 61:20
-   39  Move r30, r7                         ; 63:16
-   40  MakeRecord r9, { absent: string, form: string, formUpper: string, json: string, jsonSuffix: string, jsonUpper: string, jsonish: string, multipart: string, other: string }, r22 ; 43:12
-   41  Return r9
+   24  MakeRecord r20, {}, r22              ; 65:32
+   25  LoadConst r21, type {}
+   26  CallNative r20, native map_from_record, 2 ; 65:24
+   27  Move r19, r20
+   28  Call r19, @skate.http.Headers.from
+   29  Move r18, r19
+   30  Call r18, index.format               ; 65:17
+   31  Move r8, r18
+   32  Move r23, r8
+   33  Move r24, r4                         ; 54:15
+   34  Move r25, r5                         ; 57:20
+   35  Move r26, r0                         ; 44:15
+   36  Move r27, r1                         ; 47:21
+   37  Move r28, r2                         ; 49:20
+   38  Move r29, r3                         ; 52:18
+   39  Move r30, r6                         ; 61:20
+   40  Move r31, r7                         ; 63:16
+   41  MakeRecord r9, { absent: string, form: string, formUpper: string, json: string, jsonSuffix: string, jsonUpper: string, jsonish: string, multipart: string, other: string }, r23 ; 43:12
+   42  Return r9

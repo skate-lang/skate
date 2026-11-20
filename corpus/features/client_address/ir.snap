@@ -81,7 +81,7 @@ fn index.main(): { given: string, none: string, routed: string, socket: string, 
     let forged%16: Request = {
         let arg0%9: Method = coerce("GET" to Method)
         let arg1%10: string = "/"
-        let arg3%11: Headers = call @skate.http.Headers.from(map_from_record(record { "6.6.6.6", "https" }))
+        let arg3%11: Headers = call @skate.http.Headers.from(map_from_record(record { "6.6.6.6", "https" }, type { x-forwarded-for: string, x-forwarded-proto: string }))
         let arg6%12: IpAddress | null = coerce(client%0 to IpAddress | null)
         let arg2%13: Query = call @skate.http.Request.create#default.query(arg0%9, arg1%10)
         let arg4%14: bytes = call @skate.http.Request.create#default.body(arg0%9, arg1%10, arg2%13, arg3%11)

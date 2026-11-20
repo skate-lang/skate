@@ -33,13 +33,13 @@ fn index.settings(variables%0: Map<string, string>): string {
 }
 
 fn index.main(): { arrayField: string, emptyIsSet: string, notANumber: string, notInTheUnion: string, read: string, realEnvironment: boolean, unset: string } {
-    let listed%0: Result<Listed, DecodeError> = call index.decoded(type Listed, map_from_record(record { "a,b" }))
+    let listed%0: Result<Listed, DecodeError> = call index.decoded(type Listed, map_from_record(record { "a,b" }, type { TAGS: string }))
     return {
-        let written%3: string = call index.settings(map_from_record(record { "sqlite:guestbook.sqlite", "true", "dev", "8080" }))
-        let written%4: string = call index.settings(map_from_record(record { "true", "dev", "8080" }))
-        let written%5: string = call index.settings(map_from_record(record { "x", "true", "dev", "lots" }))
-        let written%6: string = call index.settings(map_from_record(record { "x", "true", "staging", "1" }))
-        let written%7: string = call index.settings(map_from_record(record { "", "0" }))
+        let written%3: string = call index.settings(map_from_record(record { "sqlite:guestbook.sqlite", "true", "dev", "8080" }, type { DATABASE_URL: string, DEBUG: string, MODE: string, PORT: string }))
+        let written%4: string = call index.settings(map_from_record(record { "true", "dev", "8080" }, type { DEBUG: string, MODE: string, PORT: string }))
+        let written%5: string = call index.settings(map_from_record(record { "x", "true", "dev", "lots" }, type { DATABASE_URL: string, DEBUG: string, MODE: string, PORT: string }))
+        let written%6: string = call index.settings(map_from_record(record { "x", "true", "staging", "1" }, type { DATABASE_URL: string, DEBUG: string, MODE: string, PORT: string }))
+        let written%7: string = call index.settings(map_from_record(record { "", "0" }, type { DATABASE_URL: string, PORT: string }))
         let written%8: string = {
             let matched%1: Result<Listed, DecodeError> = listed%0
             if(test(matched%1 is DecodeError), {

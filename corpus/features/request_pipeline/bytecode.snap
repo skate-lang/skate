@@ -486,87 +486,88 @@ fn index.respond (src/index.sk8) params=3 captures=0 frame=14
 
 fn index.chatted (src/index.sk8) params=1 captures=0 frame=38
     ; r0=user r1=headers r2=arg0 r3=arg1 r4=arg3 r5=arg2 r6=arg4 r7=arg5 r8=arg6 r9=client
-    0  MakeRecord r10, {}, r11              ; 255:44
-    1  CallNative r10, native map_from_record, 1
-    2  Move r1, r10
-    3  LoadNull r11                         ; 256:17
-    4  Ne r10, r0, r11                      ; 256:9
-    5  JumpIfFalse r10, -> 12
-    6  LoadConst r14, "x-user"              ; 257:21
-    7  Move r15, r0                         ; 257:31
-    8  Move r13, r1                         ; 257:9
-    9  Call r13, @skate.map.Map.set
-   10  Move r1, r14
-   11  Move r12, r13
-   12  LoadGlobal r10, g22 app              ; 260:9
-   13  LoadConst r2, "GET"                  ; 261:24
-   14  LoadConst r3, "/chat"                ; 261:31
-   15  Move r12, r1                         ; 261:58
-   16  Call r12, @skate.http.Headers.from   ; 261:50
-   17  Move r4, r12
-   18  Copy r13, r2                         ; 261:24
-   19  Copy r14, r3                         ; 261:31
-   20  Call r13, @skate.http.Request.create#default.query ; 261:9
-   21  Move r5, r13
-   22  Copy r15, r2                         ; 261:24
-   23  Copy r16, r3                         ; 261:31
-   24  Copy r17, r5                         ; 261:9
-   25  Copy r18, r4                         ; 261:50
-   26  Call r15, @skate.http.Request.create#default.body ; 261:9
-   27  Move r6, r15
-   28  Copy r19, r2                         ; 261:24
-   29  Copy r20, r3                         ; 261:31
-   30  Copy r21, r5                         ; 261:9
-   31  Copy r22, r4                         ; 261:50
-   32  Copy r23, r6                         ; 261:9
-   33  Call r19, @skate.http.Request.create#default.params
-   34  Move r7, r19
-   35  Copy r24, r2                         ; 261:24
-   36  Copy r25, r3                         ; 261:31
-   37  Copy r26, r5                         ; 261:9
-   38  Copy r27, r4                         ; 261:50
-   39  Copy r28, r6                         ; 261:9
-   40  Copy r29, r7
-   41  Call r24, @skate.http.Request.create#default.clientAddress
-   42  Move r8, r24
-   43  Move r30, r2                         ; 261:24
-   44  Move r31, r3                         ; 261:31
-   45  Move r32, r5                         ; 261:9
-   46  Move r33, r4                         ; 261:50
-   47  Move r34, r6                         ; 261:9
-   48  Move r35, r7
-   49  Move r36, r8
-   50  LoadConst r37, type {}
-   51  Call r30, @skate.http.Request.create
-   52  Move r11, r30
-   53  Call r10, @skate.test.connectWebSocket ; 259:23
-   54  Move r9, r10
-   55  Copy r13, r9                         ; 263:9
-   56  Call r13, @skate.test.WebSocketClient.response
-   57  Move r12, r13
-   58  GetField r11, r12, .status, #2
-   59  LoadInt r14, 101                     ; 263:35
-   60  Ne r10, r11, r14                     ; 263:9
-   61  JumpIfFalse r10, -> 68
-   62  Move r18, r9                         ; 264:18
-   63  Call r18, @skate.test.WebSocketClient.response
-   64  Move r17, r18
-   65  GetField r16, r17, .status, #2
-   66  ToText r15, r16, s64                 ; 264:16
-   67  Return r15
-   68  Copy r11, r9                         ; 266:5
-   69  LoadConst r12, "hi"                  ; 266:21
-   70  Call r11, @skate.test.WebSocketClient.sendText ; 266:5
-   71  Move r10, r11
-   72  LoadConst r11, "101 "                ; 267:12
-   73  Move r15, r9                         ; 267:18
-   74  Call r15, @skate.test.WebSocketClient.received
-   75  Move r13, r15
-   76  LoadConst r14, " | "                 ; 267:39
-   77  Call r13, @skate.array.string[].join ; 267:18
-   78  Move r12, r13
-   79  ConcatStr r10, r11, r12              ; 267:12
-   80  Return r10
+    0  MakeRecord r10, {}, r12              ; 255:44
+    1  LoadConst r11, type {}
+    2  CallNative r10, native map_from_record, 2
+    3  Move r1, r10
+    4  LoadNull r11                         ; 256:17
+    5  Ne r10, r0, r11                      ; 256:9
+    6  JumpIfFalse r10, -> 13
+    7  LoadConst r14, "x-user"              ; 257:21
+    8  Move r15, r0                         ; 257:31
+    9  Move r13, r1                         ; 257:9
+   10  Call r13, @skate.map.Map.set
+   11  Move r1, r14
+   12  Move r12, r13
+   13  LoadGlobal r10, g22 app              ; 260:9
+   14  LoadConst r2, "GET"                  ; 261:24
+   15  LoadConst r3, "/chat"                ; 261:31
+   16  Move r12, r1                         ; 261:58
+   17  Call r12, @skate.http.Headers.from   ; 261:50
+   18  Move r4, r12
+   19  Copy r13, r2                         ; 261:24
+   20  Copy r14, r3                         ; 261:31
+   21  Call r13, @skate.http.Request.create#default.query ; 261:9
+   22  Move r5, r13
+   23  Copy r15, r2                         ; 261:24
+   24  Copy r16, r3                         ; 261:31
+   25  Copy r17, r5                         ; 261:9
+   26  Copy r18, r4                         ; 261:50
+   27  Call r15, @skate.http.Request.create#default.body ; 261:9
+   28  Move r6, r15
+   29  Copy r19, r2                         ; 261:24
+   30  Copy r20, r3                         ; 261:31
+   31  Copy r21, r5                         ; 261:9
+   32  Copy r22, r4                         ; 261:50
+   33  Copy r23, r6                         ; 261:9
+   34  Call r19, @skate.http.Request.create#default.params
+   35  Move r7, r19
+   36  Copy r24, r2                         ; 261:24
+   37  Copy r25, r3                         ; 261:31
+   38  Copy r26, r5                         ; 261:9
+   39  Copy r27, r4                         ; 261:50
+   40  Copy r28, r6                         ; 261:9
+   41  Copy r29, r7
+   42  Call r24, @skate.http.Request.create#default.clientAddress
+   43  Move r8, r24
+   44  Move r30, r2                         ; 261:24
+   45  Move r31, r3                         ; 261:31
+   46  Move r32, r5                         ; 261:9
+   47  Move r33, r4                         ; 261:50
+   48  Move r34, r6                         ; 261:9
+   49  Move r35, r7
+   50  Move r36, r8
+   51  LoadConst r37, type {}
+   52  Call r30, @skate.http.Request.create
+   53  Move r11, r30
+   54  Call r10, @skate.test.connectWebSocket ; 259:23
+   55  Move r9, r10
+   56  Copy r13, r9                         ; 263:9
+   57  Call r13, @skate.test.WebSocketClient.response
+   58  Move r12, r13
+   59  GetField r11, r12, .status, #2
+   60  LoadInt r14, 101                     ; 263:35
+   61  Ne r10, r11, r14                     ; 263:9
+   62  JumpIfFalse r10, -> 69
+   63  Move r18, r9                         ; 264:18
+   64  Call r18, @skate.test.WebSocketClient.response
+   65  Move r17, r18
+   66  GetField r16, r17, .status, #2
+   67  ToText r15, r16, s64                 ; 264:16
+   68  Return r15
+   69  Copy r11, r9                         ; 266:5
+   70  LoadConst r12, "hi"                  ; 266:21
+   71  Call r11, @skate.test.WebSocketClient.sendText ; 266:5
+   72  Move r10, r11
+   73  LoadConst r11, "101 "                ; 267:12
+   74  Move r15, r9                         ; 267:18
+   75  Call r15, @skate.test.WebSocketClient.received
+   76  Move r13, r15
+   77  LoadConst r14, " | "                 ; 267:39
+   78  Call r13, @skate.array.string[].join ; 267:18
+   79  Move r12, r13
+   80  ConcatStr r10, r11, r12              ; 267:12
+   81  Return r10
 
 fn index.run (src/index.sk8) params=5 captures=0 frame=58
     ; r0=table r1=path r2=user r3=method r4=headers r5=response r6=sent r7=arg0 r8=arg1 r9=arg3 r10=arg2 r11=arg4 r12=arg5 r13=arg6 r14=result r15=answered r16=result r17=body r18=going r19=coming r20=marks r21=timing
@@ -695,526 +696,527 @@ fn index.run (src/index.sk8) params=5 captures=0 frame=58
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=440
     ; r0=crossSite r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=arg0 r7=arg1 r8=arg2 r9=arg3 r10=arg4 r11=arg0 r12=arg1 r13=arg3 r14=arg2 r15=arg4 r16=arg0 r17=arg1 r18=arg2 r19=arg3 r20=arg4 r21=arg0 r22=arg1 r23=arg2 r24=arg3 r25=arg4 r26=arg0 r27=arg1 r28=arg2 r29=arg3 r30=arg4 r31=arg0 r32=arg1 r33=arg2 r34=arg3 r35=arg4 r36=arg0 r37=arg1 r38=arg2 r39=arg3 r40=arg4 r41=arg0 r42=arg1 r43=arg2 r44=arg3 r45=arg4 r46=arg0 r47=arg1 r48=arg2 r49=arg3 r50=arg4 r51=arg0 r52=arg1 r53=arg2 r54=arg3 r55=arg4 r56=arg0 r57=arg1 r58=arg2 r59=arg3 r60=arg4 r61=arg0 r62=arg1 r63=arg2 r64=arg3 r65=arg4 r66=arg0 r67=arg1 r68=arg3 r69=arg4 r70=arg2 r71=arg0 r72=arg1 r73=arg3 r74=arg4 r75=arg2 r76=arg0 r77=arg1 r78=arg2 r79=arg3 r80=arg4 r81=arg0 r82=arg1 r83=arg2 r84=arg3 r85=arg4 r86=arg0 r87=arg1 r88=arg2 r89=arg3 r90=arg4 r91=arg0 r92=arg1 r93=arg2 r94=arg3 r95=arg4 r96=arg0 r97=arg1 r98=arg2 r99=arg3 r100=arg4 r101=arg0 r102=arg1 r103=arg2 r104=arg3 r105=arg4 r106=arg0 r107=arg1 r108=arg3 r109=arg2 r110=arg4 r111=written r112=written r113=written r114=written r115=written r116=written r117=written r118=written r119=written r120=written r121=written r122=written r123=written r124=written r125=written r126=written r127=written r128=written r129=written r130=written
-    0  LoadConst r132, "https://evil.example" ; 317:40
-    1  LoadConst r133, "cross-site"         ; 317:82
-    2  MakeRecord r131, { origin: string, sec-fetch-site: string }, r132 ; 317:30
-    3  CallNative r131, native map_from_record, 1 ; 317:26
-    4  Move r0, r131
-    5  LoadGlobal r1, g19 pages             ; 320:24
-    6  LoadConst r2, "/"                    ; 320:31
-    7  Copy r132, r1                        ; 320:24
-    8  Copy r133, r2                        ; 320:31
-    9  Call r132, index.run#default.user    ; 320:20
-   10  Move r3, r132
-   11  Copy r134, r1                        ; 320:24
-   12  Copy r135, r2                        ; 320:31
-   13  Copy r136, r3                        ; 320:20
-   14  Call r134, index.run#default.method
-   15  Move r4, r134
-   16  Copy r137, r1                        ; 320:24
-   17  Copy r138, r2                        ; 320:31
-   18  Copy r139, r3                        ; 320:20
-   19  Copy r140, r4
-   20  Call r137, index.run#default.headers
-   21  Move r5, r137
-   22  Move r141, r1                        ; 320:24
-   23  Move r142, r2                        ; 320:31
-   24  Move r143, r3                        ; 320:20
-   25  Move r144, r4
-   26  Move r145, r5
-   27  Call r141, index.run
-   28  Move r111, r141
-   29  LoadGlobal r6, g19 pages             ; 322:24
-   30  LoadConst r7, "/trail"               ; 322:31
-   31  Copy r146, r6                        ; 322:24
-   32  Copy r147, r7                        ; 322:31
-   33  Call r146, index.run#default.user    ; 322:20
-   34  Move r8, r146
-   35  Copy r148, r6                        ; 322:24
-   36  Copy r149, r7                        ; 322:31
-   37  Copy r150, r8                        ; 322:20
-   38  Call r148, index.run#default.method
-   39  Move r9, r148
-   40  Copy r151, r6                        ; 322:24
-   41  Copy r152, r7                        ; 322:31
-   42  Copy r153, r8                        ; 322:20
-   43  Copy r154, r9
-   44  Call r151, index.run#default.headers
-   45  Move r10, r151
-   46  Move r155, r6                        ; 322:24
-   47  Move r156, r7                        ; 322:31
-   48  Move r157, r8                        ; 322:20
-   49  Move r158, r9
-   50  Move r159, r10
-   51  Call r155, index.run
-   52  Move r112, r155
-   53  LoadGlobal r11, g19 pages            ; 323:19
-   54  LoadConst r12, "/trail"              ; 323:26
-   55  LoadConst r13, "HEAD"                ; 323:45
-   56  Copy r160, r11                       ; 323:19
-   57  Copy r161, r12                       ; 323:26
-   58  Call r160, index.run#default.user    ; 323:15
-   59  Move r14, r160
-   60  Copy r162, r11                       ; 323:19
-   61  Copy r163, r12                       ; 323:26
-   62  Copy r164, r14                       ; 323:15
-   63  Copy r165, r13                       ; 323:45
-   64  Call r162, index.run#default.headers ; 323:15
-   65  Move r15, r162
-   66  Move r166, r11                       ; 323:19
-   67  Move r167, r12                       ; 323:26
-   68  Move r168, r14                       ; 323:15
-   69  Move r169, r13                       ; 323:45
-   70  Move r170, r15                       ; 323:15
-   71  Call r166, index.run
-   72  Move r113, r166
-   73  LoadGlobal r16, g19 pages            ; 325:22
-   74  LoadConst r17, "/account"            ; 325:29
-   75  LoadConst r18, "ada"                 ; 325:48
-   76  Copy r171, r16                       ; 325:22
-   77  Copy r172, r17                       ; 325:29
-   78  Copy r173, r18                       ; 325:48
-   79  Call r171, index.run#default.method  ; 325:18
-   80  Move r19, r171
-   81  Copy r174, r16                       ; 325:22
-   82  Copy r175, r17                       ; 325:29
-   83  Copy r176, r18                       ; 325:48
-   84  Copy r177, r19                       ; 325:18
-   85  Call r174, index.run#default.headers
-   86  Move r20, r174
-   87  Move r178, r16                       ; 325:22
-   88  Move r179, r17                       ; 325:29
-   89  Move r180, r18                       ; 325:48
-   90  Move r181, r19                       ; 325:18
-   91  Move r182, r20
-   92  Call r178, index.run
-   93  Move r114, r178
-   94  LoadGlobal r21, g19 pages            ; 326:28
-   95  LoadConst r22, "/account"            ; 326:35
-   96  LoadConst r23, "grace"               ; 326:54
-   97  Copy r183, r21                       ; 326:28
-   98  Copy r184, r22                       ; 326:35
-   99  Copy r185, r23                       ; 326:54
-  100  Call r183, index.run#default.method  ; 326:24
-  101  Move r24, r183
-  102  Copy r186, r21                       ; 326:28
-  103  Copy r187, r22                       ; 326:35
-  104  Copy r188, r23                       ; 326:54
-  105  Copy r189, r24                       ; 326:24
-  106  Call r186, index.run#default.headers
-  107  Move r25, r186
-  108  Move r190, r21                       ; 326:28
-  109  Move r191, r22                       ; 326:35
-  110  Move r192, r23                       ; 326:54
-  111  Move r193, r24                       ; 326:24
-  112  Move r194, r25
-  113  Call r190, index.run
-  114  Move r115, r190
-  115  LoadGlobal r26, g19 pages            ; 327:23
-  116  LoadConst r27, "/account"            ; 327:30
-  117  Copy r195, r26                       ; 327:23
-  118  Copy r196, r27                       ; 327:30
-  119  Call r195, index.run#default.user    ; 327:19
-  120  Move r28, r195
-  121  Copy r197, r26                       ; 327:23
-  122  Copy r198, r27                       ; 327:30
-  123  Copy r199, r28                       ; 327:19
-  124  Call r197, index.run#default.method
-  125  Move r29, r197
-  126  Copy r200, r26                       ; 327:23
-  127  Copy r201, r27                       ; 327:30
-  128  Copy r202, r28                       ; 327:19
-  129  Copy r203, r29
-  130  Call r200, index.run#default.headers
-  131  Move r30, r200
-  132  Move r204, r26                       ; 327:23
-  133  Move r205, r27                       ; 327:30
-  134  Move r206, r28                       ; 327:19
-  135  Move r207, r29
-  136  Move r208, r30
-  137  Call r204, index.run
-  138  Move r116, r204
-  139  LoadGlobal r31, g19 pages            ; 328:23
-  140  LoadConst r32, "/settings"           ; 328:30
-  141  LoadConst r33, "ada"                 ; 328:50
-  142  Copy r209, r31                       ; 328:23
-  143  Copy r210, r32                       ; 328:30
-  144  Copy r211, r33                       ; 328:50
-  145  Call r209, index.run#default.method  ; 328:19
-  146  Move r34, r209
-  147  Copy r212, r31                       ; 328:23
-  148  Copy r213, r32                       ; 328:30
-  149  Copy r214, r33                       ; 328:50
-  150  Copy r215, r34                       ; 328:19
-  151  Call r212, index.run#default.headers
-  152  Move r35, r212
-  153  Move r216, r31                       ; 328:23
-  154  Move r217, r32                       ; 328:30
-  155  Move r218, r33                       ; 328:50
-  156  Move r219, r34                       ; 328:19
-  157  Move r220, r35
-  158  Call r216, index.run
-  159  Move r117, r216
-  160  LoadGlobal r36, g19 pages            ; 329:20
-  161  LoadConst r37, "/admin/users"        ; 329:27
-  162  LoadConst r38, "ada"                 ; 329:50
-  163  Copy r221, r36                       ; 329:20
-  164  Copy r222, r37                       ; 329:27
-  165  Copy r223, r38                       ; 329:50
-  166  Call r221, index.run#default.method  ; 329:16
-  167  Move r39, r221
-  168  Copy r224, r36                       ; 329:20
-  169  Copy r225, r37                       ; 329:27
-  170  Copy r226, r38                       ; 329:50
-  171  Copy r227, r39                       ; 329:16
-  172  Call r224, index.run#default.headers
-  173  Move r40, r224
-  174  Move r228, r36                       ; 329:20
-  175  Move r229, r37                       ; 329:27
-  176  Move r230, r38                       ; 329:50
-  177  Move r231, r39                       ; 329:16
-  178  Move r232, r40
-  179  Call r228, index.run
-  180  Move r118, r228
-  181  LoadGlobal r41, g19 pages            ; 330:23
-  182  LoadConst r42, "/admin/users"        ; 330:30
-  183  LoadConst r43, "grace"               ; 330:53
-  184  Copy r233, r41                       ; 330:23
-  185  Copy r234, r42                       ; 330:30
-  186  Copy r235, r43                       ; 330:53
-  187  Call r233, index.run#default.method  ; 330:19
-  188  Move r44, r233
-  189  Copy r236, r41                       ; 330:23
-  190  Copy r237, r42                       ; 330:30
-  191  Copy r238, r43                       ; 330:53
-  192  Copy r239, r44                       ; 330:19
-  193  Call r236, index.run#default.headers
-  194  Move r45, r236
-  195  Move r240, r41                       ; 330:23
-  196  Move r241, r42                       ; 330:30
-  197  Move r242, r43                       ; 330:53
-  198  Move r243, r44                       ; 330:19
-  199  Move r244, r45
-  200  Call r240, index.run
-  201  Move r119, r240
-  202  LoadGlobal r46, g19 pages            ; 332:28
-  203  LoadConst r47, "/admin"              ; 332:35
-  204  LoadConst r48, "ada"                 ; 332:52
-  205  Copy r247, r46                       ; 332:28
-  206  Copy r248, r47                       ; 332:35
-  207  Copy r249, r48                       ; 332:52
-  208  Call r247, index.run#default.method  ; 332:24
-  209  Move r49, r247
-  210  Copy r250, r46                       ; 332:28
-  211  Copy r251, r47                       ; 332:35
-  212  Copy r252, r48                       ; 332:52
-  213  Copy r253, r49                       ; 332:24
-  214  Call r250, index.run#default.headers
-  215  Move r50, r250
-  216  Move r254, r46                       ; 332:28
-  217  Move r255, r47                       ; 332:35
-  218  Move r256, r48                       ; 332:52
-  219  Move r257, r49                       ; 332:24
-  220  Move r258, r50
-  221  Call r254, index.run
-  222  Move r246, r254
-  223  LoadConst r259, " / "                ; 332:22
-  224  ConcatStr r245, r246, r259
-  225  LoadGlobal r51, g19 pages            ; 332:67
-  226  LoadConst r52, "/admin/"             ; 332:74
-  227  LoadConst r53, "ada"                 ; 332:92
-  228  Copy r261, r51                       ; 332:67
-  229  Copy r262, r52                       ; 332:74
-  230  Copy r263, r53                       ; 332:92
-  231  Call r261, index.run#default.method  ; 332:63
-  232  Move r54, r261
-  233  Copy r264, r51                       ; 332:67
-  234  Copy r265, r52                       ; 332:74
-  235  Copy r266, r53                       ; 332:92
-  236  Copy r267, r54                       ; 332:63
-  237  Call r264, index.run#default.headers
-  238  Move r55, r264
-  239  Move r268, r51                       ; 332:67
-  240  Move r269, r52                       ; 332:74
-  241  Move r270, r53                       ; 332:92
-  242  Move r271, r54                       ; 332:63
-  243  Move r272, r55
-  244  Call r268, index.run
-  245  Move r260, r268
-  246  ConcatStr r120, r245, r260           ; 332:22
-  247  LoadGlobal r56, g19 pages            ; 333:21
-  248  LoadConst r57, "/admin/reports/daily" ; 333:28
-  249  LoadConst r58, "ada"                 ; 333:59
-  250  Copy r273, r56                       ; 333:21
-  251  Copy r274, r57                       ; 333:28
-  252  Copy r275, r58                       ; 333:59
-  253  Call r273, index.run#default.method  ; 333:17
-  254  Move r59, r273
-  255  Copy r276, r56                       ; 333:21
-  256  Copy r277, r57                       ; 333:28
-  257  Copy r278, r58                       ; 333:59
-  258  Copy r279, r59                       ; 333:17
-  259  Call r276, index.run#default.headers
-  260  Move r60, r276
-  261  Move r280, r56                       ; 333:21
-  262  Move r281, r57                       ; 333:28
-  263  Move r282, r58                       ; 333:59
-  264  Move r283, r59                       ; 333:17
-  265  Move r284, r60
-  266  Call r280, index.run
-  267  Move r121, r280
-  268  LoadGlobal r61, g19 pages            ; 334:33
-  269  LoadConst r62, "/admin/reports"      ; 334:40
-  270  LoadConst r63, "grace"               ; 334:65
-  271  Copy r285, r61                       ; 334:33
-  272  Copy r286, r62                       ; 334:40
-  273  Copy r287, r63                       ; 334:65
-  274  Call r285, index.run#default.method  ; 334:29
-  275  Move r64, r285
-  276  Copy r288, r61                       ; 334:33
-  277  Copy r289, r62                       ; 334:40
-  278  Copy r290, r63                       ; 334:65
-  279  Copy r291, r64                       ; 334:29
-  280  Call r288, index.run#default.headers
-  281  Move r65, r288
-  282  Move r292, r61                       ; 334:33
-  283  Move r293, r62                       ; 334:40
-  284  Move r294, r63                       ; 334:65
-  285  Move r295, r64                       ; 334:29
-  286  Move r296, r65
-  287  Call r292, index.run
-  288  Move r122, r292
-  289  LoadGlobal r66, g19 pages            ; 335:31
-  290  LoadConst r67, "/hooks"              ; 335:38
-  291  LoadConst r68, "POST"                ; 335:57
-  292  Copy r69, r0                         ; 335:75
-  293  Copy r299, r66                       ; 335:31
-  294  Copy r300, r67                       ; 335:38
-  295  Call r299, index.run#default.user    ; 335:27
-  296  Move r70, r299
-  297  Move r301, r66                       ; 335:31
-  298  Move r302, r67                       ; 335:38
-  299  Move r303, r70                       ; 335:27
-  300  Move r304, r68                       ; 335:57
-  301  Move r305, r69                       ; 335:75
-  302  Call r301, index.run                 ; 335:27
-  303  Move r298, r301
-  304  LoadConst r306, " / "                ; 335:25
-  305  ConcatStr r297, r298, r306
-  306  LoadGlobal r71, g19 pages            ; 335:94
-  307  LoadConst r72, "/entries"            ; 335:101
-  308  LoadConst r73, "POST"                ; 335:122
-  309  Move r74, r0                         ; 335:140
-  310  Copy r308, r71                       ; 335:94
-  311  Copy r309, r72                       ; 335:101
-  312  Call r308, index.run#default.user    ; 335:90
-  313  Move r75, r308
-  314  Move r310, r71                       ; 335:94
-  315  Move r311, r72                       ; 335:101
-  316  Move r312, r75                       ; 335:90
-  317  Move r313, r73                       ; 335:122
-  318  Move r314, r74                       ; 335:140
-  319  Call r310, index.run                 ; 335:90
-  320  Move r307, r310
-  321  ConcatStr r123, r297, r307           ; 335:25
-  322  LoadGlobal r76, g20 api              ; 337:19
-  323  LoadConst r77, "/json/orders/7"      ; 337:24
-  324  Copy r315, r76                       ; 337:19
-  325  Copy r316, r77                       ; 337:24
-  326  Call r315, index.run#default.user    ; 337:15
-  327  Move r78, r315
-  328  Copy r317, r76                       ; 337:19
-  329  Copy r318, r77                       ; 337:24
-  330  Copy r319, r78                       ; 337:15
-  331  Call r317, index.run#default.method
-  332  Move r79, r317
-  333  Copy r320, r76                       ; 337:19
-  334  Copy r321, r77                       ; 337:24
-  335  Copy r322, r78                       ; 337:15
-  336  Copy r323, r79
-  337  Call r320, index.run#default.headers
-  338  Move r80, r320
-  339  Move r324, r76                       ; 337:19
-  340  Move r325, r77                       ; 337:24
-  341  Move r326, r78                       ; 337:15
-  342  Move r327, r79
-  343  Move r328, r80
-  344  Call r324, index.run
-  345  Move r124, r324
-  346  LoadGlobal r81, g20 api              ; 338:19
-  347  LoadConst r82, "/text/orders/7"      ; 338:24
-  348  Copy r329, r81                       ; 338:19
-  349  Copy r330, r82                       ; 338:24
-  350  Call r329, index.run#default.user    ; 338:15
-  351  Move r83, r329
-  352  Copy r331, r81                       ; 338:19
-  353  Copy r332, r82                       ; 338:24
-  354  Copy r333, r83                       ; 338:15
-  355  Call r331, index.run#default.method
-  356  Move r84, r331
-  357  Copy r334, r81                       ; 338:19
-  358  Copy r335, r82                       ; 338:24
-  359  Copy r336, r83                       ; 338:15
-  360  Copy r337, r84
-  361  Call r334, index.run#default.headers
-  362  Move r85, r334
-  363  Move r338, r81                       ; 338:19
-  364  Move r339, r82                       ; 338:24
-  365  Move r340, r83                       ; 338:15
-  366  Move r341, r84
-  367  Move r342, r85
-  368  Call r338, index.run
-  369  Move r125, r338
-  370  LoadGlobal r86, g20 api              ; 339:20
-  371  LoadConst r87, "/created"            ; 339:25
-  372  Copy r343, r86                       ; 339:20
-  373  Copy r344, r87                       ; 339:25
-  374  Call r343, index.run#default.user    ; 339:16
-  375  Move r88, r343
-  376  Copy r345, r86                       ; 339:20
-  377  Copy r346, r87                       ; 339:25
-  378  Copy r347, r88                       ; 339:16
-  379  Call r345, index.run#default.method
-  380  Move r89, r345
-  381  Copy r348, r86                       ; 339:20
-  382  Copy r349, r87                       ; 339:25
-  383  Copy r350, r88                       ; 339:16
-  384  Copy r351, r89
-  385  Call r348, index.run#default.headers
-  386  Move r90, r348
-  387  Move r352, r86                       ; 339:20
-  388  Move r353, r87                       ; 339:25
-  389  Move r354, r88                       ; 339:16
-  390  Move r355, r89
-  391  Move r356, r90
-  392  Call r352, index.run
-  393  Move r126, r352
-  394  LoadGlobal r91, g20 api              ; 340:21
-  395  LoadConst r92, "/orders/7"           ; 340:26
-  396  Copy r357, r91                       ; 340:21
-  397  Copy r358, r92                       ; 340:26
-  398  Call r357, index.run#default.user    ; 340:17
-  399  Move r93, r357
-  400  Copy r359, r91                       ; 340:21
-  401  Copy r360, r92                       ; 340:26
-  402  Copy r361, r93                       ; 340:17
-  403  Call r359, index.run#default.method
-  404  Move r94, r359
-  405  Copy r362, r91                       ; 340:21
-  406  Copy r363, r92                       ; 340:26
-  407  Copy r364, r93                       ; 340:17
-  408  Copy r365, r94
-  409  Call r362, index.run#default.headers
-  410  Move r95, r362
-  411  Move r366, r91                       ; 340:21
-  412  Move r367, r92                       ; 340:26
-  413  Move r368, r93                       ; 340:17
-  414  Move r369, r94
-  415  Move r370, r95
-  416  Call r366, index.run
-  417  Move r127, r366
-  418  LoadGlobal r96, g21 guarded          ; 341:21
-  419  LoadConst r97, "/here"               ; 341:30
-  420  Copy r371, r96                       ; 341:21
-  421  Copy r372, r97                       ; 341:30
-  422  Call r371, index.run#default.user    ; 341:17
-  423  Move r98, r371
-  424  Copy r373, r96                       ; 341:21
-  425  Copy r374, r97                       ; 341:30
-  426  Copy r375, r98                       ; 341:17
-  427  Call r373, index.run#default.method
-  428  Move r99, r373
-  429  Copy r376, r96                       ; 341:21
-  430  Copy r377, r97                       ; 341:30
-  431  Copy r378, r98                       ; 341:17
-  432  Copy r379, r99
-  433  Call r376, index.run#default.headers
-  434  Move r100, r376
-  435  Move r380, r96                       ; 341:21
-  436  Move r381, r97                       ; 341:30
-  437  Move r382, r98                       ; 341:17
-  438  Move r383, r99
-  439  Move r384, r100
-  440  Call r380, index.run
-  441  Move r128, r380
-  442  LoadGlobal r101, g21 guarded         ; 343:26
-  443  LoadConst r102, "/nowhere"           ; 343:35
-  444  Copy r387, r101                      ; 343:26
-  445  Copy r388, r102                      ; 343:35
-  446  Call r387, index.run#default.user    ; 343:22
-  447  Move r103, r387
-  448  Copy r389, r101                      ; 343:26
-  449  Copy r390, r102                      ; 343:35
-  450  Copy r391, r103                      ; 343:22
-  451  Call r389, index.run#default.method
-  452  Move r104, r389
-  453  Copy r392, r101                      ; 343:26
-  454  Copy r393, r102                      ; 343:35
-  455  Copy r394, r103                      ; 343:22
-  456  Copy r395, r104
-  457  Call r392, index.run#default.headers
-  458  Move r105, r392
-  459  Move r396, r101                      ; 343:26
-  460  Move r397, r102                      ; 343:35
-  461  Move r398, r103                      ; 343:22
-  462  Move r399, r104
-  463  Move r400, r105
-  464  Call r396, index.run
-  465  Move r386, r396
-  466  LoadConst r401, " / "                ; 343:20
-  467  ConcatStr r385, r386, r401
-  468  LoadGlobal r106, g21 guarded         ; 343:55
-  469  LoadConst r107, "/here"              ; 343:64
-  470  LoadConst r108, "POST"               ; 343:82
-  471  Copy r403, r106                      ; 343:55
-  472  Copy r404, r107                      ; 343:64
-  473  Call r403, index.run#default.user    ; 343:51
-  474  Move r109, r403
-  475  Copy r405, r106                      ; 343:55
-  476  Copy r406, r107                      ; 343:64
-  477  Copy r407, r109                      ; 343:51
-  478  Copy r408, r108                      ; 343:82
-  479  Call r405, index.run#default.headers ; 343:51
-  480  Move r110, r405
-  481  Move r409, r106                      ; 343:55
-  482  Move r410, r107                      ; 343:64
-  483  Move r411, r109                      ; 343:51
-  484  Move r412, r108                      ; 343:82
-  485  Move r413, r110                      ; 343:51
-  486  Call r409, index.run
-  487  Move r402, r409
-  488  ConcatStr r129, r385, r402           ; 343:20
-  489  LoadConst r416, "ada"                ; 344:30
-  490  Call r416, index.chatted             ; 344:22
-  491  Move r415, r416
-  492  LoadConst r417, " / "                ; 344:20
-  493  ConcatStr r414, r415, r417
-  494  LoadNull r419                        ; 344:49
-  495  Call r419, index.chatted             ; 344:41
-  496  Move r418, r419
-  497  ConcatStr r130, r414, r418           ; 344:20
-  498  Move r420, r118                      ; 329:16
-  499  Move r421, r126                      ; 339:16
-  500  Move r422, r128                      ; 341:17
-  501  Move r423, r114                      ; 325:18
-  502  Move r424, r115                      ; 326:24
-  503  Move r425, r113                      ; 323:15
-  504  Move r426, r124                      ; 337:15
-  505  Move r427, r121                      ; 333:17
-  506  Move r428, r117                      ; 328:19
-  507  Move r429, r119                      ; 330:19
-  508  Move r430, r112                      ; 322:20
-  509  Move r431, r127                      ; 340:17
-  510  Move r432, r120                      ; 332:22
-  511  Move r433, r122                      ; 334:29
-  512  Move r434, r116                      ; 327:19
-  513  Move r435, r125                      ; 338:15
-  514  Move r436, r123                      ; 335:25
-  515  Move r437, r111                      ; 320:20
-  516  Move r438, r129                      ; 343:20
-  517  Move r439, r130                      ; 344:20
-  518  MakeRecord r131, { admin: string, after: string, caught: string, covered: string, differentUser: string, head: string, json: string, nested: string, noPrefix: string, notAdmin: string, onlyOuter: string, params: string, rootOfGroup: string, sectionBesideGroup: string, stranger: string, text: string, uncheckedGroup: string, uncovered: string, unmatched: string, webSocket: string }, r420 ; 318:12
-  519  Return r131
+    0  LoadConst r133, "https://evil.example" ; 317:40
+    1  LoadConst r134, "cross-site"         ; 317:82
+    2  MakeRecord r131, { origin: string, sec-fetch-site: string }, r133 ; 317:30
+    3  LoadConst r132, type { origin: string, sec-fetch-site: string }
+    4  CallNative r131, native map_from_record, 2 ; 317:26
+    5  Move r0, r131
+    6  LoadGlobal r1, g19 pages             ; 320:24
+    7  LoadConst r2, "/"                    ; 320:31
+    8  Copy r132, r1                        ; 320:24
+    9  Copy r133, r2                        ; 320:31
+   10  Call r132, index.run#default.user    ; 320:20
+   11  Move r3, r132
+   12  Copy r134, r1                        ; 320:24
+   13  Copy r135, r2                        ; 320:31
+   14  Copy r136, r3                        ; 320:20
+   15  Call r134, index.run#default.method
+   16  Move r4, r134
+   17  Copy r137, r1                        ; 320:24
+   18  Copy r138, r2                        ; 320:31
+   19  Copy r139, r3                        ; 320:20
+   20  Copy r140, r4
+   21  Call r137, index.run#default.headers
+   22  Move r5, r137
+   23  Move r141, r1                        ; 320:24
+   24  Move r142, r2                        ; 320:31
+   25  Move r143, r3                        ; 320:20
+   26  Move r144, r4
+   27  Move r145, r5
+   28  Call r141, index.run
+   29  Move r111, r141
+   30  LoadGlobal r6, g19 pages             ; 322:24
+   31  LoadConst r7, "/trail"               ; 322:31
+   32  Copy r146, r6                        ; 322:24
+   33  Copy r147, r7                        ; 322:31
+   34  Call r146, index.run#default.user    ; 322:20
+   35  Move r8, r146
+   36  Copy r148, r6                        ; 322:24
+   37  Copy r149, r7                        ; 322:31
+   38  Copy r150, r8                        ; 322:20
+   39  Call r148, index.run#default.method
+   40  Move r9, r148
+   41  Copy r151, r6                        ; 322:24
+   42  Copy r152, r7                        ; 322:31
+   43  Copy r153, r8                        ; 322:20
+   44  Copy r154, r9
+   45  Call r151, index.run#default.headers
+   46  Move r10, r151
+   47  Move r155, r6                        ; 322:24
+   48  Move r156, r7                        ; 322:31
+   49  Move r157, r8                        ; 322:20
+   50  Move r158, r9
+   51  Move r159, r10
+   52  Call r155, index.run
+   53  Move r112, r155
+   54  LoadGlobal r11, g19 pages            ; 323:19
+   55  LoadConst r12, "/trail"              ; 323:26
+   56  LoadConst r13, "HEAD"                ; 323:45
+   57  Copy r160, r11                       ; 323:19
+   58  Copy r161, r12                       ; 323:26
+   59  Call r160, index.run#default.user    ; 323:15
+   60  Move r14, r160
+   61  Copy r162, r11                       ; 323:19
+   62  Copy r163, r12                       ; 323:26
+   63  Copy r164, r14                       ; 323:15
+   64  Copy r165, r13                       ; 323:45
+   65  Call r162, index.run#default.headers ; 323:15
+   66  Move r15, r162
+   67  Move r166, r11                       ; 323:19
+   68  Move r167, r12                       ; 323:26
+   69  Move r168, r14                       ; 323:15
+   70  Move r169, r13                       ; 323:45
+   71  Move r170, r15                       ; 323:15
+   72  Call r166, index.run
+   73  Move r113, r166
+   74  LoadGlobal r16, g19 pages            ; 325:22
+   75  LoadConst r17, "/account"            ; 325:29
+   76  LoadConst r18, "ada"                 ; 325:48
+   77  Copy r171, r16                       ; 325:22
+   78  Copy r172, r17                       ; 325:29
+   79  Copy r173, r18                       ; 325:48
+   80  Call r171, index.run#default.method  ; 325:18
+   81  Move r19, r171
+   82  Copy r174, r16                       ; 325:22
+   83  Copy r175, r17                       ; 325:29
+   84  Copy r176, r18                       ; 325:48
+   85  Copy r177, r19                       ; 325:18
+   86  Call r174, index.run#default.headers
+   87  Move r20, r174
+   88  Move r178, r16                       ; 325:22
+   89  Move r179, r17                       ; 325:29
+   90  Move r180, r18                       ; 325:48
+   91  Move r181, r19                       ; 325:18
+   92  Move r182, r20
+   93  Call r178, index.run
+   94  Move r114, r178
+   95  LoadGlobal r21, g19 pages            ; 326:28
+   96  LoadConst r22, "/account"            ; 326:35
+   97  LoadConst r23, "grace"               ; 326:54
+   98  Copy r183, r21                       ; 326:28
+   99  Copy r184, r22                       ; 326:35
+  100  Copy r185, r23                       ; 326:54
+  101  Call r183, index.run#default.method  ; 326:24
+  102  Move r24, r183
+  103  Copy r186, r21                       ; 326:28
+  104  Copy r187, r22                       ; 326:35
+  105  Copy r188, r23                       ; 326:54
+  106  Copy r189, r24                       ; 326:24
+  107  Call r186, index.run#default.headers
+  108  Move r25, r186
+  109  Move r190, r21                       ; 326:28
+  110  Move r191, r22                       ; 326:35
+  111  Move r192, r23                       ; 326:54
+  112  Move r193, r24                       ; 326:24
+  113  Move r194, r25
+  114  Call r190, index.run
+  115  Move r115, r190
+  116  LoadGlobal r26, g19 pages            ; 327:23
+  117  LoadConst r27, "/account"            ; 327:30
+  118  Copy r195, r26                       ; 327:23
+  119  Copy r196, r27                       ; 327:30
+  120  Call r195, index.run#default.user    ; 327:19
+  121  Move r28, r195
+  122  Copy r197, r26                       ; 327:23
+  123  Copy r198, r27                       ; 327:30
+  124  Copy r199, r28                       ; 327:19
+  125  Call r197, index.run#default.method
+  126  Move r29, r197
+  127  Copy r200, r26                       ; 327:23
+  128  Copy r201, r27                       ; 327:30
+  129  Copy r202, r28                       ; 327:19
+  130  Copy r203, r29
+  131  Call r200, index.run#default.headers
+  132  Move r30, r200
+  133  Move r204, r26                       ; 327:23
+  134  Move r205, r27                       ; 327:30
+  135  Move r206, r28                       ; 327:19
+  136  Move r207, r29
+  137  Move r208, r30
+  138  Call r204, index.run
+  139  Move r116, r204
+  140  LoadGlobal r31, g19 pages            ; 328:23
+  141  LoadConst r32, "/settings"           ; 328:30
+  142  LoadConst r33, "ada"                 ; 328:50
+  143  Copy r209, r31                       ; 328:23
+  144  Copy r210, r32                       ; 328:30
+  145  Copy r211, r33                       ; 328:50
+  146  Call r209, index.run#default.method  ; 328:19
+  147  Move r34, r209
+  148  Copy r212, r31                       ; 328:23
+  149  Copy r213, r32                       ; 328:30
+  150  Copy r214, r33                       ; 328:50
+  151  Copy r215, r34                       ; 328:19
+  152  Call r212, index.run#default.headers
+  153  Move r35, r212
+  154  Move r216, r31                       ; 328:23
+  155  Move r217, r32                       ; 328:30
+  156  Move r218, r33                       ; 328:50
+  157  Move r219, r34                       ; 328:19
+  158  Move r220, r35
+  159  Call r216, index.run
+  160  Move r117, r216
+  161  LoadGlobal r36, g19 pages            ; 329:20
+  162  LoadConst r37, "/admin/users"        ; 329:27
+  163  LoadConst r38, "ada"                 ; 329:50
+  164  Copy r221, r36                       ; 329:20
+  165  Copy r222, r37                       ; 329:27
+  166  Copy r223, r38                       ; 329:50
+  167  Call r221, index.run#default.method  ; 329:16
+  168  Move r39, r221
+  169  Copy r224, r36                       ; 329:20
+  170  Copy r225, r37                       ; 329:27
+  171  Copy r226, r38                       ; 329:50
+  172  Copy r227, r39                       ; 329:16
+  173  Call r224, index.run#default.headers
+  174  Move r40, r224
+  175  Move r228, r36                       ; 329:20
+  176  Move r229, r37                       ; 329:27
+  177  Move r230, r38                       ; 329:50
+  178  Move r231, r39                       ; 329:16
+  179  Move r232, r40
+  180  Call r228, index.run
+  181  Move r118, r228
+  182  LoadGlobal r41, g19 pages            ; 330:23
+  183  LoadConst r42, "/admin/users"        ; 330:30
+  184  LoadConst r43, "grace"               ; 330:53
+  185  Copy r233, r41                       ; 330:23
+  186  Copy r234, r42                       ; 330:30
+  187  Copy r235, r43                       ; 330:53
+  188  Call r233, index.run#default.method  ; 330:19
+  189  Move r44, r233
+  190  Copy r236, r41                       ; 330:23
+  191  Copy r237, r42                       ; 330:30
+  192  Copy r238, r43                       ; 330:53
+  193  Copy r239, r44                       ; 330:19
+  194  Call r236, index.run#default.headers
+  195  Move r45, r236
+  196  Move r240, r41                       ; 330:23
+  197  Move r241, r42                       ; 330:30
+  198  Move r242, r43                       ; 330:53
+  199  Move r243, r44                       ; 330:19
+  200  Move r244, r45
+  201  Call r240, index.run
+  202  Move r119, r240
+  203  LoadGlobal r46, g19 pages            ; 332:28
+  204  LoadConst r47, "/admin"              ; 332:35
+  205  LoadConst r48, "ada"                 ; 332:52
+  206  Copy r247, r46                       ; 332:28
+  207  Copy r248, r47                       ; 332:35
+  208  Copy r249, r48                       ; 332:52
+  209  Call r247, index.run#default.method  ; 332:24
+  210  Move r49, r247
+  211  Copy r250, r46                       ; 332:28
+  212  Copy r251, r47                       ; 332:35
+  213  Copy r252, r48                       ; 332:52
+  214  Copy r253, r49                       ; 332:24
+  215  Call r250, index.run#default.headers
+  216  Move r50, r250
+  217  Move r254, r46                       ; 332:28
+  218  Move r255, r47                       ; 332:35
+  219  Move r256, r48                       ; 332:52
+  220  Move r257, r49                       ; 332:24
+  221  Move r258, r50
+  222  Call r254, index.run
+  223  Move r246, r254
+  224  LoadConst r259, " / "                ; 332:22
+  225  ConcatStr r245, r246, r259
+  226  LoadGlobal r51, g19 pages            ; 332:67
+  227  LoadConst r52, "/admin/"             ; 332:74
+  228  LoadConst r53, "ada"                 ; 332:92
+  229  Copy r261, r51                       ; 332:67
+  230  Copy r262, r52                       ; 332:74
+  231  Copy r263, r53                       ; 332:92
+  232  Call r261, index.run#default.method  ; 332:63
+  233  Move r54, r261
+  234  Copy r264, r51                       ; 332:67
+  235  Copy r265, r52                       ; 332:74
+  236  Copy r266, r53                       ; 332:92
+  237  Copy r267, r54                       ; 332:63
+  238  Call r264, index.run#default.headers
+  239  Move r55, r264
+  240  Move r268, r51                       ; 332:67
+  241  Move r269, r52                       ; 332:74
+  242  Move r270, r53                       ; 332:92
+  243  Move r271, r54                       ; 332:63
+  244  Move r272, r55
+  245  Call r268, index.run
+  246  Move r260, r268
+  247  ConcatStr r120, r245, r260           ; 332:22
+  248  LoadGlobal r56, g19 pages            ; 333:21
+  249  LoadConst r57, "/admin/reports/daily" ; 333:28
+  250  LoadConst r58, "ada"                 ; 333:59
+  251  Copy r273, r56                       ; 333:21
+  252  Copy r274, r57                       ; 333:28
+  253  Copy r275, r58                       ; 333:59
+  254  Call r273, index.run#default.method  ; 333:17
+  255  Move r59, r273
+  256  Copy r276, r56                       ; 333:21
+  257  Copy r277, r57                       ; 333:28
+  258  Copy r278, r58                       ; 333:59
+  259  Copy r279, r59                       ; 333:17
+  260  Call r276, index.run#default.headers
+  261  Move r60, r276
+  262  Move r280, r56                       ; 333:21
+  263  Move r281, r57                       ; 333:28
+  264  Move r282, r58                       ; 333:59
+  265  Move r283, r59                       ; 333:17
+  266  Move r284, r60
+  267  Call r280, index.run
+  268  Move r121, r280
+  269  LoadGlobal r61, g19 pages            ; 334:33
+  270  LoadConst r62, "/admin/reports"      ; 334:40
+  271  LoadConst r63, "grace"               ; 334:65
+  272  Copy r285, r61                       ; 334:33
+  273  Copy r286, r62                       ; 334:40
+  274  Copy r287, r63                       ; 334:65
+  275  Call r285, index.run#default.method  ; 334:29
+  276  Move r64, r285
+  277  Copy r288, r61                       ; 334:33
+  278  Copy r289, r62                       ; 334:40
+  279  Copy r290, r63                       ; 334:65
+  280  Copy r291, r64                       ; 334:29
+  281  Call r288, index.run#default.headers
+  282  Move r65, r288
+  283  Move r292, r61                       ; 334:33
+  284  Move r293, r62                       ; 334:40
+  285  Move r294, r63                       ; 334:65
+  286  Move r295, r64                       ; 334:29
+  287  Move r296, r65
+  288  Call r292, index.run
+  289  Move r122, r292
+  290  LoadGlobal r66, g19 pages            ; 335:31
+  291  LoadConst r67, "/hooks"              ; 335:38
+  292  LoadConst r68, "POST"                ; 335:57
+  293  Copy r69, r0                         ; 335:75
+  294  Copy r299, r66                       ; 335:31
+  295  Copy r300, r67                       ; 335:38
+  296  Call r299, index.run#default.user    ; 335:27
+  297  Move r70, r299
+  298  Move r301, r66                       ; 335:31
+  299  Move r302, r67                       ; 335:38
+  300  Move r303, r70                       ; 335:27
+  301  Move r304, r68                       ; 335:57
+  302  Move r305, r69                       ; 335:75
+  303  Call r301, index.run                 ; 335:27
+  304  Move r298, r301
+  305  LoadConst r306, " / "                ; 335:25
+  306  ConcatStr r297, r298, r306
+  307  LoadGlobal r71, g19 pages            ; 335:94
+  308  LoadConst r72, "/entries"            ; 335:101
+  309  LoadConst r73, "POST"                ; 335:122
+  310  Move r74, r0                         ; 335:140
+  311  Copy r308, r71                       ; 335:94
+  312  Copy r309, r72                       ; 335:101
+  313  Call r308, index.run#default.user    ; 335:90
+  314  Move r75, r308
+  315  Move r310, r71                       ; 335:94
+  316  Move r311, r72                       ; 335:101
+  317  Move r312, r75                       ; 335:90
+  318  Move r313, r73                       ; 335:122
+  319  Move r314, r74                       ; 335:140
+  320  Call r310, index.run                 ; 335:90
+  321  Move r307, r310
+  322  ConcatStr r123, r297, r307           ; 335:25
+  323  LoadGlobal r76, g20 api              ; 337:19
+  324  LoadConst r77, "/json/orders/7"      ; 337:24
+  325  Copy r315, r76                       ; 337:19
+  326  Copy r316, r77                       ; 337:24
+  327  Call r315, index.run#default.user    ; 337:15
+  328  Move r78, r315
+  329  Copy r317, r76                       ; 337:19
+  330  Copy r318, r77                       ; 337:24
+  331  Copy r319, r78                       ; 337:15
+  332  Call r317, index.run#default.method
+  333  Move r79, r317
+  334  Copy r320, r76                       ; 337:19
+  335  Copy r321, r77                       ; 337:24
+  336  Copy r322, r78                       ; 337:15
+  337  Copy r323, r79
+  338  Call r320, index.run#default.headers
+  339  Move r80, r320
+  340  Move r324, r76                       ; 337:19
+  341  Move r325, r77                       ; 337:24
+  342  Move r326, r78                       ; 337:15
+  343  Move r327, r79
+  344  Move r328, r80
+  345  Call r324, index.run
+  346  Move r124, r324
+  347  LoadGlobal r81, g20 api              ; 338:19
+  348  LoadConst r82, "/text/orders/7"      ; 338:24
+  349  Copy r329, r81                       ; 338:19
+  350  Copy r330, r82                       ; 338:24
+  351  Call r329, index.run#default.user    ; 338:15
+  352  Move r83, r329
+  353  Copy r331, r81                       ; 338:19
+  354  Copy r332, r82                       ; 338:24
+  355  Copy r333, r83                       ; 338:15
+  356  Call r331, index.run#default.method
+  357  Move r84, r331
+  358  Copy r334, r81                       ; 338:19
+  359  Copy r335, r82                       ; 338:24
+  360  Copy r336, r83                       ; 338:15
+  361  Copy r337, r84
+  362  Call r334, index.run#default.headers
+  363  Move r85, r334
+  364  Move r338, r81                       ; 338:19
+  365  Move r339, r82                       ; 338:24
+  366  Move r340, r83                       ; 338:15
+  367  Move r341, r84
+  368  Move r342, r85
+  369  Call r338, index.run
+  370  Move r125, r338
+  371  LoadGlobal r86, g20 api              ; 339:20
+  372  LoadConst r87, "/created"            ; 339:25
+  373  Copy r343, r86                       ; 339:20
+  374  Copy r344, r87                       ; 339:25
+  375  Call r343, index.run#default.user    ; 339:16
+  376  Move r88, r343
+  377  Copy r345, r86                       ; 339:20
+  378  Copy r346, r87                       ; 339:25
+  379  Copy r347, r88                       ; 339:16
+  380  Call r345, index.run#default.method
+  381  Move r89, r345
+  382  Copy r348, r86                       ; 339:20
+  383  Copy r349, r87                       ; 339:25
+  384  Copy r350, r88                       ; 339:16
+  385  Copy r351, r89
+  386  Call r348, index.run#default.headers
+  387  Move r90, r348
+  388  Move r352, r86                       ; 339:20
+  389  Move r353, r87                       ; 339:25
+  390  Move r354, r88                       ; 339:16
+  391  Move r355, r89
+  392  Move r356, r90
+  393  Call r352, index.run
+  394  Move r126, r352
+  395  LoadGlobal r91, g20 api              ; 340:21
+  396  LoadConst r92, "/orders/7"           ; 340:26
+  397  Copy r357, r91                       ; 340:21
+  398  Copy r358, r92                       ; 340:26
+  399  Call r357, index.run#default.user    ; 340:17
+  400  Move r93, r357
+  401  Copy r359, r91                       ; 340:21
+  402  Copy r360, r92                       ; 340:26
+  403  Copy r361, r93                       ; 340:17
+  404  Call r359, index.run#default.method
+  405  Move r94, r359
+  406  Copy r362, r91                       ; 340:21
+  407  Copy r363, r92                       ; 340:26
+  408  Copy r364, r93                       ; 340:17
+  409  Copy r365, r94
+  410  Call r362, index.run#default.headers
+  411  Move r95, r362
+  412  Move r366, r91                       ; 340:21
+  413  Move r367, r92                       ; 340:26
+  414  Move r368, r93                       ; 340:17
+  415  Move r369, r94
+  416  Move r370, r95
+  417  Call r366, index.run
+  418  Move r127, r366
+  419  LoadGlobal r96, g21 guarded          ; 341:21
+  420  LoadConst r97, "/here"               ; 341:30
+  421  Copy r371, r96                       ; 341:21
+  422  Copy r372, r97                       ; 341:30
+  423  Call r371, index.run#default.user    ; 341:17
+  424  Move r98, r371
+  425  Copy r373, r96                       ; 341:21
+  426  Copy r374, r97                       ; 341:30
+  427  Copy r375, r98                       ; 341:17
+  428  Call r373, index.run#default.method
+  429  Move r99, r373
+  430  Copy r376, r96                       ; 341:21
+  431  Copy r377, r97                       ; 341:30
+  432  Copy r378, r98                       ; 341:17
+  433  Copy r379, r99
+  434  Call r376, index.run#default.headers
+  435  Move r100, r376
+  436  Move r380, r96                       ; 341:21
+  437  Move r381, r97                       ; 341:30
+  438  Move r382, r98                       ; 341:17
+  439  Move r383, r99
+  440  Move r384, r100
+  441  Call r380, index.run
+  442  Move r128, r380
+  443  LoadGlobal r101, g21 guarded         ; 343:26
+  444  LoadConst r102, "/nowhere"           ; 343:35
+  445  Copy r387, r101                      ; 343:26
+  446  Copy r388, r102                      ; 343:35
+  447  Call r387, index.run#default.user    ; 343:22
+  448  Move r103, r387
+  449  Copy r389, r101                      ; 343:26
+  450  Copy r390, r102                      ; 343:35
+  451  Copy r391, r103                      ; 343:22
+  452  Call r389, index.run#default.method
+  453  Move r104, r389
+  454  Copy r392, r101                      ; 343:26
+  455  Copy r393, r102                      ; 343:35
+  456  Copy r394, r103                      ; 343:22
+  457  Copy r395, r104
+  458  Call r392, index.run#default.headers
+  459  Move r105, r392
+  460  Move r396, r101                      ; 343:26
+  461  Move r397, r102                      ; 343:35
+  462  Move r398, r103                      ; 343:22
+  463  Move r399, r104
+  464  Move r400, r105
+  465  Call r396, index.run
+  466  Move r386, r396
+  467  LoadConst r401, " / "                ; 343:20
+  468  ConcatStr r385, r386, r401
+  469  LoadGlobal r106, g21 guarded         ; 343:55
+  470  LoadConst r107, "/here"              ; 343:64
+  471  LoadConst r108, "POST"               ; 343:82
+  472  Copy r403, r106                      ; 343:55
+  473  Copy r404, r107                      ; 343:64
+  474  Call r403, index.run#default.user    ; 343:51
+  475  Move r109, r403
+  476  Copy r405, r106                      ; 343:55
+  477  Copy r406, r107                      ; 343:64
+  478  Copy r407, r109                      ; 343:51
+  479  Copy r408, r108                      ; 343:82
+  480  Call r405, index.run#default.headers ; 343:51
+  481  Move r110, r405
+  482  Move r409, r106                      ; 343:55
+  483  Move r410, r107                      ; 343:64
+  484  Move r411, r109                      ; 343:51
+  485  Move r412, r108                      ; 343:82
+  486  Move r413, r110                      ; 343:51
+  487  Call r409, index.run
+  488  Move r402, r409
+  489  ConcatStr r129, r385, r402           ; 343:20
+  490  LoadConst r416, "ada"                ; 344:30
+  491  Call r416, index.chatted             ; 344:22
+  492  Move r415, r416
+  493  LoadConst r417, " / "                ; 344:20
+  494  ConcatStr r414, r415, r417
+  495  LoadNull r419                        ; 344:49
+  496  Call r419, index.chatted             ; 344:41
+  497  Move r418, r419
+  498  ConcatStr r130, r414, r418           ; 344:20
+  499  Move r420, r118                      ; 329:16
+  500  Move r421, r126                      ; 339:16
+  501  Move r422, r128                      ; 341:17
+  502  Move r423, r114                      ; 325:18
+  503  Move r424, r115                      ; 326:24
+  504  Move r425, r113                      ; 323:15
+  505  Move r426, r124                      ; 337:15
+  506  Move r427, r121                      ; 333:17
+  507  Move r428, r117                      ; 328:19
+  508  Move r429, r119                      ; 330:19
+  509  Move r430, r112                      ; 322:20
+  510  Move r431, r127                      ; 340:17
+  511  Move r432, r120                      ; 332:22
+  512  Move r433, r122                      ; 334:29
+  513  Move r434, r116                      ; 327:19
+  514  Move r435, r125                      ; 338:15
+  515  Move r436, r123                      ; 335:25
+  516  Move r437, r111                      ; 320:20
+  517  Move r438, r129                      ; 343:20
+  518  Move r439, r130                      ; 344:20
+  519  MakeRecord r131, { admin: string, after: string, caught: string, covered: string, differentUser: string, head: string, json: string, nested: string, noPrefix: string, notAdmin: string, onlyOuter: string, params: string, rootOfGroup: string, sectionBesideGroup: string, stranger: string, text: string, uncheckedGroup: string, uncovered: string, unmatched: string, webSocket: string }, r420 ; 318:12
+  520  Return r131
 
 fn index.answeredAsJson#1 (src/index.sk8) params=1 captures=1 frame=6
     ; r0=error r1=response
@@ -1534,9 +1536,10 @@ fn index.run#default.method (src/index.sk8) params=3 captures=0 frame=4
     0  LoadConst r3, "GET"                  ; 274:22
     1  Return r3
 
-fn index.run#default.headers (src/index.sk8) params=4 captures=0 frame=7
+fn index.run#default.headers (src/index.sk8) params=4 captures=0 frame=8
     ; r0=table r1=path r2=user r3=method
-    0  MakeRecord r5, {}, r6                ; 275:36
-    1  CallNative r5, native map_from_record, 1
-    2  Move r4, r5
-    3  Return r4
+    0  MakeRecord r5, {}, r7                ; 275:36
+    1  LoadConst r6, type {}
+    2  CallNative r5, native map_from_record, 2
+    3  Move r4, r5
+    4  Return r4

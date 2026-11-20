@@ -1,0 +1,125 @@
+// feature: a value held as an anonymous record type with fewer fields than it has is written out with only the fields that type lists: JSON, `setJson`, `setForm` (urlencoded and multipart), `Map`, `Query`, `Headers` and a value's rendering
+// describes: "Records"
+// expect: { compared: { narrowed: false, same: true }, forms: { multipart: 'A cat/cat.png/false', urlencoded: 'name=ann' }, json: { direct: '{"name":"ann"}', fromData: '{"name":"ann"}', inArray: '[{"name":"ann"}]', inUnion: '{"name":"ann"}', instant: '{"at":"1970-01-01T00:00:00Z"}', nested: '{"author":{"name":"ann"}}', setJson: '{"name":"ann"}', subtype: '{"name":"ann","passwordHash":"SECRET"}' }, maps: { headers: 'name', map: 'name', query: 'name', subtype: 'name' }, shown: Shown { held: { name: 'ann' } } }
+
+import @skate.http [
+    FormFile,
+    Headers,
+    InvalidBody,
+    InvalidForm,
+    Query,
+    Request,
+    UnsupportedMediaType,
+];
+import @skate.json [Json];
+import @skate.timestamp [Timestamp];
+
+// Every witness holds a field its narrowed type doesn't list, whose
+// value must not appear anywhere it's written out.
+type User = { name: string, passwordHash: string };
+type Post = { title: string, author: User };
+
+// Named and nominal: held as `Named`, an `Admin` is still an `Admin`.
+type Named = { name: string };
+type Admin extends Named = { passwordHash: string };
+
+// Declared with the secret first, so a form written by position rather
+// than by name would send the secret as the caption.
+type Upload = { secret: string, caption: string, picture: FormFile };
+type Avatar = { caption: string, picture: FormFile };
+
+// A named type holding an anonymous one, for rendering: a named type's
+// layout says its fields' types, so its value is shown as they say.
+type Shown = { held: { name: string } };
+
+constant direct = (user: { name: string }): string => Json.encode(user);
+constant inUnion = (user: { name: string } | null): string => Json.encode(user);
+constant inArray = (users: { name: string }[]): string => Json.encode(users);
+// The outer type drops `title`, the inner one `passwordHash`.
+constant nested = (post: { author: { name: string } }): string => Json.encode(post);
+// A field's type comes from the type it's held as, not from the value:
+// the wider value's `at` is still an instant.
+constant instant = (stamp: { at: Timestamp }): string => Json.encode(stamp);
+constant fromData = (user: { name: string }): string => Json.encode(Json.fromData(user));
+constant setJson = (user: { name: string }): string =>
+    string(Request.create('POST', '/users').setJson(user).body) ?? panic('a JSON body is UTF-8');
+constant subtype = (named: Named): string => Json.encode(named);
+
+constant urlencoded = (user: { name: string }): string =>
+    string(Request.create('POST', '/users').setForm(user).body) ?? panic('a form is UTF-8');
+
+constant multipart = (upload: { caption: string, picture: FormFile }): string => {
+    constant request = Request.create('POST', '/avatar').setForm(upload);
+    // The body holds the file's bytes, so it's read as text only to
+    // look for the secret.
+    constant leaked = (string(request.body) ?? panic('the witness is UTF-8')).contains('SECRET');
+    return match (request.decodeForm(Avatar)) {
+        e: UnsupportedMediaType => e.message,
+        e: InvalidForm => e.message,
+        e: InvalidBody => e.message,
+        read: Avatar => `{read.caption}/{read.picture.clientName}/{leaked}`,
+    };
+};
+
+constant map = (user: { name: string }): string => Map(user).keys.toArray().join(',');
+// A `Map`'s value type comes from the fields its record's type lists,
+// so a subtype's others aren't entries even when its type is named:
+// here they would put a `string` the map's type doesn't say it holds.
+constant mapSubtype = (named: Named): string => Map(named).keys.toArray().join(',');
+constant query = (user: { name: string }): string => Query(user).keys.join(',');
+constant headers = (user: { name: string }): string => Headers(user).keys.join(',');
+
+// `==` compares the runtime tag and every field held: the narrowed
+// value is still a `User`, and isn't the anonymous record it reads as.
+constant same = (a: { name: string }, b: { name: string }): boolean => a == b;
+
+export constant main = (): {
+    compared: { narrowed: boolean, same: boolean },
+    forms: { multipart: string, urlencoded: string },
+    json: {
+        direct: string,
+        fromData: string,
+        inArray: string,
+        inUnion: string,
+        instant: string,
+        nested: string,
+        setJson: string,
+        subtype: string,
+    },
+    maps: { headers: string, map: string, query: string, subtype: string },
+    shown: Shown,
+} => {
+    constant user = User({ name: 'ann', passwordHash: 'SECRET' });
+    constant admin = Admin({ name: 'ann', passwordHash: 'SECRET' });
+    constant epoch = Timestamp.fromSeconds(0);
+    constant stamp = { at: epoch, secret: 'SECRET' };
+    constant cat = FormFile({
+        clientName: 'cat.png',
+        clientType: 'image/png',
+        contents: bytes('meow'),
+    });
+    return {
+        compared: { narrowed: same(user, { name: 'ann' }), same: same(user, user) },
+        forms: {
+            multipart: multipart(Upload({ secret: 'SECRET', caption: 'A cat', picture: cat })),
+            urlencoded: urlencoded(user),
+        },
+        json: {
+            direct: direct(user),
+            fromData: fromData(user),
+            inArray: inArray([user]),
+            inUnion: inUnion(user),
+            instant: instant(stamp),
+            nested: nested(Post({ title: 'Hello', author: user })),
+            setJson: setJson(user),
+            subtype: subtype(admin),
+        },
+        maps: {
+            headers: headers(user),
+            map: map(user),
+            query: query(user),
+            subtype: mapSubtype(admin),
+        },
+        shown: Shown({ held: user }),
+    };
+};

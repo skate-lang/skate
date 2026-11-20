@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a record held as an anonymous record type can't be bound in a SQL query, so a field it holds and the type doesn't list never reaches the database"
+---
+error[E0662]: `{ name: string }` can't be bound in a SQL query
+  ╭▸ src/index.sk8:9:89
+  │
+9 │ export constant bound = (user: { name: string }): Sql => sql`INSERT INTO users VALUES ({user})`;
+  │                                                                                         ━━━━ this is `{ name: string }`
+  │
+  ├ note: A SQL hole binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.
+  ╰ help: bind one of the record's fields, such as `{user.name}`

@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a locked session is saved, removed or released once; `release` gives the lock back without writing, so another request can change the session during a slow task, and locking again reads that change"
 ---
-fn index.carrying (src/index.sk8) params=1 captures=0 frame=51
+fn index.carrying (src/index.sk8) params=1 captures=0 frame=52
     ; r0=response r1=line r2=arg0 r3=arg1 r4=arg2 r5=entry r6=arg0 r7=arg1 r8=arg3 r9=arg2 r10=arg4 r11=arg5 r12=arg6
     0  GetField r13, r0, .headers, #0       ; 14:21
     1  LoadConst r14, "set-cookie"          ; 14:42
@@ -15,66 +15,67 @@ fn index.carrying (src/index.sk8) params=1 captures=0 frame=51
     8  LoadConst r7, "/"                    ; 15:34
     9  Move r2, r1                          ; 15:68
    10  LoadConst r3, ";"                    ; 15:79
-   11  Copy r18, r2                         ; 15:68
-   12  Copy r19, r3                         ; 15:79
-   13  Call r18, @skate.string.split#default.limit ; 15:68
-   14  Move r4, r18
-   15  Move r20, r2
-   16  Move r21, r3                         ; 15:79
-   17  Move r22, r4                         ; 15:68
-   18  Call r20, @skate.string.string.split
-   19  Move r17, r20
-   20  LoadInt r23, 0                       ; 15:85
-   21  IndexGet r5, r17, r23                ; 15:67
-   22  IsFailure r24, r5
-   23  JumpIfFalse r24, -> 26
-   24  LoadNull r16
+   11  Copy r19, r2                         ; 15:68
+   12  Copy r20, r3                         ; 15:79
+   13  Call r19, @skate.string.split#default.limit ; 15:68
+   14  Move r4, r19
+   15  Move r21, r2
+   16  Move r22, r3                         ; 15:79
+   17  Move r23, r4                         ; 15:68
+   18  Call r21, @skate.string.string.split
+   19  Move r18, r21
+   20  LoadInt r24, 0                       ; 15:85
+   21  IndexGet r5, r18, r24                ; 15:67
+   22  IsFailure r25, r5
+   23  JumpIfFalse r25, -> 26
+   24  LoadNull r17
    25  Jump -> 27
-   26  UnwrapOk r16, r5
-   27  IsNull r25, r16
-   28  JumpIfFalse r25, -> 30
-   29  LoadConst r16, ""                    ; 15:91
-   30  MakeRecord r15, { cookie: string }, r16 ; 15:57
-   31  CallNative r15, native map_from_record, 1 ; 15:49
-   32  Move r14, r15
-   33  Call r14, @skate.http.Headers.from
-   34  Move r8, r14
-   35  Copy r26, r6                         ; 15:27
-   36  Copy r27, r7                         ; 15:34
-   37  Call r26, @skate.http.Request.create#default.query ; 15:12
-   38  Move r9, r26
-   39  Copy r28, r6                         ; 15:27
-   40  Copy r29, r7                         ; 15:34
-   41  Copy r30, r9                         ; 15:12
-   42  Copy r31, r8                         ; 15:49
-   43  Call r28, @skate.http.Request.create#default.body ; 15:12
-   44  Move r10, r28
-   45  Copy r32, r6                         ; 15:27
-   46  Copy r33, r7                         ; 15:34
-   47  Copy r34, r9                         ; 15:12
-   48  Copy r35, r8                         ; 15:49
-   49  Copy r36, r10                        ; 15:12
-   50  Call r32, @skate.http.Request.create#default.params
-   51  Move r11, r32
-   52  Copy r37, r6                         ; 15:27
-   53  Copy r38, r7                         ; 15:34
-   54  Copy r39, r9                         ; 15:12
-   55  Copy r40, r8                         ; 15:49
-   56  Copy r41, r10                        ; 15:12
-   57  Copy r42, r11
-   58  Call r37, @skate.http.Request.create#default.clientAddress
-   59  Move r12, r37
-   60  Move r43, r6                         ; 15:27
-   61  Move r44, r7                         ; 15:34
-   62  Move r45, r9                         ; 15:12
-   63  Move r46, r8                         ; 15:49
-   64  Move r47, r10                        ; 15:12
-   65  Move r48, r11
-   66  Move r49, r12
-   67  LoadConst r50, type {}
-   68  Call r43, @skate.http.Request.create
-   69  Move r13, r43
-   70  Return r13
+   26  UnwrapOk r17, r5
+   27  IsNull r26, r17
+   28  JumpIfFalse r26, -> 30
+   29  LoadConst r17, ""                    ; 15:91
+   30  MakeRecord r15, { cookie: string }, r17 ; 15:57
+   31  LoadConst r16, type { cookie: string }
+   32  CallNative r15, native map_from_record, 2 ; 15:49
+   33  Move r14, r15
+   34  Call r14, @skate.http.Headers.from
+   35  Move r8, r14
+   36  Copy r27, r6                         ; 15:27
+   37  Copy r28, r7                         ; 15:34
+   38  Call r27, @skate.http.Request.create#default.query ; 15:12
+   39  Move r9, r27
+   40  Copy r29, r6                         ; 15:27
+   41  Copy r30, r7                         ; 15:34
+   42  Copy r31, r9                         ; 15:12
+   43  Copy r32, r8                         ; 15:49
+   44  Call r29, @skate.http.Request.create#default.body ; 15:12
+   45  Move r10, r29
+   46  Copy r33, r6                         ; 15:27
+   47  Copy r34, r7                         ; 15:34
+   48  Copy r35, r9                         ; 15:12
+   49  Copy r36, r8                         ; 15:49
+   50  Copy r37, r10                        ; 15:12
+   51  Call r33, @skate.http.Request.create#default.params
+   52  Move r11, r33
+   53  Copy r38, r6                         ; 15:27
+   54  Copy r39, r7                         ; 15:34
+   55  Copy r40, r9                         ; 15:12
+   56  Copy r41, r8                         ; 15:49
+   57  Copy r42, r10                        ; 15:12
+   58  Copy r43, r11
+   59  Call r38, @skate.http.Request.create#default.clientAddress
+   60  Move r12, r38
+   61  Move r44, r6                         ; 15:27
+   62  Move r45, r7                         ; 15:34
+   63  Move r46, r9                         ; 15:12
+   64  Move r47, r8                         ; 15:49
+   65  Move r48, r10                        ; 15:12
+   66  Move r49, r11
+   67  Move r50, r12
+   68  LoadConst r51, type {}
+   69  Call r44, @skate.http.Request.create
+   70  Move r13, r44
+   71  Return r13
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=124
     ; r0=result r1=db r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=arg4 r7=arg5 r8=arg6 r9=arg7 r10=result r11=sessions r12=arg0 r13=arg1 r14=arg2 r15=arg3 r16=arg4 r17=arg5 r18=arg6 r19=result r20=fresh r21=heldNew r22=arg0 r23=arg1 r24=arg2 r25=arg3 r26=result r27=made r28=request r29=result r30=first r31=before r32=spread r33=job r34=arg0 r35=arg1 r36=arg2 r37=arg3 r38=result r39=started r40=result r41=other r42=seen r43=spread r44=note r45=arg0 r46=arg1 r47=arg2 r48=arg3 r49=result r50=result r51=second r52=now r53=spread r54=job r55=arg0 r56=arg1 r57=arg2 r58=arg3 r59=result r60=arg0 r61=arg1 r62=arg2 r63=result r64=stored r65=result r66=looked r67=heldLocked r68=heldReleased r69=result r70=renaming r71=renamed r72=spread r73=name r74=arg0 r75=arg1 r76=arg2 r77=arg3 r78=result r79=arg0 r80=arg1 r81=arg2 r82=result r83=written r84=written r85=written r86=written

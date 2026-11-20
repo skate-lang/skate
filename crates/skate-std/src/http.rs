@@ -893,21 +893,20 @@ fn form_parts(
     file_tag: u16,
 ) -> Result<Vec<crate::multipart::Part>, Trap> {
     use crate::multipart::Part;
-    let (Value::Record(record), skate_bytecode::TypeDesc::Record { tag, args, .. }) = (value, ty)
-    else {
+    let Value::Record(record) = value else {
         return Err(panic(
             "a form is a record's fields: `setForm` takes a record",
         ));
     };
     let code = vm.code();
-    let layout = &code.layouts[usize::from(tag.0)];
+    // The fields the value's type lists, by name: a value held as a
+    // record type with fewer fields than it has sends only those. (A
+    // form without a file is written as JSON writes it, which sends a
+    // subtype's own fields when it's held as its named parent.)
+    let fields = skate_vm::written_fields(code, Some(ty), record, skate_vm::Narrowing::Every)
+        .ok_or_else(|| wrong("`setForm` of a record without a field its type lists"))?;
     let mut parts = Vec::new();
-    for ((field, field_ty), field_value) in layout
-        .fields
-        .iter()
-        .zip(&layout.field_types)
-        .zip(record.fields.iter())
-    {
+    for (field, field_ty, field_value) in fields {
         let name = code.fields[usize::from(field.0)].clone();
         let file = |value: &Value| Part::File {
             name: name.clone(),
@@ -938,7 +937,6 @@ fn form_parts(
                 )));
             }
             value => {
-                let field_ty = crate::json::substitute(field_ty, args);
                 let mut text = String::new();
                 crate::json::encode(vm, Some(&field_ty), value, &mut text)?;
                 let tree = crate::json::parse(&text)

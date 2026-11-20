@@ -18,103 +18,104 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=61
     6  PanicWithCause r8, r0                ; 38:72
     7  Jump -> 9                            ; 38:31
     8  UnwrapOk r1, r0
-    9  MakeRecord r6, {}, r7                ; 39:47
-   10  CallNative r6, native map_from_record, 1
-   11  Move r2, r6
-   12  LoadGlobal r8, g15 database          ; 40:19
-   13  LoadConst r9, "database"             ; 40:29
-   14  Move r7, r2                          ; 40:5
-   15  Call r7, @skate.map.Map.set
-   16  Move r2, r8
-   17  Move r6, r7
-   18  LoadGlobal r8, g16 cache             ; 41:19
-   19  LoadConst r9, "cache"                ; 41:26
-   20  Move r7, r2                          ; 41:5
-   21  Call r7, @skate.map.Map.set
-   22  Move r2, r8
-   23  Move r6, r7
-   24  LoadGlobal r8, g17 client            ; 42:19
-   25  LoadConst r9, "client"               ; 42:27
-   26  Move r7, r2                          ; 42:5
-   27  Call r7, @skate.map.Map.set
-   28  Move r2, r8
-   29  Move r6, r7
-   30  LoadGlobal r17, g15 database         ; 44:18
-   31  LoadGlobal r18, g16 cache            ; 44:30
-   32  Eq r16, r17, r18                     ; 44:18
-   33  ToText r15, r16, s64
-   34  LoadConst r19, "/"                   ; 44:16
-   35  ConcatStr r14, r15, r19
-   36  LoadGlobal r22, g15 database         ; 44:38
-   37  LoadGlobal r23, g17 client           ; 44:50
-   38  Eq r21, r22, r23                     ; 44:38
-   39  ToText r20, r21, s64
-   40  ConcatStr r13, r14, r20              ; 44:16
-   41  LoadConst r24, "/"
-   42  ConcatStr r12, r13, r24
-   43  LoadGlobal r27, g16 cache            ; 44:59
-   44  LoadGlobal r28, g17 client           ; 44:68
-   45  Eq r26, r27, r28                     ; 44:59
-   46  ToText r25, r26, s64
-   47  ConcatStr r7, r12, r25               ; 44:16
-   48  LoadGlobal r33, g15 database         ; 46:28
-   49  IndexGet r3, r2, r33                 ; 46:18
-   50  IsFailure r34, r3
-   51  JumpIfFalse r34, -> 54
-   52  LoadNull r32
-   53  Jump -> 55
-   54  UnwrapOk r32, r3
-   55  IsNull r35, r32
-   56  JumpIfFalse r35, -> 58
-   57  LoadConst r32, "none"                ; 46:41
-   58  LoadConst r36, "/"                   ; 46:16
-   59  ConcatStr r31, r32, r36
-   60  LoadGlobal r38, g16 cache            ; 46:60
-   61  IndexGet r4, r2, r38                 ; 46:50
-   62  IsFailure r39, r4
-   63  JumpIfFalse r39, -> 66
-   64  LoadNull r37
-   65  Jump -> 67
-   66  UnwrapOk r37, r4
-   67  IsNull r40, r37
-   68  JumpIfFalse r40, -> 70
-   69  LoadConst r37, "none"                ; 46:70
-   70  ConcatStr r30, r31, r37              ; 46:16
-   71  LoadConst r41, "/"
-   72  ConcatStr r29, r30, r41
-   73  LoadGlobal r43, g17 client           ; 46:89
-   74  IndexGet r5, r2, r43                 ; 46:79
-   75  IsFailure r44, r5
-   76  JumpIfFalse r44, -> 79
-   77  LoadNull r42
-   78  Jump -> 80
-   79  UnwrapOk r42, r5
-   80  IsNull r45, r42
-   81  JumpIfFalse r45, -> 83
-   82  LoadConst r42, "none"                ; 46:100
-   83  ConcatStr r8, r29, r42               ; 46:16
-   84  LoadGlobal r48, g15 database         ; 48:20
-   85  LoadGlobal r49, g16 cache            ; 48:30
-   86  LoadGlobal r50, g17 client           ; 48:37
-   87  MakeArray r46, r48, 3                ; 48:19
-   88  LoadGlobal r47, g17 client           ; 48:53
-   89  Call r46, @skate.array.$Item[].indexOf ; 48:19
-   90  Move r9, r46
-   91  LoadGlobal r54, g15 database         ; 49:17
-   92  LoadGlobal r55, g15 database         ; 49:29
-   93  Eq r53, r54, r55                     ; 49:17
-   94  ToText r52, r53, s64
-   95  LoadConst r56, "/"                   ; 49:15
-   96  ConcatStr r51, r52, r56
-   97  LoadGlobal r59, g15 database         ; 49:40
-   98  Eq r58, r59, r1
-   99  ToText r57, r58, s64
-  100  ConcatStr r10, r51, r57              ; 49:15
-  101  LoadGlobal r60, g18 services         ; 50:19
-  102  Call r60, @skate.set.Set.length
-  103  Move r11, r60
-  104  MakeRecord r6, { kinds: string, named: string, position: integer | null, same: string, services: integer }, r7 ; 43:12
-  105  Return r6
+    9  MakeRecord r6, {}, r8                ; 39:47
+   10  LoadConst r7, type {}
+   11  CallNative r6, native map_from_record, 2
+   12  Move r2, r6
+   13  LoadGlobal r8, g15 database          ; 40:19
+   14  LoadConst r9, "database"             ; 40:29
+   15  Move r7, r2                          ; 40:5
+   16  Call r7, @skate.map.Map.set
+   17  Move r2, r8
+   18  Move r6, r7
+   19  LoadGlobal r8, g16 cache             ; 41:19
+   20  LoadConst r9, "cache"                ; 41:26
+   21  Move r7, r2                          ; 41:5
+   22  Call r7, @skate.map.Map.set
+   23  Move r2, r8
+   24  Move r6, r7
+   25  LoadGlobal r8, g17 client            ; 42:19
+   26  LoadConst r9, "client"               ; 42:27
+   27  Move r7, r2                          ; 42:5
+   28  Call r7, @skate.map.Map.set
+   29  Move r2, r8
+   30  Move r6, r7
+   31  LoadGlobal r17, g15 database         ; 44:18
+   32  LoadGlobal r18, g16 cache            ; 44:30
+   33  Eq r16, r17, r18                     ; 44:18
+   34  ToText r15, r16, s64
+   35  LoadConst r19, "/"                   ; 44:16
+   36  ConcatStr r14, r15, r19
+   37  LoadGlobal r22, g15 database         ; 44:38
+   38  LoadGlobal r23, g17 client           ; 44:50
+   39  Eq r21, r22, r23                     ; 44:38
+   40  ToText r20, r21, s64
+   41  ConcatStr r13, r14, r20              ; 44:16
+   42  LoadConst r24, "/"
+   43  ConcatStr r12, r13, r24
+   44  LoadGlobal r27, g16 cache            ; 44:59
+   45  LoadGlobal r28, g17 client           ; 44:68
+   46  Eq r26, r27, r28                     ; 44:59
+   47  ToText r25, r26, s64
+   48  ConcatStr r7, r12, r25               ; 44:16
+   49  LoadGlobal r33, g15 database         ; 46:28
+   50  IndexGet r3, r2, r33                 ; 46:18
+   51  IsFailure r34, r3
+   52  JumpIfFalse r34, -> 55
+   53  LoadNull r32
+   54  Jump -> 56
+   55  UnwrapOk r32, r3
+   56  IsNull r35, r32
+   57  JumpIfFalse r35, -> 59
+   58  LoadConst r32, "none"                ; 46:41
+   59  LoadConst r36, "/"                   ; 46:16
+   60  ConcatStr r31, r32, r36
+   61  LoadGlobal r38, g16 cache            ; 46:60
+   62  IndexGet r4, r2, r38                 ; 46:50
+   63  IsFailure r39, r4
+   64  JumpIfFalse r39, -> 67
+   65  LoadNull r37
+   66  Jump -> 68
+   67  UnwrapOk r37, r4
+   68  IsNull r40, r37
+   69  JumpIfFalse r40, -> 71
+   70  LoadConst r37, "none"                ; 46:70
+   71  ConcatStr r30, r31, r37              ; 46:16
+   72  LoadConst r41, "/"
+   73  ConcatStr r29, r30, r41
+   74  LoadGlobal r43, g17 client           ; 46:89
+   75  IndexGet r5, r2, r43                 ; 46:79
+   76  IsFailure r44, r5
+   77  JumpIfFalse r44, -> 80
+   78  LoadNull r42
+   79  Jump -> 81
+   80  UnwrapOk r42, r5
+   81  IsNull r45, r42
+   82  JumpIfFalse r45, -> 84
+   83  LoadConst r42, "none"                ; 46:100
+   84  ConcatStr r8, r29, r42               ; 46:16
+   85  LoadGlobal r48, g15 database         ; 48:20
+   86  LoadGlobal r49, g16 cache            ; 48:30
+   87  LoadGlobal r50, g17 client           ; 48:37
+   88  MakeArray r46, r48, 3                ; 48:19
+   89  LoadGlobal r47, g17 client           ; 48:53
+   90  Call r46, @skate.array.$Item[].indexOf ; 48:19
+   91  Move r9, r46
+   92  LoadGlobal r54, g15 database         ; 49:17
+   93  LoadGlobal r55, g15 database         ; 49:29
+   94  Eq r53, r54, r55                     ; 49:17
+   95  ToText r52, r53, s64
+   96  LoadConst r56, "/"                   ; 49:15
+   97  ConcatStr r51, r52, r56
+   98  LoadGlobal r59, g15 database         ; 49:40
+   99  Eq r58, r59, r1
+  100  ToText r57, r58, s64
+  101  ConcatStr r10, r51, r57              ; 49:15
+  102  LoadGlobal r60, g18 services         ; 50:19
+  103  Call r60, @skate.set.Set.length
+  104  Move r11, r60
+  105  MakeRecord r6, { kinds: string, named: string, position: integer | null, same: string, services: integer }, r7 ; 43:12
+  106  Return r6
 
 fn index.database (src/index.sk8) params=0 captures=0 frame=5
     ; r0=result

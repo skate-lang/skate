@@ -197,7 +197,7 @@ fn index.respond(context%0: Context, request%1: Request, response%2: Response): 
 }
 
 fn index.chatted(user%0: string | null): string {
-    let mutable headers%1: Map<string, string> = map_from_record(record {  })
+    let mutable headers%1: Map<string, string> = map_from_record(record {  }, type {})
     if not_equal(user%0, null) {
         call_mutating @skate.map.Map.set(headers%1, "x-user", downcast(user%0 to string)) into headers%1
     }
@@ -249,7 +249,7 @@ fn index.run(table%0: Routes<Context, $Inner>, path%1: string, user%2: string | 
 }
 
 fn index.main(): { admin: string, after: string, caught: string, covered: string, differentUser: string, head: string, json: string, nested: string, noPrefix: string, notAdmin: string, onlyOuter: string, params: string, rootOfGroup: string, sectionBesideGroup: string, stranger: string, text: string, uncheckedGroup: string, uncovered: string, unmatched: string, webSocket: string } {
-    let crossSite%0: Map<string, string> = map_from_record(record { "https://evil.example", "cross-site" })
+    let crossSite%0: Map<string, string> = map_from_record(record { "https://evil.example", "cross-site" }, type { origin: string, sec-fetch-site: string })
     return {
         let written%111: string = {
             let arg0%1: Routes<Context, UserContext> = g19
@@ -539,5 +539,5 @@ fn index.run#default.method(table%0: Routes<Context, $Inner>, path%1: string, us
 }
 
 fn index.run#default.headers(table%0: Routes<Context, $Inner>, path%1: string, user%2: string | null, method%3: Method): Map<string, string> {
-    return map_from_record(record {  })
+    return map_from_record(record {  }, type {})
 }

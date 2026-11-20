@@ -29,23 +29,24 @@ fn index.level (src/index.sk8) params=1 captures=0 frame=6
 
 fn index.names (src/index.sk8) params=0 captures=0 frame=5
     ; r0=out
-    0  MakeRecord r1, {}, r2                ; 22:41
-    1  CallNative r1, native map_from_record, 1
-    2  Move r0, r1
-    3  LoadInt r3, 1                        ; 23:13
-    4  LoadConst r4, "one"                  ; 23:16
-    5  Move r2, r0                          ; 23:5
-    6  Call r2, @skate.map.Map.set
-    7  Move r0, r3
-    8  Move r1, r2
-    9  LoadInt r3, 2                        ; 24:13
-   10  LoadConst r4, "two"                  ; 24:16
-   11  Move r2, r0                          ; 24:5
-   12  Call r2, @skate.map.Map.set
-   13  Move r0, r3
-   14  Move r1, r2
-   15  Move r1, r0                          ; 25:12
-   16  Return r1
+    0  MakeRecord r1, {}, r3                ; 22:41
+    1  LoadConst r2, type {}
+    2  CallNative r1, native map_from_record, 2
+    3  Move r0, r1
+    4  LoadInt r3, 1                        ; 23:13
+    5  LoadConst r4, "one"                  ; 23:16
+    6  Move r2, r0                          ; 23:5
+    7  Call r2, @skate.map.Map.set
+    8  Move r0, r3
+    9  Move r1, r2
+   10  LoadInt r3, 2                        ; 24:13
+   11  LoadConst r4, "two"                  ; 24:16
+   12  Move r2, r0                          ; 24:5
+   13  Call r2, @skate.map.Map.set
+   14  Move r0, r3
+   15  Move r1, r2
+   16  Move r1, r0                          ; 25:12
+   17  Return r1
 
 fn index.tags (src/index.sk8) params=1 captures=0 frame=3
     ; r0=words
@@ -58,13 +59,14 @@ fn index.limit (src/index.sk8) params=0 captures=0 frame=1
     0  LoadInt r0, 1000                     ; 15:29
     1  Return r0
 
-fn index.prices (src/index.sk8) params=0 captures=0 frame=4
-    0  LoadConst r2, 1.20d                  ; 17:39
-    1  LoadConst r3, 0.95d                  ; 17:51
-    2  MakeRecord r1, { apple: decimal, pear: decimal }, r2 ; 17:30
-    3  CallNative r1, native map_from_record, 1 ; 17:26
-    4  Move r0, r1
-    5  Return r0
+fn index.prices (src/index.sk8) params=0 captures=0 frame=5
+    0  LoadConst r3, 1.20d                  ; 17:39
+    1  LoadConst r4, 0.95d                  ; 17:51
+    2  MakeRecord r1, { apple: decimal, pear: decimal }, r3 ; 17:30
+    3  LoadConst r2, type { apple: decimal, pear: decimal }
+    4  CallNative r1, native map_from_record, 2 ; 17:26
+    5  Move r0, r1
+    6  Return r0
 
 fn index.entries (src/index.sk8) params=0 captures=0 frame=4
     0  LoadGlobal r2, g16 prices            ; 30:31

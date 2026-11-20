@@ -8,7 +8,7 @@
 use indexmap::IndexMap;
 use rust_decimal::Decimal;
 use skate_bytecode::{FunctionId, Layout, TypeDesc, Width};
-use skate_vm::{Args, Json, Key, Trap, Value, Vm};
+use skate_vm::{Args, Json, Key, Narrowing, Trap, Value, Vm, written_fields};
 
 use crate::{Natives, panic, wrong};
 
@@ -1287,28 +1287,7 @@ pub(crate) fn quoted(text: &str) -> String {
     out
 }
 
-/// A field's type with the record type's arguments put in.
-pub(crate) fn substitute(ty: &TypeDesc, args: &[TypeDesc]) -> TypeDesc {
-    let all = |types: &[TypeDesc]| types.iter().map(|t| substitute(t, args)).collect();
-    match ty {
-        TypeDesc::Param(index) => args
-            .get(usize::from(*index))
-            .cloned()
-            .unwrap_or(TypeDesc::Null),
-        TypeDesc::Union(members) => TypeDesc::Union(all(members)),
-        TypeDesc::Array(item) => TypeDesc::Array(Box::new(substitute(item, args))),
-        TypeDesc::Record {
-            tag,
-            args: inner,
-            defaults,
-        } => TypeDesc::Record {
-            tag: *tag,
-            args: all(inner),
-            defaults: defaults.clone(),
-        },
-        other => other.clone(),
-    }
-}
+pub(crate) use skate_vm::substitute;
 
 /// A number's value if it's whole: `3`, `3.0` and `3e0` are.
 fn whole(text: &str) -> Option<i128> {
@@ -1362,13 +1341,17 @@ fn exact_decimal(text: &str) -> Option<Decimal> {
 /// a difference -- a `Timestamp` is written as RFC 3339 rather than as
 /// the microseconds it holds. Where the two disagree the value wins,
 /// which is what keeps a record of a subtype writing its own fields
-/// rather than only the ones its declared type has.
+/// rather than only the ones its declared type has. The exception is
+/// an anonymous record type, which a record with more fields fits: it
+/// writes only the fields the type lists (`skate_vm::written_fields`),
+/// since those are all the code holding it can read.
 pub fn encode(
     vm: &Vm<'_>,
     ty: Option<&TypeDesc>,
     value: &Value,
     out: &mut String,
 ) -> Result<(), Trap> {
+    let held = ty;
     let ty = ty.and_then(|ty| member_of(ty, value));
     if let (Some(TypeDesc::Timestamp), Value::Int(micros)) = (ty, value) {
         write_string(&crate::timestamp::iso(*micros)?, out);
@@ -1404,24 +1387,18 @@ pub fn encode(
         }
         Value::Record(record) => {
             let code = vm.code();
-            let layout = &code.layouts[usize::from(record.tag)];
-            // A field's type comes from the record's own layout, so a
-            // value of a subtype keeps every field it has. Only the
-            // type's arguments have to come from the descriptor, and
-            // only when it describes this very layout.
-            let args: &[TypeDesc] = match ty {
-                Some(TypeDesc::Record { tag, args, .. }) if tag.0 == record.tag => args,
-                _ => &[],
-            };
+            // A union's member is found by the record's own layout, and
+            // `member_of` knows no other: the descriptor as given finds
+            // an anonymous record type in a union too.
+            let fields = written_fields(code, ty.or(held), record, Narrowing::Anonymous)
+                .ok_or_else(|| wrong("JSON of a record without a field its type lists"))?;
             out.push('{');
-            let fields = layout.fields.iter().zip(&layout.field_types);
-            for (i, ((field, field_ty), item)) in fields.zip(record.fields.iter()).enumerate() {
+            for (i, (field, field_ty, item)) in fields.into_iter().enumerate() {
                 if i > 0 {
                     out.push(',');
                 }
                 write_string(&code.fields[usize::from(field.0)], out);
                 out.push(':');
-                let field_ty = substitute(field_ty, args);
                 encode(vm, Some(&field_ty), item, out)?;
             }
             out.push('}');

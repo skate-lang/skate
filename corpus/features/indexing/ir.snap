@@ -54,7 +54,7 @@ fn index.byKey(settings%0: Settings): string {
 fn index.written(): string {
     let mutable items%0: string[] = ["a", "b"]: string[]
     items%0[1: integer] = "c"
-    let mutable counts%1: Map<string, integer> = map_from_record(record { 1: integer })
+    let mutable counts%1: Map<string, integer> = map_from_record(record { 1: integer }, type { apple: integer })
     counts%1["apple"] = add({
         let entry%2: Result<integer, MissingKey> = get(counts%1, "apple")
         if(is_failure(entry%2), panic("no entry to update at this key"), unwrap_ok(entry%2))
@@ -120,7 +120,7 @@ fn index.nested(): string {
 }
 
 fn index.main(): { byKey: string, lenient: string, nested: string, precise: string, safe: string, written: string } {
-    let prices%0: Map<string, decimal> = map_from_record(record { 1.20: decimal })
+    let prices%0: Map<string, decimal> = map_from_record(record { 1.20: decimal }, type { apple: decimal })
     return {
         let written%1: string = call index.lenient(["a", "b"]: string[], prices%0)
         let written%2: string = call index.precise(["a"]: string[], prices%0)

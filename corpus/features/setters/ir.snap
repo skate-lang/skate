@@ -81,7 +81,7 @@ fn index.main(): { array: string, assigned: string, built: string, compound: str
     let posted%22: Request = {
         let arg0%15: Method = coerce("POST" to Method)
         let arg1%16: string = "/products"
-        let arg3%17: Headers = call @skate.http.Headers.from(map_from_record(record { "application/x-www-form-urlencoded" }))
+        let arg3%17: Headers = call @skate.http.Headers.from(map_from_record(record { "application/x-www-form-urlencoded" }, type { content-type: string }))
         let arg4%18: bytes = bytes_from_text("title=Fan&sku=+m-4&cents=5")
         let arg2%19: Query = call @skate.http.Request.create#default.query(arg0%15, arg1%16)
         let arg5%20: {} = call @skate.http.Request.create#default.params(arg0%15, arg1%16, arg2%19, arg3%17, arg4%18)
@@ -101,7 +101,7 @@ fn index.main(): { array: string, assigned: string, built: string, compound: str
     let asked%36: Request = {
         let arg0%29: Method = coerce("GET" to Method)
         let arg1%30: string = "/products"
-        let arg2%31: Query = call @skate.http.Query.from(map_from_record(record { "9", " q-2", "Cup" }))
+        let arg2%31: Query = call @skate.http.Query.from(map_from_record(record { "9", " q-2", "Cup" }, type { cents: string, sku: string, title: string }))
         let arg3%32: Headers = call @skate.http.Request.create#default.headers(arg0%29, arg1%30, arg2%31)
         let arg4%33: bytes = call @skate.http.Request.create#default.body(arg0%29, arg1%30, arg2%31, arg3%32)
         let arg5%34: {} = call @skate.http.Request.create#default.params(arg0%29, arg1%30, arg2%31, arg3%32, arg4%33)
@@ -121,7 +121,7 @@ fn index.main(): { array: string, assigned: string, built: string, compound: str
     let set%48: Product = {
         let result%47: Result<Product, DecodeError> = {
             let arg0%43: Product = type Product
-            let arg1%44: Map<string, string> = map_from_record(record { "3", " e-7", "Env" })
+            let arg1%44: Map<string, string> = map_from_record(record { "3", " e-7", "Env" }, type { cents: string, sku: string, title: string })
             let arg2%45: integer | null = call @skate.process.Environment.decode#default.maxIssues(arg0%43, arg1%44)
             let arg3%46: Validator<Product> | null = call @skate.process.Environment.decode#default.rules(arg0%43, arg1%44, arg2%45)
             call @skate.process.Environment.decode(arg0%43, arg1%44, arg2%45, arg3%46)

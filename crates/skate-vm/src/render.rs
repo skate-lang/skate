@@ -3,7 +3,9 @@
 //! shown as the `{ key, value }` records a `for` loop gives, since a
 //! map with keys that aren't strings has no literal form to show.
 
-use skate_bytecode::{Code, Width};
+use skate_bytecode::{Code, TypeDesc, Width};
+
+use crate::fields::{Narrowing, written_as, written_fields};
 
 use crate::value::{Json, Value};
 
@@ -34,19 +36,24 @@ pub fn text(value: &Value, w: Width) -> String {
 
 pub fn render(code: &Code, value: &Value) -> String {
     let mut out = String::new();
-    write(code, value, &mut out);
+    write(code, None, value, &mut out);
     out
 }
 
-fn write(code: &Code, value: &Value, out: &mut String) {
-    let list = |items: &mut dyn Iterator<Item = &Value>, out: &mut String| {
-        for (i, item) in items.enumerate() {
-            if i > 0 {
-                out.push_str(", ");
+/// `ty` is the type the value is held as, where a record's layout says
+/// it: a field typed as an anonymous record shows only the fields that
+/// type lists, as JSON writes it, since a log or an error page is
+/// written out as surely as a response is (`written_fields`).
+fn write(code: &Code, ty: Option<&TypeDesc>, value: &Value, out: &mut String) {
+    let list =
+        |items: &mut dyn Iterator<Item = &Value>, item_ty: Option<&TypeDesc>, out: &mut String| {
+            for (i, item) in items.enumerate() {
+                if i > 0 {
+                    out.push_str(", ");
+                }
+                write(code, item_ty, item, out);
             }
-            write(code, item, out);
-        }
-    };
+        };
     match value {
         // Whatever it holds, never shown: logs, error pages and test
         // failures all render through here.
@@ -79,27 +86,39 @@ fn write(code: &Code, value: &Value, out: &mut String) {
         }
         Value::Array(items) => {
             out.push('[');
-            list(&mut items.iter(), out);
+            let item_ty = held(ty, |member| match member {
+                TypeDesc::Array(item) => Some(&**item),
+                _ => None,
+            });
+            list(&mut items.iter(), item_ty, out);
             out.push(']');
         }
         Value::Record(record) => {
-            let layout = &code.layouts[usize::from(record.tag)];
+            let (shown_as, _) = written_as(code, ty, record, Narrowing::Anonymous);
+            let layout = &code.layouts[usize::from(shown_as)];
+            let Some(fields) = written_fields(code, ty, record, Narrowing::Anonymous) else {
+                // Not a record of its type, which the checker rules
+                // out: shown without its fields rather than with ones
+                // the type doesn't list.
+                out.push_str("{ … }");
+                return;
+            };
             if layout.named {
                 out.push_str(&layout.name);
                 out.push(' ');
             }
-            if record.fields.is_empty() {
+            if fields.is_empty() {
                 out.push_str("{}");
                 return;
             }
             out.push_str("{ ");
-            for (i, (field, value)) in layout.fields.iter().zip(&record.fields).enumerate() {
+            for (i, (field, field_ty, value)) in fields.into_iter().enumerate() {
                 if i > 0 {
                     out.push_str(", ");
                 }
                 out.push_str(&code.fields[usize::from(field.0)]);
                 out.push_str(": ");
-                write(code, value, out);
+                write(code, Some(&field_ty), value, out);
             }
             out.push_str(" }");
         }
@@ -109,21 +128,25 @@ fn write(code: &Code, value: &Value, out: &mut String) {
             // the clearest shape rather than one that could be pasted
             // back: `Map(…)` converts a record.
             out.push_str("Map([");
+            let value_ty = held(ty, |member| match member {
+                TypeDesc::Map(_, value) => Some(&**value),
+                _ => None,
+            });
             for (i, (k, v)) in map.iter().enumerate() {
                 if i > 0 {
                     out.push_str(", ");
                 }
                 out.push_str("{ key: ");
-                write(code, &k.0, out);
+                write(code, None, &k.0, out);
                 out.push_str(", value: ");
-                write(code, v, out);
+                write(code, value_ty, v, out);
                 out.push_str(" }");
             }
             out.push_str("])");
         }
         Value::Set(set) => {
             out.push_str("Set([");
-            list(&mut set.iter().map(|k| &k.0), out);
+            list(&mut set.iter().map(|k| &k.0), None, out);
             out.push_str("])");
         }
         Value::Closure(closure) => {
@@ -132,12 +155,12 @@ fn write(code: &Code, value: &Value, out: &mut String) {
         }
         Value::Failure(failure) => {
             out.push_str("failure(");
-            write(code, &failure.error, out);
+            write(code, None, &failure.error, out);
             out.push(')');
         }
         Value::Ok(inner) => {
             out.push_str("ok(");
-            write(code, inner, out);
+            write(code, None, inner, out);
             out.push(')');
         }
         Value::Iterator(_) => out.push_str("<iterator>"),
@@ -167,7 +190,7 @@ fn write(code: &Code, value: &Value, out: &mut String) {
                     crate::value::SqlPiece::Text(text) => out.push_str(text),
                     crate::value::SqlPiece::Bind(value, _) => {
                         out.push('{');
-                        write(code, value, out);
+                        write(code, None, value, out);
                         out.push('}');
                     }
                     crate::value::SqlPiece::Placeholder(name) => {
@@ -221,6 +244,18 @@ fn write(code: &Code, value: &Value, out: &mut String) {
             }
             out.push('`');
         }
+    }
+}
+
+/// What `part` finds in `ty`, or in the member of a union it finds it
+/// in: an array's item type, a map's value type.
+fn held<'t>(
+    ty: Option<&'t TypeDesc>,
+    part: impl Fn(&'t TypeDesc) -> Option<&'t TypeDesc>,
+) -> Option<&'t TypeDesc> {
+    match ty? {
+        TypeDesc::Union(members) => members.iter().find_map(part),
+        ty => part(ty),
     }
 }
 

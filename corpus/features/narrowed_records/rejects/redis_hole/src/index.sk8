@@ -1,0 +1,11 @@
+// feature: a record held as an anonymous record type can't fill a `redis` hole, so a field it holds and the type doesn't list never reaches a command
+// describes: "Redis"
+// expect: error E0698
+
+import @skate.redis [redis, RedisCommand];
+
+type User = { name: string, passwordHash: string };
+
+export constant hole = (user: { name: string }): RedisCommand => redis`HSET profile {user}`;
+
+export constant main = (): RedisCommand => hole(User({ name: 'ann', passwordHash: 'SECRET' }));

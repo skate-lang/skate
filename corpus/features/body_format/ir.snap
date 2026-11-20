@@ -24,7 +24,7 @@ fn index.format(headers%0: Headers): string {
 }
 
 fn index.of(contentType%0: string): string {
-    return call index.format(call @skate.http.Headers.from(map_from_record(record { contentType%0 })))
+    return call index.format(call @skate.http.Headers.from(map_from_record(record { contentType%0 }, type { content-type: string })))
 }
 
 fn index.main(): { absent: string, form: string, formUpper: string, json: string, jsonSuffix: string, jsonUpper: string, jsonish: string, multipart: string, other: string } {
@@ -37,7 +37,7 @@ fn index.main(): { absent: string, form: string, formUpper: string, json: string
         let written%5: string = call index.of("Application/X-WWW-Form-Urlencoded")
         let written%6: string = call index.of("multipart/form-data; boundary=abc")
         let written%7: string = call index.of("text/plain")
-        let written%8: string = call index.format(call @skate.http.Headers.from(map_from_record(record {  })))
+        let written%8: string = call index.format(call @skate.http.Headers.from(map_from_record(record {  }, type {})))
         record { written%8, written%4, written%5, written%0, written%1, written%2, written%3, written%6, written%7 }
     }
 }

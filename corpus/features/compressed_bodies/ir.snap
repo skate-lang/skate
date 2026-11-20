@@ -51,7 +51,7 @@ fn index.refusal(failed%0: UnsupportedMediaType): string {
 }
 
 fn index.main(): { explicit: string, form: string, identity: string, json: string, jsonMessage: string, status: integer, wrongType: string } {
-    let compressed%0: Request = call index.gzipped(call @skate.http.Headers.from(map_from_record(record { "gzip", "application/json" })))
+    let compressed%0: Request = call index.gzipped(call @skate.http.Headers.from(map_from_record(record { "gzip", "application/json" }, type { content-encoding: string, content-type: string })))
     let refused%7: UnsupportedMediaType = {
         let matched%5: Result<Signing, UnsupportedMediaType | InvalidBody | InvalidJsonBody> = {
             let arg0%1: Request = compressed%0
@@ -70,7 +70,7 @@ fn index.main(): { explicit: string, form: string, identity: string, json: strin
         let arg1%9: CompressionFormat = coerce("gzip" to CompressionFormat)
         let arg2%10: CompressionLevel = call @skate.compression.compress#default.level(arg0%8, arg1%9)
         call @skate.compression.compress(arg0%8, arg1%9, arg2%10)
-    }, call @skate.http.Headers.from(map_from_record(record { "gzip", "application/x-www-form-urlencoded" })))
+    }, call @skate.http.Headers.from(map_from_record(record { "gzip", "application/x-www-form-urlencoded" }, type { content-encoding: string, content-type: string })))
     let body%13: bytes = {
         let result%12: Result<bytes, DecompressError> = call @skate.compression.decompress(compressed%0.body#1, coerce("gzip" to CompressionFormat), 1000: integer)
         if(is_failure(result%12), panic("gzip", cause: result%12), unwrap_ok(result%12))
@@ -88,8 +88,8 @@ fn index.main(): { explicit: string, form: string, identity: string, json: strin
         }
         if(is_failure(result%19), panic("JSON", cause: result%19), unwrap_ok(result%19))
     }
-    let plain%21: Request = call index.posted(g15, call @skate.http.Headers.from(map_from_record(record { "identity", "application/json" })))
-    let wrongType%22: Request = call index.gzipped(call @skate.http.Headers.from(map_from_record(record { "gzip", "text/plain" })))
+    let plain%21: Request = call index.posted(g15, call @skate.http.Headers.from(map_from_record(record { "identity", "application/json" }, type { content-encoding: string, content-type: string })))
+    let wrongType%22: Request = call index.gzipped(call @skate.http.Headers.from(map_from_record(record { "gzip", "text/plain" }, type { content-encoding: string, content-type: string })))
     return {
         let written%40: string = call index.refusal(refused%7)
         let written%41: string = call @skate.http.UnsupportedMediaType.message(refused%7)

@@ -98,7 +98,7 @@ fn index.main(): { associated: string, bytes: integer, captured: string, compose
     let value%1: Élève = zoé%0
     let prénom%2: string = value%1.prénom#0
     let âge%3: integer = value%1.âge#1
-    let écrits%4: Map<string, integer> = map_from_record(record { 3: integer, 2: integer, 1: integer, 4: integer })
+    let écrits%4: Map<string, integer> = map_from_record(record { 3: integer, 2: integer, 1: integer, 4: integer }, type { a: integer, z: integer, é: integer, 名: integer })
     let mutable prénoms%5: string[] = []: string[]
     let items%6: Élève[] = [zoé%0, call lib.élèves.Élève.créer("Léa")]: Élève[]
     let mutable index%7: integer = 0: integer
@@ -116,7 +116,7 @@ fn index.main(): { associated: string, bytes: integer, captured: string, compose
         let written%15: integer = call @skate.string.string.byteLength(call @skate.json.Json.encode(record { 1: integer }, type { café: integer }))
         let written%16: string = call_value crier%9()
         let written%17: boolean = equal({
-            let entry%10: Result<string, IndexOutOfRange> = get(call @skate.iterator.Iterator.toArray(call @skate.map.Map.keys(map_from_record(record { 1: integer }))), 0: integer)
+            let entry%10: Result<string, IndexOutOfRange> = get(call @skate.iterator.Iterator.toArray(call @skate.map.Map.keys(map_from_record(record { 1: integer }, type { café: integer }))), 0: integer)
             if(is_failure(entry%10), coerce(null to string | null), coerce(unwrap_ok(entry%10) to string | null))
         }, "café")
         let written%18: string = add(add(prénom%2, "/"), to_text(âge%3))

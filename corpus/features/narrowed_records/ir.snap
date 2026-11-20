@@ -1,0 +1,131 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a value held as an anonymous record type with fewer fields than it has is written out with only the fields that type lists: JSON, `setJson`, `setForm` (urlencoded and multipart), `Map`, `Query`, `Headers` and a value's rendering"
+---
+fn index.direct(user%0: { name: string }): string {
+    return call @skate.json.Json.encode(user%0, type { name: string })
+}
+
+fn index.inUnion(user%0: { name: string } | null): string {
+    return call @skate.json.Json.encode(user%0, type { name: string } | null)
+}
+
+fn index.inArray(users%0: { name: string }[]): string {
+    return call @skate.json.Json.encode(users%0, type { name: string }[])
+}
+
+fn index.nested(post%0: { author: { name: string } }): string {
+    return call @skate.json.Json.encode(post%0, type { author: { name: string } })
+}
+
+fn index.instant(stamp%0: { at: Timestamp }): string {
+    return call @skate.json.Json.encode(stamp%0, type { at: Timestamp })
+}
+
+fn index.fromData(user%0: { name: string }): string {
+    return call @skate.json.Json.encode(call @skate.json.Json.fromData(user%0, type { name: string }), type Json)
+}
+
+fn index.setJson(user%0: { name: string }): string {
+    return {
+        let result%8: Result<string, InvalidUtf8> = text_from_bytes(call @skate.http.$M extends Message.setJson({
+            let arg0%1: Method = coerce("POST" to Method)
+            let arg1%2: string = "/users"
+            let arg2%3: Query = call @skate.http.Request.create#default.query(arg0%1, arg1%2)
+            let arg3%4: Headers = call @skate.http.Request.create#default.headers(arg0%1, arg1%2, arg2%3)
+            let arg4%5: bytes = call @skate.http.Request.create#default.body(arg0%1, arg1%2, arg2%3, arg3%4)
+            let arg5%6: {} = call @skate.http.Request.create#default.params(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5)
+            let arg6%7: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6)
+            call @skate.http.Request.create(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6, arg6%7, type {})
+        }, user%0, type { name: string }).body#1)
+        if(is_failure(result%8), panic("a JSON body is UTF-8", cause: result%8), unwrap_ok(result%8))
+    }
+}
+
+fn index.subtype(named%0: Named): string {
+    return call @skate.json.Json.encode(named%0, type Named)
+}
+
+fn index.urlencoded(user%0: { name: string }): string {
+    return {
+        let result%8: Result<string, InvalidUtf8> = text_from_bytes(call @skate.http.$M extends Message.setForm({
+            let arg0%1: Method = coerce("POST" to Method)
+            let arg1%2: string = "/users"
+            let arg2%3: Query = call @skate.http.Request.create#default.query(arg0%1, arg1%2)
+            let arg3%4: Headers = call @skate.http.Request.create#default.headers(arg0%1, arg1%2, arg2%3)
+            let arg4%5: bytes = call @skate.http.Request.create#default.body(arg0%1, arg1%2, arg2%3, arg3%4)
+            let arg5%6: {} = call @skate.http.Request.create#default.params(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5)
+            let arg6%7: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6)
+            call @skate.http.Request.create(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6, arg6%7, type {})
+        }, user%0, type { name: string }).body#1)
+        if(is_failure(result%8), panic("a form is UTF-8", cause: result%8), unwrap_ok(result%8))
+    }
+}
+
+fn index.multipart(upload%0: { caption: string, picture: FormFile }): string {
+    let request%8: Request = call @skate.http.$M extends Message.setForm({
+        let arg0%1: Method = coerce("POST" to Method)
+        let arg1%2: string = "/avatar"
+        let arg2%3: Query = call @skate.http.Request.create#default.query(arg0%1, arg1%2)
+        let arg3%4: Headers = call @skate.http.Request.create#default.headers(arg0%1, arg1%2, arg2%3)
+        let arg4%5: bytes = call @skate.http.Request.create#default.body(arg0%1, arg1%2, arg2%3, arg3%4)
+        let arg5%6: {} = call @skate.http.Request.create#default.params(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5)
+        let arg6%7: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6)
+        call @skate.http.Request.create(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6, arg6%7, type {})
+    }, upload%0, type { caption: string, picture: FormFile })
+    let leaked%10: boolean = call @skate.string.string.contains({
+        let result%9: Result<string, InvalidUtf8> = text_from_bytes(request%8.body#1)
+        if(is_failure(result%9), panic("the witness is UTF-8", cause: result%9), unwrap_ok(result%9))
+    }, "SECRET")
+    return {
+        let matched%15: Result<Avatar, UnsupportedMediaType | InvalidForm | InvalidBody> = {
+            let arg0%11: Request = request%8
+            let arg1%12: Avatar = type Avatar
+            let arg2%13: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%11, arg1%12)
+            let arg3%14: Validator<Avatar> | null = call @skate.http.decodeForm#default.rules(arg0%11, arg1%12, arg2%13)
+            call @skate.http.Request.decodeForm(arg0%11, arg1%12, arg2%13, arg3%14)
+        }
+        if(test(matched%15 is UnsupportedMediaType), {
+            let e%16: UnsupportedMediaType = downcast(matched%15 to UnsupportedMediaType)
+            call @skate.http.UnsupportedMediaType.message(e%16)
+        }, if(test(matched%15 is InvalidForm), {
+            let e%17: InvalidForm = downcast(matched%15 to InvalidForm)
+            call @skate.http.InvalidForm.message(e%17)
+        }, if(test(matched%15 is InvalidBody), {
+            let e%18: InvalidBody = downcast(matched%15 to InvalidBody)
+            call @skate.errors.DecodeError.message(coerce(e%18 to DecodeError))
+        }, if(test(matched%15 is Avatar), {
+            let read%19: Avatar = downcast(matched%15 to Avatar)
+            add(add(add(add(read%19.caption#0, "/"), read%19.picture#1.clientName#0), "/"), to_text(leaked%10))
+        }, unreachable))))
+    }
+}
+
+fn index.map(user%0: { name: string }): string {
+    return call @skate.array.string[].join(call @skate.iterator.Iterator.toArray(call @skate.map.Map.keys(map_from_record(user%0, type { name: string }))), ",")
+}
+
+fn index.mapSubtype(named%0: Named): string {
+    return call @skate.array.string[].join(call @skate.iterator.Iterator.toArray(call @skate.map.Map.keys(map_from_record(named%0, type Named))), ",")
+}
+
+fn index.query(user%0: { name: string }): string {
+    return call @skate.array.string[].join(call @skate.http.Query.keys(call @skate.http.Query.from(map_from_record(user%0, type { name: string }))), ",")
+}
+
+fn index.headers(user%0: { name: string }): string {
+    return call @skate.array.string[].join(call @skate.http.Headers.keys(call @skate.http.Headers.from(map_from_record(user%0, type { name: string }))), ",")
+}
+
+fn index.same(a%0: { name: string }, b%1: { name: string }): boolean {
+    return equal(a%0, b%1)
+}
+
+fn index.main(): { compared: { narrowed: boolean, same: boolean }, forms: { multipart: string, urlencoded: string }, json: { direct: string, fromData: string, inArray: string, inUnion: string, instant: string, nested: string, setJson: string, subtype: string }, maps: { headers: string, map: string, query: string, subtype: string }, shown: Shown } {
+    let user%0: User = User { "ann", "SECRET" }
+    let admin%1: Admin = Admin { "ann", "SECRET" }
+    let epoch%2: Timestamp = call @skate.timestamp.Timestamp.fromSeconds(0: integer)
+    let stamp%3: { at: Timestamp, secret: string } = record { epoch%2, "SECRET" }
+    let cat%4: FormFile = FormFile { "cat.png", "image/png", bytes_from_text("meow") }
+    return record { record { call index.same(coerce(user%0 to { name: string }), record { "ann" }), call index.same(coerce(user%0 to { name: string }), coerce(user%0 to { name: string })) }, record { call index.multipart(coerce(Upload { "SECRET", "A cat", cat%4 } to { caption: string, picture: FormFile })), call index.urlencoded(coerce(user%0 to { name: string })) }, record { call index.direct(coerce(user%0 to { name: string })), call index.fromData(coerce(user%0 to { name: string })), call index.inArray([coerce(user%0 to { name: string })]: { name: string }[]), call index.inUnion(coerce(user%0 to { name: string } | null)), call index.instant(coerce(stamp%3 to { at: Timestamp })), call index.nested(coerce(Post { "Hello", user%0 } to { author: { name: string } })), call index.setJson(coerce(user%0 to { name: string })), call index.subtype(coerce(admin%1 to Named)) }, record { call index.headers(coerce(user%0 to { name: string })), call index.map(coerce(user%0 to { name: string })), call index.query(coerce(user%0 to { name: string })), call index.mapSubtype(coerce(admin%1 to Named)) }, Shown { coerce(user%0 to { name: string }) } }
+}

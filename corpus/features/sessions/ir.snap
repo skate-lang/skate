@@ -15,7 +15,7 @@ fn index.carrying(response%0: Response): Request {
                 call @skate.string.string.split(arg0%2, arg1%3, arg2%4)
             }, 0: integer)
             if(is_failure(entry%5), coerce(null to string | null), coerce(unwrap_ok(entry%5) to string | null))
-        }, "") }))
+        }, "") }, type { cookie: string }))
         let arg2%9: Query = call @skate.http.Request.create#default.query(arg0%6, arg1%7)
         let arg4%10: bytes = call @skate.http.Request.create#default.body(arg0%6, arg1%7, arg2%9, arg3%8)
         let arg5%11: {} = call @skate.http.Request.create#default.params(arg0%6, arg1%7, arg2%9, arg3%8, arg4%10)
@@ -98,7 +98,7 @@ fn index.main(): { cookie: string, expiry: string, insecure: string, large: stri
     let forged%48: Request = {
         let arg0%41: Method = coerce("GET" to Method)
         let arg1%42: string = "/"
-        let arg3%43: Headers = call @skate.http.Headers.from(map_from_record(record { "__Host-session=made-up" }))
+        let arg3%43: Headers = call @skate.http.Headers.from(map_from_record(record { "__Host-session=made-up" }, type { cookie: string }))
         let arg2%44: Query = call @skate.http.Request.create#default.query(arg0%41, arg1%42)
         let arg4%45: bytes = call @skate.http.Request.create#default.body(arg0%41, arg1%42, arg2%44, arg3%43)
         let arg5%46: {} = call @skate.http.Request.create#default.params(arg0%41, arg1%42, arg2%44, arg3%43, arg4%45)

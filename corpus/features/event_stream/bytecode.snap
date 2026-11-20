@@ -913,75 +913,77 @@ fn index.jsonSent (src/index.sk8) params=0 captures=0 frame=7
 fn index.who (src/index.sk8) params=0 captures=0 frame=23
     ; r0=ann r1=bob r2=a r3=b r4=entry r5=entry r6=apart r7=entry r8=entry
     0  LoadConst r9, "/who?name=ann"        ; 325:28
-    1  LoadConst r13, "Ann"                 ; 325:65
-    2  MakeRecord r12, { x-name: string }, r13 ; 325:53
-    3  CallNative r12, native map_from_record, 1 ; 325:45
-    4  Move r11, r12
-    5  Call r11, @skate.http.Headers.from
-    6  Move r10, r11
-    7  Call r9, index.connect               ; 325:20
-    8  Move r0, r9
-    9  LoadConst r9, "/who?name=bob"        ; 326:28
-   10  LoadConst r13, "Bob"                 ; 326:65
-   11  MakeRecord r12, { x-name: string }, r13 ; 326:53
-   12  CallNative r12, native map_from_record, 1 ; 326:45
-   13  Move r11, r12
-   14  Call r11, @skate.http.Headers.from
-   15  Move r10, r11
-   16  Call r9, index.connect               ; 326:20
-   17  Move r1, r9
-   18  Move r9, r0                          ; 327:18
-   19  Call r9, @skate.test.EventStreamClient.received
-   20  Move r2, r9
-   21  Move r9, r1                          ; 328:18
-   22  Call r9, @skate.test.EventStreamClient.received
-   23  Move r3, r9
-   24  LoadInt r11, 1                       ; 329:25
-   25  IndexGet r4, r2, r11                 ; 329:23
-   26  IsFailure r12, r4
-   27  JumpIfFalse r12, -> 30
-   28  LoadNull r10
-   29  Jump -> 31
-   30  UnwrapOk r10, r4
-   31  LoadInt r14, 1                       ; 329:33
-   32  IndexGet r5, r3, r14                 ; 329:31
-   33  IsFailure r15, r5
-   34  JumpIfFalse r15, -> 37
-   35  LoadNull r13
-   36  Jump -> 38
-   37  UnwrapOk r13, r5
-   38  Eq r9, r10, r13                      ; 329:23
-   39  JumpIfFalse r9, -> 42                ; 329:22
-   40  LoadConst r6, "shared"               ; 329:39
-   41  Jump -> 43                           ; 329:22
-   42  LoadConst r6, "apart"                ; 329:50
-   43  LoadInt r14, 0                       ; 330:16
-   44  IndexGet r7, r2, r14                 ; 330:14
-   45  IsFailure r15, r7
-   46  JumpIfFalse r15, -> 49
-   47  LoadNull r13
-   48  Jump -> 50
-   49  UnwrapOk r13, r7
-   50  IsNull r16, r13
-   51  JumpIfFalse r16, -> 53
-   52  LoadConst r13, ""                    ; 330:22
-   53  LoadConst r17, " | "                 ; 330:12
-   54  ConcatStr r12, r13, r17
-   55  LoadInt r19, 0                       ; 330:31
-   56  IndexGet r8, r3, r19                 ; 330:29
-   57  IsFailure r20, r8
-   58  JumpIfFalse r20, -> 61
-   59  LoadNull r18
-   60  Jump -> 62
-   61  UnwrapOk r18, r8
-   62  IsNull r21, r18
-   63  JumpIfFalse r21, -> 65
-   64  LoadConst r18, ""                    ; 330:37
-   65  ConcatStr r11, r12, r18              ; 330:12
-   66  LoadConst r22, " | "
-   67  ConcatStr r10, r11, r22
-   68  ConcatStr r9, r10, r6
-   69  Return r9
+    1  LoadConst r14, "Ann"                 ; 325:65
+    2  MakeRecord r12, { x-name: string }, r14 ; 325:53
+    3  LoadConst r13, type { x-name: string }
+    4  CallNative r12, native map_from_record, 2 ; 325:45
+    5  Move r11, r12
+    6  Call r11, @skate.http.Headers.from
+    7  Move r10, r11
+    8  Call r9, index.connect               ; 325:20
+    9  Move r0, r9
+   10  LoadConst r9, "/who?name=bob"        ; 326:28
+   11  LoadConst r14, "Bob"                 ; 326:65
+   12  MakeRecord r12, { x-name: string }, r14 ; 326:53
+   13  LoadConst r13, type { x-name: string }
+   14  CallNative r12, native map_from_record, 2 ; 326:45
+   15  Move r11, r12
+   16  Call r11, @skate.http.Headers.from
+   17  Move r10, r11
+   18  Call r9, index.connect               ; 326:20
+   19  Move r1, r9
+   20  Move r9, r0                          ; 327:18
+   21  Call r9, @skate.test.EventStreamClient.received
+   22  Move r2, r9
+   23  Move r9, r1                          ; 328:18
+   24  Call r9, @skate.test.EventStreamClient.received
+   25  Move r3, r9
+   26  LoadInt r11, 1                       ; 329:25
+   27  IndexGet r4, r2, r11                 ; 329:23
+   28  IsFailure r12, r4
+   29  JumpIfFalse r12, -> 32
+   30  LoadNull r10
+   31  Jump -> 33
+   32  UnwrapOk r10, r4
+   33  LoadInt r14, 1                       ; 329:33
+   34  IndexGet r5, r3, r14                 ; 329:31
+   35  IsFailure r15, r5
+   36  JumpIfFalse r15, -> 39
+   37  LoadNull r13
+   38  Jump -> 40
+   39  UnwrapOk r13, r5
+   40  Eq r9, r10, r13                      ; 329:23
+   41  JumpIfFalse r9, -> 44                ; 329:22
+   42  LoadConst r6, "shared"               ; 329:39
+   43  Jump -> 45                           ; 329:22
+   44  LoadConst r6, "apart"                ; 329:50
+   45  LoadInt r14, 0                       ; 330:16
+   46  IndexGet r7, r2, r14                 ; 330:14
+   47  IsFailure r15, r7
+   48  JumpIfFalse r15, -> 51
+   49  LoadNull r13
+   50  Jump -> 52
+   51  UnwrapOk r13, r7
+   52  IsNull r16, r13
+   53  JumpIfFalse r16, -> 55
+   54  LoadConst r13, ""                    ; 330:22
+   55  LoadConst r17, " | "                 ; 330:12
+   56  ConcatStr r12, r13, r17
+   57  LoadInt r19, 0                       ; 330:31
+   58  IndexGet r8, r3, r19                 ; 330:29
+   59  IsFailure r20, r8
+   60  JumpIfFalse r20, -> 63
+   61  LoadNull r18
+   62  Jump -> 64
+   63  UnwrapOk r18, r8
+   64  IsNull r21, r18
+   65  JumpIfFalse r21, -> 67
+   66  LoadConst r18, ""                    ; 330:37
+   67  ConcatStr r11, r12, r18              ; 330:12
+   68  LoadConst r22, " | "
+   69  ConcatStr r10, r11, r22
+   70  ConcatStr r9, r10, r6
+   71  Return r9
 
 fn index.quiet (src/index.sk8) params=0 captures=0 frame=18
     ; r0=arg0 r1=arg1 r2=client
@@ -1466,14 +1468,15 @@ fn index.app (src/index.sk8) params=0 captures=0 frame=11
    12  Move r3, r8
    13  Return r3
 
-fn index.connect#default.headers (src/index.sk8) params=1 captures=0 frame=5
+fn index.connect#default.headers (src/index.sk8) params=1 captures=0 frame=6
     ; r0=path
-    0  MakeRecord r3, {}, r4                ; 236:62
-    1  CallNative r3, native map_from_record, 1 ; 236:54
-    2  Move r2, r3
-    3  Call r2, @skate.http.Headers.from
-    4  Move r1, r2
-    5  Return r1
+    0  MakeRecord r3, {}, r5                ; 236:62
+    1  LoadConst r4, type {}
+    2  CallNative r3, native map_from_record, 2 ; 236:54
+    3  Move r2, r3
+    4  Call r2, @skate.http.Headers.from
+    5  Move r1, r2
+    6  Return r1
 
 fn index.linesSent#1 (src/index.sk8) params=1 captures=0 frame=16
     ; r0=text r1=arg0 r2=arg1 r3=arg2

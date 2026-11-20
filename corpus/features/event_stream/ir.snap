@@ -325,8 +325,8 @@ fn index.jsonSent(): string {
 }
 
 fn index.who(): string {
-    let ann%0: EventStreamClient = call index.connect("/who?name=ann", call @skate.http.Headers.from(map_from_record(record { "Ann" })))
-    let bob%1: EventStreamClient = call index.connect("/who?name=bob", call @skate.http.Headers.from(map_from_record(record { "Bob" })))
+    let ann%0: EventStreamClient = call index.connect("/who?name=ann", call @skate.http.Headers.from(map_from_record(record { "Ann" }, type { x-name: string })))
+    let bob%1: EventStreamClient = call index.connect("/who?name=bob", call @skate.http.Headers.from(map_from_record(record { "Bob" }, type { x-name: string })))
     let a%2: string[] = call @skate.test.EventStreamClient.received(ann%0)
     let b%3: string[] = call @skate.test.EventStreamClient.received(bob%1)
     let apart%6: string = if(equal({
@@ -492,7 +492,7 @@ fn index.app(): Application<Context> {
 }
 
 fn index.connect#default.headers(path%0: string): Headers {
-    return call @skate.http.Headers.from(map_from_record(record {  }))
+    return call @skate.http.Headers.from(map_from_record(record {  }, type {}))
 }
 
 fn index.linesSent#1(text%0: string): string {

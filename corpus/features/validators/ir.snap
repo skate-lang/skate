@@ -29,7 +29,7 @@ fn index.posted(contentType%0: string, body%1: string): Request {
     return {
         let arg0%2: Method = coerce("POST" to Method)
         let arg1%3: string = "/entries"
-        let arg3%4: Headers = call @skate.http.Headers.from(map_from_record(record { contentType%0 }))
+        let arg3%4: Headers = call @skate.http.Headers.from(map_from_record(record { contentType%0 }, type { content-type: string }))
         let arg4%5: bytes = bytes_from_text(body%1)
         let arg2%6: Query = call @skate.http.Request.create#default.query(arg0%2, arg1%3)
         let arg5%7: {} = call @skate.http.Request.create#default.params(arg0%2, arg1%3, arg2%6, arg3%4, arg4%5)

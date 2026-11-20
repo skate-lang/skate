@@ -66,88 +66,94 @@ fn index.settings (src/index.sk8) params=1 captures=0 frame=35
    59  Unreachable
    60  Return r9
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=53
+fn index.main (src/index.sk8) params=0 captures=0 frame=58
     ; r0=listed r1=matched r2=failed r3=written r4=written r5=written r6=written r7=written r8=written r9=written
     0  LoadConst r10, type Listed           ; 56:60
-    1  LoadConst r13, "a,b"                 ; 56:80
-    2  MakeRecord r12, { TAGS: string }, r13 ; 56:72
-    3  CallNative r12, native map_from_record, 1 ; 56:68
-    4  Move r11, r12
-    5  Call r10, index.decoded<Listed>      ; 56:52
-    6  Move r0, r10
-    7  LoadConst r13, "sqlite:guestbook.sqlite" ; 62:31
-    8  LoadConst r14, "true"                ; 65:24
-    9  LoadConst r15, "dev"                 ; 63:23
-   10  LoadConst r16, "8080"                ; 64:23
-   11  MakeRecord r12, { DATABASE_URL: string, DEBUG: string, MODE: string, PORT: string }, r13 ; 61:17
-   12  CallNative r12, native map_from_record, 1 ; 61:13
-   13  Move r11, r12
-   14  Call r11, index.settings             ; 60:15
-   15  Move r3, r11
-   16  LoadConst r19, "true"                ; 70:65
-   17  LoadConst r20, "dev"                 ; 70:37
-   18  LoadConst r21, "8080"                ; 70:50
-   19  MakeRecord r18, { DEBUG: string, MODE: string, PORT: string }, r19 ; 70:29
-   20  CallNative r18, native map_from_record, 1 ; 70:25
-   21  Move r17, r18
-   22  Call r17, index.settings             ; 70:16
-   23  Move r4, r17
-   24  LoadConst r24, "x"                   ; 74:50
-   25  LoadConst r25, "true"                ; 74:89
-   26  LoadConst r26, "dev"                 ; 74:61
-   27  LoadConst r27, "lots"                ; 74:74
-   28  MakeRecord r23, { DATABASE_URL: string, DEBUG: string, MODE: string, PORT: string }, r24 ; 74:34
-   29  CallNative r23, native map_from_record, 1 ; 74:30
-   30  Move r22, r23
-   31  Call r22, index.settings             ; 74:21
-   32  Move r5, r22
-   33  LoadConst r30, "x"                   ; 78:33
-   34  LoadConst r31, "true"                ; 78:73
-   35  LoadConst r32, "staging"             ; 78:44
-   36  LoadConst r33, "1"                   ; 78:61
-   37  MakeRecord r29, { DATABASE_URL: string, DEBUG: string, MODE: string, PORT: string }, r30 ; 78:17
-   38  CallNative r29, native map_from_record, 1 ; 78:13
-   39  Move r28, r29
-   40  Call r28, index.settings             ; 77:24
-   41  Move r6, r28
-   42  LoadConst r36, ""                    ; 83:50
-   43  LoadConst r37, "0"                   ; 83:60
-   44  MakeRecord r35, { DATABASE_URL: string, PORT: string }, r36 ; 83:34
-   45  CallNative r35, native map_from_record, 1 ; 83:30
-   46  Move r34, r35
-   47  Call r34, index.settings             ; 83:21
-   48  Move r7, r34
-   49  Move r1, r0                          ; 86:28
-   50  IsFailure r39, r1                    ; 86:21
-   51  LoadBool r38, false
-   52  JumpIfFalse r39, -> 55
-   53  UnwrapFailure r40, r1
-   54  IsTag r38, r40, DecodeError
-   55  JumpIfFalse r38, -> 61
-   56  UnwrapFailure r2, r1
-   57  Move r41, r2                         ; 87:36
-   58  Call r41, @skate.errors.DecodeError.message
-   59  Move r8, r41
-   60  Jump -> 66                           ; 86:21
-   61  LoadBool r42, true
-   62  JumpIfFalse r42, -> 65
-   63  LoadConst r8, "it read a list"       ; 88:21
-   64  Jump -> 66                           ; 86:21
-   65  Unreachable
-   66  Call r45, @skate.process.Environment.read ; 92:26
-   67  Move r43, r45
-   68  LoadConst r44, "PATH"                ; 92:49
-   69  Call r43, @skate.map.Map.has         ; 92:26
-   70  Move r9, r43
-   71  Move r46, r8                         ; 86:21
-   72  Move r47, r7                         ; 83:21
-   73  Move r48, r5                         ; 74:21
-   74  Move r49, r6                         ; 77:24
-   75  Move r50, r3                         ; 60:15
-   76  Move r51, r9                         ; 92:26
-   77  Move r52, r4                         ; 70:16
-   78  MakeRecord r10, { arrayField: string, emptyIsSet: string, notANumber: string, notInTheUnion: string, read: string, realEnvironment: boolean, unset: string }, r46 ; 57:12
-   79  Return r10
+    1  LoadConst r14, "a,b"                 ; 56:80
+    2  MakeRecord r12, { TAGS: string }, r14 ; 56:72
+    3  LoadConst r13, type { TAGS: string }
+    4  CallNative r12, native map_from_record, 2 ; 56:68
+    5  Move r11, r12
+    6  Call r10, index.decoded<Listed>      ; 56:52
+    7  Move r0, r10
+    8  LoadConst r14, "sqlite:guestbook.sqlite" ; 62:31
+    9  LoadConst r15, "true"                ; 65:24
+   10  LoadConst r16, "dev"                 ; 63:23
+   11  LoadConst r17, "8080"                ; 64:23
+   12  MakeRecord r12, { DATABASE_URL: string, DEBUG: string, MODE: string, PORT: string }, r14 ; 61:17
+   13  LoadConst r13, type { DATABASE_URL: string, DEBUG: string, MODE: string, PORT: string }
+   14  CallNative r12, native map_from_record, 2 ; 61:13
+   15  Move r11, r12
+   16  Call r11, index.settings             ; 60:15
+   17  Move r3, r11
+   18  LoadConst r21, "true"                ; 70:65
+   19  LoadConst r22, "dev"                 ; 70:37
+   20  LoadConst r23, "8080"                ; 70:50
+   21  MakeRecord r19, { DEBUG: string, MODE: string, PORT: string }, r21 ; 70:29
+   22  LoadConst r20, type { DEBUG: string, MODE: string, PORT: string }
+   23  CallNative r19, native map_from_record, 2 ; 70:25
+   24  Move r18, r19
+   25  Call r18, index.settings             ; 70:16
+   26  Move r4, r18
+   27  LoadConst r27, "x"                   ; 74:50
+   28  LoadConst r28, "true"                ; 74:89
+   29  LoadConst r29, "dev"                 ; 74:61
+   30  LoadConst r30, "lots"                ; 74:74
+   31  MakeRecord r25, { DATABASE_URL: string, DEBUG: string, MODE: string, PORT: string }, r27 ; 74:34
+   32  LoadConst r26, type { DATABASE_URL: string, DEBUG: string, MODE: string, PORT: string }
+   33  CallNative r25, native map_from_record, 2 ; 74:30
+   34  Move r24, r25
+   35  Call r24, index.settings             ; 74:21
+   36  Move r5, r24
+   37  LoadConst r34, "x"                   ; 78:33
+   38  LoadConst r35, "true"                ; 78:73
+   39  LoadConst r36, "staging"             ; 78:44
+   40  LoadConst r37, "1"                   ; 78:61
+   41  MakeRecord r32, { DATABASE_URL: string, DEBUG: string, MODE: string, PORT: string }, r34 ; 78:17
+   42  LoadConst r33, type { DATABASE_URL: string, DEBUG: string, MODE: string, PORT: string }
+   43  CallNative r32, native map_from_record, 2 ; 78:13
+   44  Move r31, r32
+   45  Call r31, index.settings             ; 77:24
+   46  Move r6, r31
+   47  LoadConst r41, ""                    ; 83:50
+   48  LoadConst r42, "0"                   ; 83:60
+   49  MakeRecord r39, { DATABASE_URL: string, PORT: string }, r41 ; 83:34
+   50  LoadConst r40, type { DATABASE_URL: string, PORT: string }
+   51  CallNative r39, native map_from_record, 2 ; 83:30
+   52  Move r38, r39
+   53  Call r38, index.settings             ; 83:21
+   54  Move r7, r38
+   55  Move r1, r0                          ; 86:28
+   56  IsFailure r44, r1                    ; 86:21
+   57  LoadBool r43, false
+   58  JumpIfFalse r44, -> 61
+   59  UnwrapFailure r45, r1
+   60  IsTag r43, r45, DecodeError
+   61  JumpIfFalse r43, -> 67
+   62  UnwrapFailure r2, r1
+   63  Move r46, r2                         ; 87:36
+   64  Call r46, @skate.errors.DecodeError.message
+   65  Move r8, r46
+   66  Jump -> 72                           ; 86:21
+   67  LoadBool r47, true
+   68  JumpIfFalse r47, -> 71
+   69  LoadConst r8, "it read a list"       ; 88:21
+   70  Jump -> 72                           ; 86:21
+   71  Unreachable
+   72  Call r50, @skate.process.Environment.read ; 92:26
+   73  Move r48, r50
+   74  LoadConst r49, "PATH"                ; 92:49
+   75  Call r48, @skate.map.Map.has         ; 92:26
+   76  Move r9, r48
+   77  Move r51, r8                         ; 86:21
+   78  Move r52, r7                         ; 83:21
+   79  Move r53, r5                         ; 74:21
+   80  Move r54, r6                         ; 77:24
+   81  Move r55, r3                         ; 60:15
+   82  Move r56, r9                         ; 92:26
+   83  Move r57, r4                         ; 70:16
+   84  MakeRecord r10, { arrayField: string, emptyIsSet: string, notANumber: string, notInTheUnion: string, read: string, realEnvironment: boolean, unset: string }, r51 ; 57:12
+   85  Return r10
 
 fn index.Settings#default.MODE (src/index.sk8) params=0 captures=0 frame=1
     0  LoadConst r0, "prod"                 ; 14:28

@@ -236,9 +236,14 @@ impl Checker<'_> {
                 ty: empty,
                 span,
             };
+            let held = Expr {
+                kind: ExprKind::TypeArg(empty),
+                ty: empty,
+                span,
+            };
             return self.make(
                 node,
-                ExprKind::PrimOp(PrimOp::MapFromRecord, vec![record]),
+                ExprKind::PrimOp(PrimOp::MapFromRecord, vec![record, held]),
                 ty,
             );
         }
@@ -360,9 +365,13 @@ impl Checker<'_> {
                 }
             };
             let ty = self.sig.types.intern(TypeKind::Map(string, item));
+            // The record's type goes with it: a value held as a record
+            // type may have more fields than the type lists, and the
+            // map's entries are the type's, as its value type is.
+            let held = self.make(arg, ExprKind::TypeArg(value.ty), value.ty);
             return self.make(
                 node,
-                ExprKind::PrimOp(PrimOp::MapFromRecord, vec![value]),
+                ExprKind::PrimOp(PrimOp::MapFromRecord, vec![value, held]),
                 ty,
             );
         }

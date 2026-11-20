@@ -197,6 +197,15 @@ do for you.
   argument.** With `type Same<$T> = $T;`, `Same<{ x: integer }>` is the
   record itself, and naming the record by it in a message named the
   argument the same way, without end.
+- **A value held as an anonymous record type is written out with only
+  the fields that type lists.** `(user: { name: string }) =>
+  Json.encode(user)` given a `User` wrote its `passwordHash` too, and
+  so did `setJson`, `setForm`, `Json.fromData`, `Map(record)` (and so
+  `Query` and `Headers`) and an error's report in the log. A field's
+  type now comes from the type the value is held as, so a wider
+  value's `Timestamp` is written as an instant rather than a number.
+  A multipart `setForm` matched a narrowed
+  value's fields by position, and now matches them by name.
 - **Record fields take defaults**, `theme: 'light' | 'dark' = 'light'`,
   on named record types and record types with no name: a field left
   out of a value being built, or of one being decoded (a database row

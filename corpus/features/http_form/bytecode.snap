@@ -10,7 +10,7 @@ global g19 closing = uploads.closing
 global g20 avatarRules = uploads.avatarRules
 global g21 cat = uploads.cat
 
-fn index.posted (src/index.sk8) params=2 captures=0 frame=32
+fn index.posted (src/index.sk8) params=2 captures=0 frame=33
     ; r0=body r1=contentType r2=default r3=default r4=written r5=written r6=written r7=written r8=written r9=default
     0  LoadConst r4, "POST"                 ; 13:13
     1  Call r11, @skate.http.Url#default.query ; 14:14
@@ -25,26 +25,27 @@ fn index.posted (src/index.sk8) params=2 captures=0 frame=32
    10  Move r18, r2                         ; 14:14
    11  Move r19, r3
    12  MakeRecord r5, Url, r13
-   13  Move r22, r1                         ; 21:40
-   14  MakeRecord r21, { content-type: string }, r22 ; 21:22
-   15  CallNative r21, native map_from_record, 1 ; 21:14
-   16  Move r20, r21
-   17  Call r20, @skate.http.Headers.from
-   18  Move r6, r20
-   19  Move r23, r0                         ; 22:17
-   20  CallNative r23, native bytes_from_text, 1 ; 22:11
-   21  Move r7, r23
-   22  MakeRecord r8, {}, r24               ; 23:13
-   23  Call r25, @skate.http.Request#default.clientAddress ; 12:75
-   24  Move r9, r25
-   25  Move r26, r6                         ; 21:14
-   26  Move r27, r7                         ; 22:11
-   27  Move r28, r4                         ; 13:13
-   28  Move r29, r5                         ; 14:14
-   29  Move r30, r8                         ; 23:13
-   30  Move r31, r9                         ; 12:75
-   31  MakeRecord r10, Request, r26
-   32  Return r10
+   13  Move r23, r1                         ; 21:40
+   14  MakeRecord r21, { content-type: string }, r23 ; 21:22
+   15  LoadConst r22, type { content-type: string }
+   16  CallNative r21, native map_from_record, 2 ; 21:14
+   17  Move r20, r21
+   18  Call r20, @skate.http.Headers.from
+   19  Move r6, r20
+   20  Move r24, r0                         ; 22:17
+   21  CallNative r24, native bytes_from_text, 1 ; 22:11
+   22  Move r7, r24
+   23  MakeRecord r8, {}, r25               ; 23:13
+   24  Call r26, @skate.http.Request#default.clientAddress ; 12:75
+   25  Move r9, r26
+   26  Move r27, r6                         ; 21:14
+   27  Move r28, r7                         ; 22:11
+   28  Move r29, r4                         ; 13:13
+   29  Move r30, r5                         ; 14:14
+   30  Move r31, r8                         ; 23:13
+   31  Move r32, r9                         ; 12:75
+   32  MakeRecord r10, Request, r27
+   33  Return r10
 
 fn index.read (src/index.sk8) params=2 captures=0 frame=53
     ; r0=body r1=contentType r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=matched r7=e r8=e r9=e r10=signed
@@ -218,47 +219,48 @@ fn uploads.filePart (src/uploads.sk8) params=3 captures=0 frame=27
    25  ConcatBytes r3, r4, r25              ; 36:5
    26  Return r3
 
-fn uploads.uploaded (src/uploads.sk8) params=2 captures=0 frame=34
+fn uploads.uploaded (src/uploads.sk8) params=2 captures=0 frame=35
     ; r0=body r1=contentType r2=arg0 r3=arg1 r4=arg3 r5=arg4 r6=arg2 r7=arg5 r8=arg6
     0  LoadConst r2, "POST"                 ; 46:9
     1  LoadConst r3, "/avatar"              ; 47:9
-    2  Move r12, r1                         ; 48:45
-    3  MakeRecord r11, { content-type: string }, r12 ; 48:27
-    4  CallNative r11, native map_from_record, 1 ; 48:19
-    5  Move r10, r11
-    6  Call r10, @skate.http.Headers.from
-    7  Move r4, r10
-    8  Move r5, r0                          ; 49:16
-    9  Copy r13, r2                         ; 46:9
-   10  Copy r14, r3                         ; 47:9
-   11  Call r13, @skate.http.Request.create#default.query ; 45:5
-   12  Move r6, r13
-   13  Copy r15, r2                         ; 46:9
-   14  Copy r16, r3                         ; 47:9
-   15  Copy r17, r6                         ; 45:5
-   16  Copy r18, r4                         ; 48:19
-   17  Copy r19, r5                         ; 49:16
-   18  Call r15, @skate.http.Request.create#default.params ; 45:5
-   19  Move r7, r15
-   20  Copy r20, r2                         ; 46:9
-   21  Copy r21, r3                         ; 47:9
-   22  Copy r22, r6                         ; 45:5
-   23  Copy r23, r4                         ; 48:19
-   24  Copy r24, r5                         ; 49:16
-   25  Copy r25, r7                         ; 45:5
-   26  Call r20, @skate.http.Request.create#default.clientAddress
-   27  Move r8, r20
-   28  Move r26, r2                         ; 46:9
-   29  Move r27, r3                         ; 47:9
-   30  Move r28, r6                         ; 45:5
-   31  Move r29, r4                         ; 48:19
-   32  Move r30, r5                         ; 49:16
-   33  Move r31, r7                         ; 45:5
-   34  Move r32, r8
-   35  LoadConst r33, type {}
-   36  Call r26, @skate.http.Request.create
-   37  Move r9, r26
-   38  Return r9
+    2  Move r13, r1                         ; 48:45
+    3  MakeRecord r11, { content-type: string }, r13 ; 48:27
+    4  LoadConst r12, type { content-type: string }
+    5  CallNative r11, native map_from_record, 2 ; 48:19
+    6  Move r10, r11
+    7  Call r10, @skate.http.Headers.from
+    8  Move r4, r10
+    9  Move r5, r0                          ; 49:16
+   10  Copy r14, r2                         ; 46:9
+   11  Copy r15, r3                         ; 47:9
+   12  Call r14, @skate.http.Request.create#default.query ; 45:5
+   13  Move r6, r14
+   14  Copy r16, r2                         ; 46:9
+   15  Copy r17, r3                         ; 47:9
+   16  Copy r18, r6                         ; 45:5
+   17  Copy r19, r4                         ; 48:19
+   18  Copy r20, r5                         ; 49:16
+   19  Call r16, @skate.http.Request.create#default.params ; 45:5
+   20  Move r7, r16
+   21  Copy r21, r2                         ; 46:9
+   22  Copy r22, r3                         ; 47:9
+   23  Copy r23, r6                         ; 45:5
+   24  Copy r24, r4                         ; 48:19
+   25  Copy r25, r5                         ; 49:16
+   26  Copy r26, r7                         ; 45:5
+   27  Call r21, @skate.http.Request.create#default.clientAddress
+   28  Move r8, r21
+   29  Move r27, r2                         ; 46:9
+   30  Move r28, r3                         ; 47:9
+   31  Move r29, r6                         ; 45:5
+   32  Move r30, r4                         ; 48:19
+   33  Move r31, r5                         ; 49:16
+   34  Move r32, r7                         ; 45:5
+   35  Move r33, r8
+   36  LoadConst r34, type {}
+   37  Call r27, @skate.http.Request.create
+   38  Move r9, r27
+   39  Return r9
 
 fn uploads.avatar (src/uploads.sk8) params=1 captures=0 frame=48
     ; r0=request r1=arg0 r2=arg1 r3=arg3 r4=arg2 r5=matched r6=e r7=e r8=e r9=read

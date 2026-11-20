@@ -45,40 +45,41 @@ fn index.copiedArray (src/index.sk8) params=0 captures=0 frame=12
 
 fn index.copiedMap (src/index.sk8) params=0 captures=0 frame=17
     ; r0=first r1=second r2=entry r3=entry
-    0  LoadInt r5, 1                        ; 25:32
-    1  MakeRecord r4, { tea: decimal }, r5  ; 25:25
-    2  CallNative r4, native map_from_record, 1 ; 25:21
-    3  Move r0, r4
-    4  Copy r1, r0                          ; 26:22
-    5  LoadConst r4, "tea"                  ; 27:12
-    6  LoadInt r5, 2                        ; 27:21
-    7  IndexSet r1, r4, r5
-    8  LoadConst r8, "tea"                  ; 28:20
-    9  IndexGet r2, r0, r8                  ; 28:14
-   10  IsFailure r9, r2
-   11  JumpIfFalse r9, -> 14
-   12  LoadNull r7
-   13  Jump -> 15
-   14  UnwrapOk r7, r2
-   15  IsNull r10, r7
-   16  JumpIfFalse r10, -> 18
-   17  LoadInt r7, 0                        ; 28:30
-   18  ToText r6, r7, s64                   ; 28:14
-   19  LoadConst r11, "/"                   ; 28:12
-   20  ConcatStr r5, r6, r11
-   21  LoadConst r14, "tea"                 ; 28:41
-   22  IndexGet r3, r1, r14                 ; 28:34
-   23  IsFailure r15, r3
-   24  JumpIfFalse r15, -> 27
-   25  LoadNull r13
-   26  Jump -> 28
-   27  UnwrapOk r13, r3
-   28  IsNull r16, r13
-   29  JumpIfFalse r16, -> 31
-   30  LoadInt r13, 0                       ; 28:51
-   31  ToText r12, r13, s64                 ; 28:34
-   32  ConcatStr r4, r5, r12                ; 28:12
-   33  Return r4
+    0  LoadInt r6, 1                        ; 25:32
+    1  MakeRecord r4, { tea: decimal }, r6  ; 25:25
+    2  LoadConst r5, type { tea: integer }
+    3  CallNative r4, native map_from_record, 2 ; 25:21
+    4  Move r0, r4
+    5  Copy r1, r0                          ; 26:22
+    6  LoadConst r4, "tea"                  ; 27:12
+    7  LoadInt r5, 2                        ; 27:21
+    8  IndexSet r1, r4, r5
+    9  LoadConst r8, "tea"                  ; 28:20
+   10  IndexGet r2, r0, r8                  ; 28:14
+   11  IsFailure r9, r2
+   12  JumpIfFalse r9, -> 15
+   13  LoadNull r7
+   14  Jump -> 16
+   15  UnwrapOk r7, r2
+   16  IsNull r10, r7
+   17  JumpIfFalse r10, -> 19
+   18  LoadInt r7, 0                        ; 28:30
+   19  ToText r6, r7, s64                   ; 28:14
+   20  LoadConst r11, "/"                   ; 28:12
+   21  ConcatStr r5, r6, r11
+   22  LoadConst r14, "tea"                 ; 28:41
+   23  IndexGet r3, r1, r14                 ; 28:34
+   24  IsFailure r15, r3
+   25  JumpIfFalse r15, -> 28
+   26  LoadNull r13
+   27  Jump -> 29
+   28  UnwrapOk r13, r3
+   29  IsNull r16, r13
+   30  JumpIfFalse r16, -> 32
+   31  LoadInt r13, 0                       ; 28:51
+   32  ToText r12, r13, s64                 ; 28:34
+   33  ConcatStr r4, r5, r12                ; 28:12
+   34  Return r4
 
 fn index.shorthand (src/index.sk8) params=2 captures=0 frame=9
     ; r0=name r1=id r2=user
@@ -138,7 +139,7 @@ fn index.compound (src/index.sk8) params=0 captures=0 frame=7
    16  ConcatStr r2, r3, r6                 ; 59:12
    17  Return r2
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=22
+fn index.main (src/index.sk8) params=0 captures=0 frame=23
     ; r0=written r1=written r2=written r3=written r4=written r5=written
     0  Call r7, index.copiedRecord          ; 70:19
     1  Move r0, r7
@@ -150,22 +151,23 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=22
     7  LoadInt r11, 1                       ; 73:33
     8  Call r10, index.shorthand            ; 73:16
     9  Move r3, r10
-   10  LoadConst r14, 1.50d                 ; 74:29
-   11  MakeRecord r13, { tea: decimal }, r14 ; 74:22
-   12  CallNative r13, native map_from_record, 1 ; 74:18
-   13  Move r12, r13
-   14  Call r12, index.entry                ; 74:12
-   15  Move r4, r12
-   16  Call r15, index.compound             ; 75:15
-   17  Move r5, r15
-   18  Move r16, r5
-   19  Move r17, r1                         ; 71:18
-   20  Move r18, r2                         ; 72:16
-   21  Move r19, r0                         ; 70:19
-   22  Move r20, r4                         ; 74:12
-   23  Move r21, r3                         ; 73:16
-   24  MakeRecord r6, { compound: string, copiedArray: string, copiedMap: string, copiedRecord: string, entry: string, shorthand: string }, r16 ; 69:7
-   25  Return r6
+   10  LoadConst r15, 1.50d                 ; 74:29
+   11  MakeRecord r13, { tea: decimal }, r15 ; 74:22
+   12  LoadConst r14, type { tea: decimal }
+   13  CallNative r13, native map_from_record, 2 ; 74:18
+   14  Move r12, r13
+   15  Call r12, index.entry                ; 74:12
+   16  Move r4, r12
+   17  Call r16, index.compound             ; 75:15
+   18  Move r5, r16
+   19  Move r17, r5
+   20  Move r18, r1                         ; 71:18
+   21  Move r19, r2                         ; 72:16
+   22  Move r20, r0                         ; 70:19
+   23  Move r21, r4                         ; 74:12
+   24  Move r22, r3                         ; 73:16
+   25  MakeRecord r6, { compound: string, copiedArray: string, copiedMap: string, copiedRecord: string, entry: string, shorthand: string }, r17 ; 69:7
+   26  Return r6
 
 fn index.copiedArray#1#1 (src/index.sk8) params=1 captures=0 frame=2
     ; r0=item

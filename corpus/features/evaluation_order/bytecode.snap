@@ -188,185 +188,186 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=104
    99  MakeArray r30, r73, 2                ; 85:22
   100  Call r73, index.taken                ; 86:26
   101  Move r31, r73
-  102  LoadConst r74, "second"              ; 87:39
-  103  Call r74, index.mark                 ; 87:34
-  104  Move r32, r74
-  105  LoadConst r75, "first"               ; 87:62
-  106  Call r75, index.mark                 ; 87:57
-  107  Move r33, r75
-  108  Move r76, r33
-  109  Move r77, r32                        ; 87:34
-  110  MakeRecord r73, { first: string, second: string }, r76 ; 87:24
-  111  CallNative r73, native map_from_record, 1 ; 87:20
-  112  Move r34, r73
-  113  Call r73, index.taken                ; 88:24
-  114  Move r35, r73
-  115  LoadConst r74, "p"                   ; 89:29
-  116  Call r74, index.mark                 ; 89:24
-  117  Move r73, r74
-  118  LoadConst r76, "q"                   ; 89:40
-  119  Call r76, index.mark                 ; 89:35
-  120  Move r75, r76
-  121  ConcatStr r36, r73, r75              ; 89:22
-  122  Call r73, index.taken                ; 90:26
-  123  Move r37, r73
-  124  LoadConst r74, "left"                ; 91:30
-  125  Call r74, index.mark                 ; 91:25
-  126  Move r73, r74
-  127  LoadConst r76, "right"               ; 91:45
-  128  Call r76, index.mark                 ; 91:40
-  129  Move r75, r76
-  130  ConcatStr r38, r73, r75              ; 91:25
-  131  Call r73, index.taken                ; 92:29
-  132  Move r39, r73
-  133  Call r75, index.boxed                ; 93:23
-  134  Move r73, r75
-  135  LoadConst r76, "argument"            ; 93:41
-  136  Call r76, index.mark                 ; 93:36
-  137  Move r74, r76
-  138  Call r73, index.Box.open             ; 93:23
-  139  Move r40, r73
-  140  Call r73, index.taken                ; 94:27
-  141  Move r41, r73
-  142  Call r74, index.pick                 ; 95:23
-  143  Move r73, r74
-  144  LoadConst r76, "arg"                 ; 95:35
-  145  Call r76, index.mark                 ; 95:30
-  146  Move r75, r76
-  147  CallClosure r73, r75, 1              ; 95:23
-  148  Move r42, r75
-  149  Call r73, index.taken                ; 96:27
-  150  Move r43, r73
-  151  Call r74, index.items                ; 97:24
-  152  Move r73, r74
-  153  LoadConst r76, "index"               ; 97:35
-  154  LoadInt r77, 1                       ; 97:44
-  155  Call r76, index.at                   ; 97:32
-  156  Move r75, r76
-  157  IndexGet r44, r73, r75               ; 97:24
-  158  IsFailure r78, r44
-  159  JumpIfFalse r78, -> 162
-  160  LoadNull r45
-  161  Jump -> 163
-  162  UnwrapOk r45, r44
-  163  IsNull r79, r45
-  164  JumpIfFalse r79, -> 166
-  165  LoadConst r45, ""                    ; 97:51
-  166  Call r73, index.taken                ; 98:26
-  167  Move r46, r73
-  168  LoadConst r73, "bottom"              ; 101:22
-  169  LoadConst r74, "top"                 ; 101:32
-  170  MakeArray r47, r73, 2                ; 101:21
-  171  Copy r48, r47                        ; 102:28
-  172  Move r73, r47                        ; 102:38
-  173  Call r73, @skate.array.$Item[].pop
-  174  Move r47, r74
-  175  Move r49, r73
-  176  IsNull r75, r49
-  177  JumpIfFalse r75, -> 179
-  178  LoadConst r49, ""                    ; 102:53
-  179  Move r76, r49                        ; 102:38
-  180  Move r77, r48                        ; 102:28
-  181  MakeRecord r50, { a: string, b: string }, r76 ; 102:23
-  182  LoadConst r73, ""                    ; 103:22
-  183  LoadConst r74, ""                    ; 103:26
-  184  MakeArray r51, r73, 2                ; 103:21
-  185  LoadConst r74, "index"               ; 104:14
-  186  LoadInt r75, 1                       ; 104:23
-  187  Call r74, index.at                   ; 104:11
-  188  Move r73, r74
-  189  LoadConst r77, "value"               ; 104:34
-  190  Call r77, index.mark                 ; 104:29
-  191  Move r76, r77
-  192  IndexSet r51, r73, r76
-  193  Call r73, index.taken                ; 105:31
-  194  Move r52, r73
-  195  GetField r75, r2, .first, #0         ; 109:9
-  196  GetField r76, r6, .x, #0             ; 110:9
-  197  GetField r77, r11, .a, #0            ; 111:9
-  198  GetField r78, r17, .last, #0         ; 112:9
-  199  Move r79, r19                        ; 113:9
-  200  Move r80, r23                        ; 114:9
-  201  Move r81, r28                        ; 115:9
-  202  LoadInt r91, 0                       ; 116:15
-  203  IndexGet r53, r30, r91               ; 116:9
-  204  IsFailure r92, r53
-  205  JumpIfFalse r92, -> 208
-  206  LoadNull r82
-  207  Jump -> 209
-  208  UnwrapOk r82, r53
-  209  IsNull r93, r82
-  210  JumpIfFalse r93, -> 212
-  211  LoadConst r82, ""                    ; 116:21
-  212  LoadConst r94, "first"               ; 117:13
-  213  IndexGet r54, r34, r94               ; 117:9
-  214  IsFailure r95, r54
-  215  JumpIfFalse r95, -> 218
-  216  LoadNull r83
-  217  Jump -> 219
-  218  UnwrapOk r83, r54
-  219  IsNull r96, r83
-  220  JumpIfFalse r96, -> 222
-  221  LoadConst r83, ""                    ; 117:25
-  222  Move r84, r36                        ; 118:9
-  223  Move r85, r38                        ; 119:9
-  224  Move r86, r40                        ; 120:9
-  225  Move r87, r42                        ; 121:9
-  226  Move r88, r45                        ; 122:9
-  227  LoadInt r97, 1                       ; 123:15
-  228  IndexGet r55, r51, r97               ; 123:9
-  229  IsFailure r98, r55
-  230  JumpIfFalse r98, -> 233
-  231  LoadNull r89
-  232  Jump -> 234
-  233  UnwrapOk r89, r55
-  234  IsNull r99, r89
-  235  JumpIfFalse r99, -> 237
-  236  LoadConst r89, ""                    ; 123:21
-  237  GetField r100, r50, .a, #0           ; 124:11
-  238  GetField r103, r50, .b, #1           ; 124:21
-  239  Call r103, @skate.array.$Item[].length
-  240  Move r102, r103
-  241  ToText r101, r102, s64
-  242  ConcatStr r90, r100, r101            ; 124:9
-  243  MakeArray r73, r75, 16               ; 108:23
-  244  LoadConst r74, "/"                   ; 125:12
-  245  Call r73, @skate.array.string[].join ; 108:23
-  246  Move r56, r73
-  247  Move r57, r3                         ; 127:17
-  248  Move r58, r7                         ; 128:22
-  249  Move r59, r12                        ; 129:17
-  250  Move r60, r18                        ; 130:17
-  251  Move r61, r20                        ; 131:20
-  252  Move r62, r24                        ; 132:16
-  253  Move r63, r29                        ; 133:19
-  254  Move r64, r31                        ; 134:16
-  255  Move r65, r35                        ; 135:14
-  256  Move r66, r37                        ; 136:16
-  257  Move r67, r39                        ; 137:19
-  258  Move r68, r41                        ; 138:17
-  259  Move r69, r43                        ; 139:17
-  260  Move r70, r46                        ; 140:16
-  261  Move r71, r52                        ; 141:21
-  262  Move r72, r56                        ; 142:9
-  263  Move r74, r61                        ; 131:20
-  264  Move r75, r64                        ; 134:16
-  265  Move r76, r71                        ; 141:21
-  266  Move r77, r69                        ; 139:17
-  267  Move r78, r58                        ; 128:22
-  268  Move r79, r63                        ; 133:19
-  269  Move r80, r66                        ; 136:16
-  270  Move r81, r70                        ; 140:16
-  271  Move r82, r65                        ; 135:14
-  272  Move r83, r68                        ; 138:17
-  273  Move r84, r62                        ; 132:16
-  274  Move r85, r60                        ; 130:17
-  275  Move r86, r67                        ; 137:19
-  276  Move r87, r57                        ; 127:17
-  277  Move r88, r59                        ; 129:17
-  278  Move r89, r72                        ; 142:9
-  279  MakeRecord r73, { arguments: string, array: string, assignment: string, callee: string, constructor: string, defaults: string, holes: string, index: string, map: string, method: string, named: string, nested: string, operands: string, record: string, spread: string, values: string }, r74 ; 126:12
-  280  Return r73
+  102  LoadConst r75, "second"              ; 87:39
+  103  Call r75, index.mark                 ; 87:34
+  104  Move r32, r75
+  105  LoadConst r76, "first"               ; 87:62
+  106  Call r76, index.mark                 ; 87:57
+  107  Move r33, r76
+  108  Move r77, r33
+  109  Move r78, r32                        ; 87:34
+  110  MakeRecord r73, { first: string, second: string }, r77 ; 87:24
+  111  LoadConst r74, type { first: string, second: string }
+  112  CallNative r73, native map_from_record, 2 ; 87:20
+  113  Move r34, r73
+  114  Call r73, index.taken                ; 88:24
+  115  Move r35, r73
+  116  LoadConst r74, "p"                   ; 89:29
+  117  Call r74, index.mark                 ; 89:24
+  118  Move r73, r74
+  119  LoadConst r76, "q"                   ; 89:40
+  120  Call r76, index.mark                 ; 89:35
+  121  Move r75, r76
+  122  ConcatStr r36, r73, r75              ; 89:22
+  123  Call r73, index.taken                ; 90:26
+  124  Move r37, r73
+  125  LoadConst r74, "left"                ; 91:30
+  126  Call r74, index.mark                 ; 91:25
+  127  Move r73, r74
+  128  LoadConst r76, "right"               ; 91:45
+  129  Call r76, index.mark                 ; 91:40
+  130  Move r75, r76
+  131  ConcatStr r38, r73, r75              ; 91:25
+  132  Call r73, index.taken                ; 92:29
+  133  Move r39, r73
+  134  Call r75, index.boxed                ; 93:23
+  135  Move r73, r75
+  136  LoadConst r76, "argument"            ; 93:41
+  137  Call r76, index.mark                 ; 93:36
+  138  Move r74, r76
+  139  Call r73, index.Box.open             ; 93:23
+  140  Move r40, r73
+  141  Call r73, index.taken                ; 94:27
+  142  Move r41, r73
+  143  Call r74, index.pick                 ; 95:23
+  144  Move r73, r74
+  145  LoadConst r76, "arg"                 ; 95:35
+  146  Call r76, index.mark                 ; 95:30
+  147  Move r75, r76
+  148  CallClosure r73, r75, 1              ; 95:23
+  149  Move r42, r75
+  150  Call r73, index.taken                ; 96:27
+  151  Move r43, r73
+  152  Call r74, index.items                ; 97:24
+  153  Move r73, r74
+  154  LoadConst r76, "index"               ; 97:35
+  155  LoadInt r77, 1                       ; 97:44
+  156  Call r76, index.at                   ; 97:32
+  157  Move r75, r76
+  158  IndexGet r44, r73, r75               ; 97:24
+  159  IsFailure r78, r44
+  160  JumpIfFalse r78, -> 163
+  161  LoadNull r45
+  162  Jump -> 164
+  163  UnwrapOk r45, r44
+  164  IsNull r79, r45
+  165  JumpIfFalse r79, -> 167
+  166  LoadConst r45, ""                    ; 97:51
+  167  Call r73, index.taken                ; 98:26
+  168  Move r46, r73
+  169  LoadConst r73, "bottom"              ; 101:22
+  170  LoadConst r74, "top"                 ; 101:32
+  171  MakeArray r47, r73, 2                ; 101:21
+  172  Copy r48, r47                        ; 102:28
+  173  Move r73, r47                        ; 102:38
+  174  Call r73, @skate.array.$Item[].pop
+  175  Move r47, r74
+  176  Move r49, r73
+  177  IsNull r75, r49
+  178  JumpIfFalse r75, -> 180
+  179  LoadConst r49, ""                    ; 102:53
+  180  Move r76, r49                        ; 102:38
+  181  Move r77, r48                        ; 102:28
+  182  MakeRecord r50, { a: string, b: string }, r76 ; 102:23
+  183  LoadConst r73, ""                    ; 103:22
+  184  LoadConst r74, ""                    ; 103:26
+  185  MakeArray r51, r73, 2                ; 103:21
+  186  LoadConst r74, "index"               ; 104:14
+  187  LoadInt r75, 1                       ; 104:23
+  188  Call r74, index.at                   ; 104:11
+  189  Move r73, r74
+  190  LoadConst r77, "value"               ; 104:34
+  191  Call r77, index.mark                 ; 104:29
+  192  Move r76, r77
+  193  IndexSet r51, r73, r76
+  194  Call r73, index.taken                ; 105:31
+  195  Move r52, r73
+  196  GetField r75, r2, .first, #0         ; 109:9
+  197  GetField r76, r6, .x, #0             ; 110:9
+  198  GetField r77, r11, .a, #0            ; 111:9
+  199  GetField r78, r17, .last, #0         ; 112:9
+  200  Move r79, r19                        ; 113:9
+  201  Move r80, r23                        ; 114:9
+  202  Move r81, r28                        ; 115:9
+  203  LoadInt r91, 0                       ; 116:15
+  204  IndexGet r53, r30, r91               ; 116:9
+  205  IsFailure r92, r53
+  206  JumpIfFalse r92, -> 209
+  207  LoadNull r82
+  208  Jump -> 210
+  209  UnwrapOk r82, r53
+  210  IsNull r93, r82
+  211  JumpIfFalse r93, -> 213
+  212  LoadConst r82, ""                    ; 116:21
+  213  LoadConst r94, "first"               ; 117:13
+  214  IndexGet r54, r34, r94               ; 117:9
+  215  IsFailure r95, r54
+  216  JumpIfFalse r95, -> 219
+  217  LoadNull r83
+  218  Jump -> 220
+  219  UnwrapOk r83, r54
+  220  IsNull r96, r83
+  221  JumpIfFalse r96, -> 223
+  222  LoadConst r83, ""                    ; 117:25
+  223  Move r84, r36                        ; 118:9
+  224  Move r85, r38                        ; 119:9
+  225  Move r86, r40                        ; 120:9
+  226  Move r87, r42                        ; 121:9
+  227  Move r88, r45                        ; 122:9
+  228  LoadInt r97, 1                       ; 123:15
+  229  IndexGet r55, r51, r97               ; 123:9
+  230  IsFailure r98, r55
+  231  JumpIfFalse r98, -> 234
+  232  LoadNull r89
+  233  Jump -> 235
+  234  UnwrapOk r89, r55
+  235  IsNull r99, r89
+  236  JumpIfFalse r99, -> 238
+  237  LoadConst r89, ""                    ; 123:21
+  238  GetField r100, r50, .a, #0           ; 124:11
+  239  GetField r103, r50, .b, #1           ; 124:21
+  240  Call r103, @skate.array.$Item[].length
+  241  Move r102, r103
+  242  ToText r101, r102, s64
+  243  ConcatStr r90, r100, r101            ; 124:9
+  244  MakeArray r73, r75, 16               ; 108:23
+  245  LoadConst r74, "/"                   ; 125:12
+  246  Call r73, @skate.array.string[].join ; 108:23
+  247  Move r56, r73
+  248  Move r57, r3                         ; 127:17
+  249  Move r58, r7                         ; 128:22
+  250  Move r59, r12                        ; 129:17
+  251  Move r60, r18                        ; 130:17
+  252  Move r61, r20                        ; 131:20
+  253  Move r62, r24                        ; 132:16
+  254  Move r63, r29                        ; 133:19
+  255  Move r64, r31                        ; 134:16
+  256  Move r65, r35                        ; 135:14
+  257  Move r66, r37                        ; 136:16
+  258  Move r67, r39                        ; 137:19
+  259  Move r68, r41                        ; 138:17
+  260  Move r69, r43                        ; 139:17
+  261  Move r70, r46                        ; 140:16
+  262  Move r71, r52                        ; 141:21
+  263  Move r72, r56                        ; 142:9
+  264  Move r74, r61                        ; 131:20
+  265  Move r75, r64                        ; 134:16
+  266  Move r76, r71                        ; 141:21
+  267  Move r77, r69                        ; 139:17
+  268  Move r78, r58                        ; 128:22
+  269  Move r79, r63                        ; 133:19
+  270  Move r80, r66                        ; 136:16
+  271  Move r81, r70                        ; 140:16
+  272  Move r82, r65                        ; 135:14
+  273  Move r83, r68                        ; 138:17
+  274  Move r84, r62                        ; 132:16
+  275  Move r85, r60                        ; 130:17
+  276  Move r86, r67                        ; 137:19
+  277  Move r87, r57                        ; 127:17
+  278  Move r88, r59                        ; 129:17
+  279  Move r89, r72                        ; 142:9
+  280  MakeRecord r73, { arguments: string, array: string, assignment: string, callee: string, constructor: string, defaults: string, holes: string, index: string, map: string, method: string, named: string, nested: string, operands: string, record: string, spread: string, values: string }, r74 ; 126:12
+  281  Return r73
 
 fn index.log (src/index.sk8) params=0 captures=0 frame=3
     0  LoadConst r1, ""                     ; 8:30

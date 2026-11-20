@@ -30,7 +30,7 @@ fn index.invalid(): string {
     let request%7: Request = {
         let arg0%0: Method = coerce("POST" to Method)
         let arg1%1: string = "/entries"
-        let arg3%2: Headers = call @skate.http.Headers.from(map_from_record(record { "application/json" }))
+        let arg3%2: Headers = call @skate.http.Headers.from(map_from_record(record { "application/json" }, type { content-type: string }))
         let arg4%3: bytes = bytes_from_text("{\"name\": \" \", \"message\": \"\"}")
         let arg2%4: Query = call @skate.http.Request.create#default.query(arg0%0, arg1%1)
         let arg5%5: {} = call @skate.http.Request.create#default.params(arg0%0, arg1%1, arg2%4, arg3%2, arg4%3)

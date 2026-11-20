@@ -29,7 +29,7 @@ fn index.posted(body%0: string, contentType%1: string): Request {
             let default%3: string = call @skate.http.Url#default.rawQuery()
             Url { "http", "example.test", 80: integer, "/entries", "/entries", default%2, default%3 }
         }
-        let written%6: Headers = call @skate.http.Headers.from(map_from_record(record { contentType%1 }))
+        let written%6: Headers = call @skate.http.Headers.from(map_from_record(record { contentType%1 }, type { content-type: string }))
         let written%7: bytes = bytes_from_text(body%0)
         let written%8: {} = record {  }
         let default%9: IpAddress | null = call @skate.http.Request#default.clientAddress()
@@ -87,7 +87,7 @@ fn uploads.uploaded(body%0: bytes, contentType%1: string): Request {
     return {
         let arg0%2: Method = coerce("POST" to Method)
         let arg1%3: string = "/avatar"
-        let arg3%4: Headers = call @skate.http.Headers.from(map_from_record(record { contentType%1 }))
+        let arg3%4: Headers = call @skate.http.Headers.from(map_from_record(record { contentType%1 }, type { content-type: string }))
         let arg4%5: bytes = body%0
         let arg2%6: Query = call @skate.http.Request.create#default.query(arg0%2, arg1%3)
         let arg5%7: {} = call @skate.http.Request.create#default.params(arg0%2, arg1%3, arg2%6, arg3%4, arg4%5)
