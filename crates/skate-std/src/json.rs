@@ -1026,6 +1026,16 @@ impl Decoding<'_, '_> {
                                 .push(&field_path, "is missing: no file was chosen, so choose one");
                             None
                         }
+                        // One that may be left empty needs a default to
+                        // take when it is.
+                        None if matches!(&field_ty, TypeDesc::Union(members) if members.iter().any(|m| matches!(m, TypeDesc::Record { tag, .. } if Some(tag.0) == form_file_tag(self.vm)))) =>
+                        {
+                            self.issues.push(
+                                &field_path,
+                                format!("is missing: no file was chosen, and `{name}` has no default; give it `= null` if the input may be left empty"),
+                            );
+                            None
+                        }
                         None => {
                             match near_miss(members.keys().map(|k| k.as_str()), name) {
                                 Some(why) => self.issues.push(&field_path, why),

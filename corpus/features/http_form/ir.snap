@@ -62,7 +62,7 @@ fn index.read(body%0: string, contentType%1: string): string {
     }
 }
 
-fn index.main(): { escaped: string, missing: string, multipart: string, notANumber: string, repeated: string, torn: string, uploads: { cutShort: string, emptyOptional: string, emptyRequired: string, fileForText: string, names: string, noBoundary: string, noEnctype: string, oneByteOver: string, onePartOver: string, read: string, roundTrip: string, roundTripMany: string, textForFile: string, twoFiles: string, upToTheCap: string } } {
+fn index.main(): { escaped: string, missing: string, multipart: string, notANumber: string, repeated: string, torn: string, uploads: { cutShort: string, emptyOptional: string, emptyRequired: string, emptyWithoutDefault: string, fileForText: string, names: string, noBoundary: string, noEnctype: string, oneByteOver: string, onePartOver: string, read: string, roundTrip: string, roundTripMany: string, textForFile: string, twoFiles: string, upToTheCap: string } } {
     return {
         let written%0: string = call index.read("name=Ada&message=Hello+there&votes=3&tags[]=a&tags[]=b", g15)
         let written%1: string = call index.read("name=Ada&message=caf%C3%A9&votes=3&tags=solo", g15)
@@ -70,7 +70,7 @@ fn index.main(): { escaped: string, missing: string, multipart: string, notANumb
         let written%3: string = call index.read("name=Ada&votes=1&tags=a", g15)
         let written%4: string = call index.read("name=Ada&message=x&votes=1&tags=a", "multipart/form-data")
         let written%5: string = call index.read("name=Ada&message=%zz&votes=1&tags=a", g15)
-        let written%6: { cutShort: string, emptyOptional: string, emptyRequired: string, fileForText: string, names: string, noBoundary: string, noEnctype: string, oneByteOver: string, onePartOver: string, read: string, roundTrip: string, roundTripMany: string, textForFile: string, twoFiles: string, upToTheCap: string } = call uploads.uploads()
+        let written%6: { cutShort: string, emptyOptional: string, emptyRequired: string, emptyWithoutDefault: string, fileForText: string, names: string, noBoundary: string, noEnctype: string, oneByteOver: string, onePartOver: string, read: string, roundTrip: string, roundTripMany: string, textForFile: string, twoFiles: string, upToTheCap: string } = call uploads.uploads()
         record { written%1, written%3, written%4, written%2, written%0, written%5, written%6 }
     }
 }
@@ -152,6 +152,31 @@ fn uploads.maybe(request%0: Request): string {
     }
 }
 
+fn uploads.undefaulted(request%0: Request): string {
+    return {
+        let matched%5: Result<UndefaultedAvatar, UnsupportedMediaType | InvalidForm | InvalidBody> = {
+            let arg0%1: Request = request%0
+            let arg1%2: UndefaultedAvatar = type UndefaultedAvatar
+            let arg2%3: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%1, arg1%2)
+            let arg3%4: Validator<UndefaultedAvatar> | null = call @skate.http.decodeForm#default.rules(arg0%1, arg1%2, arg2%3)
+            call @skate.http.Request.decodeForm(arg0%1, arg1%2, arg2%3, arg3%4)
+        }
+        if(test(matched%5 is UnsupportedMediaType), {
+            let e%6: UnsupportedMediaType = downcast(matched%5 to UnsupportedMediaType)
+            call @skate.http.UnsupportedMediaType.message(e%6)
+        }, if(test(matched%5 is InvalidForm), {
+            let e%7: InvalidForm = downcast(matched%5 to InvalidForm)
+            call @skate.http.InvalidForm.message(e%7)
+        }, if(test(matched%5 is InvalidBody), {
+            let e%8: InvalidBody = downcast(matched%5 to InvalidBody)
+            call @skate.errors.DecodeError.message(coerce(e%8 to DecodeError))
+        }, if(test(matched%5 is UndefaultedAvatar), {
+            let read%9: UndefaultedAvatar = downcast(matched%5 to UndefaultedAvatar)
+            read%9.caption#0
+        }, unreachable))))
+    }
+}
+
 fn uploads.gallery(request%0: Request): string {
     return {
         let matched%5: Result<Gallery, UnsupportedMediaType | InvalidForm | InvalidBody> = {
@@ -191,23 +216,24 @@ fn uploads.parts(count%0: integer): bytes {
     return add(add(body%1, call uploads.part("name=\"caption\"", bytes_from_text("A cat"))), g19)
 }
 
-fn uploads.uploads(): { cutShort: string, emptyOptional: string, emptyRequired: string, fileForText: string, names: string, noBoundary: string, noEnctype: string, oneByteOver: string, onePartOver: string, read: string, roundTrip: string, roundTripMany: string, textForFile: string, twoFiles: string, upToTheCap: string } {
+fn uploads.uploads(): { cutShort: string, emptyOptional: string, emptyRequired: string, emptyWithoutDefault: string, fileForText: string, names: string, noBoundary: string, noEnctype: string, oneByteOver: string, onePartOver: string, read: string, roundTrip: string, roundTripMany: string, textForFile: string, twoFiles: string, upToTheCap: string } {
     let caption%0: bytes = call uploads.part("name=\"caption\"", bytes_from_text("A cat"))
     return {
         let written%15: string = call uploads.avatar(call uploads.uploaded(add(add(caption%0, call uploads.filePart("picture", "cat.png", g16)), g19), g17))
         let written%16: string = call uploads.avatar(call uploads.uploaded(add(add(caption%0, call uploads.filePart("picture", "cat.png", add(g16, bytes_from_text("!")))), g19), g17))
         let written%17: string = call uploads.maybe(call uploads.uploaded(add(add(caption%0, call uploads.filePart("picture", "", bytes_from_text(""))), g19), g17))
         let written%18: string = call uploads.avatar(call uploads.uploaded(add(add(caption%0, call uploads.filePart("picture", "", bytes_from_text(""))), g19), g17))
-        let written%19: string = call uploads.gallery(call uploads.uploaded(add(add(call uploads.filePart("pictures", "a.png", bytes_from_text("a")), call uploads.filePart("pictures", "b.png", bytes_from_text("b"))), g19), g17))
-        let written%20: string = call uploads.avatar(call uploads.uploaded(bytes_from_text("caption=A+cat&picture=cat.png"), "application/x-www-form-urlencoded"))
-        let written%21: string = call uploads.avatar(call uploads.uploaded(add(add(call uploads.filePart("caption", "caption.txt", bytes_from_text("A cat")), call uploads.filePart("picture", "cat.png", g16)), g19), g17))
-        let written%22: string = call uploads.avatar(call uploads.uploaded(add(add(caption%0, call uploads.part("name=\"picture\"", bytes_from_text("cat.png"))), g19), g17))
-        let written%23: string = call uploads.avatar(call uploads.uploaded(add(add(caption%0, call uploads.filePart("picture", "cat.png", g16)), g19), "multipart/form-data"))
-        let written%24: string = call uploads.avatar(call uploads.uploaded(add(caption%0, bytes_from_text("--XyZ\r\ncontent-disposition: form-data; name=\"picture\"; filename=\"cat.png\"\r\n\r\nhalf a c")), g17))
-        let written%25: string = call uploads.maybe(call uploads.uploaded(call uploads.parts(1000: integer), g17))
-        let written%26: string = call uploads.maybe(call uploads.uploaded(call uploads.parts(1001: integer), g17))
-        let written%27: string = call uploads.gallery(call uploads.uploaded(add(add(call uploads.filePart("pictures", "../../etc/passwd", bytes_from_text("p")), call uploads.filePart("pictures", "a %22quoted%22 name.png", bytes_from_text("q"))), g19), g17))
-        let written%28: string = call uploads.avatar(call @skate.http.$M extends Message.setForm({
+        let written%19: string = call uploads.undefaulted(call uploads.uploaded(add(add(caption%0, call uploads.filePart("picture", "", bytes_from_text(""))), g19), g17))
+        let written%20: string = call uploads.gallery(call uploads.uploaded(add(add(call uploads.filePart("pictures", "a.png", bytes_from_text("a")), call uploads.filePart("pictures", "b.png", bytes_from_text("b"))), g19), g17))
+        let written%21: string = call uploads.avatar(call uploads.uploaded(bytes_from_text("caption=A+cat&picture=cat.png"), "application/x-www-form-urlencoded"))
+        let written%22: string = call uploads.avatar(call uploads.uploaded(add(add(call uploads.filePart("caption", "caption.txt", bytes_from_text("A cat")), call uploads.filePart("picture", "cat.png", g16)), g19), g17))
+        let written%23: string = call uploads.avatar(call uploads.uploaded(add(add(caption%0, call uploads.part("name=\"picture\"", bytes_from_text("cat.png"))), g19), g17))
+        let written%24: string = call uploads.avatar(call uploads.uploaded(add(add(caption%0, call uploads.filePart("picture", "cat.png", g16)), g19), "multipart/form-data"))
+        let written%25: string = call uploads.avatar(call uploads.uploaded(add(caption%0, bytes_from_text("--XyZ\r\ncontent-disposition: form-data; name=\"picture\"; filename=\"cat.png\"\r\n\r\nhalf a c")), g17))
+        let written%26: string = call uploads.maybe(call uploads.uploaded(call uploads.parts(1000: integer), g17))
+        let written%27: string = call uploads.maybe(call uploads.uploaded(call uploads.parts(1001: integer), g17))
+        let written%28: string = call uploads.gallery(call uploads.uploaded(add(add(call uploads.filePart("pictures", "../../etc/passwd", bytes_from_text("p")), call uploads.filePart("pictures", "a %22quoted%22 name.png", bytes_from_text("q"))), g19), g17))
+        let written%29: string = call uploads.avatar(call @skate.http.$M extends Message.setForm({
             let arg0%1: Method = coerce("POST" to Method)
             let arg1%2: string = "/avatar"
             let arg2%3: Query = call @skate.http.Request.create#default.query(arg0%1, arg1%2)
@@ -217,7 +243,7 @@ fn uploads.uploads(): { cutShort: string, emptyOptional: string, emptyRequired: 
             let arg6%7: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6)
             call @skate.http.Request.create(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6, arg6%7, type {})
         }, record { "A cat", g21 }, type { caption: string, picture: FormFile }))
-        let written%29: string = call uploads.gallery(call @skate.http.$M extends Message.setForm({
+        let written%30: string = call uploads.gallery(call @skate.http.$M extends Message.setForm({
             let arg0%8: Method = coerce("POST" to Method)
             let arg1%9: string = "/avatar"
             let arg2%10: Query = call @skate.http.Request.create#default.query(arg0%8, arg1%9)
@@ -227,7 +253,7 @@ fn uploads.uploads(): { cutShort: string, emptyOptional: string, emptyRequired: 
             let arg6%14: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12, arg5%13)
             call @skate.http.Request.create(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12, arg5%13, arg6%14, type {})
         }, record { [g21, FormFile { "b.png", "image/png", bytes_from_text("b") }]: FormFile[] }, type { pictures: FormFile[] }))
-        record { written%24, written%17, written%18, written%21, written%27, written%23, written%20, written%16, written%26, written%15, written%28, written%29, written%22, written%19, written%25 }
+        record { written%25, written%17, written%18, written%19, written%22, written%28, written%24, written%21, written%16, written%27, written%15, written%29, written%30, written%23, written%20, written%26 }
     }
 }
 
@@ -268,4 +294,8 @@ fn uploads.gallery#1(p%0: FormFile): string {
 
 fn uploads.cat(): FormFile {
     return FormFile { "a \"cat\".png", "image/png", g16 }
+}
+
+fn uploads.MaybeAvatar#default.picture(): FormFile | null {
+    return coerce(null to FormFile | null)
 }

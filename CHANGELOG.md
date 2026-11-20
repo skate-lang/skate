@@ -221,7 +221,7 @@ do for you.
   form with a file input sends, instead of refusing it with 415. A
   file arrives in a field of the new `FormFile` type, `{ clientName,
   clientType, contents }`, held in memory within `limits.body`:
-  `FormFile`, `FormFile | null` for an input that may be left empty
+  `FormFile`, `FormFile | null = null` for an input that may be left empty
   (never a file of no bytes), or `FormFile[]`. `clientName` arrives as
   the browser sent it, so store a file under a name the app makes.
   A `FormFile` field sent urlencoded is an issue saying to add

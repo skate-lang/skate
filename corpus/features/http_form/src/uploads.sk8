@@ -6,7 +6,9 @@ import @skate.errors [Validator];
 import @skate.http [FormFile, Headers, InvalidBody, InvalidForm, Request, UnsupportedMediaType];
 
 type NewAvatar = { caption: string, picture: FormFile };
-type MaybeAvatar = { caption: string, picture: FormFile | null };
+type MaybeAvatar = { caption: string, picture: FormFile | null = null };
+// `| null` with no default: an input left empty is still an issue.
+type UndefaultedAvatar = { caption: string, picture: FormFile | null };
 type Gallery = { pictures: FormFile[] };
 
 // A file of 21 bytes that tells a right reader from the near wrong
@@ -73,6 +75,13 @@ constant maybe = (request: Request): string => match (request.decodeForm(MaybeAv
     },
 };
 
+constant undefaulted = (request: Request): string => match (request.decodeForm(UndefaultedAvatar)) {
+    e: UnsupportedMediaType => e.message,
+    e: InvalidForm => e.message,
+    e: InvalidBody => e.message,
+    read: UndefaultedAvatar => read.caption,
+};
+
 constant gallery = (request: Request): string => match (request.decodeForm(Gallery)) {
     e: UnsupportedMediaType => e.message,
     e: InvalidForm => e.message,
@@ -98,6 +107,7 @@ export constant uploads = (): {
     cutShort: string,
     emptyOptional: string,
     emptyRequired: string,
+    emptyWithoutDefault: string,
     fileForText: string,
     names: string,
     noBoundary: string,
@@ -128,6 +138,9 @@ export constant uploads = (): {
             uploaded(caption + filePart('picture', '', bytes('')) + closing, multipart),
         ),
         emptyRequired: avatar(
+            uploaded(caption + filePart('picture', '', bytes('')) + closing, multipart),
+        ),
+        emptyWithoutDefault: undefaulted(
             uploaded(caption + filePart('picture', '', bytes('')) + closing, multipart),
         ),
         twoFiles: gallery(
