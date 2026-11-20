@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a parameter written `Step<$Context>` is shown as `Step<string>` once a call fills `$Context` in, not as the function type, and the message says what that stands for"
+---
+error[E0304]: expected `Step<string>`, found `(context: string, count: boolean) => integer`
+   ╭▸ src/index.sk8:12:48
+   │
+ 7 │ constant runTwice = (step: Step<$Context>, context: $Context): integer =>
+   │                      ──────────────────── `runTwice` takes `step: Step<string>` here
+   ‡
+12 │ export constant main = (): integer => runTwice(measure, 'a');
+   │                                                ━━━━━━━ this is `(context: string, count: boolean) => integer`
+   │
+   ├ note: Skate never converts values implicitly: a value is used where its type fits.
+   ├ note: `Step<string>` is `(context: string, count: integer) => integer`.
+   ╰ help: pass a `Step<string>` here, or change the type of `runTwice`'s parameter `step` to `(context: string, count: boolean) => integer`

@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an alias with type variables can't be called like a record type's name, since the call has no place for its arguments; the annotation says the type instead"
+---
+error[E0764]: `Step` needs its type arguments, so it can't be called
+  ╭▸ src/index.sk8:8:21
+  │
+8 │     constant step = Step((context: string, count: integer) => count);
+  │                     ━━━━ `Step` without `<…>`
+  │
+  ├ note: `Step` is another name for a type, and stands for one only with its arguments filled in. A call has no place to write them, since `<` there is a comparison.
+  ╰ help: drop the call and give the type where the value is stored: `constant value: Step<…> = …;`, with types in place of each `…`

@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an alias's type variables can't have defaults: its arguments are all written where it's used"
+---
+error[E0353]: `Step` is an alias, so its type variables can't have defaults
+  ╭▸ src/index.sk8:5:22
+  │
+5 │ type Step<$Context = string> = (context: $Context, count: integer) => integer;
+  │                      ━━━━━━ a default
+  │
+  ├ note: A default stands in for a type argument left out where the type is named. An alias is written with all of its arguments, so there's nothing for a default to stand in for.
+  ╰ help: remove the default, and write the argument where the alias is used

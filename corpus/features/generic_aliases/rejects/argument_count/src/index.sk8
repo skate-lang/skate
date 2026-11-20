@@ -1,0 +1,9 @@
+// feature: an alias with type variables is written with one argument for each, and the message says how many it takes rather than that it isn't generic
+// describes: "Generics"
+// expect: error E0303
+
+type Step<$Context> = (context: $Context, count: integer) => integer;
+
+constant run = (step: Step<string, integer>): integer => step('a', 1);
+
+export constant main = (): integer => run((context: string, count: integer) => count);

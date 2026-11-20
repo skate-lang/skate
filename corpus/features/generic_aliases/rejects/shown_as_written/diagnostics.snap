@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a message shows an alias as the code it's about wrote it, `Action<string>`, even where another alias written first names the same type, and says what it stands for"
+---
+error[E0304]: expected `Action<string>`, found `(context: integer, count: integer) => integer`
+   ╭▸ src/index.sk8:11:36
+   │
+11 │     constant act: Action<string> = (context: integer, count: integer) => count;
+   │                   ┬─────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ this is `(context: integer, count: integer) => integer`
+   │                   │
+   │                   declared as `Action<string>` here
+   │
+   ├ note: Skate never converts values implicitly: a value is used where its type fits.
+   ├ note: `Action<string>` is `(context: string, count: integer) => integer`.
+   ╰ help: make this an `Action<string>`, or change the annotation to `(context: integer, count: integer) => integer`

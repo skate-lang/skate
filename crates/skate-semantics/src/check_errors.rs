@@ -865,6 +865,61 @@ pub(crate) fn undeclared_type_variable(
     )
 }
 
+/// E0763: an alias's type variable that its body doesn't use, so
+/// writing it changes nothing. The fix takes it out of the list (the
+/// whole list, when it's the only one).
+pub(crate) fn unused_alias_variable(
+    file: FileId,
+    list: &skate_syntax::SyntaxNode,
+    param: &skate_syntax::SyntaxNode,
+    alias: &str,
+    var: &str,
+) -> Diagnostic {
+    let params: Vec<Range<usize>> = list
+        .children()
+        .filter(|c| c.kind() == skate_syntax::SyntaxKind::GENERIC_PARAM)
+        .map(|c| skate_syntax::trimmed_range(&c))
+        .collect();
+    let at = skate_syntax::trimmed_range(param);
+    let index = params.iter().position(|p| *p == at).unwrap_or(0);
+    let removed = if params.len() == 1 {
+        skate_syntax::trimmed_range(list)
+    } else if index + 1 < params.len() {
+        at.start..params[index + 1].start
+    } else {
+        params[index - 1].end..at.end
+    };
+    Diagnostic::error(
+        "E0763",
+        format!("`{alias}` doesn't use its type variable `{var}`"),
+    )
+    .primary(span(file, at), format!("not used in `{alias}`'s type"))
+    .note(format!("An alias is its type with the variables filled in, so one the type doesn't mention changes nothing: `{alias}` would be the same type whatever `{var}` is."))
+    .suggest(
+        format!("use `{var}` in the type, or take it out of the list"),
+        [Edit::replace(span(file, removed), String::new())],
+        Applicability::NeedsReview,
+    )
+}
+
+/// E0764: an alias with type variables called like a constructor,
+/// `Step(value)`, where its arguments can't be written.
+pub(crate) fn generic_alias_called(
+    file: FileId,
+    at: Range<usize>,
+    alias: &str,
+    count: usize,
+) -> Diagnostic {
+    let blanks = vec!["…"; count].join(", ");
+    Diagnostic::error(
+        "E0764",
+        format!("`{alias}` needs its type arguments, so it can't be called"),
+    )
+    .primary(span(file, at), format!("`{alias}` without `<{blanks}>`"))
+    .note(format!("`{alias}` is another name for a type, and stands for one only with its arguments filled in. A call has no place to write them, since `<` there is a comparison."))
+    .help(format!("drop the call and give the type where the value is stored: `constant value: {alias}<{blanks}> = …;`, with types in place of each `…`"))
+}
+
 /// E0432: a generic function used as a value where nothing says what its
 /// type variables are.
 pub(crate) fn generic_value_unfixed(

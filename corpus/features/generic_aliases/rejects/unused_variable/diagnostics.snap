@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an alias's type variable must be used in its type, since one it doesn't mention would make `Step<string, integer>` and `Step<string, boolean>` the same type"
+---
+error[E0763]: `Step` doesn't use its type variable `$Result`
+  ╭▸ src/index.sk8:5:21
+  │
+5 │ type Step<$Context, $Result> = (context: $Context, count: integer) => integer;
+  │                     ━━━━━━━ not used in `Step`'s type
+  │
+  ╰ note: An alias is its type with the variables filled in, so one the type doesn't mention changes nothing: `Step` would be the same type whatever `$Result` is.
+help: use `$Result` in the type, or take it out of the list
+  ╭╴
+5 - type Step<$Context, $Result> = (context: $Context, count: integer) => integer;
+5 + type Step<$Context> = (context: $Context, count: integer) => integer;
+  ╰╴

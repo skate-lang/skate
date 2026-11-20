@@ -16,8 +16,8 @@ use skate_syntax::{Parse, SyntaxNode, trimmed_range};
 
 use crate::collect::{name_range, name_text, span};
 use crate::types::{
-    Field, FloatKind, FnParam, FnType, IntKind, Lit, Requirement, TypeDecl, TypeDeclId, TypeId,
-    TypeKind, TypeParamId, Types,
+    AliasName, Field, FloatKind, FnParam, FnType, IntKind, Lit, Requirement, TypeDecl, TypeDeclId,
+    TypeId, TypeKind, TypeParamId, Types,
 };
 use crate::{Analysis, DefId, DefKind, Resolution};
 
@@ -28,6 +28,27 @@ pub(crate) enum TypeEntry {
     Decl(TypeDeclId),
     /// `type A = B`: another name for a type.
     Alias(TypeId),
+    /// `type Handler<$Context> = …`: an alias with type variables, in
+    /// [`Signatures::generic_aliases`]. `Handler<UserContext>` is its
+    /// body with the variables filled in.
+    GenericAlias(usize),
+}
+
+/// An alias that takes type arguments.
+#[derive(Debug, Clone)]
+pub(crate) struct GenericAlias {
+    pub params: Vec<TypeParamId>,
+    pub body: TypeId,
+}
+
+/// Where an alias was written, and the type and name it stands for
+/// there: what a message about that code shows the type as.
+#[derive(Debug, Clone)]
+pub struct AliasSite {
+    pub file: FileId,
+    pub at: usize,
+    pub ty: TypeId,
+    pub name: AliasName,
 }
 
 /// A function's type and the type variables it's generic over.
@@ -78,6 +99,10 @@ pub(crate) struct Signatures {
     pub entries: HashMap<DeclKey, TypeEntry>,
     /// Top-level functions' signatures.
     pub functions: HashMap<DefId, Signature>,
+    /// The aliases with type variables, by [`TypeEntry::GenericAlias`].
+    pub generic_aliases: Vec<GenericAlias>,
+    /// Every use of an alias, in the order lowered.
+    pub alias_sites: Vec<AliasSite>,
     /// Type declarations by where their name is, for lowering on demand.
     decl_nodes: HashMap<DeclKey, SyntaxNode>,
     /// Declarations being lowered, to catch `type A = B; type B = A;`.
@@ -261,21 +286,46 @@ impl Signatures {
             .as_ref()
             .is_some_and(|b| self.is_opaque(analysis, file, b));
         if !is_record && !native && !opaque {
-            // An alias has no arguments to default.
+            // An alias's arguments are all written where it's used.
             if let Some(default) = default_nodes.iter().flatten().next() {
                 analysis.diagnostics.push(
                     Diagnostic::error("E0353", format!("`{name}` is an alias, so its type variables can't have defaults"))
                         .primary(span(file, trimmed_range(default)), "a default")
-                        .note("A default stands in for a type argument left out where the type is named. An alias is another name for its type, and takes no arguments of its own.")
-                        .help("remove the default, or declare a record type"),
+                        .note("A default stands in for a type argument left out where the type is named. An alias is written with all of its arguments, so there's nothing for a default to stand in for.")
+                        .help("remove the default, and write the argument where the alias is used"),
                 );
             }
             let ty = match &body {
                 Some(body) => self.lower(analysis, file, body, &mut vars),
                 None => self.types.error,
             };
-            self.types.name_alias(ty, &name);
-            return TypeEntry::Alias(ty);
+            if params.is_empty() {
+                self.types.name_alias(ty, &name);
+                return TypeEntry::Alias(ty);
+            }
+            // `Handler<$A>` and `Handler<$B>` would be the same type if
+            // the body didn't say where `$Context` goes.
+            let used = self.types.params_in(ty);
+            if !self.types.involves_error(ty)
+                && let Some(list) = &generic_list
+            {
+                for (param, node) in params
+                    .iter()
+                    .zip(list.children().filter(|c| c.kind() == GENERIC_PARAM))
+                {
+                    if !used.contains(param) {
+                        let shown = self.types.intern(TypeKind::Param(*param));
+                        let var = self.types.display(shown);
+                        analysis
+                            .diagnostics
+                            .push(crate::check_errors::unused_alias_variable(
+                                file, list, &node, &name, &var,
+                            ));
+                    }
+                }
+            }
+            self.generic_aliases.push(GenericAlias { params, body: ty });
+            return TypeEntry::GenericAlias(self.generic_aliases.len() - 1);
         }
         // A record type: declare it before its fields so it can refer to
         // itself.
@@ -903,18 +953,63 @@ impl Signatures {
                 }
                 self.types.intern(TypeKind::Named(decl, args))
             }
+            // An alias that leads back to itself, already reported.
+            Some(TypeEntry::Alias(ty)) if self.types.is_error(ty) => ty,
             Some(TypeEntry::Alias(ty)) => {
                 if !args.is_empty() {
                     let given: Vec<String> = args.iter().map(|&a| self.types.display(a)).collect();
                     type_argument_count(analysis, file, node, name, &[], &given);
                     return self.types.error;
                 }
+                self.alias_used(file, node, ty, name, args);
+                ty
+            }
+            Some(TypeEntry::GenericAlias(alias)) => {
+                let GenericAlias { params, body } = self.generic_aliases[alias].clone();
+                if args.len() != params.len() {
+                    let params: Vec<String> = params
+                        .into_iter()
+                        .map(|p| {
+                            let ty = self.types.intern(TypeKind::Param(p));
+                            self.types.display(ty)
+                        })
+                        .collect();
+                    let given: Vec<String> = args.iter().map(|&a| self.types.display(a)).collect();
+                    type_argument_count(analysis, file, node, name, &params, &given);
+                    return self.types.error;
+                }
+                let map: HashMap<TypeParamId, TypeId> =
+                    params.into_iter().zip(args.iter().copied()).collect();
+                let ty = self.types.substitute(body, &map);
+                self.alias_used(file, node, ty, name, args);
                 ty
             }
             // A value where a type is expected: the resolver's or a later
             // stage's to report.
             None => self.types.error,
         }
+    }
+
+    /// Records an alias written at `node`, as `name<args>`, standing for
+    /// `ty`: messages about the code around it show the type that way.
+    fn alias_used(
+        &mut self,
+        file: FileId,
+        node: &SyntaxNode,
+        ty: TypeId,
+        name: &str,
+        args: Vec<TypeId>,
+    ) {
+        self.types.name_alias_use(ty, name, args.clone());
+        self.alias_sites.push(AliasSite {
+            file,
+            at: trimmed_range(node).start,
+            ty,
+            name: AliasName {
+                name: name.to_string(),
+                args,
+            },
+        });
     }
 
     fn builtin(
@@ -1266,6 +1361,8 @@ pub(crate) fn collect(
         types: Types::new(),
         entries: HashMap::new(),
         functions: HashMap::new(),
+        generic_aliases: Vec::new(),
+        alias_sites: Vec::new(),
         decl_nodes: HashMap::new(),
         in_progress: Vec::new(),
         def_keys: HashMap::new(),

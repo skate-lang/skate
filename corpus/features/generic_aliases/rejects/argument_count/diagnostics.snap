@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an alias with type variables is written with one argument for each, and the message says how many it takes rather than that it isn't generic"
+---
+error[E0303]: `Step` takes 1 type argument, but 2 were given
+  ╭▸ src/index.sk8:7:23
+  │
+7 │ constant run = (step: Step<string, integer>): integer => step('a', 1);
+  │                       ━━━━━━━━━━━━━━━━━━━━━ wrong number of type arguments
+  │
+  ├ note: `Step` takes `<$Context>`.
+  ╰ help: write `Step<string>`

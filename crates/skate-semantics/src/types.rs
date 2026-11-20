@@ -237,6 +237,14 @@ pub struct Requirement {
     pub getter: bool,
 }
 
+/// The name an alias is shown by, with the arguments written where it's
+/// used: `Handler` and `[UserContext]` for `Handler<UserContext>`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AliasName {
+    pub name: String,
+    pub args: Vec<TypeId>,
+}
+
 /// The interner and the named types' declarations of one analysis.
 #[derive(Debug, Clone)]
 pub struct Types {
@@ -247,8 +255,13 @@ pub struct Types {
     param_names: Vec<String>,
     /// What declares each variable that has an owner: a function or type.
     param_owners: HashMap<TypeParamId, String>,
-    /// Alias names, preferred when displaying a type.
-    aliases: HashMap<TypeId, String>,
+    /// Alias names, preferred when displaying a type: the first written
+    /// for each type.
+    aliases: HashMap<TypeId, AliasName>,
+    /// The alias names written in the definitions being checked,
+    /// innermost last: what the reader wrote in the code in front of
+    /// them comes before a name written elsewhere for the same type.
+    sites: Vec<HashMap<TypeId, AliasName>>,
     /// What each constrained type variable extends: `$N extends { @add }`.
     pub bounds: HashMap<TypeParamId, TypeId>,
     pub error: TypeId,
@@ -303,6 +316,7 @@ impl Types {
             param_names: Vec::new(),
             param_owners: HashMap::new(),
             aliases: HashMap::new(),
+            sites: Vec::new(),
             bounds: HashMap::new(),
             error: TypeId(0),
             never: TypeId(0),
@@ -498,13 +512,56 @@ impl Types {
     /// | 'pro'`). An alias of a simpler type (`type UserId = integer`)
     /// would rename every use of that type, so it isn't shown.
     pub fn name_alias(&mut self, ty: TypeId, name: &str) {
-        if matches!(
+        self.name_alias_use(ty, name, Vec::new());
+    }
+
+    /// Remembers an alias as it's written where it's used, `Handler`
+    /// with its arguments (`Handler<UserContext>`) for the type it
+    /// stands for there: the first name written for a type is shown
+    /// everywhere, and a name written in the definition being checked
+    /// is shown in it. Only unions, records and functions are named, as
+    /// in [`Types::name_alias`].
+    pub fn name_alias_use(&mut self, ty: TypeId, name: &str, args: Vec<TypeId>) {
+        if !self.nameable(ty) || args.iter().any(|&a| self.involves_error(a)) {
+            return;
+        }
+        let alias = AliasName {
+            name: name.to_string(),
+            args,
+        };
+        if let Some(site) = self.sites.last_mut() {
+            site.entry(ty).or_insert_with(|| alias.clone());
+        }
+        self.aliases.entry(ty).or_insert(alias);
+    }
+
+    fn nameable(&self, ty: TypeId) -> bool {
+        matches!(
             self.kind(ty),
             TypeKind::Union(_) | TypeKind::Record(_) | TypeKind::Function(_)
         ) && ty != self.empty_record
-        {
-            self.aliases.entry(ty).or_insert_with(|| name.to_string());
+    }
+
+    /// Starts showing the alias names one definition wrote, `names`
+    /// and any written while it's checked, until [`Types::leave_site`].
+    pub fn enter_site(&mut self, names: impl IntoIterator<Item = (TypeId, AliasName)>) {
+        let mut site = HashMap::new();
+        for (ty, name) in names {
+            site.entry(ty).or_insert(name);
         }
+        self.sites.push(site);
+    }
+
+    pub fn leave_site(&mut self) {
+        self.sites.pop();
+    }
+
+    /// The alias name a type is shown by, if any.
+    pub fn alias_name(&self, ty: TypeId) -> Option<&AliasName> {
+        self.sites
+            .last()
+            .and_then(|site| site.get(&ty))
+            .or_else(|| self.aliases.get(&ty))
     }
 
     /// The members of a union, or the type itself.
@@ -781,7 +838,20 @@ impl Types {
             }),
             _ => return ty,
         };
-        self.intern(kind)
+        let substituted = self.intern(kind);
+        // `Handler<$Context>` with `$Context` filled in is still that
+        // alias, `Handler<UserContext>`, so it's shown by that name.
+        if substituted != ty
+            && let Some(alias) = self.alias_name(ty).filter(|a| !a.args.is_empty()).cloned()
+        {
+            let args = alias
+                .args
+                .iter()
+                .map(|&a| self.substitute(a, map))
+                .collect();
+            self.name_alias_use(substituted, &alias.name, args);
+        }
+        substituted
     }
 
     /// Whether a value of type `sub` can be used where `sup` is expected.
@@ -969,11 +1039,33 @@ impl Types {
         out
     }
 
+    /// How the type is written without the alias it's known by, if it
+    /// has one: what `Handler<UserContext>` stands for. Aliases inside
+    /// it are still shown by name.
+    pub fn display_expanded(&self, ty: TypeId) -> String {
+        let mut out = String::new();
+        self.write_kind(&mut out, ty, false);
+        out
+    }
+
+    /// Writes a type as `name`, the alias it's shown by, would be
+    /// written: `Handler<UserContext>`.
+    pub fn display_alias(&self, alias: &AliasName) -> String {
+        let mut out = alias.name.clone();
+        self.write_args(&mut out, &alias.args);
+        out
+    }
+
     fn write(&self, out: &mut String, ty: TypeId, in_union: bool) {
-        if let Some(alias) = self.aliases.get(&ty) {
-            out.push_str(alias);
+        if let Some(alias) = self.alias_name(ty) {
+            out.push_str(&alias.name);
+            self.write_args(out, &alias.args);
             return;
         }
+        self.write_kind(out, ty, in_union);
+    }
+
+    fn write_kind(&self, out: &mut String, ty: TypeId, in_union: bool) {
         match self.kind(ty) {
             TypeKind::Error => out.push_str("<error>"),
             TypeKind::Never => out.push_str("never"),
@@ -1019,7 +1111,7 @@ impl Types {
             TypeKind::Array(item) => {
                 let needs_parens =
                     matches!(self.kind(*item), TypeKind::Union(_) | TypeKind::Function(_))
-                        && !self.aliases.contains_key(item);
+                        && self.alias_name(*item).is_none();
                 if needs_parens {
                     out.push('(');
                 }

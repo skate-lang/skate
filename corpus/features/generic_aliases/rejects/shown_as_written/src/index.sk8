@@ -1,0 +1,13 @@
+// feature: a message shows an alias as the code it's about wrote it, `Action<string>`, even where another alias written first names the same type, and says what it stands for
+// describes: "Generics"
+// expect: error E0304
+
+type Step<$Context> = (context: $Context, count: integer) => integer;
+type Action<$Context> = (context: $Context, count: integer) => integer;
+
+constant runStep = (step: Step<string>): integer => step('a', 1);
+
+export constant main = (): integer => {
+    constant act: Action<string> = (context: integer, count: integer) => count;
+    return runStep(act);
+};

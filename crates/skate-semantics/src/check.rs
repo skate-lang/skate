@@ -290,7 +290,9 @@ pub(crate) fn check(
     for (id, def) in &defs {
         let std = program.info(def.file).is_std;
         if checker.functions.contains_key(id) {
+            checker.enter_site(def);
             checker.check_function(*id, def);
+            checker.sig.types.leave_site();
         } else if matches!(def.kind, DefKind::Value | DefKind::Associated { .. }) && !std {
             checker.global_type(*id);
         }
@@ -334,6 +336,19 @@ pub(crate) fn check(
 }
 
 impl Checker<'_> {
+    /// Shows the aliases a definition writes by the names it writes
+    /// them with, while it's checked.
+    fn enter_site(&mut self, def: &crate::Def) {
+        let names: Vec<_> = self
+            .sig
+            .alias_sites
+            .iter()
+            .filter(|site| site.file == def.file && def.range.contains(&site.at))
+            .map(|site| (site.ty, site.name.clone()))
+            .collect();
+        self.sig.types.enter_site(names);
+    }
+
     fn add_function(&mut self, function: Function) -> FunctionId {
         let id = FunctionId(self.module.functions.len() as u32);
         self.module.functions.push(function);
@@ -705,7 +720,9 @@ impl Checker<'_> {
         }
         self.global_states.insert(id, GlobalState::InProgress);
         let def = self.analysis.def(id).clone();
+        self.enter_site(&def);
         let ty = self.check_global(id, &def).unwrap_or(self.sig.types.error);
+        self.sig.types.leave_site();
         self.global_states.insert(id, GlobalState::Done(ty));
         ty
     }
@@ -2280,8 +2297,31 @@ impl Checker<'_> {
             Some(note) => diagnostic.note(note),
             None => diagnostic,
         };
+        // An alias names a function or record type without showing it,
+        // and the difference is inside: say what it stands for.
+        let mut diagnostic = diagnostic;
+        for ty in [expected, found] {
+            if let Some(note) = self.alias_expansion(ty) {
+                diagnostic = diagnostic.note(note);
+            }
+        }
         self.analysis.diagnostics.push(diagnostic);
         self.point_to_narrowing(node);
+    }
+
+    /// "`Step<string>` is `(context: string) => integer`.", for a
+    /// function or record type a message shows by an alias's name.
+    fn alias_expansion(&self, ty: TypeId) -> Option<String> {
+        let types = &self.sig.types;
+        let alias = types.alias_name(ty)?;
+        if !matches!(types.kind(ty), TypeKind::Function(_) | TypeKind::Record(_)) {
+            return None;
+        }
+        Some(format!(
+            "`{}` is `{}`.",
+            types.display_alias(alias),
+            types.display_expanded(ty)
+        ))
     }
 
     /// A function given to `Application.create` as its `onRequest` or
@@ -6540,6 +6580,22 @@ impl Checker<'_> {
         expected: Option<TypeId>,
     ) -> Expr {
         let file = self.file();
+        // `Step(value)` for `type Step<$Context> = …`: the alias is
+        // nothing without its arguments, and a call has no place for
+        // them.
+        if let Some(TypeEntry::GenericAlias(alias)) = self.type_entry_at(callee) {
+            for arg in args {
+                let _ = self.infer(arg);
+            }
+            let count = self.sig.generic_aliases[alias].params.len();
+            self.analysis.diagnostics.push(errors::generic_alias_called(
+                file,
+                trimmed_range(callee),
+                &name_text(callee),
+                count,
+            ));
+            return self.error_expr(node);
+        }
         let mut ty = self.lower_type_name(callee);
         // A generic record type: `lower_type_name` has no arguments to
         // give it, and they come from the value below.

@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an alias with type variables can't refer to itself, even inside an array, since following the names never reaches a type"
+---
+error[E0301]: the type `Nested` is defined in terms of itself
+  ╭▸ src/index.sk8:5:6
+  │
+5 │ type Nested<$Item> = $Item | Nested<$Item>[];
+  │      ━━━━━━ refers back to itself
+  │
+  ├ note: An alias is another name for a type, so following the names has to reach a real type. A record type may refer to itself, because its fields are values: `type Tree = { children: Tree[] };`.
+  ╰ help: give one of the types a record body, or point the alias at a type that doesn't lead back here

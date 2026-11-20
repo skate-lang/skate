@@ -1,0 +1,89 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an alias's type variable must be used in its type, since one it doesn't mention would make `Step<string, integer>` and `Step<string, boolean>` the same type"
+---
+SOURCE_FILE
+  COMMENT "// feature: an alias's type variable must be used in its type, since one it doesn't mention would make `Step<string, integer>` and `Step<string, boolean>` the same type"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Generics\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0763"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Step"
+    GENERIC_PARAM_LIST
+      LT "<"
+      GENERIC_PARAM
+        TYPE_VAR "$Context"
+      COMMA ","
+      WHITESPACE " "
+      GENERIC_PARAM
+        TYPE_VAR "$Result"
+      GT ">"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    FUNCTION_TYPE
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "context"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            TYPE_VAR_TYPE
+              TYPE_VAR "$Context"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "count"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "integer"
+        R_PAREN ")"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      PATH_TYPE
+        NAME_REF
+          IDENT "integer"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      LITERAL
+        INT_NUMBER "0"
+    SEMICOLON ";"
+  WHITESPACE "\n"

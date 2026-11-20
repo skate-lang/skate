@@ -1,0 +1,55 @@
+// feature: an alias with type variables is its type with them filled in: `Step<string>` and the function type it names fit each other both ways, an alias can be used inside another, and a generic function typed through one runs
+// describes: "Generics"
+// expect: { generic: 65, nested: 56, optional: 'none, 4', plain: 8, step: 12 }
+
+type Step<$Context> = (context: $Context, count: integer) => integer;
+type Steps<$Context> = Step<$Context>[];
+type Labelled<$Item> = { label: string, item: $Item } | null;
+
+// Typed through the alias, and given a function written out in full.
+constant runStep = (step: Step<string>, count: integer): integer => step('abc', count);
+
+// Typed in full, and given a value whose type is the alias.
+constant runPlain = (step: (context: string, count: integer) => integer): integer =>
+    step('hello', 3);
+
+// Generic through the alias: `$Context` comes from the other argument.
+constant runTwice = (step: Step<$Context>, context: $Context): integer =>
+    step(context, 1) * 10 + step(context, 2);
+
+// An alias inside an alias: `Steps<string>` is `Step<string>[]`.
+constant runAll = (steps: Steps<string>, context: string): integer => {
+    mutable total = 0;
+    for (constant step in steps) {
+        total = total * 10 + step(context, 3);
+    }
+    return total;
+};
+
+constant describe = (labelled: Labelled<integer>): string => {
+    if (labelled == null) {
+        return 'none';
+    }
+    return `{labelled.item}`;
+};
+
+export constant main = (): {
+    generic: integer,
+    nested: integer,
+    optional: string,
+    plain: integer,
+    step: integer,
+} => {
+    constant measured: Step<string> = (context: string, count: integer) => context.length + count;
+    constant written: (
+        context: string,
+        count: integer,
+    ) => integer = (context: string, count: integer) => context.length * count;
+    return {
+        step: runStep(written, 4),
+        plain: runPlain(measured),
+        generic: runTwice((context: integer, count: integer) => context - count, 7),
+        nested: runAll([measured, written], 'ab'),
+        optional: `{describe(null)}, {describe({ label: 'four', item: 4 })}`,
+    };
+};

@@ -92,6 +92,14 @@ event_stream/rejects/state_holds_a_function: an event stream's state is `Data`, 
 fallback_argument: `??` with an empty array as the fallback, passed as an argument -> { missing: 0, present: 2 }
 function_values: function-typed parameters and fields, lambdas as values, and what a closure captures -> { captured: '1/5', checked: 'ok', handlers: 'HI/hi', listed: 'a/b', made: 7, maybe: 'none', twice: 3 }
 function_values/rejects/compared_with_null: a function can't be compared, even with `null`, and the help tests for `null` with `is` instead -> error E0328
+generic_aliases: an alias with type variables is its type with them filled in: `Step<string>` and the function type it names fit each other both ways, an alias can be used inside another, and a generic function typed through one runs -> { generic: 65, nested: 56, optional: 'none, 4', plain: 8, step: 12 }
+generic_aliases/rejects/alias_default: an alias's type variables can't have defaults: its arguments are all written where it's used -> error E0353
+generic_aliases/rejects/argument_count: an alias with type variables is written with one argument for each, and the message says how many it takes rather than that it isn't generic -> error E0303
+generic_aliases/rejects/called: an alias with type variables can't be called like a record type's name, since the call has no place for its arguments; the annotation says the type instead -> error E0764
+generic_aliases/rejects/filled_by_a_call: a parameter written `Step<$Context>` is shown as `Step<string>` once a call fills `$Context` in, not as the function type, and the message says what that stands for -> error E0304
+generic_aliases/rejects/refers_to_itself: an alias with type variables can't refer to itself, even inside an array, since following the names never reaches a type -> error E0301
+generic_aliases/rejects/shown_as_written: a message shows an alias as the code it's about wrote it, `Action<string>`, even where another alias written first names the same type, and says what it stands for -> error E0304
+generic_aliases/rejects/unused_variable: an alias's type variable must be used in its type, since one it doesn't mention would make `Step<string, integer>` and `Step<string, boolean>` the same type -> error E0763
 generic_defaults: a type variable only an omitted parameter's default fixes takes that default's type; an argument given still decides it -> { given: 'id 7', omitted: 'no fields', twice: 'ab' }
 generic_defaults/rejects/default_doesnt_fit: a generic parameter's default that doesn't fit what the other arguments bound is refused, rather than passing an integer where a string is wanted -> error E0356
 generic_extends: a generic record is a subtype of what it extends, with its own type arguments put into the parent -> { counted: 2, greeted: 'hi Ada', named: 'Ada', total: 7 }
