@@ -391,6 +391,8 @@ impl Checker<'_> {
 enum Problem {
     /// `(?P<name>…)`, Python's spelling.
     PythonGroup,
+    /// `(?<📅>…)`: a field may be an emoji, a group can't.
+    EmojiGroup(String),
 }
 
 impl Problem {
@@ -407,6 +409,13 @@ impl Problem {
                 [Edit::replace(span(file, range.end - 2..range.end - 1), "")],
                 Applicability::Mechanical,
             ),
+            Problem::EmojiGroup(name) => Diagnostic::error(
+                "E0684",
+                format!("`{name}` can't name a group: a pattern's groups are named with letters"),
+            )
+            .primary(span(file, range), "an emoji")
+            .note("A group's name is a field of the match's `groups` record. A field may be named with emoji, but the pattern engine takes only letters, digits and `_` in a group's name.")
+            .help("name the group with letters, such as `(?<date>…)`, and read it as `found.groups.date`"),
         }
     }
 }
@@ -478,6 +487,10 @@ fn rewrite(text: &str, in_class: &mut usize) -> Rewritten {
                 let name_at = at + 3;
                 let len = text[name_at..].find('>').unwrap_or(0);
                 let name = &text[name_at..name_at + len];
+                if problem.is_none() && skate_syntax::names::is_emoji_name(name) {
+                    let name = skate_syntax::names::normalized(name).into_owned();
+                    problem = Some((name_at..name_at + len, Problem::EmojiGroup(name)));
+                }
                 push(&mut out, &mut map, "(?<", at);
                 push(
                     &mut out,

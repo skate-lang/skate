@@ -295,7 +295,17 @@ impl Parser<'_> {
                 // the field of the type it fills; read broadly, so a
                 // character a name can't hold is named in the error.
                 while let Some(c) = self.peek() {
+                    // An emoji is read whole, with its joiners and
+                    // variation selectors.
+                    if let Some((length, _)) =
+                        skate_syntax::names::emoji_at(&self.source[self.at..])
+                    {
+                        self.at += length;
+                        continue;
+                    }
                     let ok = c == '_'
+                        || skate_syntax::names::is_skin_tone(c)
+                        || skate_syntax::names::is_flag_letter(c)
                         || c.is_alphanumeric()
                         || skate_syntax::names::is_name_continue(c)
                         || (!c.is_ascii() && skate_syntax::names::compatibility(c).is_some());
@@ -621,6 +631,18 @@ fn escape(text: &str) -> String {
     regex_syntax::escape(text)
 }
 
+/// The name of the regex group that captures the parameter `name`: the
+/// name itself, unless the regex engine can't take it as one, as for an
+/// emoji, which is then spelled by its code points (`emoji.1F194` for
+/// `:🆔`). A Skate name never holds a `.`, so the two can't meet.
+pub fn group_name(name: &str) -> std::borrow::Cow<'_, str> {
+    if name.chars().all(|c| c == '_' || c.is_alphanumeric()) {
+        return std::borrow::Cow::Borrowed(name);
+    }
+    let points: Vec<String> = name.chars().map(|c| format!("{:X}", c as u32)).collect();
+    std::borrow::Cow::Owned(format!("emoji.{}", points.join(".")))
+}
+
 fn write_parts(parts: &[Part], out: &mut String) {
     for part in parts {
         match part {
@@ -646,7 +668,7 @@ fn write_parts(parts: &[Part], out: &mut String) {
                     inner
                 };
                 let captured = match name {
-                    Some(name) => format!("(?<{name}>{body})"),
+                    Some(name) => format!("(?<{}>{body})", group_name(name)),
                     None => format!("(?:{body})"),
                 };
                 if modifier.optional() {
@@ -1050,6 +1072,10 @@ mod tests {
     #[test]
     fn the_regex_keeps_a_parameter_inside_its_segment() {
         assert_eq!(p("/entries/:id").regex(), "^/entries/(?<id>[^/]+)$");
+        // An emoji can't name a regex group, so it's spelled by its code
+        // points; a name in any script is itself.
+        assert_eq!(p("/u/:🆔").regex(), "^/u/(?<emoji.1F194>[^/]+)$");
+        assert_eq!(p("/u/:prénom").regex(), "^/u/(?<prénom>[^/]+)$");
         assert_eq!(p("/posts/:slug?").regex(), "^/posts(?:/(?<slug>[^/]+))?$");
         assert_eq!(p("/n/:id(\\d+)").regex(), "^/n/(?<id>(?:[0-9]+))$");
     }

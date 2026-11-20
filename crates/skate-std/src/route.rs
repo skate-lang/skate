@@ -145,7 +145,7 @@ fn values(pattern: &Pattern, regex: &Regex, raw_path: &str) -> Option<Value> {
     let found = regex.captures(raw_path)?;
     let mut object: IndexMap<String, Value> = IndexMap::new();
     for param in pattern.params() {
-        let Some(text) = found.name(&param.name) else {
+        let Some(text) = found.name(&skate_route::group_name(&param.name)) else {
             object.insert(param.name, Value::json(Json::Null));
             continue;
         };

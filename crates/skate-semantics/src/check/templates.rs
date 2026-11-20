@@ -1099,10 +1099,20 @@ fn unescape_mapped(raw: &str) -> (String, Vec<usize>) {
 /// A place in the template as a range in the file.
 pub(super) fn place(sources: &[Source], segment: usize, range: &Range<usize>) -> Range<usize> {
     match &sources[segment] {
-        Source::Text { start, escapes, .. } => {
+        Source::Text {
+            text,
+            start,
+            escapes,
+        } => {
             let at =
                 |offset: usize| start + offset + escapes.iter().filter(|&&e| e < offset).count();
-            at(range.start)..at(range.end)
+            // A range that ends inside a character written in several
+            // bytes, such as an emoji, takes the whole character.
+            let mut end = range.end.min(text.len());
+            while !text.is_char_boundary(end) {
+                end += 1;
+            }
+            at(range.start)..at(end.max(range.end))
         }
         Source::Hole(node) | Source::Placeholder(node, _) => trimmed_range(node),
     }
