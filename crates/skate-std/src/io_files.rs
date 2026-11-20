@@ -18,7 +18,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use skate_vm::{Args, Trap, Value, Vm};
 
-use crate::files::{self, Opening};
+use crate::files::{self, Opening, Replacement};
 use crate::{Natives, panic, wrong};
 
 pub(crate) const NATIVES: Natives = &[
@@ -53,9 +53,75 @@ struct Entry {
 
 enum State {
     Reading(Reading),
-    Writing(BufWriter<File>),
+    Writing(Writing),
     /// Closed by `close`, at this place in the program.
     Closed(String),
+}
+
+struct Writing {
+    out: Out,
+    /// For `'replace'`: the rename that puts what was written in place.
+    replacing: Option<Replacement>,
+}
+
+enum Out {
+    /// Held back and written 8 KiB at a time: `'create'` and `'replace'`.
+    Held(BufWriter<File>),
+    /// Each `write` handed to the operating system whole, at once:
+    /// `'append'`, so a line written by one run is never split by
+    /// another's.
+    Whole(File),
+}
+
+impl Writing {
+    fn write(&mut self, data: &[u8]) -> std::io::Result<()> {
+        match &mut self.out {
+            Out::Held(writer) => writer.write_all(data),
+            Out::Whole(file) => file.write_all(data),
+        }
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        match &mut self.out {
+            Out::Held(writer) => writer.flush(),
+            Out::Whole(_) => Ok(()),
+        }
+    }
+
+    /// Writes out what's held back and, for `'replace'`, puts the file
+    /// in place. A replacement that couldn't be written whole is thrown
+    /// away, leaving the old file.
+    fn finish(mut self) -> std::io::Result<()> {
+        let flushed = self.flush();
+        let Some(replacing) = self.replacing.take() else {
+            return flushed;
+        };
+        // On disk before it takes the old file's place, so a crash
+        // can't leave the name holding a file that was never written.
+        let synced = flushed.and_then(|()| match &self.out {
+            Out::Held(writer) => writer.get_ref().sync_data(),
+            Out::Whole(file) => file.sync_data(),
+        });
+        match synced {
+            Ok(()) => replacing.finish(),
+            Err(error) => {
+                replacing.abandon();
+                Err(error)
+            }
+        }
+    }
+
+    /// Ends a writer whose run stopped with a panic: a replacement is
+    /// thrown away, so the old file stays as it was; the other modes'
+    /// held-back bytes are written, as they would be at any run's end.
+    fn abandon(mut self) {
+        match self.replacing.take() {
+            Some(replacing) => replacing.abandon(),
+            None => {
+                let _ = self.flush();
+            }
+        }
+    }
 }
 
 struct Reading {
@@ -74,20 +140,50 @@ thread_local! {
 }
 
 /// Closes every file the thread's current run left open, writing out
-/// what a writer held back, and forgets the closed ones. Called when a
-/// run ends; `log` is told of a writer whose end couldn't be written.
+/// what a writer held back and putting each `'replace'` in place, and
+/// forgets the closed ones. Called when a run ends; `log` is told of a
+/// writer whose end couldn't be written.
 pub(crate) fn close_all(log: &mut dyn FnMut(&str)) {
     let entries: Vec<Entry> = OPEN.with(|open| open.borrow_mut().drain().map(|(_, e)| e).collect());
     for entry in entries {
-        if let State::Writing(mut writer) = entry.state
-            && let Err(error) = writer.flush()
+        if let State::Writing(writing) = entry.state
+            && let Err(error) = writing.finish()
         {
-            log(&format!(
-                "the end of `{}` couldn't be written as the run ended: {error}",
-                entry.path
-            ));
+            log(&unfinished(&entry.path, "as the run ended", &error));
         }
     }
+}
+
+/// Where the next file opened will start counting: what [`abandon_since`]
+/// is given, to end only what was opened after it.
+pub(crate) fn mark() -> u64 {
+    NEXT.load(Ordering::Relaxed)
+}
+
+/// Ends, as a panic does, every writer this thread opened since `mark`
+/// that's still open: a `'replace'` is thrown away and its old file
+/// kept. For a run that stopped with a panic, whose writers no code can
+/// reach any more.
+pub(crate) fn abandon_since(mark: u64) {
+    let abandoned: Vec<Entry> = OPEN.with(|open| {
+        let mut open = open.borrow_mut();
+        let ids: Vec<u64> = open
+            .iter()
+            .filter(|(id, entry)| **id >= mark && matches!(entry.state, State::Writing(_)))
+            .map(|(id, _)| *id)
+            .collect();
+        ids.iter().filter_map(|id| open.remove(id)).collect()
+    });
+    for entry in abandoned {
+        if let State::Writing(writing) = entry.state {
+            writing.abandon();
+        }
+    }
+}
+
+/// What the log says of a writer whose end couldn't be written `when`.
+fn unfinished(path: &str, when: &str, error: &std::io::Error) -> String {
+    format!("the end of `{path}` couldn't be written {when}: {error}")
 }
 
 /// The entry a `FileReader` or `FileWriter` argument holds.
@@ -184,7 +280,7 @@ fn write_error(vm: &Vm<'_>, path: &str, error: &std::io::Error) -> Value {
 fn open_reader(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let path = vm.arg(args, 0).as_str().to_string();
     Ok(match files::open(&path, Opening::Read) {
-        Ok(file) => opened(
+        Ok(files::Opened { file, .. }) => opened(
             vm,
             "FileReader",
             path,
@@ -204,17 +300,25 @@ fn open_reader(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 fn open_writer(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let path = vm.arg(args, 0).as_str().to_string();
     let opening = match vm.arg(args, 1).as_str() {
-        "truncate" => Opening::Truncate,
+        "create" => Opening::Create,
+        "replace" => Opening::Replace,
         "append" => Opening::Append,
         _ => return Err(wrong("a `WriteMode` that isn't one")),
     };
     Ok(match files::open(&path, opening) {
-        Ok(file) => opened(
-            vm,
-            "FileWriter",
-            path,
-            State::Writing(BufWriter::with_capacity(BUFFER, file)),
-        ),
+        Ok(files::Opened { file, replacing }) => {
+            let out = if opening == Opening::Append {
+                Out::Whole(file)
+            } else {
+                Out::Held(BufWriter::with_capacity(BUFFER, file))
+            };
+            opened(
+                vm,
+                "FileWriter",
+                path,
+                State::Writing(Writing { out, replacing }),
+            )
+        }
         Err(reason) => open_error(vm, &path, reason),
     })
 }
@@ -343,7 +447,7 @@ fn write(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         _ => Vec::new(),
     };
     let written = with_open(vm, args, "written", |path, state| match state {
-        State::Writing(writer) => writer.write_all(&data).map_err(|e| (path.to_string(), e)),
+        State::Writing(writing) => writing.write(&data).map_err(|e| (path.to_string(), e)),
         _ => Ok(()),
     })?;
     Ok(match written {
@@ -355,7 +459,7 @@ fn write(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 /// `writer.flush()`.
 fn flush(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let flushed = with_open(vm, args, "flushed", |path, state| match state {
-        State::Writing(writer) => writer.flush().map_err(|e| (path.to_string(), e)),
+        State::Writing(writing) => writing.flush().map_err(|e| (path.to_string(), e)),
         _ => Ok(()),
     })?;
     Ok(match flushed {
@@ -364,23 +468,34 @@ fn flush(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     })
 }
 
-/// `file.close()`, for either kind: writes out what a writer held back,
-/// ignoring a failure (`flush` is what reports one), and releases the
-/// file. Closing a closed file does nothing.
+/// `file.close()`, for either kind: writes out what a writer held back
+/// and puts a `'replace'` in place, and releases the file. Closing a
+/// closed file does nothing. It can't fail, so a failure (which `flush`
+/// would have reported) is logged; a replacement that failed leaves the
+/// old file.
 fn close(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let id = id_of(vm, args)?;
     let at = vm.caller();
     let at = format!("{}:{}:{}", at.file, at.line, at.column);
-    OPEN.with(|open| {
-        if let Some(entry) = open.borrow_mut().get_mut(&id)
-            && !matches!(entry.state, State::Closed(_))
-        {
-            if let State::Writing(writer) = &mut entry.state {
-                let _ = writer.flush();
-            }
-            entry.state = State::Closed(at);
+    let ended = OPEN.with(|open| {
+        let mut open = open.borrow_mut();
+        let entry = open.get_mut(&id)?;
+        if matches!(entry.state, State::Closed(_)) {
+            return None;
+        }
+        match std::mem::replace(&mut entry.state, State::Closed(at)) {
+            State::Writing(writing) => Some((entry.path.clone(), writing)),
+            _ => None,
         }
     });
+    if let Some((path, writing)) = ended
+        && let Err(error) = writing.finish()
+    {
+        vm.log(
+            skate_log::Level::Warning,
+            &unfinished(&path, "as it was closed", &error),
+        );
+    }
     Ok(Value::Null)
 }
 

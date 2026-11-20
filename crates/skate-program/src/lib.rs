@@ -608,7 +608,7 @@ pub fn load_compiled_logging(
     loading.set_logging(logging);
     loading.set_directory(directory.clone());
     loading.set_parameters(&parameters);
-    let globals = loading.compute_globals().and_then(|values| {
+    let globals = skate_std::stopping_writers(|| loading.compute_globals()).and_then(|values| {
         values
             .iter()
             .map(FrozenValue::freeze)
@@ -882,22 +882,31 @@ impl<'l> Run<'l> {
             return Err(trap.clone());
         }
         let vm = &mut self.vm;
-        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(vm))) {
-            Ok(result) => result,
-            Err(payload) => {
-                let message = payload
-                    .downcast_ref::<&str>()
-                    .map(|s| s.to_string())
-                    .or_else(|| payload.downcast_ref::<String>().cloned())
-                    .unwrap_or_else(|| "no message".to_string());
-                let trap = Trap::new(
-                    TrapKind::Internal,
-                    format!("a bug in Skate stopped the run: {message}"),
-                );
-                self.broken = Some(trap.clone());
-                Err(trap)
+        let mut broken = None;
+        // A panic, or any other trap, throws away the `'replace'` writers
+        // the call left open.
+        let result = skate_std::stopping_writers(|| {
+            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(vm))) {
+                Ok(result) => result,
+                Err(payload) => {
+                    let message = payload
+                        .downcast_ref::<&str>()
+                        .map(|s| s.to_string())
+                        .or_else(|| payload.downcast_ref::<String>().cloned())
+                        .unwrap_or_else(|| "no message".to_string());
+                    let trap = Trap::new(
+                        TrapKind::Internal,
+                        format!("a bug in Skate stopped the run: {message}"),
+                    );
+                    broken = Some(trap.clone());
+                    Err(trap)
+                }
             }
+        });
+        if broken.is_some() {
+            self.broken = broken;
         }
+        result
     }
 
     /// The URLs HTML templates blocked since the last call, to log.

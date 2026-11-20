@@ -780,7 +780,7 @@ fn advance_time(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 fn run_here(vm: &mut Vm<'_>, key: &str, waiting: &Waiting) -> Result<(), Trap> {
     let context = waiting.context.thaw();
     let run = waiting.run.thaw();
-    match vm.call_value_as_run(&run, vec![context]) {
+    match crate::stopping_writers(|| vm.call_value_as_run(&run, vec![context])) {
         Ok(value) => {
             if let Some(failure) = vm.failure(&value) {
                 let said = failure.message.unwrap_or(failure.rendered);

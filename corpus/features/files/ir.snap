@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`FileWriter.open` with `'truncate'` and `'append'`, `FileReader`'s `readAll` and `readLine`, and `File.remove`, every path through `[files]`"
+description: "`FileWriter.open` with `'create'`, `'replace'` and `'append'`, `FileReader`'s `readAll` and `readLine`, and `File.remove`, every path through `[files]`"
 ---
 global g15 readOnly: string = index.readOnly
 global g16 unlisted: string = index.unlisted
@@ -21,7 +21,7 @@ fn index.save(path%0: string, mode%1: WriteMode, data%2: bytes): Result<void, Wr
     let file%4: FileWriter = {
         let result%3: Result<FileWriter, OpenError> = call @skate.io.FileWriter.open(path%0, mode%1)
         if is_failure(result%3) {
-            return propagate(result%3) @1548
+            return propagate(result%3) @1751
         }
         unwrap_ok(result%3)
     }
@@ -31,14 +31,14 @@ fn index.save(path%0: string, mode%1: WriteMode, data%2: bytes): Result<void, Wr
     {
         let result%5: Result<void, WriteError> = call @skate.io.FileWriter.write(file%4, data%2)
         if is_failure(result%5) {
-            return propagate(result%5) @1609
+            return propagate(result%5) @1812
         }
         unwrap_ok(result%5)
     }
     {
         let result%6: Result<void, WriteError> = call @skate.io.FileWriter.flush(file%4)
         if is_failure(result%6) {
-            return propagate(result%6) @1635
+            return propagate(result%6) @1838
         }
         unwrap_ok(result%6)
     }
@@ -110,13 +110,13 @@ fn index.removing(removed%0: Result<void, RemoveError>): string {
     }
 }
 
-fn index.main(): { afterAppend: string, afterTruncate: string, badLine: (string | null)[], climbing: string, gone: string, lines: (string | null)[], path: string, readOnly: string, removeReadOnly: string, removedAgain: string, roundTrip: string, unlisted: string } {
+fn index.main(): { afterAppend: string, afterReplace: string, badLine: (string | null)[], climbing: string, createAgain: string, gone: string, lines: (string | null)[], path: string, readOnly: string, removeReadOnly: string, removedAgain: string, roundTrip: string, unlisted: string, whileAppending: string, whileReplacing: string } {
     let written%1: bytes = {
         let result%0: Result<bytes, InvalidHex> = call @skate.bytes.bytes.fromHex("ff 00 fe 0d 0a")
         if(is_failure(result%0), panic("hex", cause: result%0), unwrap_ok(result%0))
     }
     {
-        let result%2: Result<void, WriteError | OpenError> = call index.save("out.bin", coerce("truncate" to WriteMode), written%1)
+        let result%2: Result<void, WriteError | OpenError> = call index.save("out.bin", coerce("create" to WriteMode), written%1)
         if(is_failure(result%2), panic("saved", cause: result%2), unwrap_ok(result%2))
     }
     let reader%4: FileReader = {
@@ -129,66 +129,90 @@ fn index.main(): { afterAppend: string, afterTruncate: string, badLine: (string 
     })
     call @skate.io.FileReader.close(reader%4)
     call @skate.io.FileReader.close(reader%4)
+    let createAgain%7: string = call index.opening(coerce(call @skate.io.FileWriter.open("out.bin", coerce("create" to WriteMode)) to Result<FileReader | FileWriter, OpenError>))
     {
-        let result%7: Result<void, WriteError | OpenError> = call index.save("out.bin", coerce("truncate" to WriteMode), bytes_from_text("one;"))
-        if(is_failure(result%7), panic("saved", cause: result%7), unwrap_ok(result%7))
-    }
-    {
-        let result%8: Result<void, WriteError | OpenError> = call index.save("out.bin", coerce("append" to WriteMode), bytes_from_text("two;"))
+        let result%8: Result<void, WriteError | OpenError> = call index.save("out.bin", coerce("replace" to WriteMode), bytes_from_text("one;"))
         if(is_failure(result%8), panic("saved", cause: result%8), unwrap_ok(result%8))
     }
-    let afterAppend%9: string = call index.text("out.bin")
     {
-        let result%10: Result<void, WriteError | OpenError> = call index.save("out.bin", coerce("truncate" to WriteMode), bytes_from_text("three;"))
-        if(is_failure(result%10), panic("saved", cause: result%10), unwrap_ok(result%10))
+        let result%9: Result<void, WriteError | OpenError> = call index.save("out.bin", coerce("append" to WriteMode), bytes_from_text("two;"))
+        if(is_failure(result%9), panic("saved", cause: result%9), unwrap_ok(result%9))
     }
-    let afterTruncate%11: string = call index.text("out.bin")
+    let afterAppend%10: string = call index.text("out.bin")
+    let appending%12: FileWriter = {
+        let result%11: Result<FileWriter, OpenError> = call @skate.io.FileWriter.open("out.bin", coerce("append" to WriteMode))
+        if(is_failure(result%11), panic("opened", cause: result%11), unwrap_ok(result%11))
+    }
     {
-        let result%12: Result<void, WriteError | OpenError> = call index.save("lines.txt", coerce("truncate" to WriteMode), bytes_from_text("a\r\nb"))
-        if(is_failure(result%12), panic("saved", cause: result%12), unwrap_ok(result%12))
+        let result%13: Result<void, WriteError> = call @skate.io.FileWriter.write(appending%12, bytes_from_text("three;"))
+        if(is_failure(result%13), panic("written", cause: result%13), unwrap_ok(result%13))
     }
-    let lines%14: (string | null)[] = call index.linesOf(coerce({
-        let result%13: Result<FileReader, OpenError> = call @skate.io.FileReader.open("lines.txt")
-        if(is_failure(result%13), panic("opened", cause: result%13), unwrap_ok(result%13))
+    let whileAppending%14: string = call index.text("out.bin")
+    call @skate.io.FileWriter.close(appending%12)
+    let replacing%16: FileWriter = {
+        let result%15: Result<FileWriter, OpenError> = call @skate.io.FileWriter.open("out.bin", coerce("replace" to WriteMode))
+        if(is_failure(result%15), panic("opened", cause: result%15), unwrap_ok(result%15))
+    }
+    {
+        let result%17: Result<void, WriteError> = call @skate.io.FileWriter.write(replacing%16, bytes_from_text("x;"))
+        if(is_failure(result%17), panic("written", cause: result%17), unwrap_ok(result%17))
+    }
+    {
+        let result%18: Result<void, WriteError> = call @skate.io.FileWriter.flush(replacing%16)
+        if(is_failure(result%18), panic("flushed", cause: result%18), unwrap_ok(result%18))
+    }
+    let whileReplacing%19: string = call index.text("out.bin")
+    call @skate.io.FileWriter.close(replacing%16)
+    let afterReplace%20: string = call index.text("out.bin")
+    {
+        let result%21: Result<void, WriteError | OpenError> = call index.save("lines.txt", coerce("replace" to WriteMode), bytes_from_text("a\r\nb"))
+        if(is_failure(result%21), panic("saved", cause: result%21), unwrap_ok(result%21))
+    }
+    let lines%23: (string | null)[] = call index.linesOf(coerce({
+        let result%22: Result<FileReader, OpenError> = call @skate.io.FileReader.open("lines.txt")
+        if(is_failure(result%22), panic("opened", cause: result%22), unwrap_ok(result%22))
     } to LineReader))
-    let bad%16: bytes = add(add(bytes_from_text("ok\nx"), {
-        let result%15: Result<bytes, InvalidHex> = call @skate.bytes.bytes.fromHex("ff")
-        if(is_failure(result%15), panic("hex", cause: result%15), unwrap_ok(result%15))
+    let bad%25: bytes = add(add(bytes_from_text("ok\nx"), {
+        let result%24: Result<bytes, InvalidHex> = call @skate.bytes.bytes.fromHex("ff")
+        if(is_failure(result%24), panic("hex", cause: result%24), unwrap_ok(result%24))
     }), bytes_from_text("\nnext"))
     {
-        let result%17: Result<void, WriteError | OpenError> = call index.save("lines.txt", coerce("truncate" to WriteMode), bad%16)
-        if(is_failure(result%17), panic("saved", cause: result%17), unwrap_ok(result%17))
+        let result%26: Result<void, WriteError | OpenError> = call index.save("lines.txt", coerce("replace" to WriteMode), bad%25)
+        if(is_failure(result%26), panic("saved", cause: result%26), unwrap_ok(result%26))
     }
-    let badLine%19: (string | null)[] = call index.linesOf(coerce({
-        let result%18: Result<FileReader, OpenError> = call @skate.io.FileReader.open("lines.txt")
-        if(is_failure(result%18), panic("opened", cause: result%18), unwrap_ok(result%18))
+    let badLine%28: (string | null)[] = call index.linesOf(coerce({
+        let result%27: Result<FileReader, OpenError> = call @skate.io.FileReader.open("lines.txt")
+        if(is_failure(result%27), panic("opened", cause: result%27), unwrap_ok(result%27))
     } to LineReader))
-    let path%21: string = call @skate.io.FileReader.path({
-        let result%20: Result<FileReader, OpenError> = call @skate.io.FileReader.open("out.bin")
-        if(is_failure(result%20), panic("opened", cause: result%20), unwrap_ok(result%20))
+    let path%30: string = call @skate.io.FileReader.path({
+        let result%29: Result<FileReader, OpenError> = call @skate.io.FileReader.open("out.bin")
+        if(is_failure(result%29), panic("opened", cause: result%29), unwrap_ok(result%29))
     })
     {
-        let result%22: Result<void, RemoveError> = call @skate.io.File.remove("out.bin")
-        if(is_failure(result%22), panic("removed", cause: result%22), unwrap_ok(result%22))
+        let result%31: Result<void, RemoveError> = call @skate.io.File.remove("out.bin")
+        if(is_failure(result%31), panic("removed", cause: result%31), unwrap_ok(result%31))
     }
     {
-        let result%23: Result<void, RemoveError> = call @skate.io.File.remove("lines.txt")
-        if(is_failure(result%23), panic("removed", cause: result%23), unwrap_ok(result%23))
+        let result%32: Result<void, RemoveError> = call @skate.io.File.remove("lines.txt")
+        if(is_failure(result%32), panic("removed", cause: result%32), unwrap_ok(result%32))
     }
     return {
-        let written%24: string = afterAppend%9
-        let written%25: string = afterTruncate%11
-        let written%26: (string | null)[] = badLine%19
-        let written%27: string = call index.opening(coerce(call @skate.io.FileReader.open("out.bin/../out.bin") to Result<FileReader | FileWriter, OpenError>))
-        let written%28: string = call index.opening(coerce(call @skate.io.FileReader.open("out.bin") to Result<FileReader | FileWriter, OpenError>))
-        let written%29: (string | null)[] = lines%14
-        let written%30: string = path%21
-        let written%31: string = call index.opening(coerce(call @skate.io.FileWriter.open(g15, coerce("append" to WriteMode)) to Result<FileReader | FileWriter, OpenError>))
-        let written%32: string = call index.removing(call @skate.io.File.remove("out.bin"))
-        let written%33: string = call index.removing(call @skate.io.File.remove(g15))
-        let written%34: string = roundTrip%6
-        let written%35: string = call index.opening(coerce(call @skate.io.FileReader.open(g16) to Result<FileReader | FileWriter, OpenError>))
-        record { written%24, written%25, written%26, written%27, written%28, written%29, written%30, written%31, written%33, written%32, written%34, written%35 }
+        let written%33: string = afterAppend%10
+        let written%34: string = afterReplace%20
+        let written%35: (string | null)[] = badLine%28
+        let written%36: string = call index.opening(coerce(call @skate.io.FileReader.open("out.bin/../out.bin") to Result<FileReader | FileWriter, OpenError>))
+        let written%37: string = createAgain%7
+        let written%38: string = call index.opening(coerce(call @skate.io.FileReader.open("out.bin") to Result<FileReader | FileWriter, OpenError>))
+        let written%39: (string | null)[] = lines%23
+        let written%40: string = path%30
+        let written%41: string = call index.opening(coerce(call @skate.io.FileWriter.open(g15, coerce("append" to WriteMode)) to Result<FileReader | FileWriter, OpenError>))
+        let written%42: string = call index.removing(call @skate.io.File.remove("out.bin"))
+        let written%43: string = call index.removing(call @skate.io.File.remove(g15))
+        let written%44: string = roundTrip%6
+        let written%45: string = call index.opening(coerce(call @skate.io.FileReader.open(g16) to Result<FileReader | FileWriter, OpenError>))
+        let written%46: string = whileAppending%14
+        let written%47: string = whileReplacing%19
+        record { written%33, written%34, written%35, written%36, written%37, written%38, written%39, written%40, written%41, written%43, written%42, written%44, written%45, written%46, written%47 }
     }
 }
 

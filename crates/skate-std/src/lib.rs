@@ -122,6 +122,20 @@ fn configured(kind: &'static str, id: u64) {
     CONFIGURED.with(|configured| configured.borrow_mut().push((kind, id)));
 }
 
+/// Calls `f`, a part of a run that a panic would stop. If it stops with
+/// a trap, the files it opened for writing and left open are ended as a
+/// panic ends them: a `FileWriter` opened with `'replace'` is thrown
+/// away, leaving the old file and no temporary one. What it closed, and
+/// what it leaves open when it returns, the run's end deals with.
+pub fn stopping_writers<T>(f: impl FnOnce() -> Result<T, Trap>) -> Result<T, Trap> {
+    let mark = io_files::mark();
+    let result = f();
+    if result.is_err() {
+        io_files::abandon_since(mark);
+    }
+    result
+}
+
 /// Ends the thread's current run (a request, a test file, a program's
 /// load): the files it left open are closed, its locks are given back,
 /// then its connections, and then the settings kept for the handles it

@@ -109,11 +109,21 @@ export type OpenError extends Error = {
     getter message: string = (self) => `couldn't open \`{self.path}\`: {self.reason}`,
 };
 
-// What `FileWriter.open` does with a file that's already there:
-// `'truncate'` empties it first, `'append'` writes after what it holds.
-// Either makes the file if there's none, readable and writable by its
+// What `FileWriter.open` does with a file that's already there, safe
+// when runs race for one:
+//
+// - `'create'` refuses it with an `OpenError`, so of two runs making
+//   the same name exactly one wins, and the other can choose another.
+// - `'replace'` writes a hidden file beside it and renames that over it
+//   when the writer is closed or the run ends: a reader sees the old
+//   file or the whole new one, never part, and a run that panics leaves
+//   the old file as it was. Until then, reading the path gives the old.
+// - `'append'` writes after what it holds, each `write` handed to the
+//   operating system whole, so a line never mixes with another run's.
+//
+// Each makes the file if there's none, readable and writable by its
 // owner only.
-export type WriteMode = 'truncate' | 'append';
+export type WriteMode = 'create' | 'replace' | 'append';
 
 // An open file, which only the functions below can see into.
 type FileHandle = native;
@@ -144,8 +154,9 @@ export constant readLine = (self: FileReader): Result<string | null, ReadError> 
 export constant close = (self: FileReader): void => native;
 
 // A file open for writing, from `FileWriter.open`. Writes are held back
-// and written 8 KiB at a time: `try file.flush();` writes what's held
-// and says whether that worked, and `defer file.close();` releases it.
+// and written 8 KiB at a time, except under `'append'`, which writes
+// each at once: `try file.flush();` writes what's held and says whether
+// that worked, and `defer file.close();` releases it.
 export type FileWriter extends Writer = {
     private handle: FileHandle,
     private opened: string,
@@ -166,10 +177,12 @@ export constant FileWriter.open = (
 export constant write = (self: FileWriter, data: bytes): Result<void, WriteError> => native;
 export constant flush = (self: FileWriter): Result<void, WriteError> => native;
 
-// Writes what's held back and releases the file. Writing afterwards
-// panics, naming where it was closed; closing it again does nothing. A
-// failure to write what was held back is `flush`'s to report, so this
-// can be deferred: `defer file.close();`, then `try file.flush();`.
+// Writes what's held back, puts a `'replace'` in place, and releases
+// the file. Writing afterwards panics, naming where it was closed;
+// closing it again does nothing. A failure to write what was held back
+// is `flush`'s to report, so this can be deferred: `defer file.close();`,
+// then `try file.flush();`. One that happens here anyway is logged, and
+// a `'replace'` that couldn't be finished leaves the old file.
 export constant close = (self: FileWriter): void => native;
 
 // Removing a file failed: `path` as the program wrote it, `reason` why.

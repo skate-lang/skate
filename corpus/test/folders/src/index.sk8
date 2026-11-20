@@ -8,7 +8,7 @@ export constant app = Application.create(context = {}, onRequest = respond);
 
 // Saves `data` as the avatar, replacing any there was.
 constant save = (data: bytes): Result<void, OpenError | WriteError> => {
-    constant file = try FileWriter.open('avatar.bin', 'truncate');
+    constant file = try FileWriter.open('avatar.bin', 'replace');
     defer file.close();
     try file.write(data);
     try file.flush();

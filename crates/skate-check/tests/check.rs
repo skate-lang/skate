@@ -753,7 +753,7 @@ export constant fine = (): Result<void, OpenError | RemoveError> => {
 };
 
 export constant wrong = (): Result<void, OpenError | RemoveError> => {
-    try FileWriter.open('notes.txt', 'truncate');
+    try FileWriter.open('notes.txt', 'replace');
     try File.remove('notes.txt');
     try FileReader.open('secret.txt');
     try FileWriter.open('scratch.txt', 'append');

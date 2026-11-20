@@ -330,8 +330,44 @@ pub(crate) fn read(text: &str) -> Result<Vec<u8>, String> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Opening {
     Read,
-    Truncate,
+    /// A new file: one already there is refused, atomically (`O_EXCL`),
+    /// so of two runs making the same name, one wins.
+    Create,
+    /// A hidden file beside the target, renamed over it when it's done.
+    Replace,
     Append,
+}
+
+/// A file [`open`] opened, and for `'replace'`, where it goes.
+pub(crate) struct Opened {
+    pub file: std::fs::File,
+    pub replacing: Option<Replacement>,
+}
+
+/// A `'replace'` under way: the hidden file being written, in the
+/// target's own folder, so the two are on one filesystem and the rename
+/// that ends it is atomic. A reader sees the old file or the whole new
+/// one, never part, and of two replacers the last rename wins whole.
+pub(crate) struct Replacement {
+    temporary: PathBuf,
+    target: PathBuf,
+}
+
+impl Replacement {
+    /// Puts the written file in the target's place, by one rename. The
+    /// temporary file is removed if that fails, so none is left behind.
+    pub fn finish(self) -> std::io::Result<()> {
+        let renamed = std::fs::rename(&self.temporary, &self.target);
+        if renamed.is_err() {
+            let _ = std::fs::remove_file(&self.temporary);
+        }
+        renamed
+    }
+
+    /// Throws the written file away, leaving the target as it was.
+    pub fn abandon(self) {
+        let _ = std::fs::remove_file(&self.temporary);
+    }
 }
 
 /// Opens the file `text` names, as the program wrote it: the one place a
@@ -340,29 +376,79 @@ pub(crate) enum Opening {
 /// with `O_NOFOLLOW` on the path it found, as [`read`] does. A file made
 /// here is readable and writable by its owner only. The reason it can't
 /// be, in words for an `OpenError`.
-pub(crate) fn open(text: &str, opening: Opening) -> Result<std::fs::File, String> {
+pub(crate) fn open(text: &str, opening: Opening) -> Result<Opened, String> {
     use std::os::unix::fs::OpenOptionsExt;
     let access = match opening {
         Opening::Read => Access::Read,
-        Opening::Truncate | Opening::Append => Access::Write,
+        Opening::Create | Opening::Replace | Opening::Append => Access::Write,
     };
     writable(text, access, "write")?;
     let (resolved, _) = path(text, access).map_err(|r| r.0)?;
     let mut options = std::fs::OpenOptions::new();
     options.custom_flags(libc::O_NOFOLLOW).mode(0o600);
-    match opening {
-        Opening::Read => options.read(true),
-        Opening::Truncate => options.write(true).create(true).truncate(true),
-        Opening::Append => options.append(true).create(true),
+    let mut replacing = None;
+    let opened = match opening {
+        Opening::Read => options.read(true).open(&resolved),
+        Opening::Create => options.write(true).create_new(true).open(&resolved),
+        Opening::Append => options.append(true).create(true).open(&resolved),
+        Opening::Replace => {
+            // A folder can't be replaced by a file: said now, rather than
+            // by the rename at the end, after everything was written.
+            if resolved.is_dir() {
+                return Err(folder_reason());
+            }
+            let (Some(folder), Some(name)) = (resolved.parent(), resolved.file_name()) else {
+                return Err(folder_reason());
+            };
+            let name = name.to_string_lossy();
+            // A name no other writer has: `create_new` refuses a taken
+            // one, so a clash only means trying another.
+            let mut made = Err(std::io::Error::other(
+                "no name for its temporary file was free",
+            ));
+            for _ in 0..8 {
+                let temporary = folder.join(format!(".{name}.{}.replacing", unique()));
+                match options.write(true).create_new(true).open(&temporary) {
+                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                    Err(e) => {
+                        made = Err(e);
+                        break;
+                    }
+                    Ok(file) => {
+                        replacing = Some(Replacement {
+                            temporary,
+                            target: resolved.clone(),
+                        });
+                        made = Ok(file);
+                        break;
+                    }
+                }
+            }
+            made
+        }
     };
-    let file = options
-        .open(&resolved)
-        .map_err(|e| os_reason(text, access, &e))?;
+    let file = opened.map_err(|e| os_reason(text, access, &e))?;
     // A folder opens for reading on Unix; it fails at the first read.
     if file.metadata().is_ok_and(|m| m.is_dir()) {
         return Err(folder_reason());
     }
-    Ok(file)
+    Ok(Opened { file, replacing })
+}
+
+/// Sixteen random hexadecimal digits, for a temporary file's name.
+fn unique() -> String {
+    let mut random = [0u8; 8];
+    if aws_lc_rs::rand::fill(&mut random).is_err() {
+        // The clock and a counter, should the generator fail: unique
+        // enough, since `create_new` catches a clash.
+        static COUNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let count = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos() as u64);
+        random = (now ^ count.rotate_left(40)).to_le_bytes();
+    }
+    random.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// Removes the file `text` names, which must be allowed for writing,
@@ -428,6 +514,11 @@ fn os_reason(text: &str, access: Access, error: &std::io::Error) -> String {
             }
         }
         ErrorKind::NotFound => "there's no such file".to_string(),
+        // Only `'create'` refuses a file that's there.
+        ErrorKind::AlreadyExists => {
+            "it already exists: choose another name, or open it with `'replace'` to write over it"
+                .to_string()
+        }
         ErrorKind::PermissionDenied => format!(
             "the operating system doesn't let this process {} it ({error})",
             access.key()
@@ -754,7 +845,8 @@ mod tests {
         std::fs::write(dir.path().join("notes.txt"), "kept").expect("a file");
         assert!(open("notes.txt", Opening::Read).is_ok());
         for (refused, verb) in [
-            (open("notes.txt", Opening::Truncate).err(), "write"),
+            (open("notes.txt", Opening::Create).err(), "write"),
+            (open("notes.txt", Opening::Replace).err(), "write"),
             (open("notes.txt", Opening::Append).err(), "write"),
             (remove("notes.txt").err(), "remove"),
         ] {
@@ -770,7 +862,7 @@ mod tests {
             std::fs::read_to_string(dir.path().join("notes.txt")).expect("still there"),
             "kept"
         );
-        open("out.txt", Opening::Truncate).expect("made");
+        open("out.txt", Opening::Create).expect("made");
         let mode = std::fs::metadata(dir.path().join("out.txt"))
             .expect("made")
             .permissions()
@@ -789,10 +881,13 @@ mod tests {
             open("missing.txt", Opening::Read).err().as_deref(),
             Some("there's no such file")
         );
-        assert_eq!(
-            open("uploads/a.png", Opening::Truncate).err().as_deref(),
-            Some("there's no folder `uploads` to put it in: make the folder first")
-        );
+        for mode in [Opening::Create, Opening::Replace, Opening::Append] {
+            assert_eq!(
+                open("uploads/a.png", mode).err().as_deref(),
+                Some("there's no folder `uploads` to put it in: make the folder first"),
+                "{mode:?}"
+            );
+        }
         assert_eq!(
             remove("missing.txt").err().as_deref(),
             Some("there's no such file")
@@ -800,6 +895,7 @@ mod tests {
         for refused in [
             open("folder", Opening::Read).err(),
             open("folder", Opening::Append).err(),
+            open("folder", Opening::Replace).err(),
             remove("folder").err(),
         ] {
             assert_eq!(

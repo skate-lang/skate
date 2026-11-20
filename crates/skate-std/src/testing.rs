@@ -82,7 +82,7 @@ fn test(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     // Each test's relative paths start at a fresh, empty folder of its
     // own, so it makes the files it needs and sees no other test's.
     crate::files::enter_test();
-    let mut failure = vm.call_value_as_run(&body, Vec::new()).err();
+    let mut failure = crate::stopping_writers(|| vm.call_value_as_run(&body, Vec::new())).err();
     crate::client::leave_test(outer);
     // The files it left open are closed, and what they held back
     // written, before its folder goes or is shown.

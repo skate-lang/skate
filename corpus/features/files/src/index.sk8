@@ -1,6 +1,6 @@
-// feature: `FileWriter.open` with `'truncate'` and `'append'`, `FileReader`'s `readAll` and `readLine`, and `File.remove`, every path through `[files]`
+// feature: `FileWriter.open` with `'create'`, `'replace'` and `'append'`, `FileReader`'s `readAll` and `readLine`, and `File.remove`, every path through `[files]`
 // describes: "Files"
-// expect: { afterAppend: 'one;two;', afterTruncate: 'three;', badLine: ['ok', 'couldn\'t read lines.txt: it isn\'t UTF-8 at byte 4', 'next', null], climbing: 'couldn\'t open `out.bin/../out.bin`: `out.bin/../out.bin` has a `..` part, which a path the program opens can\'t have: write the path without it', gone: 'couldn\'t open `out.bin`: there\'s no such file', lines: ['a', 'b', null], path: 'out.bin', readOnly: 'couldn\'t open `notes.txt`: `notes.txt` is in `skate.toml`\'s `[files] read`, so the program may read it but not write it: add `\'notes.txt\'` to `[files] write`', removeReadOnly: 'couldn\'t remove `notes.txt`: `notes.txt` is in `skate.toml`\'s `[files] read`, so the program may read it but not remove it: add `\'notes.txt\'` to `[files] write`', removedAgain: 'couldn\'t remove `out.bin`: there\'s no such file', roundTrip: 'ff00fe0d0a', unlisted: 'couldn\'t open `secret.txt`: `secret.txt` isn\'t in `skate.toml`\'s `[files] read`, so the program may not read it: add `\'secret.txt\'` there' }
+// expect: { afterAppend: 'one;two;', afterReplace: 'x;', badLine: ['ok', 'couldn\'t read lines.txt: it isn\'t UTF-8 at byte 4', 'next', null], climbing: 'couldn\'t open `out.bin/../out.bin`: `out.bin/../out.bin` has a `..` part, which a path the program opens can\'t have: write the path without it', createAgain: 'couldn\'t open `out.bin`: it already exists: choose another name, or open it with `\'replace\'` to write over it', gone: 'couldn\'t open `out.bin`: there\'s no such file', lines: ['a', 'b', null], path: 'out.bin', readOnly: 'couldn\'t open `notes.txt`: `notes.txt` is in `skate.toml`\'s `[files] read`, so the program may read it but not write it: add `\'notes.txt\'` to `[files] write`', removeReadOnly: 'couldn\'t remove `notes.txt`: `notes.txt` is in `skate.toml`\'s `[files] read`, so the program may read it but not remove it: add `\'notes.txt\'` to `[files] write`', removedAgain: 'couldn\'t remove `out.bin`: there\'s no such file', roundTrip: 'ff00fe0d0a', unlisted: 'couldn\'t open `secret.txt`: `secret.txt` isn\'t in `skate.toml`\'s `[files] read`, so the program may not read it: add `\'secret.txt\'` there', whileAppending: 'one;two;three;', whileReplacing: 'one;two;three;' }
 
 import @skate.io [
     File,
@@ -77,9 +77,10 @@ constant unlisted = 'secret.txt';
 
 export constant main = (): {
     afterAppend: string,
-    afterTruncate: string,
+    afterReplace: string,
     badLine: (string | null)[],
     climbing: string,
+    createAgain: string,
     gone: string,
     lines: (string | null)[],
     path: string,
@@ -88,30 +89,48 @@ export constant main = (): {
     removeReadOnly: string,
     roundTrip: string,
     unlisted: string,
+    whileAppending: string,
+    whileReplacing: string,
 } => {
     // Bytes that aren't UTF-8, a zero and a line ending come back as
     // they went, so nothing on the way read them as text.
     constant written = bytes.fromHex('ff 00 fe 0d 0a') ?? panic('hex');
-    save('out.bin', 'truncate', written) ?? panic('saved');
+    save('out.bin', 'create', written) ?? panic('saved');
     constant reader = FileReader.open('out.bin') ?? panic('opened');
     constant roundTrip = (drain(reader) ?? panic('read')).toHex();
     reader.close();
     reader.close();
+    // `'create'` makes a file only where there's none.
+    constant createAgain = opening(FileWriter.open('out.bin', 'create'));
 
     // The modes are told apart by a file that already holds something.
-    save('out.bin', 'truncate', bytes('one;')) ??
+    save('out.bin', 'replace', bytes('one;')) ??
         panic('saved');
     save('out.bin', 'append', bytes('two;')) ?? panic('saved');
     constant afterAppend = text('out.bin');
-    save('out.bin', 'truncate', bytes('three;')) ?? panic('saved');
-    constant afterTruncate = text('out.bin');
+    // Neither flushed nor closed, and in the file already: `'append'`
+    // holds nothing back, so another run sees each write whole at once.
+    constant appending = FileWriter.open('out.bin', 'append') ?? panic('opened');
+    appending.write(bytes('three;')) ?? panic('written');
+    constant whileAppending = text('out.bin');
+    appending.close();
+    // Shorter than what it replaces, so a writer that wrote over the
+    // old file without emptying it would leave `x;e;two;three;`.
+    constant replacing = FileWriter.open('out.bin', 'replace') ?? panic('opened');
+    replacing.write(bytes('x;')) ?? panic('written');
+    replacing.flush() ?? panic('flushed');
+    // Written and flushed, but not yet in place: the old file is still
+    // what the path holds until the writer is closed.
+    constant whileReplacing = text('out.bin');
+    replacing.close();
+    constant afterReplace = text('out.bin');
 
-    save('lines.txt', 'truncate', bytes('a\r\nb')) ?? panic('saved');
+    save('lines.txt', 'replace', bytes('a\r\nb')) ?? panic('saved');
     constant lines = linesOf(FileReader.open('lines.txt') ?? panic('opened'));
     // `ok\n` is bytes 0 to 2, so the bad line starts at 3 and its bad
     // byte, after an `x`, is 4.
     constant bad = bytes('ok\nx') + (bytes.fromHex('ff') ?? panic('hex')) + bytes('\nnext');
-    save('lines.txt', 'truncate', bad) ?? panic('saved');
+    save('lines.txt', 'replace', bad) ?? panic('saved');
     constant badLine = linesOf(FileReader.open('lines.txt') ?? panic('opened'));
 
     constant path = (FileReader.open('out.bin') ?? panic('opened')).path;
@@ -119,9 +138,10 @@ export constant main = (): {
     File.remove('lines.txt') ?? panic('removed');
     return {
         afterAppend,
-        afterTruncate,
+        afterReplace,
         badLine,
         climbing: opening(FileReader.open('out.bin/../out.bin')),
+        createAgain,
         gone: opening(FileReader.open('out.bin')),
         lines,
         path,
@@ -130,5 +150,7 @@ export constant main = (): {
         removeReadOnly: removing(File.remove(readOnly)),
         roundTrip,
         unlisted: opening(FileReader.open(unlisted)),
+        whileAppending,
+        whileReplacing,
     };
 };

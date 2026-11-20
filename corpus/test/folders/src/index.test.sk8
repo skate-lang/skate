@@ -12,7 +12,7 @@ constant send = (request: Request): Response =>
 
 // Writes `text` to `name`, replacing what it held.
 constant writeText = (name: string, text: string): Result<void, OpenError | WriteError> => {
-    constant file = try FileWriter.open(name, 'truncate');
+    constant file = try FileWriter.open(name, 'replace');
     defer file.close();
     try file.write(bytes(text));
     try file.flush();

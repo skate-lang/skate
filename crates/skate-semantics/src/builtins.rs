@@ -211,6 +211,12 @@ pub fn foreign_literal(
                 None,
             )
         }
+        // Renamed, as names are: a program written before is an edit
+        // from working.
+        ("WriteMode", "truncate") => (
+            "`'truncate'` is now `'replace'`, which writes a new file and puts it in place whole when it's closed, so a reader never sees it empty or half-written.",
+            Some("'replace'"),
+        ),
         ("CompressionLevel", number) if number.bytes().all(|b| b.is_ascii_digit()) => (
             "A number would mean something different in each format: gzip's levels run 1 to 9 and zstd's 1 to 22.",
             Some(match number.parse::<u32>().unwrap_or(u32::MAX) {

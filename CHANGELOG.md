@@ -165,10 +165,16 @@ do for you.
 ### Other changes
 
 - **Files, in `@skate.io`**: `FileReader.open(path)` and
-  `FileWriter.open(path, mode)`, where `mode` is `'truncate'` or
-  `'append'` and has no default, read and write bytes (`readAll()`,
+  `FileWriter.open(path, mode)` read and write bytes (`readAll()`,
   `readLine()`, `write(data)`, `flush()`), and `File.remove(path)`
-  removes a file. Every path goes through `[files]`: a path that isn't
+  removes a file. `mode` has no default, and each is safe when runs
+  race for a file: `'create'` refuses a file that's there, atomically,
+  so of two runs one wins; `'replace'` writes a hidden file and renames
+  it over the old one when it's closed, so a reader never sees part of
+  it and a run that panics leaves the old file; `'append'` hands each
+  write to the system whole, so lines from two runs never mix.
+  (`'truncate'`, which `main` had for a while, is `'replace'`, and the
+  fix says so.) Every path goes through `[files]`: a path that isn't
   listed is an `OpenError` or `RemoveError` whose reason is the line to
   add, and `skate check` finds one written in the code (E0719, which
   covered only databases). `close()` can't fail, so it's deferred; a

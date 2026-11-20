@@ -108,7 +108,7 @@ describe('connecting', () => {
         // moved aside for an empty one. (Listed for reading only, it
         // can't: `skate-std`'s own tests show that, since a test can't
         // make a file it may only read.)
-        constant file = FileWriter.open('text.db', 'truncate') ?? panic('opened');
+        constant file = FileWriter.open('text.db', 'replace') ?? panic('opened');
         file.write(bytes('A line of text, where a SQLite database was expected.\n')) ??
             panic('written');
         file.close();

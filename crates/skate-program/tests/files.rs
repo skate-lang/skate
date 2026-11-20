@@ -12,7 +12,7 @@ const SOURCE: &str = r#"import @skate.io [FileReader, FileWriter];
 
 // Writes less than the writer holds back, and neither flushes nor closes.
 export constant leaveOpen = (): void => {
-    constant file = FileWriter.open('left.txt', 'truncate') ?? panic('opened');
+    constant file = FileWriter.open('left.txt', 'create') ?? panic('opened');
     file.write(bytes('held back')) ?? panic('written');
 };
 

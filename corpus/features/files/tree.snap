@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`FileWriter.open` with `'truncate'` and `'append'`, `FileReader`'s `readAll` and `readLine`, and `File.remove`, every path through `[files]`"
+description: "`FileWriter.open` with `'create'`, `'replace'` and `'append'`, `FileReader`'s `readAll` and `readLine`, and `File.remove`, every path through `[files]`"
 ---
 SOURCE_FILE
-  COMMENT "// feature: `FileWriter.open` with `'truncate'` and `'append'`, `FileReader`'s `readAll` and `readLine`, and `File.remove`, every path through `[files]`"
+  COMMENT "// feature: `FileWriter.open` with `'create'`, `'replace'` and `'append'`, `FileReader`'s `readAll` and `readLine`, and `File.remove`, every path through `[files]`"
   WHITESPACE "\n"
   COMMENT "// describes: \"Files\""
   WHITESPACE "\n"
-  COMMENT "// expect: { afterAppend: 'one;two;', afterTruncate: 'three;', badLine: ['ok', 'couldn\\'t read lines.txt: it isn\\'t UTF-8 at byte 4', 'next', null], climbing: 'couldn\\'t open `out.bin/../out.bin`: `out.bin/../out.bin` has a `..` part, which a path the program opens can\\'t have: write the path without it', gone: 'couldn\\'t open `out.bin`: there\\'s no such file', lines: ['a', 'b', null], path: 'out.bin', readOnly: 'couldn\\'t open `notes.txt`: `notes.txt` is in `skate.toml`\\'s `[files] read`, so the program may read it but not write it: add `\\'notes.txt\\'` to `[files] write`', removeReadOnly: 'couldn\\'t remove `notes.txt`: `notes.txt` is in `skate.toml`\\'s `[files] read`, so the program may read it but not remove it: add `\\'notes.txt\\'` to `[files] write`', removedAgain: 'couldn\\'t remove `out.bin`: there\\'s no such file', roundTrip: 'ff00fe0d0a', unlisted: 'couldn\\'t open `secret.txt`: `secret.txt` isn\\'t in `skate.toml`\\'s `[files] read`, so the program may not read it: add `\\'secret.txt\\'` there' }"
+  COMMENT "// expect: { afterAppend: 'one;two;', afterReplace: 'x;', badLine: ['ok', 'couldn\\'t read lines.txt: it isn\\'t UTF-8 at byte 4', 'next', null], climbing: 'couldn\\'t open `out.bin/../out.bin`: `out.bin/../out.bin` has a `..` part, which a path the program opens can\\'t have: write the path without it', createAgain: 'couldn\\'t open `out.bin`: it already exists: choose another name, or open it with `\\'replace\\'` to write over it', gone: 'couldn\\'t open `out.bin`: there\\'s no such file', lines: ['a', 'b', null], path: 'out.bin', readOnly: 'couldn\\'t open `notes.txt`: `notes.txt` is in `skate.toml`\\'s `[files] read`, so the program may read it but not write it: add `\\'notes.txt\\'` to `[files] write`', removeReadOnly: 'couldn\\'t remove `notes.txt`: `notes.txt` is in `skate.toml`\\'s `[files] read`, so the program may read it but not remove it: add `\\'notes.txt\\'` to `[files] write`', removedAgain: 'couldn\\'t remove `out.bin`: there\\'s no such file', roundTrip: 'ff00fe0d0a', unlisted: 'couldn\\'t open `secret.txt`: `secret.txt` isn\\'t in `skate.toml`\\'s `[files] read`, so the program may not read it: add `\\'secret.txt\\'` there', whileAppending: 'one;two;three;', whileReplacing: 'one;two;three;' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -910,7 +910,7 @@ SOURCE_FILE
           WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
-              IDENT "afterTruncate"
+              IDENT "afterReplace"
             TYPE_ANNOTATION
               COLON ":"
               WHITESPACE " "
@@ -946,6 +946,17 @@ SOURCE_FILE
           RECORD_TYPE_FIELD
             NAME
               IDENT "climbing"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "createAgain"
             TYPE_ANNOTATION
               COLON ":"
               WHITESPACE " "
@@ -1054,6 +1065,28 @@ SOURCE_FILE
                 NAME_REF
                   IDENT "string"
           COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "whileAppending"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "whileReplacing"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
           WHITESPACE "\n"
           R_CURLY "}"
       WHITESPACE " "
@@ -1113,7 +1146,7 @@ SOURCE_FILE
                 COMMA ","
                 WHITESPACE " "
                 LITERAL
-                  STRING "'truncate'"
+                  STRING "'create'"
                 COMMA ","
                 WHITESPACE " "
                 NAME_REF
@@ -1234,6 +1267,41 @@ SOURCE_FILE
               L_PAREN "("
               R_PAREN ")"
           SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// `'create'` makes a file only where there's none."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "createAgain"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "opening"
+            ARG_LIST
+              L_PAREN "("
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "FileWriter"
+                  DOT "."
+                  NAME_REF
+                    IDENT "open"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'out.bin'"
+                  COMMA ","
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'create'"
+                  R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
         WHITESPACE "\n\n    "
         EXPR_STMT
           COMMENT "// The modes are told apart by a file that already holds something."
@@ -1249,7 +1317,7 @@ SOURCE_FILE
                 COMMA ","
                 WHITESPACE " "
                 LITERAL
-                  STRING "'truncate'"
+                  STRING "'replace'"
                 COMMA ","
                 WHITESPACE " "
                 CALL_EXPR
@@ -1330,11 +1398,27 @@ SOURCE_FILE
               R_PAREN ")"
           SEMICOLON ";"
         WHITESPACE "\n    "
-        EXPR_STMT
+        BINDING_DECL
+          COMMENT "// Neither flushed nor closed, and in the file already: `'append'`"
+          WHITESPACE "\n    "
+          COMMENT "// holds nothing back, so another run sees each write whole at once."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "appending"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
           BIN_EXPR
             CALL_EXPR
-              NAME_REF
-                IDENT "save"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "FileWriter"
+                DOT "."
+                NAME_REF
+                  IDENT "open"
               ARG_LIST
                 L_PAREN "("
                 LITERAL
@@ -1342,9 +1426,32 @@ SOURCE_FILE
                 COMMA ","
                 WHITESPACE " "
                 LITERAL
-                  STRING "'truncate'"
-                COMMA ","
-                WHITESPACE " "
+                  STRING "'append'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'opened'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "appending"
+                DOT "."
+                NAME_REF
+                  IDENT "write"
+              ARG_LIST
+                L_PAREN "("
                 CALL_EXPR
                   NAME_REF
                     IDENT "bytes"
@@ -1363,7 +1470,7 @@ SOURCE_FILE
               ARG_LIST
                 L_PAREN "("
                 LITERAL
-                  STRING "'saved'"
+                  STRING "'written'"
                 R_PAREN ")"
           SEMICOLON ";"
         WHITESPACE "\n    "
@@ -1372,7 +1479,176 @@ SOURCE_FILE
           WHITESPACE " "
           IDENT_PAT
             NAME
-              IDENT "afterTruncate"
+              IDENT "whileAppending"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "text"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'out.bin'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "appending"
+              DOT "."
+              NAME_REF
+                IDENT "close"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// Shorter than what it replaces, so a writer that wrote over the"
+          WHITESPACE "\n    "
+          COMMENT "// old file without emptying it would leave `x;e;two;three;`."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "replacing"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "FileWriter"
+                DOT "."
+                NAME_REF
+                  IDENT "open"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'out.bin'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'replace'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'opened'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "replacing"
+                DOT "."
+                NAME_REF
+                  IDENT "write"
+              ARG_LIST
+                L_PAREN "("
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "bytes"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'x;'"
+                    R_PAREN ")"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'written'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "replacing"
+                DOT "."
+                NAME_REF
+                  IDENT "flush"
+              ARG_LIST
+                L_PAREN "("
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'flushed'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// Written and flushed, but not yet in place: the old file is still"
+          WHITESPACE "\n    "
+          COMMENT "// what the path holds until the writer is closed."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "whileReplacing"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "text"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'out.bin'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "replacing"
+              DOT "."
+              NAME_REF
+                IDENT "close"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "afterReplace"
           WHITESPACE " "
           EQ "="
           WHITESPACE " "
@@ -1398,7 +1674,7 @@ SOURCE_FILE
                 COMMA ","
                 WHITESPACE " "
                 LITERAL
-                  STRING "'truncate'"
+                  STRING "'replace'"
                 COMMA ","
                 WHITESPACE " "
                 CALL_EXPR
@@ -1542,7 +1818,7 @@ SOURCE_FILE
                 COMMA ","
                 WHITESPACE " "
                 LITERAL
-                  STRING "'truncate'"
+                  STRING "'replace'"
                 COMMA ","
                 WHITESPACE " "
                 NAME_REF
@@ -1712,7 +1988,7 @@ SOURCE_FILE
               WHITESPACE "\n        "
               OBJECT_FIELD
                 NAME_REF
-                  IDENT "afterTruncate"
+                  IDENT "afterReplace"
               COMMA ","
               WHITESPACE "\n        "
               OBJECT_FIELD
@@ -1743,6 +2019,11 @@ SOURCE_FILE
                           STRING "'out.bin/../out.bin'"
                         R_PAREN ")"
                     R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "createAgain"
               COMMA ","
               WHITESPACE "\n        "
               OBJECT_FIELD
@@ -1887,6 +2168,16 @@ SOURCE_FILE
                           IDENT "unlisted"
                         R_PAREN ")"
                     R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "whileAppending"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "whileReplacing"
               COMMA ","
               WHITESPACE "\n    "
               R_CURLY "}"
