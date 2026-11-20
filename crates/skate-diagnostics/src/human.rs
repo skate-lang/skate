@@ -223,7 +223,7 @@ mod tests {
         let equals = text.find('=').unwrap();
         let cafe = text.find("cafe").unwrap();
         let at = |start: usize, end: usize| Span { file, start, end };
-        let diagnostic = Diagnostic::error("E0000", "widths")
+        let diagnostic = Diagnostic::error("E0206", "unknown name `名前`")
             .primary(at(name, name + "名前".len()), "name")
             .secondary(at(equals, equals + 1), "equals")
             .secondary(at(cafe, cafe + "cafe\u{301}".len()), "accent");
