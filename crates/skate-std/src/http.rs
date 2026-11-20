@@ -893,7 +893,7 @@ fn form_parts(
     file_tag: u16,
 ) -> Result<Vec<crate::multipart::Part>, Trap> {
     use crate::multipart::Part;
-    let (Value::Record(record), skate_bytecode::TypeDesc::Record { tag, args }) = (value, ty)
+    let (Value::Record(record), skate_bytecode::TypeDesc::Record { tag, args, .. }) = (value, ty)
     else {
         return Err(panic(
             "a form is a record's fields: `setForm` takes a record",
