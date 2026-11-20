@@ -190,6 +190,11 @@ fn human_report(reports: &[FileReport], output: &Output) -> String {
                             ));
                         }
                     }
+                    // Its working directory, kept as it was left, for a
+                    // look at the files it made.
+                    if let Some(folder) = &test.folder {
+                        out.push_str(&format!("      its files: {}\n", folder.display()));
+                    }
                 }
             }
         }
@@ -248,6 +253,7 @@ fn json_report(reports: &[FileReport]) -> Json {
                         "file": entry.at.file,
                         "line": entry.at.line,
                     })).collect::<Vec<_>>(),
+                    "folder": test.folder.as_ref().map(|folder| folder.display().to_string()),
                 })).collect::<Vec<_>>(),
                 "stopped": report.stopped.as_ref().map(skate_program::json::trap),
             })

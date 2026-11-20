@@ -1,7 +1,7 @@
 import @skate.sql [sql, Database, DatabaseError, Sql];
 import @skate.errors [ConfigurationError];
 import @skate.test [describe, test, assertEqual];
-import index [reports, scratch];
+import index [scratch];
 
 // What configuring said: `configured`, or why it couldn't.
 constant configured = (url: string): string => match (Database.configure(url)) {
@@ -45,20 +45,6 @@ describe('configuring', () => {
         assertEqual(
             configured('sqlite:shared/../other.sqlite'),
             '`shared/../other.sqlite` has a `..` part, which a path the program opens can\'t have: write the path without it',
-        );
-    });
-});
-
-describe('a database listed under read', () => {
-    test('answers a query', () => {
-        constant count = reports().fetchOne(integer, sql`SELECT count(*) FROM reports`) ??
-            panic('count');
-        assertEqual(count, 2);
-    });
-    test('refuses a write, saying why', () => {
-        assertEqual(
-            ran(execute(reports(), sql`INSERT INTO reports (title) VALUES ('third')`)),
-            '`shared/reports.sqlite` is listed under `[files] read` in `skate.toml`, so it was opened for reading only: move it to `[files] write` if the program should change it',
         );
     });
 });

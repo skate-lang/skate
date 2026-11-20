@@ -1,0 +1,436 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`FileWriter.open` with `'truncate'` and `'append'`, `FileReader`'s `readAll` and `readLine`, and `File.remove`, every path through `[files]`"
+---
+global g15 readOnly = index.readOnly
+global g16 unlisted = index.unlisted
+
+fn index.save (src/index.sk8) params=3 captures=0 frame=15
+    ; r0=path r1=mode r2=data r3=result r4=file r5=result r6=result
+    0  Move r7, r0                          ; 24:41
+    1  Move r8, r1                          ; 24:47
+    2  Call r7, @skate.io.FileWriter.open   ; 24:25
+    3  Move r3, r7
+    4  IsFailure r9, r3                     ; 24:21
+    5  JumpIfFalse r9, -> 10
+    6  Move r11, r3
+    7  AppendTrace r11, site 24:21
+    8  Return r11
+    9  Return r10
+   10  UnwrapOk r4, r3
+   11  Copy r8, r4                          ; 26:9
+   12  Move r9, r2                          ; 26:20
+   13  Call r8, @skate.io.FileWriter.write  ; 26:9
+   14  Move r5, r8
+   15  IsFailure r10, r5                    ; 26:5
+   16  JumpIfFalse r10, -> 27
+   17  Move r12, r5
+   18  AppendTrace r12, site 26:5
+   19  Copy r14, r4                         ; 25:11
+   20  Call r14, @skate.io.FileWriter.close
+   21  Move r13, r14
+   22  Return r12                           ; 26:5
+   23  Copy r14, r4                         ; 25:11
+   24  Call r14, @skate.io.FileWriter.close
+   25  Move r13, r14
+   26  Return r11                           ; 26:5
+   27  UnwrapOk r7, r5
+   28  Copy r8, r4                          ; 27:9
+   29  Call r8, @skate.io.FileWriter.flush
+   30  Move r6, r8
+   31  IsFailure r9, r6                     ; 27:5
+   32  JumpIfFalse r9, -> 43
+   33  Move r11, r6
+   34  AppendTrace r11, site 27:5
+   35  Copy r13, r4                         ; 25:11
+   36  Call r13, @skate.io.FileWriter.close
+   37  Move r12, r13
+   38  Return r11                           ; 27:5
+   39  Copy r13, r4                         ; 25:11
+   40  Call r13, @skate.io.FileWriter.close
+   41  Move r12, r13
+   42  Return r10                           ; 27:5
+   43  UnwrapOk r7, r6
+   44  Copy r8, r4                          ; 25:11
+   45  Call r8, @skate.io.FileWriter.close
+   46  Move r7, r8
+   47  ReturnNull
+
+fn index.drain (src/index.sk8) params=1 captures=0 frame=3
+    ; r0=from
+    0  Move r2, r0                          ; 32:62
+    1  Call r2, @skate.io.Reader.readAll
+    2  Move r1, r2
+    3  Return r1
+
+fn index.text (src/index.sk8) params=1 captures=0 frame=14
+    ; r0=path r1=result r2=file r3=result r4=result
+    0  Move r5, r0                          ; 36:37
+    1  Call r5, @skate.io.FileReader.open   ; 36:21
+    2  Move r1, r5
+    3  IsFailure r6, r1
+    4  JumpIfFalse r6, -> 8
+    5  LoadConst r7, "opened"               ; 36:52
+    6  PanicWithCause r7, r1                ; 36:46
+    7  Jump -> 9                            ; 36:21
+    8  UnwrapOk r2, r1
+    9  Copy r7, r2                          ; 38:25
+   10  Call r7, index.drain                 ; 38:19
+   11  Move r3, r7
+   12  IsFailure r8, r3
+   13  JumpIfFalse r8, -> 17
+   14  LoadConst r9, "read"                 ; 38:40
+   15  PanicWithCause r9, r3                ; 38:34
+   16  Jump -> 18                           ; 38:19
+   17  UnwrapOk r6, r3
+   18  CallNative r6, native text_from_bytes, 1 ; 38:12
+   19  Move r4, r6
+   20  IsFailure r10, r4
+   21  JumpIfFalse r10, -> 25
+   22  LoadConst r11, "UTF-8"               ; 38:58
+   23  PanicWithCause r11, r4               ; 38:52
+   24  Jump -> 26                           ; 38:12
+   25  UnwrapOk r5, r4
+   26  Copy r13, r2                         ; 37:11
+   27  Call r13, @skate.io.FileReader.close
+   28  Move r12, r13
+   29  Return r5
+
+fn index.linesOf (src/index.sk8) params=1 captures=0 frame=18
+    ; r0=from r1=found r2=matched r3=line r4=error
+    0  MakeArray r1, r5, 0                  ; 44:40
+    1  LoadBool r5, true                    ; 45:12
+    2  JumpIfFalse r5, -> 48
+    3  Copy r5, r0                          ; 46:16
+    4  CallRequired r5, required readLine, 1
+    5  Move r2, r5
+    6  IsFailure r6, r2                     ; 46:9
+    7  LoadBool r5, false
+    8  JumpIfTrue r6, -> 11
+    9  UnwrapOk r7, r2
+   10  IsKind r5, r7, string
+   11  JumpIfFalse r5, -> 19
+   12  UnwrapOk r3, r2
+   13  Move r10, r3                         ; 48:28
+   14  Move r9, r1                          ; 48:17
+   15  Call r9, @skate.array.$Item[].push
+   16  Move r1, r10
+   17  Move r8, r9
+   18  Jump -> 47
+   19  IsFailure r9, r2                     ; 46:9
+   20  LoadBool r8, false
+   21  JumpIfTrue r9, -> 24
+   22  UnwrapOk r10, r2
+   23  IsNull r8, r10
+   24  JumpIfFalse r8, -> 33
+   25  LoadNull r13                         ; 51:28
+   26  Move r12, r1                         ; 51:17
+   27  Call r12, @skate.array.$Item[].push
+   28  Move r1, r13
+   29  Move r11, r12
+   30  Move r11, r1                         ; 52:24
+   31  Return r11
+   32  Jump -> 47
+   33  IsFailure r12, r2                    ; 46:9
+   34  LoadBool r11, false
+   35  JumpIfFalse r12, -> 38
+   36  UnwrapFailure r13, r2
+   37  IsTag r11, r13, ReadError
+   38  JumpIfFalse r11, -> 47
+   39  UnwrapFailure r4, r2
+   40  Move r17, r4                         ; 55:28
+   41  Call r17, @skate.io.ReadError.message
+   42  Move r16, r17
+   43  Move r15, r1                         ; 55:17
+   44  Call r15, @skate.array.$Item[].push
+   45  Move r1, r16
+   46  Move r14, r15
+   47  Jump -> 1
+   48  ReturnNull
+
+fn index.opening (src/index.sk8) params=1 captures=0 frame=9
+    ; r0=opened r1=matched r2=error
+    0  Move r1, r0                          ; 62:91
+    1  IsFailure r5, r1                     ; 62:84
+    2  LoadBool r4, false
+    3  JumpIfFalse r5, -> 6
+    4  UnwrapFailure r6, r1
+    5  IsTag r4, r6, OpenError
+    6  JumpIfFalse r4, -> 12
+    7  UnwrapFailure r2, r1
+    8  Move r7, r2                          ; 63:25
+    9  Call r7, @skate.io.OpenError.message
+   10  Move r3, r7
+   11  Jump -> 17                           ; 62:84
+   12  LoadBool r8, true
+   13  JumpIfFalse r8, -> 16
+   14  LoadConst r3, "opened"               ; 64:13
+   15  Jump -> 17                           ; 62:84
+   16  Unreachable
+   17  Return r3
+
+fn index.removing (src/index.sk8) params=1 captures=0 frame=9
+    ; r0=removed r1=matched r2=error
+    0  Move r1, r0                          ; 67:76
+    1  IsFailure r5, r1                     ; 67:69
+    2  LoadBool r4, false
+    3  JumpIfFalse r5, -> 6
+    4  UnwrapFailure r6, r1
+    5  IsTag r4, r6, RemoveError
+    6  JumpIfFalse r4, -> 12
+    7  UnwrapFailure r2, r1
+    8  Move r7, r2                          ; 68:27
+    9  Call r7, @skate.io.RemoveError.message
+   10  Move r3, r7
+   11  Jump -> 17                           ; 67:69
+   12  LoadBool r8, true
+   13  JumpIfFalse r8, -> 16
+   14  LoadConst r3, "removed"              ; 69:13
+   15  Jump -> 17                           ; 67:69
+   16  Unreachable
+   17  Return r3
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=62
+    ; r0=result r1=written r2=result r3=result r4=reader r5=result r6=roundTrip r7=result r8=result r9=afterAppend r10=result r11=afterTruncate r12=result r13=result r14=lines r15=result r16=bad r17=result r18=result r19=badLine r20=result r21=path r22=result r23=result r24=written r25=written r26=written r27=written r28=written r29=written r30=written r31=written r32=written r33=written r34=written r35=written
+    0  LoadConst r36, "ff 00 fe 0d 0a"      ; 94:38
+    1  Call r36, @skate.bytes.bytes.fromHex ; 94:24
+    2  Move r0, r36
+    3  IsFailure r37, r0
+    4  JumpIfFalse r37, -> 8
+    5  LoadConst r38, "hex"                 ; 94:65
+    6  PanicWithCause r38, r0               ; 94:59
+    7  Jump -> 9                            ; 94:24
+    8  UnwrapOk r1, r0
+    9  LoadConst r37, "out.bin"             ; 95:10
+   10  LoadConst r38, "truncate"            ; 95:21
+   11  Move r39, r1                         ; 95:33
+   12  Call r37, index.save                 ; 95:5
+   13  Move r2, r37
+   14  IsFailure r40, r2
+   15  JumpIfFalse r40, -> 19
+   16  LoadConst r41, "saved"               ; 95:51
+   17  PanicWithCause r41, r2               ; 95:45
+   18  Jump -> 20                           ; 95:5
+   19  UnwrapOk r36, r2
+   20  LoadConst r36, "out.bin"             ; 96:39
+   21  Call r36, @skate.io.FileReader.open  ; 96:23
+   22  Move r3, r36
+   23  IsFailure r37, r3
+   24  JumpIfFalse r37, -> 28
+   25  LoadConst r38, "opened"              ; 96:59
+   26  PanicWithCause r38, r3               ; 96:53
+   27  Jump -> 29                           ; 96:23
+   28  UnwrapOk r4, r3
+   29  Copy r37, r4                         ; 97:33
+   30  Call r37, index.drain                ; 97:27
+   31  Move r5, r37
+   32  IsFailure r38, r5
+   33  JumpIfFalse r38, -> 37
+   34  LoadConst r39, "read"                ; 97:50
+   35  PanicWithCause r39, r5               ; 97:44
+   36  Jump -> 38                           ; 97:27
+   37  UnwrapOk r36, r5
+   38  Call r36, @skate.bytes.bytes.toHex   ; 97:26
+   39  Move r6, r36
+   40  Copy r37, r4                         ; 98:5
+   41  Call r37, @skate.io.FileReader.close
+   42  Move r36, r37
+   43  Move r37, r4                         ; 99:5
+   44  Call r37, @skate.io.FileReader.close
+   45  Move r36, r37
+   46  LoadConst r37, "out.bin"             ; 102:10
+   47  LoadConst r38, "truncate"            ; 102:21
+   48  LoadConst r40, "one;"                ; 102:39
+   49  CallNative r40, native bytes_from_text, 1 ; 102:33
+   50  Move r39, r40
+   51  Call r37, index.save                 ; 102:5
+   52  Move r7, r37
+   53  IsFailure r41, r7
+   54  JumpIfFalse r41, -> 58
+   55  LoadConst r42, "saved"               ; 103:15
+   56  PanicWithCause r42, r7               ; 103:9
+   57  Jump -> 59                           ; 102:5
+   58  UnwrapOk r36, r7
+   59  LoadConst r37, "out.bin"             ; 104:10
+   60  LoadConst r38, "append"              ; 104:21
+   61  LoadConst r40, "two;"                ; 104:37
+   62  CallNative r40, native bytes_from_text, 1 ; 104:31
+   63  Move r39, r40
+   64  Call r37, index.save                 ; 104:5
+   65  Move r8, r37
+   66  IsFailure r41, r8
+   67  JumpIfFalse r41, -> 71
+   68  LoadConst r42, "saved"               ; 104:55
+   69  PanicWithCause r42, r8               ; 104:49
+   70  Jump -> 72                           ; 104:5
+   71  UnwrapOk r36, r8
+   72  LoadConst r36, "out.bin"             ; 105:33
+   73  Call r36, index.text                 ; 105:28
+   74  Move r9, r36
+   75  LoadConst r37, "out.bin"             ; 106:10
+   76  LoadConst r38, "truncate"            ; 106:21
+   77  LoadConst r40, "three;"              ; 106:39
+   78  CallNative r40, native bytes_from_text, 1 ; 106:33
+   79  Move r39, r40
+   80  Call r37, index.save                 ; 106:5
+   81  Move r10, r37
+   82  IsFailure r41, r10
+   83  JumpIfFalse r41, -> 87
+   84  LoadConst r42, "saved"               ; 106:59
+   85  PanicWithCause r42, r10              ; 106:53
+   86  Jump -> 88                           ; 106:5
+   87  UnwrapOk r36, r10
+   88  LoadConst r36, "out.bin"             ; 107:35
+   89  Call r36, index.text                 ; 107:30
+   90  Move r11, r36
+   91  LoadConst r37, "lines.txt"           ; 109:10
+   92  LoadConst r38, "truncate"            ; 109:23
+   93  LoadConst r40, "a\r\nb"              ; 109:41
+   94  CallNative r40, native bytes_from_text, 1 ; 109:35
+   95  Move r39, r40
+   96  Call r37, index.save                 ; 109:5
+   97  Move r12, r37
+   98  IsFailure r41, r12
+   99  JumpIfFalse r41, -> 103
+  100  LoadConst r42, "saved"               ; 109:61
+  101  PanicWithCause r42, r12              ; 109:55
+  102  Jump -> 104                          ; 109:5
+  103  UnwrapOk r36, r12
+  104  LoadConst r37, "lines.txt"           ; 110:46
+  105  Call r37, @skate.io.FileReader.open  ; 110:30
+  106  Move r13, r37
+  107  IsFailure r38, r13
+  108  JumpIfFalse r38, -> 112
+  109  LoadConst r39, "opened"              ; 110:68
+  110  PanicWithCause r39, r13              ; 110:62
+  111  Jump -> 113                          ; 110:30
+  112  UnwrapOk r36, r13
+  113  Call r36, index.linesOf              ; 110:22
+  114  Move r14, r36
+  115  LoadConst r38, "ok\nx"               ; 113:26
+  116  CallNative r38, native bytes_from_text, 1 ; 113:20
+  117  Move r37, r38
+  118  LoadConst r40, "ff"                  ; 113:52
+  119  Call r40, @skate.bytes.bytes.fromHex ; 113:38
+  120  Move r15, r40
+  121  IsFailure r41, r15
+  122  JumpIfFalse r41, -> 126
+  123  LoadConst r42, "hex"                 ; 113:67
+  124  PanicWithCause r42, r15              ; 113:61
+  125  Jump -> 127                          ; 113:38
+  126  UnwrapOk r39, r15
+  127  ConcatBytes r36, r37, r39            ; 113:20
+  128  LoadConst r44, "\nnext"              ; 113:83
+  129  CallNative r44, native bytes_from_text, 1 ; 113:77
+  130  Move r43, r44
+  131  ConcatBytes r16, r36, r43            ; 113:20
+  132  LoadConst r37, "lines.txt"           ; 114:10
+  133  LoadConst r38, "truncate"            ; 114:23
+  134  Move r39, r16                        ; 114:35
+  135  Call r37, index.save                 ; 114:5
+  136  Move r17, r37
+  137  IsFailure r40, r17
+  138  JumpIfFalse r40, -> 142
+  139  LoadConst r41, "saved"               ; 114:49
+  140  PanicWithCause r41, r17              ; 114:43
+  141  Jump -> 143                          ; 114:5
+  142  UnwrapOk r36, r17
+  143  LoadConst r37, "lines.txt"           ; 115:48
+  144  Call r37, @skate.io.FileReader.open  ; 115:32
+  145  Move r18, r37
+  146  IsFailure r38, r18
+  147  JumpIfFalse r38, -> 151
+  148  LoadConst r39, "opened"              ; 115:70
+  149  PanicWithCause r39, r18              ; 115:64
+  150  Jump -> 152                          ; 115:32
+  151  UnwrapOk r36, r18
+  152  Call r36, index.linesOf              ; 115:24
+  153  Move r19, r36
+  154  LoadConst r37, "out.bin"             ; 117:38
+  155  Call r37, @skate.io.FileReader.open  ; 117:22
+  156  Move r20, r37
+  157  IsFailure r38, r20
+  158  JumpIfFalse r38, -> 162
+  159  LoadConst r39, "opened"              ; 117:58
+  160  PanicWithCause r39, r20              ; 117:52
+  161  Jump -> 163                          ; 117:22
+  162  UnwrapOk r36, r20
+  163  Call r36, @skate.io.FileReader.path  ; 117:21
+  164  Move r21, r36
+  165  LoadConst r37, "out.bin"             ; 118:17
+  166  Call r37, @skate.io.File.remove      ; 118:5
+  167  Move r22, r37
+  168  IsFailure r38, r22
+  169  JumpIfFalse r38, -> 173
+  170  LoadConst r39, "removed"             ; 118:37
+  171  PanicWithCause r39, r22              ; 118:31
+  172  Jump -> 174                          ; 118:5
+  173  UnwrapOk r36, r22
+  174  LoadConst r37, "lines.txt"           ; 119:17
+  175  Call r37, @skate.io.File.remove      ; 119:5
+  176  Move r23, r37
+  177  IsFailure r38, r23
+  178  JumpIfFalse r38, -> 182
+  179  LoadConst r39, "removed"             ; 119:39
+  180  PanicWithCause r39, r23              ; 119:33
+  181  Jump -> 183                          ; 119:5
+  182  UnwrapOk r36, r23
+  183  Move r24, r9                         ; 121:9
+  184  Move r25, r11                        ; 122:9
+  185  Move r26, r19                        ; 123:9
+  186  LoadConst r38, "out.bin/../out.bin"  ; 124:43
+  187  Call r38, @skate.io.FileReader.open  ; 124:27
+  188  Move r37, r38
+  189  Call r37, index.opening              ; 124:19
+  190  Move r27, r37
+  191  LoadConst r40, "out.bin"             ; 125:39
+  192  Call r40, @skate.io.FileReader.open  ; 125:23
+  193  Move r39, r40
+  194  Call r39, index.opening              ; 125:15
+  195  Move r28, r39
+  196  Move r29, r14                        ; 126:9
+  197  Move r30, r21                        ; 127:9
+  198  LoadGlobal r42, g15 readOnly         ; 128:43
+  199  LoadConst r43, "append"              ; 128:53
+  200  Call r42, @skate.io.FileWriter.open  ; 128:27
+  201  Move r41, r42
+  202  Call r41, index.opening              ; 128:19
+  203  Move r31, r41
+  204  LoadConst r45, "out.bin"             ; 129:44
+  205  Call r45, @skate.io.File.remove      ; 129:32
+  206  Move r44, r45
+  207  Call r44, index.removing             ; 129:23
+  208  Move r32, r44
+  209  LoadGlobal r47, g15 readOnly         ; 130:46
+  210  Call r47, @skate.io.File.remove      ; 130:34
+  211  Move r46, r47
+  212  Call r46, index.removing             ; 130:25
+  213  Move r33, r46
+  214  Move r34, r6                         ; 131:9
+  215  LoadGlobal r49, g16 unlisted         ; 132:43
+  216  Call r49, @skate.io.FileReader.open  ; 132:27
+  217  Move r48, r49
+  218  Call r48, index.opening              ; 132:19
+  219  Move r35, r48
+  220  Move r50, r24                        ; 121:9
+  221  Move r51, r25                        ; 122:9
+  222  Move r52, r26                        ; 123:9
+  223  Move r53, r27                        ; 124:19
+  224  Move r54, r28                        ; 125:15
+  225  Move r55, r29                        ; 126:9
+  226  Move r56, r30                        ; 127:9
+  227  Move r57, r31                        ; 128:19
+  228  Move r58, r33                        ; 130:25
+  229  Move r59, r32                        ; 129:23
+  230  Move r60, r34                        ; 131:9
+  231  Move r61, r35                        ; 132:19
+  232  MakeRecord r36, { afterAppend: string, afterTruncate: string, badLine: (string | null)[], climbing: string, gone: string, lines: (string | null)[], path: string, readOnly: string, removeReadOnly: string, removedAgain: string, roundTrip: string, unlisted: string }, r50 ; 120:12
+  233  Return r36
+
+fn index.readOnly (src/index.sk8) params=0 captures=0 frame=1
+    0  LoadConst r0, "notes.txt"            ; 75:21
+    1  Return r0
+
+fn index.unlisted (src/index.sk8) params=0 captures=0 frame=1
+    0  LoadConst r0, "secret.txt"           ; 76:21
+    1  Return r0

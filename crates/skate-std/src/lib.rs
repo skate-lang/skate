@@ -24,6 +24,7 @@ pub mod http;
 mod i18n;
 pub mod image;
 pub mod io;
+mod io_files;
 pub mod json;
 pub mod lock;
 mod log;
@@ -77,6 +78,7 @@ pub fn natives() -> NativeTable {
         .chain(i18n::NATIVES)
         .chain(image::NATIVES)
         .chain(io::NATIVES)
+        .chain(io_files::NATIVES)
         .chain(json::NATIVES)
         .chain(lock::NATIVES)
         .chain(log::NATIVES)
@@ -121,13 +123,15 @@ fn configured(kind: &'static str, id: u64) {
 }
 
 /// Ends the thread's current run (a request, a test file, a program's
-/// load): its locks are given back, then its connections, and then the
-/// settings kept for the handles it configured are forgotten. A lock on
+/// load): the files it left open are closed, its locks are given back,
+/// then its connections, and then the settings kept for the handles it
+/// configured are forgotten. A lock on
 /// a `Redis` is given back on the run's connection to it, so the locks
 /// go first; what couldn't be given back is logged on `vm`. Pooled
 /// connections are kept by the settings they were opened with, not by
 /// handle, so the next run's handle with the same settings reuses them.
 pub fn end_run(vm: &mut Vm<'_>) {
+    io_files::close_all(&mut |message| vm.log(skate_log::Level::Warning, message));
     lock::release_all(&mut |message| vm.log(skate_log::Level::Warning, message));
     sql::release();
     let configured = CONFIGURED.with(|configured| configured.take());

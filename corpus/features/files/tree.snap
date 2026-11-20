@@ -1,0 +1,1897 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`FileWriter.open` with `'truncate'` and `'append'`, `FileReader`'s `readAll` and `readLine`, and `File.remove`, every path through `[files]`"
+---
+SOURCE_FILE
+  COMMENT "// feature: `FileWriter.open` with `'truncate'` and `'append'`, `FileReader`'s `readAll` and `readLine`, and `File.remove`, every path through `[files]`"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Files\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { afterAppend: 'one;two;', afterTruncate: 'three;', badLine: ['ok', 'couldn\\'t read lines.txt: it isn\\'t UTF-8 at byte 4', 'next', null], climbing: 'couldn\\'t open `out.bin/../out.bin`: `out.bin/../out.bin` has a `..` part, which a path the program opens can\\'t have: write the path without it', gone: 'couldn\\'t open `out.bin`: there\\'s no such file', lines: ['a', 'b', null], path: 'out.bin', readOnly: 'couldn\\'t open `notes.txt`: `notes.txt` is in `skate.toml`\\'s `[files] read`, so the program may read it but not write it: add `\\'notes.txt\\'` to `[files] write`', removeReadOnly: 'couldn\\'t remove `notes.txt`: `notes.txt` is in `skate.toml`\\'s `[files] read`, so the program may read it but not remove it: add `\\'notes.txt\\'` to `[files] write`', removedAgain: 'couldn\\'t remove `out.bin`: there\\'s no such file', roundTrip: 'ff00fe0d0a', unlisted: 'couldn\\'t open `secret.txt`: `secret.txt` isn\\'t in `skate.toml`\\'s `[files] read`, so the program may not read it: add `\\'secret.txt\\'` there' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "io"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "File"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "FileReader"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "FileWriter"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "LineReader"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "OpenError"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "ReadError"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Reader"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "RemoveError"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "WriteError"
+      COMMA ","
+      WHITESPACE "\n    "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "WriteMode"
+      COMMA ","
+      WHITESPACE "\n"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Writes `data` to `path`, opened with `mode`."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "save"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "path"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "mode"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "WriteMode"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "data"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "bytes"
+        COMMA ","
+        WHITESPACE "\n"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "void"
+            COMMA ","
+            WHITESPACE " "
+            UNION_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "OpenError"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "WriteError"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "file"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          PREFIX_EXPR
+            TRY_KW "try"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "FileWriter"
+                DOT "."
+                NAME_REF
+                  IDENT "open"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "path"
+                COMMA ","
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "mode"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        DEFER_STMT
+          DEFER_KW "defer"
+          WHITESPACE " "
+          EXPR_STMT
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "file"
+                DOT "."
+                NAME_REF
+                  IDENT "close"
+              ARG_LIST
+                L_PAREN "("
+                R_PAREN ")"
+            SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          PREFIX_EXPR
+            TRY_KW "try"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "file"
+                DOT "."
+                NAME_REF
+                  IDENT "write"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "data"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          PREFIX_EXPR
+            TRY_KW "try"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "file"
+                DOT "."
+                NAME_REF
+                  IDENT "flush"
+              ARG_LIST
+                L_PAREN "("
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Everything any `Reader` has left: a `FileReader` reaches `readAll`"
+    WHITESPACE "\n"
+    COMMENT "// through the requirement."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "drain"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "from"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Reader"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "bytes"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "ReadError"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "from"
+          DOT "."
+          NAME_REF
+            IDENT "readAll"
+        ARG_LIST
+          L_PAREN "("
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// What `path` holds, as text."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "text"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "path"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "file"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "FileReader"
+                DOT "."
+                NAME_REF
+                  IDENT "open"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "path"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'opened'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        DEFER_STMT
+          DEFER_KW "defer"
+          WHITESPACE " "
+          EXPR_STMT
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "file"
+                DOT "."
+                NAME_REF
+                  IDENT "close"
+              ARG_LIST
+                L_PAREN "("
+                R_PAREN ")"
+            SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            BIN_EXPR
+              CALL_EXPR
+                NAME_REF
+                  IDENT "string"
+                ARG_LIST
+                  L_PAREN "("
+                  BIN_EXPR
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "drain"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "file"
+                        R_PAREN ")"
+                    WHITESPACE " "
+                    QUESTION2 "??"
+                    WHITESPACE " "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "panic"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'read'"
+                        R_PAREN ")"
+                  R_PAREN ")"
+              WHITESPACE " "
+              QUESTION2 "??"
+              WHITESPACE " "
+              CALL_EXPR
+                NAME_REF
+                  IDENT "panic"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'UTF-8'"
+                  R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Each line `from` gives, or the message of the error in its place, up"
+    WHITESPACE "\n"
+    COMMENT "// to and including the `null` that ends them."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "linesOf"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "from"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "LineReader"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        ARRAY_TYPE
+          PAREN_TYPE
+            L_PAREN "("
+            UNION_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              LITERAL_TYPE
+                LITERAL
+                  NULL_KW "null"
+            R_PAREN ")"
+          L_BRACK "["
+          R_BRACK "]"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "found"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PAREN_TYPE
+                L_PAREN "("
+                UNION_TYPE
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "string"
+                  WHITESPACE " "
+                  PIPE "|"
+                  WHITESPACE " "
+                  LITERAL_TYPE
+                    LITERAL
+                      NULL_KW "null"
+                R_PAREN ")"
+              L_BRACK "["
+              R_BRACK "]"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          ARRAY_EXPR
+            L_BRACK "["
+            R_BRACK "]"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        WHILE_STMT
+          WHILE_KW "while"
+          WHITESPACE " "
+          CONDITION
+            L_PAREN "("
+            LITERAL
+              TRUE_KW "true"
+            R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            EXPR_STMT
+              MATCH_EXPR
+                MATCH_KW "match"
+                WHITESPACE " "
+                L_PAREN "("
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "from"
+                    DOT "."
+                    NAME_REF
+                      IDENT "readLine"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+                R_PAREN ")"
+                WHITESPACE " "
+                L_CURLY "{"
+                WHITESPACE "\n            "
+                MATCH_ARM
+                  BINDING_PAT
+                    NAME
+                      IDENT "line"
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "string"
+                  WHITESPACE " "
+                  FAT_ARROW "=>"
+                  WHITESPACE " "
+                  BLOCK_EXPR
+                    L_CURLY "{"
+                    WHITESPACE "\n                "
+                    EXPR_STMT
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "found"
+                          DOT "."
+                          NAME_REF
+                            IDENT "push"
+                        ARG_LIST
+                          L_PAREN "("
+                          NAME_REF
+                            IDENT "line"
+                          R_PAREN ")"
+                      SEMICOLON ";"
+                    WHITESPACE "\n            "
+                    R_CURLY "}"
+                COMMA ","
+                WHITESPACE "\n            "
+                MATCH_ARM
+                  LITERAL_PAT
+                    LITERAL
+                      NULL_KW "null"
+                  WHITESPACE " "
+                  FAT_ARROW "=>"
+                  WHITESPACE " "
+                  BLOCK_EXPR
+                    L_CURLY "{"
+                    WHITESPACE "\n                "
+                    EXPR_STMT
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "found"
+                          DOT "."
+                          NAME_REF
+                            IDENT "push"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            NULL_KW "null"
+                          R_PAREN ")"
+                      SEMICOLON ";"
+                    WHITESPACE "\n                "
+                    EXPR_STMT
+                      RETURN_EXPR
+                        RETURN_KW "return"
+                        WHITESPACE " "
+                        NAME_REF
+                          IDENT "found"
+                      SEMICOLON ";"
+                    WHITESPACE "\n            "
+                    R_CURLY "}"
+                COMMA ","
+                WHITESPACE "\n            "
+                MATCH_ARM
+                  BINDING_PAT
+                    NAME
+                      IDENT "error"
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "ReadError"
+                  WHITESPACE " "
+                  FAT_ARROW "=>"
+                  WHITESPACE " "
+                  BLOCK_EXPR
+                    L_CURLY "{"
+                    WHITESPACE "\n                "
+                    EXPR_STMT
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "found"
+                          DOT "."
+                          NAME_REF
+                            IDENT "push"
+                        ARG_LIST
+                          L_PAREN "("
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "error"
+                            DOT "."
+                            NAME_REF
+                              IDENT "message"
+                          R_PAREN ")"
+                      SEMICOLON ";"
+                    WHITESPACE "\n            "
+                    R_CURLY "}"
+                COMMA ","
+                WHITESPACE "\n        "
+                R_CURLY "}"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// What opening `path` said: its message, or `'opened'`."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "opening"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "opened"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Result"
+              GENERIC_ARG_LIST
+                LT "<"
+                UNION_TYPE
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "FileReader"
+                  WHITESPACE " "
+                  PIPE "|"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "FileWriter"
+                COMMA ","
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "OpenError"
+                GT ">"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        NAME_REF
+          IDENT "opened"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "error"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "OpenError"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "error"
+            DOT "."
+            NAME_REF
+              IDENT "message"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          ELSE_PAT
+            ELSE_KW "else"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          LITERAL
+            STRING "'opened'"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "removing"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "removed"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Result"
+              GENERIC_ARG_LIST
+                LT "<"
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "void"
+                COMMA ","
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "RemoveError"
+                GT ">"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        NAME_REF
+          IDENT "removed"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "error"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "RemoveError"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "error"
+            DOT "."
+            NAME_REF
+              IDENT "message"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          ELSE_PAT
+            ELSE_KW "else"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          LITERAL
+            STRING "'removed'"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Paths `skate.toml` doesn't allow for what's done with them, held in"
+    WHITESPACE "\n"
+    COMMENT "// constants: written in the call, `skate check` refuses them (E0719),"
+    WHITESPACE "\n"
+    COMMENT "// and the case shows what happens when they're opened anyway."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "readOnly"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LITERAL
+      STRING "'notes.txt'"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "unlisted"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LITERAL
+      STRING "'secret.txt'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "afterAppend"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "afterTruncate"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "badLine"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              ARRAY_TYPE
+                PAREN_TYPE
+                  L_PAREN "("
+                  UNION_TYPE
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "string"
+                    WHITESPACE " "
+                    PIPE "|"
+                    WHITESPACE " "
+                    LITERAL_TYPE
+                      LITERAL
+                        NULL_KW "null"
+                  R_PAREN ")"
+                L_BRACK "["
+                R_BRACK "]"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "climbing"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "gone"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "lines"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              ARRAY_TYPE
+                PAREN_TYPE
+                  L_PAREN "("
+                  UNION_TYPE
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "string"
+                    WHITESPACE " "
+                    PIPE "|"
+                    WHITESPACE " "
+                    LITERAL_TYPE
+                      LITERAL
+                        NULL_KW "null"
+                  R_PAREN ")"
+                L_BRACK "["
+                R_BRACK "]"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "path"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "readOnly"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "removedAgain"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "removeReadOnly"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "roundTrip"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "unlisted"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// Bytes that aren't UTF-8, a zero and a line ending come back as"
+          WHITESPACE "\n    "
+          COMMENT "// they went, so nothing on the way read them as text."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "written"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "bytes"
+                DOT "."
+                NAME_REF
+                  IDENT "fromHex"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'ff 00 fe 0d 0a'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'hex'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              NAME_REF
+                IDENT "save"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'out.bin'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'truncate'"
+                COMMA ","
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "written"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'saved'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "reader"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "FileReader"
+                DOT "."
+                NAME_REF
+                  IDENT "open"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'out.bin'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'opened'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "roundTrip"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              PAREN_EXPR
+                L_PAREN "("
+                BIN_EXPR
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "drain"
+                    ARG_LIST
+                      L_PAREN "("
+                      NAME_REF
+                        IDENT "reader"
+                      R_PAREN ")"
+                  WHITESPACE " "
+                  QUESTION2 "??"
+                  WHITESPACE " "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "panic"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'read'"
+                      R_PAREN ")"
+                R_PAREN ")"
+              DOT "."
+              NAME_REF
+                IDENT "toHex"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "reader"
+              DOT "."
+              NAME_REF
+                IDENT "close"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "reader"
+              DOT "."
+              NAME_REF
+                IDENT "close"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n\n    "
+        EXPR_STMT
+          COMMENT "// The modes are told apart by a file that already holds something."
+          WHITESPACE "\n    "
+          BIN_EXPR
+            CALL_EXPR
+              NAME_REF
+                IDENT "save"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'out.bin'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'truncate'"
+                COMMA ","
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "bytes"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'one;'"
+                    R_PAREN ")"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE "\n        "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'saved'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              NAME_REF
+                IDENT "save"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'out.bin'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'append'"
+                COMMA ","
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "bytes"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'two;'"
+                    R_PAREN ")"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'saved'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "afterAppend"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "text"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'out.bin'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              NAME_REF
+                IDENT "save"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'out.bin'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'truncate'"
+                COMMA ","
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "bytes"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'three;'"
+                    R_PAREN ")"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'saved'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "afterTruncate"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "text"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'out.bin'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              NAME_REF
+                IDENT "save"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'lines.txt'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'truncate'"
+                COMMA ","
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "bytes"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'a\\r\\nb'"
+                    R_PAREN ")"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'saved'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "lines"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "linesOf"
+            ARG_LIST
+              L_PAREN "("
+              BIN_EXPR
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "FileReader"
+                    DOT "."
+                    NAME_REF
+                      IDENT "open"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'lines.txt'"
+                    R_PAREN ")"
+                WHITESPACE " "
+                QUESTION2 "??"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "panic"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'opened'"
+                    R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// `ok\\n` is bytes 0 to 2, so the bad line starts at 3 and its bad"
+          WHITESPACE "\n    "
+          COMMENT "// byte, after an `x`, is 4."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "bad"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            BIN_EXPR
+              CALL_EXPR
+                NAME_REF
+                  IDENT "bytes"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'ok\\nx'"
+                  R_PAREN ")"
+              WHITESPACE " "
+              PLUS "+"
+              WHITESPACE " "
+              PAREN_EXPR
+                L_PAREN "("
+                BIN_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "bytes"
+                      DOT "."
+                      NAME_REF
+                        IDENT "fromHex"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'ff'"
+                      R_PAREN ")"
+                  WHITESPACE " "
+                  QUESTION2 "??"
+                  WHITESPACE " "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "panic"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'hex'"
+                      R_PAREN ")"
+                R_PAREN ")"
+            WHITESPACE " "
+            PLUS "+"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "bytes"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'\\nnext'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              NAME_REF
+                IDENT "save"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'lines.txt'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'truncate'"
+                COMMA ","
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "bad"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'saved'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "badLine"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "linesOf"
+            ARG_LIST
+              L_PAREN "("
+              BIN_EXPR
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "FileReader"
+                    DOT "."
+                    NAME_REF
+                      IDENT "open"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'lines.txt'"
+                    R_PAREN ")"
+                WHITESPACE " "
+                QUESTION2 "??"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "panic"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'opened'"
+                    R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "path"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          FIELD_EXPR
+            PAREN_EXPR
+              L_PAREN "("
+              BIN_EXPR
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "FileReader"
+                    DOT "."
+                    NAME_REF
+                      IDENT "open"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'out.bin'"
+                    R_PAREN ")"
+                WHITESPACE " "
+                QUESTION2 "??"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "panic"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'opened'"
+                    R_PAREN ")"
+              R_PAREN ")"
+            DOT "."
+            NAME_REF
+              IDENT "path"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "File"
+                DOT "."
+                NAME_REF
+                  IDENT "remove"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'out.bin'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'removed'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "File"
+                DOT "."
+                NAME_REF
+                  IDENT "remove"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'lines.txt'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'removed'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "afterAppend"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "afterTruncate"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "badLine"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "climbing"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "opening"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "FileReader"
+                        DOT "."
+                        NAME_REF
+                          IDENT "open"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'out.bin/../out.bin'"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "gone"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "opening"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "FileReader"
+                        DOT "."
+                        NAME_REF
+                          IDENT "open"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'out.bin'"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "lines"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "path"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "readOnly"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "opening"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "FileWriter"
+                        DOT "."
+                        NAME_REF
+                          IDENT "open"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "readOnly"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'append'"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "removedAgain"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "removing"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "File"
+                        DOT "."
+                        NAME_REF
+                          IDENT "remove"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'out.bin'"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "removeReadOnly"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "removing"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "File"
+                        DOT "."
+                        NAME_REF
+                          IDENT "remove"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "readOnly"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "roundTrip"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "unlisted"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "opening"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "FileReader"
+                        DOT "."
+                        NAME_REF
+                          IDENT "open"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "unlisted"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

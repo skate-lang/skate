@@ -1,0 +1,38 @@
+// A small web app that keeps one upload on disk: `POST /avatar` saves
+// the request's body to `avatar.bin`, and `GET /avatar` serves it back.
+
+import @skate.http [Application, Request, Response, Status];
+import @skate.io [FileReader, FileWriter, OpenError, ReadError, WriteError];
+
+export constant app = Application.create(context = {}, onRequest = respond);
+
+// Saves `data` as the avatar, replacing any there was.
+constant save = (data: bytes): Result<void, OpenError | WriteError> => {
+    constant file = try FileWriter.open('avatar.bin', 'truncate');
+    defer file.close();
+    try file.write(data);
+    try file.flush();
+};
+
+// The avatar's bytes.
+constant load = (): Result<bytes, OpenError | ReadError> => {
+    constant file = try FileReader.open('avatar.bin');
+    defer file.close();
+    return file.readAll();
+};
+
+constant respond = (
+    context: {},
+    request: Request,
+    response: Response,
+): Response => match (`{request.method} {request.url.path}`) {
+    'POST /avatar' => match (save(request.body)) {
+        void => response.setStatus(Status.noContent),
+        else => response.setStatus(Status.internalServerError),
+    },
+    'GET /avatar' => match (load()) {
+        data: bytes => response.setBody(data, 'application/octet-stream'),
+        else => response.setStatus(Status.notFound),
+    },
+    else => response.setStatus(Status.notFound),
+};

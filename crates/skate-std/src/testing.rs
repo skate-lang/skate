@@ -50,6 +50,9 @@ pub struct TestResult {
     pub failure: Option<Trap>,
     /// What it logged, every level, oldest first: shown when it fails.
     pub log: Vec<skate_vm::Logged>,
+    /// The folder it ran in, kept because it failed: `None` if it
+    /// passed, or never needed one (it opened no file).
+    pub folder: Option<std::path::PathBuf>,
 }
 
 fn recorder<'a>(vm: &'a mut Vm<'_>) -> Result<&'a mut Recorder, Trap> {
@@ -76,12 +79,24 @@ fn test(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     // see what it logged and nothing from before it.
     vm.take_logged();
     let outer = crate::client::enter_test();
+    // Each test's relative paths start at a fresh, empty folder of its
+    // own, so it makes the files it needs and sees no other test's.
+    crate::files::enter_test();
     let mut failure = vm.call_value_as_run(&body, Vec::new()).err();
     crate::client::leave_test(outer);
+    // The files it left open are closed, and what they held back
+    // written, before its folder goes or is shown.
+    crate::io_files::close_all(&mut |message| vm.log(skate_log::Level::Warning, message));
     let log = vm.take_logged();
     // Each test starts with no connections: an in-memory database is
     // empty again. Nor does it see another test's intercepts.
     crate::sql::release();
+    if let Some(folder) = crate::files::test_folder() {
+        crate::sql::close_pooled_in(&folder);
+    }
+    // Its folder is removed, unless it failed: then it's kept, and the
+    // report shows where.
+    let folder = crate::files::leave_test(failure.is_some());
     crate::client::release();
     // Nor its timers, and its clock is the real one again.
     crate::timers::release_test();
@@ -107,6 +122,7 @@ fn test(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         name: full,
         failure,
         log,
+        folder,
     });
     Ok(Value::Null)
 }

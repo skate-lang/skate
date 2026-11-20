@@ -1,6 +1,7 @@
-// Standard output and standard error, and `Writer`, the requirement
-// anything written to meets.
+// Standard output and standard error, files, and `Writer` and `Reader`,
+// the requirements anything written to or read from meets.
 // `import @skate.io [print, stdout, stderr, Writer, WriteError];`
+// `import @skate.io [FileReader, FileWriter, File];`
 //
 // `print(text)` says something: a line on standard output, with nothing
 // to check. `stdout.writeLine(text)` writes to a stream and says how it
@@ -55,3 +56,132 @@ export constant stderr = Stderr({});
 // writes to the process's standard output, beside the log rather than
 // in it: for debugging, where `log` is what the operator reads.
 export constant print = (text: string): void => native;
+
+// Reading failed: `target` is what was being read (a file's path),
+// `reason` what went wrong, which for text that isn't UTF-8 names the
+// byte it starts at.
+export type ReadError extends Error = {
+    target: string,
+    reason: string,
+    getter message: string = (self) => `couldn't read {self.target}: {self.reason}`,
+};
+
+// Somewhere bytes are read from, in order, once.
+export type Reader = {
+    // Up to `limit` bytes, or `null` once there are none left. A
+    // `limit` below 1 panics.
+    read: (self: Self, limit: integer) => Result<bytes | null, ReadError>,
+};
+
+// A `Reader` that also gives lines.
+export type LineReader extends Reader = {
+    // The next line as text, without its ending (`'\n'` or `'\r\n'`),
+    // or `null` once there are none left. The last line needs no
+    // ending. A line that isn't UTF-8 is a `ReadError` naming the byte,
+    // and is read past, so the next call gives the line after it.
+    readLine: (self: Self) => Result<string | null, ReadError>,
+};
+
+// Everything left to read, as bytes: `try file.readAll()`. It can't end
+// early, so there's no `null`; it's bounded only by the run's memory.
+export constant readAll = (self: Reader): Result<bytes, ReadError> => {
+    mutable all = bytes('');
+    mutable limit = 65536;
+    while (true) {
+        constant chunk = try self.read(limit);
+        if (chunk == null) {
+            return ok(all);
+        }
+        all = all + chunk;
+        // Each read asks for twice as much as the last, so a big file
+        // takes few reads and few copies.
+        if (limit < 16777216) {
+            limit = limit * 2;
+        }
+    }
+};
+
+// Opening a file failed: `path` as the program wrote it, `reason` why,
+// which for a path `skate.toml` doesn't list is the line to add.
+export type OpenError extends Error = {
+    path: string,
+    reason: string,
+    getter message: string = (self) => `couldn't open \`{self.path}\`: {self.reason}`,
+};
+
+// What `FileWriter.open` does with a file that's already there:
+// `'truncate'` empties it first, `'append'` writes after what it holds.
+// Either makes the file if there's none, readable and writable by its
+// owner only.
+export type WriteMode = 'truncate' | 'append';
+
+// An open file, which only the functions below can see into.
+type FileHandle = native;
+
+// A file open for reading, from `FileReader.open`. `defer file.close();`
+// releases it; the end of the run closes it anyway.
+export type FileReader extends LineReader = {
+    private handle: FileHandle,
+    private opened: string,
+    // The path as the program wrote it.
+    getter path: string = (self) => self.opened,
+};
+
+// Opens the file at `path` for reading. A relative path starts at the
+// profile's `workingDirectory` (under `skate test`, the test's own
+// folder), and it must be in `skate.toml`'s `[files] read` or `write`.
+export constant FileReader.open = (path: string): Result<FileReader, OpenError> => native;
+
+export constant read = (
+    self: FileReader,
+    limit: integer,
+): Result<bytes | null, ReadError> => native;
+export constant readLine = (self: FileReader): Result<string | null, ReadError> => native;
+
+// Releases the file now rather than at the end of the run. Reading
+// afterwards panics, naming where it was closed; closing it again does
+// nothing. It can't fail, so it can be deferred.
+export constant close = (self: FileReader): void => native;
+
+// A file open for writing, from `FileWriter.open`. Writes are held back
+// and written 8 KiB at a time: `try file.flush();` writes what's held
+// and says whether that worked, and `defer file.close();` releases it.
+export type FileWriter extends Writer = {
+    private handle: FileHandle,
+    private opened: string,
+    // The path as the program wrote it.
+    getter path: string = (self) => self.opened,
+};
+
+// Opens the file at `path` for writing, saying with `mode` what happens
+// to what it already holds. A relative path starts at the profile's
+// `workingDirectory` (under `skate test`, the test's own folder), and it
+// must be in `skate.toml`'s `[files] write`. The folder it's in must
+// already exist.
+export constant FileWriter.open = (
+    path: string,
+    mode: WriteMode,
+): Result<FileWriter, OpenError> => native;
+
+export constant write = (self: FileWriter, data: bytes): Result<void, WriteError> => native;
+export constant flush = (self: FileWriter): Result<void, WriteError> => native;
+
+// Writes what's held back and releases the file. Writing afterwards
+// panics, naming where it was closed; closing it again does nothing. A
+// failure to write what was held back is `flush`'s to report, so this
+// can be deferred: `defer file.close();`, then `try file.flush();`.
+export constant close = (self: FileWriter): void => native;
+
+// Removing a file failed: `path` as the program wrote it, `reason` why.
+export type RemoveError extends Error = {
+    path: string,
+    reason: string,
+    getter message: string = (self) => `couldn't remove \`{self.path}\`: {self.reason}`,
+};
+
+// What's done to a file by its path, rather than through an open one.
+export type File = native;
+
+// Removes the file at `path`, which must be in `skate.toml`'s `[files]
+// write`. A file that isn't there is a `RemoveError`, as is a folder.
+export constant File.remove = (path: string): Result<void, RemoveError> => native;

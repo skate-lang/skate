@@ -29,11 +29,12 @@ fn reports_passing_failing_and_stopped_files() {
     // caught (the bytes a driver binds), so it is the last project
     // whose failures should arrive under someone else's name.
     let expected = |name: &str| match name {
-        "client" | "logging" | "mixed" | "secret" | "stopped" => 1,
+        "client" | "folders" | "logging" | "mixed" | "secret" | "stopped" => 1,
         _ => 0,
     };
     insta::glob!("../../../corpus/test", "*/skate.toml", |config| {
         let (report, code) = run(config, &[]);
+        let report = without_kept_folders(&report);
         let name = config
             .parent()
             .and_then(|dir| dir.file_name())
@@ -47,6 +48,59 @@ fn reports_passing_failing_and_stopped_files() {
         );
         insta::assert_snapshot!(format!("exit {code}\n{report}"));
     });
+}
+
+/// The folders a report says it kept for failed tests, removed, and the
+/// report with each path written as `<folder>`, which is new every run.
+fn without_kept_folders(report: &str) -> String {
+    const KEPT: &str = "its files: ";
+    report
+        .lines()
+        .map(|line| match line.split_once(KEPT) {
+            Some((before, folder)) => {
+                let _ = std::fs::remove_dir_all(folder);
+                format!("{before}{KEPT}<folder>\n")
+            }
+            None => format!("{line}\n"),
+        })
+        .collect()
+}
+
+/// Each test runs in a fresh folder of its own (`corpus/test/folders`):
+/// the passing ones' are removed, so the report shows only the failed
+/// test's, which is kept as it left it, holding the file it wrote. In
+/// JSON it's the failed test's `folder`, and `null` for the others.
+#[test]
+fn a_failed_tests_folder_is_kept_and_shown() {
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/test/folders");
+    let (report, code) = run(&project, &[]);
+    assert_eq!(code, 1, "{report}");
+    let shown: Vec<&str> = report
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("its files: "))
+        .collect();
+    let [folder] = shown[..] else {
+        panic!("one folder kept, for the one failed test:\n{report}");
+    };
+    let folder = Path::new(folder);
+    let kept = std::fs::read_to_string(folder.join("kept.txt"));
+    std::fs::remove_dir_all(folder).expect("removed");
+    assert_eq!(kept.expect("the file it wrote"), "left for a look");
+
+    let (report, _) = run(&project, &["--format=json"]);
+    let json: serde_json::Value = serde_json::from_str(&report).expect("JSON");
+    let tests = json["files"][0]["tests"].as_array().expect("tests");
+    let folders: Vec<(bool, bool)> = tests
+        .iter()
+        .map(|test| (test["passed"] == true, test["folder"].is_string()))
+        .collect();
+    assert_eq!(folders.iter().filter(|(_, kept)| *kept).count(), 1);
+    assert!(folders.iter().all(|(passed, kept)| passed != kept));
+    for test in tests {
+        if let Some(folder) = test["folder"].as_str() {
+            std::fs::remove_dir_all(folder).expect("removed");
+        }
+    }
 }
 
 /// The examples that need a server of their own, and the test that
@@ -110,8 +164,9 @@ fn a_bare_skate_toml_is_the_project_in_the_current_directory() {
 
 /// The `[files]` cases pass, and the statements refused there made no
 /// file: a refusal that came only after SQLite had created the file
-/// would pass the messages and fail this. The read-only database keeps
-/// its two rows, so its refused insert didn't happen either.
+/// would pass the messages and fail this. (A read-only database's
+/// refused insert is `skate-std`'s to show, since a test can't make a
+/// file it may only read.)
 #[test]
 fn a_refused_file_is_never_made() {
     let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/test/files");
@@ -126,11 +181,6 @@ fn a_refused_file_is_never_made() {
             );
         }
     }
-    let reports = std::fs::read(project.join("shared/reports.sqlite")).expect("the database");
-    assert!(
-        reports.windows(6).any(|w| w == b"second") && !reports.windows(5).any(|w| w == b"third"),
-        "the read-only database changed"
-    );
 }
 
 #[test]

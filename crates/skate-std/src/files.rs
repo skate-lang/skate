@@ -44,6 +44,10 @@ pub struct Files {
     /// The other profiles' entries, for a refusal to say a path is
     /// listed for one of them but not for this one.
     elsewhere: Vec<Granted>,
+    /// The grants as `skate.toml` gives them, this profile's and the
+    /// others', for [`Files::moved_to`].
+    grants: FileGrants,
+    others: Vec<FileGrants>,
 }
 
 #[derive(Debug, Clone)]
@@ -85,7 +89,21 @@ impl Files {
             entries,
             profile: None,
             elsewhere: Vec::new(),
+            grants: grants.clone(),
+            others: Vec::new(),
         }
+    }
+
+    /// The same grants with relative entries, and relative paths, starting
+    /// at `directory` instead: a test's own folder.
+    pub fn moved_to(&self, directory: &Path) -> Files {
+        let mut files = Files::new(&self.grants, directory);
+        files.profile.clone_from(&self.profile);
+        for other in &self.others {
+            files.elsewhere.extend(Files::new(other, directory).entries);
+        }
+        files.others.clone_from(&self.others);
+        files
     }
 
     /// The grants of `profile`, one of `config`'s, as [`Files::new`]
@@ -104,6 +122,7 @@ impl Files {
             files
                 .elsewhere
                 .extend(Files::new(&other.files, directory).entries);
+            files.others.push(other.files.clone());
         }
         files
     }
@@ -118,6 +137,70 @@ static FILES: RwLock<Option<Files>> = RwLock::new(None);
 
 thread_local! {
     static THREAD_FILES: RefCell<Option<Files>> = const { RefCell::new(None) };
+    /// The running test's own folder, while a test runs on this thread.
+    static TEST: RefCell<Option<TestFolder>> = const { RefCell::new(None) };
+}
+
+/// A test's working directory: a fresh, empty temporary folder, made
+/// when the test first resolves a path, so a test that opens no file
+/// leaves nothing to clean up or report.
+#[derive(Default)]
+struct TestFolder {
+    /// The folder, once made, and the grants moved into it.
+    made: Option<(PathBuf, Files)>,
+}
+
+/// From now until [`leave_test`], this thread's relative paths and
+/// `[files]` entries start at a folder of the test's own.
+pub(crate) fn enter_test() {
+    TEST.with(|test| *test.borrow_mut() = Some(TestFolder::default()));
+}
+
+/// Ends the test [`enter_test`] began. Its folder, if it made one, is
+/// removed, unless the test `failed`: then it's kept for a look, and its
+/// path returned for the report.
+pub(crate) fn leave_test(failed: bool) -> Option<PathBuf> {
+    let (folder, _) = TEST.with(|test| test.borrow_mut().take())?.made?;
+    if failed {
+        return Some(folder);
+    }
+    // A folder that can't be removed is only left behind in the
+    // temporary folder, which the system clears.
+    let _ = std::fs::remove_dir_all(&folder);
+    None
+}
+
+/// The running test's folder, if it has made one.
+pub(crate) fn test_folder() -> Option<PathBuf> {
+    TEST.with(|test| {
+        test.borrow()
+            .as_ref()?
+            .made
+            .as_ref()
+            .map(|(folder, _)| folder.clone())
+    })
+}
+
+/// The running test's folder, made now if it hasn't been, and the
+/// grants moved into it; `None` outside a test.
+fn test_files(base: &Files) -> Option<Files> {
+    TEST.with(|test| {
+        let mut test = test.borrow_mut();
+        let folder = test.as_mut()?;
+        if folder.made.is_none() {
+            let made = tempfile::Builder::new()
+                .prefix("skate-test-")
+                .tempdir()
+                .map(tempfile::TempDir::keep)
+                .unwrap_or_else(|_| std::env::temp_dir().join("skate-test-unmade"));
+            // Where it really is (on macOS the temporary folder is
+            // behind a link), so a refusal and the report show one path.
+            let made = std::fs::canonicalize(&made).unwrap_or(made);
+            let files = base.moved_to(&made);
+            folder.made = Some((made, files));
+        }
+        folder.made.as_ref().map(|(_, files)| files.clone())
+    })
 }
 
 /// What this process's programs may open. A server runs under one
@@ -133,10 +216,11 @@ pub fn set_files(files: Files, thread: bool) {
 }
 
 fn files() -> Files {
-    THREAD_FILES
+    let base = THREAD_FILES
         .with(|f| f.borrow().clone())
         .or_else(|| FILES.read().unwrap_or_else(|e| e.into_inner()).clone())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    test_files(&base).unwrap_or(base)
 }
 
 /// Why a path can't be opened, in words for the program's error.
@@ -239,6 +323,118 @@ pub(crate) fn read(text: &str) -> Result<Vec<u8>, String> {
         .and_then(|mut file| file.read_to_end(&mut bytes))
         .map_err(|e| format!("`{}` can't be read: {e}", resolved.display()))?;
     Ok(bytes)
+}
+
+/// What a file the program names is opened for: `FileReader.open`, or
+/// `FileWriter.open` with its mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Opening {
+    Read,
+    Truncate,
+    Append,
+}
+
+/// Opens the file `text` names, as the program wrote it: the one place a
+/// file the program reads or writes through a stream is opened. Checked
+/// against the grants and the disk as [`path`] checks it, then opened
+/// with `O_NOFOLLOW` on the path it found, as [`read`] does. A file made
+/// here is readable and writable by its owner only. The reason it can't
+/// be, in words for an `OpenError`.
+pub(crate) fn open(text: &str, opening: Opening) -> Result<std::fs::File, String> {
+    use std::os::unix::fs::OpenOptionsExt;
+    let access = match opening {
+        Opening::Read => Access::Read,
+        Opening::Truncate | Opening::Append => Access::Write,
+    };
+    writable(text, access, "write")?;
+    let (resolved, _) = path(text, access).map_err(|r| r.0)?;
+    let mut options = std::fs::OpenOptions::new();
+    options.custom_flags(libc::O_NOFOLLOW).mode(0o600);
+    match opening {
+        Opening::Read => options.read(true),
+        Opening::Truncate => options.write(true).create(true).truncate(true),
+        Opening::Append => options.append(true).create(true),
+    };
+    let file = options
+        .open(&resolved)
+        .map_err(|e| os_reason(text, access, &e))?;
+    // A folder opens for reading on Unix; it fails at the first read.
+    if file.metadata().is_ok_and(|m| m.is_dir()) {
+        return Err(folder_reason());
+    }
+    Ok(file)
+}
+
+/// Removes the file `text` names, which must be allowed for writing,
+/// checked as [`open`] checks it: the one place a file is removed. A
+/// symbolic link at its last part is removed itself, never what it
+/// points at.
+pub(crate) fn remove(text: &str) -> Result<(), String> {
+    writable(text, Access::Write, "remove")?;
+    let (resolved, _) = path(text, Access::Write).map_err(|r| r.0)?;
+    let files = files();
+    let asked = clean(&files.directory.join(text));
+    let target = match (asked.parent(), asked.file_name()) {
+        (Some(parent), Some(name)) => resolve(parent).join(name),
+        _ => resolved,
+    };
+    match std::fs::symlink_metadata(&target) {
+        Ok(meta) if meta.is_dir() => return Err(folder_reason()),
+        Ok(_) => {}
+        Err(e) => return Err(os_reason(text, Access::Read, &e)),
+    }
+    std::fs::remove_file(&target).map_err(|e| os_reason(text, Access::Write, &e))
+}
+
+/// Refuses a path the grants allow only for reading, when it's asked
+/// for `Write`: the line that would allow it, for the program to `verb`
+/// it.
+fn writable(text: &str, access: Access, verb: &str) -> Result<(), String> {
+    if access != Access::Write {
+        return Ok(());
+    }
+    let (_, allowed) = check(text, Access::Write).map_err(|r| r.0)?;
+    if allowed == Access::Write {
+        return Ok(());
+    }
+    let listed = if Path::new(text).is_absolute() {
+        text.to_string()
+    } else {
+        text.trim_start_matches("./").to_string()
+    };
+    Err(format!(
+        "`{text}` is in `skate.toml`'s `[files] read`, so the program may read it but not {verb} it: add `'{listed}'` to `[files] write`"
+    ))
+}
+
+fn folder_reason() -> String {
+    "it's a folder, and only a file can be opened or removed".to_string()
+}
+
+/// What the operating system said, in words for the program's error.
+fn os_reason(text: &str, access: Access, error: &std::io::Error) -> String {
+    use std::io::ErrorKind;
+    match error.kind() {
+        ErrorKind::NotFound if access == Access::Write => {
+            match Path::new(text)
+                .parent()
+                .filter(|p| !p.as_os_str().is_empty())
+            {
+                Some(folder) => format!(
+                    "there's no folder `{}` to put it in: make the folder first",
+                    folder.display()
+                ),
+                None => "there's no folder to put it in".to_string(),
+            }
+        }
+        ErrorKind::NotFound => "there's no such file".to_string(),
+        ErrorKind::PermissionDenied => format!(
+            "the operating system doesn't let this process {} it ({error})",
+            access.key()
+        ),
+        ErrorKind::IsADirectory => folder_reason(),
+        _ => error.to_string(),
+    }
 }
 
 /// The Unix socket `text` names, which [`check`] allowed for writing
@@ -546,6 +742,117 @@ mod tests {
             "{refused}"
         );
         assert!(!outside.path().join("a.sqlite").exists());
+    }
+
+    /// A file under `read` only opens for reading, and is refused for
+    /// writing or removing with the line that would allow it; one under
+    /// `write` opens either way. A new file is its owner's only.
+    #[test]
+    fn a_file_under_read_only_is_refused_for_writing() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = granted(&["notes.txt"], &["out.txt"]);
+        std::fs::write(dir.path().join("notes.txt"), "kept").expect("a file");
+        assert!(open("notes.txt", Opening::Read).is_ok());
+        for (refused, verb) in [
+            (open("notes.txt", Opening::Truncate).err(), "write"),
+            (open("notes.txt", Opening::Append).err(), "write"),
+            (remove("notes.txt").err(), "remove"),
+        ] {
+            assert_eq!(
+                refused.as_deref(),
+                Some(
+                    format!("`notes.txt` is in `skate.toml`'s `[files] read`, so the program may read it but not {verb} it: add `'notes.txt'` to `[files] write`")
+                        .as_str()
+                )
+            );
+        }
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("notes.txt")).expect("still there"),
+            "kept"
+        );
+        open("out.txt", Opening::Truncate).expect("made");
+        let mode = std::fs::metadata(dir.path().join("out.txt"))
+            .expect("made")
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600);
+        assert!(open("out.txt", Opening::Read).is_ok());
+    }
+
+    /// What the operating system said, in words: a missing file, a
+    /// missing folder to write into, a folder where a file was meant.
+    #[test]
+    fn a_failed_open_or_removal_says_why() {
+        let dir = granted(&[], &["missing.txt", "uploads/", "folder"]);
+        std::fs::create_dir(dir.path().join("folder")).expect("a folder");
+        assert_eq!(
+            open("missing.txt", Opening::Read).err().as_deref(),
+            Some("there's no such file")
+        );
+        assert_eq!(
+            open("uploads/a.png", Opening::Truncate).err().as_deref(),
+            Some("there's no folder `uploads` to put it in: make the folder first")
+        );
+        assert_eq!(
+            remove("missing.txt").err().as_deref(),
+            Some("there's no such file")
+        );
+        for refused in [
+            open("folder", Opening::Read).err(),
+            open("folder", Opening::Append).err(),
+            remove("folder").err(),
+        ] {
+            assert_eq!(
+                refused.as_deref(),
+                Some("it's a folder, and only a file can be opened or removed")
+            );
+        }
+    }
+
+    /// Removing a symbolic link inside the grant removes the link, never
+    /// the file it points at; a file is gone once removed.
+    #[test]
+    fn removing_a_link_removes_the_link() {
+        let dir = granted(&[], &["data/"]);
+        std::fs::create_dir(dir.path().join("data")).expect("data/");
+        std::fs::write(dir.path().join("data/real.txt"), "real").expect("a file");
+        std::os::unix::fs::symlink(
+            dir.path().join("data/real.txt"),
+            dir.path().join("data/link.txt"),
+        )
+        .expect("a link");
+        remove("data/link.txt").expect("removed");
+        assert!(std::fs::symlink_metadata(dir.path().join("data/link.txt")).is_err());
+        assert!(dir.path().join("data/real.txt").exists());
+        remove("data/real.txt").expect("removed");
+        assert!(!dir.path().join("data/real.txt").exists());
+    }
+
+    /// In a test, relative paths and relative entries start at a folder
+    /// of the test's own, made when first needed and removed afterwards;
+    /// a failed test's is kept. An absolute entry stays where it was.
+    #[test]
+    fn a_test_resolves_paths_in_a_folder_of_its_own() {
+        let dir = granted(&[], &["a.txt"]);
+        enter_test();
+        assert_eq!(test_folder(), None);
+        let (inside, _) = check("a.txt", Access::Write).expect("granted");
+        let folder = test_folder().expect("made when first needed");
+        assert_eq!(inside, folder.join("a.txt"));
+        assert!(!inside.starts_with(dir.path()));
+        std::fs::write(&inside, "mine").expect("written");
+        assert_eq!(leave_test(false), None);
+        assert!(!folder.exists());
+        enter_test();
+        let (again, _) = check("a.txt", Access::Write).expect("granted");
+        assert_ne!(again, inside, "a fresh folder each test");
+        let kept = test_folder().expect("made");
+        assert_eq!(leave_test(true), Some(kept.clone()));
+        assert!(kept.exists());
+        std::fs::remove_dir_all(kept).expect("cleaned up");
+        // Outside a test, the working directory is the profile's again.
+        let (outside, _) = check("a.txt", Access::Write).expect("granted");
+        assert_eq!(outside, dir.path().join("a.txt"));
     }
 
     /// Rule 6: capitals must match what's stored, on every computer. On

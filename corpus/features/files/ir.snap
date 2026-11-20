@@ -1,0 +1,201 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`FileWriter.open` with `'truncate'` and `'append'`, `FileReader`'s `readAll` and `readLine`, and `File.remove`, every path through `[files]`"
+---
+global g15 readOnly: string = index.readOnly
+global g16 unlisted: string = index.unlisted
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, UpgradeRequired => @skate.http.UpgradeRequired.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, UpgradeRequired => @skate.http.UpgradeRequired.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, WebSocketClosed => @skate.http.WebSocketClosed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, EventStreamClosed => @skate.http.EventStreamClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, ReadError => @skate.io.ReadError.message, OpenError => @skate.io.OpenError.message, RemoveError => @skate.io.RemoveError.message, LockBusy => @skate.lock.LockBusy.message, InvalidAddress => @skate.network.InvalidAddress.message, QrTooLong => @skate.qr.QrTooLong.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r3 Writer.write: Stdout => @skate.io.Stdout.write, Stderr => @skate.io.Stderr.write, FileWriter => @skate.io.FileWriter.write
+dispatch r4 Reader.read: FileReader => @skate.io.FileReader.read
+dispatch r5 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r6 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r7 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r8 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r9 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+dispatch r10 LineReader.readLine: FileReader => @skate.io.FileReader.readLine
+
+fn index.save(path%0: string, mode%1: WriteMode, data%2: bytes): Result<void, WriteError | OpenError> {
+    let file%4: FileWriter = {
+        let result%3: Result<FileWriter, OpenError> = call @skate.io.FileWriter.open(path%0, mode%1)
+        if is_failure(result%3) {
+            return propagate(result%3) @1548
+        }
+        unwrap_ok(result%3)
+    }
+    defer {
+        call @skate.io.FileWriter.close(file%4)
+    }
+    {
+        let result%5: Result<void, WriteError> = call @skate.io.FileWriter.write(file%4, data%2)
+        if is_failure(result%5) {
+            return propagate(result%5) @1609
+        }
+        unwrap_ok(result%5)
+    }
+    {
+        let result%6: Result<void, WriteError> = call @skate.io.FileWriter.flush(file%4)
+        if is_failure(result%6) {
+            return propagate(result%6) @1635
+        }
+        unwrap_ok(result%6)
+    }
+}
+
+fn index.drain(from%0: Reader): Result<bytes, ReadError> {
+    return call @skate.io.Reader.readAll(from%0)
+}
+
+fn index.text(path%0: string): string {
+    let file%2: FileReader = {
+        let result%1: Result<FileReader, OpenError> = call @skate.io.FileReader.open(path%0)
+        if(is_failure(result%1), panic("opened", cause: result%1), unwrap_ok(result%1))
+    }
+    defer {
+        call @skate.io.FileReader.close(file%2)
+    }
+    return {
+        let result%4: Result<string, InvalidUtf8> = text_from_bytes({
+            let result%3: Result<bytes, ReadError> = call index.drain(coerce(file%2 to Reader))
+            if(is_failure(result%3), panic("read", cause: result%3), unwrap_ok(result%3))
+        })
+        if(is_failure(result%4), panic("UTF-8", cause: result%4), unwrap_ok(result%4))
+    }
+}
+
+fn index.linesOf(from%0: LineReader): (string | null)[] {
+    let mutable found%1: (string | null)[] = []: (string | null)[]
+    loop {
+        if true {
+        } else {
+            break
+        }
+        let matched%2: Result<string | null, ReadError> = call_required r10(from%0)
+        if test(matched%2 is string) {
+            let line%3: string = downcast(matched%2 to string)
+            call_mutating @skate.array.$Item[].push(found%1, coerce(line%3 to string | null)) into found%1
+        } else {
+            if test(matched%2 is null) {
+                call_mutating @skate.array.$Item[].push(found%1, coerce(null to string | null)) into found%1
+                return found%1
+            } else {
+                if test(matched%2 is ReadError) {
+                    let error%4: ReadError = downcast(matched%2 to ReadError)
+                    call_mutating @skate.array.$Item[].push(found%1, coerce(call @skate.io.ReadError.message(error%4) to string | null)) into found%1
+                }
+            }
+        }
+    }
+}
+
+fn index.opening(opened%0: Result<FileReader | FileWriter, OpenError>): string {
+    return {
+        let matched%1: Result<FileReader | FileWriter, OpenError> = opened%0
+        if(test(matched%1 is OpenError), {
+            let error%2: OpenError = downcast(matched%1 to OpenError)
+            call @skate.io.OpenError.message(error%2)
+        }, if(true, "opened", unreachable))
+    }
+}
+
+fn index.removing(removed%0: Result<void, RemoveError>): string {
+    return {
+        let matched%1: Result<void, RemoveError> = removed%0
+        if(test(matched%1 is RemoveError), {
+            let error%2: RemoveError = downcast(matched%1 to RemoveError)
+            call @skate.io.RemoveError.message(error%2)
+        }, if(true, "removed", unreachable))
+    }
+}
+
+fn index.main(): { afterAppend: string, afterTruncate: string, badLine: (string | null)[], climbing: string, gone: string, lines: (string | null)[], path: string, readOnly: string, removeReadOnly: string, removedAgain: string, roundTrip: string, unlisted: string } {
+    let written%1: bytes = {
+        let result%0: Result<bytes, InvalidHex> = call @skate.bytes.bytes.fromHex("ff 00 fe 0d 0a")
+        if(is_failure(result%0), panic("hex", cause: result%0), unwrap_ok(result%0))
+    }
+    {
+        let result%2: Result<void, WriteError | OpenError> = call index.save("out.bin", coerce("truncate" to WriteMode), written%1)
+        if(is_failure(result%2), panic("saved", cause: result%2), unwrap_ok(result%2))
+    }
+    let reader%4: FileReader = {
+        let result%3: Result<FileReader, OpenError> = call @skate.io.FileReader.open("out.bin")
+        if(is_failure(result%3), panic("opened", cause: result%3), unwrap_ok(result%3))
+    }
+    let roundTrip%6: string = call @skate.bytes.bytes.toHex({
+        let result%5: Result<bytes, ReadError> = call index.drain(coerce(reader%4 to Reader))
+        if(is_failure(result%5), panic("read", cause: result%5), unwrap_ok(result%5))
+    })
+    call @skate.io.FileReader.close(reader%4)
+    call @skate.io.FileReader.close(reader%4)
+    {
+        let result%7: Result<void, WriteError | OpenError> = call index.save("out.bin", coerce("truncate" to WriteMode), bytes_from_text("one;"))
+        if(is_failure(result%7), panic("saved", cause: result%7), unwrap_ok(result%7))
+    }
+    {
+        let result%8: Result<void, WriteError | OpenError> = call index.save("out.bin", coerce("append" to WriteMode), bytes_from_text("two;"))
+        if(is_failure(result%8), panic("saved", cause: result%8), unwrap_ok(result%8))
+    }
+    let afterAppend%9: string = call index.text("out.bin")
+    {
+        let result%10: Result<void, WriteError | OpenError> = call index.save("out.bin", coerce("truncate" to WriteMode), bytes_from_text("three;"))
+        if(is_failure(result%10), panic("saved", cause: result%10), unwrap_ok(result%10))
+    }
+    let afterTruncate%11: string = call index.text("out.bin")
+    {
+        let result%12: Result<void, WriteError | OpenError> = call index.save("lines.txt", coerce("truncate" to WriteMode), bytes_from_text("a\r\nb"))
+        if(is_failure(result%12), panic("saved", cause: result%12), unwrap_ok(result%12))
+    }
+    let lines%14: (string | null)[] = call index.linesOf(coerce({
+        let result%13: Result<FileReader, OpenError> = call @skate.io.FileReader.open("lines.txt")
+        if(is_failure(result%13), panic("opened", cause: result%13), unwrap_ok(result%13))
+    } to LineReader))
+    let bad%16: bytes = add(add(bytes_from_text("ok\nx"), {
+        let result%15: Result<bytes, InvalidHex> = call @skate.bytes.bytes.fromHex("ff")
+        if(is_failure(result%15), panic("hex", cause: result%15), unwrap_ok(result%15))
+    }), bytes_from_text("\nnext"))
+    {
+        let result%17: Result<void, WriteError | OpenError> = call index.save("lines.txt", coerce("truncate" to WriteMode), bad%16)
+        if(is_failure(result%17), panic("saved", cause: result%17), unwrap_ok(result%17))
+    }
+    let badLine%19: (string | null)[] = call index.linesOf(coerce({
+        let result%18: Result<FileReader, OpenError> = call @skate.io.FileReader.open("lines.txt")
+        if(is_failure(result%18), panic("opened", cause: result%18), unwrap_ok(result%18))
+    } to LineReader))
+    let path%21: string = call @skate.io.FileReader.path({
+        let result%20: Result<FileReader, OpenError> = call @skate.io.FileReader.open("out.bin")
+        if(is_failure(result%20), panic("opened", cause: result%20), unwrap_ok(result%20))
+    })
+    {
+        let result%22: Result<void, RemoveError> = call @skate.io.File.remove("out.bin")
+        if(is_failure(result%22), panic("removed", cause: result%22), unwrap_ok(result%22))
+    }
+    {
+        let result%23: Result<void, RemoveError> = call @skate.io.File.remove("lines.txt")
+        if(is_failure(result%23), panic("removed", cause: result%23), unwrap_ok(result%23))
+    }
+    return {
+        let written%24: string = afterAppend%9
+        let written%25: string = afterTruncate%11
+        let written%26: (string | null)[] = badLine%19
+        let written%27: string = call index.opening(coerce(call @skate.io.FileReader.open("out.bin/../out.bin") to Result<FileReader | FileWriter, OpenError>))
+        let written%28: string = call index.opening(coerce(call @skate.io.FileReader.open("out.bin") to Result<FileReader | FileWriter, OpenError>))
+        let written%29: (string | null)[] = lines%14
+        let written%30: string = path%21
+        let written%31: string = call index.opening(coerce(call @skate.io.FileWriter.open(g15, coerce("append" to WriteMode)) to Result<FileReader | FileWriter, OpenError>))
+        let written%32: string = call index.removing(call @skate.io.File.remove("out.bin"))
+        let written%33: string = call index.removing(call @skate.io.File.remove(g15))
+        let written%34: string = roundTrip%6
+        let written%35: string = call index.opening(coerce(call @skate.io.FileReader.open(g16) to Result<FileReader | FileWriter, OpenError>))
+        record { written%24, written%25, written%26, written%27, written%28, written%29, written%30, written%31, written%33, written%32, written%34, written%35 }
+    }
+}
+
+fn index.readOnly(): string {
+    return "notes.txt"
+}
+
+fn index.unlisted(): string {
+    return "secret.txt"
+}

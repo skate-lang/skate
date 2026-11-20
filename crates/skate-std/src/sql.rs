@@ -113,6 +113,16 @@ fn give_back(
     }
 }
 
+/// Closes the pooled connections to databases in `folder`: a test's
+/// own, which no later test will open again.
+pub(crate) fn close_pooled_in(folder: &std::path::Path) {
+    let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
+    pool.retain(|(pooled, _)| {
+        let path = pooled.get(2..).unwrap_or_default();
+        !std::path::Path::new(path).starts_with(folder)
+    });
+}
+
 /// Forgets the paths the `Database` handles `ids` were written with
 /// (see [`crate::end_run`]). Their files' pooled connections stay, for
 /// the next handle configured with the same path.
@@ -1354,6 +1364,56 @@ mod tests {
         give_back(checkout(&allowed).expect("the listed database opens"));
         give_back(checkout(&allowed).expect("and comes back from the pool"));
         assert_eq!(refusal(&denied), not_listed);
+    }
+
+    /// A database listed only under `[files] read` answers a query and is
+    /// opened for reading only, with the note a refused write gives; a
+    /// file there that isn't a database can't be moved aside for a new
+    /// one, so the message doesn't offer it. (A `skate test` can't show
+    /// this: each test runs in an empty folder, where it can't make a
+    /// file it may only read.)
+    #[test]
+    #[allow(clippy::disallowed_methods)]
+    fn a_database_listed_under_read_is_opened_for_reading_only() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let made = Connection::open(dir.path().join("reports.sqlite")).expect("made");
+        made.execute_batch(
+            "CREATE TABLE reports (title TEXT); INSERT INTO reports VALUES ('first'), ('second');",
+        )
+        .expect("filled");
+        drop(made);
+        std::fs::write(dir.path().join("text.db"), "A line of text.\n").expect("written");
+        let entry = |text: &str| FileEntry {
+            path: text.to_string(),
+            folder: false,
+            at: 0..0,
+        };
+        let grants = FileGrants {
+            read: vec![entry("reports.sqlite"), entry("text.db")],
+            write: Vec::new(),
+        };
+        files::set_files(files::Files::new(&grants, dir.path()), true);
+        let open = checkout(&database("reports.sqlite")).expect("the listed database opens");
+        let count: i64 = open
+            .connection
+            .query_row("SELECT count(*) FROM reports", [], |row| row.get(0))
+            .expect("a count");
+        assert_eq!(count, 2);
+        assert_eq!(
+            open.read_only.as_deref(),
+            Some(
+                "`reports.sqlite` is listed under `[files] read` in `skate.toml`, so it was opened for reading only: move it to `[files] write` if the program should change it"
+            )
+        );
+        assert!(
+            open.connection
+                .execute_batch("INSERT INTO reports VALUES ('third')")
+                .is_err()
+        );
+        assert_eq!(
+            refusal(&database("text.db")),
+            "the file isn't a SQLite database: point the URL at the database you meant"
+        );
     }
 
     /// A pooled connection isn't handed out once the grants no longer

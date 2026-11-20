@@ -46,6 +46,11 @@ pub fn classify(symbol: &str) -> &'static [&'static str] {
         // Naming a Redis server: a host it will reach, or a socket, which
         // is a file, so both, as for a database.
         "@skate.redis.Redis.configure" => &["network", "files"],
+        // Opening or removing a file by its path. Reading and writing
+        // one the app opened needs nothing, as for a `Database`.
+        "@skate.io.FileReader.open" | "@skate.io.FileWriter.open" | "@skate.io.File.remove" => {
+            &["files"]
+        }
         "@skate.process.Environment.read"
         | "@skate.process.Environment.decode"
         | "@skate.process.ProfileParameters.read"
@@ -225,6 +230,14 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.io.Stderr.write",
     "@skate.io.Stdout.flush",
     "@skate.io.Stdout.write",
+    // @skate.io: a file the app opened, read, written or closed, which
+    // reaches no path but the one opening it was granted.
+    "@skate.io.FileReader.close",
+    "@skate.io.FileReader.read",
+    "@skate.io.FileReader.readLine",
+    "@skate.io.FileWriter.close",
+    "@skate.io.FileWriter.flush",
+    "@skate.io.FileWriter.write",
     // @skate.json
     "@skate.json.InvalidJson.message",
     "@skate.json.Json.readAs",
@@ -591,6 +604,22 @@ mod tests {
         assert!(classify("@skate.io.print").is_empty());
         assert!(classify("@skate.io.Stdout.write").is_empty());
         assert_eq!(classify("@skate.log.log"), ["log"]);
+    }
+
+    /// Opening or removing a file by its path needs `files`; reading or
+    /// writing one already open needs nothing, as using a `Database`
+    /// the app configured doesn't.
+    #[test]
+    fn opening_a_file_needs_files() {
+        for opening in [
+            "@skate.io.FileReader.open",
+            "@skate.io.FileWriter.open",
+            "@skate.io.File.remove",
+        ] {
+            assert_eq!(classify(opening), ["files"], "{opening}");
+        }
+        assert!(classify("@skate.io.FileWriter.write").is_empty());
+        assert!(classify("@skate.io.FileReader.read").is_empty());
     }
 
     /// The profile's name tells production from `skate test`, so a

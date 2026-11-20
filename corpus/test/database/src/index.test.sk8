@@ -1,6 +1,7 @@
 import @skate.sql [sql, Database, DatabaseError, QueryError, RowCountError];
 import @skate.errors [ConfigurationError, ConnectError, DecodeError];
 import @skate.test [describe, test, assert, assertEqual];
+import @skate.io [FileWriter];
 import @skate.json [Json];
 import @skate.timestamp [Timestamp];
 import index [
@@ -94,29 +95,29 @@ describe('connecting', () => {
             'couldn\'t connect to sqlite:/no/such/directory/app.db: its folder `/no/such/directory` doesn\'t exist: create it, since SQLite makes the file but not the folder it goes in',
         );
     });
-    test('finds a relative path from the project, not the working directory', () => {
+    test('finds a relative path in the test\'s own folder, not the project', () => {
         constant relative = Database.configure('sqlite:no-such-directory/app.db') ??
             panic('settings');
         constant message = said(connected(relative));
-        assert(message.contains('corpus/test/database/no-such-directory/app.db: '));
+        assert(message.contains('/skate-test-'));
+        assert(message.contains('/no-such-directory/app.db: '));
+        assert(message.contains('corpus/test/database') == false);
     });
     test('says what to do with a file that isn\'t a database', () => {
         // `text.db` holds a line of text. Listed for writing, it can be
-        // moved aside for an empty one; listed for reading only, it
-        // can't, since a read-only file is never created.
+        // moved aside for an empty one. (Listed for reading only, it
+        // can't: `skate-std`'s own tests show that, since a test can't
+        // make a file it may only read.)
+        constant file = FileWriter.open('text.db', 'truncate') ?? panic('opened');
+        file.write(bytes('A line of text, where a SQLite database was expected.\n')) ??
+            panic('written');
+        file.close();
         constant written = Database.configure('sqlite:text.db') ?? panic('settings');
         constant message = said(connected(written));
         assert(message.startsWith('couldn\'t connect to sqlite:/'));
         assert(
             message.endsWith(
-                'corpus/test/database/text.db: the file isn\'t a SQLite database: point the URL at the database you meant, or move this file aside and the first query makes a new, empty one',
-            ),
-        );
-        constant read = Database.configure('sqlite:text-read-only.db') ?? panic('settings');
-        constant readMessage = said(connected(read));
-        assert(
-            readMessage.endsWith(
-                'corpus/test/database/text-read-only.db: the file isn\'t a SQLite database: point the URL at the database you meant',
+                '/text.db: the file isn\'t a SQLite database: point the URL at the database you meant, or move this file aside and the first query makes a new, empty one',
             ),
         );
     });

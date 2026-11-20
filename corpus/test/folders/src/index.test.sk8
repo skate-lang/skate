@@ -1,0 +1,66 @@
+// Each test runs in a fresh, empty folder of its own: a relative path
+// and `skate.toml`'s `[files]` start there. Two tests writing the same
+// name see only their own file, and a failed test's folder is kept and
+// shown in the report.
+import @skate.http [Request, Response];
+import @skate.io [FileReader, FileWriter, OpenError, ReadError, WriteError];
+import @skate.test [describe, test, assert, assertEqual, createResponse];
+import index [app];
+
+constant send = (request: Request): Response =>
+    app.onRequest(app.context, request, createResponse());
+
+// Writes `text` to `name`, replacing what it held.
+constant writeText = (name: string, text: string): Result<void, OpenError | WriteError> => {
+    constant file = try FileWriter.open(name, 'truncate');
+    defer file.close();
+    try file.write(bytes(text));
+    try file.flush();
+};
+
+// What `name` holds as text, or why it couldn't be read.
+constant readText = (name: string): string => {
+    constant file = match (FileReader.open(name)) {
+        opened: FileReader => opened,
+        error: OpenError => {
+            return error.message;
+        },
+    };
+    defer file.close();
+    return match (file.readAll()) {
+        data: bytes => string(data) ?? panic('UTF-8'),
+        error: ReadError => error.message,
+    };
+};
+
+describe('a request test', () => {
+    test('saves an upload and serves it back', () => {
+        // Not UTF-8, with a zero byte, so a text path anywhere fails.
+        constant picture = bytes.fromHex('89 50 4e 47 ff 00 fe 0d 0a') ?? panic('hex');
+        constant saved = send(Request.create('POST', '/avatar', body = picture));
+        assertEqual(saved.status, 204);
+        constant served = send(Request.create('GET', '/avatar'));
+        assertEqual(served.status, 200);
+        assertEqual(served.body, picture);
+    });
+    test('finds no upload from the test before', () => {
+        assertEqual(send(Request.create('GET', '/avatar')).status, 404);
+    });
+});
+
+describe('each test\'s own folder', () => {
+    test('starts empty, for the first test writing a.txt', () => {
+        assertEqual(readText('a.txt'), 'couldn\'t open `a.txt`: there\'s no such file');
+        writeText('a.txt', 'first') ?? panic('written');
+        assertEqual(readText('a.txt'), 'first');
+    });
+    test('starts empty, for the second test writing a.txt', () => {
+        assertEqual(readText('a.txt'), 'couldn\'t open `a.txt`: there\'s no such file');
+        writeText('a.txt', 'second') ?? panic('written');
+        assertEqual(readText('a.txt'), 'second');
+    });
+    test('is kept when the test fails', () => {
+        writeText('kept.txt', 'left for a look') ?? panic('written');
+        assert(false);
+    });
+});
