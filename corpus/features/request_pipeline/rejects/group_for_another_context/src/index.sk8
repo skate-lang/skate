@@ -1,0 +1,30 @@
+// feature: a group's table is made for exactly the context the steps above `addRoutes` hand on, so a group made for a wider one is refused, though its handlers would take the narrower: E0728 says to create the group for that context
+// describes: "Web runtime model"
+// expect: error E0728
+
+import @skate.http [Handler, Request, Response, Routes];
+
+type User = { name: string };
+type Context = { site: string };
+type UserContext extends Context = { user: User };
+
+constant requireUser = (
+    context: Context,
+    request: Request,
+    response: Response,
+    next: Handler<UserContext>,
+): Result<Response, Error> => {
+    constant name = request.headers.get('x-user') ??
+        return ok(response.setStatus(401).setText('sign in'));
+    return next(UserContext({ ...context, user: User({ name }) }), request, response);
+};
+
+constant handleHelp = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => ok(response.setText('help'));
+
+constant help = Routes.create(Context).add('GET', '/help', handleHelp);
+
+constant pages = Routes.create(Context).addStep(requireUser).addRoutes(help);

@@ -1,0 +1,72 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a group's prefix is fixed segments starting with `/` and not ending with one: a parameter, a wildcard, a trailing slash, a missing leading slash, a lone `/` and an empty prefix are each refused, with the fix"
+---
+error[E0765]: `/orgs/:org` can't be a prefix: it has `:org`, which matches more than one segment
+   ╭▸ src/index.sk8:18:41
+   │
+18 │     .addRoutes(members, prefix = '/orgs/:org')
+   │                                         ━━━━ `:org` here
+   │
+   ├ note: A prefix is the fixed start of every path in the group: it starts with `/`, doesn't end with one, and has no `:name`, `*` or `{…}`, since each route's parameters are checked where the route is added.
+   ╰ help: write `:org` in the pattern of each route in the group instead, `'/orgs/:org/…'`, and add the group with no prefix
+
+error[E0765]: `/files/*` can't be a prefix: it has `*`, which matches more than one segment
+   ╭▸ src/index.sk8:19:42
+   │
+19 │     .addRoutes(members, prefix = '/files/*')
+   │                                          ━ `*` here
+   │
+   ├ note: A prefix is the fixed start of every path in the group: it starts with `/`, doesn't end with one, and has no `:name`, `*` or `{…}`, since each route's parameters are checked where the route is added.
+   ╰ help: write `*` in the pattern of each route in the group instead, `'/files/*/…'`, and add the group with no prefix
+
+error[E0765]: `/admin/` can't be a prefix: it ends with `/`
+   ╭▸ src/index.sk8:20:34
+   │
+20 │     .addRoutes(members, prefix = '/admin/')
+   │                                  ━━━━━━━━━ it ends with `/`
+   │
+   ╰ note: A prefix is the fixed start of every path in the group: it starts with `/`, doesn't end with one, and has no `:name`, `*` or `{…}`, since each route's parameters are checked where the route is added.
+help: write `'/admin'`
+   ╭╴
+20 -     .addRoutes(members, prefix = '/admin/')
+20 +     .addRoutes(members, prefix = '/admin')
+   ╰╴
+
+error[E0765]: `admin` can't be a prefix: it doesn't start with `/`
+   ╭▸ src/index.sk8:21:34
+   │
+21 │     .addRoutes(members, prefix = 'admin')
+   │                                  ━━━━━━━ it doesn't start with `/`
+   │
+   ╰ note: A prefix is the fixed start of every path in the group: it starts with `/`, doesn't end with one, and has no `:name`, `*` or `{…}`, since each route's parameters are checked where the route is added.
+help: write `'/admin'`
+   ╭╴
+21 │     .addRoutes(members, prefix = '/admin')
+   ╰╴                                  +
+
+error[E0765]: `/` can't be a prefix: it adds nothing but a `/`
+   ╭▸ src/index.sk8:22:34
+   │
+22 │     .addRoutes(members, prefix = '/')
+   │                                  ━━━ only a `/`
+   │
+   ╰ note: A prefix is the fixed start of every path in the group: it starts with `/`, doesn't end with one, and has no `:name`, `*` or `{…}`, since each route's parameters are checked where the route is added.
+help: leave `prefix` out to add the routes at their own paths (`skate check --write` can apply this)
+   ╭╴
+22 -     .addRoutes(members, prefix = '/')
+22 +     .addRoutes(members)
+   ╰╴
+
+error[E0765]: an empty prefix adds the routes at their own paths
+   ╭▸ src/index.sk8:23:34
+   │
+23 │     .addRoutes(members, prefix = '');
+   │                                  ━━ no prefix
+   │
+   ╰ note: A prefix is the fixed start of every path in the group: it starts with `/`, doesn't end with one, and has no `:name`, `*` or `{…}`, since each route's parameters are checked where the route is added.
+help: leave `prefix` out to add the routes at their own paths (`skate check --write` can apply this)
+   ╭╴
+23 -     .addRoutes(members, prefix = '');
+23 +     .addRoutes(members);
+   ╰╴

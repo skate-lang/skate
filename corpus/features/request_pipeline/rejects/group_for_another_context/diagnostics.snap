@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a group's table is made for exactly the context the steps above `addRoutes` hand on, so a group made for a wider one is refused, though its handlers would take the narrower: E0728 says to create the group for that context"
+---
+error[E0728]: the routes of `help` are given a `Context`, but it's added where routes are given a `UserContext`
+   ╭▸ src/index.sk8:30:72
+   │
+30 │ constant pages = Routes.create(Context).addStep(requireUser).addRoutes(help);
+   │                                                 ┬──────────            ━━━━ a table of routes given a `Context`
+   │                                                 │
+   │                                                 the routes added after this step are given a `UserContext`
+   │
+   ├ note: A group's routes run inside the steps above `addRoutes`, so the group is made for the context those steps hand on: its handlers may take less, but the table itself is made for exactly one context.
+   ╰ help: make `help` for a `UserContext`, its routes' handlers unchanged: `Routes.create(UserContext)`

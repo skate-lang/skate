@@ -1,0 +1,23 @@
+// feature: a group's prefix is fixed segments starting with `/` and not ending with one: a parameter, a wildcard, a trailing slash, a missing leading slash, a lone `/` and an empty prefix are each refused, with the fix
+// describes: "Web runtime model"
+// expect: error E0765
+
+import @skate.http [Request, Response, Routes];
+
+type Context = { site: string };
+
+constant handleMembers = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => ok(response.setText('members'));
+
+constant members = Routes.create(Context).add('GET', '/members', handleMembers);
+
+constant pages = Routes.create(Context)
+    .addRoutes(members, prefix = '/orgs/:org')
+    .addRoutes(members, prefix = '/files/*')
+    .addRoutes(members, prefix = '/admin/')
+    .addRoutes(members, prefix = 'admin')
+    .addRoutes(members, prefix = '/')
+    .addRoutes(members, prefix = '');

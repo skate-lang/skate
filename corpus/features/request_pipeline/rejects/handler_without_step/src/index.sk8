@@ -1,0 +1,35 @@
+// feature: a handler that takes a context only a step makes can't be added where no step above it makes one: E0728 names the step in scope that does, and the fix adds it above the route
+// describes: "Web runtime model"
+// expect: error E0728
+
+import @skate.http [Handler, Request, Response, Routes];
+
+type User = { name: string };
+type Context = { site: string };
+type UserContext extends Context = { user: User };
+
+constant requireUser = (
+    context: Context,
+    request: Request,
+    response: Response,
+    next: Handler<UserContext>,
+): Result<Response, Error> => {
+    constant name = request.headers.get('x-user') ??
+        return ok(response.setStatus(401).setText('sign in'));
+    return next(UserContext({ ...context, user: User({ name }) }), request, response);
+};
+
+constant handleHome = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => ok(response.setText('home'));
+constant handleAccount = (
+    context: UserContext,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => ok(response.setText(`account of {context.user.name}`));
+
+constant pages = Routes.create(Context)
+    .add('GET', '/', handleHome)
+    .add('GET', '/account', handleAccount);

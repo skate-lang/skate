@@ -1,0 +1,346 @@
+// feature: a step is a handler with a `next`: `addStep` runs it around the routes added after it, in the order written, so it can refuse a request before the handler, run code after it, catch its failure and hand it a context with a field its type shows; `addRoutes` adds a group's routes, inside the group's own steps, under a prefix, judged with this table's for precedence; a request no route takes runs no step; the handler's `params` are the route's whatever request a step hands on, a group's routes keep its origin setting, and a WebSocket route's steps run around its handshake, its messages given the context they made
+// describes: "Web runtime model"
+// expect: { admin: '200 users for ada in: outer>inner> out: <inner<outer', after: '201  (timed 201)', caught: '200 caught', covered: '200 account of ada in: outer>inner> out: <inner<outer', differentUser: '200 account of grace in: outer>inner> out: <inner<outer', head: '200 trail in: outer> out: <outer', json: '404 {"title":"Not Found","status":404,"detail":"no order 7"}', nested: '200 daily report for ada in: outer>inner> out: <inner<outer', noPrefix: '200 settings of ada in: outer> out: <outer', notAdmin: '404 no such page', onlyOuter: '200 trail in: outer> out: <outer', params: '200 order 7 at /elsewhere (timed 200)', rootOfGroup: '200 admin home in: outer>inner> out: <inner<outer / 404 no page at /admin/', sectionBesideGroup: '200 section reports in: outer>inner> out: <inner<outer', stranger: '401 sign in in: outer> out: <outer', text: '404 no order 7', uncheckedGroup: '200 posted / 403 this request came from another site', uncovered: '200 home', unmatched: '404 no page at /nowhere / 405 this page answers GET, HEAD', webSocket: '101 ada: hi / 401' }
+
+import @skate.http [
+    Application,
+    Handler,
+    Headers,
+    Method,
+    NotFound,
+    Request,
+    Response,
+    Routes,
+    WebSocket,
+    WebSocketHandler,
+];
+import @skate.test [connectWebSocket, createResponse];
+import @skate.timestamp [Timestamp];
+
+type User = { name: string, admin: boolean };
+type Context = { site: string };
+// The contexts the steps make: only `requireUser` makes a `UserContext`,
+// and only `requireAdmin` an `AdminContext`, so a handler that takes one
+// has passed it.
+type UserContext extends Context = { user: User };
+type AdminContext extends UserContext = {};
+
+// Refuses a stranger before the handler runs; anyone else's handler is
+// given a context with the `user`.
+constant requireUser = (
+    context: Context,
+    request: Request,
+    response: Response,
+    next: Handler<UserContext>,
+): Result<Response, Error> => {
+    constant name = request.headers.get('x-user') ??
+        return ok(response.setStatus(401).setText('sign in'));
+    constant user = User({ name, admin: name == 'ada' });
+    return next(UserContext({ ...context, user }), request, response);
+};
+
+// A check that adds no field and still changes the type.
+constant requireAdmin = (
+    context: UserContext,
+    request: Request,
+    response: Response,
+    next: Handler<AdminContext>,
+): Result<Response, Error> => {
+    if (context.user.admin == false) {
+        fail NotFound({ reason: 'no such page' });
+    }
+    return next(AdminContext({ ...context }), request, response);
+};
+
+// A step that keeps whatever context it's given, marking the way in on
+// the response it hands on and the way out on the one it gets back, so
+// the order the steps ran in shows in both.
+constant marked = (
+    name: string,
+    context: $Context,
+    request: Request,
+    response: Response,
+    next: Handler<$Context>,
+): Result<Response, Error> => {
+    constant going = response.setHeader('x-in', `{response.headers.get('x-in') ?? ''}{name}>`);
+    constant answered = try next(context, request, going);
+    return ok(answered.setHeader('x-out', `{answered.headers.get('x-out') ?? ''}<{name}`));
+};
+constant outer = (
+    context: $Context,
+    request: Request,
+    response: Response,
+    next: Handler<$Context>,
+): Result<Response, Error> => marked('outer', context, request, response, next);
+constant inner = (
+    context: $Context,
+    request: Request,
+    response: Response,
+    next: Handler<$Context>,
+): Result<Response, Error> => marked('inner', context, request, response, next);
+
+// Code after the handler: it reads the status the handler set.
+constant timed = (
+    context: Context,
+    request: Request,
+    response: Response,
+    next: Handler<Context>,
+): Result<Response, Error> => {
+    constant started = Timestamp.now();
+    constant answered = try next(context, request, response);
+    constant took = (Timestamp.now() - started).toMilliseconds();
+    constant shown = (took >= 0) ? 'timed' : 'out of order';
+    return ok(answered.setHeader('x-timed', `{shown} {answered.status}`));
+};
+
+// Catching the handler's failure: these routes answer every error as
+// JSON.
+constant answeredAsJson = (
+    context: Context,
+    request: Request,
+    response: Response,
+    next: Handler<Context>,
+): Result<Response, Error> =>
+    ok(next(context, request, response).catch((error) => ok(response.answer(error, 'json'))));
+
+// Turns every failure into a 200, so a request it ran for can't be a
+// 404.
+constant catchAll = (
+    context: Context,
+    request: Request,
+    response: Response,
+    next: Handler<Context>,
+): Result<Response, Error> =>
+    ok(next(context, request, response).catch((error) => ok(response.setText('caught'))));
+
+// Hands on a request of its own, for another path.
+constant rewritten = (
+    context: Context,
+    request: Request,
+    response: Response,
+    next: Handler<Context>,
+): Result<Response, Error> => next(context, Request.create('GET', '/elsewhere'), response);
+
+constant handleHome = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => ok(response.setText('home'));
+constant handleTrail = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => ok(response.setText('trail'));
+constant handlePosted = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => ok(response.setText('posted'));
+constant handleAccount = (
+    context: UserContext,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => ok(response.setText(`account of {context.user.name}`));
+constant handleSettings = (
+    context: UserContext,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => ok(response.setText(`settings of {context.user.name}`));
+constant handleAdminHome = (
+    context: AdminContext,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => ok(response.setText('admin home'));
+constant handleUsers = (
+    context: AdminContext,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => ok(response.setText(`users for {context.user.name}`));
+constant handleDaily = (
+    context: AdminContext,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => ok(response.setText(`daily report for {context.user.name}`));
+constant handleSection = (
+    context: UserContext,
+    request: Request<{ section: string }>,
+    response: Response,
+): Result<Response, Error> => ok(response.setText(`section {request.params.section}`));
+constant handleCreated = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => ok(response.setStatus(201));
+constant handleBroken = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => fail NotFound({ reason: 'no order 7' });
+constant handleOrder = (
+    context: Context,
+    request: Request<{ id: integer }>,
+    response: Response,
+): Result<Response, Error> =>
+    ok(response.setText(`order {request.params.id} at {request.url.path}`));
+constant greeted = (
+    context: UserContext,
+    socket: WebSocket,
+    state: {},
+    text: string,
+): Result<{}, Error> => {
+    try socket.sendText(`{context.user.name}: {text}`);
+    return ok(state);
+};
+constant handleChat = (
+    context: UserContext,
+    request: Request,
+    response: Response,
+): Result<Response, Error> =>
+    response.upgrade(request, WebSocketHandler.create(onTextMessage = greeted), context, {});
+
+// A group within a group: its prefix joins the outer one.
+constant reports = Routes.create(AdminContext).add('GET', '/daily', handleDaily);
+
+constant adminPages = Routes.create(UserContext)
+    .addStep(requireAdmin)
+    .add('GET', '/', handleAdminHome)
+    .add('GET', '/users', handleUsers)
+    .addRoutes(reports, prefix = '/reports');
+
+// Routes that share a step and no path.
+constant memberPages = Routes.create(Context)
+    .addStep(requireUser)
+    .add('GET', '/settings', handleSettings);
+
+// Webhooks no browser sends: the group's routes keep its setting.
+constant hooks = Routes.create(Context, checkOrigin = false).add('POST', '/hooks', handlePosted);
+
+constant pages = Routes.create(Context)
+    .add('GET', '/', handleHome)
+    .add('POST', '/entries', handlePosted)
+    .addRoutes(hooks)
+    .addStep(outer)
+    .add('GET', '/trail', handleTrail)
+    .addRoutes(memberPages)
+    .addStep(requireUser)
+    .addStep(inner)
+    .add('GET', '/account', handleAccount)
+    .add('GET', '/chat', handleChat)
+    // A parameter here, and a literal in the group for the same place:
+    // the literal wins, though this was added first.
+    .add('GET', '/admin/:section', handleSection)
+    .addRoutes(adminPages, prefix = '/admin');
+
+constant api = Routes.create(Context)
+    .add('GET', '/text/orders/7', handleBroken)
+    .addRoutes(
+        Routes.create(Context).addStep(answeredAsJson).add('GET', '/orders/7', handleBroken),
+        prefix = '/json',
+    )
+    .addStep(timed)
+    .add('GET', '/created', handleCreated)
+    .addStep(rewritten)
+    .add('GET', '/orders/:id', handleOrder);
+
+constant guarded = Routes.create(Context).addStep(catchAll).add('GET', '/here', handleBroken);
+
+constant respond = (context: Context, request: Request, response: Response): Response =>
+    pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+
+export constant app = Application.create(context = Context({ site: 'test' }), onRequest = respond);
+
+// A WebSocket route is a `GET` route: its steps run around the
+// handshake, and each message is given the context they made.
+constant chatted = (user: string | null): string => {
+    mutable headers: Map<string, string> = Map();
+    if (user != null) {
+        headers.set('x-user', user);
+    }
+    constant client = connectWebSocket(
+        app,
+        Request.create('GET', '/chat', headers = Headers(headers)),
+    );
+    if (client.response.status != 101) {
+        return `{client.response.status}`;
+    }
+    client.sendText('hi');
+    return `101 {client.received.join(' | ')}`;
+};
+
+constant run = (
+    table: Routes<Context, $Inner>,
+    path: string,
+    user: string | null = null,
+    method: Method = 'GET',
+    headers: Map<string, string> = Map(),
+): string => {
+    constant response = createResponse();
+    mutable sent: Map<string, string> = headers;
+    if (user != null) {
+        sent.set('x-user', user);
+    }
+    constant answered = table.dispatch(
+        { site: 'test' },
+        Request.create(method, path, headers = Headers(sent)),
+        response,
+    ).catch((error) => ok(response.answer(error)));
+    constant body = string(answered.body) ?? panic('the body is text');
+    constant going = answered.headers.get('x-in');
+    constant coming = answered.headers.get('x-out');
+    constant marks = (going == null) ? '' : ` in: {going} out: {coming ?? ''}`;
+    constant timing = answered.headers.get('x-timed');
+    return `{answered.status} {body}{marks}{(timing == null) ? '' : ` ({timing})`}`;
+};
+
+export constant main = (): {
+    admin: string,
+    after: string,
+    caught: string,
+    covered: string,
+    differentUser: string,
+    head: string,
+    json: string,
+    nested: string,
+    noPrefix: string,
+    notAdmin: string,
+    onlyOuter: string,
+    params: string,
+    rootOfGroup: string,
+    sectionBesideGroup: string,
+    stranger: string,
+    text: string,
+    uncheckedGroup: string,
+    uncovered: string,
+    unmatched: string,
+    webSocket: string,
+} => {
+    constant crossSite = Map({ origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' });
+    return {
+        // Added before any step: none runs.
+        uncovered: run(pages, '/'),
+        // Below `outer` only.
+        onlyOuter: run(pages, '/trail'),
+        head: run(pages, '/trail', method = 'HEAD'),
+        // Below all three, in the order written; two visitors, two users.
+        covered: run(pages, '/account', user = 'ada'),
+        differentUser: run(pages, '/account', user = 'grace'),
+        stranger: run(pages, '/account'),
+        noPrefix: run(pages, '/settings', user = 'ada'),
+        admin: run(pages, '/admin/users', user = 'ada'),
+        notAdmin: run(pages, '/admin/users', user = 'grace'),
+        // The group's `/` is `/admin` itself.
+        rootOfGroup: `{run(pages, '/admin', user = 'ada')} / {run(pages, '/admin/', user = 'ada')}`,
+        nested: run(pages, '/admin/reports/daily', user = 'ada'),
+        sectionBesideGroup: run(pages, '/admin/reports', user = 'grace'),
+        uncheckedGroup: `{run(pages, '/hooks', method = 'POST', headers = crossSite)} / {run(pages, '/entries', method = 'POST', headers = crossSite)}`,
+        // The same failure, caught by the group's step, and outside it.
+        json: run(api, '/json/orders/7'),
+        text: run(api, '/text/orders/7'),
+        after: run(api, '/created'),
+        params: run(api, '/orders/7'),
+        caught: run(guarded, '/here'),
+        // Neither runs `catchAll`, which would have made it a 200.
+        unmatched: `{run(guarded, '/nowhere')} / {run(guarded, '/here', method = 'POST')}`,
+        webSocket: `{chatted('ada')} / {chatted(null)}`,
+    };
+};

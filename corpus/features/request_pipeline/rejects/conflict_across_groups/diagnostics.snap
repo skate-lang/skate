@@ -1,0 +1,34 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a group's routes join the table they're added to, so two that conflict across groups are refused whichever was added first, naming both full patterns and the `addRoutes` a route came through, a group within a group included"
+---
+error[E0692]: the routes `GET /admin/users/:name` and `GET /admin/users/:id` conflict
+   ╭▸ src/index.sk8:34:16
+   │
+27 │     .add('GET', '/users/:id', handleUser)
+   │                 ──────────── from this route, under `/admin`
+   ‡
+33 │     .add('GET', '/admin/users/:name', handleName)
+   │                 ──────────────────── conflicting with this one
+34 │     .addRoutes(adminPages, prefix = '/admin');
+   │                ━━━━━━━━━━ `adminPages` adds `GET /admin/users/:id`
+   │
+   ├ note: A path both could take would have no clear winner: neither pattern is more specific (a literal segment beats a parameter, a parameter beats a wildcard), and two parameters of different kinds at one position conflict. A group's routes join the table they're added to, so this holds across groups.
+   ╰ help: make one more specific, with a literal segment, or remove one
+
+error[E0692]: the routes `GET /admin/reports` and `GET /admin/reports` conflict
+   ╭▸ src/index.sk8:40:17
+   │
+25 │ constant reports = Routes.create(Context).add('GET', '/', handleHome);
+   │                                                      ─── and this one
+   ‡
+28 │     .addRoutes(reports, prefix = '/reports');
+   │                ─────── added under `/reports` here
+   ‡
+39 │     .addRoutes(adminPages, prefix = '/admin')
+   │                ────────── added under `/admin` here
+40 │     .add('GET', '/admin/reports', handleHome);
+   │                 ━━━━━━━━━━━━━━━━ this route
+   │
+   ├ note: A path both could take would have no clear winner: neither pattern is more specific (a literal segment beats a parameter, a parameter beats a wildcard), and two parameters of different kinds at one position conflict. A group's routes join the table they're added to, so this holds across groups.
+   ╰ help: make one more specific, with a literal segment, or remove one

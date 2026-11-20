@@ -1,0 +1,47 @@
+// feature: a group made for a context two steps make can't be added where neither is above it: E0728 names both steps, in the order to add them, and the fix adds them above `addRoutes`
+// describes: "Web runtime model"
+// expect: error E0728
+
+import @skate.http [Handler, NotFound, Request, Response, Routes];
+
+type User = { name: string, admin: boolean };
+type Context = { site: string };
+type UserContext extends Context = { user: User };
+type AdminContext extends UserContext = {};
+
+constant requireUser = (
+    context: Context,
+    request: Request,
+    response: Response,
+    next: Handler<UserContext>,
+): Result<Response, Error> => {
+    constant name = request.headers.get('x-user') ??
+        return ok(response.setStatus(401).setText('sign in'));
+    return next(
+        UserContext({ ...context, user: User({ name, admin: name == 'ada' }) }),
+        request,
+        response,
+    );
+};
+
+constant requireAdmin = (
+    context: UserContext,
+    request: Request,
+    response: Response,
+    next: Handler<AdminContext>,
+): Result<Response, Error> => {
+    if (context.user.admin == false) {
+        fail NotFound({ reason: 'no such page' });
+    }
+    return next(AdminContext({ ...context }), request, response);
+};
+
+constant handleUsers = (
+    context: AdminContext,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => ok(response.setText(`users for {context.user.name}`));
+
+constant adminPages = Routes.create(AdminContext).add('GET', '/users', handleUsers);
+
+constant pages = Routes.create(Context).addRoutes(adminPages, prefix = '/admin');

@@ -1,0 +1,42 @@
+// feature: a step that takes and hands on a `Context` hands on a `Context` even below the step that made a `UserContext`, so a route below it needing the `UserContext` is refused: E0728 points at that step and says to write it generic in its context
+// describes: "Web runtime model"
+// expect: error E0728
+
+import @skate.http [Handler, Request, Response, Routes];
+import @skate.log [log];
+
+type User = { name: string };
+type Context = { site: string };
+type UserContext extends Context = { user: User };
+
+constant requireUser = (
+    context: Context,
+    request: Request,
+    response: Response,
+    next: Handler<UserContext>,
+): Result<Response, Error> => {
+    constant name = request.headers.get('x-user') ??
+        return ok(response.setStatus(401).setText('sign in'));
+    return next(UserContext({ ...context, user: User({ name }) }), request, response);
+};
+
+constant logged = (
+    context: Context,
+    request: Request,
+    response: Response,
+    next: Handler<Context>,
+): Result<Response, Error> => {
+    log('info', request.url.path);
+    return next(context, request, response);
+};
+
+constant handleAccount = (
+    context: UserContext,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => ok(response.setText(`account of {context.user.name}`));
+
+constant pages = Routes.create(Context)
+    .addStep(requireUser)
+    .addStep(logged)
+    .add('GET', '/account', handleAccount);

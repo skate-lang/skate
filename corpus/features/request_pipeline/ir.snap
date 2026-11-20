@@ -1,0 +1,539 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a step is a handler with a `next`: `addStep` runs it around the routes added after it, in the order written, so it can refuse a request before the handler, run code after it, catch its failure and hand it a context with a field its type shows; `addRoutes` adds a group's routes, inside the group's own steps, under a prefix, judged with this table's for precedence; a request no route takes runs no step; the handler's `params` are the route's whatever request a step hands on, a group's routes keep its origin setting, and a WebSocket route's steps run around its handshake, its messages given the context they made"
+---
+global g15 reports: Routes<AdminContext, AdminContext> = index.reports
+global g16 adminPages: Routes<UserContext, AdminContext> = index.adminPages
+global g17 memberPages: Routes<Context, UserContext> = index.memberPages
+global g18 hooks: Routes<Context, Context> = index.hooks
+global g19 pages: Routes<Context, UserContext> = index.pages
+global g20 api: Routes<Context, Context> = index.api
+global g21 guarded: Routes<Context, Context> = index.guarded
+global g22 app: Application<Context> = index.app
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, UpgradeRequired => @skate.http.UpgradeRequired.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, UpgradeRequired => @skate.http.UpgradeRequired.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, WebSocketClosed => @skate.http.WebSocketClosed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, EventStreamClosed => @skate.http.EventStreamClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, LockBusy => @skate.lock.LockBusy.message, QrTooLong => @skate.qr.QrTooLong.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r3 Writer.write: Stdout => @skate.io.Stdout.write, Stderr => @skate.io.Stderr.write
+dispatch r4 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r5 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r6 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r7 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r8 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+fn index.requireUser(context%0: Context, request%1: Request, response%2: Response, next%3: Handler<UserContext>): Result<Response, Error> {
+    let name%4: string = or_else(call @skate.http.Headers.get(request%1.headers#0, "x-user"), {
+        return ok(call @skate.http.$M extends Message.setText(call @skate.http.Response.setStatus(response%2, 401: integer), "sign in"))
+        null
+    })
+    let user%5: User = User { name%4, equal(name%4, "ada") }
+    return call_value next%3({
+        let spread%6: Context = context%0
+        let user%7: User = user%5
+        UserContext { spread%6.site#0, user%7 }
+    }, request%1, response%2)
+}
+
+fn index.requireAdmin(context%0: UserContext, request%1: Request, response%2: Response, next%3: Handler<AdminContext>): Result<Response, Error> {
+    if equal(context%0.user#1.admin#1, false) {
+        {
+            return failure(coerce(NotFound { "no such page" } to Error)) @3120
+            null
+        }
+    }
+    return call_value next%3({
+        let spread%4: UserContext = context%0
+        AdminContext { spread%4.site#0, spread%4.user#1 }
+    }, request%1, response%2)
+}
+
+fn index.marked(name%0: string, context%1: $Context, request%2: Request, response%3: Response, next%4: Handler<$Context>): Result<Response, Error> {
+    let going%5: Response = call @skate.http.$M extends Message.setHeader(response%3, "x-in", add(add(or_else(call @skate.http.Headers.get(response%3.headers#0, "x-in"), ""), name%0), ">"))
+    let answered%7: Response = {
+        let result%6: Result<Response, Error> = call_value next%4(context%1, request%2, going%5)
+        if is_failure(result%6) {
+            return propagate(result%6) @3716
+        }
+        unwrap_ok(result%6)
+    }
+    return ok(call @skate.http.$M extends Message.setHeader(answered%7, "x-out", add(add(or_else(call @skate.http.Headers.get(answered%7.headers#0, "x-out"), ""), "<"), name%0)))
+}
+
+fn index.outer(context%0: $Context, request%1: Request, response%2: Response, next%3: Handler<$Context>): Result<Response, Error> {
+    return call index.marked("outer", context%0, request%1, response%2, next%3)
+}
+
+fn index.inner(context%0: $Context, request%1: Request, response%2: Response, next%3: Handler<$Context>): Result<Response, Error> {
+    return call index.marked("inner", context%0, request%1, response%2, next%3)
+}
+
+fn index.timed(context%0: Context, request%1: Request, response%2: Response, next%3: Handler<Context>): Result<Response, Error> {
+    let started%4: Timestamp = call @skate.timestamp.Timestamp.now()
+    let answered%6: Response = {
+        let result%5: Result<Response, Error> = call_value next%3(context%0, request%1, response%2)
+        if is_failure(result%5) {
+            return propagate(result%5) @4518
+        }
+        unwrap_ok(result%5)
+    }
+    let took%7: integer = call @skate.timestamp.Duration.toMilliseconds(call @skate.timestamp.@subtract~2(call @skate.timestamp.Timestamp.now(), started%4))
+    let shown%8: string = if(greater_equal(took%7, 0: integer), "timed", "out of order")
+    return ok(call @skate.http.$M extends Message.setHeader(answered%6, "x-timed", add(add(shown%8, " "), to_text(answered%6.status#2))))
+}
+
+fn index.answeredAsJson(context%0: Context, request%1: Request, response%2: Response, next%3: Handler<Context>): Result<Response, Error> {
+    return ok({
+        let result%4: Result<Response, Error> = call_value next%3(context%0, request%1, response%2)
+        if(is_failure(result%4), call_value closure index.answeredAsJson#1 [response%2](unwrap_failure(result%4)), unwrap_ok(result%4))
+    })
+}
+
+fn index.catchAll(context%0: Context, request%1: Request, response%2: Response, next%3: Handler<Context>): Result<Response, Error> {
+    return ok({
+        let result%4: Result<Response, Error> = call_value next%3(context%0, request%1, response%2)
+        if(is_failure(result%4), call_value closure index.catchAll#1 [response%2](unwrap_failure(result%4)), unwrap_ok(result%4))
+    })
+}
+
+fn index.rewritten(context%0: Context, request%1: Request, response%2: Response, next%3: Handler<Context>): Result<Response, Error> {
+    return call_value next%3(context%0, {
+        let arg0%4: Method = coerce("GET" to Method)
+        let arg1%5: string = "/elsewhere"
+        let arg2%6: Query = call @skate.http.Request.create#default.query(arg0%4, arg1%5)
+        let arg3%7: Headers = call @skate.http.Request.create#default.headers(arg0%4, arg1%5, arg2%6)
+        let arg4%8: bytes = call @skate.http.Request.create#default.body(arg0%4, arg1%5, arg2%6, arg3%7)
+        let arg5%9: {} = call @skate.http.Request.create#default.params(arg0%4, arg1%5, arg2%6, arg3%7, arg4%8)
+        call @skate.http.Request.create(arg0%4, arg1%5, arg2%6, arg3%7, arg4%8, arg5%9, type {})
+    }, response%2)
+}
+
+fn index.handleHome(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%2, "home"))
+}
+
+fn index.handleTrail(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%2, "trail"))
+}
+
+fn index.handlePosted(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%2, "posted"))
+}
+
+fn index.handleAccount(context%0: UserContext, request%1: Request, response%2: Response): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%2, add("account of ", context%0.user#1.name#0)))
+}
+
+fn index.handleSettings(context%0: UserContext, request%1: Request, response%2: Response): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%2, add("settings of ", context%0.user#1.name#0)))
+}
+
+fn index.handleAdminHome(context%0: AdminContext, request%1: Request, response%2: Response): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%2, "admin home"))
+}
+
+fn index.handleUsers(context%0: AdminContext, request%1: Request, response%2: Response): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%2, add("users for ", context%0.user#1.name#0)))
+}
+
+fn index.handleDaily(context%0: AdminContext, request%1: Request, response%2: Response): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%2, add("daily report for ", context%0.user#1.name#0)))
+}
+
+fn index.handleSection(context%0: UserContext, request%1: Request<{ section: string }>, response%2: Response): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%2, add("section ", request%1.params#4.section#0)))
+}
+
+fn index.handleCreated(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
+    return ok(call @skate.http.Response.setStatus(response%2, 201: integer))
+}
+
+fn index.handleBroken(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
+    return coerce({
+        return failure(coerce(NotFound { "no order 7" } to Error)) @7534
+        null
+    } to Result<Response, Error>)
+}
+
+fn index.handleOrder(context%0: Context, request%1: Request<{ id: integer }>, response%2: Response): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%2, add(add(add("order ", to_text(request%1.params#4.id#0)), " at "), request%1.url#3.path#3)))
+}
+
+fn index.greeted(context%0: UserContext, socket%1: WebSocket, state%2: {}, text%3: string): Result<{}, Error> {
+    {
+        let result%4: Result<void, WebSocketClosed> = call @skate.http.WebSocket.sendText(socket%1, add(add(context%0.user#1.name#0, ": "), text%3))
+        if is_failure(result%4) {
+            return propagate(result%4) @7925
+        }
+        unwrap_ok(result%4)
+    }
+    return ok(state%2)
+}
+
+fn index.handleChat(context%0: UserContext, request%1: Request, response%2: Response): Result<Response, Error> {
+    return coerce({
+        let arg0%7: Response = response%2
+        let arg1%8: Request = request%1
+        let arg2%9: WebSocketHandler<UserContext, {}> = {
+            let arg1%3: ((context: UserContext, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null = coerce(index.greeted to ((context: UserContext, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null)
+            let arg0%4: ((context: UserContext, socket: WebSocket, state: {}) => Result<{}, Error>) | null = call @skate.http.WebSocketHandler.create#default.onOpen()
+            let arg2%5: ((context: UserContext, socket: WebSocket, state: {}, data: bytes) => Result<{}, Error>) | null = call @skate.http.WebSocketHandler.create#default.onBinaryMessage(arg0%4, arg1%3)
+            let arg3%6: ((context: UserContext, socket: WebSocket, state: {}, closed: Closed) => Result<void, Error>) | null = call @skate.http.WebSocketHandler.create#default.onClose(arg0%4, arg1%3, arg2%5)
+            call @skate.http.WebSocketHandler.create(arg0%4, arg1%3, arg2%5, arg3%6)
+        }
+        let arg3%10: UserContext = context%0
+        let arg4%11: {} = record {  }
+        let arg5%12: string[] = call @skate.http.upgrade#default.protocols(arg0%7, arg1%8, arg2%9, arg3%10, arg4%11)
+        call @skate.http.Response.upgrade(arg0%7, arg1%8, arg2%9, arg3%10, arg4%11, arg5%12)
+    } to Result<Response, Error>)
+}
+
+fn index.respond(context%0: Context, request%1: Request, response%2: Response): Response {
+    return {
+        let result%3: Result<Response, Error> = call @skate.http.Routes.dispatch(g19, context%0, request%1, response%2)
+        if(is_failure(result%3), call_value closure index.respond#1 [response%2](unwrap_failure(result%3)), unwrap_ok(result%3))
+    }
+}
+
+fn index.chatted(user%0: string | null): string {
+    let mutable headers%1: Map<string, string> = map_from_record(record {  })
+    if not_equal(user%0, null) {
+        call_mutating @skate.map.Map.set(headers%1, "x-user", downcast(user%0 to string)) into headers%1
+    }
+    let client%8: WebSocketClient = call @skate.test.connectWebSocket(g22, {
+        let arg0%2: Method = coerce("GET" to Method)
+        let arg1%3: string = "/chat"
+        let arg3%4: Headers = call @skate.http.Headers.from(headers%1)
+        let arg2%5: Query = call @skate.http.Request.create#default.query(arg0%2, arg1%3)
+        let arg4%6: bytes = call @skate.http.Request.create#default.body(arg0%2, arg1%3, arg2%5, arg3%4)
+        let arg5%7: {} = call @skate.http.Request.create#default.params(arg0%2, arg1%3, arg2%5, arg3%4, arg4%6)
+        call @skate.http.Request.create(arg0%2, arg1%3, arg2%5, arg3%4, arg4%6, arg5%7, type {})
+    })
+    if not_equal(call @skate.test.WebSocketClient.response(client%8).status#2, 101: integer) {
+        return to_text(call @skate.test.WebSocketClient.response(client%8).status#2)
+    }
+    call @skate.test.WebSocketClient.sendText(client%8, "hi")
+    return add("101 ", call @skate.array.string[].join(call @skate.test.WebSocketClient.received(client%8), " | "))
+}
+
+fn index.run(table%0: Routes<Context, $Inner>, path%1: string, user%2: string | null, method%3: Method, headers%4: Map<string, string>): string {
+    let response%5: Response = call @skate.test.createResponse()
+    let mutable sent%6: Map<string, string> = headers%4
+    if not_equal(user%2, null) {
+        call_mutating @skate.map.Map.set(sent%6, "x-user", downcast(user%2 to string)) into sent%6
+    }
+    let answered%14: Response = {
+        let result%13: Result<Response, Error> = call @skate.http.Routes.dispatch(table%0, Context { "test" }, {
+            let arg0%7: Method = method%3
+            let arg1%8: string = path%1
+            let arg3%9: Headers = call @skate.http.Headers.from(sent%6)
+            let arg2%10: Query = call @skate.http.Request.create#default.query(arg0%7, arg1%8)
+            let arg4%11: bytes = call @skate.http.Request.create#default.body(arg0%7, arg1%8, arg2%10, arg3%9)
+            let arg5%12: {} = call @skate.http.Request.create#default.params(arg0%7, arg1%8, arg2%10, arg3%9, arg4%11)
+            call @skate.http.Request.create(arg0%7, arg1%8, arg2%10, arg3%9, arg4%11, arg5%12, type {})
+        }, response%5)
+        if(is_failure(result%13), call_value closure index.run#1 [response%5](unwrap_failure(result%13)), unwrap_ok(result%13))
+    }
+    let body%16: string = {
+        let result%15: Result<string, InvalidUtf8> = text_from_bytes(answered%14.body#1)
+        if(is_failure(result%15), panic("the body is text", cause: result%15), unwrap_ok(result%15))
+    }
+    let going%17: string | null = call @skate.http.Headers.get(answered%14.headers#0, "x-in")
+    let coming%18: string | null = call @skate.http.Headers.get(answered%14.headers#0, "x-out")
+    let marks%19: string = if(equal(going%17, null), "", add(add(add(" in: ", downcast(going%17 to string)), " out: "), or_else(coming%18, "")))
+    let timing%20: string | null = call @skate.http.Headers.get(answered%14.headers#0, "x-timed")
+    return add(add(add(add(to_text(answered%14.status#2), " "), body%16), marks%19), if(equal(timing%20, null), "", add(add(" (", downcast(timing%20 to string)), ")")))
+}
+
+fn index.main(): { admin: string, after: string, caught: string, covered: string, differentUser: string, head: string, json: string, nested: string, noPrefix: string, notAdmin: string, onlyOuter: string, params: string, rootOfGroup: string, sectionBesideGroup: string, stranger: string, text: string, uncheckedGroup: string, uncovered: string, unmatched: string, webSocket: string } {
+    let crossSite%0: Map<string, string> = map_from_record(record { "https://evil.example", "cross-site" })
+    return {
+        let written%111: string = {
+            let arg0%1: Routes<Context, UserContext> = g19
+            let arg1%2: string = "/"
+            let arg2%3: string | null = call index.run#default.user(arg0%1, arg1%2)
+            let arg3%4: Method = call index.run#default.method(arg0%1, arg1%2, arg2%3)
+            let arg4%5: Map<string, string> = call index.run#default.headers(arg0%1, arg1%2, arg2%3, arg3%4)
+            call index.run(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5)
+        }
+        let written%112: string = {
+            let arg0%6: Routes<Context, UserContext> = g19
+            let arg1%7: string = "/trail"
+            let arg2%8: string | null = call index.run#default.user(arg0%6, arg1%7)
+            let arg3%9: Method = call index.run#default.method(arg0%6, arg1%7, arg2%8)
+            let arg4%10: Map<string, string> = call index.run#default.headers(arg0%6, arg1%7, arg2%8, arg3%9)
+            call index.run(arg0%6, arg1%7, arg2%8, arg3%9, arg4%10)
+        }
+        let written%113: string = {
+            let arg0%11: Routes<Context, UserContext> = g19
+            let arg1%12: string = "/trail"
+            let arg3%13: Method = coerce("HEAD" to Method)
+            let arg2%14: string | null = call index.run#default.user(arg0%11, arg1%12)
+            let arg4%15: Map<string, string> = call index.run#default.headers(arg0%11, arg1%12, arg2%14, arg3%13)
+            call index.run(arg0%11, arg1%12, arg2%14, arg3%13, arg4%15)
+        }
+        let written%114: string = {
+            let arg0%16: Routes<Context, UserContext> = g19
+            let arg1%17: string = "/account"
+            let arg2%18: string | null = coerce("ada" to string | null)
+            let arg3%19: Method = call index.run#default.method(arg0%16, arg1%17, arg2%18)
+            let arg4%20: Map<string, string> = call index.run#default.headers(arg0%16, arg1%17, arg2%18, arg3%19)
+            call index.run(arg0%16, arg1%17, arg2%18, arg3%19, arg4%20)
+        }
+        let written%115: string = {
+            let arg0%21: Routes<Context, UserContext> = g19
+            let arg1%22: string = "/account"
+            let arg2%23: string | null = coerce("grace" to string | null)
+            let arg3%24: Method = call index.run#default.method(arg0%21, arg1%22, arg2%23)
+            let arg4%25: Map<string, string> = call index.run#default.headers(arg0%21, arg1%22, arg2%23, arg3%24)
+            call index.run(arg0%21, arg1%22, arg2%23, arg3%24, arg4%25)
+        }
+        let written%116: string = {
+            let arg0%26: Routes<Context, UserContext> = g19
+            let arg1%27: string = "/account"
+            let arg2%28: string | null = call index.run#default.user(arg0%26, arg1%27)
+            let arg3%29: Method = call index.run#default.method(arg0%26, arg1%27, arg2%28)
+            let arg4%30: Map<string, string> = call index.run#default.headers(arg0%26, arg1%27, arg2%28, arg3%29)
+            call index.run(arg0%26, arg1%27, arg2%28, arg3%29, arg4%30)
+        }
+        let written%117: string = {
+            let arg0%31: Routes<Context, UserContext> = g19
+            let arg1%32: string = "/settings"
+            let arg2%33: string | null = coerce("ada" to string | null)
+            let arg3%34: Method = call index.run#default.method(arg0%31, arg1%32, arg2%33)
+            let arg4%35: Map<string, string> = call index.run#default.headers(arg0%31, arg1%32, arg2%33, arg3%34)
+            call index.run(arg0%31, arg1%32, arg2%33, arg3%34, arg4%35)
+        }
+        let written%118: string = {
+            let arg0%36: Routes<Context, UserContext> = g19
+            let arg1%37: string = "/admin/users"
+            let arg2%38: string | null = coerce("ada" to string | null)
+            let arg3%39: Method = call index.run#default.method(arg0%36, arg1%37, arg2%38)
+            let arg4%40: Map<string, string> = call index.run#default.headers(arg0%36, arg1%37, arg2%38, arg3%39)
+            call index.run(arg0%36, arg1%37, arg2%38, arg3%39, arg4%40)
+        }
+        let written%119: string = {
+            let arg0%41: Routes<Context, UserContext> = g19
+            let arg1%42: string = "/admin/users"
+            let arg2%43: string | null = coerce("grace" to string | null)
+            let arg3%44: Method = call index.run#default.method(arg0%41, arg1%42, arg2%43)
+            let arg4%45: Map<string, string> = call index.run#default.headers(arg0%41, arg1%42, arg2%43, arg3%44)
+            call index.run(arg0%41, arg1%42, arg2%43, arg3%44, arg4%45)
+        }
+        let written%120: string = add(add({
+            let arg0%46: Routes<Context, UserContext> = g19
+            let arg1%47: string = "/admin"
+            let arg2%48: string | null = coerce("ada" to string | null)
+            let arg3%49: Method = call index.run#default.method(arg0%46, arg1%47, arg2%48)
+            let arg4%50: Map<string, string> = call index.run#default.headers(arg0%46, arg1%47, arg2%48, arg3%49)
+            call index.run(arg0%46, arg1%47, arg2%48, arg3%49, arg4%50)
+        }, " / "), {
+            let arg0%51: Routes<Context, UserContext> = g19
+            let arg1%52: string = "/admin/"
+            let arg2%53: string | null = coerce("ada" to string | null)
+            let arg3%54: Method = call index.run#default.method(arg0%51, arg1%52, arg2%53)
+            let arg4%55: Map<string, string> = call index.run#default.headers(arg0%51, arg1%52, arg2%53, arg3%54)
+            call index.run(arg0%51, arg1%52, arg2%53, arg3%54, arg4%55)
+        })
+        let written%121: string = {
+            let arg0%56: Routes<Context, UserContext> = g19
+            let arg1%57: string = "/admin/reports/daily"
+            let arg2%58: string | null = coerce("ada" to string | null)
+            let arg3%59: Method = call index.run#default.method(arg0%56, arg1%57, arg2%58)
+            let arg4%60: Map<string, string> = call index.run#default.headers(arg0%56, arg1%57, arg2%58, arg3%59)
+            call index.run(arg0%56, arg1%57, arg2%58, arg3%59, arg4%60)
+        }
+        let written%122: string = {
+            let arg0%61: Routes<Context, UserContext> = g19
+            let arg1%62: string = "/admin/reports"
+            let arg2%63: string | null = coerce("grace" to string | null)
+            let arg3%64: Method = call index.run#default.method(arg0%61, arg1%62, arg2%63)
+            let arg4%65: Map<string, string> = call index.run#default.headers(arg0%61, arg1%62, arg2%63, arg3%64)
+            call index.run(arg0%61, arg1%62, arg2%63, arg3%64, arg4%65)
+        }
+        let written%123: string = add(add({
+            let arg0%66: Routes<Context, UserContext> = g19
+            let arg1%67: string = "/hooks"
+            let arg3%68: Method = coerce("POST" to Method)
+            let arg4%69: Map<string, string> = crossSite%0
+            let arg2%70: string | null = call index.run#default.user(arg0%66, arg1%67)
+            call index.run(arg0%66, arg1%67, arg2%70, arg3%68, arg4%69)
+        }, " / "), {
+            let arg0%71: Routes<Context, UserContext> = g19
+            let arg1%72: string = "/entries"
+            let arg3%73: Method = coerce("POST" to Method)
+            let arg4%74: Map<string, string> = crossSite%0
+            let arg2%75: string | null = call index.run#default.user(arg0%71, arg1%72)
+            call index.run(arg0%71, arg1%72, arg2%75, arg3%73, arg4%74)
+        })
+        let written%124: string = {
+            let arg0%76: Routes<Context, Context> = g20
+            let arg1%77: string = "/json/orders/7"
+            let arg2%78: string | null = call index.run#default.user(arg0%76, arg1%77)
+            let arg3%79: Method = call index.run#default.method(arg0%76, arg1%77, arg2%78)
+            let arg4%80: Map<string, string> = call index.run#default.headers(arg0%76, arg1%77, arg2%78, arg3%79)
+            call index.run(arg0%76, arg1%77, arg2%78, arg3%79, arg4%80)
+        }
+        let written%125: string = {
+            let arg0%81: Routes<Context, Context> = g20
+            let arg1%82: string = "/text/orders/7"
+            let arg2%83: string | null = call index.run#default.user(arg0%81, arg1%82)
+            let arg3%84: Method = call index.run#default.method(arg0%81, arg1%82, arg2%83)
+            let arg4%85: Map<string, string> = call index.run#default.headers(arg0%81, arg1%82, arg2%83, arg3%84)
+            call index.run(arg0%81, arg1%82, arg2%83, arg3%84, arg4%85)
+        }
+        let written%126: string = {
+            let arg0%86: Routes<Context, Context> = g20
+            let arg1%87: string = "/created"
+            let arg2%88: string | null = call index.run#default.user(arg0%86, arg1%87)
+            let arg3%89: Method = call index.run#default.method(arg0%86, arg1%87, arg2%88)
+            let arg4%90: Map<string, string> = call index.run#default.headers(arg0%86, arg1%87, arg2%88, arg3%89)
+            call index.run(arg0%86, arg1%87, arg2%88, arg3%89, arg4%90)
+        }
+        let written%127: string = {
+            let arg0%91: Routes<Context, Context> = g20
+            let arg1%92: string = "/orders/7"
+            let arg2%93: string | null = call index.run#default.user(arg0%91, arg1%92)
+            let arg3%94: Method = call index.run#default.method(arg0%91, arg1%92, arg2%93)
+            let arg4%95: Map<string, string> = call index.run#default.headers(arg0%91, arg1%92, arg2%93, arg3%94)
+            call index.run(arg0%91, arg1%92, arg2%93, arg3%94, arg4%95)
+        }
+        let written%128: string = {
+            let arg0%96: Routes<Context, Context> = g21
+            let arg1%97: string = "/here"
+            let arg2%98: string | null = call index.run#default.user(arg0%96, arg1%97)
+            let arg3%99: Method = call index.run#default.method(arg0%96, arg1%97, arg2%98)
+            let arg4%100: Map<string, string> = call index.run#default.headers(arg0%96, arg1%97, arg2%98, arg3%99)
+            call index.run(arg0%96, arg1%97, arg2%98, arg3%99, arg4%100)
+        }
+        let written%129: string = add(add({
+            let arg0%101: Routes<Context, Context> = g21
+            let arg1%102: string = "/nowhere"
+            let arg2%103: string | null = call index.run#default.user(arg0%101, arg1%102)
+            let arg3%104: Method = call index.run#default.method(arg0%101, arg1%102, arg2%103)
+            let arg4%105: Map<string, string> = call index.run#default.headers(arg0%101, arg1%102, arg2%103, arg3%104)
+            call index.run(arg0%101, arg1%102, arg2%103, arg3%104, arg4%105)
+        }, " / "), {
+            let arg0%106: Routes<Context, Context> = g21
+            let arg1%107: string = "/here"
+            let arg3%108: Method = coerce("POST" to Method)
+            let arg2%109: string | null = call index.run#default.user(arg0%106, arg1%107)
+            let arg4%110: Map<string, string> = call index.run#default.headers(arg0%106, arg1%107, arg2%109, arg3%108)
+            call index.run(arg0%106, arg1%107, arg2%109, arg3%108, arg4%110)
+        })
+        let written%130: string = add(add(call index.chatted(coerce("ada" to string | null)), " / "), call index.chatted(coerce(null to string | null)))
+        record { written%118, written%126, written%128, written%114, written%115, written%113, written%124, written%121, written%117, written%119, written%112, written%127, written%120, written%122, written%116, written%125, written%123, written%111, written%129, written%130 }
+    }
+}
+
+fn index.answeredAsJson#1(error%0: Error): Response captures [response%1: Response] {
+    return call @skate.http.Response.answer(response%1, error%0, coerce("json" to 'json' | 'text'))
+}
+
+fn index.catchAll#1(error%0: Error): Response captures [response%1: Response] {
+    return call @skate.http.$M extends Message.setText(response%1, "caught")
+}
+
+fn index.reports(): Routes<AdminContext, AdminContext> {
+    return call @skate.http.Routes.add({
+        let arg0%0: AdminContext = type AdminContext
+        let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
+        call @skate.http.Routes.create(arg0%0, arg1%1)
+    }, coerce("GET" to Method), "/daily", index.handleDaily, type {})
+}
+
+fn index.adminPages(): Routes<UserContext, AdminContext> {
+    return call @skate.http.Routes.addRoutes(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.addStep({
+        let arg0%0: UserContext = type UserContext
+        let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
+        call @skate.http.Routes.create(arg0%0, arg1%1)
+    }, index.requireAdmin), coerce("GET" to Method), "/", index.handleAdminHome, type {}), coerce("GET" to Method), "/users", index.handleUsers, type {}), g15, "/reports")
+}
+
+fn index.memberPages(): Routes<Context, UserContext> {
+    return call @skate.http.Routes.add(call @skate.http.Routes.addStep({
+        let arg0%0: Context = type Context
+        let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
+        call @skate.http.Routes.create(arg0%0, arg1%1)
+    }, index.requireUser), coerce("GET" to Method), "/settings", index.handleSettings, type {})
+}
+
+fn index.hooks(): Routes<Context, Context> {
+    return call @skate.http.Routes.add(call @skate.http.Routes.create(type Context, false), coerce("POST" to Method), "/hooks", index.handlePosted, type {})
+}
+
+fn index.pages(): Routes<Context, UserContext> {
+    return call @skate.http.Routes.addRoutes(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.addStep(call @skate.http.Routes.addStep({
+        let arg0%5: Routes<Context, Context> = call @skate.http.Routes.add(call @skate.http.Routes.addStep({
+            let arg0%2: Routes<Context, Context> = call @skate.http.Routes.add(call @skate.http.Routes.add({
+                let arg0%0: Context = type Context
+                let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
+                call @skate.http.Routes.create(arg0%0, arg1%1)
+            }, coerce("GET" to Method), "/", index.handleHome, type {}), coerce("POST" to Method), "/entries", index.handlePosted, type {})
+            let arg1%3: Routes<Context, Context> = g18
+            let arg2%4: string = call @skate.http.addRoutes#default.prefix(arg0%2, arg1%3)
+            call @skate.http.Routes.addRoutes(arg0%2, arg1%3, arg2%4)
+        }, index.outer), coerce("GET" to Method), "/trail", index.handleTrail, type {})
+        let arg1%6: Routes<Context, UserContext> = g17
+        let arg2%7: string = call @skate.http.addRoutes#default.prefix(arg0%5, arg1%6)
+        call @skate.http.Routes.addRoutes(arg0%5, arg1%6, arg2%7)
+    }, index.requireUser), index.inner), coerce("GET" to Method), "/account", index.handleAccount, type {}), coerce("GET" to Method), "/chat", index.handleChat, type {}), coerce("GET" to Method), "/admin/:section", index.handleSection, type { section: string }), g16, "/admin")
+}
+
+fn index.api(): Routes<Context, Context> {
+    return call @skate.http.Routes.add(call @skate.http.Routes.addStep(call @skate.http.Routes.add(call @skate.http.Routes.addStep(call @skate.http.Routes.addRoutes(call @skate.http.Routes.add({
+        let arg0%0: Context = type Context
+        let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
+        call @skate.http.Routes.create(arg0%0, arg1%1)
+    }, coerce("GET" to Method), "/text/orders/7", index.handleBroken, type {}), call @skate.http.Routes.add(call @skate.http.Routes.addStep({
+        let arg0%2: Context = type Context
+        let arg1%3: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%2)
+        call @skate.http.Routes.create(arg0%2, arg1%3)
+    }, index.answeredAsJson), coerce("GET" to Method), "/orders/7", index.handleBroken, type {}), "/json"), index.timed), coerce("GET" to Method), "/created", index.handleCreated, type {}), index.rewritten), coerce("GET" to Method), "/orders/:id", index.handleOrder, type { id: integer })
+}
+
+fn index.guarded(): Routes<Context, Context> {
+    return call @skate.http.Routes.add(call @skate.http.Routes.addStep({
+        let arg0%0: Context = type Context
+        let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
+        call @skate.http.Routes.create(arg0%0, arg1%1)
+    }, index.catchAll), coerce("GET" to Method), "/here", index.handleBroken, type {})
+}
+
+fn index.respond#1(error%0: Error): Response captures [response%1: Response] {
+    return {
+        let arg0%2: Response = response%1
+        let arg1%3: Error = error%0
+        let arg2%4: 'json' | 'text' = call @skate.http.answer#default.format(arg0%2, arg1%3)
+        call @skate.http.Response.answer(arg0%2, arg1%3, arg2%4)
+    }
+}
+
+fn index.app(): Application<Context> {
+    return {
+        let arg0%0: Context = Context { "test" }
+        let arg1%1: (context: Context, request: Request, response: Response) => Response = index.respond
+        let arg2%2: (context: Context) => Result<void, Error> = call @skate.http.Application.create#default.onStart(arg0%0, arg1%1)
+        call @skate.http.Application.create(arg0%0, arg1%1, arg2%2)
+    }
+}
+
+fn index.run#1(error%0: Error): Response captures [response%1: Response] {
+    return {
+        let arg0%2: Response = response%1
+        let arg1%3: Error = error%0
+        let arg2%4: 'json' | 'text' = call @skate.http.answer#default.format(arg0%2, arg1%3)
+        call @skate.http.Response.answer(arg0%2, arg1%3, arg2%4)
+    }
+}
+
+fn index.run#default.user(table%0: Routes<Context, $Inner>, path%1: string): string | null {
+    return coerce(null to string | null)
+}
+
+fn index.run#default.method(table%0: Routes<Context, $Inner>, path%1: string, user%2: string | null): Method {
+    return coerce("GET" to Method)
+}
+
+fn index.run#default.headers(table%0: Routes<Context, $Inner>, path%1: string, user%2: string | null, method%3: Method): Map<string, string> {
+    return map_from_record(record {  })
+}

@@ -1,0 +1,18 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a handler that takes a context only a step makes can't be added where no step above it makes one: E0728 names the step in scope that does, and the fix adds it above the route"
+---
+error[E0728]: `handleAccount` needs a `UserContext`, but the routes added here are given a `Context`
+   ╭▸ src/index.sk8:35:29
+   │
+33 │ constant pages = Routes.create(Context)
+   │                                ─────── routes added before any step are given a `Context`
+34 │     .add('GET', '/', handleHome)
+35 │     .add('GET', '/account', handleAccount);
+   │                             ━━━━━━━━━━━━━ takes `context: UserContext`, which also has `user`
+   │
+   ╰ note: A route's handler is given the context the steps above it hand on. `requireUser` makes a `UserContext` from a `Context`.
+help: add `requireUser` above it: `.addStep(requireUser).add('GET', '/account', handleAccount)`
+   ╭╴
+35 │     .addStep(requireUser).add('GET', '/account', handleAccount);
+   ╰╴    +++++++++++++++++++++

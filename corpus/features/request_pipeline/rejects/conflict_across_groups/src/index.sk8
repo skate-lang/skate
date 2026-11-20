@@ -1,0 +1,40 @@
+// feature: a group's routes join the table they're added to, so two that conflict across groups are refused whichever was added first, naming both full patterns and the `addRoutes` a route came through, a group within a group included
+// describes: "Web runtime model"
+// expect: error E0692
+
+import @skate.http [Request, Response, Routes];
+
+type Context = { site: string };
+
+constant handleUser = (
+    context: Context,
+    request: Request<{ id: integer }>,
+    response: Response,
+): Result<Response, Error> => ok(response.setText('user'));
+constant handleName = (
+    context: Context,
+    request: Request<{ name: string }>,
+    response: Response,
+): Result<Response, Error> => ok(response.setText('name'));
+constant handleHome = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => ok(response.setText('home'));
+
+constant reports = Routes.create(Context).add('GET', '/', handleHome);
+constant adminPages = Routes.create(Context)
+    .add('GET', '/users/:id', handleUser)
+    .addRoutes(reports, prefix = '/reports');
+
+// The table's route first, then the group's: `/admin/users/:name`
+// against the group's `/users/:id` under `/admin`.
+constant first = Routes.create(Context)
+    .add('GET', '/admin/users/:name', handleName)
+    .addRoutes(adminPages, prefix = '/admin');
+
+// The group first, then the table's route: `/admin/reports`, the
+// group's group's `/` under both prefixes.
+constant second = Routes.create(Context)
+    .addRoutes(adminPages, prefix = '/admin')
+    .add('GET', '/admin/reports', handleHome);
