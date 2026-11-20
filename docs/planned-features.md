@@ -29,9 +29,10 @@ language as currently designed; this file lists what comes after it.
   beside `--dryRun`; a chosen exit status per failure, as an
   `ExitError extends Error`; catching a signal to finish a batch first;
   an executable `.sk8r`.
-- **More of `@skate.io`:** `stdin`, files, an in-memory buffer and the
+- **More of `@skate.io`:** `stdin`, an in-memory buffer and the
   adapters over a `Writer` (`docs/language.md` §15 has `stdout`,
-  `stderr` and `print`).
+  `stderr`, `print` and files); making, listing and renaming folders
+  and files, and a `'createNew'` mode.
 - **Codec protocols**, one requirement bundle per boundary, declared by
   the format rather than by the language: `JsonCodec`, `SqlCodec` and so
   on, which is how a type that hides what it holds crosses a wire. Today

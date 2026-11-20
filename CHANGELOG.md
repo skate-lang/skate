@@ -117,6 +117,16 @@ do for you.
   `clientAddress: null` added (E0305 names the field). `Request.create`
   gives it `null` by default.
 
+- **Each test runs in a fresh, empty folder of its own.** Under
+  `skate test`, a relative path a test opens, and every relative
+  `[files]` entry, now starts at a temporary folder made for that test
+  rather than at the profile's `workingDirectory`, so nothing leaks
+  between tests or into the project. A test that read a file kept in
+  the project (a SQLite fixture, a file of text) now finds nothing
+  there: have the test write what it needs with `FileWriter.open`, or
+  embed the file and write it out. The folder is removed when the test
+  ends, unless it failed: then the report shows its path.
+
 ### Moved for you by `skate check --write`
 
 - **Every standard-library function's name starts with a verb.** An old
@@ -154,6 +164,16 @@ do for you.
 
 ### Other changes
 
+- **Files, in `@skate.io`**: `FileReader.open(path)` and
+  `FileWriter.open(path, mode)`, where `mode` is `'truncate'` or
+  `'append'` and has no default, read and write bytes (`readAll()`,
+  `readLine()`, `write(data)`, `flush()`), and `File.remove(path)`
+  removes a file. Every path goes through `[files]`: a path that isn't
+  listed is an `OpenError` or `RemoveError` whose reason is the line to
+  add, and `skate check` finds one written in the code (E0719, which
+  covered only databases). `close()` can't fail, so it's deferred; a
+  file left open is closed, and written out, when the run ends. A
+  package that opens or removes a file needs the `files` capability.
 - **`string` has `slice(start, end)`**, counted in code points as
   `length` and `indexOf` are, so `'héllo'.slice(1, 4)` is `'éll'` and
   a cut never lands inside a character's bytes. It has the array's
