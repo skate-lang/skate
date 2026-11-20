@@ -2572,7 +2572,10 @@ fn not_data(
         format!("Each item of `{actual}` is {what}")
     } else if let Some(why) = detail.strip_prefix(built_in.as_str()) {
         format!("`{actual}` is built into Skate{why}")
-    } else if let Some(why) = detail.strip_prefix(format!("a `{actual}`, which ").as_str()) {
+    } else if let Some(why) = detail
+        .strip_prefix(format!("a `{actual}`, which ").as_str())
+        .or_else(|| detail.strip_prefix(format!("an `{actual}`, which ").as_str()))
+    {
         // The type itself, not a field of it: "`Duration` can't be
         // read", not "`Duration` is a `Duration`, which can't".
         format!("`{actual}` {why}")

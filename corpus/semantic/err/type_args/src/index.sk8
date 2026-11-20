@@ -3,6 +3,8 @@
 import @skate.http [Headers, Request];
 import @skate.sql [Database, sql];
 import @skate.json [Json];
+import @skate.network [IpAddress];
+import @skate.timestamp [Timestamp];
 
 type User = { name: string };
 type Handler = { path: string, run: () => void };
@@ -86,3 +88,10 @@ export constant tallies = (db: Database, request: Request): void => {
     constant form = request.decodeForm(Tally);
     constant kept = keep(Tally);
 };
+
+// An opaque type whose representation isn't plain data is named as
+// itself: the reader wrote `IpAddress`, and the `bytes` it holds (with
+// `bytes`' own fix, `toBase64`) is its file's business. A `Timestamp`,
+// whose `s64` is plain data, is written out.
+type Visit = { from: IpAddress, at: Timestamp };
+export constant visits = (visit: Visit): string => Json.encode(visit);

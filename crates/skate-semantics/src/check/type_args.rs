@@ -631,7 +631,22 @@ impl Checker<'_> {
             TypeKind::Named(decl, _) if self.sig.types.decl(decl).opaque.is_some() => {
                 let representation = self.sig.types.decl(decl).opaque?;
                 if !constructing {
-                    return self.not_data_inner(representation, seen, path, constructing, boundary);
+                    // Named as itself when what it holds can't cross:
+                    // the reader wrote `IpAddress`, and the `bytes`
+                    // inside, with `bytes`' own fix, is hidden from them.
+                    return self
+                        .not_data_inner(representation, seen, "", constructing, boundary)
+                        .map(|_| {
+                            let name = self.sig.types.decl(decl).name.clone();
+                            let article = if name.starts_with(['A', 'E', 'I', 'O', 'U']) {
+                                "an"
+                            } else {
+                                "a"
+                            };
+                            at(format!(
+                                "{article} `{name}`, which isn't plain data: what it holds is hidden in its own file"
+                            ))
+                        });
                 }
                 // A type the standard library has a codec for at this
                 // boundary is *read by the codec*, not built field by
