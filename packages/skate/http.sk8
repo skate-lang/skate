@@ -667,6 +667,16 @@ export constant match = (self: Route<$Params>, request: Request): Request<$Param
 // one, which `null` leaves out.
 export constant fill = (self: Route<$Params>, values: $Params): string => native;
 
+// A handler's type: what answers a request, given the app's context.
+// `Handler<UserContext>` is `(context: UserContext, request: Request,
+// response: Response) => Result<Response, Error>`, so any function of
+// that type is one, with nothing to construct.
+export type Handler<$Context> = (
+    context: $Context,
+    request: Request,
+    response: Response,
+) => Result<Response, Error>;
+
 // The routes of an app, each a method, a pattern and a handler: the most
 // specific route takes a request, whatever order they were added in, and
 // two that could take the same path with neither more specific are

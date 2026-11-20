@@ -1,0 +1,68 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`@skate.http`'s `Handler<$Context>` is the type of a handler given that context, so a step can take the handler it hands on as `next: Handler<Named>` and any function of that shape fits, and a `Handler<Context>` is what a route table takes"
+---
+fn index.greet(context%0: Named, request%1: Request, response%2: Response): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%2, add(add(context%0.site#0, " for "), context%0.name#1)))
+}
+
+fn index.requireName(context%0: Context, request%1: Request, response%2: Response, next%3: Handler<Named>): Result<Response, Error> {
+    if equal(request%1.url#3.path#3, "/") {
+        return ok(call @skate.http.$M extends Message.setText(call @skate.http.Response.setStatus(response%2, 401: integer), "no name"))
+    }
+    return call_value next%3(Named { context%0.site#0, request%1.url#3.path#3 }, request%1, response%2)
+}
+
+fn index.wrap(next%0: Handler<Named>): Handler<Context> {
+    let wrapped%1: Handler<Context> = closure index.wrap#1 [next%0]
+    return wrapped%1
+}
+
+fn index.show(sent%0: Result<Response, Error>): string {
+    let response%2: Response = {
+        let result%1: Result<Response, Error> = sent%0
+        if(is_failure(result%1), panic("the handler failed", cause: result%1), unwrap_ok(result%1))
+    }
+    return add(add(to_text(response%2.status#2), " "), {
+        let result%3: Result<string, InvalidUtf8> = text_from_bytes(response%2.body#1)
+        if(is_failure(result%3), panic("the body is text", cause: result%3), unwrap_ok(result%3))
+    })
+}
+
+fn index.main(): { direct: string, refused: string, routed: string } {
+    let context%0: Context = Context { "docs" }
+    let routes%3: Routes<Context> = call @skate.http.Routes.add({
+        let arg0%1: Context = type Context
+        let arg1%2: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%1)
+        call @skate.http.Routes.create(arg0%1, arg1%2)
+    }, coerce("GET" to Method), "/grace", call index.wrap(index.greet), type {})
+    return record { call index.show(call index.requireName(context%0, {
+        let arg0%4: Method = coerce("GET" to Method)
+        let arg1%5: string = "/ada"
+        let arg2%6: Query = call @skate.http.Request.create#default.query(arg0%4, arg1%5)
+        let arg3%7: Headers = call @skate.http.Request.create#default.headers(arg0%4, arg1%5, arg2%6)
+        let arg4%8: bytes = call @skate.http.Request.create#default.body(arg0%4, arg1%5, arg2%6, arg3%7)
+        let arg5%9: {} = call @skate.http.Request.create#default.params(arg0%4, arg1%5, arg2%6, arg3%7, arg4%8)
+        call @skate.http.Request.create(arg0%4, arg1%5, arg2%6, arg3%7, arg4%8, arg5%9, type {})
+    }, call @skate.test.createResponse(), index.greet)), call index.show(call_value call index.wrap(index.greet)(context%0, {
+        let arg0%10: Method = coerce("GET" to Method)
+        let arg1%11: string = "/"
+        let arg2%12: Query = call @skate.http.Request.create#default.query(arg0%10, arg1%11)
+        let arg3%13: Headers = call @skate.http.Request.create#default.headers(arg0%10, arg1%11, arg2%12)
+        let arg4%14: bytes = call @skate.http.Request.create#default.body(arg0%10, arg1%11, arg2%12, arg3%13)
+        let arg5%15: {} = call @skate.http.Request.create#default.params(arg0%10, arg1%11, arg2%12, arg3%13, arg4%14)
+        call @skate.http.Request.create(arg0%10, arg1%11, arg2%12, arg3%13, arg4%14, arg5%15, type {})
+    }, call @skate.test.createResponse())), call index.show(call @skate.http.Routes.dispatch(routes%3, context%0, {
+        let arg0%16: Method = coerce("GET" to Method)
+        let arg1%17: string = "/grace"
+        let arg2%18: Query = call @skate.http.Request.create#default.query(arg0%16, arg1%17)
+        let arg3%19: Headers = call @skate.http.Request.create#default.headers(arg0%16, arg1%17, arg2%18)
+        let arg4%20: bytes = call @skate.http.Request.create#default.body(arg0%16, arg1%17, arg2%18, arg3%19)
+        let arg5%21: {} = call @skate.http.Request.create#default.params(arg0%16, arg1%17, arg2%18, arg3%19, arg4%20)
+        call @skate.http.Request.create(arg0%16, arg1%17, arg2%18, arg3%19, arg4%20, arg5%21, type {})
+    }, call @skate.test.createResponse())) }
+}
+
+fn index.wrap#1(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> captures [next%3: Handler<Named>] {
+    return call index.requireName(context%0, request%1, response%2, next%3)
+}

@@ -1,0 +1,51 @@
+// feature: `@skate.http`'s `Handler<$Context>` is the type of a handler given that context, so a step can take the handler it hands on as `next: Handler<Named>` and any function of that shape fits, and a `Handler<Context>` is what a route table takes
+// describes: "Web runtime model"
+// expect: { direct: '200 docs for /ada', refused: '401 no name', routed: '200 docs for /grace' }
+
+import @skate.http [Handler, Request, Response, Routes];
+import @skate.test [createResponse];
+
+type Context = { site: string };
+type Named extends Context = { name: string };
+
+// Written out in full, with no mention of `Handler`.
+constant greet = (context: Named, request: Request, response: Response): Result<Response, Error> =>
+    ok(response.setText(`{context.site} for {context.name}`));
+
+// A step: makes the `Named` context `next` needs, or answers itself.
+constant requireName = (
+    context: Context,
+    request: Request,
+    response: Response,
+    next: Handler<Named>,
+): Result<Response, Error> => {
+    if (request.url.path == '/') {
+        return ok(response.setStatus(401).setText('no name'));
+    }
+    return next(Named({ site: context.site, name: request.url.path }), request, response);
+};
+
+// The step with its `next` filled in, as a `Handler<Context>`.
+constant wrap = (next: Handler<Named>): Handler<Context> => {
+    constant wrapped = (
+        context: Context,
+        request: Request,
+        response: Response,
+    ): Result<Response, Error> => requireName(context, request, response, next);
+    return wrapped;
+};
+
+constant show = (sent: Result<Response, Error>): string => {
+    constant response = sent ?? panic('the handler failed');
+    return `{response.status} {string(response.body) ?? panic('the body is text')}`;
+};
+
+export constant main = (): { direct: string, refused: string, routed: string } => {
+    constant context = Context({ site: 'docs' });
+    constant routes = Routes.create(Context).add('GET', '/grace', wrap(greet));
+    return {
+        direct: show(requireName(context, Request.create('GET', '/ada'), createResponse(), greet)),
+        refused: show(wrap(greet)(context, Request.create('GET', '/'), createResponse())),
+        routed: show(routes.dispatch(context, Request.create('GET', '/grace'), createResponse())),
+    };
+};

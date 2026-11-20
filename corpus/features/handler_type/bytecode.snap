@@ -1,0 +1,235 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`@skate.http`'s `Handler<$Context>` is the type of a handler given that context, so a step can take the handler it hands on as `next: Handler<Named>` and any function of that shape fits, and a `Handler<Context>` is what a route table takes"
+---
+fn index.greet (src/index.sk8) params=3 captures=0 frame=11
+    ; r0=context r1=request r2=response
+    0  Move r5, r2                          ; 13:8
+    1  GetField r8, r0, .site, #0           ; 13:27
+    2  LoadConst r9, " for "                ; 13:25
+    3  ConcatStr r7, r8, r9
+    4  GetField r10, r0, .name, #1          ; 13:46
+    5  ConcatStr r6, r7, r10                ; 13:25
+    6  Call r5, @skate.http.$M extends Message.setText ; 13:8
+    7  Move r4, r5
+    8  MakeOk r3, r4                        ; 13:5
+    9  Return r3
+
+fn index.requireName (src/index.sk8) params=4 captures=0 frame=14
+    ; r0=context r1=request r2=response r3=next
+    0  GetField r6, r1, .url, #3            ; 22:9
+    1  GetField r5, r6, .path, #3
+    2  LoadConst r7, "/"                    ; 22:29
+    3  Eq r4, r5, r7                        ; 22:9
+    4  JumpIfFalse r4, -> 14
+    5  Move r12, r2                         ; 23:19
+    6  LoadInt r13, 401                     ; 23:38
+    7  Call r12, @skate.http.Response.setStatus ; 23:19
+    8  Move r10, r12
+    9  LoadConst r11, "no name"             ; 23:51
+   10  Call r10, @skate.http.$M extends Message.setText ; 23:19
+   11  Move r9, r10
+   12  MakeOk r8, r9                        ; 23:16
+   13  Return r8
+   14  Move r5, r3                          ; 25:12
+   15  GetField r9, r0, .site, #0           ; 25:31
+   16  GetField r11, r1, .url, #3           ; 25:51
+   17  GetField r10, r11, .path, #3
+   18  MakeRecord r6, Named, r9             ; 25:23
+   19  Move r7, r1                          ; 25:72
+   20  Move r8, r2                          ; 25:81
+   21  CallClosure r5, r6, 3                ; 25:12
+   22  Move r4, r6
+   23  Return r4
+
+fn index.wrap (src/index.sk8) params=1 captures=0 frame=4
+    ; r0=next r1=wrapped
+    0  Move r3, r0                          ; 30:24
+    1  MakeClosure r2, index.wrap#1
+    2  Move r1, r2
+    3  Move r2, r1                          ; 35:12
+    4  Return r2
+
+fn index.show (src/index.sk8) params=1 captures=0 frame=13
+    ; r0=sent r1=result r2=response r3=result
+    0  Move r1, r0                          ; 39:25
+    1  IsFailure r4, r1
+    2  JumpIfFalse r4, -> 6
+    3  LoadConst r5, "the handler failed"   ; 39:39
+    4  PanicWithCause r5, r1                ; 39:33
+    5  Jump -> 7                            ; 39:25
+    6  UnwrapOk r2, r1
+    7  GetField r7, r2, .status, #2         ; 40:14
+    8  ToText r6, r7, s64
+    9  LoadConst r8, " "                    ; 40:12
+   10  ConcatStr r5, r6, r8
+   11  GetField r10, r2, .body, #1          ; 40:39
+   12  CallNative r10, native text_from_bytes, 1 ; 40:32
+   13  Move r3, r10
+   14  IsFailure r11, r3
+   15  JumpIfFalse r11, -> 19
+   16  LoadConst r12, "the body is text"    ; 40:63
+   17  PanicWithCause r12, r3               ; 40:57
+   18  Jump -> 20                           ; 40:32
+   19  UnwrapOk r9, r3
+   20  ConcatStr r4, r5, r9                 ; 40:12
+   21  Return r4
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=108
+    ; r0=context r1=arg0 r2=arg1 r3=routes r4=arg0 r5=arg1 r6=arg2 r7=arg3 r8=arg4 r9=arg5 r10=arg0 r11=arg1 r12=arg2 r13=arg3 r14=arg4 r15=arg5 r16=arg0 r17=arg1 r18=arg2 r19=arg3 r20=arg4 r21=arg5
+    0  LoadConst r22, "docs"                ; 44:40
+    1  MakeRecord r0, Context, r22          ; 44:32
+    2  LoadConst r1, type Context           ; 45:37
+    3  Copy r27, r1
+    4  Call r27, @skate.http.Routes.create#default.checkOrigin ; 45:23
+    5  Move r2, r27
+    6  Move r28, r1                         ; 45:37
+    7  Move r29, r2                         ; 45:23
+    8  Call r28, @skate.http.Routes.create
+    9  Move r22, r28
+   10  LoadConst r23, "GET"                 ; 45:50
+   11  LoadConst r24, "/grace"              ; 45:57
+   12  MakeClosure r30, index.greet         ; 45:72
+   13  Call r30, index.wrap                 ; 45:67
+   14  Move r25, r30
+   15  LoadConst r26, type {}               ; 45:23
+   16  Call r22, @skate.http.Routes.add
+   17  Move r3, r22
+   18  Copy r27, r0                         ; 47:34
+   19  LoadConst r4, "GET"                  ; 47:58
+   20  LoadConst r5, "/ada"                 ; 47:65
+   21  Copy r31, r4                         ; 47:58
+   22  Copy r32, r5                         ; 47:65
+   23  Call r31, @skate.http.Request.create#default.query ; 47:43
+   24  Move r6, r31
+   25  Copy r33, r4                         ; 47:58
+   26  Copy r34, r5                         ; 47:65
+   27  Copy r35, r6                         ; 47:43
+   28  Call r33, @skate.http.Request.create#default.headers
+   29  Move r7, r33
+   30  Copy r36, r4                         ; 47:58
+   31  Copy r37, r5                         ; 47:65
+   32  Copy r38, r6                         ; 47:43
+   33  Copy r39, r7
+   34  Call r36, @skate.http.Request.create#default.body
+   35  Move r8, r36
+   36  Copy r40, r4                         ; 47:58
+   37  Copy r41, r5                         ; 47:65
+   38  Copy r42, r6                         ; 47:43
+   39  Copy r43, r7
+   40  Copy r44, r8
+   41  Call r40, @skate.http.Request.create#default.params
+   42  Move r9, r40
+   43  Move r45, r4                         ; 47:58
+   44  Move r46, r5                         ; 47:65
+   45  Move r47, r6                         ; 47:43
+   46  Move r48, r7
+   47  Move r49, r8
+   48  Move r50, r9
+   49  LoadConst r51, type {}
+   50  Call r45, @skate.http.Request.create
+   51  Move r28, r45
+   52  Call r52, @skate.test.createResponse ; 47:74
+   53  Move r29, r52
+   54  MakeClosure r30, index.greet         ; 47:92
+   55  Call r27, index.requireName          ; 47:22
+   56  Move r26, r27
+   57  Call r26, index.show                 ; 47:17
+   58  Move r23, r26
+   59  MakeClosure r55, index.greet         ; 48:28
+   60  Call r55, index.wrap                 ; 48:23
+   61  Move r54, r55
+   62  Copy r56, r0                         ; 48:35
+   63  LoadConst r10, "GET"                 ; 48:59
+   64  LoadConst r11, "/"                   ; 48:66
+   65  Copy r59, r10                        ; 48:59
+   66  Copy r60, r11                        ; 48:66
+   67  Call r59, @skate.http.Request.create#default.query ; 48:44
+   68  Move r12, r59
+   69  Copy r61, r10                        ; 48:59
+   70  Copy r62, r11                        ; 48:66
+   71  Copy r63, r12                        ; 48:44
+   72  Call r61, @skate.http.Request.create#default.headers
+   73  Move r13, r61
+   74  Copy r64, r10                        ; 48:59
+   75  Copy r65, r11                        ; 48:66
+   76  Copy r66, r12                        ; 48:44
+   77  Copy r67, r13
+   78  Call r64, @skate.http.Request.create#default.body
+   79  Move r14, r64
+   80  Copy r68, r10                        ; 48:59
+   81  Copy r69, r11                        ; 48:66
+   82  Copy r70, r12                        ; 48:44
+   83  Copy r71, r13
+   84  Copy r72, r14
+   85  Call r68, @skate.http.Request.create#default.params
+   86  Move r15, r68
+   87  Move r73, r10                        ; 48:59
+   88  Move r74, r11                        ; 48:66
+   89  Move r75, r12                        ; 48:44
+   90  Move r76, r13
+   91  Move r77, r14
+   92  Move r78, r15
+   93  LoadConst r79, type {}
+   94  Call r73, @skate.http.Request.create
+   95  Move r57, r73
+   96  Call r80, @skate.test.createResponse ; 48:72
+   97  Move r58, r80
+   98  CallClosure r54, r56, 3              ; 48:23
+   99  Move r53, r56
+  100  Call r53, index.show                 ; 48:18
+  101  Move r24, r53
+  102  Move r82, r3                         ; 49:22
+  103  Move r83, r0                         ; 49:38
+  104  LoadConst r16, "GET"                 ; 49:62
+  105  LoadConst r17, "/grace"              ; 49:69
+  106  Copy r86, r16                        ; 49:62
+  107  Copy r87, r17                        ; 49:69
+  108  Call r86, @skate.http.Request.create#default.query ; 49:47
+  109  Move r18, r86
+  110  Copy r88, r16                        ; 49:62
+  111  Copy r89, r17                        ; 49:69
+  112  Copy r90, r18                        ; 49:47
+  113  Call r88, @skate.http.Request.create#default.headers
+  114  Move r19, r88
+  115  Copy r91, r16                        ; 49:62
+  116  Copy r92, r17                        ; 49:69
+  117  Copy r93, r18                        ; 49:47
+  118  Copy r94, r19
+  119  Call r91, @skate.http.Request.create#default.body
+  120  Move r20, r91
+  121  Copy r95, r16                        ; 49:62
+  122  Copy r96, r17                        ; 49:69
+  123  Copy r97, r18                        ; 49:47
+  124  Copy r98, r19
+  125  Copy r99, r20
+  126  Call r95, @skate.http.Request.create#default.params
+  127  Move r21, r95
+  128  Move r100, r16                       ; 49:62
+  129  Move r101, r17                       ; 49:69
+  130  Move r102, r18                       ; 49:47
+  131  Move r103, r19
+  132  Move r104, r20
+  133  Move r105, r21
+  134  LoadConst r106, type {}
+  135  Call r100, @skate.http.Request.create
+  136  Move r84, r100
+  137  Call r107, @skate.test.createResponse ; 49:80
+  138  Move r85, r107
+  139  Call r82, @skate.http.Routes.dispatch ; 49:22
+  140  Move r81, r82
+  141  Call r81, index.show                 ; 49:17
+  142  Move r25, r81
+  143  MakeRecord r22, { direct: string, refused: string, routed: string }, r23 ; 46:12
+  144  Return r22
+
+fn index.wrap#1 (src/index.sk8) params=3 captures=1 frame=9
+    ; r0=context r1=request r2=response r3=next
+    0  GetCapture r3, capture 0
+    1  Move r5, r0                          ; 34:47
+    2  Move r6, r1                          ; 34:56
+    3  Move r7, r2                          ; 34:65
+    4  Move r8, r3                          ; 34:75
+    5  Call r5, index.requireName           ; 34:35
+    6  Move r4, r5
+    7  Return r4
