@@ -1139,6 +1139,9 @@ impl Signatures {
         name: &str,
         args: Vec<TypeId>,
     ) {
+        if Types::names_itself(ty, &args) {
+            return;
+        }
         self.types.name_alias_use(ty, name, args.clone());
         self.alias_sites.push(AliasSite {
             file,

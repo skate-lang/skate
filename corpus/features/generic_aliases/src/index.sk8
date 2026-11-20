@@ -1,10 +1,16 @@
 // feature: an alias with type variables is its type with them filled in: `Step<string>` and the function type it names fit each other both ways, an alias can be used inside another, and a generic function typed through one runs
 // describes: "Generics"
-// expect: { generic: 65, nested: 56, optional: 'none, 4', plain: 8, step: 12 }
+// expect: { generic: 65, nested: 56, optional: 'none, 4', plain: 8, same: 9, step: 12 }
 
 type Step<$Context> = (context: $Context, count: integer) => integer;
 type Steps<$Context> = Step<$Context>[];
 type Labelled<$Item> = { label: string, item: $Item } | null;
+
+// An alias whose type is its argument: `Same<{ x: integer }>` is the
+// record itself, so it isn't the name messages show it by (showing its
+// argument that way never ended).
+type Same<$T> = $T;
+type Point = Same<{ x: integer }>;
 
 // Typed through the alias, and given a function written out in full.
 constant runStep = (step: Step<string>, count: integer): integer => step('abc', count);
@@ -33,11 +39,14 @@ constant describe = (labelled: Labelled<integer>): string => {
     return `{labelled.item}`;
 };
 
+constant across = (point: Point): integer => point.x;
+
 export constant main = (): {
     generic: integer,
     nested: integer,
     optional: string,
     plain: integer,
+    same: integer,
     step: integer,
 } => {
     constant measured: Step<string> = (context: string, count: integer) => context.length + count;
@@ -51,5 +60,6 @@ export constant main = (): {
         generic: runTwice((context: integer, count: integer) => context - count, 7),
         nested: runAll([measured, written], 'ab'),
         optional: `{describe(null)}, {describe({ label: 'four', item: 4 })}`,
+        same: across({ x: 9 }),
     };
 };

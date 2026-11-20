@@ -550,7 +550,10 @@ impl Types {
     /// is shown in it. Only unions, records and functions are named, as
     /// in [`Types::name_alias`].
     pub fn name_alias_use(&mut self, ty: TypeId, name: &str, args: Vec<TypeId>) {
-        if !self.nameable(ty) || args.iter().any(|&a| self.involves_error(a)) {
+        if !self.nameable(ty)
+            || args.iter().any(|&a| self.involves_error(a))
+            || Self::names_itself(ty, &args)
+        {
             return;
         }
         let alias = AliasName {
@@ -561,6 +564,14 @@ impl Types {
             site.entry(ty).or_insert_with(|| alias.clone());
         }
         self.aliases.entry(ty).or_insert(alias);
+    }
+
+    /// Whether an alias written with `args` would name `ty` by itself:
+    /// `Same<{ x: integer }>`, where `type Same<$T> = $T`, *is* `{ x:
+    /// integer }`, so showing the record by that name would show its
+    /// argument the same way, without end.
+    pub fn names_itself(ty: TypeId, args: &[TypeId]) -> bool {
+        args.contains(&ty)
     }
 
     fn nameable(&self, ty: TypeId) -> bool {

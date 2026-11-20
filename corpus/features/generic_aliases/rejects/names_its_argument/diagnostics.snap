@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a message about a type declared through an alias that is its argument, `Same<{ x: integer }>`, names it `Point` and says what it is, rather than naming the record by the alias without end"
+---
+error[E0304]: expected `Point`, found `integer`
+   ╭▸ src/index.sk8:10:46
+   │
+ 8 │ constant across = (point: Point): integer => point.x;
+   │                    ──────────── `across` takes `point: Point` here
+ 9 │
+10 │ export constant main = (): integer => across(5);
+   │                                              ━ this is `integer`
+   │
+   ├ note: Skate never converts values implicitly: a value is used where its type fits.
+   ├ note: `Point` is `{ x: integer }`.
+   ╰ help: pass a `Point` here, or change the type of `across`'s parameter `point` to `integer`

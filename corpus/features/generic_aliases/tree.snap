@@ -7,7 +7,7 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// describes: \"Generics\""
   WHITESPACE "\n"
-  COMMENT "// expect: { generic: 65, nested: 56, optional: 'none, 4', plain: 8, step: 12 }"
+  COMMENT "// expect: { generic: 65, nested: 56, optional: 'none, 4', plain: 8, same: 9, step: 12 }"
   WHITESPACE "\n\n"
   TYPE_DECL
     TYPE_KW "type"
@@ -125,6 +125,59 @@ SOURCE_FILE
       LITERAL_TYPE
         LITERAL
           NULL_KW "null"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    COMMENT "// An alias whose type is its argument: `Same<{ x: integer }>` is the"
+    WHITESPACE "\n"
+    COMMENT "// record itself, so it isn't the name messages show it by (showing its"
+    WHITESPACE "\n"
+    COMMENT "// argument that way never ended)."
+    WHITESPACE "\n"
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Same"
+    GENERIC_PARAM_LIST
+      LT "<"
+      GENERIC_PARAM
+        TYPE_VAR "$T"
+      GT ">"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    TYPE_VAR_TYPE
+      TYPE_VAR "$T"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Point"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    PATH_TYPE
+      NAME_REF
+        IDENT "Same"
+      GENERIC_ARG_LIST
+        LT "<"
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE " "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "x"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+          WHITESPACE " "
+          R_CURLY "}"
+        GT ">"
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
@@ -579,6 +632,46 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "across"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "point"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Point"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      FIELD_EXPR
+        NAME_REF
+          IDENT "point"
+        DOT "."
+        NAME_REF
+          IDENT "x"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
     EXPORT_KW "export"
     WHITESPACE " "
     CONSTANT_KW "constant"
@@ -635,6 +728,17 @@ SOURCE_FILE
           RECORD_TYPE_FIELD
             NAME
               IDENT "plain"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "same"
             TYPE_ANNOTATION
               COLON ":"
               WHITESPACE " "
@@ -987,6 +1091,31 @@ SOURCE_FILE
                         R_PAREN ")"
                     HOLE_END "}"
                   TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "same"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "across"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "x"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "9"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
               COMMA ","
               WHITESPACE "\n    "
               R_CURLY "}"

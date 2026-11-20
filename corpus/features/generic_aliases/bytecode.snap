@@ -4,120 +4,130 @@ description: "an alias with type variables is its type with them filled in: `Ste
 ---
 fn index.runStep (src/index.sk8) params=2 captures=0 frame=6
     ; r0=step r1=count
-    0  Move r3, r0                          ; 10:69
-    1  LoadConst r4, "abc"                  ; 10:74
-    2  Move r5, r1                          ; 10:81
-    3  CallClosure r3, r4, 2                ; 10:69
+    0  Move r3, r0                          ; 16:69
+    1  LoadConst r4, "abc"                  ; 16:74
+    2  Move r5, r1                          ; 16:81
+    3  CallClosure r3, r4, 2                ; 16:69
     4  Move r2, r4
     5  Return r2
 
 fn index.runPlain (src/index.sk8) params=1 captures=0 frame=5
     ; r0=step
-    0  Move r2, r0                          ; 14:5
-    1  LoadConst r3, "hello"                ; 14:10
-    2  LoadInt r4, 3                        ; 14:19
-    3  CallClosure r2, r3, 2                ; 14:5
+    0  Move r2, r0                          ; 20:5
+    1  LoadConst r3, "hello"                ; 20:10
+    2  LoadInt r4, 3                        ; 20:19
+    3  CallClosure r2, r3, 2                ; 20:5
     4  Move r1, r3
     5  Return r1
 
 fn index.runTwice (src/index.sk8) params=2 captures=0 frame=13
     ; r0=step r1=context
-    0  Copy r5, r0                          ; 18:5
-    1  Copy r6, r1                          ; 18:10
-    2  LoadInt r7, 1                        ; 18:19
-    3  CallClosure r5, r6, 2                ; 18:5
+    0  Copy r5, r0                          ; 24:5
+    1  Copy r6, r1                          ; 24:10
+    2  LoadInt r7, 1                        ; 24:19
+    3  CallClosure r5, r6, 2                ; 24:5
     4  Move r4, r6
-    5  LoadInt r8, 10                       ; 18:24
-    6  MulS64 r3, r4, r8                    ; 18:5
-    7  Move r10, r0                         ; 18:29
-    8  Move r11, r1                         ; 18:34
-    9  LoadInt r12, 2                       ; 18:43
-   10  CallClosure r10, r11, 2              ; 18:29
+    5  LoadInt r8, 10                       ; 24:24
+    6  MulS64 r3, r4, r8                    ; 24:5
+    7  Move r10, r0                         ; 24:29
+    8  Move r11, r1                         ; 24:34
+    9  LoadInt r12, 2                       ; 24:43
+   10  CallClosure r10, r11, 2              ; 24:29
    11  Move r9, r11
-   12  AddS64 r2, r3, r9                    ; 18:5
+   12  AddS64 r2, r3, r9                    ; 24:5
    13  Return r2
 
 fn index.runAll (src/index.sk8) params=2 captures=0 frame=12
     ; r0=steps r1=context r2=total r3=items r4=index r5=step
-    0  LoadInt r2, 0                        ; 22:21
-    1  Move r3, r0                          ; 23:27
-    2  LoadInt r4, 0                        ; 23:5
+    0  LoadInt r2, 0                        ; 28:21
+    1  Move r3, r0                          ; 29:27
+    2  LoadInt r4, 0                        ; 29:5
     3  ArrayLen r7, r3
     4  CmpS64 r6, r4, r7, >=
     5  JumpIfTrue r6, -> 18
     6  ArrayElement r5, r3, r4
     7  LoadInt r6, 1
     8  AddS64 r4, r4, r6
-    9  LoadInt r7, 10                       ; 24:25
-   10  MulS64 r6, r2, r7                    ; 24:17
-   11  Move r9, r5                          ; 24:30
-   12  Copy r10, r1                         ; 24:35
-   13  LoadInt r11, 3                       ; 24:44
-   14  CallClosure r9, r10, 2               ; 24:30
+    9  LoadInt r7, 10                       ; 30:25
+   10  MulS64 r6, r2, r7                    ; 30:17
+   11  Move r9, r5                          ; 30:30
+   12  Copy r10, r1                         ; 30:35
+   13  LoadInt r11, 3                       ; 30:44
+   14  CallClosure r9, r10, 2               ; 30:30
    15  Move r8, r10
-   16  AddS64 r2, r6, r8                    ; 24:17
+   16  AddS64 r2, r6, r8                    ; 30:17
    17  Jump -> 3
-   18  Move r6, r2                          ; 26:12
+   18  Move r6, r2                          ; 32:12
    19  Return r6
 
 fn index.describe (src/index.sk8) params=1 captures=0 frame=4
     ; r0=labelled
-    0  LoadNull r2                          ; 30:21
-    1  Eq r1, r0, r2                        ; 30:9
+    0  LoadNull r2                          ; 36:21
+    1  Eq r1, r0, r2                        ; 36:9
     2  JumpIfFalse r1, -> 5
-    3  LoadConst r3, "none"                 ; 31:16
+    3  LoadConst r3, "none"                 ; 37:16
     4  Return r3
-    5  Move r3, r0                          ; 33:14
+    5  Move r3, r0                          ; 39:14
     6  GetField r2, r3, .item, #0
-    7  ToText r1, r2, s64                   ; 33:12
+    7  ToText r1, r2, s64                   ; 39:12
     8  Return r1
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=31
-    ; r0=measured r1=written r2=written r3=written r4=written r5=written r6=written
-    0  MakeClosure r7, index.main#1         ; 43:39
-    1  Move r0, r7
-    2  MakeClosure r7, index.main#2         ; 47:20
-    3  Move r1, r7
-    4  Copy r8, r1                          ; 49:23
-    5  LoadInt r9, 4                        ; 49:32
-    6  Call r8, index.runStep               ; 49:15
-    7  Move r2, r8
-    8  Copy r10, r0                         ; 50:25
-    9  Call r10, index.runPlain             ; 50:16
-   10  Move r3, r10
-   11  MakeClosure r13, index.main#3        ; 51:27
-   12  Move r11, r13
-   13  LoadInt r12, 7                       ; 51:82
-   14  Call r11, index.runTwice             ; 51:18
-   15  Move r4, r11
-   16  Move r16, r0                         ; 52:25
-   17  Move r17, r1                         ; 52:35
-   18  MakeArray r14, r16, 2                ; 52:24
-   19  LoadConst r15, "ab"                  ; 52:45
-   20  Call r14, index.runAll               ; 52:17
-   21  Move r5, r14
-   22  LoadNull r20                         ; 53:30
-   23  Call r20, index.describe             ; 53:21
-   24  Move r19, r20
-   25  LoadConst r21, ", "                  ; 53:19
-   26  ConcatStr r18, r19, r21
-   27  LoadInt r24, 4                       ; 53:71
-   28  LoadConst r25, "four"                ; 53:57
-   29  MakeRecord r23, { item: integer, label: string }, r24 ; 53:48
-   30  Call r23, index.describe             ; 53:39
-   31  Move r22, r23
-   32  ConcatStr r6, r18, r22               ; 53:19
-   33  Move r26, r4                         ; 51:18
-   34  Move r27, r5                         ; 52:17
-   35  Move r28, r6                         ; 53:19
-   36  Move r29, r3                         ; 50:16
-   37  Move r30, r2                         ; 49:15
-   38  MakeRecord r7, { generic: integer, nested: integer, optional: string, plain: integer, step: integer }, r26 ; 48:12
-   39  Return r7
+fn index.across (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=point
+    0  GetField r1, r0, .x, #0              ; 42:46
+    1  Return r1
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=35
+    ; r0=measured r1=written r2=written r3=written r4=written r5=written r6=written r7=written
+    0  MakeClosure r8, index.main#1         ; 52:39
+    1  Move r0, r8
+    2  MakeClosure r8, index.main#2         ; 56:20
+    3  Move r1, r8
+    4  Copy r9, r1                          ; 58:23
+    5  LoadInt r10, 4                       ; 58:32
+    6  Call r9, index.runStep               ; 58:15
+    7  Move r2, r9
+    8  Copy r11, r0                         ; 59:25
+    9  Call r11, index.runPlain             ; 59:16
+   10  Move r3, r11
+   11  MakeClosure r14, index.main#3        ; 60:27
+   12  Move r12, r14
+   13  LoadInt r13, 7                       ; 60:82
+   14  Call r12, index.runTwice             ; 60:18
+   15  Move r4, r12
+   16  Move r17, r0                         ; 61:25
+   17  Move r18, r1                         ; 61:35
+   18  MakeArray r15, r17, 2                ; 61:24
+   19  LoadConst r16, "ab"                  ; 61:45
+   20  Call r15, index.runAll               ; 61:17
+   21  Move r5, r15
+   22  LoadNull r21                         ; 62:30
+   23  Call r21, index.describe             ; 62:21
+   24  Move r20, r21
+   25  LoadConst r22, ", "                  ; 62:19
+   26  ConcatStr r19, r20, r22
+   27  LoadInt r25, 4                       ; 62:71
+   28  LoadConst r26, "four"                ; 62:57
+   29  MakeRecord r24, { item: integer, label: string }, r25 ; 62:48
+   30  Call r24, index.describe             ; 62:39
+   31  Move r23, r24
+   32  ConcatStr r6, r19, r23               ; 62:19
+   33  LoadInt r28, 9                       ; 63:27
+   34  MakeRecord r27, Point, r28           ; 63:22
+   35  Call r27, index.across               ; 63:15
+   36  Move r7, r27
+   37  Move r29, r4                         ; 60:18
+   38  Move r30, r5                         ; 61:17
+   39  Move r31, r6                         ; 62:19
+   40  Move r32, r3                         ; 59:16
+   41  Move r33, r7                         ; 63:15
+   42  Move r34, r2                         ; 58:15
+   43  MakeRecord r8, { generic: integer, nested: integer, optional: string, plain: integer, same: integer, step: integer }, r29 ; 57:12
+   44  Return r8
 
 fn index.main#1 (src/index.sk8) params=2 captures=0 frame=5
     ; r0=context r1=count
-    0  Move r4, r0                          ; 43:76
+    0  Move r4, r0                          ; 52:76
     1  Call r4, @skate.string.string.length
     2  Move r3, r4
     3  AddS64 r2, r3, r1
@@ -125,7 +135,7 @@ fn index.main#1 (src/index.sk8) params=2 captures=0 frame=5
 
 fn index.main#2 (src/index.sk8) params=2 captures=0 frame=5
     ; r0=context r1=count
-    0  Move r4, r0                          ; 47:57
+    0  Move r4, r0                          ; 56:57
     1  Call r4, @skate.string.string.length
     2  Move r3, r4
     3  MulS64 r2, r3, r1
@@ -133,5 +143,5 @@ fn index.main#2 (src/index.sk8) params=2 captures=0 frame=5
 
 fn index.main#3 (src/index.sk8) params=2 captures=0 frame=3
     ; r0=context r1=count
-    0  SubS64 r2, r0, r1                    ; 51:65
+    0  SubS64 r2, r0, r1                    ; 60:65
     1  Return r2

@@ -187,6 +187,10 @@ do for you.
 
 ### Other changes
 
+- **`skate check` no longer overflows its stack on an alias that is its
+  argument.** With `type Same<$T> = $T;`, `Same<{ x: integer }>` is the
+  record itself, and naming the record by it in a message named the
+  argument the same way, without end.
 - **Record fields take defaults**, `theme: 'light' | 'dark' = 'light'`,
   on named record types and record types with no name: a field left
   out of a value being built, or of one being decoded (a database row

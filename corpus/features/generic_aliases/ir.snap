@@ -36,7 +36,11 @@ fn index.describe(labelled%0: Labelled<integer>): string {
     return to_text(downcast(labelled%0 to { item: integer, label: string }).item#0)
 }
 
-fn index.main(): { generic: integer, nested: integer, optional: string, plain: integer, step: integer } {
+fn index.across(point%0: Point): integer {
+    return point%0.x#0
+}
+
+fn index.main(): { generic: integer, nested: integer, optional: string, plain: integer, same: integer, step: integer } {
     let measured%0: Step<string> = closure index.main#1 []
     let written%1: Step<string> = closure index.main#2 []
     return {
@@ -45,7 +49,8 @@ fn index.main(): { generic: integer, nested: integer, optional: string, plain: i
         let written%4: integer = call index.runTwice(closure index.main#3 [], 7: integer)
         let written%5: integer = call index.runAll([measured%0, written%1]: Step<string>[], "ab")
         let written%6: string = add(add(call index.describe(coerce(null to Labelled<integer>)), ", "), call index.describe(coerce(record { 4: integer, "four" } to Labelled<integer>)))
-        record { written%4, written%5, written%6, written%3, written%2 }
+        let written%7: integer = call index.across(record { 9: integer })
+        record { written%4, written%5, written%6, written%3, written%7, written%2 }
     }
 }
 
