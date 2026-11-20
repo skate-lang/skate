@@ -57,8 +57,11 @@ module.exports = grammar({
 
     comment: (_) => token(seq('//', /[^\n]*/)),
 
-    identifier: (_) => /[A-Za-z_][A-Za-z0-9_]*/,
-    type_variable: (_) => /\$[A-Za-z_][A-Za-z0-9_]*/,
+    // A name is letters from any script (UAX #31). The compiler judges
+    // which ones it refuses (compatibility forms, invisible letters);
+    // the grammar only colours, so it takes them all.
+    identifier: (_) => /[_\p{XID_Start}][\p{XID_Continue}]*/,
+    type_variable: (_) => /\$[_\p{XID_Start}][\p{XID_Continue}]*/,
     hook_name: (_) => /@[A-Za-z_][A-Za-z0-9_]*/,
 
     number: (_) =>
@@ -534,7 +537,7 @@ module.exports = grammar({
         ),
       ),
 
-    template_placeholder: (_) => token(seq('{$', /[A-Za-z_][A-Za-z0-9_]*/, '}')),
+    template_placeholder: (_) => token(seq('{$', /[_\p{XID_Start}][\p{XID_Continue}]*/, '}')),
 
     template_hole: ($) => seq('{', $._expression, '}'),
   },
