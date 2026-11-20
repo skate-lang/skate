@@ -17,7 +17,7 @@ mod url;
 
 pub use escape::{BLOCKED_URL, escape, escape_text};
 pub use parse::parse;
-pub use url::is_safe_url;
+pub use url::{is_safe_url, scheme as url_scheme};
 
 use std::ops::Range;
 

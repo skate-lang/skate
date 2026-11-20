@@ -22,7 +22,7 @@ pub fn is_safe_url(value: &str) -> bool {
 
 /// The scheme the browser would read at the start of `value`, lowercase,
 /// or `None` for a relative URL.
-pub(crate) fn scheme(value: &str) -> Option<String> {
+pub fn scheme(value: &str) -> Option<String> {
     // The URL parser's own preprocessing: trim C0 controls and spaces,
     // then drop every tab and newline.
     let trimmed = value.trim_matches(|c: char| c <= ' ');
