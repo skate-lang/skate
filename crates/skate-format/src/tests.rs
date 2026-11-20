@@ -47,6 +47,36 @@ fn a_leading_byte_order_mark_is_removed() {
     assert_eq!(meaning(text), meaning("constant a = 1;\n"));
 }
 
+/// A name is written composed (NFC): `é` as one character, not `e` and
+/// U+0301. A string keeps its text, and so does a quoted key that isn't
+/// composed, which can't lose its quotes without changing the key.
+/// The feature case is `corpus/features/unicode_names`.
+#[test]
+fn names_are_written_composed_and_strings_as_they_are() {
+    let decomposed = "constant cafe\u{301} = 'cafe\u{301}';\n\
+                      constant t: Text<{ pre\u{301}nom: string }> = `{$pre\u{301}nom}`;\n\
+                      constant f = (x: $E\u{301}le\u{300}ve): $E\u{301}le\u{300}ve => x;\n";
+    let composed = "constant café = 'cafe\u{301}';\n\
+                    constant t: Text<{ prénom: string }> = `{$prénom}`;\n\
+                    constant f = (x: $Élève): $Élève => x;\n";
+    assert_eq!(fmt(decomposed), composed);
+    // The formatter's own check: the rewrite doesn't change the meaning.
+    assert_eq!(meaning(decomposed), meaning(composed));
+    // A string's spelling is its meaning, so `'é'` and `'e\u{301}'` differ.
+    assert_ne!(
+        meaning("constant a = 'é';\n"),
+        meaning("constant a = 'e\u{301}';\n")
+    );
+    assert_eq!(
+        fmt("constant a = { 'clé': 1 };\n"),
+        "constant a = { clé: 1 };\n"
+    );
+    assert_eq!(
+        fmt("constant a = { 'cle\u{301}': 1 };\n"),
+        "constant a = { 'cle\u{301}': 1 };\n"
+    );
+}
+
 #[test]
 fn files_with_errors_are_refused() {
     assert!(format("constant a = ;").is_err());

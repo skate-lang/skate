@@ -57,8 +57,10 @@ pub fn meaning(text: &str) -> String {
                         &token.text()[1..token.text().len() - 1]
                     )));
                 }
-                rowan::NodeOrToken::Token(token) if node.kind() == NAME_REF && key_position => {
-                    out.push_str(token.text());
+                // A name means its composed spelling, which is how
+                // the formatter writes it.
+                rowan::NodeOrToken::Token(token) if crate::format::is_name_token(token.kind()) => {
+                    out.push_str(&skate_syntax::names::normalized(token.text()));
                 }
                 rowan::NodeOrToken::Token(token) => out.push_str(token.text()),
             }

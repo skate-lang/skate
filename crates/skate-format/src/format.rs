@@ -198,8 +198,15 @@ impl Formatter {
     }
 
     /// A token as written, with its comments.
+    /// A token as written, except that a name is written composed
+    /// (NFC), the spelling Skate compares names in.
     fn tok(&mut self, token: &SyntaxToken) -> Doc {
-        self.tok_as(token, token.text().to_string())
+        let written = if is_name_token(token.kind()) {
+            skate_syntax::names::normalized(token.text()).into_owned()
+        } else {
+            token.text().to_string()
+        };
+        self.tok_as(token, written)
     }
 
     /// A token printed as `replacement`, with its comments.
@@ -257,11 +264,22 @@ impl Formatter {
                 entry.trailing = None;
             }
         }
-        let source = node.text().to_string();
-        let offset: usize = node.text_range().start().into();
-        let from = usize::from(first.text_range().start()) - offset;
-        let to = usize::from(last.text_range().end()) - offset;
-        concat(vec![leading, text(&source[from..to]), trailing])
+        // As written, except that the names in it (a placeholder's, or
+        // one in a hole) are written composed, as everywhere else.
+        let (from, to) = (first.text_range().start(), last.text_range().end());
+        let written: String = node
+            .descendants_with_tokens()
+            .filter_map(|element| element.into_token())
+            .filter(|token| token.text_range().start() >= from && token.text_range().end() <= to)
+            .map(|token| {
+                if is_name_token(token.kind()) {
+                    skate_syntax::names::normalized(token.text()).into_owned()
+                } else {
+                    token.text().to_string()
+                }
+            })
+            .collect();
+        concat(vec![leading, text(&written), trailing])
     }
 
     /// Formats any node by its kind.
@@ -329,7 +347,7 @@ impl Formatter {
                 .text()
                 .to_string()
                 .trim()
-                .starts_with(|c: char| c.is_ascii_uppercase());
+                .starts_with(char::is_uppercase);
         let mut first = vec![self.node(&head)];
         let mut rest = Vec::new();
         for (i, (field, call)) in links.iter().rev().enumerate() {
@@ -652,9 +670,10 @@ impl Formatter {
         };
         let raw = token.text();
         let inner = &raw[1..raw.len().saturating_sub(1)];
-        let plain_name = !inner.is_empty()
-            && inner.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
-            && inner.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+        // A key is text and keeps its spelling, so only one already
+        // composed may lose its quotes: as a name it would be composed.
+        let plain_name =
+            skate_syntax::names::is_name(inner) && skate_syntax::names::normalized(inner) == inner;
         if plain_name {
             self.tok_as(&token, inner.to_string())
         } else {
@@ -1126,6 +1145,12 @@ pub(crate) fn failure_argument(return_expr: &SyntaxNode) -> Option<SyntaxNode> {
     }
     let [argument] = child_nodes(&args).try_into().ok()?;
     (argument.kind() != NAMED_ARG).then_some(argument)
+}
+
+/// Whether a token of this kind is a name, or holds one after a sigil
+/// (`$Item`, `{$name}`).
+pub(crate) fn is_name_token(kind: SyntaxKind) -> bool {
+    matches!(kind, IDENT | TYPE_VAR | PLACEHOLDER | HOOK_NAME)
 }
 
 /// Rewrites a double-quoted string with single quotes: `"it's"` →
