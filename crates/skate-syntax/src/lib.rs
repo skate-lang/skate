@@ -6,6 +6,7 @@ pub mod docs;
 mod error;
 mod kind;
 mod lexer;
+pub mod names;
 mod parse;
 mod parser;
 mod tree;

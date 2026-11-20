@@ -90,9 +90,142 @@ fn lone_sigils() {
     insta::assert_snapshot!(dump("$ x @ 1"));
 }
 
+/// The non-trivia tokens of `text`, each with its kind and byte range.
+fn words(text: &str) -> Vec<(SyntaxKind, Range<usize>)> {
+    let lexed = LexedStr::new(text);
+    (0..lexed.len())
+        .filter(|&index| lexed.kind(index) != WHITESPACE)
+        .map(|index| (lexed.kind(index), lexed.range(index)))
+        .collect()
+}
+
+/// `(code, range)` for each error.
+fn errors(text: &str) -> Vec<(&'static str, Range<usize>)> {
+    LexedStr::new(text)
+        .errors()
+        .iter()
+        .map(|error| (error.code, error.range.clone()))
+        .collect()
+}
+
 #[test]
-fn non_ascii_names() {
-    insta::assert_snapshot!(dump("constant café = 1;"));
+fn names_take_letters_from_any_script() {
+    // Each is one name token covering every byte of the name: the
+    // Devanagari vowel sign and virama in `नमस्ते` are marks, which a
+    // name may hold after its first character, and so is the
+    // Arabic-Indic digit in `x٣`.
+    for (name, bytes) in [
+        ("café", 5),
+        ("cafe\u{301}", 6),
+        ("Élève", 7),
+        ("名前", 6),
+        ("नमस्ते", 18),
+        ("x٣", 3),
+        ("хорошо", 12),
+        ("setИмя", 9),
+    ] {
+        let text = format!("{name} ");
+        assert_eq!(words(&text), vec![(IDENT, 0..bytes)], "{name}");
+        assert_eq!(errors(&text), vec![], "{name}");
+    }
+}
+
+#[test]
+fn type_variables_and_placeholders_take_the_same_letters() {
+    assert_eq!(words("$Élément"), vec![(TYPE_VAR, 0..10)]);
+    assert_eq!(errors("$Élément"), vec![]);
+    let template = "`{$名前}`";
+    assert_eq!(
+        words(template),
+        vec![
+            (TEMPLATE_START, 0..1),
+            (PLACEHOLDER, 1..10),
+            (TEMPLATE_END, 10..11)
+        ]
+    );
+    assert_eq!(errors(template), vec![]);
+}
+
+#[test]
+fn a_keyword_is_recognised_however_its_letters_are_written() {
+    // No keyword has a letter outside ASCII, so the one way a keyword
+    // could be spelled differently is the Kelvin sign, which is `K`
+    // composed: a name, like `K`, and not refused.
+    assert_eq!(words("\u{212A}"), vec![(IDENT, 0..3)]);
+    assert_eq!(errors("\u{212A}"), vec![]);
+    assert_eq!(words("constant"), vec![(CONSTANT_KW, 0..8)]);
+}
+
+#[test]
+fn a_compatibility_letter_is_refused_with_its_plain_spelling() {
+    for (name, fixed) in [
+        ("ｕｓｅｒ", "user"),
+        ("ﬁle", "file"),
+        ("𝐱", "x"),
+        ("x²", "x2"),
+    ] {
+        let lexed = LexedStr::new(name);
+        let [error] = lexed.errors() else {
+            panic!("{name}: one error, got {:#?}", lexed.errors());
+        };
+        assert_eq!(error.code, "E0019", "{name}");
+        assert_eq!(error.range, 0..name.len(), "{name}");
+        let [fix] = error.fixes.as_slice() else {
+            panic!("{name}: one fix");
+        };
+        assert!(fix.mechanical, "{name}");
+        // Applying the edits, from the last, gives the plain name.
+        let mut applied = name.to_string();
+        for (range, replacement) in fix.edits.iter().rev() {
+            applied.replace_range(range.clone(), replacement);
+        }
+        assert_eq!(applied, fixed, "{name}");
+        assert_eq!(LexedStr::new(&applied).errors(), &[], "{name}");
+        // Still one name token, so the rest of the line parses.
+        assert_eq!(words(name), vec![(IDENT, 0..name.len())], "{name}");
+    }
+    assert_eq!(
+        LexedStr::new("ｕｓｅｒ").errors()[0].message,
+        "the name `ｕｓｅｒ` is written with full-width letters"
+    );
+    assert_eq!(
+        LexedStr::new("ﬁle").errors()[0].message,
+        "the name `ﬁle` is written with a ligature"
+    );
+}
+
+#[test]
+fn an_invisible_letter_is_refused_inside_a_name() {
+    // A zero-width joiner and a variation selector are `XID_Continue`,
+    // but show as nothing: E0018, fixed by removing them.
+    for (text, at) in [("a\u{200D}b", 1..4), ("ab\u{FE0F}c", 2..5)] {
+        assert_eq!(words(text), vec![(IDENT, 0..text.len())], "{text:?}");
+        assert_eq!(errors(text), vec![("E0018", at)], "{text:?}");
+    }
+    // A Hangul filler is a letter (category Lo) that shows as nothing,
+    // so alone it isn't a name.
+    assert_eq!(errors("\u{3164}"), vec![("E0018", 0..3)]);
+}
+
+#[test]
+fn a_name_cannot_start_with_a_mark_or_another_scripts_digit() {
+    assert_eq!(errors("\u{301}tat"), vec![("E0011", 0..2)]);
+    assert_eq!(
+        LexedStr::new("\u{301}tat").errors()[0].message,
+        "a name can't start with an accent or other mark on its own (U+0301)"
+    );
+    // A number in another script's digits: the whole thing is reported.
+    assert_eq!(errors("٣٤"), vec![("E0011", 0..4)]);
+    assert_eq!(
+        LexedStr::new("٣٤").errors()[0].message,
+        "numbers are written with the digits 0 to 9, not `٣٤`"
+    );
+    assert_eq!(errors("٣x"), vec![("E0011", 0..2)]);
+}
+
+#[test]
+fn emoji_are_not_names_yet() {
+    assert_eq!(errors("🚀"), vec![("E0001", 0..4)]);
 }
 
 #[test]
@@ -683,11 +816,11 @@ fn printable_escapes_what_cant_be_seen() {
     // Visible characters stay themselves, and a tab keeps its escape.
     assert_eq!(printable('é'), "é");
     assert_eq!(printable('\t'), "\\t");
-    // A non-ASCII name with an invisible character inside is quoted
+    // A name outside ASCII with an invisible character inside is quoted
     // without it.
     let lexed = LexedStr::new("constant caf\u{200B}é = 1;");
     let codes: Vec<_> = lexed.errors().iter().map(|error| error.code).collect();
-    assert_eq!(codes, ["E0018", "E0011"]);
+    assert_eq!(codes, ["E0018"]);
     for error in lexed.errors() {
         assert_says_nothing_hidden(error);
     }

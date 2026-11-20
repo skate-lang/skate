@@ -403,13 +403,7 @@ fn foreign_import(p: &mut Parser<'_>) -> bool {
 /// the conversion is certain (it was already a dotted path).
 fn import_path(quoted: &str) -> Option<(String, bool)> {
     let path = quoted.get(1..quoted.len().checked_sub(1)?)?;
-    let dotted = |s: &str| {
-        !s.is_empty()
-            && s.split('.').all(|part| {
-                part.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
-                    && part.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-            })
-    };
+    let dotted = |s: &str| !s.is_empty() && s.split('.').all(crate::names::is_name);
     if dotted(path) {
         return Some((path.to_string(), true));
     }
@@ -554,11 +548,7 @@ fn file_path_import(p: &mut Parser<'_>) -> bool {
     let relative = unquoted.strip_prefix("./").unwrap_or(unquoted);
     let relative = relative.strip_suffix(".sk8").unwrap_or(relative);
     let dotted = relative.replace('/', ".");
-    let is_dotted = !dotted.is_empty()
-        && dotted.split('.').all(|part| {
-            part.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
-                && part.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-        });
+    let is_dotted = !dotted.is_empty() && dotted.split('.').all(crate::names::is_name);
     let mut error = SyntaxError::new(
         "E0143",
         "import paths are dotted names from the source root, not file paths",

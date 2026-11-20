@@ -19,7 +19,17 @@ use std::ops::Range;
 use crate::SyntaxKind::{self, *};
 use crate::error::{Fix, SyntaxError};
 pub(crate) use hidden::visible;
+
+/// Whether `c` shows as nothing, or changes how the text around it
+/// shows: never part of a name.
+pub(crate) fn is_hidden(c: char) -> bool {
+    hidden(c).is_some()
+}
 use hidden::{Hidden, describe, escape, hidden};
+
+use crate::names::{
+    compatibility, compatibility_kind, is_name_continue, is_name_start, normalized,
+};
 
 mod brackets;
 mod hidden;
@@ -138,12 +148,81 @@ enum Mode {
     Template { start: usize },
 }
 
+/// A character that may start a name, before the exclusions the name
+/// check reports (invisible and compatibility characters).
 fn is_ident_start(c: char) -> bool {
-    c.is_ascii_alphabetic() || c == '_'
+    if c.is_ascii() {
+        c.is_ascii_alphabetic() || c == '_'
+    } else {
+        unicode_ident::is_xid_start(c)
+    }
 }
 
-fn is_ident_continue(c: char) -> bool {
-    c.is_ascii_alphanumeric() || c == '_'
+const NAME_RULE: &str = "A name starts with a letter or `_`, from any script, and goes on with letters, marks (such as accents), digits and `_`.";
+
+/// The phrase for one character of a compatibility `kind`, in a label:
+/// "the full-width form".
+fn compatibility_form(kind: &str) -> &'static str {
+    match kind {
+        "full-width letters" => "the full-width form",
+        "half-width letters" => "the half-width form",
+        "a ligature" => "a ligature",
+        "mathematical letters" => "a mathematical form",
+        "circled or enclosed letters" => "an enclosed form",
+        "a superscript or subscript" => "a superscript or subscript form",
+        "Roman numeral characters" => "a Roman numeral form",
+        _ => "a compatibility form",
+    }
+}
+
+/// E0011 for a name whose first character can't start one: a digit
+/// from another script, or a mark with no letter before it.
+fn bad_start(c: char, range: Range<usize>, shown: &str, whole: Range<usize>) -> SyntaxError {
+    let code = c as u32;
+    if c.is_numeric() && shown.chars().all(char::is_numeric) {
+        return SyntaxError::new(
+            "E0011",
+            format!("numbers are written with the digits 0 to 9, not `{shown}`"),
+            whole,
+            format!("U+{code:04X} is a digit from another script"),
+        )
+        .help(format!(
+            "write the number with the digits `0` to `9`; inside a name, after its first character, `{c}` is fine"
+        ));
+    }
+    if c.is_numeric() {
+        return SyntaxError::new(
+            "E0011",
+            format!(
+                "a name can't start with a digit, and `{shown}` starts with `{c}` (U+{code:04X})"
+            ),
+            range,
+            "a digit",
+        )
+        .note(NAME_RULE)
+        .help(format!("put a letter or `_` first, such as `_{shown}`"));
+    }
+    if unicode_normalization::char::is_combining_mark(c) {
+        let rest = &shown[c.len_utf8()..];
+        return SyntaxError::new(
+            "E0011",
+            format!("a name can't start with an accent or other mark on its own (U+{code:04X})"),
+            range,
+            "this mark has no letter before it",
+        )
+        .note("A mark written as a separate character attaches to the letter before it. Here there isn't one, so it would attach to whatever comes before the name.")
+        .help(format!(
+            "put the letter it belongs to first, or remove the mark, leaving `{rest}`"
+        ));
+    }
+    SyntaxError::new(
+        "E0011",
+        format!("a name can't start with `{c}` (U+{code:04X})"),
+        range,
+        "not a letter or `_`",
+    )
+    .note(NAME_RULE)
+    .help(format!("put a letter or `_` first, such as `_{shown}`"))
 }
 
 /// A character as it should appear in a message: itself when it's
@@ -211,10 +290,15 @@ fn hidden_error(
     }
 }
 
-/// Characters that look like part of a name, including non-ASCII letters
-/// (which are an error, but should stay inside one token).
+/// Characters that look like part of a name, including some a name
+/// can't hold (a superscript `²`), which stay inside the one token so
+/// they cost one diagnostic.
 fn is_wordlike(c: char) -> bool {
-    c.is_alphanumeric() || c == '_'
+    if c.is_ascii() {
+        c.is_ascii_alphanumeric() || c == '_'
+    } else {
+        c.is_alphanumeric() || unicode_ident::is_xid_continue(c)
+    }
 }
 
 impl<'a> Lexer<'a> {
@@ -294,7 +378,7 @@ impl<'a> Lexer<'a> {
             '$' | '@' => self.sigil_name(start, c),
             '`' => self.template_start(start),
             '{' | '}' => self.brace(start, c),
-            c if is_ident_start(c) || c.is_alphabetic() => self.word(start),
+            c if is_wordlike(c) => self.word(start),
             c if c.is_whitespace() => self.unusual_whitespace(start, c),
             _ => self.punctuation(start, c),
         }
@@ -379,21 +463,126 @@ impl<'a> Lexer<'a> {
         for &(at, c) in &inside {
             self.hidden_in_name(start, at, c, &shown, inside.len() == 1);
         }
-        let text = shown.as_str();
-        if !text.chars().all(is_ident_continue) {
-            let error = SyntaxError::new(
-                "E0011",
-                format!("the name `{text}` contains characters other than ASCII letters, digits and `_`"),
-                start..self.pos,
-                "non-ASCII name",
-            )
-            .note("For now, Skate names use only ASCII letters (a–z, A–Z), digits and `_`; rename it using only those.");
-            self.error(error);
-            self.push(IDENT, start);
+        if !self.check_name(start, &shown) {
+            // Digits from another script were meant as a number, not a
+            // name, so the checker isn't told about an unknown name.
+            let number = shown.chars().all(char::is_numeric);
+            self.push(if number { ERROR } else { IDENT }, start);
             return;
         }
-        let kind = SyntaxKind::from_word(text).unwrap_or(IDENT);
+        // Keywords are recognised in the spelling names are compared in.
+        let kind = SyntaxKind::from_word(&normalized(&shown)).unwrap_or(IDENT);
         self.push(kind, start);
+    }
+
+    /// Reports what stops the text from `start` to here being a name,
+    /// apart from hidden characters inside it, which `word` reports.
+    /// `shown` is the text without them. Returns whether it's a name.
+    fn check_name(&mut self, start: usize, shown: &str) -> bool {
+        if shown.is_ascii() {
+            return true;
+        }
+        // Each character a person can see, with its place in the file.
+        let seen: Vec<(Range<usize>, char)> = self.text[start..self.pos]
+            .char_indices()
+            .filter(|&(_, c)| hidden(c).is_none())
+            .map(|(i, c)| (start + i..start + i + c.len_utf8(), c))
+            .collect();
+        let Some((first_range, first)) = seen.first().cloned() else {
+            return true;
+        };
+        if !is_ident_start(first) && compatibility(first).is_none() {
+            self.error(bad_start(first, first_range, shown, start..self.pos));
+            return false;
+        }
+        // A compatibility form has an ordinary spelling to put in its
+        // place, when that spelling is itself made of name characters.
+        let compatible: Vec<(Range<usize>, char, Option<String>)> = seen
+            .iter()
+            .enumerate()
+            .filter_map(|(index, (range, c))| {
+                let plain = compatibility(*c)?;
+                let fits = plain.chars().enumerate().all(|(j, p)| {
+                    if index == 0 && j == 0 {
+                        is_name_start(p)
+                    } else {
+                        is_name_continue(p)
+                    }
+                });
+                Some((range.clone(), *c, fits.then_some(plain)))
+            })
+            .collect();
+        if let Some((_, c, Some(plain))) = compatible.first()
+            && compatible.iter().all(|(_, _, plain)| plain.is_some())
+        {
+            let fixed: String = seen
+                .iter()
+                .map(|(range, c)| {
+                    compatible
+                        .iter()
+                        .find(|(at, _, _)| at == range)
+                        .and_then(|(_, _, plain)| plain.clone())
+                        .unwrap_or_else(|| c.to_string())
+                })
+                .collect();
+            let fixed = normalized(&fixed).into_owned();
+            let kind = compatibility_kind(*c);
+            let (written, plain): (String, String) = if compatible.len() == 1 {
+                (c.to_string(), plain.clone())
+            } else {
+                compatible
+                    .iter()
+                    .map(|(_, c, plain)| (c.to_string(), plain.clone().unwrap_or_default()))
+                    .unzip()
+            };
+            let mut error = SyntaxError::new(
+                "E0019",
+                format!("the name `{shown}` is written with {kind}"),
+                start..self.pos,
+                format!("`{written}` is {} of `{plain}`", compatibility_form(kind)),
+            )
+            .note(format!(
+                "These are different characters from the ordinary ones, so `{shown}` and `{fixed}` would be two names that read the same. An input method left in full-width mode, or text copied from a document, usually causes this."
+            ));
+            error.fixes.push(Fix {
+                message: format!("write it with ordinary letters: `{fixed}`"),
+                edits: compatible
+                    .iter()
+                    .map(|(range, _, plain)| (range.clone(), plain.clone().unwrap_or_default()))
+                    .collect(),
+                mechanical: true,
+            });
+            self.error(error);
+            return false;
+        }
+        let odd = seen
+            .iter()
+            .enumerate()
+            .find(|(index, (_, c))| {
+                if *index == 0 {
+                    !is_name_start(*c)
+                } else {
+                    !is_name_continue(*c)
+                }
+            })
+            .map(|(_, found)| found);
+        if let Some((range, c)) = odd {
+            self.error(
+                SyntaxError::new(
+                    "E0011",
+                    format!(
+                        "the name `{shown}` holds `{c}` (U+{:04X}), which can't be part of a name",
+                        *c as u32
+                    ),
+                    range.clone(),
+                    "not a letter, mark, digit or `_`",
+                )
+                .note(NAME_RULE)
+                .help("remove it, or write the name with letters, digits and `_`"),
+            );
+            return false;
+        }
+        true
     }
 
     /// A hidden character at `at`, between two parts of the name that
@@ -523,7 +712,10 @@ impl<'a> Lexer<'a> {
     fn sigil_name(&mut self, start: usize, sigil: char) {
         self.bump();
         if self.peek().is_some_and(is_ident_start) {
-            self.eat_while(is_ident_continue);
+            let name_start = self.pos;
+            self.eat_while(is_wordlike);
+            let shown = self.text[name_start..self.pos].to_string();
+            self.check_name(name_start, &shown);
             self.push(if sigil == '$' { TYPE_VAR } else { HOOK_NAME }, start);
             return;
         }
@@ -543,7 +735,7 @@ impl<'a> Lexer<'a> {
         {
             let sigil_end = self.pos;
             self.pos += spaces;
-            self.eat_while(is_ident_continue);
+            self.eat_while(is_wordlike);
             self.error(
                 SyntaxError::new(
                     "E0015",
@@ -1238,13 +1430,14 @@ impl<'a> Lexer<'a> {
     /// a hole, with an error explaining the placeholder form.
     fn placeholder(&mut self, start: usize) {
         let rest = &self.rest()[2..];
-        let name_len = rest
-            .find(|c: char| !is_ident_continue(c))
-            .unwrap_or(rest.len());
+        let name_len = rest.find(|c: char| !is_wordlike(c)).unwrap_or(rest.len());
         let name = &rest[..name_len];
         let well_formed = name.starts_with(is_ident_start) && rest[name_len..].starts_with('}');
         if well_formed {
-            self.pos += 2 + name_len + 1;
+            let shown = name.to_string();
+            self.pos += 2 + name_len;
+            self.check_name(start + 2, &shown);
+            self.pos += 1;
             self.push(PLACEHOLDER, start);
             return;
         }
