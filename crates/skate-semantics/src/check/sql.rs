@@ -141,7 +141,8 @@ impl Checker<'_> {
         match place {
             Place::Value if self.bindable(value.ty).is_some() => Some(SqlPart::Bind(value)),
             Place::Value => {
-                let hint = self.unbindable_hint(value.ty);
+                let written = node.text().to_string().trim().to_string();
+                let hint = self.unbindable_hint(value.ty, &written);
                 self.analysis.diagnostics.push(errors::not_bindable(
                     file,
                     trimmed_range(&node),
@@ -264,7 +265,7 @@ impl Checker<'_> {
         Some(how)
     }
 
-    fn unbindable_hint(&self, ty: TypeId) -> String {
+    fn unbindable_hint(&self, ty: TypeId, written: &str) -> String {
         let types = &self.sig.types;
         let members = types.members(ty);
         let wide = members
@@ -285,7 +286,18 @@ impl Checker<'_> {
         {
             return "bind each value in its own hole; `IN {list}` isn't supported yet".to_string();
         }
-        "bind one of the record's fields, such as `{user.id}`".to_string()
+        // A record's own first field, so the fix names one it has.
+        let first = match types.kind(ty) {
+            TypeKind::Record(fields) => fields.first().map(|f| f.name.clone()),
+            TypeKind::Named(decl, _) => types.decl(*decl).fields.first().map(|f| f.name.clone()),
+            _ => None,
+        };
+        match first {
+            Some(field) => {
+                format!("bind one of the record's fields, such as `{{{written}.{field}}}`")
+            }
+            None => "bind one of the record's fields, such as `{user.id}`".to_string(),
+        }
     }
 
     /// Whether every member is text (for an identifier).
