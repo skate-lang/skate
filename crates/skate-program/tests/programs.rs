@@ -327,7 +327,7 @@ fn an_embedded_file_is_read_when_the_program_is_compiled() {
     // Written by hand from the files: `shasum -a 256`, `xxd`.
     assert_eq!(
         from_source,
-        "{ emptyLength: 0, oneHash: 'b640e840b19d378660b32fb51ae18d67dccb4a8596a29e7bd72c1b2ae5928f41', oneHex: '66697273740a', onePath: 'assets/one.txt', rawHash: 'c933d2fe5a3675b959c287c271739ac2db888cc8c0d68c1c5b58ac5b80f5d735', rawHex: 'ff000a', same: true, twoHash: '3baf320cb9f62723f07edb981e6f77803fd3427ac480775f2baa925055fed116', twoHex: '7365636e640a' }"
+        "{ emptyLength: 0, oneHash: 'b640e840b19d378660b32fb51ae18d67dccb4a8596a29e7bd72c1b2ae5928f41', oneHex: '66697273740a', oneName: 'one.txt', onePath: 'assets/one.txt', rawHash: 'c933d2fe5a3675b959c287c271739ac2db888cc8c0d68c1c5b58ac5b80f5d735', rawHex: 'ff000a', same: true, twoHash: '3baf320cb9f62723f07edb981e6f77803fd3427ac480775f2baa925055fed116', twoHex: '7365636e640a' }"
     );
     let project = Project::from_config(&config).unwrap();
     let bytes = skate_program::compile(&project).unwrap().to_bytes();

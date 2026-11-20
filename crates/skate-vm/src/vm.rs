@@ -1631,10 +1631,12 @@ impl<'c> Vm<'c> {
             Constant::Embedded(i) => {
                 // The verifier checked the index.
                 let file = &self.code.embedded[*i as usize];
+                let name = file.path.rsplit('/').next().unwrap_or(&file.path);
                 self.std_record(
                     "EmbeddedFileData",
                     &[
                         ("storedPath", Value::str(file.path.clone())),
+                        ("storedName", Value::str(name.to_string())),
                         ("storedContents", Value::bytes(file.contents.clone())),
                         ("storedHash", Value::bytes(file.hash.to_vec())),
                     ],

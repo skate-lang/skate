@@ -12,7 +12,12 @@ import @skate.typing [opaque];
 // What an embedded file holds. In this file, `.` reaches these fields
 // (`self.storedPath`), so they aren't named like the properties below:
 // a property named like a field is refused (E0215).
-type EmbeddedFileData = { storedPath: string, storedContents: bytes, storedHash: bytes };
+type EmbeddedFileData = {
+    storedPath: string,
+    storedName: string,
+    storedContents: bytes,
+    storedHash: bytes,
+};
 
 // A file that is part of the program. Only `embedFile` makes one.
 export type EmbeddedFile = opaque(EmbeddedFileData);
@@ -24,10 +29,22 @@ export type EmbeddedFile = opaque(EmbeddedFileData);
 // an error from `skate check`. Its name must match the file's exactly,
 // capitals included, and it can't be outside the project, start with
 // `.`, or be a link.
+//
+// For a file whose name a build changes, `path` may be a pattern that
+// matches exactly one file: `embedFile('assets/app.*.css')`, where `*`
+// stands for any characters within one part of the path, never `/`.
+// No match, or more than one, is an error from `skate check`.
 export constant embedFile = (path: string): EmbeddedFile => native;
 
-// The path as written in `embedFile`: `'assets/site.css'`.
+// The path of the file read, from the folder that holds `skate.toml`:
+// `'assets/site.css'` as written, or `'assets/app.3f9a1c.css'` for the
+// pattern `'assets/app.*.css'`.
 export property path = (self: EmbeddedFile): string => self.storedPath;
+
+// The last part of `path`, the file's own name: `'app.3f9a1c.css'`.
+// Known when the program is compiled, so `` `/{css.name}` `` is a fixed
+// route path for `addFile`.
+export property name = (self: EmbeddedFile): string => self.storedName;
 
 // The file's bytes, exactly as they were on disk.
 export property contents = (self: EmbeddedFile): bytes => self.storedContents;

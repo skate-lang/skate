@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`embedFile` makes a file part of the program when it's compiled: its path as written, its bytes untouched, and their SHA-256"
+description: "`embedFile` makes a file part of the program when it's compiled: its path as written, its name, its bytes untouched, and their SHA-256"
 ---
 global g15 one: EmbeddedFile = index.one
 global g16 two: EmbeddedFile = index.two
@@ -20,10 +20,10 @@ embedded #1 'assets/two.txt': 6 bytes, sha256 3baf320c…
 embedded #2 'assets/raw.bin': 3 bytes, sha256 c933d2fe…
 embedded #3 'assets/empty.txt': 0 bytes, sha256 e3b0c442…
 
-fn index.main(): { emptyLength: integer, oneHash: string, oneHex: string, onePath: string, rawHash: string, rawHex: string, same: boolean, twoHash: string, twoHex: string } {
+fn index.main(): { emptyLength: integer, oneHash: string, oneHex: string, oneName: string, onePath: string, rawHash: string, rawHex: string, same: boolean, twoHash: string, twoHex: string } {
     let raw%0: EmbeddedFile = embedded #2
     let again%1: EmbeddedFile = embedded #0
-    return record { call @skate.bytes.bytes.length(call @skate.embed.EmbeddedFile.contents(embedded #3)), call @skate.bytes.bytes.toHex(call @skate.embed.EmbeddedFile.hash(g15)), call @skate.bytes.bytes.toHex(call @skate.embed.EmbeddedFile.contents(g15)), call @skate.embed.EmbeddedFile.path(g15), call @skate.bytes.bytes.toHex(call @skate.embed.EmbeddedFile.hash(raw%0)), call @skate.bytes.bytes.toHex(call @skate.embed.EmbeddedFile.contents(raw%0)), and(equal(call @skate.embed.EmbeddedFile.hash(again%1), call @skate.embed.EmbeddedFile.hash(g15)), equal(call @skate.embed.EmbeddedFile.path(again%1), call @skate.embed.EmbeddedFile.path(g15))), call @skate.bytes.bytes.toHex(call @skate.embed.EmbeddedFile.hash(g16)), call @skate.bytes.bytes.toHex(call @skate.embed.EmbeddedFile.contents(g16)) }
+    return record { call @skate.bytes.bytes.length(call @skate.embed.EmbeddedFile.contents(embedded #3)), call @skate.bytes.bytes.toHex(call @skate.embed.EmbeddedFile.hash(g15)), call @skate.bytes.bytes.toHex(call @skate.embed.EmbeddedFile.contents(g15)), call @skate.embed.EmbeddedFile.name(g15), call @skate.embed.EmbeddedFile.path(g15), call @skate.bytes.bytes.toHex(call @skate.embed.EmbeddedFile.hash(raw%0)), call @skate.bytes.bytes.toHex(call @skate.embed.EmbeddedFile.contents(raw%0)), and(equal(call @skate.embed.EmbeddedFile.hash(again%1), call @skate.embed.EmbeddedFile.hash(g15)), equal(call @skate.embed.EmbeddedFile.path(again%1), call @skate.embed.EmbeddedFile.path(g15))), call @skate.bytes.bytes.toHex(call @skate.embed.EmbeddedFile.hash(g16)), call @skate.bytes.bytes.toHex(call @skate.embed.EmbeddedFile.contents(g16)) }
 }
 
 fn index.one(): EmbeddedFile {
