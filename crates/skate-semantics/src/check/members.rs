@@ -1482,6 +1482,18 @@ impl Checker<'_> {
             && let Some(declared) = self.local_members.get(&(decl, name.clone())).cloned()
             && let Some((local, ty, _)) = self.local(declared.start)
         {
+            // `made.shown()` for a getter, which is read without `()`.
+            if self.local_getters.contains(&(decl, name.clone())) {
+                let call = trimmed_range(node);
+                self.analysis.diagnostics.push(property_called(
+                    file,
+                    name_range(&name_node).start..call.end,
+                    &name,
+                    name_range(&name_node).end..call.end,
+                ));
+                self.check_args_loosely(args);
+                return self.error_expr(node);
+            }
             // Resolution can't reach a member name -- it needs the
             // receiver's type -- so the only record that this local is
             // used is the one made here.
@@ -1806,6 +1818,125 @@ impl Checker<'_> {
         Some(self.make(base, ExprKind::Local(local), ty))
     }
 
+    /// The getters of a local type: each one's function is a local made
+    /// where the type is declared, as a local `self` function is, so it
+    /// can use what the block declared before it.
+    pub(super) fn local_getters(&mut self, type_decl: &SyntaxNode, out: &mut Vec<Stmt>) {
+        let file = self.file();
+        let Some(type_name) = type_decl.children().find(|c| c.kind() == NAME) else {
+            return;
+        };
+        let Some(crate::signatures::TypeEntry::Decl(decl)) = self
+            .sig
+            .entries
+            .get(&(file, name_range(&type_name).start))
+            .copied()
+        else {
+            return;
+        };
+        let Some(body) = type_decl.children().find(|c| c.kind() == RECORD_TYPE) else {
+            return;
+        };
+        // `self` is the type with its own variables, which the getter's
+        // type may use too.
+        let params = self.sig.types.decl(decl).params.clone();
+        let args: Vec<TypeId> = params
+            .iter()
+            .map(|&p| self.sig.types.intern(TypeKind::Param(p)))
+            .collect();
+        let receiver = self.sig.types.intern(TypeKind::Named(decl, args.clone()));
+        let mut vars = self
+            .frames
+            .last()
+            .map(|f| f.vars.clone())
+            .unwrap_or_default();
+        vars.open = false;
+        for (&param, &ty) in params.iter().zip(&args) {
+            vars.names.insert(self.sig.types.display(ty), param);
+        }
+        let type_name = name_text(&type_name);
+        for getter in body.children().filter(|c| c.kind() == RECORD_TYPE_GETTER) {
+            // One without a function is a requirement, lowered with the
+            // type.
+            let (Some(name), Some(lambda)) = (
+                getter.children().find(|c| c.kind() == NAME),
+                getter.children().find(|c| c.kind() == LAMBDA_EXPR),
+            ) else {
+                continue;
+            };
+            let member = name_text(&name);
+            self.check_getter_lambda(file, &member, &getter, &lambda);
+            let ret = getter
+                .children()
+                .find(|c| c.kind() == TYPE_ANNOTATION)
+                .and_then(|a| a.children().find(|c| c.kind().is_type()))
+                .map(|t| self.sig.lower(self.analysis, file, &t, &mut vars))
+                .unwrap_or(self.sig.types.error);
+            let ty = self.sig.types.intern(TypeKind::Function(FnType {
+                params: vec![FnParam {
+                    name: "self".to_string(),
+                    ty: receiver,
+                    has_default: false,
+                }],
+                ret,
+            }));
+            let function = self.check(&lambda, ty);
+            let local = self.new_local(&format!("{type_name}.{member}"), ty, false);
+            self.bind_name(&name, local);
+            out.push(Stmt::Let(local, function));
+            self.local_members
+                .insert((decl, member.clone()), name_range(&name));
+            self.local_getters.insert((decl, member));
+        }
+    }
+
+    /// `value.name` for a local type's getter: a call of the function
+    /// its declaration made.
+    pub(super) fn local_getter_read(
+        &mut self,
+        node: &SyntaxNode,
+        name_node: &SyntaxNode,
+        value: Expr,
+        nullable: bool,
+        present_ty: TypeId,
+    ) -> Option<Expr> {
+        let TypeKind::Named(decl, args) = self.sig.types.kind(present_ty).clone() else {
+            return None;
+        };
+        let name = name_text(name_node);
+        if !self.local_getters.contains(&(decl, name.clone())) {
+            return None;
+        }
+        let declared = self.local_members.get(&(decl, name)).cloned()?;
+        let (local, ty, _) = self.local(declared.start)?;
+        self.resolve_member(name_node, declared);
+        let TypeKind::Function(function) = self.sig.types.kind(ty).clone() else {
+            return None;
+        };
+        // A generic local type's getter gives its type in the receiver's
+        // own arguments.
+        let params = self.sig.types.decl(decl).params.clone();
+        let map: HashMap<_, _> = params.into_iter().zip(args).collect();
+        let ret = self.sig.types.substitute(function.ret, &map);
+        let callee = self.make(name_node, ExprKind::Local(local), ty);
+        Some(self.null_safe(
+            node,
+            value,
+            nullable,
+            present_ty,
+            move |checker, present| {
+                checker.make(
+                    node,
+                    ExprKind::CallValue {
+                        callee: Box::new(callee),
+                        args: vec![present],
+                    },
+                    ret,
+                )
+            },
+        ))
+    }
+
     /// Records that the member name at `name_node` refers to a local, so
     /// that going to its definition -- and the unused-value lint -- find
     /// it like any other use of the name.
@@ -2075,11 +2206,11 @@ impl Checker<'_> {
     /// record it's in, and doesn't repeat the getter's own type.
     pub(super) fn check_getter_lambda(
         &mut self,
-        def: &crate::Def,
+        file: FileId,
+        name: &str,
         getter: &SyntaxNode,
         lambda: &SyntaxNode,
     ) {
-        let file = def.file;
         let type_name = getter
             .ancestors()
             .find(|a| a.kind() == TYPE_DECL)
@@ -2091,11 +2222,9 @@ impl Checker<'_> {
             .find(|c| c.kind() == PARAM_LIST)
             .and_then(|list| list.children().find(|c| c.kind() == PARAM));
         let Some(first) = first else {
-            self.analysis.diagnostics.push(getter_without_self(
-                file,
-                trimmed_range(lambda),
-                &def.name,
-            ));
+            self.analysis
+                .diagnostics
+                .push(getter_without_self(file, trimmed_range(lambda), name));
             return;
         };
         let is_self = first
@@ -2104,11 +2233,9 @@ impl Checker<'_> {
             .and_then(|pattern| pattern.children().find(|c| c.kind() == NAME))
             .is_some_and(|name| crate::collect::name_text(&name) == "self");
         if !is_self {
-            self.analysis.diagnostics.push(getter_without_self(
-                file,
-                trimmed_range(&first),
-                &def.name,
-            ));
+            self.analysis
+                .diagnostics
+                .push(getter_without_self(file, trimmed_range(&first), name));
         }
         if let Some(annotation) = first.children().find(|c| c.kind() == TYPE_ANNOTATION)
             && annotation
@@ -2118,7 +2245,7 @@ impl Checker<'_> {
             self.analysis.diagnostics.push(property_changes_self(
                 file,
                 trimmed_range(&first),
-                &def.name,
+                name,
             ));
         } else if let Some(annotation) = first.children().find(|c| c.kind() == TYPE_ANNOTATION) {
             let written = annotation
@@ -2131,18 +2258,16 @@ impl Checker<'_> {
                 self.analysis.diagnostics.push(getter_self_type(
                     file,
                     trimmed_range(&annotation),
-                    &def.name,
+                    name,
                     &type_name,
                     &written,
                 ));
             }
         }
         if let Some(ret) = lambda.children().find(|c| c.kind() == RET_TYPE) {
-            self.analysis.diagnostics.push(getter_return_type(
-                file,
-                trimmed_range(&ret),
-                &def.name,
-            ));
+            self.analysis
+                .diagnostics
+                .push(getter_return_type(file, trimmed_range(&ret), name));
         }
     }
 

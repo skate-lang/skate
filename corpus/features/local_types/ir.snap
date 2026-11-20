@@ -42,16 +42,41 @@ fn index.boxed(item%0: $Item, label%1: string): string {
     return box%2.label#1
 }
 
-fn index.main(): { boxed: string, narrowed: string, rows: string, typed: string } {
+fn index.getters(title%0: string): string {
+    let Person.addressed%1: (self: Person) => string = closure index.getters#1 [title%0]
+    let Person.shouted%2: (self: Person) => string = closure index.getters#2 [Person.addressed%1]
+    let Pair.both%3: (self: Pair<$Item>) => $Item[] = closure index.getters#3 []
+    let ada%4: Person = Person { "Ada" }
+    let nobody%5: Person | null = coerce(null to Person | null)
+    return add(add(add(add(add(add(call_value Person.addressed%1(ada%4), "/"), call_value Person.shouted%2(ada%4)), "/"), or_else({
+        let value%6: Person | null = nobody%5
+        if(test(value%6 is null), coerce(null to string | null), coerce(call_value Person.addressed%1(downcast(value%6 to Person)) to string | null))
+    }, "none")), "/"), to_text(call @skate.array.$Item[].length(call_value Pair.both%3(Pair { 4: integer }))))
+}
+
+fn index.main(): { boxed: string, getters: string, narrowed: string, rows: string, typed: string } {
     return {
         let written%0: string = call index.rows()
         let written%1: string = call index.typed()
         let written%2: string = call index.narrowed(3: integer)
         let written%3: string = call index.boxed(7: integer, "seven")
-        record { written%3, written%2, written%0, written%1 }
+        let written%4: string = call index.getters("Dr")
+        record { written%3, written%4, written%2, written%0, written%1 }
     }
 }
 
 fn index.typed#1(self%0: Money): string {
     return add(to_text(self%0.cents#0), "c")
+}
+
+fn index.getters#1(self%0: Person): string captures [title%1: string] {
+    return add(add(title%1, " "), self%0.name#0)
+}
+
+fn index.getters#2(self%0: Person): string captures [Person.addressed%1: (self: Person) => string] {
+    return call @skate.string.string.toUpperCase(call_value Person.addressed%1(self%0))
+}
+
+fn index.getters#3(self%0: Pair<$Item>): $Item[] {
+    return [self%0.item#0, self%0.item#0]: $Item[]
 }

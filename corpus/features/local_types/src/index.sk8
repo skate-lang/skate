@@ -1,6 +1,6 @@
 // feature: a `type` declared inside a function, nominal and scoped to its block
 // describes: "Local types"
-// expect: { boxed: 'seven', narrowed: '3', rows: '1:a/2:b', typed: '5c' }
+// expect: { boxed: 'seven', getters: 'Dr Ada/DR ADA/none/2', narrowed: '3', rows: '1:a/2:b', typed: '5c' }
 
 // A local type behaves exactly like a top-level one, scoped to its
 // block: it is nominal, it is constructed by name, and it can be
@@ -39,9 +39,33 @@ constant boxed = (item: $Item, label: string): string => {
     return box.label;
 };
 
+// Its getters are read without `()`, as a top-level type's are. Each
+// can use the enclosing function's values and the getters before it.
+constant getters = (title: string): string => {
+    type Person = {
+        name: string,
+        getter addressed: string = (self) => `{title} {self.name}`,
+        getter shouted: string = (self) => self.addressed.toUpperCase(),
+    };
+    type Pair<$Item> = {
+        item: $Item,
+        getter both: $Item[] = (self) => [self.item, self.item],
+    };
+    constant ada = Person({ name: 'Ada' });
+    constant nobody: Person | null = null;
+    return `{ada.addressed}/{ada.shouted}/{nobody?.addressed ?? 'none'}/{Pair({ item: 4 }).both.length}`;
+};
+
 export constant main = (): {
     rows: string,
     typed: string,
     narrowed: string,
     boxed: string,
-} => ({ rows: rows(), typed: typed(), narrowed: narrowed(3), boxed: boxed(7, 'seven') });
+    getters: string,
+} => ({
+    rows: rows(),
+    typed: typed(),
+    narrowed: narrowed(3),
+    boxed: boxed(7, 'seven'),
+    getters: getters('Dr'),
+});

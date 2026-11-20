@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a local type's getter is read without `()`, as a top-level type's is"
+---
+error[E0422]: `label` is a property, so it's read without `()`
+   ╭▸ src/index.sk8:10:39
+   │
+10 │     return Product({ title: 'Lamp' }).label();
+   │                                       ━━━━━━━ called like a function
+   │
+   ╰ note: A property is a fact about a value, read like a field: `items.length`, `user.fullName`.
+help: remove the `()` (`skate check --write` can apply this)
+   ╭╴
+10 -     return Product({ title: 'Lamp' }).label();
+10 +     return Product({ title: 'Lamp' }).label;
+   ╰╴

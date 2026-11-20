@@ -711,6 +711,9 @@ do for you.
   log('first') }` the call written second ran first. A parameter's
   default now runs after every argument written. Everything else was
   already evaluated left to right.
+- A getter in the body of a type declared inside a function is a
+  member, as a top-level type's is. Reading it was E0325, "no field,
+  property or function".
 
 ## 0.2 (2026-11-16)
 

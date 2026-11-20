@@ -72,25 +72,81 @@ fn index.boxed (src/index.sk8) params=2 captures=0 frame=5
     3  GetField r3, r2, .label, #1          ; 39:12
     4  Return r3
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=14
-    ; r0=written r1=written r2=written r3=written
-    0  Call r5, index.rows                  ; 47:15
-    1  Move r0, r5
-    2  Call r6, index.typed                 ; 47:30
-    3  Move r1, r6
-    4  LoadInt r7, 3                        ; 47:58
-    5  Call r7, index.narrowed              ; 47:49
-    6  Move r2, r7
-    7  LoadInt r8, 7                        ; 47:75
-    8  LoadConst r9, "seven"                ; 47:78
-    9  Call r8, index.boxed                 ; 47:69
-   10  Move r3, r8
-   11  Move r10, r3
-   12  Move r11, r2                         ; 47:49
-   13  Move r12, r0                         ; 47:15
-   14  Move r13, r1                         ; 47:30
-   15  MakeRecord r4, { boxed: string, narrowed: string, rows: string, typed: string }, r10 ; 47:7
-   16  Return r4
+fn index.getters (src/index.sk8) params=1 captures=0 frame=33
+    ; r0=title r1=Person.addressed r2=Person.shouted r3=Pair.both r4=ada r5=nobody r6=value
+    0  Move r8, r0                          ; 47:36
+    1  MakeClosure r7, index.getters#1
+    2  Move r1, r7
+    3  Copy r8, r1                          ; 48:34
+    4  MakeClosure r7, index.getters#2
+    5  Move r2, r7
+    6  MakeClosure r7, index.getters#3      ; 52:32
+    7  Move r3, r7
+    8  LoadConst r7, "Ada"                  ; 54:35
+    9  MakeRecord r4, Person, r7            ; 54:27
+   10  LoadNull r5                          ; 55:38
+   11  Copy r14, r1                         ; 56:18
+   12  Copy r15, r4                         ; 56:14
+   13  CallClosure r14, r15, 1
+   14  Move r13, r15
+   15  LoadConst r16, "/"                   ; 56:12
+   16  ConcatStr r12, r13, r16
+   17  Move r18, r2                         ; 56:34
+   18  Move r19, r4                         ; 56:30
+   19  CallClosure r18, r19, 1
+   20  Move r17, r19
+   21  ConcatStr r11, r12, r17              ; 56:12
+   22  LoadConst r20, "/"
+   23  ConcatStr r10, r11, r20
+   24  Move r6, r5                          ; 56:44
+   25  IsNull r22, r6
+   26  JumpIfFalse r22, -> 29
+   27  LoadNull r21
+   28  Jump -> 33
+   29  Move r23, r1                         ; 56:52
+   30  Move r24, r6                         ; 56:44
+   31  CallClosure r23, r24, 1
+   32  Move r21, r24
+   33  IsNull r25, r21
+   34  JumpIfFalse r25, -> 36
+   35  LoadConst r21, "none"                ; 56:65
+   36  ConcatStr r9, r10, r21               ; 56:12
+   37  LoadConst r26, "/"
+   38  ConcatStr r8, r9, r26
+   39  Move r30, r3                         ; 56:92
+   40  LoadInt r32, 4                       ; 56:87
+   41  MakeRecord r31, Pair, r32            ; 56:79
+   42  CallClosure r30, r31, 1              ; 56:74
+   43  Move r29, r31
+   44  Call r29, @skate.array.$Item[].length
+   45  Move r28, r29
+   46  ToText r27, r28, s64
+   47  ConcatStr r7, r8, r27                ; 56:12
+   48  Return r7
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=17
+    ; r0=written r1=written r2=written r3=written r4=written
+    0  Call r6, index.rows                  ; 66:11
+    1  Move r0, r6
+    2  Call r7, index.typed                 ; 67:12
+    3  Move r1, r7
+    4  LoadInt r8, 3                        ; 68:24
+    5  Call r8, index.narrowed              ; 68:15
+    6  Move r2, r8
+    7  LoadInt r9, 7                        ; 69:18
+    8  LoadConst r10, "seven"               ; 69:21
+    9  Call r9, index.boxed                 ; 69:12
+   10  Move r3, r9
+   11  LoadConst r11, "Dr"                  ; 70:22
+   12  Call r11, index.getters              ; 70:14
+   13  Move r4, r11
+   14  Move r12, r3                         ; 69:12
+   15  Move r13, r4                         ; 70:14
+   16  Move r14, r2                         ; 68:15
+   17  Move r15, r0                         ; 66:11
+   18  Move r16, r1                         ; 67:12
+   19  MakeRecord r5, { boxed: string, getters: string, narrowed: string, rows: string, typed: string }, r12 ; 65:7
+   20  Return r5
 
 fn index.typed#1 (src/index.sk8) params=1 captures=0 frame=5
     ; r0=self
@@ -99,3 +155,30 @@ fn index.typed#1 (src/index.sk8) params=1 captures=0 frame=5
     2  LoadConst r4, "c"                    ; 21:47
     3  ConcatStr r1, r2, r4
     4  Return r1
+
+fn index.getters#1 (src/index.sk8) params=1 captures=1 frame=6
+    ; r0=self r1=title
+    0  GetCapture r1, capture 0
+    1  LoadConst r4, " "                    ; 47:46
+    2  ConcatStr r3, r1, r4
+    3  GetField r5, r0, .name, #0           ; 47:56
+    4  ConcatStr r2, r3, r5                 ; 47:46
+    5  Return r2
+
+fn index.getters#2 (src/index.sk8) params=1 captures=1 frame=6
+    ; r0=self r1=Person.addressed
+    0  GetCapture r1, capture 0
+    1  Move r4, r1                          ; 48:49
+    2  Move r5, r0                          ; 48:44
+    3  CallClosure r4, r5, 1
+    4  Move r3, r5
+    5  Call r3, @skate.string.string.toUpperCase
+    6  Move r2, r3
+    7  Return r2
+
+fn index.getters#3 (src/index.sk8) params=1 captures=0 frame=4
+    ; r0=self
+    0  GetField r2, r0, .item, #0           ; 52:43
+    1  GetField r3, r0, .item, #0           ; 52:54
+    2  MakeArray r1, r2, 2                  ; 52:42
+    3  Return r1

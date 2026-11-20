@@ -150,6 +150,8 @@ struct Checker<'a> {
     /// `self` functions and associated declarations of local types: the
     /// range of the name the local holding each is declared with.
     local_members: HashMap<(crate::types::TypeDeclId, String), Range<usize>>,
+    /// Which of `local_members` are getters, read without `()`.
+    local_getters: std::collections::HashSet<(crate::types::TypeDeclId, String)>,
     /// The `mutable self` function whose receiver is being worked out as
     /// a place, so an error says what changes it.
     changed_by: Option<String>,
@@ -214,6 +216,7 @@ pub(crate) fn check(
         expr_types: Vec::new(),
         changed_by: None,
         local_members: HashMap::new(),
+        local_getters: std::collections::HashSet::new(),
         narrowed: Vec::new(),
         tests: HashMap::new(),
         afters: HashMap::new(),
@@ -467,7 +470,7 @@ impl Checker<'_> {
         // its name.
         let file = def.file;
         if decl.kind() == RECORD_TYPE_GETTER {
-            self.check_getter_lambda(def, &decl, &lambda);
+            self.check_getter_lambda(def.file, &def.name, &decl, &lambda);
         } else if decl.kind() == RECORD_TYPE_SETTER {
             self.check_setter_lambda(id, def, &decl, &lambda);
         } else if let Some(list) = lambda.children().find(|c| c.kind() == PARAM_LIST) {
@@ -1067,8 +1070,9 @@ impl Checker<'_> {
                 out.push(Stmt::Loop(loop_body));
             }
             FOR_STMT => self.for_stmt(stmt, out),
-            // Local types were declared with the block.
-            TYPE_DECL => {}
+            // Local types were declared with the block; their getters
+            // are functions made where the type is declared.
+            TYPE_DECL => self.local_getters(stmt, out),
             _ => {}
         }
     }
@@ -4072,6 +4076,11 @@ impl Checker<'_> {
         // Not a field: a property, a `self` function missing its `()`, or
         // nothing.
         let Some(index) = index else {
+            if let Some(read) =
+                self.local_getter_read(node, &name_node, value.clone(), nullable, base_ty)
+            {
+                return read;
+            }
             match self.find_self_function(base_ty, &name) {
                 Some(def) if self.is_property(def) => {
                     self.check_visible(&name_node, def);

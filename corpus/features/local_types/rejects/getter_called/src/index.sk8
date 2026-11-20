@@ -1,0 +1,13 @@
+// feature: a local type's getter is read without `()`, as a top-level type's is
+// describes: "Local types"
+// expect: error E0422
+
+constant label = (): string => {
+    type Product = {
+        title: string,
+        getter label: string = (self) => `{self.title}!`,
+    };
+    return Product({ title: 'Lamp' }).label();
+};
+
+export constant main = (): string => label();

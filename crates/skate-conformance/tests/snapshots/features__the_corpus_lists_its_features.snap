@@ -200,7 +200,8 @@ jwt: a stateless signed token (a JWT, HS256) built in plain Skate from the stand
 leaving_arms: an arm of a `match` expression may be a block when it ends by leaving, so it can log on its way out -> { found: 'hi Ada', kinds: '104/7/8', logged: 'no user', missing: 'nobody' }
 leaving_arms/rejects/block_that_stays: a block arm in a `match` expression that doesn't leave has no value to give -> error E0520
 leaving_arms/rejects/break_in_an_expression_doesnt_return: a loop left by a `break` inside an expression ends, so a function whose last statement is that loop can end without returning -> error E0351
-local_types: a `type` declared inside a function, nominal and scoped to its block -> { boxed: 'seven', narrowed: '3', rows: '1:a/2:b', typed: '5c' }
+local_types: a `type` declared inside a function, nominal and scoped to its block -> { boxed: 'seven', getters: 'Dr Ada/DR ADA/none/2', narrowed: '3', rows: '1:a/2:b', typed: '5c' }
+local_types/rejects/getter_called: a local type's getter is read without `()`, as a top-level type's is -> error E0422
 locks: `Lock.acquire` takes a lock by key for the rest of the run; `held` says whether it's still held, and `release` gives it back so it can be taken again; with no wait, a key this run already holds is busy, as one another run holds is, and taking it doesn't stop the run -> { first: 'true false true', other: 'true', ownBusy: 'busy true' }
 logging: `log(level, message)` from `@skate.log`, passed in a context or called directly -> Seen { entries: 'debug read 3 entries|warning 3 is many|info direct|error a \\ b', levels: 'debug,warning,info,error', quiet: 'nothing logged' }
 logging/rejects/unknown_level: a log level is one of four, so a misspelt one is refused when the program is checked -> error E0304
