@@ -1619,3 +1619,229 @@ fn a_script_table_says_what_it_gets_wrong() {
     assert!(problems.contains("`limits`"), "{problems}");
     assert!(problems.contains("`entrypoint`"), "{problems}");
 }
+
+/// The `production` profile's `[http]` with `lines` in it.
+fn proxy_settings(lines: &str) -> String {
+    format!("[profiles.production.http]\n{lines}")
+}
+
+/// No proxy is trusted by default; `trustedProxies` reads addresses,
+/// ranges and `'unix'`, and a range covers exactly the addresses that
+/// share its first bits, in its own family.
+#[test]
+fn trusted_proxies_are_read_with_their_header() {
+    let (empty, problems) = check("");
+    assert_eq!(problems, "");
+    assert_eq!(production(&empty).proxies, Proxies::default());
+    let (config, problems) = check(&proxy_settings(
+        "trustedProxies = ['127.0.0.1', '10.0.0.0/8', '2001:DB8::/32', 'unix']\nforwardedHeader = 'forwarded'\n",
+    ));
+    assert_eq!(problems, "");
+    let proxies = &production(&config).proxies;
+    assert_eq!(
+        proxies.texts(),
+        ["127.0.0.1", "10.0.0.0/8", "2001:db8::/32", "unix"]
+    );
+    assert_eq!(proxies.header, Some(ForwardedHeader::Forwarded));
+    assert!(proxies.trusts_unix());
+    let trusts = |text: &str| proxies.trusts(text.parse().expect("an address"));
+    // The range's edges, and the addresses either side of them.
+    assert!(trusts("10.0.0.0") && trusts("10.255.255.255"));
+    assert!(!trusts("9.255.255.255") && !trusts("11.0.0.0"));
+    assert!(trusts("127.0.0.1") && !trusts("127.0.0.2"));
+    assert!(trusts("2001:db8:ffff::1") && !trusts("2001:db9::1"));
+    // A dual-stack socket's mapped peer is its IPv4 address.
+    assert!(trusts("::ffff:10.1.2.3"));
+    // An IPv4 range doesn't cover the IPv6 addresses with the same bits.
+    assert!(!trusts("a00::1"));
+    // Development has its own settings, none here.
+    assert_eq!(development(&config).proxies, Proxies::default());
+}
+
+/// An entry that isn't an address, a range or `'unix'` is refused with
+/// the entry to write instead, and so is a range that trusts every
+/// address.
+#[test]
+fn a_trusted_proxy_that_isnt_an_address_or_a_range_is_refused() {
+    let (config, problems) = check(&proxy_settings(
+        "trustedProxies = ['0.0.0.0/0']\nforwardedHeader = 'x-forwarded-for'\n",
+    ));
+    assert_eq!(
+        problems,
+        "error[E0703]: `'0.0.0.0/0'` is every IPv4 address, so anyone could say who the client is
+  ╭▸ skate.toml:2:19
+  │
+2 │ trustedProxies = ['0.0.0.0/0']
+  │                   ━━━━━━━━━━━ the value of `trustedProxies`
+  │
+  ╰ help: list only the addresses your proxies connect from, such as `'127.0.0.1'` for one on this machine or `'10.0.0.0/8'` for a private network
+
+"
+    );
+    assert!(production(&config).proxies.trusted.is_empty());
+    for (entry, says, instead) in [
+        ("::/0", "is every IPv6 address", "'10.0.0.0/8'"),
+        ("localhost", "is a host name", "`'127.0.0.1'` and `'::1'`"),
+        (
+            "nginx.internal",
+            "isn't an IP address or a range",
+            "'10.0.0.0/8'",
+        ),
+        ("127.0.0.1:80", "has a port", "`'127.0.0.1'`"),
+        ("[::1]", "has brackets", "`'::1'`"),
+        (
+            "10.0.0.0/33",
+            "isn't a prefix length for IPv4",
+            "`'10.0.0.0/8'`",
+        ),
+        ("10.0.0.0/08", "isn't a prefix length", "`'10.0.0.0/8'`"),
+        ("10.0.0.0/", "isn't a prefix length", "`'10.0.0.0/8'`"),
+        (
+            "10.1.2.3/8",
+            "has bits set past its first 8",
+            "`'10.0.0.0/8'`",
+        ),
+        (
+            "::ffff:10.0.0.1",
+            "IPv4 address written as IPv6",
+            "`'10.0.0.1'`",
+        ),
+        (
+            "::ffff:10.0.0.0/104",
+            "IPv4 address written as IPv6",
+            "`'10.0.0.0/8'`",
+        ),
+        ("unix:/run/app.sock", "written `'unix'`", "`'unix'`"),
+        ("Unix", "written `'unix'`", "`'unix'`"),
+    ] {
+        let (_, problems) = check(&proxy_settings(&format!(
+            "trustedProxies = ['{entry}']\nforwardedHeader = 'x-forwarded-for'\n"
+        )));
+        assert!(
+            problems.starts_with("error[E0703]") && problems.contains(says),
+            "{entry}: {problems}"
+        );
+        assert!(problems.contains(instead), "{entry}: {problems}");
+        // One mistake, one error: the header isn't also missing a list.
+        assert_eq!(problems.matches("error[").count(), 1, "{entry}: {problems}");
+    }
+    // The narrowest ranges are one address, and are read.
+    let (config, problems) = check(&proxy_settings(
+        "trustedProxies = ['10.0.0.1/32', '::1/128', '0.0.0.0/1']\nforwardedHeader = 'x-forwarded-for'\n",
+    ));
+    assert_eq!(problems, "");
+    assert_eq!(
+        production(&config).proxies.texts(),
+        ["10.0.0.1", "::1", "0.0.0.0/1"]
+    );
+    let (_, problems) = check(&proxy_settings("trustedProxies = [8080]\n"));
+    assert!(
+        problems.starts_with("error[E0702]: `trustedProxies` is an address or range in quotes"),
+        "{problems}"
+    );
+}
+
+/// `forwardedHeader` is one of the two headers, lowercase; one in
+/// capitals is told to write it in lowercase, and any other header
+/// lists the two.
+#[test]
+fn a_forwarded_header_the_server_doesnt_read_is_refused() {
+    let lines = |header: &str| {
+        proxy_settings(&format!(
+            "trustedProxies = ['127.0.0.1']\nforwardedHeader = '{header}'\n"
+        ))
+    };
+    let (config, problems) = check(&lines("x-forwarded-for"));
+    assert_eq!(problems, "");
+    assert_eq!(
+        production(&config).proxies.header,
+        Some(ForwardedHeader::XForwardedFor)
+    );
+    let (_, problems) = check(&lines("X-Forwarded-For"));
+    assert!(
+        problems.contains("`'X-Forwarded-For'` isn't a header the server reads the client from")
+            && problems.contains("write it in lowercase: `forwardedHeader = 'x-forwarded-for'`"),
+        "{problems}"
+    );
+    let (_, problems) = check(&lines("x-real-ip"));
+    assert!(
+        problems.contains("`'x-forwarded-for'`") && problems.contains("`'forwarded'`"),
+        "{problems}"
+    );
+}
+
+/// `trustedProxies` needs `forwardedHeader` and the reverse (E0768),
+/// each with the line to add; with both, nothing is reported.
+#[test]
+fn trusted_proxies_and_forwarded_header_come_together() {
+    let (config, problems) = check(&proxy_settings("trustedProxies = ['127.0.0.1']\n"));
+    assert_eq!(
+        problems,
+        "error[E0768]: profile `production` trusts proxies, and doesn't say which header they name the client in
+  ╭▸ skate.toml:2:18
+  │
+2 │ trustedProxies = ['127.0.0.1']
+  │                  ━━━━━━━━━━━━━ `trustedProxies` needs `forwardedHeader`
+  │
+  ├ note: Only the one header your proxy sets is read: trusting both would let a client send the one the proxy doesn't overwrite.
+  ╰ help: add the header your proxy sets under `[profiles.production.http]`, beside `trustedProxies` (`'forwarded'` for RFC 7239's):
+              forwardedHeader = 'x-forwarded-for'
+
+"
+    );
+    // Refused, so nothing is trusted.
+    assert_eq!(production(&config).proxies, Proxies::default());
+    let (_, problems) = check(&proxy_settings("forwardedHeader = 'forwarded'\n"));
+    assert_eq!(
+        problems,
+        "error[E0768]: profile `production` reads `forwarded`, and trusts no proxy to send it
+  ╭▸ skate.toml:2:19
+  │
+2 │ forwardedHeader = 'forwarded'
+  │                   ━━━━━━━━━━━ `forwardedHeader` needs `trustedProxies`
+  │
+  ├ note: Anyone can send the header, so it's read only from a peer the profile trusts; with none, it's never read.
+  ╰ help: list the addresses your proxies connect from under `[profiles.production.http]`, beside `forwardedHeader`, such as nginx on this machine:
+              trustedProxies = ['127.0.0.1']
+          or remove `forwardedHeader`
+
+"
+    );
+    // An empty list trusts no proxy either.
+    let (_, problems) = check(&proxy_settings(
+        "trustedProxies = []\nforwardedHeader = 'forwarded'\n",
+    ));
+    assert!(problems.starts_with("error[E0768]"), "{problems}");
+    // An empty list alone is the default, written out.
+    let (_, problems) = check(&proxy_settings("trustedProxies = []\n"));
+    assert_eq!(problems, "");
+    // The lines each help gives make a file with nothing to report.
+    let (_, problems) = check(&proxy_settings(
+        "trustedProxies = ['127.0.0.1']\nforwardedHeader = 'x-forwarded-for'\n",
+    ));
+    assert_eq!(problems, "");
+    // A declared profile needn't write either: trusting no proxy is
+    // the usual case, as an empty `trustedOrigins` is.
+    let (config, problems) = check(&format!(
+        "{QA}\n[profiles.qa.http]\ntrustedProxies = ['10.0.0.0/8']\nforwardedHeader = 'x-forwarded-for'\n"
+    ));
+    assert_eq!(problems, "");
+    let qa = config.profile("qa").expect("the qa profile");
+    assert_eq!(qa.proxies.texts(), ["10.0.0.0/8"]);
+    let (_, problems) = check(QA);
+    assert_eq!(problems, "");
+}
+
+/// The top-level `[http]` holds `trustedOrigins`, and refuses the
+/// proxies, which are a deployment's (E0704).
+#[test]
+fn trusted_proxies_belong_to_a_profile() {
+    let (_, problems) =
+        check("[http]\ntrustedProxies = ['127.0.0.1']\nforwardedHeader = 'x-forwarded-for'\n");
+    assert!(
+        problems.contains("error[E0704]: `trustedProxies` belongs to a profile")
+            && problems.contains("error[E0704]: `forwardedHeader` belongs to a profile")
+            && problems.contains("such as `[profiles.production.http]`"),
+        "{problems}"
+    );
+}

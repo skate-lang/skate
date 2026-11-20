@@ -1,5 +1,6 @@
 ---
 source: crates/skate-config/src/tests.rs
+assertion_line: 783
 expression: text
 ---
 # skate.toml: a Skate project's settings.
@@ -289,8 +290,8 @@ skate = '0.3'
 # this one.
 # write = []
 
-# Which origins this profile also trusts. Added to the top-level
-# `[http] trustedOrigins`.
+# Which origins this profile also trusts, added to the top-level
+# `[http] trustedOrigins`, and the proxies in front of it.
 [profiles.production.http]
 
 # Other sites whose pages may send this program requests that change
@@ -299,6 +300,22 @@ skate = '0.3'
 # other cross-origin request but a `GET`, `HEAD` or `OPTIONS` is refused
 # with 403. A profile's list adds to this one.
 # trustedOrigins = []
+
+# The proxies in front of this server, such as nginx: addresses
+# ('127.0.0.1'), ranges ('10.0.0.0/8'), or 'unix' for whatever connects
+# to the server's own Unix socket. A request from one of them has its
+# client read from `forwardedHeader`, right to left, skipping the
+# proxies, and its scheme from `x-forwarded-proto` (or `proto=`). From
+# any other peer the headers are ignored, since anyone can write them:
+# the client is the peer, and none over a Unix socket. Needs
+# `forwardedHeader`.
+# trustedProxies = []
+
+# The header `trustedProxies` set to name the client: 'x-forwarded-for'
+# (nginx, HAProxy, most load balancers) or 'forwarded' (RFC 7239). Only
+# this one is read, so a client can't send the other past the proxy.
+# Required with `trustedProxies`, and has no default.
+# forwardedHeader = 'x-forwarded-for'
 
 # The app's own values for this profile, which it reads with
 # `ProfileParameters.decode(Parameters, ProfileParameters.read())` from

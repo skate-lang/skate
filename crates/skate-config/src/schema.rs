@@ -44,6 +44,11 @@ pub(crate) enum Kind {
     /// How often the log is rotated: hours that divide a day (`'6h'`),
     /// or whole days (`'1d'`).
     Rotation,
+    /// The proxies trusted to say who the client is: addresses, ranges
+    /// and `'unix'`: `['127.0.0.1', '10.0.0.0/8']`.
+    Proxies,
+    /// `'x-forwarded-for'` or `'forwarded'`.
+    ForwardedHeader,
     /// A table of its own settings.
     Table(&'static [Setting]),
 }
@@ -237,6 +242,27 @@ pub(crate) const TRUSTED_ORIGINS: Setting = Setting {
     default: Some("[]"),
     development: None,
     doc: "Other sites whose pages may send this program requests that change\nsomething (a `POST` from a form there), each as the browser names it in\n`Origin`: 'https://admin.example.com', 'http://localhost:5173'. Every\nother cross-origin request but a `GET`, `HEAD` or `OPTIONS` is refused\nwith 403. A profile's list adds to this one.",
+};
+
+/// `[profiles.<name>.http] trustedProxies`: the peers whose
+/// `forwardedHeader` names the client. Per profile only, since the
+/// proxies in front of a server differ by deployment.
+pub(crate) const TRUSTED_PROXIES: Setting = Setting {
+    name: "trustedProxies",
+    kind: Kind::Proxies,
+    default: Some("[]"),
+    development: None,
+    doc: "The proxies in front of this server, such as nginx: addresses\n('127.0.0.1'), ranges ('10.0.0.0/8'), or 'unix' for whatever connects\nto the server's own Unix socket. A request from one of them has its\nclient read from `forwardedHeader`, right to left, skipping the\nproxies, and its scheme from `x-forwarded-proto` (or `proto=`). From\nany other peer the headers are ignored, since anyone can write them:\nthe client is the peer, and none over a Unix socket. Needs\n`forwardedHeader`.",
+};
+
+/// `[profiles.<name>.http] forwardedHeader`: the one header the trusted
+/// proxies set. No default: the operator says what their proxy sends.
+pub(crate) const FORWARDED_HEADER: Setting = Setting {
+    name: "forwardedHeader",
+    kind: Kind::ForwardedHeader,
+    default: None,
+    development: None,
+    doc: "The header `trustedProxies` set to name the client: 'x-forwarded-for'\n(nginx, HAProxy, most load balancers) or 'forwarded' (RFC 7239). Only\nthis one is read, so a client can't send the other past the proxy.\nRequired with `trustedProxies`, and has no default.",
 };
 
 /// A profile's settings outside any section: `[profiles.production]
@@ -495,8 +521,8 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
     },
     Section {
         name: "http",
-        doc: "Which origins this profile also trusts. Added to the top-level\n`[http] trustedOrigins`.",
-        settings: &[TRUSTED_ORIGINS],
+        doc: "Which origins this profile also trusts, added to the top-level\n`[http] trustedOrigins`, and the proxies in front of it.",
+        settings: &[TRUSTED_ORIGINS, TRUSTED_PROXIES, FORWARDED_HEADER],
     },
 ];
 
@@ -607,6 +633,9 @@ fn settings(out: &mut String, settings: &[Setting], development: bool) {
                 out.push_str(&format!("# {} = '{example}'\n", setting.name));
             }
             (Kind::Rotation, None) => out.push_str(&format!("# {} = '1d'\n", setting.name)),
+            (Kind::ForwardedHeader, None) => {
+                out.push_str(&format!("# {} = 'x-forwarded-for'\n", setting.name));
+            }
             (Kind::Count, None) => out.push_str(&format!("# {} = 14\n", setting.name)),
             (_, None) => out.push_str(&format!("# {} = 4\n", setting.name)),
         }

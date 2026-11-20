@@ -512,13 +512,13 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
         // needs to know whether the file exports `main`.
         let semantic = (!code.starts_with("E00") && !code.starts_with("E01")) || *code == "E0024";
         // `skate.toml`'s codes have TOML examples: E0700 to E0707, E0712,
-        // E0713, E0717, E0718 and E0722 to E0724. The rest of E07xx is
+        // E0713, E0717, E0718, E0722 to E0724 and E0768. The rest of E07xx is
         // the project's own, such as the shape of its `app` and the
         // parameters it reads, and those examples are Skate.
         let config = matches!(&code[..4], "E070")
             || matches!(
                 &code[..],
-                "E0712" | "E0713" | "E0717" | "E0718" | "E0723" | "E0724"
+                "E0712" | "E0713" | "E0717" | "E0718" | "E0723" | "E0724" | "E0768"
             );
         // Refused by `skate serve -d` from the settings alone.
         let daemon = *code == "E0722";

@@ -17,18 +17,22 @@
 //! that needs a `[daemon]` file the profile doesn't name (E0722, from
 //! [`Profile::daemon_refusal`]); and a `rotateLog` that isn't one of the
 //! intervals a log is rotated at (E0723), or one written without the
-//! settings it needs, `keepLogs` and `logFile` (E0724). [`example`] is the
+//! settings it needs, `keepLogs` and `logFile` (E0724); and
+//! `trustedProxies` or `forwardedHeader` written without the other
+//! (E0768). [`example`] is the
 //! annotated file listing every setting, as `skate explain config`
 //! prints it.
 
 #[cfg(test)]
 mod package_tests;
 mod packages;
+mod proxies;
 mod schema;
 
 pub use packages::{
     CAPABILITIES, Dependency, PackagePolicy, PackageSettings, Revision, Version, is_package_name,
 };
+pub use proxies::{ForwardedHeader, Proxies, ProxyKind, TrustedProxy};
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
@@ -138,6 +142,9 @@ pub struct Profile {
     /// Other sites trusted to send requests that change something:
     /// `[http] trustedOrigins`, then this profile's own. Never wildcards.
     pub trusted_origins: Vec<Destination>,
+    /// `[profiles.<name>.http] trustedProxies` and `forwardedHeader`:
+    /// which peers may say who the client is. None by default.
+    pub proxies: Proxies,
     /// `workingDirectory` as written, if it is: resolve it with
     /// [`Profile::working_directory`].
     pub working_directory: Option<String>,
@@ -975,6 +982,7 @@ pub fn parse_as(text: &str, file: FileId, running: SkateVersion) -> (Config, Vec
             reader.complete_profiles();
             reader.distinct_daemon_files();
             reader.rotation_needs();
+            reader.proxy_needs();
             reader.check_skate(text, running);
         }
         Err(error) => {
@@ -1040,6 +1048,8 @@ enum Value {
     Files(Vec<FileEntry>),
     SkateVersion(SkateVersion),
     Rotation(LogInterval),
+    Proxies(Vec<TrustedProxy>),
+    ForwardedHeader(ForwardedHeader),
 }
 
 struct Reader {
@@ -1324,7 +1334,11 @@ impl Reader {
                 .filter(|(_, setting)| {
                     !matches!(
                         setting.kind,
-                        Kind::Destinations | Kind::Origins | Kind::Files
+                        Kind::Destinations
+                            | Kind::Origins
+                            | Kind::Files
+                            | Kind::Proxies
+                            | Kind::ForwardedHeader
                     )
                 })
                 // Running in the background is a choice a profile makes
@@ -1410,12 +1424,88 @@ impl Reader {
         }
     }
 
+    /// E0768 for a profile's `trustedProxies` without `forwardedHeader`,
+    /// or the reverse: each is half of one decision.
+    fn proxy_needs(&mut self) {
+        let mut names: Vec<String> = vec![DEVELOPMENT.to_string(), PRODUCTION.to_string()];
+        for (name, _) in &self.declared {
+            if !names.contains(name) {
+                names.push(name.clone());
+            }
+        }
+        for name in names {
+            let path = |key: &str| format!("profiles.{name}.http.{key}");
+            let heading = format!("[profiles.{name}.http]");
+            let proxies = match self.values.get(&path("trustedProxies")) {
+                Some(Value::Proxies(list)) => Some(list.clone()),
+                _ => None,
+            };
+            let proxies_at = self.value_at.get(&path("trustedProxies")).cloned();
+            let header_at = self.value_at.get(&path("forwardedHeader")).cloned();
+            let header_written = self.written.contains(&path("forwardedHeader"));
+            match (proxies, proxies_at, header_at) {
+                (Some(list), Some(at), _) if !list.is_empty() && !header_written => {
+                    self.diagnostics.push(
+                        Diagnostic::error(
+                            "E0768",
+                            format!("profile `{name}` trusts proxies, and doesn't say which header they name the client in"),
+                        )
+                        .primary(self.span(at), "`trustedProxies` needs `forwardedHeader`")
+                        .note("Only the one header your proxy sets is read: trusting both would let a client send the one the proxy doesn't overwrite.")
+                        .help(format!(
+                            "add the header your proxy sets under `{heading}`, beside `trustedProxies` (`'forwarded'` for RFC 7239's):\n    forwardedHeader = 'x-forwarded-for'"
+                        )),
+                    );
+                }
+                // An empty list is no proxy; a list with a mistake in it
+                // is reported for that already.
+                (list, _, Some(at))
+                    if list.as_ref().is_some_and(Vec::is_empty)
+                        || !self.written.contains(&path("trustedProxies")) =>
+                {
+                    let header = match self.values.get(&path("forwardedHeader")) {
+                        Some(Value::ForwardedHeader(header)) => header.name(),
+                        _ => "x-forwarded-for",
+                    };
+                    self.diagnostics.push(
+                        Diagnostic::error(
+                            "E0768",
+                            format!("profile `{name}` reads `{header}`, and trusts no proxy to send it"),
+                        )
+                        .primary(self.span(at), "`forwardedHeader` needs `trustedProxies`")
+                        .note("Anyone can send the header, so it's read only from a peer the profile trusts; with none, it's never read.")
+                        .help(format!(
+                            "list the addresses your proxies connect from under `{heading}`, beside `forwardedHeader`, such as nginx on this machine:\n    trustedProxies = ['127.0.0.1']\nor remove `forwardedHeader`"
+                        )),
+                    );
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// E0704: `[http] trustedProxies` or `forwardedHeader` at the top of
+    /// the file, where `[http] trustedOrigins` is: the proxies in front
+    /// of a server are the deployment's, so they're set per profile.
+    fn proxies_outside_profile(&mut self, at: Range<usize>, name: &str) {
+        self.diagnostics.push(
+            Diagnostic::error("E0704", format!("`{name}` belongs to a profile"))
+                .primary(self.span(at), "under the top-level `[http]`")
+                .note("The proxies in front of a server differ by deployment, so they're set per profile: `production` is what `skate serve` runs by default.")
+                .help(format!("move it under the profile it's for, such as `[profiles.{PRODUCTION}.http]`")),
+        );
+    }
+
     fn settings(&mut self, table: &DeTable<'_>, path: &str, settings: &'static [Setting]) {
         for (key, value) in table {
             let name = key.get_ref().as_ref();
             let Some(setting) = settings.iter().find(|s| s.name == name) else {
                 if name == "destinations" && (path == "http" || path.ends_with(".http")) {
                     self.moved_destinations(key.span(), value.span(), path);
+                    continue;
+                }
+                if matches!(name, "trustedProxies" | "forwardedHeader") && path == "http" {
+                    self.proxies_outside_profile(key.span(), name);
                     continue;
                 }
                 let names: Vec<&str> = settings.iter().map(|s| s.name).collect();
@@ -1679,6 +1769,51 @@ impl Reader {
                     None => Some(Value::Text(text.to_string())),
                 }
             }
+            (Kind::Proxies, DeValue::Array(items)) => {
+                let mut list: Vec<TrustedProxy> = Vec::new();
+                let mut ok = true;
+                for item in items.iter() {
+                    let at = item.span();
+                    let DeValue::String(text) = item.get_ref() else {
+                        self.wrong_type(
+                            at,
+                            name,
+                            "an address or range in quotes, such as `'127.0.0.1'` or `'10.0.0.0/8'`",
+                            item.get_ref(),
+                        );
+                        ok = false;
+                        continue;
+                    };
+                    match proxies::entry(text) {
+                        Ok(kind) => list.push(TrustedProxy { kind, at }),
+                        Err((problem, help)) => {
+                            self.invalid(at, name, &problem, &help);
+                            ok = false;
+                        }
+                    }
+                }
+                ok.then_some(Value::Proxies(list))
+            }
+            (Kind::ForwardedHeader, DeValue::String(text)) => match ForwardedHeader::parse(text) {
+                Some(header) => Some(Value::ForwardedHeader(header)),
+                None => {
+                    let lower = text.to_ascii_lowercase();
+                    let help = match ForwardedHeader::parse(&lower) {
+                        Some(header) => format!(
+                            "write it in lowercase: `forwardedHeader = '{}'`",
+                            header.name()
+                        ),
+                        None => "write the header your proxy sets: `'x-forwarded-for'` (nginx's `proxy_add_x_forwarded_for`, HAProxy's `option forwardfor`) or `'forwarded'` (RFC 7239)".to_string(),
+                    };
+                    self.invalid(
+                        at,
+                        name,
+                        &format!("`'{text}'` isn't a header the server reads the client from"),
+                        &help,
+                    );
+                    None
+                }
+            },
             (Kind::Rotation, DeValue::String(text)) => match LogInterval::parse(text) {
                 Ok(every) => Some(Value::Rotation(every)),
                 Err(problem) => {
@@ -1715,6 +1850,14 @@ impl Reader {
                         "a list of origins, such as `['https://admin.example.com']`".to_string()
                     }
                     Kind::Rotation => "an interval in quotes, such as `'1d'`".to_string(),
+                    Kind::Proxies => {
+                        "a list of addresses and ranges, such as `['127.0.0.1', '10.0.0.0/8']`"
+                            .to_string()
+                    }
+                    Kind::ForwardedHeader => {
+                        "a header's name in quotes, `'x-forwarded-for'` or `'forwarded'`"
+                            .to_string()
+                    }
                     Kind::Table(_) => unreachable!("tables are read by `settings`"),
                 };
                 self.wrong_type(at, name, &wanted, other);
@@ -2475,6 +2618,23 @@ impl Reader {
                 }
                 all
             },
+            proxies: Proxies {
+                trusted: match self
+                    .values
+                    .get(&format!("profiles.{name}.http.trustedProxies"))
+                {
+                    Some(Value::Proxies(list)) => list.clone(),
+                    _ => Vec::new(),
+                },
+                header: match self
+                    .values
+                    .get(&format!("profiles.{name}.http.forwardedHeader"))
+                {
+                    Some(Value::ForwardedHeader(header)) => Some(*header),
+                    _ => None,
+                },
+            }
+            .checked(),
             working_directory: match self
                 .values
                 .get(&format!("profiles.{name}.workingDirectory"))
