@@ -397,7 +397,7 @@ describe('the app', () => {
 // The pages are in the language the visitor's browser asks for first
 // that the guestbook has: English or French.
 describe('the guestbook in French', () => {
-    it('is chosen by the browser\'s languages, and said in <html lang>', () => {
+    test('is chosen by the browser\'s languages, and said in <html lang>', () => {
         constant page = readText(
             get(createDatabase(), '/', language = 'de-CH, fr;q=0.8, en;q=0.5'),
         );
@@ -409,14 +409,14 @@ describe('the guestbook in French', () => {
             ),
         );
     });
-    it('falls back to English for a language it doesn\'t have', () => {
+    test('falls back to English for a language it doesn\'t have', () => {
         constant page = readText(get(createDatabase(), '/', language = 'de'));
         assert(page.contains('<html lang="en">'));
         assert(page.contains('<title>Guestbook</title>'));
     });
     // French counts 0 and 1 as `one`; 0 has words of its own, and the
     // count is written as French writes numbers.
-    it('counts the entries as French does', () => {
+    test('counts the entries as French does', () => {
         constant db = createDatabase();
         assert(
             readText(get(db, '/', language = 'fr')).contains('<p>Personne n’a encore signé.</p>'),
@@ -428,7 +428,7 @@ describe('the guestbook in French', () => {
         assert(readText(get(db, '/')).contains('<p>2 visitors have signed.</p>'));
     });
     // The message marks where the link is; the code writes the tag.
-    it('links a word inside a sentence', () => {
+    test('links a word inside a sentence', () => {
         constant page = readText(get(createDatabase(), '/', language = 'fr'));
         assert(
             page.contains(
@@ -436,7 +436,7 @@ describe('the guestbook in French', () => {
             ),
         );
     });
-    it('greets a returning visitor in French', () => {
+    test('greets a returning visitor in French', () => {
         constant db = createDatabase();
         constant cookie = cookieOf(postForm(db, 'title=Hi&body=Hello&name=Ada'));
         assert(
