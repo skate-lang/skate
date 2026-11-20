@@ -1,0 +1,142 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a record body in parentheses is refused, with a fix that removes them, since they would make the declaration an alias of a record with no name instead of a type of its own"
+---
+SOURCE_FILE
+  COMMENT "// feature: a record body in parentheses is refused, with a fix that removes them, since they would make the declaration an alias of a record with no name instead of a type of its own"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Records\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0233"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Point"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    PAREN_TYPE
+      L_PAREN "("
+      RECORD_TYPE
+        L_CURLY "{"
+        WHITESPACE " "
+        RECORD_TYPE_FIELD
+          NAME
+            IDENT "x"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "integer"
+        COMMA ","
+        WHITESPACE " "
+        RECORD_TYPE_FIELD
+          NAME
+            IDENT "y"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "integer"
+        WHITESPACE " "
+        R_CURLY "}"
+      R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "across"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "point"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Point"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      FIELD_EXPR
+        NAME_REF
+          IDENT "point"
+        DOT "."
+        NAME_REF
+          IDENT "x"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "across"
+        ARG_LIST
+          L_PAREN "("
+          OBJECT_EXPR
+            L_CURLY "{"
+            WHITESPACE " "
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "x"
+              COLON ":"
+              WHITESPACE " "
+              LITERAL
+                INT_NUMBER "1"
+            COMMA ","
+            WHITESPACE " "
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "y"
+              COLON ":"
+              WHITESPACE " "
+              LITERAL
+                INT_NUMBER "2"
+            WHITESPACE " "
+            R_CURLY "}"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"

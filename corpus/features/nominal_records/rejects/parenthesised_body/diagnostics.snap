@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a record body in parentheses is refused, with a fix that removes them, since they would make the declaration an alias of a record with no name instead of a type of its own"
+---
+error[E0233]: `Point`'s body can't be in parentheses
+  ╭▸ src/index.sk8:5:14
+  │
+5 │ type Point = ({ x: integer, y: integer });
+  │              ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ in parentheses
+  │
+  ╰ note: A record body declares a type of its own, and is written bare: `type Point = { … };`. Parentheses only group, so they add nothing, and one declaration has one spelling.
+help: remove the parentheses
+  ╭╴
+5 - type Point = ({ x: integer, y: integer });
+5 + type Point = { x: integer, y: integer };
+  ╰╴

@@ -1,0 +1,47 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a type declared with a record body is its own type: construction keeps only its fields, and `is` tells it from another type with the same fields"
+---
+fn index.built (src/index.sk8) params=0 captures=0 frame=7
+    ; r0=wide r1=value
+    0  LoadInt r2, 1                        ; 13:26
+    1  LoadInt r3, 2                        ; 13:32
+    2  LoadInt r4, 3                        ; 13:38
+    3  MakeRecord r0, { x: integer, y: integer, z: integer }, r2 ; 13:21
+    4  Move r1, r0                          ; 14:30
+    5  GetField r5, r1, .x, #0
+    6  GetField r6, r1, .y, #1
+    7  MakeRecord r3, Point, r5             ; 14:24
+    8  LoadConst r4, type Point             ; 14:12
+    9  Call r3, @skate.json.Json.encode
+   10  Move r2, r3
+   11  Return r2
+
+fn index.kind (src/index.sk8) params=1 captures=0 frame=4
+    ; r0=value r1=tested
+    0  Move r1, r0                          ; 18:51
+    1  IsTag r3, r1, Point
+    2  JumpIfFalse r3, -> 5                 ; 18:50
+    3  LoadConst r2, "point"                ; 18:69
+    4  Jump -> 6                            ; 18:50
+    5  LoadConst r2, "pair"                 ; 18:79
+    6  Return r2
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=14
+    0  Call r3, index.built                 ; 23:16
+    1  Move r1, r3
+    2  LoadInt r7, 1                        ; 23:51
+    3  LoadInt r8, 2                        ; 23:57
+    4  MakeRecord r6, Point, r7             ; 23:46
+    5  Call r6, index.kind                  ; 23:35
+    6  Move r5, r6
+    7  LoadConst r9, "/"                    ; 23:33
+    8  ConcatStr r4, r5, r9
+    9  LoadInt r12, 1                       ; 23:80
+   10  LoadInt r13, 2                       ; 23:86
+   11  MakeRecord r11, Pair, r12            ; 23:75
+   12  Call r11, index.kind                 ; 23:65
+   13  Move r10, r11
+   14  ConcatStr r2, r4, r10                ; 23:33
+   15  MakeRecord r0, { built: string, tested: string }, r1 ; 23:7
+   16  Return r0

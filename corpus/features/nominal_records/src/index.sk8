@@ -1,0 +1,23 @@
+// feature: a type declared with a record body is its own type: construction keeps only its fields, and `is` tells it from another type with the same fields
+// describes: "Records"
+// expect: { built: '{"x":1,"y":2}', tested: 'point/pair' }
+
+import @skate.json [Json];
+
+type Point = { x: integer, y: integer };
+type Pair = { x: integer, y: integer };
+
+// `Point(value)` makes a `Point` of the fields it declares; a field the
+// value has beyond them isn't kept.
+constant built = (): string => {
+    constant wide = { x: 1, y: 2, z: 3 };
+    return Json.encode(Point(wide));
+};
+
+// Same fields, different types: the tag tells them apart.
+constant kind = (value: Point | Pair): string => (value is Point) ? 'point' : 'pair';
+
+export constant main = (): {
+    built: string,
+    tested: string,
+} => ({ built: built(), tested: `{kind(Point({ x: 1, y: 2 }))}/{kind(Pair({ x: 1, y: 2 }))}` });

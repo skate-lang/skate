@@ -1,0 +1,12 @@
+// feature: a record with no name isn't a value of a named type with the same fields, since it was never made one
+// describes: "Records"
+// expect: error E0308
+
+type Point = { x: integer, y: integer };
+
+constant across = (point: Point): integer => point.x;
+
+export constant main = (): integer => {
+    constant loose: { x: integer, y: integer } = { x: 1, y: 2 };
+    return across(loose);
+};

@@ -291,7 +291,30 @@ impl Signatures {
             },
             has_list: generic_list.is_some(),
         });
-        let body = node.children().filter(|c| c.kind().is_type()).last();
+        let mut body = node.children().filter(|c| c.kind().is_type()).last();
+        // `type A = ({ … });`: parentheses only group, so the body is
+        // written bare, the one way to declare a type of its own. Taken
+        // as written, they would make it an alias of a record with no
+        // name instead.
+        if let Some(written) = body.clone().filter(|b| b.kind() == PAREN_TYPE) {
+            let mut inner = written.clone();
+            while inner.kind() == PAREN_TYPE
+                && let Some(next) = inner.children().find(|c| c.kind().is_type())
+            {
+                inner = next;
+            }
+            if inner.kind() == RECORD_TYPE
+                || inner.text() == "native"
+                || self.is_opaque(analysis, file, &inner)
+            {
+                analysis
+                    .diagnostics
+                    .push(crate::check_errors::parenthesised_body(
+                        file, &name, &written, &inner,
+                    ));
+                body = Some(inner);
+            }
+        }
         let is_record = body.as_ref().is_some_and(|b| b.kind() == RECORD_TYPE);
         // `= native` (resolution allows the name only in std files).
         let native = body.as_ref().is_some_and(|b| b.text() == "native");

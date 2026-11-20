@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a record with no name isn't a value of a named type with the same fields, since it was never made one"
+---
+error[E0308]: expected a `Point`, found a record that isn't one
+   ╭▸ src/index.sk8:11:19
+   │
+11 │     return across(loose);
+   │                   ━━━━━ an anonymous record
+   │
+   ╰ note: A named type is a promise about where a value came from, so a record only becomes one explicitly: by construction, or by an annotation where it's written.
+help: construct a `Point` from it
+   ╭╴
+11 -     return across(loose);
+11 +     return across(Point(loose));
+   ╰╴

@@ -1650,6 +1650,33 @@ pub(crate) fn impossible_test(
     .help(format!("test for one of the alternatives of `{found}`, or remove this"))
 }
 
+/// E0233: a type declaration's record body (or `native`, or
+/// `opaque(…)`) in parentheses.
+pub(crate) fn parenthesised_body(
+    file: FileId,
+    name: &str,
+    written: &skate_syntax::SyntaxNode,
+    inner: &skate_syntax::SyntaxNode,
+) -> Diagnostic {
+    let bare = inner.text().to_string();
+    let (what, shape) = match inner.kind() {
+        skate_syntax::SyntaxKind::RECORD_TYPE => ("A record body", "{ … }"),
+        _ if bare == "native" => ("`native`", "native"),
+        _ => ("`opaque(…)`", "opaque(…)"),
+    };
+    Diagnostic::error(
+        "E0233",
+        format!("`{name}`'s body can't be in parentheses"),
+    )
+    .primary(span(file, skate_syntax::trimmed_range(written)), "in parentheses")
+    .note(format!("{what} declares a type of its own, and is written bare: `type {name} = {shape};`. Parentheses only group, so they add nothing, and one declaration has one spelling."))
+    .suggest(
+        "remove the parentheses",
+        [Edit::replace(span(file, skate_syntax::trimmed_range(written)), bare)],
+        Applicability::NeedsReview,
+    )
+}
+
 /// E0523: a test for a record type written inline, where the value's
 /// other alternatives aren't all `null`. `named` are the alternatives
 /// that have the record's fields, which a test can name instead.

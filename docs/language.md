@@ -136,6 +136,7 @@ type Admin extends User = { permissions: string[] };
 ```
 
 - Named record types are **nominal** and carry a runtime type tag; anonymous records are structural.
+- **`type Point = { … };` is the one spelling of a record type's declaration.** Parentheses only group, so a body in them, `type Point = ({ … });`, is refused (E0233) with a fix that removes them, rather than read as an alias of a record with no name. The same goes for `native` and `opaque(…)`.
 - **Construction:** `TypeName(value)` checks a value against the type and tags it: `NotFound({ id })`, `User(draft)`. An untyped literal is tagged where the expected type is a named record. For your own types, `TypeName(value)` only constructs: the value must already have the type's shape (there's no conversion hook), and passing a value that already is the type (`User(admin)`) is an error.
 - A field that can be `null` is still written, `displayName: null`, unless the type gives it a default (*Field defaults*, below).
 - `extends` adds fields and inherits requirements, from one parent or several. It's data only: no classes, methods or behaviour inheritance. Recursive types are allowed. A subtype has every field of its parents, with their types: declaring one again is refused (E0232), except with the same type and a new default (*Field defaults*), and two parents may share a field only with one type (E0321).

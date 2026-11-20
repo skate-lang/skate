@@ -1,0 +1,22 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a type declared with a record body is its own type: construction keeps only its fields, and `is` tells it from another type with the same fields"
+---
+fn index.built(): string {
+    let wide%0: { x: integer, y: integer, z: integer } = record { 1: integer, 2: integer, 3: integer }
+    return call @skate.json.Json.encode({
+        let value%1: { x: integer, y: integer, z: integer } = wide%0
+        Point { value%1.x#0, value%1.y#1 }
+    }, type Point)
+}
+
+fn index.kind(value%0: Point | Pair): string {
+    return if({
+        let tested%1: Point | Pair = value%0
+        test(tested%1 is Point)
+    }, "point", "pair")
+}
+
+fn index.main(): { built: string, tested: string } {
+    return record { call index.built(), add(add(call index.kind(coerce(Point { 1: integer, 2: integer } to Point | Pair)), "/"), call index.kind(coerce(Pair { 1: integer, 2: integer } to Point | Pair))) }
+}

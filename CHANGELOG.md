@@ -27,6 +27,12 @@ do for you.
   except with the same type and a new default. Redeclaring one with
   another type was accepted and ran on with a wrong value. Rename the
   subtype's field, or remove it.
+- **A type declaration's record body can't be in parentheses**
+  (E0233). `type Point = ({ x: integer });` was an alias of a record
+  with no name, which any value with those fields fit, while `type
+  Point = { x: integer };` declares a type of its own. Remove the
+  parentheses (`skate check` shows the fix); the same goes for `native`
+  and `opaque(…)`.
 - **A test for a record type written inline works only beside
   `null`** (E0523). On `{ x: integer } | null`, `point is { x: integer
   }` and the arm `p: { x: integer } =>` now mean "isn't null"; they

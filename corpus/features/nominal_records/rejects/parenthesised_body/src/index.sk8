@@ -1,0 +1,9 @@
+// feature: a record body in parentheses is refused, with a fix that removes them, since they would make the declaration an alias of a record with no name instead of a type of its own
+// describes: "Records"
+// expect: error E0233
+
+type Point = ({ x: integer, y: integer });
+
+constant across = (point: Point): integer => point.x;
+
+export constant main = (): integer => across({ x: 1, y: 2 });
