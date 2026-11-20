@@ -28,8 +28,27 @@ pub(crate) fn is_hidden(c: char) -> bool {
 use hidden::{Hidden, describe, escape, hidden};
 
 use crate::names::{
-    compatibility, compatibility_kind, is_name_continue, is_name_start, normalized,
+    compatibility, compatibility_kind, emoji_at, is_flag_letter, is_name, is_name_continue,
+    is_name_start, is_skin_tone, normalized,
 };
+
+/// U+200D ZERO WIDTH JOINER, which joins emoji into one (`👨‍👩‍👧`).
+const JOINER: char = '\u{200D}';
+
+/// One part of a name as written: letters, or emoji.
+#[derive(Debug)]
+enum Part {
+    /// Letters, digits and `_`.
+    Letters,
+    /// A whole emoji, or emoji joined by U+200D that Unicode doesn't
+    /// list as one; `joiners` are the offsets of those joiners.
+    Emoji { joiners: Vec<usize> },
+    /// A piece of an emoji on its own: a skin tone or a flag letter.
+    Piece(char),
+}
+
+/// A part of a name and where it is.
+type Placed = (Range<usize>, Part);
 
 mod brackets;
 mod hidden;
@@ -354,6 +373,15 @@ impl<'a> Lexer<'a> {
                 self.bump();
                 self.push(WHITESPACE, start);
             }
+            '0'..='9' | '#' | '*' if self.keycap().is_some() => {
+                let length = self.keycap().expect("checked by the guard");
+                self.keycap_name(start, length);
+            }
+            c if !c.is_ascii()
+                && (emoji_at(self.rest()).is_some() || is_skin_tone(c) || is_flag_letter(c)) =>
+            {
+                self.word(start)
+            }
             c if hidden(c).is_some() => self.hidden_in_code(start, c),
             '/' if self.rest().starts_with("//") => {
                 self.eat_while(|c| c != '\n');
@@ -433,19 +461,80 @@ impl<'a> Lexer<'a> {
     }
 
     fn word(&mut self, start: usize) {
+        let kind = self.name_body(start);
+        self.push(kind, start);
+    }
+
+    /// Reads a name from `start`, reports what's wrong with it, and
+    /// returns the kind of token it is: a name, a keyword, or an error
+    /// for digits from another script.
+    fn name_body(&mut self, start: usize) -> SyntaxKind {
+        let (parts, inside) = self.name_parts();
+        // The name as it shows on screen: without the hidden characters
+        // between its letters, but with the ones inside an emoji.
+        let shown: String = self.text[start..self.pos]
+            .char_indices()
+            .filter(|&(i, _)| !inside.iter().any(|&(at, _)| at == start + i))
+            .map(|(_, c)| c)
+            .collect();
+        for &(at, c) in &inside {
+            self.hidden_in_name(start, at, c, &shown, inside.len() == 1);
+        }
+        let letters = parts.iter().any(|(_, part)| matches!(part, Part::Letters));
+        if parts.iter().any(|(_, part)| !matches!(part, Part::Letters)) {
+            if letters {
+                self.mixed_name(start, &parts, &shown);
+            } else {
+                self.emoji_name(start, &parts);
+            }
+            return IDENT;
+        }
+        if !self.check_name(start, &shown) {
+            // Digits from another script were meant as a number, not a
+            // name, so the checker isn't told about an unknown name.
+            let number = shown.chars().all(char::is_numeric);
+            return if number { ERROR } else { IDENT };
+        }
+        // Keywords are recognised in the spelling names are compared in.
+        SyntaxKind::from_word(&normalized(&shown)).unwrap_or(IDENT)
+    }
+
+    /// Reads the parts of a name: runs of letters, digits and `_`, and
+    /// emoji, in the order written. Returns them with the hidden
+    /// characters found between two runs of letters, which stay inside
+    /// the name so it's still one token and costs one diagnostic.
+    fn name_parts(&mut self) -> (Vec<Placed>, Vec<(usize, char)>) {
         let seen = |c: char| is_wordlike(c) && hidden(c).is_none();
-        // A hidden character between two parts of a name stays inside
-        // it, so the name is still one token and costs one diagnostic.
+        let mut parts = Vec::new();
         let mut inside: Vec<(usize, char)> = Vec::new();
         loop {
-            self.eat_while(seen);
+            let from = self.pos;
+            if let Some(part) = self.emoji_part() {
+                parts.push((from..self.pos, part));
+                continue;
+            }
+            // `ℹ` is a letter, but `ℹ` with U+FE0F is an emoji.
+            while self
+                .peek()
+                .is_some_and(|c| seen(c) && emoji_at(self.rest()).is_none())
+            {
+                self.bump();
+            }
+            if self.pos > from {
+                parts.push((from..self.pos, Part::Letters));
+                continue;
+            }
             let run: usize = self
                 .rest()
                 .chars()
                 .take_while(|&c| hidden(c).is_some())
                 .map(char::len_utf8)
                 .sum();
-            if run == 0 || !self.rest()[run..].starts_with(seen) {
+            let after = &self.rest()[run..];
+            let between_letters = matches!(parts.last(), Some((_, Part::Letters)))
+                && after.starts_with(seen)
+                && emoji_at(after).is_none();
+            if run == 0 || !between_letters {
                 break;
             }
             inside.extend(
@@ -455,24 +544,250 @@ impl<'a> Lexer<'a> {
             );
             self.pos += run;
         }
-        // The name as it shows on screen.
-        let shown: String = self.text[start..self.pos]
-            .chars()
-            .filter(|&c| hidden(c).is_none())
+        (parts, inside)
+    }
+
+    /// Reads one emoji, or emoji joined by U+200D that Unicode doesn't
+    /// list as one, or a piece of an emoji on its own.
+    fn emoji_part(&mut self) -> Option<Part> {
+        if let Some((length, _)) = emoji_at(self.rest()) {
+            self.pos += length;
+            let mut joiners = Vec::new();
+            while let Some(after) = self.rest().strip_prefix(JOINER)
+                && let Some((length, _)) = emoji_at(after)
+            {
+                joiners.push(self.pos);
+                self.pos += JOINER.len_utf8() + length;
+            }
+            return Some(Part::Emoji { joiners });
+        }
+        let c = self.peek()?;
+        if is_skin_tone(c) || is_flag_letter(c) {
+            self.bump();
+            return Some(Part::Piece(c));
+        }
+        None
+    }
+
+    /// E0026, for a name that joins letters and emoji.
+    fn mixed_name(&mut self, start: usize, parts: &[Placed], shown: &str) {
+        let is_letters = |part: &Part| matches!(part, Part::Letters);
+        let letters: Vec<&str> = parts
+            .iter()
+            .filter(|(_, part)| is_letters(part))
+            .map(|(range, _)| &self.text[range.clone()])
             .collect();
-        for &(at, c) in &inside {
-            self.hidden_in_name(start, at, c, &shown, inside.len() == 1);
+        let emoji: Vec<&(Range<usize>, Part)> =
+            parts.iter().filter(|(_, part)| !is_letters(part)).collect();
+        let emoji_text: String = emoji
+            .iter()
+            .map(|(range, _)| normalized(&self.text[range.clone()]).into_owned())
+            .collect();
+        let some_emoji = if emoji.len() == 1 {
+            "an emoji"
+        } else {
+            "emoji"
+        };
+        let label = match parts {
+            [(_, first), _] if is_letters(first) => format!("letters, then {some_emoji}"),
+            [_, _] => format!("{some_emoji}, then letters"),
+            [(_, first), _, (_, last)] if is_letters(first) && is_letters(last) => {
+                format!("letters either side of {some_emoji}")
+            }
+            _ => "letters and emoji, mixed".to_string(),
+        };
+        let choices: Vec<String> = [normalized(&letters.join("_")).into_owned(), emoji_text]
+            .into_iter()
+            .filter(|choice| is_name(choice))
+            .map(|choice| format!("`{choice}`"))
+            .collect();
+        let help = match choices.as_slice() {
+            [one, other] => format!("choose one: {one} or {other}"),
+            [one] => format!("write it with letters only or emoji only, such as {one}"),
+            _ => "write it with letters, digits and `_` only, or with emoji only".to_string(),
+        };
+        self.error(
+            SyntaxError::new(
+                "E0026",
+                format!("`{shown}` joins letters and {some_emoji} in one name"),
+                start..self.pos,
+                label,
+            )
+            .note("A name is made of letters, digits and `_`, or of emoji only. If they could mix, `price➖discount` would be one name that reads as a subtraction.")
+            .help(help),
+        );
+    }
+
+    /// E0027, for each part of an emoji name that isn't a whole emoji.
+    fn emoji_name(&mut self, start: usize, parts: &[Placed]) {
+        for (index, (range, part)) in parts.iter().enumerate() {
+            let written = &self.text[range.clone()];
+            // What's left of the name without this part.
+            let without = format!(
+                "{}{}",
+                &self.text[start..range.start],
+                &self.text[range.end..self.pos]
+            );
+            let error = match part {
+                Part::Letters => continue,
+                Part::Emoji { joiners } if joiners.is_empty() => continue,
+                Part::Emoji { joiners } => {
+                    let apart: String = {
+                        let mut text = written.to_string();
+                        for &at in joiners.iter().rev() {
+                            let at = at - range.start;
+                            text.replace_range(at..at + JOINER.len_utf8(), "");
+                        }
+                        text
+                    };
+                    let leaving = format!(
+                        "{}{}{}",
+                        &self.text[start..range.start],
+                        apart,
+                        &self.text[range.end..self.pos]
+                    );
+                    // Each emoji joined, named apart: a joined emoji
+                    // prints as its parts in a terminal anyway.
+                    let mut cuts = vec![range.start];
+                    for &at in joiners {
+                        cuts.extend([at, at + JOINER.len_utf8()]);
+                    }
+                    cuts.push(range.end);
+                    let joined: Vec<String> = cuts
+                        .chunks(2)
+                        .map(|cut| format!("`{}`", normalized(&self.text[cut[0]..cut[1]])))
+                        .collect();
+                    let joined = match joined.as_slice() {
+                        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+                        [] => String::new(),
+                    };
+                    let mut error = SyntaxError::new(
+                        "E0027",
+                        format!(
+                            "{joined} joined by U+200D ZERO WIDTH JOINER aren't one of Unicode's recommended emoji"
+                        ),
+                        range.clone(),
+                        "Unicode doesn't list these joined as one emoji",
+                    )
+                    .note(format!(
+                        "Most devices show emoji joined this way side by side, as `{apart}`, so it would look the same as that name."
+                    ));
+                    error.fixes.push(Fix {
+                        message: format!("remove the joiner, leaving `{}`", normalized(&leaving)),
+                        edits: joiners
+                            .iter()
+                            .map(|&at| (at..at + JOINER.len_utf8(), String::new()))
+                            .collect(),
+                        mechanical: false,
+                    });
+                    error
+                }
+                Part::Piece(c) if is_skin_tone(*c) => {
+                    let label = format!("U+{:04X}, a skin-tone modifier", *c as u32);
+                    let after = index
+                        .checked_sub(1)
+                        .map(|before| &parts[before])
+                        .filter(|(before, part)| {
+                            before.end == range.start && matches!(part, Part::Emoji { .. })
+                        })
+                        .map(|(before, _)| &self.text[before.clone()]);
+                    let error = match after {
+                        Some(emoji) => SyntaxError::new(
+                            "E0027",
+                            format!("`{emoji}` doesn't take a skin tone, so `{written}` after it is on its own"),
+                            range.clone(),
+                            label,
+                        )
+                        .note("Only emoji of people and hands take a skin tone, as in `👍🏽`. Alone, a skin-tone modifier has no agreed appearance."),
+                        None => SyntaxError::new(
+                            "E0027",
+                            format!("`{written}` isn't an emoji on its own, so it can't be a name"),
+                            range.clone(),
+                            label,
+                        )
+                        .note("A skin-tone modifier changes the emoji before it, as in `👍🏽`. Alone it has no agreed appearance."),
+                    };
+                    if without.is_empty() {
+                        error.help("put it after the emoji it colours, such as `👍🏽`, or choose another name")
+                    } else {
+                        error.fix(
+                            format!("remove it, leaving `{}`", normalized(&without)),
+                            range.clone(),
+                            "",
+                            false,
+                        )
+                    }
+                }
+                Part::Piece(c) => {
+                    let letter = char::from(b'A' + (*c as u32 - 0x1F1E6) as u8);
+                    let error = SyntaxError::new(
+                        "E0027",
+                        format!("`{written}` is half of a flag, not an emoji on its own"),
+                        range.clone(),
+                        format!("U+{:04X}, the flag letter {letter}", *c as u32),
+                    )
+                    .note("A flag is written as two flag letters, its region's code: `🇫🇷` is F then R. One on its own, or a pair that isn't a region, has no agreed appearance.");
+                    if without.is_empty() {
+                        error.help("write the whole flag, such as `🇫🇷`, or choose another name")
+                    } else {
+                        error.fix(
+                            format!("remove it, leaving `{}`", normalized(&without)),
+                            range.clone(),
+                            "",
+                            false,
+                        )
+                    }
+                }
+            };
+            self.error(error);
         }
-        if !self.check_name(start, &shown) {
-            // Digits from another script were meant as a number, not a
-            // name, so the checker isn't told about an unknown name.
-            let number = shown.chars().all(char::is_numeric);
-            self.push(if number { ERROR } else { IDENT }, start);
-            return;
-        }
-        // Keywords are recognised in the spelling names are compared in.
-        let kind = SyntaxKind::from_word(&normalized(&shown)).unwrap_or(IDENT);
-        self.push(kind, start);
+    }
+
+    /// The length of the keycap emoji here, if there's one: a digit,
+    /// `#` or `*`, then U+FE0F (which may be left out) and U+20E3.
+    fn keycap(&self) -> Option<usize> {
+        let rest = self.rest();
+        let after = rest.strip_prefix(|c: char| c.is_ascii_digit() || c == '#' || c == '*')?;
+        let after = after.strip_prefix('\u{FE0F}').unwrap_or(after);
+        let after = after.strip_prefix('\u{20E3}')?;
+        Some(rest.len() - after.len())
+    }
+
+    /// E0027, for a keycap emoji (`1️⃣`), read as a name so the rest of
+    /// the line parses as it was meant.
+    fn keycap_name(&mut self, start: usize, length: usize) {
+        let c = self.peek().expect("a keycap starts here");
+        self.pos += length;
+        let written = &self.text[start..self.pos];
+        let (what, word, reads) = match c {
+            '#' => ("`#`", "hash", "`#` as the start of a comment"),
+            '*' => ("`*`", "star", "`*` as multiplication"),
+            _ => (
+                "a digit",
+                [
+                    "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+                ][c as usize - '0' as usize],
+                "a digit as the start of a number",
+            ),
+        };
+        let selector = if written.contains('\u{FE0F}') {
+            "U+FE0F and U+20E3"
+        } else {
+            "U+20E3"
+        };
+        self.error(
+            SyntaxError::new(
+                "E0027",
+                format!("`{written}` can't be a name: keycap emoji begin with a digit, `#` or `*`"),
+                start..self.pos,
+                format!("{what}, then {selector}"),
+            )
+            .note(format!(
+                "Skate reads {reads}, so the twelve keycap emoji are left out of names."
+            ))
+            .help(format!("use a word, such as `{word}`, or another emoji")),
+        );
+        self.push(IDENT, start);
     }
 
     /// Reports what stops the text from `start` to here being a name,
@@ -711,11 +1026,9 @@ impl<'a> Lexer<'a> {
 
     fn sigil_name(&mut self, start: usize, sigil: char) {
         self.bump();
-        if self.peek().is_some_and(is_ident_start) {
+        if self.peek().is_some_and(is_ident_start) || emoji_at(self.rest()).is_some() {
             let name_start = self.pos;
-            self.eat_while(is_wordlike);
-            let shown = self.text[name_start..self.pos].to_string();
-            self.check_name(name_start, &shown);
+            self.name_body(name_start);
             self.push(if sigil == '$' { TYPE_VAR } else { HOOK_NAME }, start);
             return;
         }
@@ -1429,17 +1742,20 @@ impl<'a> Lexer<'a> {
     /// `{$name}` is one token. Anything else starting with `{$` is lexed as
     /// a hole, with an error explaining the placeholder form.
     fn placeholder(&mut self, start: usize) {
-        let rest = &self.rest()[2..];
-        let name_len = rest.find(|c: char| !is_wordlike(c)).unwrap_or(rest.len());
-        let name = &rest[..name_len];
-        let well_formed = name.starts_with(is_ident_start) && rest[name_len..].starts_with('}');
-        if well_formed {
-            let shown = name.to_string();
-            self.pos += 2 + name_len;
-            self.check_name(start + 2, &shown);
-            self.pos += 1;
-            self.push(PLACEHOLDER, start);
-            return;
+        let name_start = start + 2;
+        let name = &self.text[name_start..];
+        if name.starts_with(is_ident_start) || emoji_at(name).is_some() {
+            let errors = self.errors.len();
+            self.pos = name_start;
+            self.name_body(name_start);
+            if self.rest().starts_with('}') {
+                self.pos += 1;
+                self.push(PLACEHOLDER, start);
+                return;
+            }
+            // Not a placeholder after all: said once, below.
+            self.errors.truncate(errors);
+            self.pos = start;
         }
         let end = self
             .rest()

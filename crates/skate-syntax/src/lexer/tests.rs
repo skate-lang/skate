@@ -224,8 +224,9 @@ fn a_name_cannot_start_with_a_mark_or_another_scripts_digit() {
 }
 
 #[test]
-fn emoji_are_not_names_yet() {
-    assert_eq!(errors("🚀"), vec![("E0001", 0..4)]);
+fn a_symbol_that_is_no_emoji_is_not_a_name() {
+    // U+2192 RIGHTWARDS ARROW is a symbol, but no emoji.
+    assert_eq!(errors("→"), vec![("E0001", 0..3)]);
 }
 
 #[test]
@@ -824,4 +825,189 @@ fn printable_escapes_what_cant_be_seen() {
     for error in lexed.errors() {
         assert_says_nothing_hidden(error);
     }
+}
+
+// Emoji names. Their cases with every stage are in
+// `corpus/features/emoji_names`; these are the variations, with each
+// invisible joiner and selector spelled as an escape.
+
+/// The one name token in `constant <name> = 1;`, and the errors.
+/// A name's token, and each error's code and range within the name.
+type NameAndErrors = ((SyntaxKind, String), Vec<(&'static str, Range<usize>)>);
+
+fn emoji_name(name: &str) -> NameAndErrors {
+    let text = format!("constant {name} = 1;");
+    let lexed = LexedStr::new(&text);
+    let tokens: Vec<(SyntaxKind, String)> = lexed
+        .tokens()
+        .filter(|(kind, _)| *kind != WHITESPACE)
+        .map(|(kind, token)| (kind, token.to_string()))
+        .collect();
+    assert_eq!(tokens.len(), 5, "{name:?} isn't one token: {tokens:?}");
+    let errors = lexed
+        .errors()
+        .iter()
+        .map(|error| (error.code, error.range.start - 9..error.range.end - 9))
+        .collect();
+    (tokens[1].clone(), errors)
+}
+
+#[test]
+fn an_emoji_name_is_one_token() {
+    for name in [
+        "🚀",
+        // Man, ZWJ, woman, ZWJ, girl: one listed emoji.
+        "👨\u{200D}👩\u{200D}👧",
+        // Thumbs up with a medium skin tone.
+        "👍🏽",
+        // Two flags, which split into France and Germany.
+        "🇫🇷🇩🇪",
+        // A heart with U+FE0F, and without it.
+        "❤\u{FE0F}",
+        "❤",
+        // `ℹ` with U+FE0F is an emoji; without it, it's a letter.
+        "ℹ\u{FE0F}",
+        // England's flag: a black flag, five tag letters and a cancel tag.
+        "🏴\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}",
+    ] {
+        assert_eq!(emoji_name(name), ((IDENT, name.to_string()), vec![]));
+    }
+    // Unicode's recommended emoji, every one, lex as one name: the
+    // table's entries are the names `emoji_at` reads, and here they're
+    // read by the lexer from source.
+    for &full in crate::names::EMOJI_FOR_TESTS {
+        assert_eq!(emoji_name(full), ((IDENT, full.to_string()), vec![]));
+    }
+}
+
+#[test]
+fn letters_and_emoji_in_one_name_are_refused() {
+    for (name, range) in [
+        ("deploy🚀", 0..10),
+        ("🚀deploy", 0..10),
+        ("price➖discount", 0..16),
+        ("v2🚀", 0..6),
+        ("🚀_1", 0..6),
+    ] {
+        assert_eq!(
+            emoji_name(name),
+            ((IDENT, name.to_string()), vec![("E0026", range)]),
+            "{name}"
+        );
+    }
+    let lexed = LexedStr::new("constant deploy🚀 = 1;");
+    let [error] = lexed.errors() else {
+        panic!("one error");
+    };
+    assert_eq!(
+        error.message,
+        "`deploy🚀` joins letters and an emoji in one name"
+    );
+    assert_eq!(error.label, "letters, then an emoji");
+    assert_eq!(error.helps, ["choose one: `deploy` or `🚀`"]);
+    let lexed = LexedStr::new("constant price➖discount = 1;");
+    assert_eq!(lexed.errors()[0].label, "letters either side of an emoji");
+    assert_eq!(
+        lexed.errors()[0].helps,
+        ["choose one: `price_discount` or `➖`"]
+    );
+}
+
+#[test]
+fn a_piece_of_an_emoji_is_refused() {
+    // A skin tone alone, after an emoji that takes none, and a flag
+    // letter alone or left over after a flag.
+    assert_eq!(
+        emoji_name("🏽"),
+        ((IDENT, "🏽".to_string()), vec![("E0027", 0..4)])
+    );
+    assert_eq!(
+        emoji_name("🚀🏽"),
+        ((IDENT, "🚀🏽".to_string()), vec![("E0027", 4..8)])
+    );
+    assert_eq!(
+        emoji_name("🇫"),
+        ((IDENT, "🇫".to_string()), vec![("E0027", 0..4)])
+    );
+    assert_eq!(
+        emoji_name("🇫🇷🇩"),
+        ((IDENT, "🇫🇷🇩".to_string()), vec![("E0027", 8..12)])
+    );
+    // A cat and a rocket joined: not a listed emoji.
+    let joined = "🐱\u{200D}🚀";
+    assert_eq!(
+        emoji_name(joined),
+        ((IDENT, joined.to_string()), vec![("E0027", 0..11)])
+    );
+    let lexed = LexedStr::new("constant 🐱\u{200D}🚀 = 1;");
+    let [error] = lexed.errors() else {
+        panic!("one error");
+    };
+    let [fix] = error.fixes.as_slice() else {
+        panic!("one fix");
+    };
+    assert_eq!(
+        error.message,
+        "`🐱` and `🚀` joined by U+200D ZERO WIDTH JOINER aren't one of Unicode's recommended emoji"
+    );
+    assert_eq!(fix.message, "remove the joiner, leaving `🐱🚀`");
+    assert_eq!(fix.edits, [(13..16, String::new())]);
+
+    let lexed = LexedStr::new("constant 🚀🏽 = 1;");
+    assert_eq!(
+        lexed.errors()[0].message,
+        "`🚀` doesn't take a skin tone, so `🏽` after it is on its own"
+    );
+    assert_eq!(
+        lexed.errors()[0].fixes[0].message,
+        "remove it, leaving `🚀`"
+    );
+}
+
+#[test]
+fn a_keycap_is_refused_as_a_name() {
+    for (keycap, label, help) in [
+        (
+            "1\u{FE0F}\u{20E3}",
+            "a digit, then U+FE0F and U+20E3",
+            "use a word, such as `one`, or another emoji",
+        ),
+        (
+            "1\u{20E3}",
+            "a digit, then U+20E3",
+            "use a word, such as `one`, or another emoji",
+        ),
+        (
+            "#\u{FE0F}\u{20E3}",
+            "`#`, then U+FE0F and U+20E3",
+            "use a word, such as `hash`, or another emoji",
+        ),
+        (
+            "*\u{FE0F}\u{20E3}",
+            "`*`, then U+FE0F and U+20E3",
+            "use a word, such as `star`, or another emoji",
+        ),
+    ] {
+        let text = format!("constant {keycap} = 1;");
+        let lexed = LexedStr::new(&text);
+        assert_eq!(lexed.kind(2), IDENT, "{keycap:?}");
+        assert_eq!(lexed.text(2), keycap);
+        let [error] = lexed.errors() else {
+            panic!("{keycap:?}: one error: {:#?}", lexed.errors());
+        };
+        assert_eq!(error.code, "E0027");
+        assert_eq!(error.range, 9..9 + keycap.len());
+        assert_eq!(error.label, label);
+        assert_eq!(error.helps, [help]);
+    }
+    // A digit, `#` and `*` without U+20E3 are what they always were.
+    assert_eq!(LexedStr::new("1").kind(0), INT_NUMBER);
+    assert_eq!(LexedStr::new("# a").kind(0), COMMENT);
+}
+
+#[test]
+fn an_emoji_type_variable() {
+    let lexed = LexedStr::new("$🧺");
+    assert_eq!(lexed.tokens().collect::<Vec<_>>(), [(TYPE_VAR, "$🧺")]);
+    assert_eq!(lexed.errors(), []);
 }
