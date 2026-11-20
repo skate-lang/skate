@@ -85,16 +85,18 @@ impl Project {
             .unwrap();
         let lines = BufReader::new(child.stderr.take().unwrap()).lines();
         let log = Arc::new(Mutex::new(String::new()));
-        let server = Server {
-            child,
-            log: Arc::clone(&log),
-            socket: self.socket.clone(),
-        };
-        std::thread::spawn(move || {
+        let kept = Arc::clone(&log);
+        let reader = std::thread::spawn(move || {
             for line in lines.map_while(Result::ok) {
-                log.lock().unwrap().push_str(&format!("{line}\n"));
+                kept.lock().unwrap().push_str(&format!("{line}\n"));
             }
         });
+        let server = Server {
+            child,
+            log,
+            reader: Some(reader),
+            socket: self.socket.clone(),
+        };
         server.wait_for("listening on ");
         server
     }
@@ -104,6 +106,9 @@ impl Project {
 struct Server {
     child: Child,
     log: Arc<Mutex<String>>,
+    /// Reads the server's stderr into `log`, a line at a time, until the
+    /// server exits.
+    reader: Option<std::thread::JoinHandle<()>>,
     socket: PathBuf,
 }
 
@@ -120,7 +125,10 @@ impl Server {
     fn stop(mut self) -> String {
         signal("TERM", self.child.id());
         let exit = self.child.wait().unwrap();
-        std::thread::sleep(Duration::from_millis(50));
+        // Every line the server wrote, once the reader has read them.
+        if let Some(reader) = self.reader.take() {
+            reader.join().unwrap();
+        }
         let log = self.log();
         assert!(exit.success(), "{log}");
         log
