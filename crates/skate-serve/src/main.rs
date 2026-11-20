@@ -536,6 +536,18 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
             ),
         );
     }
+    // Each program it may run is found now, on the `PATH` it was started
+    // with, and never looked up again: a reload keeps them.
+    let commands = match skate_std::Commands::resolve(&read.config, &profile) {
+        Ok((commands, found)) => {
+            for line in &found {
+                log.line(Level::Info, line);
+            }
+            commands
+        }
+        Err(reason) => return startup.refuse(None, &format!("not starting: {reason}"), &[]),
+    };
+    skate_std::set_commands(commands, false);
     let grants = Grants::of(&read.config, &profile, &directory, 1);
     grants.apply_to_process();
     // Read as the server starts, as the workers are.
@@ -783,6 +795,9 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
         counts,
         watching,
     );
+    // A program a request still waits for, past `shutdown_timeout`,
+    // doesn't outlive the server.
+    skate_std::command::stop_all();
     // The pid file goes before the last line, so a script waiting for
     // the line finds it gone.
     #[cfg(unix)]

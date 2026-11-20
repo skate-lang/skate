@@ -1,0 +1,90 @@
+// Running other programs: `import @skate.command [Command, CommandError, CommandOutput, ExitError];`
+//
+// `skate.toml` lists every program the project may run, in
+// `[commands] run`; a `Command` for one that isn't listed is refused when
+// it's configured. A program, once started, is outside every check Skate
+// makes: it reads any file its user can and connects anywhere. The list
+// governs which program runs, never what it does.
+//
+// Its arguments are a list, each handed to the program as written: there
+// is no shell, so nothing is split, and `*`, `$` and `~` are only
+// characters. What the program makes of an argument is its own business:
+// a value that starts with `-` is an option to most programs, so put
+// `--` before values from outside, and check a URL's scheme before
+// handing one over.
+//
+// It gets no environment variable but those given here, and starts in an
+// empty folder it can't write to unless `directory` names one `[files]`
+// grants. It never outlives the run that started it: when the run ends,
+// or the command's `timeout` passes, it is stopped, and so is everything
+// it started.
+
+import @skate.errors [ConfigurationError];
+import @skate.timestamp [Duration];
+
+// A program this project may run, with what belongs to every run of it:
+// `constant git = try Command.configure('git');`.
+export type Command = native;
+
+// A command for `program`, which must be written exactly as an entry of
+// `[commands] run` is: a bare name, found on `PATH` once as the program
+// starts, or an absolute path. Otherwise it's a `ConfigurationError`
+// naming the line to add. The program gets exactly `environment`, and
+// nothing of this process's own: give it `HOME` or `LANG` if it needs
+// them. Each run may take `timeout`, cut short by the run's own deadline,
+// and write `maxOutputBytes` to its standard output and error together.
+export constant Command.configure = (
+    program: string,
+    environment: Map<string, string> = Map(),
+    timeout: Duration = Duration.fromSeconds(10),
+    maxOutputBytes: integer = 8_388_608,
+): Result<Command, ConfigurationError> => native;
+
+// Runs the program with `arguments`, writes `input` to its standard input
+// and closes it, and waits for it to end. `directory` is where it starts:
+// a folder `[files]` grants, relative to the working directory as every
+// path is. A status of 0 is the `CommandOutput`; any other is an
+// `ExitError`, holding what it wrote.
+export constant run = (
+    self: Command,
+    arguments: string[],
+    input: bytes = bytes(''),
+    directory: string | null = null,
+): Result<CommandOutput, CommandError> => native;
+
+// What a run that ended with status 0 wrote, and how long it took. Text
+// is `string(output)`.
+export type CommandOutput = { output: bytes, errorOutput: bytes, duration: Duration };
+
+// What can go wrong with a `run`.
+export type CommandError = StartError | ExitError | StopError;
+
+// It never ran: the program is gone, an argument holds a NUL, the
+// directory isn't granted, or `[profiles.<name>.commands] maximum` are
+// running already.
+export type StartError extends Error = {
+    program: string,
+    reason: string,
+    getter message: string = (self) => `{self.program} didn't start: {self.reason}`,
+};
+
+// It ran and ended with a status other than 0. What it wrote is kept,
+// so a program whose status is an answer (`git diff --quiet`, `grep`) is
+// read with a `match` on `status`.
+export type ExitError extends Error = {
+    program: string,
+    status: integer,
+    output: bytes,
+    errorOutput: bytes,
+    getter message: string = (self) => `{self.program} ended with status {self.status}`,
+};
+
+// It was stopped: it ran past its `timeout` or the run's own deadline
+// (`'time'`), wrote more than `maxOutputBytes` (`'output'`), or was ended
+// by a signal it was sent from elsewhere (`'signal'`).
+export type StopError extends Error = {
+    program: string,
+    reason: 'time' | 'output' | 'signal',
+    getter message: string = (self) =>
+        `{self.program} was stopped: {(self.reason == 'time') ? 'it ran out of time' : ((self.reason == 'output') ? 'it wrote more than its maxOutputBytes' : 'a signal ended it')}`,
+};

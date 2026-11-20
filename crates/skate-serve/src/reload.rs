@@ -116,6 +116,15 @@ pub(crate) fn fixed(profile: &Profile, directory: &Path) -> Vec<(String, String)
             profile.working_directory(directory).display().to_string(),
         ),
         ("timers.maximum".into(), profile.timers.maximum.to_string()),
+        // Each program is found on `PATH` once, as the server starts.
+        (
+            "commands.run".into(),
+            format!("{:?}", profile.commands.texts()),
+        ),
+        (
+            "commands.maximum".into(),
+            profile.commands.maximum.to_string(),
+        ),
         (
             "subscriptions.maximum".into(),
             profile.subscriptions.maximum.to_string(),

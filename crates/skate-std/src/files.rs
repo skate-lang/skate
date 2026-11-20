@@ -369,6 +369,57 @@ pub fn path(text: &str, wanted: Access) -> Result<(PathBuf, Access), Refused> {
     Ok((resolved, access))
 }
 
+/// The folder `text` names, for a program to start in: a folder
+/// `[files]` lists (for reading or writing), or one inside it, checked
+/// against the disk as [`path`] checks a file, with symbolic links
+/// followed and the result still inside the entry. The folder, with no
+/// link in it, or why not. A program can open whatever its user can, so
+/// this governs where it starts, not what it reaches.
+pub(crate) fn folder(text: &str) -> Result<PathBuf, String> {
+    let files = files();
+    if Path::new(text)
+        .components()
+        .any(|c| c == Component::ParentDir)
+    {
+        return Err(format!(
+            "`{text}` has a `..` part, which a folder a program starts in can't have: write the path without it"
+        ));
+    }
+    let asked = clean(&files.directory.join(text));
+    let listed = |entry: &Granted, at: &Path, path: &Path| entry.folder && path.starts_with(at);
+    if !files
+        .entries
+        .iter()
+        .any(|entry| listed(entry, &entry.lexical, &asked))
+    {
+        let entry = format!("{}/", text.trim_end_matches('/'));
+        return Err(if files.any {
+            format!(
+                "`{text}` isn't a folder `skate.toml`'s `[files]` lists, so a program may not start in it: add `'{entry}'` to `[files] read`, or to `write` if the program writes there"
+            )
+        } else {
+            format!(
+                "`{text}` isn't a folder `skate.toml`'s `[files]` lists, so a program may not start in it: add a `[files]` section with `read = ['{entry}']`"
+            )
+        });
+    }
+    let resolved = resolve(&asked);
+    if !files
+        .entries
+        .iter()
+        .any(|entry| listed(entry, &entry.resolved, &resolved))
+    {
+        return Err(format!(
+            "`{text}` is in a folder `[files]` lists, but a symbolic link leads out of it to `{}`: remove the link, or list that folder",
+            resolved.display()
+        ));
+    }
+    if !resolved.is_dir() {
+        return Err(format!("`{text}` isn't a folder that exists"));
+    }
+    Ok(resolved)
+}
+
 /// Opens the SQLite database at `path`, which [`path`] returned: the one
 /// place a database file is opened.
 pub(crate) fn open_database(

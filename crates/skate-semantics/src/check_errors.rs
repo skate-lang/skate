@@ -2150,9 +2150,26 @@ pub(crate) fn member_of_subtype(
     type_name: &str,
     name: &str,
     known: &[String],
-    (subtype, is_function): (&str, bool),
+    (subtypes, is_function): (&[String], bool),
     receiver: Option<&str>,
 ) -> Diagnostic {
+    let subtype = subtypes.first().map_or("", String::as_str);
+    let on = match subtypes {
+        [one] => format!("`{one}`, which extends `{type_name}`, and this value may not be one"),
+        many => {
+            let (last, rest) = many.split_last().expect("at least one subtype");
+            let rest: Vec<String> = rest.iter().map(|s| format!("`{s}`")).collect();
+            let none = if rest.len() == 1 {
+                "neither"
+            } else {
+                "none of them"
+            };
+            format!(
+                "{} and `{last}`, which extend `{type_name}`, and this value may be {none}",
+                rest.join(", ")
+            )
+        }
+    };
     let listed = known
         .iter()
         .map(|k| format!("`{k}`"))
@@ -2179,7 +2196,7 @@ pub(crate) fn member_of_subtype(
     )
     .primary(span(file, at), format!("only some `{type_name}`s have it"))
     .note(format!(
-        "`{name}` is on `{subtype}`, which extends `{type_name}`, and this value may not be one. {has}"
+        "`{name}` is on {on}. {has}"
     ))
     .help(match receiver {
         // A constant or parameter is the narrower type where a test for

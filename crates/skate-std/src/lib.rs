@@ -16,6 +16,8 @@ pub mod event_stream;
 pub use crypto::{new_encryption_key, new_signing_key};
 mod client;
 pub use client::set_destinations;
+pub mod command;
+pub use command::{Commands, set_commands};
 mod errors;
 pub mod files;
 pub use files::{Files, set_files};
@@ -70,6 +72,7 @@ pub fn natives() -> NativeTable {
         .chain(bytes::NATIVES)
         .chain(channel::NATIVES)
         .chain(client::NATIVES)
+        .chain(command::NATIVES)
         .chain(collections::NATIVES)
         .chain(compression::NATIVES)
         .chain(crypto::NATIVES)
@@ -162,6 +165,7 @@ pub fn end_run(vm: &mut Vm<'_>) {
     sql::forget(&of("Database"));
     redis::forget(&of("Redis"));
     client::forget(&of("HttpClient"));
+    command::forget(&of("Command"));
     shared::forget(&of("Shared"));
     groups::forget(&of("ConnectionGroups"));
     websocket::forget_upgrades();
@@ -198,6 +202,7 @@ pub fn retire(resources: &[skate_vm::Resource]) {
     postgres::retire(resources);
     redis::retire(resources);
     client::retire(resources);
+    command::retire(resources);
     shared::retire(resources);
     channel::retire(resources);
     groups::retire(resources);

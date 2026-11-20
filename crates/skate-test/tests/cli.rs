@@ -428,6 +428,76 @@ fn a_project_for_a_later_skate_runs_no_tests() {
     assert!(!stderr.contains("E0304"), "{stderr}");
 }
 
+/// Under `skate test` no program is ever started. `Command.configure`
+/// still checks `[commands] run` (an unlisted program is refused as it
+/// is anywhere), but a listed one isn't looked for, so it needn't be
+/// installed, and running it stops the test saying why: the program,
+/// which would leave a file behind, never ran.
+#[test]
+fn a_test_never_starts_a_program() {
+    let dir = tempfile::tempdir().expect("a directory");
+    let root = dir.path().canonicalize().unwrap();
+    let marker = root.join("marker");
+    std::fs::write(&marker, "#!/bin/sh\n: > \"$(dirname \"$0\")/ran\"\n").unwrap();
+    std::fs::set_permissions(&marker, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    std::fs::write(
+        root.join("skate.toml"),
+        format!(
+            "[project]\nskate = '{}'\n\n[commands]\nrun = ['{}', 'skate-not-installed']\n",
+            skate_config::toolchain(),
+            marker.display()
+        ),
+    )
+    .unwrap();
+    std::fs::create_dir(root.join("src")).unwrap();
+    std::fs::write(
+        root.join("src/index.test.sk8"),
+        format!(
+            "import @skate.command [Command];
+import @skate.test [assertEqual, test];
+
+test('an unlisted program is refused', () => {{
+    constant refused = match (Command.configure('/bin/echo')) {{
+        failed: Error => 'refused',
+        Command => 'configured',
+    }};
+    assertEqual(refused, 'refused');
+}});
+
+test('a listed program that is not installed is configured', () => {{
+    Command.configure('skate-not-installed') ?? panic('configured');
+}});
+
+test('a listed program never starts', () => {{
+    constant marker = Command.configure('{}') ?? panic('configured');
+    marker.run([]) ?? panic('ran');
+}});
+",
+            marker.display()
+        ),
+    )
+    .unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_skate-test"))
+        .arg(&root)
+        .env("NO_COLOR", "1")
+        .output()
+        .expect("skate-test runs");
+    let report = String::from_utf8(output.stdout).expect("UTF-8");
+    assert_eq!(output.status.code(), Some(1), "{report}");
+    assert!(
+        report.contains("2 passed") && report.contains("1 failed"),
+        "{report}"
+    );
+    assert!(
+        report.contains(&format!(
+            "a test ran `{}` with `Command`: under `skate test` no program is ever started",
+            marker.display()
+        )),
+        "{report}"
+    );
+    assert!(!root.join("ran").exists(), "the program ran");
+}
+
 /// A Skate later than this one: a project naming it is refused.
 fn later_skate() -> skate_config::SkateVersion {
     let running = skate_config::toolchain();

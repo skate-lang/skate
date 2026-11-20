@@ -368,7 +368,7 @@ impl Checker<'_> {
         if !fields_only
             && !known.iter().any(|k| k == name)
             && let TypeKind::Named(decl, _) = *self.sig.types.kind(receiver)
-            && let Some((subtype, is_function)) = self.subtype_with(decl, name)
+            && let Some((subtypes, is_function)) = self.subtype_with(decl, name)
         {
             // A name a test can narrow; anything else needs a `match`.
             let tested = name_node
@@ -382,7 +382,7 @@ impl Checker<'_> {
                 &type_name,
                 name,
                 &known,
-                (&subtype, is_function),
+                (&subtypes, is_function),
                 tested.as_deref(),
             ));
             return;
@@ -421,12 +421,11 @@ impl Checker<'_> {
         ));
     }
 
-    /// A type extending `decl` that has a member called `name`, and
-    /// whether that member is a function. The nearest wins (`HttpError`
-    /// over the errors extending it, which inherit its `status`), then
-    /// the first by name, so the message doesn't depend on declaration
-    /// order.
-    fn subtype_with(&self, decl: TypeDeclId, name: &str) -> Option<(String, bool)> {
+    /// The types extending `decl` that have a member called `name`, and
+    /// whether the first's is a function. The nearest win (`HttpError`
+    /// over the errors extending it, which inherit its `status`), in
+    /// order of name, so the message doesn't depend on declaration order.
+    fn subtype_with(&self, decl: TypeDeclId, name: &str) -> Option<(Vec<String>, bool)> {
         let mut found: Vec<(usize, String, bool)> = self
             .sig
             .types
@@ -445,10 +444,13 @@ impl Checker<'_> {
             })
             .collect();
         found.sort();
-        found
+        let (depth, _, is_function) = found.first()?.clone();
+        let nearest = found
             .into_iter()
-            .next()
-            .map(|(_, subtype, is_function)| (subtype, is_function))
+            .filter(|(d, _, _)| *d == depth)
+            .map(|(_, subtype, _)| subtype)
+            .collect();
+        Some((nearest, is_function))
     }
 
     /// What a member of a built-in or standard-library type called

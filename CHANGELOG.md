@@ -202,6 +202,21 @@ do for you.
 
 ### Other changes
 
+- **A program can run another, if `skate.toml` lists it.** `import
+  @skate.command [Command];`, then `Command.configure('git')` and
+  `git.run(['fetch', '--', remote])`, for a program in `[commands] run`
+  (a profile's and a declared script's lists add to it). Arguments are
+  a list, with no shell; the program gets only the environment it's
+  given and starts in an empty folder it can't write to unless
+  `directory` names one `[files]` lists; it's stopped, with what it
+  started, at its `timeout`, the run's deadline or `maxOutputBytes`. A
+  status other than 0 is an `ExitError`. A program, once started, is
+  outside every check Skate makes. `skate check` refuses a program
+  written in the code that isn't listed (E0769) and warns about a
+  shell in the list (L0023), and `skate check app.sk8r` lists the
+  programs. Under `skate test` no program starts. A package that names
+  one needs the `commands` capability, which replaces the unused
+  `process`.
 - **`==` or `!=` on a record type written in braces warns** (L0021):
   it compares every field the values hold, which can be more than the
   type lists. Compare the fields you mean, `user.name == 'ann'`, or

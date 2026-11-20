@@ -1,0 +1,139 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `Command` runs a program `[commands] run` lists, its arguments a list that reaches it unchanged and its input written to it; a status of 0 is the `CommandOutput`, another an `ExitError` holding the status; an argument with a NUL is a `StartError`; a program that isn't listed is refused at `configure`; each run is logged with its status, at `warning` when it isn't 0, and its arguments at `debug`"
+---
+fn index.show(ran%0: Result<CommandOutput, CommandError>): string {
+    return {
+        let matched%1: Result<CommandOutput, CommandError> = ran%0
+        if(test(matched%1 is ExitError), {
+            let failed%2: ExitError = downcast(matched%1 to ExitError)
+            add(add(add("ExitError ", to_text(failed%2.status#1)), " "), failed%2.program#0)
+        }, if(test(matched%1 is StartError), {
+            let failed%3: StartError = downcast(matched%1 to StartError)
+            add("StartError ", failed%3.reason#1)
+        }, if(test(matched%1 is StopError), {
+            let failed%4: StopError = downcast(matched%1 to StopError)
+            add("StopError ", to_text(failed%4.reason#1))
+        }, if(test(matched%1 is CommandOutput), {
+            let done%5: CommandOutput = downcast(matched%1 to CommandOutput)
+            {
+                let result%6: Result<string, InvalidUtf8> = text_from_bytes(done%5.output#0)
+                if(is_failure(result%6), panic("text", cause: result%6), unwrap_ok(result%6))
+            }
+        }, unreachable))))
+    }
+}
+
+fn index.run(): Result<Seen, Error> {
+    let printf%5: Command = {
+        let result%4: Result<Command, ConfigurationError> = {
+            let arg0%0: string = "printf"
+            let arg1%1: Map<string, string> = call @skate.command.Command.configure#default.environment(arg0%0)
+            let arg2%2: Duration = call @skate.command.Command.configure#default.timeout(arg0%0, arg1%1)
+            let arg3%3: integer = call @skate.command.Command.configure#default.maxOutputBytes(arg0%0, arg1%1, arg2%2)
+            call @skate.command.Command.configure(arg0%0, arg1%1, arg2%2, arg3%3)
+        }
+        if is_failure(result%4) {
+            return propagate(result%4) @1716
+        }
+        unwrap_ok(result%4)
+    }
+    let cat%11: Command = {
+        let result%10: Result<Command, ConfigurationError> = {
+            let arg0%6: string = "cat"
+            let arg1%7: Map<string, string> = call @skate.command.Command.configure#default.environment(arg0%6)
+            let arg2%8: Duration = call @skate.command.Command.configure#default.timeout(arg0%6, arg1%7)
+            let arg3%9: integer = call @skate.command.Command.configure#default.maxOutputBytes(arg0%6, arg1%7, arg2%8)
+            call @skate.command.Command.configure(arg0%6, arg1%7, arg2%8, arg3%9)
+        }
+        if is_failure(result%10) {
+            return propagate(result%10) @1768
+        }
+        unwrap_ok(result%10)
+    }
+    let printed%16: string = call index.show({
+        let arg0%12: Command = printf%5
+        let arg1%13: string[] = ["[%s] [%s] [%s]", "a b", "$HOME;", "*"]: string[]
+        let arg2%14: bytes = call @skate.command.run#default.input(arg0%12, arg1%13)
+        let arg3%15: string | null = call @skate.command.run#default.directory(arg0%12, arg1%13, arg2%14)
+        call @skate.command.Command.run(arg0%12, arg1%13, arg2%14, arg3%15)
+    })
+    let echoed%23: CommandOutput = {
+        let result%22: Result<CommandOutput, CommandError> = {
+            let arg0%18: Command = cat%11
+            let arg1%19: string[] = []: string[]
+            let arg2%20: bytes = {
+                let result%17: Result<bytes, InvalidHex> = call @skate.bytes.bytes.fromHex("00ff0a41")
+                if is_failure(result%17) {
+                    return propagate(result%17) @2106
+                }
+                unwrap_ok(result%17)
+            }
+            let arg3%21: string | null = call @skate.command.run#default.directory(arg0%18, arg1%19, arg2%20)
+            call @skate.command.Command.run(arg0%18, arg1%19, arg2%20, arg3%21)
+        }
+        if is_failure(result%22) {
+            return propagate(result%22) @2082
+        }
+        unwrap_ok(result%22)
+    }
+    let exited%28: string = call index.show({
+        let arg0%24: Command = cat%11
+        let arg1%25: string[] = ["no-such-file"]: string[]
+        let arg2%26: bytes = call @skate.command.run#default.input(arg0%24, arg1%25)
+        let arg3%27: string | null = call @skate.command.run#default.directory(arg0%24, arg1%25, arg2%26)
+        call @skate.command.Command.run(arg0%24, arg1%25, arg2%26, arg3%27)
+    })
+    let nul%33: string = call index.show({
+        let arg0%29: Command = printf%5
+        let arg1%30: string[] = ["%s", add(add("a", "\0"), "b")]: string[]
+        let arg2%31: bytes = call @skate.command.run#default.input(arg0%29, arg1%30)
+        let arg3%32: string | null = call @skate.command.run#default.directory(arg0%29, arg1%30, arg2%31)
+        call @skate.command.Command.run(arg0%29, arg1%30, arg2%31, arg3%32)
+    })
+    let name%34: string = "ls"
+    let unlisted%41: string = {
+        let matched%39: Result<Command, ConfigurationError> = {
+            let arg0%35: string = name%34
+            let arg1%36: Map<string, string> = call @skate.command.Command.configure#default.environment(arg0%35)
+            let arg2%37: Duration = call @skate.command.Command.configure#default.timeout(arg0%35, arg1%36)
+            let arg3%38: integer = call @skate.command.Command.configure#default.maxOutputBytes(arg0%35, arg1%36, arg2%37)
+            call @skate.command.Command.configure(arg0%35, arg1%36, arg2%37, arg3%38)
+        }
+        if(test(matched%39 is Error), {
+            let failed%40: Error = downcast(matched%39 to Error)
+            call_required r2(failed%40)
+        }, if(test(matched%39 is Command), "configured", unreachable))
+    }
+    let logged%42: string = call @skate.array.string[].join(call @skate.array.$Item[].map(call @skate.array.$Item[].filter(call @skate.test.readLog(), coerce(closure index.run#1 [] to (item: LogEntry) => boolean)), coerce(closure index.run#2 [] to (item: LogEntry) => string)), ", ")
+    let arguments%43: string = call @skate.array.string[].join(call @skate.array.$Item[].map(call @skate.array.$Item[].filter(call @skate.test.readLog(), coerce(closure index.run#3 [] to (item: LogEntry) => boolean)), coerce(closure index.run#4 [] to (item: LogEntry) => string)), ", ")
+    return ok(Seen { arguments%43, call @skate.bytes.bytes.toHex(echoed%23.output#0), exited%28, logged%42, nul%33, printed%16, unlisted%41 })
+}
+
+fn index.main(): Seen {
+    return {
+        let result%0: Result<Seen, Error> = call index.run()
+        if(is_failure(result%0), panic("the command case failed", cause: result%0), unwrap_ok(result%0))
+    }
+}
+
+fn index.run#1(entry%0: LogEntry): boolean {
+    return equal(call @skate.string.string.contains(entry%0.message#1, " arguments "), false)
+}
+
+fn index.run#2(entry%0: LogEntry): string {
+    return add(add(to_text(entry%0.level#0), " "), call @skate.array.string[].join(call @skate.array.$Item[].slice({
+        let arg0%1: string = entry%0.message#1
+        let arg1%2: string = " "
+        let arg2%3: integer | null = call @skate.string.split#default.limit(arg0%1, arg1%2)
+        call @skate.string.string.split(arg0%1, arg1%2, arg2%3)
+    }, 0: integer, 3: integer), " "))
+}
+
+fn index.run#3(entry%0: LogEntry): boolean {
+    return call @skate.string.string.startsWith(entry%0.message#1, "cat arguments")
+}
+
+fn index.run#4(entry%0: LogEntry): string {
+    return add(add(to_text(entry%0.level#0), " "), entry%0.message#1)
+}

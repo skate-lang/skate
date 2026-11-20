@@ -157,6 +157,10 @@ const USES_CLIENT: &str = "import @skate.http [HttpClient, Request];\nexport con
 const READS_PROFILE: &str = "import @skate.process [readProfileName];\nexport constant live = (): boolean => readProfileName() == 'production';\n";
 /// Makes a session store: `environment`, `network` and `files`.
 const MAKES_SESSIONS: &str = "import @skate.session [SessionStore];\ntype Visitor = { name: string };\nexport constant make = (): boolean => {\n    SessionStore.create(Visitor) ?? return false;\n    return true;\n};\n";
+/// Names a program of its own to run: `commands`.
+const MAKES_COMMAND: &str = "import @skate.command [Command];\nexport constant make = (): integer => {\n    Command.configure('git') ?? return 0;\n    return 1;\n};\n";
+/// Runs a command it's given: nothing.
+const USES_COMMAND: &str = "import @skate.command [Command];\nexport constant tags = (git: Command): boolean => {\n    git.run(['tag']) ?? return false;\n    return true;\n};\n";
 /// Uses a database it's given: nothing.
 const USES_DATABASE: &str = "import @skate.sql [sql, Database];\nexport constant count = (db: Database): integer => {\n    db.execute(sql`SELECT 1`) ?? return 0;\n    return 1;\n};\n";
 
@@ -340,6 +344,87 @@ fn a_package_reading_the_profile_name_needs_environment() {
     assert!(
         message.contains("needs capabilities it isn't allowed: environment"),
         "{message}"
+    );
+}
+
+/// Naming a program to run needs `commands`: a package that does without
+/// declaring it is refused, one that declares it is refused until the
+/// project allows it, and then it's shown with what it needs. Running a
+/// `Command` the app made and handed in needs nothing.
+#[test]
+fn a_package_running_a_program_needs_commands() {
+    let world = World::new();
+    let undeclared = world.publish(
+        "@acme.archive",
+        "1.0.0",
+        OLD,
+        &[("index.sk8", MAKES_COMMAND)],
+        "",
+    );
+    let output = world.run(&[
+        "add",
+        "@acme.archive",
+        &undeclared,
+        "1.0.0",
+        "--allow",
+        "commands",
+    ]);
+    assert!(!output.status.success(), "{}", stderr(&output));
+    let message = stderr(&output);
+    assert!(
+        message.contains("declares capabilities [] but its code needs [commands]"),
+        "{message}"
+    );
+    assert!(world.lock().is_empty(), "nothing is written when refused");
+
+    let declared = world.publish(
+        "@acme.mirror",
+        "1.0.0",
+        OLD,
+        &[("index.sk8", MAKES_COMMAND)],
+        "capabilities = ['commands']\n",
+    );
+    let output = world.run(&["add", "@acme.mirror", &declared, "1.0.0"]);
+    assert!(!output.status.success(), "{}", stderr(&output));
+    let message = stderr(&output);
+    assert!(
+        message.contains("needs capabilities it isn't allowed: commands"),
+        "{message}"
+    );
+    assert!(message.contains("Command.configure"), "{message}");
+    let output = world.run(&[
+        "add",
+        "@acme.mirror",
+        &declared,
+        "1.0.0",
+        "--allow",
+        "commands",
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("@acme.mirror 1.0.0  commands"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(
+        world.manifest().contains("allow = ['commands']"),
+        "{}",
+        world.manifest()
+    );
+
+    let uses = world.publish(
+        "@acme.tags",
+        "1.0.0",
+        OLD,
+        &[("index.sk8", USES_COMMAND)],
+        "",
+    );
+    let output = world.run(&["add", "@acme.tags", &uses, "1.0.0"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("@acme.tags 1.0.0  pure"),
+        "{}",
+        stderr(&output)
     );
 }
 

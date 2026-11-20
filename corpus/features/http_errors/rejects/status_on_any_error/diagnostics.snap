@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "only an `HttpError` has a `status`, so reading it from any `Error` is refused, naming the type that has it"
+description: "only some errors have a `status` (`ExitError` and `HttpError`), so reading it from any `Error` is refused, naming the types that have it"
 ---
 error[E0325]: `Error` has no field, property or function `status`
   ╭▸ src/index.sk8:8:61
@@ -8,5 +8,5 @@ error[E0325]: `Error` has no field, property or function `status`
 8 │ export constant status = (failed: Error): integer => failed.status;
   │                                                             ━━━━━━ only some `Error`s have it
   │
-  ├ note: `status` is on `HttpError`, which extends `Error`, and this value may not be one. What every `Error` has: `message`.
-  ╰ help: test it first, and `failed` has the type `HttpError` where the test passed: `if (failed is HttpError) { … failed.status … }`
+  ├ note: `status` is on `ExitError` and `HttpError`, which extend `Error`, and this value may be neither. What every `Error` has: `message`.
+  ╰ help: test it first, and `failed` has the type `ExitError` where the test passed: `if (failed is ExitError) { … failed.status … }`

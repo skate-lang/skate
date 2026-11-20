@@ -130,6 +130,7 @@ pub fn load(project: &Project) -> Result<Loaded, LoadError> {
     let destinations = development_destinations(project).map_err(LoadError::Io)?;
     skate_std::set_destinations(destinations, true);
     skate_std::set_files(development_files(project).map_err(LoadError::Io)?, true);
+    skate_std::set_commands(development_commands(project).map_err(LoadError::Io)?, true);
     skate_std::set_profile("development", true);
     skate_std::set_trusted_origins(
         &development_trusted_origins(project).map_err(LoadError::Io)?,
@@ -181,6 +182,18 @@ pub fn development_destinations(
         .profile("development")
         .map(|profile| profile.destinations.clone())
         .unwrap_or_default())
+}
+
+/// The `development` profile's `[commands]`, each program found on `PATH`
+/// now: what such a run may start.
+pub fn development_commands(project: &Project) -> Result<skate_std::Commands, String> {
+    let config = skate_config::read(&project.root.join(skate_config::FILE_NAME))?.config;
+    match config.profile("development") {
+        Some(profile) => {
+            skate_std::Commands::resolve(&config, profile).map(|(commands, _)| commands)
+        }
+        None => Ok(skate_std::Commands::default()),
+    }
 }
 
 /// The `development` profile's `[files]`, its relative entries from the

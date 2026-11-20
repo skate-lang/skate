@@ -104,6 +104,12 @@ fn main() -> ExitCode {
         skate_std::Files::of_profile(&read.config, profile, &directory),
         false,
     );
+    // The list still decides what `Command.configure` accepts, but no
+    // program is looked for, since none will ever start.
+    skate_std::set_commands(
+        skate_std::Commands::unresolved(&read.config, profile),
+        false,
+    );
     skate_std::set_profile(&profile.name, false);
     skate_std::timers::set_maximum(profile.timers.maximum, false);
     skate_std::websocket::set_settings(profile.websockets, false);

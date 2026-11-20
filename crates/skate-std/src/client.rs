@@ -85,6 +85,12 @@ pub(crate) fn leave_test(outer: bool) {
     IN_TEST.with(|t| t.set(outer));
 }
 
+/// Whether a test's body is running on this thread: then nothing
+/// reaches outside the process, a program included.
+pub(crate) fn in_test() -> bool {
+    IN_TEST.with(std::cell::Cell::get)
+}
+
 /// A client's settings, by its resource id.
 struct Client {
     scheme: String,

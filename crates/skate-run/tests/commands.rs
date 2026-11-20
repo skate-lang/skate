@@ -1,0 +1,383 @@
+//! `Command` under `skate run`, against real programs: what arrives at
+//! the program (its arguments, its input, its environment and where it
+//! starts), what comes back (its output and its status), and that it
+//! ends when its time does, leaving nothing behind. The programs are
+//! small shell scripts written into each test's folder, listed in
+//! `[commands] run` by their absolute paths. The checks on `skate.toml`
+//! are `skate-config`'s and `skate-check`'s; the run's own deadline is
+//! `skate-program`'s `tests/command.rs`.
+
+use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
+use std::process::{Command, Output};
+use std::time::{Duration, Instant};
+
+/// A project in a new folder: `skate.toml` with `config` after its
+/// `[project]` table (`{bin}` standing for the folder of programs), the
+/// script `src/main.sk8`, and each of `programs` in `bin/`, executable.
+fn project(config: &str, script: &str, programs: &[(&str, &str)]) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    // The folder as programs see it, with macOS's `/var` link followed,
+    // so an entry is the path a program reports.
+    let root = dir.path().canonicalize().unwrap();
+    let bin = root.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    for (name, text) in programs {
+        let at = bin.join(name);
+        std::fs::write(&at, text).unwrap();
+        std::fs::set_permissions(&at, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    std::fs::write(
+        dir.path().join("skate.toml"),
+        format!(
+            "[project]\nskate = '{}'\n\n{}",
+            skate_config::toolchain(),
+            config.replace("{bin}", bin.to_str().unwrap())
+        ),
+    )
+    .unwrap();
+    std::fs::create_dir_all(dir.path().join("src")).unwrap();
+    std::fs::write(dir.path().join("src/main.sk8"), script).unwrap();
+    dir
+}
+
+/// `skate run src/main.sk8 --bin <bin>`, with `SECRET=1` in its own
+/// environment: no program it runs may see it.
+fn run(dir: &Path) -> Output {
+    let bin = dir.canonicalize().unwrap().join("bin");
+    Command::new(env!("CARGO_BIN_EXE_skate-run"))
+        .args(["src/main.sk8", bin.to_str().unwrap()])
+        .current_dir(dir)
+        .env("NO_COLOR", "1")
+        .env("SECRET", "1")
+        .output()
+        .unwrap()
+}
+
+fn stdout(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+fn stderr(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+/// Each argument on a line of its own, in brackets, then how many: an
+/// argument split, joined or expanded shows.
+const ARGS: &str = "#!/bin/sh\nfor argument in \"$@\"; do printf '[%s]\\n' \"$argument\"; done\nprintf 'count %s\\n' \"$#\"\n";
+
+/// Writes to both outputs, then ends with status 3.
+const FAIL: &str = "#!/bin/sh\nprintf 'partial'\nprintf 'it broke' >&2\nexit 3\n";
+
+/// What a run shows, as one line.
+const SHOW: &str = "constant show = (ran: Result<CommandOutput, CommandError>): string => match (ran) {
+    failed: ExitError => `ExitError {failed.status} output={string(failed.output) ?? panic('text')} errorOutput={string(failed.errorOutput) ?? panic('text')}`,
+    failed: StartError => `StartError {failed.reason}`,
+    failed: StopError => `StopError {failed.reason}: {failed.message}`,
+    done: CommandOutput => `ok {string(done.output) ?? panic('text')}`,
+};
+";
+
+const IMPORTS: &str = "import @skate.command [Command, CommandError, CommandOutput, ExitError, StartError, StopError];
+import @skate.io [print];
+import @skate.timestamp [Duration];
+";
+
+/// Arguments arrive one each, as written: a space, a `;` and a `$` in
+/// one argument don't split it, end it or expand it, and one starting
+/// with `-` is still an argument. Input comes back byte for byte, a NUL
+/// and a byte over 127 included (as text they'd be lost). A status of 3
+/// is an `ExitError` holding 3 and both outputs. A child printing its
+/// environment prints exactly the map given, though `skate run` itself
+/// was started with `SECRET=1`.
+#[test]
+fn a_program_gets_its_arguments_input_and_environment_exactly() {
+    let script = format!(
+        "{IMPORTS}
+{SHOW}
+export constant main = (bin: string): void => {{
+    constant arguments = Command.configure(`{{bin}}/args`) ?? panic('args');
+    print(show(arguments.run(['one', 'two words; $HOME', '-three'])));
+    constant cat = Command.configure('/bin/cat') ?? panic('cat');
+    constant echoed = cat.run([], input = bytes.fromHex('00ff7f0a41') ?? panic('hex')) ?? panic('cat ran');
+    print(`echoed {{echoed.output.toHex()}}`);
+    constant failing = Command.configure(`{{bin}}/fail`) ?? panic('fail');
+    print(show(failing.run([])));
+    constant env = Command.configure(
+        '/usr/bin/env',
+        environment = Map({{ LANG: 'C', TOKEN: 'abc' }}),
+    ) ?? panic('env');
+    print(show(env.run([])));
+}};
+"
+    );
+    let dir = project(
+        "[commands]\nrun = ['{bin}/args', '/bin/cat', '{bin}/fail', '/usr/bin/env']\n",
+        &script,
+        &[("args", ARGS), ("fail", FAIL)],
+    );
+    let output = run(dir.path());
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "ok [one]\n[two words; $HOME]\n[-three]\ncount 3\n\n\
+         echoed 00ff7f0a41\n\
+         ExitError 3 output=partial errorOutput=it broke\n\
+         ok LANG=C\nTOKEN=abc\n\n"
+    );
+}
+
+/// Writes its own process id and its child's to the folder it's given,
+/// then waits far longer than any test.
+const SPAWNER: &str = "#!/bin/sh\n/bin/sleep 300 &\necho $! > \"$1/grandchild\"\necho $$ > \"$1/child\"\n/bin/sleep 301\n";
+
+/// Whether process `pid` still exists: `kill -0` finds it.
+fn alive(pid: &str) -> bool {
+    Command::new("/bin/kill")
+        .args(["-0", pid.trim()])
+        .output()
+        .unwrap()
+        .status
+        .success()
+}
+
+/// A program that runs past its `timeout` is stopped with a `StopError`
+/// saying `'time'`, and so is the program it started: neither is left
+/// running, which the test looks for by their process ids. It's stopped
+/// at its timeout, not when its sleep would end.
+#[test]
+fn a_program_past_its_timeout_is_stopped_with_what_it_started() {
+    let pids = tempfile::tempdir().unwrap();
+    let script = format!(
+        "{IMPORTS}
+{SHOW}
+export constant main = (bin: string, pids: string): void => {{
+    constant spawner = Command.configure(`{{bin}}/spawner`, timeout = Duration.fromSeconds(1)) ?? panic('spawner');
+    print(show(spawner.run([pids])));
+}};
+"
+    );
+    let dir = project(
+        "[commands]\nrun = ['{bin}/spawner']\n",
+        &script,
+        &[("spawner", SPAWNER)],
+    );
+    let started = Instant::now();
+    let bin = dir.path().canonicalize().unwrap().join("bin");
+    let output = Command::new(env!("CARGO_BIN_EXE_skate-run"))
+        .args([
+            "src/main.sk8",
+            bin.to_str().unwrap(),
+            pids.path().to_str().unwrap(),
+        ])
+        .current_dir(dir.path())
+        .env("NO_COLOR", "1")
+        .output()
+        .unwrap();
+    let took = started.elapsed();
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "StopError time: spawner was stopped: it ran out of time\n"
+            .replace("spawner was", &format!("{}/spawner was", bin.display()))
+    );
+    assert!(took < Duration::from_secs(20), "it took {took:?}");
+    let child = std::fs::read_to_string(pids.path().join("child")).unwrap();
+    let grandchild = std::fs::read_to_string(pids.path().join("grandchild")).unwrap();
+    assert!(!alive(&child), "the program {child} is still running");
+    assert!(
+        !alive(&grandchild),
+        "the program it started, {grandchild}, is still running"
+    );
+}
+
+/// Writes `$1` spaces to standard output and `$2` to standard error.
+const EMIT: &str = "#!/bin/sh\nprintf '%*s' \"$1\" ''\nprintf '%*s' \"$2\" '' >&2\n";
+
+/// Output of exactly `maxOutputBytes`, the two outputs together, is
+/// returned; one byte more, on either, is a `StopError` saying
+/// `'output'`. 4 and 6 fill 10; 4 and 7 (or 11 on one) don't fit, so a
+/// limit counted on each output alone would pass them.
+#[test]
+fn output_up_to_max_output_bytes_is_returned_and_one_byte_more_stops_it() {
+    let script = format!(
+        "{IMPORTS}
+export constant main = (bin: string): void => {{
+    constant emit = Command.configure(`{{bin}}/emit`, maxOutputBytes = 10) ?? panic('emit');
+    for (constant counts in [['4', '6'], ['10', '0'], ['4', '7'], ['0', '11']]) {{
+        constant shown = match (emit.run(counts)) {{
+            failed: StopError => `StopError {{failed.reason}}`,
+            failed: Error => failed.message,
+            done: CommandOutput => `ok {{done.output.length}}+{{done.errorOutput.length}}`,
+        }};
+        print(shown);
+    }}
+}};
+"
+    );
+    let dir = project(
+        "[commands]\nrun = ['{bin}/emit']\n",
+        &script,
+        &[("emit", EMIT)],
+    );
+    let output = run(dir.path());
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "ok 4+6\nok 10+0\nStopError output\nStopError output\n"
+    );
+}
+
+/// Prints the folder it starts in, what's in it, and whether it can
+/// write there; only shell builtins, since it's given no `PATH`.
+const WHERE: &str = "#!/bin/sh\npwd\nfor name in * .[!.]*; do [ -e \"$name\" ] && echo \"has $name\"; done\nif ( : > probe ) 2>/dev/null; then echo writable; else echo read-only; fi\n";
+
+/// With no `directory`, a program starts in an empty folder it can't
+/// write to, never the script's own; a `directory` `[files]` lists is
+/// where it starts; one it doesn't list is a `StartError` naming the
+/// line to add, and the program doesn't run.
+#[test]
+fn a_program_starts_in_an_empty_folder_or_one_files_grants() {
+    let script = format!(
+        "{IMPORTS}
+{SHOW}
+export constant main = (bin: string): void => {{
+    constant at = Command.configure(`{{bin}}/where`) ?? panic('where');
+    print(show(at.run([])));
+    print(show(at.run([], directory = 'work')));
+    print(show(at.run([], directory = 'secrets')));
+}};
+"
+    );
+    let dir = project(
+        "[files]\nread = ['work/']\n\n[commands]\nrun = ['{bin}/where']\n",
+        &script,
+        &[("where", WHERE)],
+    );
+    std::fs::create_dir(dir.path().join("work")).unwrap();
+    std::fs::write(dir.path().join("work/notes.txt"), "").unwrap();
+    std::fs::create_dir(dir.path().join("secrets")).unwrap();
+    let output = run(dir.path());
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let text = stdout(&output);
+    let lines: Vec<&str> = text.lines().collect();
+    // Its own folder, which it can't write to and nothing is in.
+    assert!(
+        lines[0].starts_with("ok ") && lines[0].contains("skate-command-"),
+        "{text}"
+    );
+    assert_eq!(lines[1], "read-only", "{text}");
+    let work = dir.path().canonicalize().unwrap().join("work");
+    assert_eq!(lines[2], "", "{text}");
+    assert_eq!(lines[3], format!("ok {}", work.display()), "{text}");
+    assert_eq!(lines[4], "has notes.txt", "{text}");
+    assert_eq!(lines[5], "writable", "{text}");
+    assert_eq!(
+        lines[7],
+        "StartError `secrets` isn't a folder `skate.toml`'s `[files]` lists, so a program may not start in it: add `'secrets/'` to `[files] read`, or to `write` if the program writes there",
+        "{text}"
+    );
+    assert!(!dir.path().join("secrets/probe").exists());
+    // The empty folder is gone once the run ends.
+    let empty = lines[0].trim_start_matches("ok ");
+    assert!(!Path::new(empty).exists(), "{empty} was left behind");
+}
+
+/// Leaves a file behind if it ever runs.
+const MARKER: &str = "#!/bin/sh\n: > \"$(dirname \"$0\")/../ran\"\n";
+
+/// Two programs listed: a `Command` for the first can't be made to run
+/// the second by any argument, since no argument reaches a shell. Each
+/// way a shell would run it arrives as plain text instead, and the
+/// second leaves no trace. The near miss this tells apart is a command
+/// line handed to `sh -c`, which runs every one of these.
+#[test]
+fn no_argument_makes_one_listed_program_run_another() {
+    let script = format!(
+        "{IMPORTS}
+{SHOW}
+export constant main = (bin: string): void => {{
+    constant arguments = Command.configure(`{{bin}}/args`) ?? panic('args');
+    constant marker = `{{bin}}/marker`;
+    print(show(arguments.run([
+        `; {{marker}}`,
+        `$({{marker}})`,
+        `\\`{{marker}}\\``,
+        `| {{marker}}`,
+        `&& {{marker}}`,
+        `{{'\\n'}}{{marker}}`,
+        marker,
+    ])));
+}};
+"
+    );
+    let dir = project(
+        "[commands]\nrun = ['{bin}/args', '{bin}/marker']\n",
+        &script,
+        &[("args", ARGS), ("marker", MARKER)],
+    );
+    let output = run(dir.path());
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let marker = dir.path().canonicalize().unwrap().join("bin/marker");
+    let marker = marker.display();
+    assert_eq!(
+        stdout(&output),
+        format!(
+            "ok [; {marker}]\n[$({marker})]\n[`{marker}`]\n[| {marker}]\n[&& {marker}]\n[\n{marker}]\n[{marker}]\ncount 7\n\n"
+        )
+    );
+    assert!(!dir.path().join("ran").exists(), "the second program ran");
+}
+
+/// A program that isn't listed is refused at `configure`, with the line
+/// to add; one only another profile lists names the profile that lacks
+/// it; and a listed program that isn't there stops the script before it
+/// runs, saying which.
+#[test]
+fn a_program_must_be_listed_and_installed() {
+    let script = format!(
+        "{IMPORTS}
+export constant main = (bin: string): void => {{
+    for (constant program in [`{{bin}}/args`, 'tidy']) {{
+        constant shown = match (Command.configure(program)) {{
+            failed: Error => failed.message,
+            Command => 'configured',
+        }};
+        print(shown);
+    }}
+}};
+"
+    );
+    let dir = project(
+        "[profiles.development.commands]\nrun = ['tidy']\n",
+        &script,
+        &[("args", ARGS)],
+    );
+    let output = run(dir.path());
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let args = dir.path().canonicalize().unwrap().join("bin/args");
+    assert_eq!(
+        stdout(&output),
+        format!(
+            "`{args}` isn't in `skate.toml`'s `[commands] run`, so the program may not run it: add `'{args}'` there (a program, once started, is outside every check Skate makes, so list only one you trust with what this process can reach)\n\
+             `tidy` is in `[profiles.development.commands] run`, but not in the `production` profile's, so the program may not run it here: add `'tidy'` to `[commands] run`, or to `[profiles.production.commands] run` (a program, once started, is outside every check Skate makes, so list only one you trust with what this process can reach)\n",
+            args = args.display()
+        )
+    );
+
+    let dir = project(
+        "[commands]\nrun = ['skate-no-such-program']\n",
+        &format!("{IMPORTS}\nexport constant main = (bin: string): void => print('ran');\n"),
+        &[],
+    );
+    let output = run(dir.path());
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "", "the script didn't run");
+    assert!(
+        stderr(&output).contains(
+            "`skate-no-such-program` is listed in `skate.toml`'s `[commands] run`, but no program of that name is on `PATH`"
+        ),
+        "{}",
+        stderr(&output)
+    );
+}

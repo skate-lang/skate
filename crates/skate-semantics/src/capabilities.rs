@@ -43,6 +43,10 @@ pub fn classify(symbol: &str) -> &'static [&'static str] {
         // reach. Sending through one the app made needs nothing, as for
         // a `Database`.
         "@skate.http.HttpClient.configure" => &["network"],
+        // Naming a program to run, which, once started, reaches whatever
+        // its user can. Running one the app configured needs nothing, as
+        // for an `HttpClient`: the app chose the program.
+        "@skate.command.Command.configure" => &["commands"],
         // Naming a Redis server: a host it will reach, or a socket, which
         // is a file, so both, as for a database.
         "@skate.redis.Redis.configure" => &["network", "files"],
@@ -112,6 +116,9 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.channel.Channel.subscribed",
     "@skate.channel.Channel.unsubscribe",
     "@skate.channel.PublishError.message",
+    // @skate.command: running a program the app configured, which is
+    // where the grant was needed.
+    "@skate.command.Command.run",
     // @skate.compression
     "@skate.compression.compress",
     "@skate.compression.decompress",
@@ -640,6 +647,15 @@ mod tests {
     fn making_an_http_client_needs_network() {
         assert_eq!(classify("@skate.http.HttpClient.configure"), ["network"]);
         assert!(classify("@skate.http.HttpClient.send").is_empty());
+    }
+
+    /// Naming a program needs `commands`; running one the app handed in
+    /// doesn't, as sending through its client doesn't.
+    #[test]
+    fn configuring_a_command_needs_commands() {
+        assert_eq!(classify("@skate.command.Command.configure"), ["commands"]);
+        assert!(classify("@skate.command.Command.run").is_empty());
+        assert!(super::NEEDS_NONE.contains(&"@skate.command.Command.run"));
     }
 
     /// A Redis server may be a socket, a file, so naming one needs

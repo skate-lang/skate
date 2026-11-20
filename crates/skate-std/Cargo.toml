@@ -28,6 +28,10 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 indexmap = "2.14"
 # `O_NOFOLLOW`, for reading a file the program names (`src/files.rs`).
 libc = "0.2"
+# Signalling a program's process group, and waiting for it to end
+# without reaping it, in `src/command.rs`: the calls have no safe form in
+# `std`, and this crate forbids `unsafe`. Already the workspace's.
+rustix = { version = "1.1", features = ["process"] }
 # The folder each test gets for its working directory (`src/files.rs`).
 tempfile = "3"
 # Markdown for `src/markdown.rs`, the parser `skate-semantics` reads doc

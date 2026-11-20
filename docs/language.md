@@ -387,7 +387,7 @@ capabilities = ['network']
 
 - **Its name** is `@scope.name`; `@skate` is the standard library's. **Its version** is exact, `MAJOR.MINOR.PATCH`, and `0.x` is allowed: below `1.0` a minor change may break, above it only a major one may.
 - **`exports`** lists the files dependents may import: `import @acme.billing [total];` reaches its `index.sk8`, `import @acme.billing.money [Money];` its `money.sk8`, and nothing else. An exported declaration can't show a type from a file that isn't exported (E0221). A package's own files import each other by their paths inside it.
-- **`capabilities`** says what its code needs by itself, and `skate check` and `skate package` confirm it from the code: `environment` (reading environment variables, a profile's parameters or its name: `readProfileName()` lets code behave one way in production and another under `skate test`, so a package that does it needs `environment` and a project granting it sees that; a package that makes a `SessionStore` reads it for `secure`), `network` (making an HTTP client with `HttpClient.configure`) and `files` (opening a file with `FileReader.open` or `FileWriter.open`, or removing one with `File.remove`; opening a database with `Database.configure` needs both, since its URL decides which), `log`, `crypto`, `process`. Using a value the app hands it, such as a `Database` the app configured, needs nothing. Neither does writing to standard output or error (`print`, `stdout`, `stderr`), which reaches no file, network or secret. A package that needs none is **pure**. This is sound because only the standard library may declare a `native`: a package has no other way to reach the machine.
+- **`capabilities`** says what its code needs by itself, and `skate check` and `skate package` confirm it from the code: `environment` (reading environment variables, a profile's parameters or its name: `readProfileName()` lets code behave one way in production and another under `skate test`, so a package that does it needs `environment` and a project granting it sees that; a package that makes a `SessionStore` reads it for `secure`), `network` (making an HTTP client with `HttpClient.configure`) and `files` (opening a file with `FileReader.open` or `FileWriter.open`, or removing one with `File.remove`; opening a database with `Database.configure` needs both, since its URL decides which), `commands` (naming a program to run with `Command.configure`), `log`, `crypto`. Using a value the app hands it, such as a `Database` the app configured, needs nothing. Neither does writing to standard output or error (`print`, `stdout`, `stderr`), which reaches no file, network or secret. A package that needs none is **pure**. This is sound because only the standard library may declare a `native`: a package has no other way to reach the machine.
 
 A project lists what it uses in `[dependencies]`, each with one exact version (the tag `v1.4.0`) or one full commit, and the capabilities granted:
 
@@ -1120,6 +1120,45 @@ destinations = ['https://api.stripe.com']
 - **TLS is always verified**, against the operating system's trust store, with no way to turn it off. Proxies aren't used, whatever the environment says.
 - **Every exchange is logged** with its method, destination, status and duration (`POST https://api.stripe.com 200 312ms`): at `debug` for a 2xx, at `warning` otherwise.
 - **Tests never reach the network.** `intercept(client, handler)` from `@skate.test` answers a client's requests with a handler of the test's own, `(request, response) => response`, for the rest of that test, and `readRequests()` lists what was sent, as it was sent: the client's headers added, the URL its destination. Under `skate test` a client that isn't intercepted refuses to send.
+
+### Running programs
+
+```sk8
+import @skate.command [Command];
+import @skate.timestamp [Duration];
+
+constant git = Command.configure(
+    'git',
+    environment = Map({ GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_NOSYSTEM: '1' }),
+    timeout = Duration.fromMinutes(2),
+) ?? panic('git');
+
+constant listed = try git.run(['for-each-ref', '--format=%(refname:short)', 'refs/tags/'], directory = 'mirrors/app.git');
+constant tags = (try string(listed.output)).split('\n');
+```
+
+```toml
+[commands]
+run = ['git']
+
+[profiles.production.commands]
+maximum = 2
+```
+
+- **A program, once started, is outside every check Skate makes**: it reads any file its user can and connects anywhere. `skate.toml` governs *which* program runs, never what it does, so this is the largest grant a project can make, and the docs, `skate check`'s message and `skate check app.sk8r`'s report all say so.
+- **`skate.toml` lists every program the project may run**, in `[commands] run`; a profile adds its own under `[profiles.<name>.commands]`, and a declared script under `[scripts.<name>.commands]`, for that script only. **With no list, nothing runs.** An entry is one exact program: a bare name (`'git'`) or an absolute path (`'/usr/bin/convert'`), never a pattern, a relative path, `~` or `..` (E0703). `Command.configure(program)` must be given exactly an entry (`'/usr/bin/git'` isn't `'git'`); otherwise it's a `ConfigurationError` naming the line to add, and the profile that lacks it when another lists it. `skate check` reads a program written in the code against every profile's list (E0769), and warns about a shell or an interpreter in the list (`sh`, `bash`, `env`, `sudo`, `xargs`, `python`, `node` and the like), which runs whatever it's told to (L0023). `skate check --write` never adds a grant.
+- **A bare name is found on `PATH` once, as the server or script starts**, and never looked up again, so a later change to `PATH` or a file dropped in a folder on it changes nothing. A server logs what it found (`commands: git is /usr/bin/git`), and a listed program that isn't there refuses the start.
+- **Arguments are a list, each handed to the program as written.** There's no shell: nothing is split, and `*`, `$`, `;` and `~` are only characters, so there is nothing to inject into. There's no way to run a command line given as one string. An argument holding a NUL is a `StartError`. **What a program makes of its arguments is its own business:** a value starting with `-` is an option to most programs, and git reads a URL such as `ext::…` as a program to run. Put `--` before values from outside, and check a URL's scheme before handing it over.
+- **Nothing is inherited.** The program gets exactly the `environment` given to `configure`, with no `PATH`, `HOME` or `LANG` unless it's given them, so a secret reaches it only through that map, where `reveal()` marks the spot.
+- **`directory` is where it starts**: a folder `[files]` lists, for reading or writing, or one inside it, relative to the working directory as every path is; any other is a `StartError` naming the line to add. **Left out, the program starts in an empty folder of its own that it can't write to**, so "the current directory" is never an accident. It governs where the program starts, not what it can open.
+- **Limits.** `timeout` (10 seconds by default) bounds each run, never past the run's own deadline; a script has no time limit of its own. Standard output and error together may be `maxOutputBytes` (8MB by default); one byte more stops it. One more than `[profiles.<name>.commands] maximum` (4 by default) running at once is a `StartError` at once. The program's own memory isn't limited **(later)**: for a whole service, systemd's `MemoryMax=` does it.
+- **`input` is written to its standard input, which is then closed, and both outputs are collected as `bytes`**, `string(output)` for text. Reading and writing a program a piece at a time, for output larger than memory, is **(later)**.
+- **`command.run(arguments, input, directory)` gives a `Result<CommandOutput, CommandError>`.** A status of 0 is the `CommandOutput` (`output`, `errorOutput`, `duration`). Any other status is an **`ExitError`** holding it and both outputs, so a program whose status is an answer (`git diff --quiet`, `grep`) is read with a `match` on `status`. One that never ran is a **`StartError`**; one that was stopped, by its time, by writing too much or by a signal from elsewhere, is a **`StopError`** whose `reason` is `'time'`, `'output'` or `'signal'`.
+- **No program outlives the run that started it.** `run` returns only once the program has ended. At its time it's sent `SIGTERM`, then `SIGKILL` two seconds later; it leads a process group of its own, and the signal goes to the group, so what it started is stopped with it. When it ends, whatever it left running in its group is stopped too, and a server or script that's ending stops every program still running. There is no way to start a program and leave it running: a daemon is `skate serve -d`'s job.
+- **Every run is logged** with its program, status and duration (`git exit 0 412ms`), at `debug` for 0 and at `warning` otherwise; its arguments only at `debug`, since they can hold a token.
+- **Under `skate test` no program is ever started.** `configure` still checks the list, but no listed program is looked for, so none needs to be installed, and `run` stops the test saying why. Answering a command's runs with a handler of the test's own, as `intercept` does for a client, is **(later)**.
+- **A package that names a program needs the `commands` capability**, and a project grants it as any other (`allow = ['commands']`); the project's `[commands]` still says which programs. Running a `Command` the app configured and handed in needs nothing.
+- Not on Windows.
 
 ### Redis
 

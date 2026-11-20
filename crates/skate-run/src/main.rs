@@ -556,6 +556,10 @@ fn execute(
         skate_std::Files::of_profile(&found.config, profile, &directory),
         false,
     );
+    // Each program it may run is found now, and never looked up again.
+    let (commands, found_programs) = skate_std::Commands::resolve(&found.config, profile)
+        .map_err(|reason| Stop::Failed(format!("{} wasn't run: {reason}", found.script.file)))?;
+    skate_std::set_commands(commands, false);
     skate_std::set_profile(&profile.name, false);
     skate_std::timers::set_maximum(profile.timers.maximum, false);
     skate_std::websocket::set_settings(profile.websockets, false);
@@ -651,6 +655,11 @@ fn execute(
                 log_file = Some(path);
             }
         }
+    }
+    // At `debug`: a script's standard error is its user's, and a server
+    // logs the same lines at `info`.
+    for line in &found_programs {
+        log.write(&Entry::new(Level::Debug, line).reference(&reference));
     }
     let started = std::time::Instant::now();
     let interrupt = watch_signals(log_file.clone());
@@ -961,7 +970,11 @@ fn watch_signals(log_file: Option<PathBuf>) -> Option<std::thread::JoinHandle<()
                     .is_ok()
                 {
                     skate_vm::interrupt();
+                    // A program it's waiting for is in a group of its own,
+                    // which the terminal's signal didn't reach.
+                    skate_std::command::stop_all();
                 } else {
+                    skate_std::command::stop_all();
                     end_by_signal(signal);
                 }
             }
