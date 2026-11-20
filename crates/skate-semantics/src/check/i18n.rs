@@ -451,6 +451,7 @@ impl Checker<'_> {
         // still gives the translator its type, so code reading the
         // messages is checked as well; a program with errors never runs.
         info.groups.push(group.clone());
+        self.report_translator(&info);
         let messages = self.messages_type(&info);
         let view = std::rc::Rc::new(self.view_messages(&info));
         self.register_view(messages, &view, Vec::new());
@@ -1168,5 +1169,65 @@ impl Checker<'_> {
             hover: hover.clone(),
         };
         self.analysis.messages.push(use_);
+    }
+}
+
+impl Checker<'_> {
+    /// Notes the translator a chain has built so far, for `skate check
+    /// --translations`, replacing the shorter chain it extends.
+    fn report_translator(&mut self, info: &TranslatorInfo) {
+        let at = (info.at.0, info.at.1.start);
+        let groups: Vec<i18n::GroupReport> = info
+            .groups
+            .iter()
+            .map(|group| i18n::GroupReport {
+                prefix: group.prefix.clone(),
+                keys: group.typed.iter().map(|t| t.written.clone()).collect(),
+                catalogs: group
+                    .catalogs
+                    .iter()
+                    .map(|catalog| i18n::CatalogReport {
+                        locale: catalog.locale.clone(),
+                        file: catalog.file,
+                        name: catalog.name.clone(),
+                        messages: catalog
+                            .messages
+                            .iter()
+                            .map(|m| (m.written.clone(), m.text.clone(), m.key_range.start))
+                            .collect(),
+                    })
+                    .collect(),
+            })
+            .collect();
+        let prefixes: Vec<&str> = groups.iter().map(|g| g.prefix.as_str()).collect();
+        let extends = |other: &i18n::TranslatorReport| {
+            other.at == at
+                && other.groups.len() < prefixes.len()
+                && other
+                    .groups
+                    .iter()
+                    .zip(&prefixes)
+                    .all(|(g, p)| g.prefix == *p)
+        };
+        let known = self.analysis.translators.iter().any(|other| {
+            other.at == at
+                && other.groups.len() >= prefixes.len()
+                && other
+                    .groups
+                    .iter()
+                    .zip(&prefixes)
+                    .all(|(g, p)| g.prefix == *p)
+        });
+        if known {
+            return;
+        }
+        self.analysis.translators.retain(|other| !extends(other));
+        self.analysis.translators.push(i18n::TranslatorReport {
+            at,
+            default: info.default.clone(),
+            complete: info.complete.clone(),
+            fallback: info.fallback.clone(),
+            groups,
+        });
     }
 }

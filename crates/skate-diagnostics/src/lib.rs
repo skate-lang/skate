@@ -33,7 +33,7 @@ mod source;
 pub use human::render_human;
 pub use json::{
     BuiltProgram, SCHEMA_VERSION, StartedProject, render_json, render_json_program,
-    render_json_project,
+    render_json_project, render_json_translations,
 };
 pub use source::{FileId, Files, Position, SourceFile, Span};
 

@@ -4,6 +4,7 @@
 
 mod sources;
 mod stage;
+mod translations;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -29,6 +30,11 @@ use stage::validate::Validated;
 ///
 /// Given a `.sk8r` that `skate build` wrote, checks it as `skate serve`
 /// would before running it, and says what it is.
+///
+/// With `--translations`, also reports the program's translations:
+/// `skate check --translations=all --locale fr --locale fr-CA`. A word
+/// that isn't a file or a folder names an `addMessages` prefix to report
+/// (`i18n/pages`), and without one every prefix is.
 #[derive(Parser)]
 #[command(
     name = "skate check",
@@ -58,6 +64,30 @@ struct Args {
     /// Don't check or change the layout
     #[arg(long)]
     no_format: bool,
+
+    /// Report the program's translations: `missing` (the default), each
+    /// language's missing messages with the default's text and what
+    /// each falls back to; `all`, each language's every message and
+    /// where it comes from
+    #[arg(
+        long,
+        value_name = "VIEW",
+        num_args = 0..=1,
+        require_equals = true,
+        default_missing_value = "missing"
+    )]
+    translations: Option<translations::View>,
+
+    /// With `--translations`, a locale to report, by its tag (repeat for
+    /// more; two or more side by side with `all`)
+    #[arg(long = "locale", value_name = "TAG", requires = "translations")]
+    locales: Vec<String>,
+
+    /// With `--translations`, report only the messages whose key, as the
+    /// `.mf2` file writes it, matches: `*` matches any characters, dots
+    /// too (repeat for more)
+    #[arg(long = "match", value_name = "PATTERN", requires = "translations")]
+    patterns: Vec<String>,
 
     /// Moved to `skate build --emit`; refused with that fix.
     #[arg(long, value_name = "WHAT", hide = true)]
@@ -94,10 +124,24 @@ fn run(args: &Args, output: &Output) -> Result<u8, String> {
             "`--emit` has moved to `skate build`, which writes it to a file: run `skate build --emit {instead}` (add `-o -` to print it)"
         ));
     }
-    let (compiled, paths): (Vec<PathBuf>, Vec<PathBuf>) = args
+    // With `--translations`, a word that names nothing on disk is a
+    // prefix: `i18n/pages` names `i18n/pages.en.mf2` and the rest.
+    let (prefixes, named): (Vec<PathBuf>, Vec<PathBuf>) = args
         .paths
         .iter()
         .cloned()
+        .partition(|path| args.translations.is_some() && !path.exists());
+    let named = if named.is_empty() {
+        vec![PathBuf::from(".")]
+    } else {
+        named
+    };
+    let prefixes: Vec<String> = prefixes
+        .iter()
+        .map(|p| p.to_string_lossy().replace('\\', "/"))
+        .collect();
+    let (compiled, paths): (Vec<PathBuf>, Vec<PathBuf>) = named
+        .into_iter()
         .partition(|path| path.extension().is_some_and(|e| e == "sk8r"));
     let mut status = exit::SUCCESS;
     if !compiled.is_empty() {
@@ -174,6 +218,25 @@ fn run(args: &Args, output: &Output) -> Result<u8, String> {
         diagnostics.extend(stage::format::check(&sources, &validated));
     }
     diagnostics.sort_by_key(|d| d.primary_span().map(|s| (s.file, s.start)));
+    let translations = match (args.translations, &validated.program) {
+        (Some(view), Some((_, analysis))) => Some(translations::build(
+            analysis,
+            &validated.files,
+            &translations::Options {
+                view,
+                locales: &args.locales,
+                patterns: &args.patterns,
+                prefixes: &prefixes,
+            },
+        )),
+        (Some(_), None) => {
+            return Err(
+                "`--translations` reports a project's translations, and there's no skate.toml here"
+                    .to_string(),
+            );
+        }
+        (None, _) => None,
+    };
     Ok(status.max(report(
         &diagnostics,
         &validated,
@@ -181,6 +244,7 @@ fn run(args: &Args, output: &Output) -> Result<u8, String> {
         wrote,
         moved,
         not_linted,
+        translations.as_ref(),
     )))
 }
 
@@ -288,6 +352,7 @@ fn report(
     wrote: Option<(usize, usize, usize)>,
     moved: Option<(SkateVersion, SkateVersion)>,
     not_linted: Option<&str>,
+    translations: Option<&translations::Report>,
 ) -> u8 {
     let count = |level: Level| diagnostics.iter().filter(|d| d.level == level).count();
     let (errors, warnings, notices) = (
@@ -295,8 +360,28 @@ fn report(
         count(Level::Warning),
         count(Level::Notice),
     );
-    if output.format == Format::Json || !diagnostics.is_empty() {
-        skate_cli::report(diagnostics, &validated.files, output);
+    match translations {
+        // The report is the document's `translations`, beside the
+        // diagnostics.
+        Some(report) if output.format == Format::Json => println!(
+            "{}",
+            skate_diagnostics::render_json_translations(
+                diagnostics,
+                &validated.files,
+                &report.json
+            )
+        ),
+        _ if output.format == Format::Json || !diagnostics.is_empty() => {
+            skate_cli::report(diagnostics, &validated.files, output);
+        }
+        _ => {}
+    }
+    // What was asked for goes to standard output, the problems to
+    // standard error.
+    if let Some(report) = translations
+        && output.format == Format::Human
+    {
+        print!("{}", report.human);
     }
     if output.format == Format::Human && !output.quiet {
         if let Some((fixed, formatted, written)) = wrote {

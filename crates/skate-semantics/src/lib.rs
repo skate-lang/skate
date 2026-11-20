@@ -150,6 +150,10 @@ pub struct Analysis {
     /// Each translated message read in code (`t.welcomeBack`), for the
     /// editor: where it's defined and what hover shows.
     pub messages: Vec<MessageUse>,
+    /// Each translator the program builds, with its catalogs: what
+    /// `skate check --translations` reports. A chain extended by another
+    /// `addMessages` is the longer one only.
+    pub translators: Vec<i18n::TranslatorReport>,
 }
 
 /// A translated message read in code.

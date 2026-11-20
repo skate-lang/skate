@@ -65,6 +65,26 @@
 //! settings built into the file, as written. Other runs have no
 //! `program`; more fields may be added to it.
 //!
+//! `skate check --translations` adds a `translations` object beside
+//! the diagnostics: the view (`missing` or `all`), each locale reported
+//! with the messages it lacks or has, each message with where its text
+//! comes from (`from`, `file` and `line`), and the `--match` patterns
+//! and `--locale` tags that found nothing:
+//!
+//! ```json
+//! "translations": {
+//!   "view": "missing",
+//!   "locales": [{
+//!     "locale": "pl", "language": "Polish", "complete": false, "messages": [{
+//!       "prefix": "i18n/pages", "key": "welcome", "own": false, "from": "en",
+//!       "text": "Welcome, {$name}!", "file": "i18n/pages.en.mf2", "line": 7,
+//!       "sourceText": "Welcome, {$name}!"
+//!     }]
+//!   }],
+//!   "unmatchedPatterns": [], "unservedLocales": []
+//! }
+//! ```
+//!
 //! `skate init` adds a `project` object beside the diagnostics when it
 //! started one, saying what it wrote:
 //!
@@ -147,7 +167,17 @@ pub fn render_json_project(
     files: &Files,
     project: &StartedProject,
 ) -> String {
-    render_document(diagnostics, files, None, Some(project))
+    render_document_with(diagnostics, files, None, Some(project), None)
+}
+
+/// [`render_json`] with a `translations` object beside the diagnostics:
+/// `skate check --translations`'s report.
+pub fn render_json_translations(
+    diagnostics: &[Diagnostic],
+    files: &Files,
+    translations: &serde_json::Value,
+) -> String {
+    render_document_with(diagnostics, files, None, None, Some(translations))
 }
 
 fn render_document(
@@ -155,6 +185,16 @@ fn render_document(
     files: &Files,
     program: Option<&BuiltProgram>,
     project: Option<&StartedProject>,
+) -> String {
+    render_document_with(diagnostics, files, program, project, None)
+}
+
+fn render_document_with(
+    diagnostics: &[Diagnostic],
+    files: &Files,
+    program: Option<&BuiltProgram>,
+    project: Option<&StartedProject>,
+    translations: Option<&serde_json::Value>,
 ) -> String {
     let document = Document {
         schema_version: SCHEMA_VERSION,
@@ -164,6 +204,7 @@ fn render_document(
             .collect(),
         program,
         project,
+        translations,
     };
     serde_json::to_string_pretty(&document).expect("diagnostics always serialize")
 }
@@ -177,6 +218,8 @@ struct Document<'a> {
     program: Option<&'a BuiltProgram<'a>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     project: Option<&'a StartedProject<'a>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    translations: Option<&'a serde_json::Value>,
 }
 
 #[derive(Serialize)]

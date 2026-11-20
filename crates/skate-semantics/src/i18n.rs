@@ -1189,3 +1189,51 @@ fn list_names(names: &[&str]) -> String {
         [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
     }
 }
+
+/// A translator as the program builds it, for `skate check
+/// --translations`: its languages, and each group's catalogs and
+/// messages as written.
+#[derive(Debug, Clone)]
+pub struct TranslatorReport {
+    /// Where `Translator.create` is called.
+    pub at: (FileId, usize),
+    pub default: String,
+    pub complete: Vec<String>,
+    pub fallback: Vec<(String, String)>,
+    pub groups: Vec<GroupReport>,
+}
+
+/// One `addMessages` prefix's catalogs.
+#[derive(Debug, Clone)]
+pub struct GroupReport {
+    pub prefix: String,
+    /// The messages the complete catalogs define, by key as written, in
+    /// the order first seen.
+    pub keys: Vec<String>,
+    pub catalogs: Vec<CatalogReport>,
+}
+
+/// One catalog's messages: each key as written, its text as MF2 reads
+/// it, and where its key starts in the file.
+#[derive(Debug, Clone)]
+pub struct CatalogReport {
+    pub locale: String,
+    pub file: FileId,
+    pub name: String,
+    pub messages: Vec<(String, String, usize)>,
+}
+
+impl TranslatorReport {
+    /// The locales its catalogs are in, each once, in the order found.
+    pub fn list_served(&self) -> Vec<String> {
+        let mut served: Vec<String> = Vec::new();
+        for group in &self.groups {
+            for catalog in &group.catalogs {
+                if !served.iter().any(|s| same_locale(s, &catalog.locale)) {
+                    served.push(catalog.locale.clone());
+                }
+            }
+        }
+        served
+    }
+}
