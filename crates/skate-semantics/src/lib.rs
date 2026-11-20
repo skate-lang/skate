@@ -157,6 +157,60 @@ pub struct Analysis {
     /// `skate check --translations` reports. A chain extended by another
     /// `addMessages` is the longer one only.
     pub translators: Vec<i18n::TranslatorReport>,
+    /// Each top-level route table in the program's own code, read from
+    /// its code as the conflict check reads it: what `skate routes`
+    /// lists.
+    pub route_tables: Vec<RouteTable>,
+}
+
+/// A `Routes` table read from its code, without running it: each route
+/// with its full pattern and the steps it runs inside.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RouteTable {
+    /// The top-level constant holding it.
+    pub name: String,
+    pub file: FileId,
+    pub routes: Vec<ReadRoute>,
+    /// The first expression the reader couldn't follow (a table from a
+    /// function call, a pattern or prefix that isn't a literal), when
+    /// there is one: what it adds is missing here, and its conflicts
+    /// are found as the program loads instead.
+    pub unread: Option<(FileId, Range<usize>)>,
+}
+
+/// One route of a [`RouteTable`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReadRoute {
+    pub method: String,
+    /// The whole pattern, a group's prefix joined: `/admin/users`.
+    pub pattern: String,
+    /// The handler as written, when it's a name: `handleUsers`.
+    pub handler: Option<String>,
+    /// The steps it runs inside, outermost first, each as written when
+    /// it's a name.
+    pub steps: Vec<Option<String>>,
+    /// Where its pattern is written, quotes included.
+    pub file: FileId,
+    pub range: Range<usize>,
+    /// The `addRoutes` calls it came through, innermost first: where
+    /// each one's group is written, and the prefix it was added under.
+    pub via: Vec<(FileId, Range<usize>, String)>,
+}
+
+impl ReadRoute {
+    /// The route on one line, as `skate routes` shows it: the method,
+    /// the pattern, then its steps in the order they run and its
+    /// handler, `GET /account  requireUser → handleAccount`. A lambda
+    /// shows as `(lambda)`.
+    pub fn line(&self) -> String {
+        let chain: Vec<String> = self
+            .steps
+            .iter()
+            .chain(std::iter::once(&self.handler))
+            .map(|name| name.clone().unwrap_or_else(|| "(lambda)".to_string()))
+            .collect();
+        format!("{} {}  {}", self.method, self.pattern, chain.join(" → "))
+    }
 }
 
 /// A translated message read in code.

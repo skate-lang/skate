@@ -1,0 +1,454 @@
+//! E0728: a handler, a group or a step added to a `Routes` table where
+//! its context isn't the one the table's routes are given there.
+//!
+//! The mistake would otherwise be an E0304 between two function types
+//! (or two `Routes<…>`) the reader never wrote. This names the handler
+//! and the context, points at the step or `Routes.create` that decides
+//! the context, and, when steps in scope make the one needed, says which
+//! to add above the call, in order, with the code.
+
+use super::routes::method_parts;
+use super::*;
+use crate::check_errors::a_value;
+use crate::collect::span;
+use skate_diagnostics::{Applicability, Diagnostic, Edit};
+
+/// What was added where its context doesn't fit.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Added {
+    Handler,
+    Group,
+    Step,
+}
+
+/// A step in scope that makes one context from another: a top-level
+/// function `(context: In, request, response, next: Handler<Out>)`.
+#[derive(Clone)]
+struct Maker {
+    name: String,
+    input: TypeId,
+    output: TypeId,
+}
+
+impl Checker<'_> {
+    /// E0728 in place of E0304, for an argument of `Routes`'s `add`,
+    /// `addRoutes` or `addStep` whose context doesn't fit the table's.
+    pub(super) fn pipeline_mismatch(
+        &mut self,
+        node: &SyntaxNode,
+        found: TypeId,
+        expected: TypeId,
+    ) -> Option<Diagnostic> {
+        let added = match self.frames.last()?.expecting.clone()? {
+            (
+                ty,
+                Origin::Argument {
+                    function,
+                    param,
+                    std: true,
+                    owner: Some(owner),
+                    ..
+                },
+            ) if ty == expected && owner == "Routes" => match (function.as_str(), param.as_str()) {
+                ("add", "handler") => Added::Handler,
+                ("addRoutes", "group") => Added::Group,
+                ("addStep", "step") => Added::Step,
+                _ => return None,
+            },
+            _ => return None,
+        };
+        // What the routes are given here, and what the argument needs.
+        let (given, needs) = match added {
+            Added::Group => {
+                let TypeKind::Named(_, wanted) = self.sig.types.kind(expected).clone() else {
+                    return None;
+                };
+                let TypeKind::Named(_, has) = self.sig.types.kind(found).clone() else {
+                    return None;
+                };
+                (*wanted.first()?, *has.first()?)
+            }
+            Added::Handler | Added::Step => {
+                let TypeKind::Function(wanted) = self.sig.types.kind(expected).clone() else {
+                    return None;
+                };
+                let TypeKind::Function(has) = self.sig.types.kind(found).clone() else {
+                    return None;
+                };
+                if wanted.params.len() != has.params.len() || wanted.params.is_empty() {
+                    return None;
+                }
+                // Only the context is wrong: anything else is E0304's.
+                let rest_fit = (1..wanted.params.len())
+                    .all(|i| self.sig.types.fits(wanted.params[i].ty, has.params[i].ty))
+                    && self.sig.types.fits(has.ret, wanted.ret);
+                if !rest_fit || self.sig.types.fits(wanted.params[0].ty, has.params[0].ty) {
+                    return None;
+                }
+                (wanted.params[0].ty, has.params[0].ty)
+            }
+        };
+        if self.sig.types.involves_error(given) || self.sig.types.involves_error(needs) {
+            return None;
+        }
+        let call = call_of(node)?;
+        Some(self.context_refusal(added, node, &call, given, needs))
+    }
+
+    fn context_refusal(
+        &mut self,
+        added: Added,
+        node: &SyntaxNode,
+        call: &SyntaxNode,
+        given: TypeId,
+        needs: TypeId,
+    ) -> Diagnostic {
+        let file = self.file();
+        let (given_text, needs_text) =
+            (self.sig.types.display(given), self.sig.types.display(needs));
+        let written = node.text().to_string().trim().to_string();
+        let name = (node.kind() == NAME_REF).then(|| written.clone());
+        // The fields the needed context has and the given one lacks.
+        let given_fields: Vec<String> = self
+            .sig
+            .types
+            .fields(given)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|f| f.name)
+            .collect();
+        let missing: Vec<String> = self
+            .sig
+            .types
+            .fields(needs)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|f| f.name)
+            .filter(|f| !given_fields.contains(f))
+            .map(|f| format!("`{f}`"))
+            .collect();
+        let also = if missing.is_empty() {
+            String::new()
+        } else {
+            format!(", which also has {}", list(&missing))
+        };
+        // A group made for a wider context than it's added where: its
+        // handlers would take this one, but the table is made for one.
+        let wider = added == Added::Group && self.sig.types.fits(given, needs);
+        let headline = match (added, &name) {
+            (Added::Handler, Some(name)) => format!(
+                "`{name}` needs {}, but the routes added here are given {}",
+                a_value(&needs_text),
+                a_value(&given_text)
+            ),
+            (Added::Handler, None) => format!(
+                "this handler needs {}, but the routes added here are given {}",
+                a_value(&needs_text),
+                a_value(&given_text)
+            ),
+            (Added::Group, _) if wider => format!(
+                "the routes of {} are given {}, but it's added where routes are given {}",
+                name.as_ref()
+                    .map_or("this group".to_string(), |n| format!("`{n}`")),
+                a_value(&needs_text),
+                a_value(&given_text)
+            ),
+            (Added::Group, _) => format!(
+                "the routes of {} need {}, but the routes added here are given {}",
+                name.as_ref()
+                    .map_or("this group".to_string(), |n| format!("`{n}`")),
+                a_value(&needs_text),
+                a_value(&given_text)
+            ),
+            (Added::Step, _) => format!(
+                "{} needs {}, but a step added here is given {}",
+                name.as_ref()
+                    .map_or("this step".to_string(), |n| format!("`{n}`")),
+                a_value(&needs_text),
+                a_value(&given_text)
+            ),
+        };
+        let label = match added {
+            Added::Group => format!("a table of routes given {}", a_value(&needs_text)),
+            Added::Handler | Added::Step => format!("takes `context: {needs_text}`{also}"),
+        };
+        let mut diagnostic =
+            Diagnostic::error("E0728", headline).primary(span(file, trimmed_range(node)), label);
+        let decided = self.context_decided(call, &given_text);
+        if let Some((at, label, _)) = &decided {
+            diagnostic = diagnostic.secondary(span(file, at.clone()), label.clone());
+        }
+        if wider {
+            let group = name.map_or("the group".to_string(), |name| format!("`{name}`"));
+            return diagnostic
+                .note("A group's routes run inside the steps above `addRoutes`, so the group is made for the context those steps hand on: its handlers may take less, but the table itself is made for exactly one context.")
+                .help(format!(
+                    "make {group} for {}, its routes' handlers unchanged: `Routes.create({given_text})`",
+                    a_value(&given_text)
+                ));
+        }
+        // A step that keeps a context of its own type (`timed` taking and
+        // handing on a `Context`) loses what a step above it made: it
+        // should hand on whatever it's given.
+        if let Some((_, _, Some(step))) = &decided
+            && let Some(kept) = self.kept_context(step)
+            && kept == given
+        {
+            let step_name = step.text().to_string().trim().to_string();
+            return diagnostic
+                .note(format!(
+                    "`{step_name}` takes {} and hands on {}, whatever the steps above it made, so the routes below it are given {}.",
+                    a_value(&given_text),
+                    a_value(&given_text),
+                    a_value(&given_text)
+                ))
+                .help(format!(
+                    "make `{step_name}` hand on the context it's given, whatever its type: `(context: $Context, request: Request, response: Response, next: Handler<$Context>)`"
+                ));
+        }
+        let path = self.steps_between(given, needs, added == Added::Group);
+        let what = match added {
+            Added::Handler => "A route's handler is given the context the steps above it hand on.",
+            Added::Group => {
+                "`addRoutes` adds a group's routes inside the steps above it, so the group is made for the context they hand on."
+            }
+            Added::Step => "A step is given the context the steps above it hand on.",
+        };
+        let Some(path) = path else {
+            let otherwise = match added {
+                Added::Group => "above `addRoutes`",
+                Added::Handler => "above the route",
+                Added::Step => "above this one",
+            };
+            let write = format!(
+                "write a step that makes {} and add it {otherwise} with `addStep` (`skate explain E0728` shows one)",
+                a_value(&needs_text)
+            );
+            let help = match (&name, missing.is_empty(), added) {
+                (Some(name), false, Added::Handler | Added::Step) => format!(
+                    "if `{name}` doesn't read {}, take `context: {given_text}`; otherwise {write}",
+                    list(&missing)
+                ),
+                _ => write,
+            };
+            return diagnostic
+                .note(format!("{what} A step is a function with a `next`, added with `addStep`, that runs around the routes added after it and calls `next` with the context they need."))
+                .help(help);
+        };
+        let made: Vec<String> = path
+            .iter()
+            .map(|maker| {
+                format!(
+                    "`{}` makes {} from {}",
+                    maker.name,
+                    a_value(&self.sig.types.display(maker.output)),
+                    a_value(&self.sig.types.display(maker.input))
+                )
+            })
+            .collect();
+        diagnostic = diagnostic.note(format!("{what} {}.", list(&made)));
+        let steps: String = path
+            .iter()
+            .map(|maker| format!(".addStep({})", maker.name))
+            .collect();
+        let names: Vec<String> = path.iter().map(|m| format!("`{}`", m.name)).collect();
+        let order = if path.len() > 1 {
+            ", in this order"
+        } else {
+            ""
+        };
+        let message = format!("add {} above it{order}", list(&names));
+        match dot_of(call) {
+            Some(dot) => {
+                let text = &self.program.files.get(file).text;
+                let shown = format!("{steps}{}", &text[dot..trimmed_range(call).end]);
+                diagnostic.suggest(
+                    format!("{message}: `{shown}`"),
+                    [Edit::insert(span(file, dot..dot), steps)],
+                    Applicability::NeedsReview,
+                )
+            }
+            None => diagnostic.help(message),
+        }
+    }
+
+    /// Where the call's table decides what its routes are given: the
+    /// last `addStep` before it in the chain, or the `Routes.create`
+    /// argument when there's none, with a label saying so, and the step.
+    fn context_decided(
+        &self,
+        call: &SyntaxNode,
+        given: &str,
+    ) -> Option<(Range<usize>, String, Option<SyntaxNode>)> {
+        let mut base = method_base(call)?;
+        loop {
+            let (next, name) = method_parts(&base)?;
+            let args = base
+                .children()
+                .find(|c| c.kind() == ARG_LIST)?
+                .children()
+                .collect::<Vec<_>>();
+            match name.as_str() {
+                "addStep" => {
+                    let step = args.first()?;
+                    return Some((
+                        trimmed_range(step),
+                        format!(
+                            "the routes added after this step are given {}",
+                            a_value(given)
+                        ),
+                        Some(step.clone()),
+                    ));
+                }
+                "create" if next.kind() == NAME_REF && name_text(&next) == "Routes" => {
+                    let context = args.first()?;
+                    return Some((
+                        trimmed_range(context),
+                        format!("routes added before any step are given {}", a_value(given)),
+                        None,
+                    ));
+                }
+                "add" | "addFile" | "addRoutes" => base = next,
+                _ => return None,
+            }
+        }
+    }
+
+    /// The fewest steps in scope that, added in order, make `needs` from
+    /// `given`: each step's input fits what the one before hands on, and
+    /// the last hands on what's needed (exactly, for a group, whose
+    /// table is made for one context).
+    fn steps_between(&mut self, given: TypeId, needs: TypeId, exact: bool) -> Option<Vec<Maker>> {
+        let makers = self.makers_in_scope();
+        // Breadth first, so the shortest chain wins; three steps deep is
+        // as far as a fix should reach.
+        let mut frontier: Vec<(TypeId, Vec<usize>)> = vec![(given, Vec::new())];
+        for _ in 0..3 {
+            let mut next_frontier = Vec::new();
+            for (ty, path) in &frontier {
+                for (i, maker) in makers.iter().enumerate() {
+                    if path.contains(&i) || !self.sig.types.fits(*ty, maker.input) {
+                        continue;
+                    }
+                    let mut path = path.clone();
+                    path.push(i);
+                    let done = if exact {
+                        maker.output == needs
+                    } else {
+                        self.sig.types.fits(maker.output, needs)
+                    };
+                    if done {
+                        return Some(path.iter().map(|&i| makers[i].clone()).collect());
+                    }
+                    next_frontier.push((maker.output, path));
+                }
+            }
+            frontier = next_frontier;
+        }
+        None
+    }
+
+    /// The top-level steps the current file can name (its own, and the
+    /// ones it imports) that hand on a context other than the one
+    /// they're given.
+    fn makers_in_scope(&mut self) -> Vec<Maker> {
+        let file = self.file();
+        let mut visible: Vec<DefId> = self
+            .analysis
+            .defs
+            .iter()
+            .enumerate()
+            .filter(|(_, def)| def.file == file && def.kind == DefKind::Function)
+            .map(|(i, _)| DefId(i as u32))
+            .collect();
+        for (at, _, resolution) in self.analysis.resolutions() {
+            if let Resolution::Def(id) = resolution
+                && at == file
+                && !visible.contains(id)
+                && self.analysis.def(*id).kind == DefKind::Function
+            {
+                visible.push(*id);
+            }
+        }
+        visible.sort_by_key(|id| id.0);
+        visible
+            .into_iter()
+            .filter_map(|id| {
+                let (input, output) = self.step_contexts(id)?;
+                (input != output).then(|| Maker {
+                    name: self.analysis.def(id).name.clone(),
+                    input,
+                    output,
+                })
+            })
+            .collect()
+    }
+
+    /// For a top-level step that isn't generic, the context it's given
+    /// and the one it calls `next` with.
+    fn step_contexts(&self, id: DefId) -> Option<(TypeId, TypeId)> {
+        let signature = self.sig.functions.get(&id)?;
+        if !signature.vars.is_empty() {
+            return None;
+        }
+        let TypeKind::Function(step) = self.sig.types.kind(signature.ty) else {
+            return None;
+        };
+        let [context, _, _, next] = step.params.as_slice() else {
+            return None;
+        };
+        let TypeKind::Function(next) = self.sig.types.kind(next.ty) else {
+            return None;
+        };
+        if next.params.len() != 3 {
+            return None;
+        }
+        Some((context.ty, next.params[0].ty))
+    }
+
+    /// The context a step written by name hands on, when it's the one
+    /// it takes: a step that keeps a type of its own.
+    fn kept_context(&self, step: &SyntaxNode) -> Option<TypeId> {
+        if step.kind() != NAME_REF {
+            return None;
+        }
+        let Resolution::Def(id) = self
+            .analysis
+            .resolution(self.file(), name_range(step).start)?
+        else {
+            return None;
+        };
+        let (input, output) = self.step_contexts(*id)?;
+        (input == output).then_some(output)
+    }
+}
+
+/// The call an argument is written in.
+fn call_of(argument: &SyntaxNode) -> Option<SyntaxNode> {
+    let mut list = argument.parent()?;
+    if list.kind() == NAMED_ARG {
+        list = list.parent()?;
+    }
+    (list.kind() == ARG_LIST).then(|| list.parent()).flatten()
+}
+
+/// The table a method call is made on.
+fn method_base(call: &SyntaxNode) -> Option<SyntaxNode> {
+    method_parts(call).map(|(base, _)| base)
+}
+
+/// Where the `.` of a method call is: steps go in just before it.
+fn dot_of(call: &SyntaxNode) -> Option<usize> {
+    let field = call.children().find(|c| c.kind() == FIELD_EXPR)?;
+    let dot = field.children_with_tokens().find(|e| e.kind() == DOT)?;
+    Some(usize::from(dot.text_range().start()))
+}
+
+/// "`a`", "`a` and `b`", "`a`, `b` and `c`".
+fn list(items: &[String]) -> String {
+    match items {
+        [] => String::new(),
+        [only] => only.clone(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+    }
+}

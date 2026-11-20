@@ -32,6 +32,7 @@ mod members;
 mod narrowing;
 mod operators;
 mod patterns;
+mod pipeline;
 mod redis;
 mod regex;
 mod results;
@@ -327,6 +328,7 @@ pub(crate) fn check(
     checker.fill_dispatch();
     checker.fill_operator_hooks();
     checker.fill_gates();
+    checker.collect_route_tables();
     // Globals are created once their initialiser is checked, after the
     // values it reads: creation order is evaluation order.
     Checked {
@@ -2235,6 +2237,10 @@ impl Checker<'_> {
 
     fn report_mismatch(&mut self, node: &SyntaxNode, found: TypeId, expected: TypeId) {
         if let Some(diagnostic) = self.hook_mismatch(node, found, expected) {
+            self.analysis.diagnostics.push(diagnostic);
+            return;
+        }
+        if let Some(diagnostic) = self.pipeline_mismatch(node, found, expected) {
             self.analysis.diagnostics.push(diagnostic);
             return;
         }
@@ -5816,6 +5822,12 @@ impl Checker<'_> {
                 })
                 .and_then(|var| bound.get(var).copied());
             self.check_route_call(node, &name, &slots, params);
+        }
+        if routes
+            && name == "addRoutes"
+            && self.program.info(callee_def.file).module == "@skate.http"
+        {
+            self.check_group_call(node, &slots);
         }
         if pipeline {
             let replies = vars
