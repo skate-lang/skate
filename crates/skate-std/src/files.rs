@@ -197,10 +197,89 @@ fn test_files(base: &Files) -> Option<Files> {
             // behind a link), so a refusal and the report show one path.
             let made = std::fs::canonicalize(&made).unwrap_or(made);
             let files = base.moved_to(&made);
+            // The layout a deployment has: every folder `[files]` lists
+            // that starts here, empty (`uploads/`). One listed by an
+            // absolute path is the machine's, not the test's.
+            for entry in &files.entries {
+                if entry.folder && entry.lexical.starts_with(&made) {
+                    let _ = std::fs::create_dir_all(&entry.lexical);
+                }
+            }
             folder.made = Some((made, files));
         }
         folder.made.as_ref().map(|(_, files)| files.clone())
     })
+}
+
+/// Puts the file a test declared (`test(…, files = Map({ path:
+/// embedFile(…) }), …)`) in its folder, before its body runs: the runner
+/// does this, never the program, so it needs no grant, as a file a
+/// deployment puts in place needs none. `path` must be relative and stay
+/// inside the folder, and something the test's code may open, or the
+/// declaration is a mistake: why, in words for the test's failure.
+pub(crate) fn place_fixture(path: &str, contents: &[u8]) -> Result<(), String> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    let inside = !path.is_empty()
+        && Path::new(path)
+            .components()
+            .all(|c| matches!(c, Component::Normal(_)));
+    if inside && path.ends_with('/') {
+        return Err(format!(
+            "the test's file `{path}` ends in `/`, so it names a folder: name a file in it instead, since every folder `skate.toml`'s `[files]` lists is made for each test anyway"
+        ));
+    }
+    if !inside {
+        let suggestion = path
+            .split('/')
+            .filter(|p| !p.is_empty() && *p != "." && *p != "..")
+            .collect::<Vec<_>>()
+            .join("/");
+        let suggestion = if suggestion.is_empty() {
+            "photos/cat.png".to_string()
+        } else {
+            suggestion
+        };
+        return Err(format!(
+            "the test's file `{path}` isn't a path inside its folder: write it relative to the folder, with no `/` at the start or end and no `.` or `..` part, such as `'{suggestion}'`"
+        ));
+    }
+    let base = THREAD_FILES
+        .with(|f| f.borrow().clone())
+        .or_else(|| FILES.read().unwrap_or_else(|e| e.into_inner()).clone())
+        .unwrap_or_default();
+    let files = test_files(&base).ok_or_else(|| "a test's file outside a test".to_string())?;
+    if let Err(Refused(why)) = check(path, Access::Read) {
+        return Err(format!(
+            "the test's file `{path}` could never be opened by the code it tests: {why}"
+        ));
+    }
+    let target = files.directory.join(path);
+    if let Some(parent) = target.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("the test's file `{path}` couldn't be made: {e}"))?;
+        // Nothing but folders this made, and those `[files]` lists, are
+        // in a fresh folder, but say so rather than trust it.
+        let real = std::fs::canonicalize(parent).unwrap_or_default();
+        if !real.starts_with(&files.directory) {
+            return Err(format!(
+                "the test's file `{path}` would be made outside the test's folder, through a link"
+            ));
+        }
+    }
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .custom_flags(libc::O_NOFOLLOW)
+        .mode(0o600)
+        .open(&target)
+        .and_then(|mut file| file.write_all(contents))
+        .map_err(|e| match e.kind() {
+            std::io::ErrorKind::AlreadyExists => format!(
+                "the test's file `{path}` is a folder `skate.toml`'s `[files]` lists, which every test starts with: name a file inside it instead"
+            ),
+            _ => format!("the test's file `{path}` couldn't be made: {e}"),
+        })
 }
 
 /// What this process's programs may open. A server runs under one
@@ -949,6 +1028,39 @@ mod tests {
         // Outside a test, the working directory is the profile's again.
         let (outside, _) = check("a.txt", Access::Write).expect("granted");
         assert_eq!(outside, dir.path().join("a.txt"));
+    }
+
+    /// A test's folder holds every relative folder `[files]` lists, read
+    /// or write, nested ones too, and empty; an absolute one is the
+    /// machine's and isn't made. A declared file is placed under the
+    /// read-only grant, and still can't be written by the program.
+    #[test]
+    fn a_test_folder_has_the_listed_folders_and_its_files() {
+        let outside = tempfile::tempdir().expect("a folder");
+        let absolute = outside.path().join("elsewhere");
+        let absolute = format!("{}/", absolute.display());
+        let _dir = granted(&["photos/"], &["uploads/2026/11/", "notes.txt", &absolute]);
+        enter_test();
+        place_fixture("photos/cat.png", b"\x89PNG\xff\x00").expect("placed");
+        let folder = test_folder().expect("made");
+        for made in ["photos", "uploads/2026/11"] {
+            let made = folder.join(made);
+            assert!(made.is_dir(), "{}", made.display());
+        }
+        assert_eq!(
+            std::fs::read_dir(folder.join("uploads/2026/11"))
+                .expect("made")
+                .count(),
+            0
+        );
+        assert!(!folder.join("notes.txt").exists());
+        assert!(!outside.path().join("elsewhere").exists());
+        assert_eq!(
+            std::fs::read(folder.join("photos/cat.png")).expect("placed"),
+            b"\x89PNG\xff\x00"
+        );
+        assert!(open("photos/cat.png", Opening::Replace).is_err());
+        assert_eq!(leave_test(false), None);
     }
 
     /// Rule 6: capitals must match what's stored, on every computer. On

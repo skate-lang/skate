@@ -136,7 +136,12 @@ fn users.test.top level#1#1(): void {
 }
 
 fn users.test.top level#1(): void {
-    call @skate.test.test("finds nobody yet", closure users.test.top level#1#1 [])
+    {
+        let arg0%0: string = "finds nobody yet"
+        let arg1%1: () => void = closure users.test.top level#1#1 []
+        let arg2%2: Map<string, EmbeddedFile> = call @skate.test.test#default.files(arg0%0, arg1%1)
+        call @skate.test.test(arg0%0, arg1%1, arg2%2)
+    }
 }
 
 fn users.test.top level(): void {

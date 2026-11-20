@@ -1,0 +1,19 @@
+---
+source: crates/skate-test/tests/cli.rs
+expression: "format!(\"exit {code}\\n{report}\")"
+input_file: corpus/test/fixtures/skate.toml
+---
+exit 1
+src/index.test.sk8
+  ✓ a test's files › can be in a folder the code may only read
+  ✗ a test's files › can't climb out of its folder
+      the test's file `photos/../../cat.png` isn't a path inside its folder: write it relative to the folder, with no `/` at the start or end and no `.` or `..` part, such as `'photos/cat.png'`
+  ✗ a test's files › can't be somewhere absolute
+      the test's file `/tmp/cat.png` isn't a path inside its folder: write it relative to the folder, with no `/` at the start or end and no `.` or `..` part, such as `'tmp/cat.png'`
+  ✗ a test's files › must name a file, not a folder
+      the test's file `photos/` ends in `/`, so it names a folder: name a file in it instead, since every folder `skate.toml`'s `[files]` lists is made for each test anyway
+  ✗ a test's files › must be one the code under test may open
+      the test's file `secret/cat.png` could never be opened by the code it tests: `secret/cat.png` isn't in `skate.toml`'s `[files] read`, so the program may not read it: add `'secret/cat.png'` there
+      its files: <folder>
+
+5 tests in 1 file: 1 passed, 4 failed

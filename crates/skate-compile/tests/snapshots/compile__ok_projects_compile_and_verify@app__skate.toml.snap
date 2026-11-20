@@ -193,13 +193,21 @@ fn users.test.top level#1#1 (src/users.test.sk8) params=0 captures=0 frame=4
     5  Move r0, r1
     6  ReturnNull
 
-fn users.test.top level#1 (src/users.test.sk8) params=0 captures=0 frame=4
-    0  LoadConst r1, "finds nobody yet"     ; 5:10
-    1  MakeClosure r3, users.test.top level#1#1 ; 5:30
-    2  Move r2, r3
-    3  Call r1, @skate.test.test            ; 5:5
-    4  Move r0, r1
-    5  ReturnNull
+fn users.test.top level#1 (src/users.test.sk8) params=0 captures=0 frame=10
+    ; r0=arg0 r1=arg1 r2=arg2
+    0  LoadConst r0, "finds nobody yet"     ; 5:10
+    1  MakeClosure r4, users.test.top level#1#1 ; 5:30
+    2  Move r1, r4
+    3  Copy r5, r0                          ; 5:10
+    4  Copy r6, r1                          ; 5:30
+    5  Call r5, @skate.test.test#default.files ; 5:5
+    6  Move r2, r5
+    7  Move r7, r0                          ; 5:10
+    8  Move r8, r1                          ; 5:30
+    9  Move r9, r2                          ; 5:5
+   10  Call r7, @skate.test.test
+   11  Move r3, r7
+   12  ReturnNull
 
 fn users.test.top level (src/users.test.sk8) params=0 captures=0 frame=4
     0  LoadConst r1, "findUser"             ; 4:10

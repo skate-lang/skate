@@ -69,6 +69,23 @@ fn describe(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     result.map(|_| Value::Null)
 }
 
+/// A test's `files`, each path given the embedded file's bytes, in the
+/// test's folder: the runner's doing, not the program's, so no grant is
+/// needed or loosened.
+fn place_files(vm: &Vm<'_>, files: &Value) -> Result<(), Trap> {
+    let Value::Map(files) = files else {
+        return Err(wrong("a test's `files` that isn't a map"));
+    };
+    for (path, file) in files.iter() {
+        let Value::Bytes(contents) = vm.field(file, "storedContents") else {
+            return Err(wrong("a test's file that isn't an embedded file"));
+        };
+        crate::files::place_fixture(path.0.as_str(), &contents)
+            .map_err(|why| Trap::new(TrapKind::Panic, why))?;
+    }
+    Ok(())
+}
+
 fn test(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let name = vm.arg(args, 0).as_str().to_string();
     let body = vm.take_arg(args, 1);
@@ -82,7 +99,12 @@ fn test(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     // Each test's relative paths start at a fresh, empty folder of its
     // own, so it makes the files it needs and sees no other test's.
     crate::files::enter_test();
-    let mut failure = crate::stopping_writers(|| vm.call_value_as_run(&body, Vec::new())).err();
+    // The files it declared are there before its body runs; one that
+    // can't be is the test's failure, and the body doesn't run.
+    let mut failure = place_files(vm, vm.arg(args, 2)).err();
+    if failure.is_none() {
+        failure = crate::stopping_writers(|| vm.call_value_as_run(&body, Vec::new())).err();
+    }
     crate::client::leave_test(outer);
     // The files it left open are closed, and what they held back
     // written, before its folder goes or is shown.

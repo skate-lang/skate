@@ -3,7 +3,8 @@
 // name see only their own file, and a failed test's folder is kept and
 // shown in the report.
 import @skate.http [Request, Response];
-import @skate.io [FileReader, FileWriter, OpenError, ReadError, WriteError];
+import @skate.embed [embedFile];
+import @skate.io [File, FileReader, FileWriter, OpenError, ReadError, RemoveError, WriteError];
 import @skate.test [describe, test, assert, assertEqual, createResponse];
 import index [app];
 
@@ -62,5 +63,77 @@ describe('each test\'s own folder', () => {
     test('is kept when the test fails', () => {
         writeText('kept.txt', 'left for a look') ?? panic('written');
         assert(false);
+    });
+});
+
+// What writing `name` said: `'written'`, or why it couldn't be.
+constant writing = (name: string): string => match (writeText(name, 'mine')) {
+    void => 'written',
+    error: OpenError => error.message,
+    error: WriteError => error.message,
+};
+
+// The bytes of `name`, which must open.
+constant readBytes = (name: string): bytes => {
+    constant file = FileReader.open(name) ?? panic('opened');
+    defer file.close();
+    return file.readAll() ?? panic('read');
+};
+
+describe('the folders skate.toml lists', () => {
+    test('are there, empty, for the first test', () => {
+        // A missing folder would be `there's no folder … to put it in`.
+        assertEqual(writing('uploads/first.txt'), 'written');
+        assertEqual(writing('cache/thumbs/first.txt'), 'written');
+    });
+    test('are there, empty, for the next test too', () => {
+        assertEqual(
+            readText('uploads/first.txt'),
+            'couldn\'t open `uploads/first.txt`: there\'s no such file',
+        );
+        assertEqual(writing('uploads/second.txt'), 'written');
+    });
+});
+
+// The picture's bytes aren't UTF-8 and hold a zero and a line ending,
+// so a fixture written as text anywhere would fail.
+constant catPng = bytes.fromHex('89 50 4e 47 ff 00 fe 0d 0a') ?? panic('hex');
+
+// Held in a constant: written in the call, `skate check` would refuse
+// it (E0719), and the test shows what happens when it's opened anyway.
+constant readOnlyCat = 'photos/cat.png';
+
+describe('the files a test declares', () => {
+    test('are in its folder before it runs', files = Map({
+        'photos/cat.png': embedFile('fixtures/cat.png'),
+    }), () => {
+        assertEqual(readBytes('photos/cat.png'), catPng);
+    });
+    test('are only that test\'s', () => {
+        assertEqual(
+            readText('photos/cat.png'),
+            'couldn\'t open `photos/cat.png`: there\'s no such file',
+        );
+    });
+    test('stay read-only to the code under test, as in production', files = Map({
+        'photos/cat.png': embedFile('fixtures/cat.png'),
+    }), () => {
+        constant refused = 'couldn\'t open `photos/cat.png`: `photos/cat.png` is in `skate.toml`\'s `[files] read`, so the program may read it but not write it: add `\'photos/cat.png\'` to `[files] write`';
+        assertEqual(writing('photos/cat.png'), refused);
+        assertEqual(
+            match (FileWriter.open(readOnlyCat, 'append')) {
+                error: OpenError => error.message,
+                else => 'opened',
+            },
+            refused,
+        );
+        assertEqual(
+            match (File.remove(readOnlyCat)) {
+                error: RemoveError => error.message,
+                else => 'removed',
+            },
+            'couldn\'t remove `photos/cat.png`: `photos/cat.png` is in `skate.toml`\'s `[files] read`, so the program may read it but not remove it: add `\'photos/cat.png\'` to `[files] write`',
+        );
+        assertEqual(readBytes('photos/cat.png'), catPng);
     });
 });

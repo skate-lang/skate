@@ -1,0 +1,28 @@
+// The files a test declares must be paths inside its folder that the
+// code under test may open: each test below that breaks the rule fails
+// before its body runs, saying why, and the one that keeps it passes.
+import @skate.embed [embedFile];
+import @skate.io [FileReader];
+import @skate.test [describe, test, assertEqual];
+
+describe('a test\'s files', () => {
+    test('can be in a folder the code may only read', files = Map({
+        'photos/cat.png': embedFile('fixtures/cat.png'),
+    }), () => {
+        constant file = FileReader.open('photos/cat.png') ?? panic('opened');
+        defer file.close();
+        assertEqual((file.readAll() ?? panic('read')).toHex(), '89504e47ff00fe0d0a');
+    });
+    test('can\'t climb out of its folder', files = Map({
+        'photos/../../cat.png': embedFile('fixtures/cat.png'),
+    }), () => {});
+    test('can\'t be somewhere absolute', files = Map({
+        '/tmp/cat.png': embedFile('fixtures/cat.png'),
+    }), () => {});
+    test('must name a file, not a folder', files = Map({
+        'photos/': embedFile('fixtures/cat.png'),
+    }), () => {});
+    test('must be one the code under test may open', files = Map({
+        'secret/cat.png': embedFile('fixtures/cat.png'),
+    }), () => {});
+});

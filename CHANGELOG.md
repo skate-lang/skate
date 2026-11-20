@@ -180,6 +180,15 @@ do for you.
   covered only databases). `close()` can't fail, so it's deferred; a
   file left open is closed, and written out, when the run ends. A
   package that opens or removes a file needs the `files` capability.
+- **A test's folder holds the folders `[files]` lists, and the files
+  it declares.** Under `skate test`, every folder entry (`uploads/`) is
+  made, empty, in each test's folder, and `test(name, files = Map({
+  'photos/cat.png': embedFile('test/fixtures/cat.png') }), body)` puts
+  those files there before the body runs, so a test can read a file the
+  program may only read. The body still runs under the grants as they
+  are: nothing the program calls gets round `[files]`. A declared path
+  outside the test's folder, or one `[files]` doesn't let the code
+  open, fails the test saying why.
 - **Names may use letters from any script**: `café`, `Élève`, `名前`,
   `नाम`, with the marks (accents, vowel signs) and digits that go with
   them after the first character, as Unicode's `XID_Start` and

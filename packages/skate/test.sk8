@@ -1,12 +1,26 @@
 // Writing tests in `*.test.sk8` files.
 
 import @skate.channel [Channel];
+import @skate.embed [EmbeddedFile];
 import @skate.http [Application, Closed, CloseCode, HttpClient, Request, Response];
 import @skate.log [Level];
 import @skate.timestamp [Duration];
 
 export constant describe = (name: string, body: () => void): void => native;
-export constant test = (name: string, body: () => void): void => native;
+// Runs `body` as a test named `name`, as a run of its own, in a fresh,
+// empty folder of its own where relative paths start. Every folder
+// `skate.toml`'s `[files]` lists is in it, empty, and so is each of
+// `files`, placed by the runner before `body` runs, as a deployment puts
+// files in place: `test('makes a thumbnail', files = Map({
+// 'photos/cat.png': embedFile('test/fixtures/cat.png') }), () => { … })`.
+// A path is relative to the folder, and must be one `[files]` lets the
+// code under test open; `body` runs under the grants as they are, so a
+// file it may only read, it can't write.
+export constant test = (
+    name: string,
+    body: () => void,
+    files: Map<string, EmbeddedFile> = Map(),
+): void => native;
 export constant assert = (condition: boolean): void => native;
 export constant assertEqual = (actual: $Value, expected: $Value): void => native;
 

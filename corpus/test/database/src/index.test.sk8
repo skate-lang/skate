@@ -1,6 +1,7 @@
 import @skate.sql [sql, Database, DatabaseError, QueryError, RowCountError];
 import @skate.errors [ConfigurationError, ConnectError, DecodeError];
 import @skate.test [describe, test, assert, assertEqual];
+import @skate.embed [embedFile];
 import @skate.io [FileWriter];
 import @skate.json [Json];
 import @skate.timestamp [Timestamp];
@@ -105,9 +106,8 @@ describe('connecting', () => {
     });
     test('says what to do with a file that isn\'t a database', () => {
         // `text.db` holds a line of text. Listed for writing, it can be
-        // moved aside for an empty one. (Listed for reading only, it
-        // can't: `skate-std`'s own tests show that, since a test can't
-        // make a file it may only read.)
+        // moved aside for an empty one; listed for reading only, as in
+        // the next test, it can't.
         constant file = FileWriter.open('text.db', 'replace') ?? panic('opened');
         file.write(bytes('A line of text, where a SQLite database was expected.\n')) ??
             panic('written');
@@ -118,6 +118,20 @@ describe('connecting', () => {
         assert(
             message.endsWith(
                 '/text.db: the file isn\'t a SQLite database: point the URL at the database you meant, or move this file aside and the first query makes a new, empty one',
+            ),
+        );
+    });
+    test('says what to do with a read-only file that isn\'t a database', files = Map({
+        'text-read-only.db': embedFile('fixtures/text-read-only.db'),
+    }), () => {
+        // Listed for reading only, so the test declares it, as a
+        // deployment would put it in place: the program can't make it.
+        constant read = Database.configure('sqlite:text-read-only.db') ?? panic('settings');
+        assert(
+            said(
+                connected(read),
+            ).endsWith(
+                '/text-read-only.db: the file isn\'t a SQLite database: point the URL at the database you meant',
             ),
         );
     });

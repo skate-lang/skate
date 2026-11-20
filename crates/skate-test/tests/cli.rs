@@ -29,7 +29,7 @@ fn reports_passing_failing_and_stopped_files() {
     // caught (the bytes a driver binds), so it is the last project
     // whose failures should arrive under someone else's name.
     let expected = |name: &str| match name {
-        "client" | "folders" | "logging" | "mixed" | "secret" | "stopped" => 1,
+        "client" | "fixtures" | "folders" | "logging" | "mixed" | "secret" | "stopped" => 1,
         _ => 0,
     };
     insta::glob!("../../../corpus/test", "*/skate.toml", |config| {
