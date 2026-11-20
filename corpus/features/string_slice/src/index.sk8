@@ -1,0 +1,46 @@
+// feature: `slice` on `string`, counted in code points as `length` and `indexOf` are, with the array's rules at and past the ends
+// describes: "Primitives and numbers"
+// expect: { astral: '😀', atLength: '', backwards: '', beforeEquals: 'clé', cjk: '本語', empty: '', middle: 'éll', noEquals: 'naïve', pastEnd: 'llo', pastStart: '', rest: 'örld', whole: 'héllo', wholeToLength: 'héllo' }
+
+// The characters before the equals sign, or all of them when there's
+// none: `indexOf` and `slice` count alike, so a position one gives is
+// one the other takes.
+constant key = (pair: string): string => pair.slice(0, pair.indexOf('=') ?? pair.length);
+
+export constant main = (): {
+    astral: string,
+    atLength: string,
+    backwards: string,
+    beforeEquals: string,
+    cjk: string,
+    empty: string,
+    middle: string,
+    noEquals: string,
+    pastEnd: string,
+    pastStart: string,
+    rest: string,
+    whole: string,
+    wholeToLength: string,
+} => {
+    constant text = 'héllo';
+    return {
+        // `é` and `ö` are one character each but two bytes: a cut
+        // counted in bytes would land elsewhere, or inside one.
+        middle: 'héllo wörld'.slice(1, 4),
+        rest: 'héllo wörld'.slice(7),
+        cjk: '日本語'.slice(1),
+        // One code point outside the BMP, which is two UTF-16 units.
+        astral: 'a😀b'.slice(1, 2),
+        whole: text.slice(0),
+        wholeToLength: text.slice(0, text.length),
+        atLength: text.slice(text.length),
+        empty: text.slice(2, 2),
+        // An `end` past the last character stops there; a `start` past
+        // `end`, or past the end, gives empty text.
+        pastEnd: text.slice(2, 99),
+        backwards: text.slice(3, 1),
+        pastStart: text.slice(9),
+        beforeEquals: key('clé=valeur'),
+        noEquals: key('naïve'),
+    };
+};

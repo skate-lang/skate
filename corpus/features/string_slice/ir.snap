@@ -1,0 +1,52 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`slice` on `string`, counted in code points as `length` and `indexOf` are, with the array's rules at and past the ends"
+---
+fn index.key(pair%0: string): string {
+    return call @skate.string.string.slice(pair%0, 0: integer, or_else(call @skate.string.string.indexOf(pair%0, "="), call @skate.string.string.length(pair%0)))
+}
+
+fn index.main(): { astral: string, atLength: string, backwards: string, beforeEquals: string, cjk: string, empty: string, middle: string, noEquals: string, pastEnd: string, pastStart: string, rest: string, whole: string, wholeToLength: string } {
+    let text%0: string = "héllo"
+    return {
+        let written%16: string = call @skate.string.string.slice("héllo wörld", 1: integer, 4: integer)
+        let written%17: string = {
+            let arg0%1: string = "héllo wörld"
+            let arg1%2: integer = 7: integer
+            let arg2%3: integer = call @skate.string.slice#default.end(arg0%1, arg1%2)
+            call @skate.string.string.slice(arg0%1, arg1%2, arg2%3)
+        }
+        let written%18: string = {
+            let arg0%4: string = "日本語"
+            let arg1%5: integer = 1: integer
+            let arg2%6: integer = call @skate.string.slice#default.end(arg0%4, arg1%5)
+            call @skate.string.string.slice(arg0%4, arg1%5, arg2%6)
+        }
+        let written%19: string = call @skate.string.string.slice("a😀b", 1: integer, 2: integer)
+        let written%20: string = {
+            let arg0%7: string = text%0
+            let arg1%8: integer = 0: integer
+            let arg2%9: integer = call @skate.string.slice#default.end(arg0%7, arg1%8)
+            call @skate.string.string.slice(arg0%7, arg1%8, arg2%9)
+        }
+        let written%21: string = call @skate.string.string.slice(text%0, 0: integer, call @skate.string.string.length(text%0))
+        let written%22: string = {
+            let arg0%10: string = text%0
+            let arg1%11: integer = call @skate.string.string.length(text%0)
+            let arg2%12: integer = call @skate.string.slice#default.end(arg0%10, arg1%11)
+            call @skate.string.string.slice(arg0%10, arg1%11, arg2%12)
+        }
+        let written%23: string = call @skate.string.string.slice(text%0, 2: integer, 2: integer)
+        let written%24: string = call @skate.string.string.slice(text%0, 2: integer, 99: integer)
+        let written%25: string = call @skate.string.string.slice(text%0, 3: integer, 1: integer)
+        let written%26: string = {
+            let arg0%13: string = text%0
+            let arg1%14: integer = 9: integer
+            let arg2%15: integer = call @skate.string.slice#default.end(arg0%13, arg1%14)
+            call @skate.string.string.slice(arg0%13, arg1%14, arg2%15)
+        }
+        let written%27: string = call index.key("clé=valeur")
+        let written%28: string = call index.key("naïve")
+        record { written%19, written%22, written%25, written%27, written%18, written%23, written%16, written%28, written%24, written%26, written%17, written%20, written%21 }
+    }
+}

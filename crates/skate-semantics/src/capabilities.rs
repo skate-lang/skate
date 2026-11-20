@@ -339,6 +339,7 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.string.string.padEnd",
     "@skate.string.string.padStart",
     "@skate.string.string.replace",
+    "@skate.string.string.slice",
     "@skate.string.string.split",
     "@skate.string.string.startsWith",
     "@skate.string.string.toLowerCase",

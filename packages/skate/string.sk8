@@ -13,6 +13,16 @@ export constant toLowerCase = (self: string): string => native;
 export constant contains = (self: string, part: string): boolean => native;
 export constant startsWith = (self: string, prefix: string): boolean => native;
 export constant endsWith = (self: string, suffix: string): boolean => native;
+// The characters from `start` up to (not including) `end`, as new
+// text. Counted in code points, as `length` and `indexOf` count, so a
+// cut can split what reads as one character (a flag, or a letter and
+// its combining accent). An `end` past the last character stops there;
+// a negative index panics.
+export constant slice = (
+    self: string,
+    start: integer,
+    end: integer = self.length,
+): string => native;
 // Where `part` first appears, counted in characters from 0, or `null`
 // if it doesn't: `'a=b=c'.indexOf('=')` is `1`.
 export constant indexOf = (self: string, part: string): integer | null => native;

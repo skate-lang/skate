@@ -20,6 +20,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.string.string.replace", replace),
     ("@skate.string.string.padStart", pad_start),
     ("@skate.string.string.padEnd", pad_end),
+    ("@skate.string.string.slice", slice),
 ];
 
 fn this<'a>(vm: &'a Vm<'_>, args: Args) -> &'a str {
@@ -60,6 +61,32 @@ fn starts_with(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 
 fn ends_with(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::Bool(this(vm, args).ends_with(other(vm, args, 1))))
+}
+
+/// `text.slice(start, end)`: the array's rules, counted in characters
+/// (code points), as `length` and `indexOf` count.
+fn slice(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let (start, end) = (vm.arg(args, 1).as_int(), vm.arg(args, 2).as_int());
+    if start < 0 || end < 0 {
+        let negative = if start < 0 { start } else { end };
+        return Err(panic(format!(
+            "can't slice from a negative index ({negative}): count from the end with `text.length - {}`",
+            negative.unsigned_abs()
+        )));
+    }
+    let text = this(vm, args);
+    let (start, end) = (start as usize, end as usize);
+    // The byte offset where the `count`th character from `from` starts;
+    // a count past the last character stops at the end.
+    let offset = |from: usize, count: usize| {
+        text[from..]
+            .char_indices()
+            .nth(count)
+            .map_or(text.len(), |(i, _)| from + i)
+    };
+    let from = offset(0, start.min(end));
+    let to = offset(from, end - start.min(end));
+    Ok(Value::str(&text[from..to]))
 }
 
 /// A `limit` argument: `None` for no limit; below 1 panics.
