@@ -14,6 +14,7 @@
 (hook_name) @function.special
 
 (comment) @comment
+(hashbang) @comment
 
 ; Literals
 (string) @string

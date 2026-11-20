@@ -53,7 +53,11 @@ module.exports = grammar({
   ],
 
   rules: {
-    source_file: ($) => repeat($._statement),
+    // A `#!` first line is a comment read by the operating system, so a
+    // script can be run directly (`#!/usr/bin/env skate-run`).
+    source_file: ($) => seq(optional($.hashbang), repeat($._statement)),
+
+    hashbang: (_) => token(seq('#!', /[^\n]*/)),
 
     comment: (_) => token(seq('//', /[^\n]*/)),
 
