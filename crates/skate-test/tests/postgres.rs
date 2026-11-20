@@ -415,6 +415,15 @@ test('runs', () => {{
 #[test]
 fn a_database_configured_in_every_run_reuses_one_connection() {
     let Some(server) = server() else { return };
+    // The pool is the process's, kept by URL, and the other tests here
+    // run beside this one: a connection one of them gave back to a pool
+    // this test shares would be the next request's, and a second
+    // backend. A URL of its own gives it a pool of its own.
+    let url = format!(
+        "{}{}application_name=reuses_one_connection",
+        server.tcp,
+        if server.tcp.contains('?') { '&' } else { '?' }
+    );
     let dir = tempfile::tempdir().expect("a temporary project");
     std::fs::create_dir(dir.path().join("src")).expect("src/");
     std::fs::write(
@@ -422,7 +431,7 @@ fn a_database_configured_in_every_run_reuses_one_connection() {
         format!(
             "[project]\nskate = '{}'\n{}",
             skate_config::toolchain(),
-            grants(&server.tcp)
+            grants(&url)
         ),
     )
     .expect("skate.toml");
@@ -438,8 +447,7 @@ export constant backend = (): integer => {{
 
 export constant keptBackend = (): integer =>
     kept.fetchOne(integer, sql`SELECT pg_backend_pid()::bigint`) ?? panic('kept pid');
-"#,
-        url = server.tcp
+"#
     );
     std::fs::write(dir.path().join("src/index.sk8"), source).expect("the source");
     let project =
@@ -478,7 +486,7 @@ export constant keptBackend = (): integer =>
     );
     assert_eq!(call("keptBackend"), first);
     assert_eq!(
-        skate_std::kept(&server.tcp),
+        skate_std::kept(&url),
         skate_std::Kept {
             handles: 0,
             idle: 1
