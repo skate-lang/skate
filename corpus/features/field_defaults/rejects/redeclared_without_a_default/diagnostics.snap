@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a subtype declaring a field it inherits, with the same type, must give it a new default"
+---
+error[E0232]: `Staff` already has the field `role`, from `Account`
+  ╭▸ src/index.sk8:6:32
+  │
+5 │ type Account = { email: string, role: 'member' | 'admin' = 'member' };
+  │                                 ──── declared here
+6 │ type Staff extends Account = { role: 'member' | 'admin', badge: integer };
+  │                                ━━━━ declared again here
+  │
+  ├ note: A type has every field of the types it extends, with the same type, so a `Staff` can be used wherever its parent is. Declaring `role` again may only give it a new default.
+  ╰ help: remove `role` from `Staff`, or give it the default a `Staff` should have, after its type

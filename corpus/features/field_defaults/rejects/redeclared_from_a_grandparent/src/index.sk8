@@ -1,0 +1,9 @@
+// feature: a field inherited through two levels of `extends` can't be declared again with another type either
+// describes: "Field defaults"
+// expect: error E0232
+
+type Base = { id: integer };
+type Middle extends Base = { label: string };
+type Grand extends Middle = { id: boolean };
+
+export constant main = (): string => Grand({ id: true, label: 'x' }).label;

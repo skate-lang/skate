@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a field inherited through two levels of `extends` can't be declared again with another type either"
+---
+error[E0232]: `Grand` can't declare `id` as a `boolean`: it has `id` from `Base`, as an `integer`
+  ╭▸ src/index.sk8:7:31
+  │
+5 │ type Base = { id: integer };
+  │               ── declared here
+6 │ type Middle extends Base = { label: string };
+7 │ type Grand extends Middle = { id: boolean };
+  │                               ━━ declared again here
+  │
+  ├ note: A type has every field of the types it extends, with the same type, so a `Grand` can be used wherever its parent is. Declaring `id` again may only give it a new default.
+  ╰ help: give `Grand`'s field another name, or remove it and use the inherited `id`

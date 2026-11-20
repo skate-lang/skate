@@ -1,0 +1,12 @@
+// feature: a subtype can't declare a field it inherits with another type, or a value used as its parent would hold the wrong one
+// describes: "Field defaults"
+// expect: error E0232
+
+import @skate.io [print];
+
+type Base = { id: integer };
+type Child extends Base = { id: string };
+
+constant show = (b: Base): integer => b.id + 1;
+
+export constant main = (): void => print(`{show(Child({ id: 'abc' }))}`);

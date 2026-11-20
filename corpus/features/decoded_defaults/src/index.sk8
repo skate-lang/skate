@@ -1,6 +1,6 @@
-// feature: every decoder gives a field whose key is absent its default (JSON, `readAs`, a form, a query, the environment, a database row and a route's optional parameter), in records nested anywhere and in a record type with no name, through the field's setter; a key whose field has no default is required, even one that can be `null`; an explicit `null` for a field that can't hold it is an issue, not the default; and a decode with an issue runs no default
+// feature: every decoder gives a field whose key is absent its default (JSON, `readAs`, a form, a query, the environment, a database row and a route's optional parameter), in records nested anywhere and in a record type with no name, through the field's setter, and a subtype's new default; a key whose field has no default is required, even one that can be `null`; an explicit `null` for a field that can't hold it is an issue, not the default; and a decode with an issue runs no default
 // describes: "Field defaults"
-// expect: { environment: 'prod 8080 none / dev 8080 none', environmentRequired: '`SENTRY_DSN` should be `null | string`, but it\'s missing', failed: '`/count` should be `integer`, but it\'s the string "x"', form: 'false 1 / true 3', inline: 'none 7', json: 'EUR -1 3 / USD 5 -1', jsonNull: '`/currency` should be `\'EUR\' | \'USD\'`, but it\'s `null`; leave `currency` out to get its default', jsonRequired: '`/giftNote` should be `null | string`, but it\'s missing', map: '1 4', nested: '1 4', query: '1 / 3', readAs: '1', route: '1 / 3', row: 'member / admin', setter: 'AB' }
+// expect: { environment: 'prod 8080 none / dev 8080 none', environmentRequired: '`SENTRY_DSN` should be `null | string`, but it\'s missing', failed: '`/count` should be `integer`, but it\'s the string "x"', form: 'false 1 / true 3', inline: 'none 7', json: 'EUR -1 3 / USD 5 -1', jsonNull: '`/currency` should be `\'EUR\' | \'USD\'`, but it\'s `null`; leave `currency` out to get its default', jsonRequired: '`/giftNote` should be `null | string`, but it\'s missing', map: '1 4', nested: '1 4', query: '1 / 3', readAs: '1', redeclared: 'admin', route: '1 / 3', row: 'member / admin', setter: 'AB' }
 //
 // Profile parameters are `profile_parameters`, and a Redis reply's map
 // is `corpus/redis/client`, which runs against a real server.
@@ -33,6 +33,9 @@ type Product = {
     sku: string = '  ab  ',
     setter sku = (sku) => sku.trim().toUpperCase(),
 };
+
+type Account = { email: string, role: 'member' | 'admin' = 'member' };
+type Admin extends Account = { role: 'member' | 'admin' = 'admin' };
 
 type Settings = {
     MODE: 'dev' | 'prod' = 'prod',
@@ -80,6 +83,7 @@ export constant main = (): {
     nested: string,
     query: string,
     readAs: string,
+    redeclared: string,
     route: string,
     row: string,
     setter: string,
@@ -136,6 +140,7 @@ export constant main = (): {
         nested: `{cart.lines[0]?.quantity ?? 0} {cart.lines[1]?.quantity ?? 0}`,
         query: `{first.page} / {third.page}`,
         readAs: `{line?.quantity ?? 0}`,
+        redeclared: (Json.decode(Admin, '{"email":"ada@example.test"}') ?? panic('an admin')).role,
         route: `{listing?.params?.page ?? 0} / {later?.params?.page ?? 0}`,
         row: stored() ?? panic('the database case failed'),
         setter: (Json.decode(Product, '{}') ?? panic('a product')).sku,

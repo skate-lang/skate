@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a field's default is what it has when it's left out: of a record literal (given to `T(…)`, an annotation or a parameter), of `T(value)` from a record lacking it, and of a spread that doesn't bring it; it runs each time, after the fields written, then the setters; a written value or a spread's is kept; a subtype inherits it, a generic record's fits every argument, and a record type with no name takes one too, which comparing it with one without ignores"
+description: "a field's default is what it has when it's left out: of a record literal (given to `T(…)`, an annotation or a parameter), of `T(value)` from a record lacking it, and of a spread that doesn't bring it; it runs each time, after the fields written, then the setters; a written value or a spread's is kept; a subtype inherits it or declares the field again with a new default, a generic record's fits every argument, and a record type with no name takes one too, which comparing it with one without ignores"
 ---
 SOURCE_FILE
-  COMMENT "// feature: a field's default is what it has when it's left out: of a record literal (given to `T(…)`, an annotation or a parameter), of `T(value)` from a record lacking it, and of a spread that doesn't bring it; it runs each time, after the fields written, then the setters; a written value or a spread's is kept; a subtype inherits it, a generic record's fits every argument, and a record type with no name takes one too, which comparing it with one without ignores"
+  COMMENT "// feature: a field's default is what it has when it's left out: of a record literal (given to `T(…)`, an annotation or a parameter), of `T(value)` from a record lacking it, and of a spread that doesn't bring it; it runs each time, after the fields written, then the setters; a written value or a spread's is kept; a subtype inherits it or declares the field again with a new default, a generic record's fits every argument, and a record type with no name takes one too, which comparing it with one without ignores"
   WHITESPACE "\n"
   COMMENT "// describes: \"Field defaults\""
   WHITESPACE "\n"
-  COMMENT "// expect: { built: '20 50 light', copied: 'dark 100', each: 'stamp stamp', encoded: '{\"theme\":\"light\",\"pageSize\":20,\"title\":\"Guestbook\",\"retries\":3}', equal: 'true false', generic: '0 none 0 -1', given: 'true', inherited: 'member admin', inline: 'a:10 b:2', local: '3', nullable: '3 -1 5', order: 'b a c d gate', setter: 'AB', spread: 'light 50', structural: '3 0', value: 'Draft 5 light dark' }"
+  COMMENT "// expect: { built: '20 50 light', copied: 'dark 100', each: 'stamp stamp', encoded: '{\"theme\":\"light\",\"pageSize\":20,\"title\":\"Guestbook\",\"retries\":3}', equal: 'true false', generic: '0 none 0 -1', given: 'true', inherited: 'member admin', inline: 'a:10 b:2', local: '3', nullable: '3 -1 5', order: 'b a c d gate', redeclared: 'admin admin 3', setter: 'AB', spread: 'light 50', structural: '3 0', value: 'Draft 5 light dark' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -705,6 +705,196 @@ SOURCE_FILE
       WHITESPACE " "
       R_CURLY "}"
     SEMICOLON ";"
+  WHITESPACE "\n"
+  TYPE_DECL
+    COMMENT "// The same field, the same type, a new default."
+    WHITESPACE "\n"
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Admin"
+    WHITESPACE " "
+    EXTENDS_CLAUSE
+      EXTENDS_KW "extends"
+      WHITESPACE " "
+      PATH_TYPE
+        NAME_REF
+          IDENT "Account"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "role"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          UNION_TYPE
+            LITERAL_TYPE
+              LITERAL
+                STRING "'member'"
+            WHITESPACE " "
+            PIPE "|"
+            WHITESPACE " "
+            LITERAL_TYPE
+              LITERAL
+                STRING "'admin'"
+        WHITESPACE " "
+        DEFAULT
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            STRING "'admin'"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "roleOf"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "account"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Account"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      FIELD_EXPR
+        NAME_REF
+          IDENT "account"
+        DOT "."
+        NAME_REF
+          IDENT "role"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    COMMENT "// Two parents' defaults differ, so this type gives its own."
+    WHITESPACE "\n"
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Low"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "tier"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+        WHITESPACE " "
+        DEFAULT
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            INT_NUMBER "1"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "High"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "tier"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+        WHITESPACE " "
+        DEFAULT
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            INT_NUMBER "2"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Settled"
+    WHITESPACE " "
+    EXTENDS_CLAUSE
+      EXTENDS_KW "extends"
+      WHITESPACE " "
+      PATH_TYPE
+        NAME_REF
+          IDENT "Low"
+      COMMA ","
+      WHITESPACE " "
+      PATH_TYPE
+        NAME_REF
+          IDENT "High"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "tier"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+        WHITESPACE " "
+        DEFAULT
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            INT_NUMBER "3"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
   WHITESPACE "\n\n"
   TYPE_DECL
     TYPE_KW "type"
@@ -1272,6 +1462,17 @@ SOURCE_FILE
           RECORD_TYPE_FIELD
             NAME
               IDENT "order"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "redeclared"
             TYPE_ANNOTATION
               COLON ":"
               WHITESPACE " "
@@ -2583,6 +2784,88 @@ SOURCE_FILE
               OBJECT_FIELD
                 NAME_REF
                   IDENT "order"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "redeclared"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "Admin"
+                        ARG_LIST
+                          L_PAREN "("
+                          OBJECT_EXPR
+                            L_CURLY "{"
+                            WHITESPACE " "
+                            OBJECT_FIELD
+                              NAME_REF
+                                IDENT "email"
+                              COLON ":"
+                              WHITESPACE " "
+                              LITERAL
+                                STRING "'ada@example.test'"
+                            WHITESPACE " "
+                            R_CURLY "}"
+                          R_PAREN ")"
+                      DOT "."
+                      NAME_REF
+                        IDENT "role"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "roleOf"
+                      ARG_LIST
+                        L_PAREN "("
+                        CALL_EXPR
+                          NAME_REF
+                            IDENT "Admin"
+                          ARG_LIST
+                            L_PAREN "("
+                            OBJECT_EXPR
+                              L_CURLY "{"
+                              WHITESPACE " "
+                              OBJECT_FIELD
+                                NAME_REF
+                                  IDENT "email"
+                                COLON ":"
+                                WHITESPACE " "
+                                LITERAL
+                                  STRING "'ada@example.test'"
+                              WHITESPACE " "
+                              R_CURLY "}"
+                            R_PAREN ")"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "Settled"
+                        ARG_LIST
+                          L_PAREN "("
+                          OBJECT_EXPR
+                            L_CURLY "{"
+                            R_CURLY "}"
+                          R_PAREN ")"
+                      DOT "."
+                      NAME_REF
+                        IDENT "tier"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
               COMMA ","
               WHITESPACE "\n        "
               OBJECT_FIELD

@@ -221,6 +221,66 @@ fn unused_default(file: FileId, default: &SyntaxNode) -> Option<Diagnostic> {
     )
 }
 
+/// E0232: a subtype declaring a field it inherits other than with the
+/// same type and a new default. `from` is the type that declares it,
+/// and where.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn redeclared_field(
+    file: FileId,
+    at: Range<usize>,
+    type_name: &str,
+    field: &str,
+    inherited: &str,
+    declared: &str,
+    same_type: bool,
+    from: Option<(String, FileId, Range<usize>)>,
+) -> Diagnostic {
+    let parent = from.as_ref().map_or_else(
+        || "a type it extends".to_string(),
+        |(p, _, _)| format!("`{p}`"),
+    );
+    let headline = if same_type {
+        format!("`{type_name}` already has the field `{field}`, from {parent}")
+    } else {
+        format!(
+            "`{type_name}` can't declare `{field}` as {}: it has `{field}` from {parent}, as {}",
+            crate::check_errors::a_value(declared),
+            crate::check_errors::a_value(inherited)
+        )
+    };
+    let mut diagnostic =
+        Diagnostic::error("E0232", headline).primary(span(file, at), "declared again here");
+    if let Some((_, parent_file, parent_at)) = from {
+        diagnostic = diagnostic.secondary(span(parent_file, parent_at), "declared here");
+    }
+    diagnostic = diagnostic.note(format!("A type has every field of the types it extends, with the same type, so a `{type_name}` can be used wherever its parent is. Declaring `{field}` again may only give it a new default."));
+    if same_type {
+        diagnostic.help(format!("remove `{field}` from `{type_name}`, or give it the default a `{type_name}` should have, after its type"))
+    } else {
+        diagnostic.help(format!(
+            "give `{type_name}`'s field another name, or remove it and use the inherited `{field}`"
+        ))
+    }
+}
+
+/// E0321 again: two parents give a field the same type but different
+/// defaults, and the type doesn't say which it takes.
+pub(crate) fn two_defaults(
+    file: FileId,
+    at: Range<usize>,
+    type_name: &str,
+    field: &str,
+    ty: &str,
+) -> Diagnostic {
+    Diagnostic::error(
+        "E0321",
+        format!("`{type_name}` inherits two different defaults for `{field}`"),
+    )
+    .primary(span(file, at), format!("`{field}` has a different default in each parent"))
+    .note("A type with several parents has all their fields, and a field left out can only take one default, so no order of parents may pick one silently.")
+    .help(format!("declare `{field}: {ty}` in `{type_name}`'s body with the default it should have"))
+}
+
 /// E0229: `label: string = (self) => …`, a getter written without
 /// `getter`. `None` when the default isn't a function taking `self`.
 pub(crate) fn getter_without_keyword(

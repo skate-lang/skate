@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: a type with two parents that give a field different defaults says which it takes
+---
+error[E0321]: `Both` inherits two different defaults for `tier`
+  ╭▸ src/index.sk8:7:11
+  │
+7 │ type Both extends Left, Right = { name: string };
+  │           ━━━━━━━━━━━━━━━━━━━ `tier` has a different default in each parent
+  │
+  ├ note: A type with several parents has all their fields, and a field left out can only take one default, so no order of parents may pick one silently.
+  ╰ help: declare `tier: integer` in `Both`'s body with the default it should have

@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a subtype can't declare a field it inherits with another type, or a value used as its parent would hold the wrong one"
+---
+error[E0232]: `Child` can't declare `id` as a `string`: it has `id` from `Base`, as an `integer`
+  ╭▸ src/index.sk8:8:29
+  │
+7 │ type Base = { id: integer };
+  │               ── declared here
+8 │ type Child extends Base = { id: string };
+  │                             ━━ declared again here
+  │
+  ├ note: A type has every field of the types it extends, with the same type, so a `Child` can be used wherever its parent is. Declaring `id` again may only give it a new default.
+  ╰ help: give `Child`'s field another name, or remove it and use the inherited `id`

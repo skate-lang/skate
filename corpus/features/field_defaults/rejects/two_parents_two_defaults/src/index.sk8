@@ -1,0 +1,9 @@
+// feature: a type with two parents that give a field different defaults says which it takes
+// describes: "Field defaults"
+// expect: error E0321
+
+type Left = { tier: integer = 1 };
+type Right = { tier: integer = 2 };
+type Both extends Left, Right = { name: string };
+
+export constant main = (): integer => Both({ name: 'x' }).tier;

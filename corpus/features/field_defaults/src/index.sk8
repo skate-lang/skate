@@ -1,6 +1,6 @@
-// feature: a field's default is what it has when it's left out: of a record literal (given to `T(…)`, an annotation or a parameter), of `T(value)` from a record lacking it, and of a spread that doesn't bring it; it runs each time, after the fields written, then the setters; a written value or a spread's is kept; a subtype inherits it, a generic record's fits every argument, and a record type with no name takes one too, which comparing it with one without ignores
+// feature: a field's default is what it has when it's left out: of a record literal (given to `T(…)`, an annotation or a parameter), of `T(value)` from a record lacking it, and of a spread that doesn't bring it; it runs each time, after the fields written, then the setters; a written value or a spread's is kept; a subtype inherits it or declares the field again with a new default, a generic record's fits every argument, and a record type with no name takes one too, which comparing it with one without ignores
 // describes: "Field defaults"
-// expect: { built: '20 50 light', copied: 'dark 100', each: 'stamp stamp', encoded: '{"theme":"light","pageSize":20,"title":"Guestbook","retries":3}', equal: 'true false', generic: '0 none 0 -1', given: 'true', inherited: 'member admin', inline: 'a:10 b:2', local: '3', nullable: '3 -1 5', order: 'b a c d gate', setter: 'AB', spread: 'light 50', structural: '3 0', value: 'Draft 5 light dark' }
+// expect: { built: '20 50 light', copied: 'dark 100', each: 'stamp stamp', encoded: '{"theme":"light","pageSize":20,"title":"Guestbook","retries":3}', equal: 'true false', generic: '0 none 0 -1', given: 'true', inherited: 'member admin', inline: 'a:10 b:2', local: '3', nullable: '3 -1 5', order: 'b a c d gate', redeclared: 'admin admin 3', setter: 'AB', spread: 'light 50', structural: '3 0', value: 'Draft 5 light dark' }
 
 import @skate.json [Json];
 import @skate.process [Shared];
@@ -56,6 +56,15 @@ type Product = {
 
 type Account = { email: string, role: 'member' | 'admin' = 'member' };
 type Staff extends Account = { badge: integer };
+// The same field, the same type, a new default.
+type Admin extends Account = { role: 'member' | 'admin' = 'admin' };
+
+constant roleOf = (account: Account): string => account.role;
+
+// Two parents' defaults differ, so this type gives its own.
+type Low = { tier: integer = 1 };
+type High = { tier: integer = 2 };
+type Settled extends Low, High = { tier: integer = 3 };
 
 type Page<$Item, $Cursor = string> = {
     items: $Item[] = [],
@@ -95,6 +104,7 @@ export constant main = (): {
     local: string,
     nullable: string,
     order: string,
+    redeclared: string,
     setter: string,
     spread: string,
     structural: string,
@@ -135,6 +145,7 @@ export constant main = (): {
         local: local(),
         nullable: `{guestbook.retries ?? -1} {Settings({ title: 'x', retries: null }).retries ?? -1} {Settings({ title: 'x', retries: 5 }).retries ?? -1}`,
         order,
+        redeclared: `{Admin({ email: 'ada@example.test' }).role} {roleOf(Admin({ email: 'ada@example.test' }))} {Settled({}).tier}`,
         setter: Product({}).sku,
         spread: `{fromSpread.theme} {fromSpread.pageSize}`,
         structural: `{opened(box)} {plainSizes.length}`,

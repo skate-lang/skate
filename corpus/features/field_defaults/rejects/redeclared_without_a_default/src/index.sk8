@@ -1,0 +1,9 @@
+// feature: a subtype declaring a field it inherits, with the same type, must give it a new default
+// describes: "Field defaults"
+// expect: error E0232
+
+type Account = { email: string, role: 'member' | 'admin' = 'member' };
+type Staff extends Account = { role: 'member' | 'admin', badge: integer };
+
+export constant main = (): string =>
+    Staff({ email: 'kim@example.test', role: 'admin', badge: 7 }).role;

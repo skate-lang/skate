@@ -412,6 +412,9 @@ impl Signatures {
         let mut hooks: Vec<String> = Vec::new();
         let mut ancestors = vec![id];
         let mut unknown_parent = false;
+        // Fields two parents give different defaults, which this type
+        // must settle by declaring the field itself.
+        let mut two_defaults: Vec<(String, std::ops::Range<usize>)> = Vec::new();
         if let Some(clause) = node.children().find(|c| c.kind() == EXTENDS_CLAUSE) {
             for parent in clause.children().filter(|c| c.kind().is_type()) {
                 let ty = self.lower(analysis, file, &parent, &mut vars);
@@ -445,6 +448,9 @@ impl Signatures {
                                         .note("A type with several parents has all their fields, so a field both parents have must have one type.")
                                         .help("give the field the same type in both parents, or rename it in one"),
                                     );
+                                }
+                                Some(earlier) if earlier.default != field.default => {
+                                    two_defaults.push((field.name.clone(), trimmed_range(&clause)));
                                 }
                                 Some(_) => {}
                             }
@@ -547,10 +553,56 @@ impl Signatures {
         // Inherited fields first, so a subtype's layout starts with its
         // parent's.
         let own = std::mem::take(&mut fields);
+        let own_at = |field: &str| {
+            body.as_ref().and_then(|body| {
+                body.children()
+                    .filter(|c| c.kind() == RECORD_TYPE_FIELD)
+                    .filter_map(|c| c.children().find(|n| n.kind() == NAME))
+                    .find(|n| name_text(n) == field)
+                    .map(|n| name_range(&n))
+            })
+        };
         for field in inherited {
             match own.iter().find(|f| f.name == field.name) {
-                Some(redeclared) => fields.push(redeclared.clone()),
-                None => fields.push(field),
+                // The same field with a new default: what a subtype may
+                // change about a field it inherits. Anything else would
+                // make a value of this type a different one where it's
+                // used as its parent.
+                Some(redeclared) if redeclared.ty == field.ty && redeclared.default.is_some() => {
+                    fields.push(redeclared.clone());
+                }
+                Some(redeclared) => {
+                    if let Some(at) = own_at(&field.name) {
+                        let from = self.declaring(&ancestors[1..], &field.name);
+                        let diagnostic = crate::check::defaults::redeclared_field(
+                            file,
+                            at,
+                            &name,
+                            &field.name,
+                            &self.types.display(field.ty),
+                            &self.types.display(redeclared.ty),
+                            redeclared.ty == field.ty,
+                            from,
+                        );
+                        analysis.diagnostics.push(diagnostic);
+                    }
+                    // Reported: uses of the field say nothing more.
+                    fields.push(Field::new(field.name, self.types.error));
+                }
+                None => {
+                    if let Some((_, clause)) = two_defaults.iter().find(|(n, _)| *n == field.name) {
+                        analysis
+                            .diagnostics
+                            .push(crate::check::defaults::two_defaults(
+                                file,
+                                clause.clone(),
+                                &name,
+                                &field.name,
+                                &self.types.display(field.ty),
+                            ));
+                    }
+                    fields.push(field);
+                }
             }
         }
         for field in own {
@@ -566,6 +618,27 @@ impl Signatures {
         decl.requirements = requirements;
         decl.hooks = hooks;
         TypeEntry::Decl(id)
+    }
+
+    /// The type among `ancestors` that declares the field `name` in its
+    /// own body, nearest first: its name, and where the field is.
+    fn declaring(
+        &self,
+        ancestors: &[TypeDeclId],
+        name: &str,
+    ) -> Option<(String, FileId, std::ops::Range<usize>)> {
+        ancestors.iter().find_map(|&ancestor| {
+            let decl = self.types.decl(ancestor);
+            let node = self.decl_nodes.get(&(decl.file, decl.name_range.start))?;
+            let field = node
+                .children()
+                .find(|c| c.kind() == RECORD_TYPE)?
+                .children()
+                .filter(|c| c.kind() == RECORD_TYPE_FIELD)
+                .filter_map(|c| c.children().find(|n| n.kind() == NAME))
+                .find(|n| name_text(n) == name)?;
+            Some((decl.name.clone(), decl.file, name_range(&field)))
+        })
     }
 
     /// A data field of a record type; requirements (members whose type

@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "every decoder gives a field whose key is absent its default (JSON, `readAs`, a form, a query, the environment, a database row and a route's optional parameter), in records nested anywhere and in a record type with no name, through the field's setter; a key whose field has no default is required, even one that can be `null`; an explicit `null` for a field that can't hold it is an issue, not the default; and a decode with an issue runs no default"
+description: "every decoder gives a field whose key is absent its default (JSON, `readAs`, a form, a query, the environment, a database row and a route's optional parameter), in records nested anywhere and in a record type with no name, through the field's setter, and a subtype's new default; a key whose field has no default is required, even one that can be `null`; an explicit `null` for a field that can't hold it is an issue, not the default; and a decode with an issue runs no default"
 ---
 SOURCE_FILE
-  COMMENT "// feature: every decoder gives a field whose key is absent its default (JSON, `readAs`, a form, a query, the environment, a database row and a route's optional parameter), in records nested anywhere and in a record type with no name, through the field's setter; a key whose field has no default is required, even one that can be `null`; an explicit `null` for a field that can't hold it is an issue, not the default; and a decode with an issue runs no default"
+  COMMENT "// feature: every decoder gives a field whose key is absent its default (JSON, `readAs`, a form, a query, the environment, a database row and a route's optional parameter), in records nested anywhere and in a record type with no name, through the field's setter, and a subtype's new default; a key whose field has no default is required, even one that can be `null`; an explicit `null` for a field that can't hold it is an issue, not the default; and a decode with an issue runs no default"
   WHITESPACE "\n"
   COMMENT "// describes: \"Field defaults\""
   WHITESPACE "\n"
-  COMMENT "// expect: { environment: 'prod 8080 none / dev 8080 none', environmentRequired: '`SENTRY_DSN` should be `null | string`, but it\\'s missing', failed: '`/count` should be `integer`, but it\\'s the string \"x\"', form: 'false 1 / true 3', inline: 'none 7', json: 'EUR -1 3 / USD 5 -1', jsonNull: '`/currency` should be `\\'EUR\\' | \\'USD\\'`, but it\\'s `null`; leave `currency` out to get its default', jsonRequired: '`/giftNote` should be `null | string`, but it\\'s missing', map: '1 4', nested: '1 4', query: '1 / 3', readAs: '1', route: '1 / 3', row: 'member / admin', setter: 'AB' }"
+  COMMENT "// expect: { environment: 'prod 8080 none / dev 8080 none', environmentRequired: '`SENTRY_DSN` should be `null | string`, but it\\'s missing', failed: '`/count` should be `integer`, but it\\'s the string \"x\"', form: 'false 1 / true 3', inline: 'none 7', json: 'EUR -1 3 / USD 5 -1', jsonNull: '`/currency` should be `\\'EUR\\' | \\'USD\\'`, but it\\'s `null`; leave `currency` out to get its default', jsonRequired: '`/giftNote` should be `null | string`, but it\\'s missing', map: '1 4', nested: '1 4', query: '1 / 3', readAs: '1', redeclared: 'admin', route: '1 / 3', row: 'member / admin', setter: 'AB' }"
   WHITESPACE "\n"
   COMMENT "//"
   WHITESPACE "\n"
@@ -466,6 +466,98 @@ SOURCE_FILE
               R_PAREN ")"
       COMMA ","
       WHITESPACE "\n"
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Account"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "email"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "role"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          UNION_TYPE
+            LITERAL_TYPE
+              LITERAL
+                STRING "'member'"
+            WHITESPACE " "
+            PIPE "|"
+            WHITESPACE " "
+            LITERAL_TYPE
+              LITERAL
+                STRING "'admin'"
+        WHITESPACE " "
+        DEFAULT
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            STRING "'member'"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Admin"
+    WHITESPACE " "
+    EXTENDS_CLAUSE
+      EXTENDS_KW "extends"
+      WHITESPACE " "
+      PATH_TYPE
+        NAME_REF
+          IDENT "Account"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "role"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          UNION_TYPE
+            LITERAL_TYPE
+              LITERAL
+                STRING "'member'"
+            WHITESPACE " "
+            PIPE "|"
+            WHITESPACE " "
+            LITERAL_TYPE
+              LITERAL
+                STRING "'admin'"
+        WHITESPACE " "
+        DEFAULT
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            STRING "'admin'"
+      WHITESPACE " "
       R_CURLY "}"
     SEMICOLON ";"
   WHITESPACE "\n\n"
@@ -1217,6 +1309,17 @@ SOURCE_FILE
           RECORD_TYPE_FIELD
             NAME
               IDENT "readAs"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "redeclared"
             TYPE_ANNOTATION
               COLON ":"
               WHITESPACE " "
@@ -2733,6 +2836,48 @@ SOURCE_FILE
                         INT_NUMBER "0"
                     HOLE_END "}"
                   TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "redeclared"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  PAREN_EXPR
+                    L_PAREN "("
+                    BIN_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "Json"
+                          DOT "."
+                          NAME_REF
+                            IDENT "decode"
+                        ARG_LIST
+                          L_PAREN "("
+                          NAME_REF
+                            IDENT "Admin"
+                          COMMA ","
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "'{\"email\":\"ada@example.test\"}'"
+                          R_PAREN ")"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "panic"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'an admin'"
+                          R_PAREN ")"
+                    R_PAREN ")"
+                  DOT "."
+                  NAME_REF
+                    IDENT "role"
               COMMA ","
               WHITESPACE "\n        "
               OBJECT_FIELD
