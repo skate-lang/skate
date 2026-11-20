@@ -5,7 +5,7 @@
 //! The pattern's syntax (URL Pattern, path part), its names against the
 //! parameters' type (the type argument, or the handler's
 //! `Request<{ … }>`), each field's shape (a repeated parameter fills an
-//! array, an optional one may be `null`), a group's prefix, and, for a
+//! array, an optional one takes its field's default), a group's prefix, and, for a
 //! table the checker can read, conflicts between its routes. The runtime
 //! checks the same for patterns built while the program runs.
 //!
@@ -278,13 +278,20 @@ impl Checker<'_> {
                     "`:{}` repeats, so `{}` must be an array, such as `{}: string[]`",
                     param.name, param.name, param.name
                 ))
-            } else if param.optional && !self.sig.types.fits(self.sig.types.null, ty) {
+            } else if param.optional && field.default.is_none() {
+                // Left out of the values when it matches nothing, so the
+                // field takes its default.
+                let shown = self.sig.types.display(ty);
+                let example = if param.repeated {
+                    format!("{}: {shown} = []", param.name)
+                } else if self.sig.types.fits(self.sig.types.null, ty) {
+                    format!("{}: {shown} = null", param.name)
+                } else {
+                    format!("{}: {shown} | null = null", param.name)
+                };
                 Some(format!(
-                    "`:{}` may be absent, so `{}` must allow `null`, such as `{}: {} | null`",
-                    param.name,
-                    param.name,
-                    param.name,
-                    self.sig.types.display(ty)
+                    "`:{}` may match nothing, so `{}` needs a default, such as `{example}`",
+                    param.name, param.name,
                 ))
             } else {
                 None
@@ -293,7 +300,7 @@ impl Checker<'_> {
                 self.analysis.diagnostics.push(
                     Diagnostic::error("E0691", format!("`{}`'s `{}` doesn't fit `:{}`", shown, param.name, param.name))
                         .primary(span(file, at.clone()), why.clone())
-                        .note("A repeated parameter (`:tag+`, `:tag*`) gives every segment it matched, and an optional one (`:slug?`, or one in an optional group) may match nothing.")
+                        .note("A repeated parameter (`:tag+`, `:tag*`) gives every segment it matched, and an optional one (`:slug?`, or one in an optional group) may match nothing, which leaves its field to take its default.")
                         .help(why),
                 );
             }

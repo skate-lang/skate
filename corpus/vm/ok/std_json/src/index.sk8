@@ -4,7 +4,7 @@ import @skate.http [Headers, InvalidJsonBody, Query, Request, Url];
 import @skate.json [Json];
 
 type Line = { sku: string, quantity: u8, price: decimal };
-type Order = { id: integer, note: string | null, lines: Line[], status: 'open' | 'paid' };
+type Order = { id: integer, note: string | null = null, lines: Line[], status: 'open' | 'paid' };
 type Event = { kind: string, payload: Json };
 
 constant describe = (result: Result<Order, Error>): string => match (result) {

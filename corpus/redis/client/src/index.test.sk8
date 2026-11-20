@@ -30,7 +30,14 @@ constant change = (command: RedisCommand): void => {
     cache.call(integer, command) ?? panic(`{command}`);
 };
 
-type Profile = { name: string, visits: integer, note: string | null };
+type Profile = {
+    name: string,
+    visits: integer,
+    note: string | null = null,
+    tier: 'free' | 'paid' = 'free',
+};
+// `| null` without a default: the entry is required.
+type Noted = { name: string, note: string | null };
 type Scored = { member: string, score: float };
 type Tags = Set<string>;
 type Numbers = Set<integer>;
@@ -69,6 +76,11 @@ constant asDecimal = (command: RedisCommand): Result<string, Failure> => {
 constant asProfile = (command: RedisCommand): Result<string, Failure> => {
     constant profile = try cache.call(Profile, command);
     return ok(profile.name);
+};
+
+constant asNoted = (command: RedisCommand): Result<string, Failure> => {
+    constant noted = try cache.call(Noted, command);
+    return ok(noted.name);
 };
 
 constant asScored = (command: RedisCommand): Result<string, Failure> => {
@@ -204,17 +216,25 @@ describe('null', () => {
 });
 
 describe('records', () => {
-    test('reads a map by name, extra entries ignored and a nullable field absent', () => {
+    test('reads a map by name, extra entries ignored and absent fields their defaults', () => {
         change(redis`DEL client:ann`);
         change(redis`HSET client:ann name Ann visits 3 colour green`);
         assertEqual(
             cache.call(Profile, redis`HGETALL client:ann`) ?? panic('profile'),
-            Profile({ name: 'Ann', visits: 3, note: null }),
+            Profile({ name: 'Ann', visits: 3, note: null, tier: 'free' }),
         );
-        change(redis`HSET client:ann note hi`);
+        change(redis`HSET client:ann note hi tier paid`);
         assertEqual(
             cache.call(Profile, redis`HGETALL client:ann`) ?? panic('profile'),
-            Profile({ name: 'Ann', visits: 3, note: 'hi' }),
+            Profile({ name: 'Ann', visits: 3, note: 'hi', tier: 'paid' }),
+        );
+    });
+    test('requires a field that can be null but has no default', () => {
+        change(redis`DEL client:cy`);
+        change(redis`HSET client:cy name Cy`);
+        assertEqual(
+            said(asNoted(redis`HGETALL client:cy`)),
+            'decode: `/note` should be `null | string`, but it\'s missing',
         );
     });
     test('names a field that\'s missing', () => {

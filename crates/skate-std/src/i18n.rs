@@ -168,7 +168,7 @@ fn build(
     ty: &TypeDesc,
     prefix: &str,
 ) -> Result<Value, Trap> {
-    let TypeDesc::Record { tag, args } = ty else {
+    let TypeDesc::Record { tag, args, .. } = ty else {
         return Err(wrong("a bound translator whose type isn't a record"));
     };
     let code = vm.code();

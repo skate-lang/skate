@@ -1,0 +1,10 @@
+// feature: an optional route parameter is left out when it matches nothing, so its field needs a default: `| null` alone isn't one
+// describes: "Web runtime model"
+// expect: error E0691
+
+import @skate.http [Request, Route];
+
+constant posts = Route.create('/posts{/:slug}?', type { slug: string | null });
+
+export constant main = (): string =>
+    posts.match(Request.create('GET', '/posts'))?.params?.slug ?? 'none';

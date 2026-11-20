@@ -126,6 +126,11 @@ pub struct Layout {
     /// decoder passes each value through before storing it.
     #[serde(default)]
     pub gates: Vec<(u16, FunctionId)>,
+    /// The stored fields with a default, by position in `fields`: what a
+    /// decoder calls for a field whose key is absent, as building the
+    /// value without it does. A subtype's include those it inherits.
+    #[serde(default)]
+    pub defaults: Vec<(u16, FunctionId)>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
@@ -298,6 +303,12 @@ pub enum TypeDesc {
     Record {
         tag: Tag,
         args: Vec<TypeDesc>,
+        /// A record type with no name's field defaults, by position in
+        /// its layout. A shape's layout serves every record with its
+        /// field names, so the defaults written in one record type are
+        /// carried where it's used; a named type's are its layout's.
+        #[serde(default)]
+        defaults: Vec<(u16, FunctionId)>,
     },
     /// The type's parameter at this position, in a layout's field types.
     Param(u16),

@@ -268,7 +268,7 @@ pub fn type_text(code: &Code, ty: &TypeDesc) -> String {
         TypeDesc::IntLiteral(value) => value.to_string(),
         TypeDesc::BoolLiteral(value) => value.to_string(),
         TypeDesc::Array(item) => format!("{}[]", type_text(code, item)),
-        TypeDesc::Record { tag, args } => {
+        TypeDesc::Record { tag, args, .. } => {
             let layout = code.layouts.get(usize::from(tag.0));
             // A shape's layout is shared by every record with its field
             // names, so its types are the descriptor's own.

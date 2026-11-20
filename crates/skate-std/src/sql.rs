@@ -1107,14 +1107,25 @@ fn decode_row(vm: &Vm<'_>, ty: &TypeDesc, names: &[String], row: &Row) -> Result
         let expected = skate_bytecode::type_text(code, expected);
         issues.push(path, format!("should be `{expected}`, but it's {found}"));
     };
-    if let TypeDesc::Record { tag, args } = ty {
+    if let TypeDesc::Record {
+        tag,
+        args,
+        defaults,
+    } = ty
+    {
         let layout = &code.layouts[usize::from(tag.0)];
         let mut fields = Vec::with_capacity(layout.fields.len());
-        for (field, field_ty) in layout.fields.iter().zip(&layout.field_types) {
+        for (at, (field, field_ty)) in layout.fields.iter().zip(&layout.field_types).enumerate() {
             let name = &code.fields[usize::from(field.0)];
             let field_ty = substitute(field_ty, args);
             let Some(index) = names.iter().position(|n| n == name) else {
-                wanted(name, &field_ty, "no such column");
+                // A column the query doesn't return takes the field's
+                // default, filled in by `gated`.
+                if crate::json::default_of(layout, defaults, at).is_some() {
+                    fields.push(crate::json::absent());
+                } else {
+                    wanted(name, &field_ty, "no such column");
+                }
                 continue;
             };
             match decode_column(&field_ty, &row[index]) {

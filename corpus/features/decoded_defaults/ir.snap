@@ -1,0 +1,387 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "every decoder gives a field whose key is absent its default (JSON, `readAs`, a form, a query, the environment, a database row and a route's optional parameter), in records nested anywhere and in a record type with no name, through the field's setter; a key whose field has no default is required, even one that can be `null`; an explicit `null` for a field that can't hold it is an issue, not the default; and a decode with an issue runs no default"
+---
+fn index.sku(sku%0: string): string {
+    return call @skate.string.string.toUpperCase(call @skate.string.string.trim(sku%0))
+}
+
+fn index.reason(result%0: Result<{}, Error>): string {
+    return {
+        let matched%1: Result<{}, Error> = result%0
+        if(test(matched%1 is DecodeError), {
+            let failed%2: DecodeError = downcast(matched%1 to DecodeError)
+            call @skate.errors.DecodeError.message(failed%2)
+        }, if(true, "decoded", unreachable))
+    }
+}
+
+fn index.summary(order%0: Order): string {
+    return add(add(add(add(to_text(order%0.currency#3), " "), to_text(or_else(order%0.priority#4, -1: integer))), " "), to_text(or_else(order%0.retries#5, -1: integer)))
+}
+
+fn index.stored(): Result<string, Error> {
+    let db%1: Database = {
+        let result%0: Result<Database, ConfigurationError> = call @skate.sql.Database.configure("sqlite::memory:")
+        if is_failure(result%0) {
+            return propagate(result%0) @2569
+        }
+        unwrap_ok(result%0)
+    }
+    {
+        let result%2: Result<Executed, DatabaseError> = call @skate.sql.Database.execute(db%1, sql("CREATE TABLE people (name TEXT)"))
+        if is_failure(result%2) {
+            return propagate(result%2) @2616
+        }
+        unwrap_ok(result%2)
+    }
+    {
+        let result%3: Result<Executed, DatabaseError> = call @skate.sql.Database.execute(db%1, sql("INSERT INTO people VALUES ('Ada')"))
+        if is_failure(result%3) {
+            return propagate(result%3) @2674
+        }
+        unwrap_ok(result%3)
+    }
+    let plain%5: Person = {
+        let result%4: Result<Person, DecodeError | ConnectError | QueryError | RowCountError> = call @skate.sql.Database.fetchOne(db%1, type Person, sql("SELECT name FROM people"))
+        if is_failure(result%4) {
+            return propagate(result%4) @2812
+        }
+        unwrap_ok(result%4)
+    }
+    let chosen%7: Person = {
+        let result%6: Result<Person, DecodeError | ConnectError | QueryError | RowCountError> = call @skate.sql.Database.fetchOne(db%1, type Person, sql("SELECT name, 'admin' AS role FROM people"))
+        if is_failure(result%6) {
+            return propagate(result%6) @2889
+        }
+        unwrap_ok(result%6)
+    }
+    return ok(add(add(plain%5.role#1, " / "), chosen%7.role#1))
+}
+
+fn index.posted(body%0: string): Request {
+    return {
+        let arg0%1: Method = coerce("POST" to Method)
+        let arg1%2: string = "/subscribe"
+        let arg3%3: Headers = call @skate.http.Headers.from(map_from_record(record { "application/x-www-form-urlencoded" }))
+        let arg4%4: bytes = bytes_from_text(body%0)
+        let arg2%5: Query = call @skate.http.Request.create#default.query(arg0%1, arg1%2)
+        let arg5%6: {} = call @skate.http.Request.create#default.params(arg0%1, arg1%2, arg2%5, arg3%3, arg4%4)
+        let arg6%7: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%1, arg1%2, arg2%5, arg3%3, arg4%4, arg5%6)
+        call @skate.http.Request.create(arg0%1, arg1%2, arg2%5, arg3%3, arg4%4, arg5%6, arg6%7, type {})
+    }
+}
+
+fn index.main(): { environment: string, environmentRequired: string, failed: string, form: string, inline: string, json: string, jsonNull: string, jsonRequired: string, map: string, nested: string, query: string, readAs: string, route: string, row: string, setter: string } {
+    let absent%5: Order = {
+        let result%4: Result<Order, DecodeError | InvalidJson> = {
+            let arg0%0: Order = type Order
+            let arg1%1: string = "{\"id\":1,\"items\":[\"tea\"],\"giftNote\":null}"
+            let arg2%2: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%0, arg1%1)
+            let arg3%3: Validator<Order> | null = call @skate.json.Json.decode#default.rules(arg0%0, arg1%1, arg2%2)
+            call @skate.json.Json.decode(arg0%0, arg1%1, arg2%2, arg3%3)
+        }
+        if(is_failure(result%4), panic("absent", cause: result%4), unwrap_ok(result%4))
+    }
+    let present%11: Order = {
+        let result%10: Result<Order, DecodeError | InvalidJson> = {
+            let arg0%6: Order = type Order
+            let arg1%7: string = "{\"id\":2,\"items\":[],\"giftNote\":\"hi\",\"currency\":\"USD\",\"priority\":5,\"retries\":null}"
+            let arg2%8: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%6, arg1%7)
+            let arg3%9: Validator<Order> | null = call @skate.json.Json.decode#default.rules(arg0%6, arg1%7, arg2%8)
+            call @skate.json.Json.decode(arg0%6, arg1%7, arg2%8, arg3%9)
+        }
+        if(is_failure(result%10), panic("present", cause: result%10), unwrap_ok(result%10))
+    }
+    let cart%17: Cart = {
+        let result%16: Result<Cart, DecodeError | InvalidJson> = {
+            let arg0%12: Cart = type Cart
+            let arg1%13: string = "{\"lines\":[{\"sku\":\"a\"},{\"sku\":\"b\",\"quantity\":4}]}"
+            let arg2%14: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%12, arg1%13)
+            let arg3%15: Validator<Cart> | null = call @skate.json.Json.decode#default.rules(arg0%12, arg1%13, arg2%14)
+            call @skate.json.Json.decode(arg0%12, arg1%13, arg2%14, arg3%15)
+        }
+        if(is_failure(result%16), panic("a cart", cause: result%16), unwrap_ok(result%16))
+    }
+    let byName%23: Map<string, Line> = {
+        let result%22: Result<Map<string, Line>, DecodeError | InvalidJson> = {
+            let arg0%18: Map<string, Line> = type Map<string, Line>
+            let arg1%19: string = "{\"x\":{\"sku\":\"a\"},\"y\":{\"sku\":\"b\",\"quantity\":4}}"
+            let arg2%20: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%18, arg1%19)
+            let arg3%21: Validator<Map<string, Line>> | null = call @skate.json.Json.decode#default.rules(arg0%18, arg1%19, arg2%20)
+            call @skate.json.Json.decode(arg0%18, arg1%19, arg2%20, arg3%21)
+        }
+        if(is_failure(result%22), panic("a map", cause: result%22), unwrap_ok(result%22))
+    }
+    let note%29: { note: string | null, size: integer } = {
+        let result%28: Result<{ note: string | null, size: integer }, DecodeError | InvalidJson> = {
+            let arg0%24: { note: string | null, size: integer } = type { note: string | null, size: integer }
+            let arg1%25: string = "{}"
+            let arg2%26: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%24, arg1%25)
+            let arg3%27: Validator<{ note: string | null, size: integer }> | null = call @skate.json.Json.decode#default.rules(arg0%24, arg1%25, arg2%26)
+            call @skate.json.Json.decode(arg0%24, arg1%25, arg2%26, arg3%27)
+        }
+        if(is_failure(result%28), panic("an inline type", cause: result%28), unwrap_ok(result%28))
+    }
+    let line%35: Line | null = call @skate.json.Json.readAs({
+        let result%34: Result<Json, DecodeError | InvalidJson> = {
+            let arg0%30: Json = type Json
+            let arg1%31: string = "{\"sku\":\"c\"}"
+            let arg2%32: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%30, arg1%31)
+            let arg3%33: Validator<Json> | null = call @skate.json.Json.decode#default.rules(arg0%30, arg1%31, arg2%32)
+            call @skate.json.Json.decode(arg0%30, arg1%31, arg2%32, arg3%33)
+        }
+        if(is_failure(result%34), panic("json", cause: result%34), unwrap_ok(result%34))
+    }, type Line)
+    let plain%41: { name: string, newsletter: boolean, page: integer } = {
+        let result%40: Result<{ name: string, newsletter: boolean, page: integer }, UnsupportedMediaType | InvalidForm | InvalidBody> = {
+            let arg0%36: Request = call index.posted("name=Ada")
+            let arg1%37: { name: string, newsletter: boolean, page: integer } = type { name: string, newsletter: boolean, page: integer }
+            let arg2%38: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%36, arg1%37)
+            let arg3%39: Validator<{ name: string, newsletter: boolean, page: integer }> | null = call @skate.http.decodeForm#default.rules(arg0%36, arg1%37, arg2%38)
+            call @skate.http.Request.decodeForm(arg0%36, arg1%37, arg2%38, arg3%39)
+        }
+        if(is_failure(result%40), panic("a form", cause: result%40), unwrap_ok(result%40))
+    }
+    let ticked%47: { name: string, newsletter: boolean, page: integer } = {
+        let result%46: Result<{ name: string, newsletter: boolean, page: integer }, UnsupportedMediaType | InvalidForm | InvalidBody> = {
+            let arg0%42: Request = call index.posted("name=Ada&newsletter=true&page=3")
+            let arg1%43: { name: string, newsletter: boolean, page: integer } = type { name: string, newsletter: boolean, page: integer }
+            let arg2%44: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%42, arg1%43)
+            let arg3%45: Validator<{ name: string, newsletter: boolean, page: integer }> | null = call @skate.http.decodeForm#default.rules(arg0%42, arg1%43, arg2%44)
+            call @skate.http.Request.decodeForm(arg0%42, arg1%43, arg2%44, arg3%45)
+        }
+        if(is_failure(result%46), panic("a form", cause: result%46), unwrap_ok(result%46))
+    }
+    let first%60: { page: integer, term: string } = {
+        let result%59: Result<{ page: integer, term: string }, InvalidQuery> = {
+            let arg0%55: Query = {
+                let arg0%48: Method = coerce("GET" to Method)
+                let arg1%49: string = "/search"
+                let arg2%50: Query = call @skate.http.Query.from(map_from_record(record { "tea" }))
+                let arg3%51: Headers = call @skate.http.Request.create#default.headers(arg0%48, arg1%49, arg2%50)
+                let arg4%52: bytes = call @skate.http.Request.create#default.body(arg0%48, arg1%49, arg2%50, arg3%51)
+                let arg5%53: {} = call @skate.http.Request.create#default.params(arg0%48, arg1%49, arg2%50, arg3%51, arg4%52)
+                let arg6%54: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%48, arg1%49, arg2%50, arg3%51, arg4%52, arg5%53)
+                call @skate.http.Request.create(arg0%48, arg1%49, arg2%50, arg3%51, arg4%52, arg5%53, arg6%54, type {})
+            }.url#3.query#5
+            let arg1%56: { page: integer, term: string } = type { page: integer, term: string }
+            let arg2%57: integer | null = call @skate.http.decode#default.maxIssues(arg0%55, arg1%56)
+            let arg3%58: Validator<{ page: integer, term: string }> | null = call @skate.http.decode#default.rules(arg0%55, arg1%56, arg2%57)
+            call @skate.http.Query.decode(arg0%55, arg1%56, arg2%57, arg3%58)
+        }
+        if(is_failure(result%59), panic("a query", cause: result%59), unwrap_ok(result%59))
+    }
+    let third%73: { page: integer, term: string } = {
+        let result%72: Result<{ page: integer, term: string }, InvalidQuery> = {
+            let arg0%68: Query = {
+                let arg0%61: Method = coerce("GET" to Method)
+                let arg1%62: string = "/search"
+                let arg2%63: Query = call @skate.http.Query.from(map_from_record(record { "3", "tea" }))
+                let arg3%64: Headers = call @skate.http.Request.create#default.headers(arg0%61, arg1%62, arg2%63)
+                let arg4%65: bytes = call @skate.http.Request.create#default.body(arg0%61, arg1%62, arg2%63, arg3%64)
+                let arg5%66: {} = call @skate.http.Request.create#default.params(arg0%61, arg1%62, arg2%63, arg3%64, arg4%65)
+                let arg6%67: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%61, arg1%62, arg2%63, arg3%64, arg4%65, arg5%66)
+                call @skate.http.Request.create(arg0%61, arg1%62, arg2%63, arg3%64, arg4%65, arg5%66, arg6%67, type {})
+            }.url#3.query#5
+            let arg1%69: { page: integer, term: string } = type { page: integer, term: string }
+            let arg2%70: integer | null = call @skate.http.decode#default.maxIssues(arg0%68, arg1%69)
+            let arg3%71: Validator<{ page: integer, term: string }> | null = call @skate.http.decode#default.rules(arg0%68, arg1%69, arg2%70)
+            call @skate.http.Query.decode(arg0%68, arg1%69, arg2%70, arg3%71)
+        }
+        if(is_failure(result%72), panic("a query", cause: result%72), unwrap_ok(result%72))
+    }
+    let unset%79: Settings = {
+        let result%78: Result<Settings, DecodeError> = {
+            let arg0%74: Settings = type Settings
+            let arg1%75: Map<string, string> = map_from_record(record {  })
+            let arg2%76: integer | null = call @skate.process.Environment.decode#default.maxIssues(arg0%74, arg1%75)
+            let arg3%77: Validator<Settings> | null = call @skate.process.Environment.decode#default.rules(arg0%74, arg1%75, arg2%76)
+            call @skate.process.Environment.decode(arg0%74, arg1%75, arg2%76, arg3%77)
+        }
+        if(is_failure(result%78), panic("the environment", cause: result%78), unwrap_ok(result%78))
+    }
+    let dev%85: Settings = {
+        let result%84: Result<Settings, DecodeError> = {
+            let arg0%80: Settings = type Settings
+            let arg1%81: Map<string, string> = map_from_record(record { "dev" })
+            let arg2%82: integer | null = call @skate.process.Environment.decode#default.maxIssues(arg0%80, arg1%81)
+            let arg3%83: Validator<Settings> | null = call @skate.process.Environment.decode#default.rules(arg0%80, arg1%81, arg2%82)
+            call @skate.process.Environment.decode(arg0%80, arg1%81, arg2%82, arg3%83)
+        }
+        if(is_failure(result%84), panic("the environment", cause: result%84), unwrap_ok(result%84))
+    }
+    let pages%86: Route<{ page: integer }> = call @skate.http.Route.create("/posts{/:page}?", type { page: integer })
+    let listing%94: Request<{ page: integer }> | null = call @skate.http.Route.match(pages%86, {
+        let arg0%87: Method = coerce("GET" to Method)
+        let arg1%88: string = "/posts"
+        let arg2%89: Query = call @skate.http.Request.create#default.query(arg0%87, arg1%88)
+        let arg3%90: Headers = call @skate.http.Request.create#default.headers(arg0%87, arg1%88, arg2%89)
+        let arg4%91: bytes = call @skate.http.Request.create#default.body(arg0%87, arg1%88, arg2%89, arg3%90)
+        let arg5%92: {} = call @skate.http.Request.create#default.params(arg0%87, arg1%88, arg2%89, arg3%90, arg4%91)
+        let arg6%93: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%87, arg1%88, arg2%89, arg3%90, arg4%91, arg5%92)
+        call @skate.http.Request.create(arg0%87, arg1%88, arg2%89, arg3%90, arg4%91, arg5%92, arg6%93, type {})
+    })
+    let later%102: Request<{ page: integer }> | null = call @skate.http.Route.match(pages%86, {
+        let arg0%95: Method = coerce("GET" to Method)
+        let arg1%96: string = "/posts/3"
+        let arg2%97: Query = call @skate.http.Request.create#default.query(arg0%95, arg1%96)
+        let arg3%98: Headers = call @skate.http.Request.create#default.headers(arg0%95, arg1%96, arg2%97)
+        let arg4%99: bytes = call @skate.http.Request.create#default.body(arg0%95, arg1%96, arg2%97, arg3%98)
+        let arg5%100: {} = call @skate.http.Request.create#default.params(arg0%95, arg1%96, arg2%97, arg3%98, arg4%99)
+        let arg6%101: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%95, arg1%96, arg2%97, arg3%98, arg4%99, arg5%100)
+        call @skate.http.Request.create(arg0%95, arg1%96, arg2%97, arg3%98, arg4%99, arg5%100, arg6%101, type {})
+    })
+    return record { add(add(add(add(add(add(add(add(add(add(to_text(unset%79.MODE#0), " "), to_text(unset%79.PORT#1)), " "), or_else(unset%79.SENTRY_DSN#2, "none")), " / "), to_text(dev%85.MODE#0)), " "), to_text(dev%85.PORT#1)), " "), or_else(dev%85.SENTRY_DSN#2, "none")), call index.reason(coerce({
+        let arg0%103: { SENTRY_DSN: string | null } = type { SENTRY_DSN: string | null }
+        let arg1%104: Map<string, string> = map_from_record(record {  })
+        let arg2%105: integer | null = call @skate.process.Environment.decode#default.maxIssues(arg0%103, arg1%104)
+        let arg3%106: Validator<{ SENTRY_DSN: string | null }> | null = call @skate.process.Environment.decode#default.rules(arg0%103, arg1%104, arg2%105)
+        call @skate.process.Environment.decode(arg0%103, arg1%104, arg2%105, arg3%106)
+    } to Result<{}, Error>)), call index.reason(coerce({
+        let arg0%107: Guarded = type Guarded
+        let arg1%108: string = "{\"count\":\"x\"}"
+        let arg2%109: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%107, arg1%108)
+        let arg3%110: Validator<Guarded> | null = call @skate.json.Json.decode#default.rules(arg0%107, arg1%108, arg2%109)
+        call @skate.json.Json.decode(arg0%107, arg1%108, arg2%109, arg3%110)
+    } to Result<{}, Error>)), add(add(add(add(add(add(to_text(plain%41.newsletter#1), " "), to_text(plain%41.page#2)), " / "), to_text(ticked%47.newsletter#1)), " "), to_text(ticked%47.page#2)), add(add(or_else(note%29.note#0, "none"), " "), to_text(note%29.size#1)), add(add(call index.summary(absent%5), " / "), call index.summary(present%11)), call index.reason(coerce({
+        let arg0%111: Order = type Order
+        let arg1%112: string = "{\"id\":1,\"items\":[],\"giftNote\":null,\"currency\":null}"
+        let arg2%113: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%111, arg1%112)
+        let arg3%114: Validator<Order> | null = call @skate.json.Json.decode#default.rules(arg0%111, arg1%112, arg2%113)
+        call @skate.json.Json.decode(arg0%111, arg1%112, arg2%113, arg3%114)
+    } to Result<{}, Error>)), call index.reason(coerce({
+        let arg0%115: Order = type Order
+        let arg1%116: string = "{\"id\":1,\"items\":[]}"
+        let arg2%117: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%115, arg1%116)
+        let arg3%118: Validator<Order> | null = call @skate.json.Json.decode#default.rules(arg0%115, arg1%116, arg2%117)
+        call @skate.json.Json.decode(arg0%115, arg1%116, arg2%117, arg3%118)
+    } to Result<{}, Error>)), add(add(to_text(or_else({
+        let value%120: Line | null = {
+            let entry%119: Result<Line, MissingKey> = get(byName%23, "x")
+            if(is_failure(entry%119), coerce(null to Line | null), coerce(unwrap_ok(entry%119) to Line | null))
+        }
+        if(test(value%120 is null), coerce(null to integer | null), coerce(downcast(value%120 to Line).quantity#1 to integer | null))
+    }, 0: integer)), " "), to_text(or_else({
+        let value%122: Line | null = {
+            let entry%121: Result<Line, MissingKey> = get(byName%23, "y")
+            if(is_failure(entry%121), coerce(null to Line | null), coerce(unwrap_ok(entry%121) to Line | null))
+        }
+        if(test(value%122 is null), coerce(null to integer | null), coerce(downcast(value%122 to Line).quantity#1 to integer | null))
+    }, 0: integer))), add(add(to_text(or_else({
+        let value%124: Line | null = {
+            let entry%123: Result<Line, IndexOutOfRange> = get(cart%17.lines#0, 0: integer)
+            if(is_failure(entry%123), coerce(null to Line | null), coerce(unwrap_ok(entry%123) to Line | null))
+        }
+        if(test(value%124 is null), coerce(null to integer | null), coerce(downcast(value%124 to Line).quantity#1 to integer | null))
+    }, 0: integer)), " "), to_text(or_else({
+        let value%126: Line | null = {
+            let entry%125: Result<Line, IndexOutOfRange> = get(cart%17.lines#0, 1: integer)
+            if(is_failure(entry%125), coerce(null to Line | null), coerce(unwrap_ok(entry%125) to Line | null))
+        }
+        if(test(value%126 is null), coerce(null to integer | null), coerce(downcast(value%126 to Line).quantity#1 to integer | null))
+    }, 0: integer))), add(add(to_text(first%60.page#0), " / "), to_text(third%73.page#0)), to_text(or_else({
+        let value%127: Line | null = line%35
+        if(test(value%127 is null), coerce(null to integer | null), coerce(downcast(value%127 to Line).quantity#1 to integer | null))
+    }, 0: integer)), add(add(to_text(or_else({
+        let value%129: { page: integer } | null = {
+            let value%128: Request<{ page: integer }> | null = listing%94
+            if(test(value%128 is null), coerce(null to { page: integer } | null), coerce(downcast(value%128 to Request<{ page: integer }>).params#4 to { page: integer } | null))
+        }
+        if(test(value%129 is null), coerce(null to integer | null), coerce(downcast(value%129 to { page: integer }).page#0 to integer | null))
+    }, 0: integer)), " / "), to_text(or_else({
+        let value%131: { page: integer } | null = {
+            let value%130: Request<{ page: integer }> | null = later%102
+            if(test(value%130 is null), coerce(null to { page: integer } | null), coerce(downcast(value%130 to Request<{ page: integer }>).params#4 to { page: integer } | null))
+        }
+        if(test(value%131 is null), coerce(null to integer | null), coerce(downcast(value%131 to { page: integer }).page#0 to integer | null))
+    }, 0: integer))), {
+        let result%132: Result<string, Error> = call index.stored()
+        if(is_failure(result%132), panic("the database case failed", cause: result%132), unwrap_ok(result%132))
+    }, {
+        let result%137: Result<Product, DecodeError | InvalidJson> = {
+            let arg0%133: Product = type Product
+            let arg1%134: string = "{}"
+            let arg2%135: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%133, arg1%134)
+            let arg3%136: Validator<Product> | null = call @skate.json.Json.decode#default.rules(arg0%133, arg1%134, arg2%135)
+            call @skate.json.Json.decode(arg0%133, arg1%134, arg2%135, arg3%136)
+        }
+        if(is_failure(result%137), panic("a product", cause: result%137), unwrap_ok(result%137))
+    }.sku#0 }
+}
+
+fn index.Order#default.currency(): 'EUR' | 'USD' {
+    return coerce("EUR" to 'EUR' | 'USD')
+}
+
+fn index.Order#default.priority(): integer | null {
+    return coerce(null to integer | null)
+}
+
+fn index.Order#default.retries(): integer | null {
+    return coerce(3: integer to integer | null)
+}
+
+fn index.Line#default.quantity(): integer {
+    return 1: integer
+}
+
+fn index.Guarded#default.label(): string {
+    return coerce(panic("a default run for a decode that failed") to string)
+}
+
+fn index.Product#default.sku(): string {
+    return "  ab  "
+}
+
+fn index.Settings#default.MODE(): 'dev' | 'prod' {
+    return coerce("prod" to 'dev' | 'prod')
+}
+
+fn index.Settings#default.PORT(): integer {
+    return 8080: integer
+}
+
+fn index.Settings#default.SENTRY_DSN(): string | null {
+    return coerce(null to string | null)
+}
+
+fn index.Person#default.role(): string {
+    return "member"
+}
+
+fn index.type#default.note(): string | null {
+    return coerce(null to string | null)
+}
+
+fn index.type#default.size(): integer {
+    return 7: integer
+}
+
+fn index.type#default.newsletter(): boolean {
+    return false
+}
+
+fn index.type#default.page(): integer {
+    return 1: integer
+}
+
+fn index.type#default.newsletter~2(): boolean {
+    return false
+}
+
+fn index.type#default.page~2(): integer {
+    return 1: integer
+}
+
+fn index.type#default.page~3(): integer {
+    return 1: integer
+}
+
+fn index.type#default.page~4(): integer {
+    return 1: integer
+}
+
+fn index.type#default.page~5(): integer {
+    return 1: integer
+}

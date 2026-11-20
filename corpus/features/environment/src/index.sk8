@@ -9,9 +9,12 @@ import @skate.errors [DecodeError];
 // set, and the types they are read into.
 type Settings = {
     DATABASE_URL: string,
-    MODE: 'dev' | 'prod',
+    // Unset, it's `'prod'`: a default in the type, rather than `??` at
+    // each use.
+    MODE: 'dev' | 'prod' = 'prod',
     PORT: integer,
-    DEBUG: boolean | null,
+    // Unset, it's `null`: `| null` alone would make it required.
+    DEBUG: boolean | null = null,
 };
 
 // A variable holds one piece of text, so nothing fills an array. Passing
@@ -32,8 +35,8 @@ constant settings = (variables: Map<string, string>): string => {
     constant read: Result<Settings, DecodeError> = Environment.decode(Settings, variables);
     return match (read) {
         failed: DecodeError => failed.message,
-        // Pipes so an empty value is visible as one, and `unset` for an
-        // absent nullable field, so it tells itself from `false` -- a
+        // Pipes so an empty value is visible as one, and `unset` for a
+        // field left `null`, so it tells itself from `false` -- a
         // bare `{found.DEBUG}` would show `null` as nothing at all.
         found: Settings => `{found.DATABASE_URL}|{found.MODE}|{found.PORT}|{
             (found.DEBUG == null) ? 'unset' : `{found.DEBUG}`
@@ -75,9 +78,9 @@ export constant main = (): {
             Map({ DATABASE_URL: 'x', MODE: 'staging', PORT: '1', DEBUG: 'true' }),
         ),
         // `FOO=` is set and empty, which POSIX distinguishes from
-        // unset: it fills a `string`. `DEBUG` is absent, and nullable,
-        // so it is `null` rather than a failure.
-        emptyIsSet: settings(Map({ DATABASE_URL: '', MODE: 'prod', PORT: '0' })),
+        // unset: it fills a `string`. `MODE` and `DEBUG` are absent, so
+        // they take their defaults rather than failing.
+        emptyIsSet: settings(Map({ DATABASE_URL: '', PORT: '0' })),
         // Not `['a,b']`: one value is never the first of several here,
         // so wrapping it would invent a list of one wrong tag.
         arrayField: match (listed) {

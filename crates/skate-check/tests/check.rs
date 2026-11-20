@@ -556,7 +556,11 @@ fn project(config: &str, index: &str) -> tempfile::TempDir {
 
 const PARAMETERS: &str = "import @skate.process [ProfileParameters];
 
-type Parameters = { payments: 'sandbox' | 'live', page_size: integer, banner: string | null };
+type Parameters = {
+    payments: 'sandbox' | 'live',
+    page_size: integer,
+    banner: string | null = null,
+};
 
 export constant parameters = try ProfileParameters.decode(Parameters, ProfileParameters.read());
 ";
@@ -836,6 +840,35 @@ export constant settings = try ProfileParameters.decode(Settings, ProfileParamet
     // And the short form passes as the ISO one did.
     let fixed = config.replace("'1.5h'", "'14d'");
     let dir = project(&fixed, source);
+    let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
+    assert!(output.status.success(), "{}", stderr(&output));
+}
+
+/// A key a profile may leave out has a default in the type: `| null`
+/// alone says only that the value may be `null`, so a profile leaving
+/// out a nullable field with no default is told, as the decoder would
+/// refuse it.
+#[test]
+fn a_nullable_parameter_without_a_default_is_required() {
+    let config = "[profiles.development.parameters]\npayments = 'sandbox'\npage_size = 20\n\n[profiles.production.parameters]\npayments = 'live'\npage_size = 50\nbanner = 'Live'\n";
+    let strict = PARAMETERS.replace("banner: string | null = null", "banner: string | null");
+    let dir = project(config, &strict);
+    let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
+    let text = stderr(&output);
+    assert_eq!(output.status.code(), Some(1), "{text}");
+    assert!(
+        text.contains("error[E0708]: profile `development` doesn't set `banner`"),
+        "{text}"
+    );
+    assert!(
+        text.contains(
+            "give the field a default if a profile may leave it out: `banner: string | null = null`"
+        ),
+        "{text}"
+    );
+    assert!(text.contains("1 error"), "{text}");
+    // With the default, development's table passes as it is.
+    let dir = project(config, PARAMETERS);
     let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
     assert!(output.status.success(), "{}", stderr(&output));
 }

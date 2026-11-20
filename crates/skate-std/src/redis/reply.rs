@@ -219,11 +219,20 @@ impl Reading<'_, '_> {
                 }
                 out.map(Value::map)
             }
-            (TypeDesc::Record { tag, args }, Frame::Map(pairs)) => {
+            (
+                TypeDesc::Record {
+                    tag,
+                    args,
+                    defaults,
+                },
+                Frame::Map(pairs),
+            ) => {
                 let code = self.vm.code();
                 let layout = &code.layouts[usize::from(tag.0)];
                 let mut fields = Some(Vec::with_capacity(layout.fields.len()));
-                for (field, field_ty) in layout.fields.iter().zip(&layout.field_types) {
+                for (at, (field, field_ty)) in
+                    layout.fields.iter().zip(&layout.field_types).enumerate()
+                {
                     let name = &code.fields[usize::from(field.0)];
                     let field_ty = substitute(field_ty, args);
                     let field_path = member(path, name);
@@ -231,9 +240,21 @@ impl Reading<'_, '_> {
                         .iter()
                         .find(|(key, _)| text(key) == Some(name.as_bytes()))
                         .map(|(_, value)| value);
+                    let defaulted = crate::json::default_of(layout, defaults, at).is_some();
                     let read = match found {
+                        // Only an absent key takes the default: a null is
+                        // a value, which the field may not hold.
+                        Some(Frame::Null) if defaulted && !allows_null(&field_ty) => {
+                            let expected = skate_bytecode::type_text(code, &field_ty);
+                            self.issues.push(
+                                field_path,
+                                format!("should be `{expected}`, but it's `null`; leave `{name}` out to get its default"),
+                            );
+                            None
+                        }
                         Some(value) => self.read(&field_ty, value, &field_path),
-                        None if allows_null(&field_ty) => Some(Value::Null),
+                        // Filled in by `gated`, which runs the default.
+                        None if defaulted => Some(crate::json::absent()),
                         None => {
                             self.wanted(&field_path, &field_ty, "missing");
                             None
@@ -246,7 +267,7 @@ impl Reading<'_, '_> {
                 }
                 fields.map(|fields| Value::record(tag.0, fields))
             }
-            (TypeDesc::Record { tag, args }, Frame::Array(items)) => {
+            (TypeDesc::Record { tag, args, .. }, Frame::Array(items)) => {
                 let code = self.vm.code();
                 let layout = &code.layouts[usize::from(tag.0)];
                 if items.len() != layout.fields.len() {

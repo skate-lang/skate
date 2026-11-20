@@ -106,7 +106,7 @@ constant handleShop = (
 ): Result<Response, Error> => ok(response.setText(`shop {request.url.path}`));
 constant handlePost = (
     context: Context,
-    request: Request<{ slug: string | null }>,
+    request: Request<{ slug: string | null = null }>,
     response: Response,
 ): Result<Response, Error> => ok(response.setText(`post {request.params.slug ?? 'index'}`));
 constant handleFeed = (
@@ -204,7 +204,7 @@ export constant main = (): {
     wrongMethodJson: string,
     year: string,
 } => {
-    constant posts = Route.create('/posts{/:slug}?', type { slug: string | null });
+    constant posts = Route.create('/posts{/:slug}?', type { slug: string | null = null });
     constant tags = Route.create('/tags/:tag+', type { tag: string[] });
     constant entries = Route.create('/entries/:id', type { id: string });
     return {

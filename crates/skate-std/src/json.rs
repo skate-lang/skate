@@ -7,7 +7,7 @@
 
 use indexmap::IndexMap;
 use rust_decimal::Decimal;
-use skate_bytecode::{TypeDesc, Width};
+use skate_bytecode::{FunctionId, Layout, TypeDesc, Width};
 use skate_vm::{Args, Json, Key, Trap, Value, Vm};
 
 use crate::{Natives, panic, wrong};
@@ -982,17 +982,43 @@ impl Decoding<'_, '_> {
                 }
                 map.map(Value::map)
             }
-            (TypeDesc::Record { tag, args }, Json::Object(members)) => {
+            (
+                TypeDesc::Record {
+                    tag,
+                    args,
+                    defaults,
+                },
+                Json::Object(members),
+            ) => {
                 let code = self.vm.code();
                 let layout = &code.layouts[usize::from(tag.0)];
                 let mut fields = Some(Vec::with_capacity(layout.fields.len()));
-                for (field, field_ty) in layout.fields.iter().zip(&layout.field_types) {
+                for (at, (field, field_ty)) in
+                    layout.fields.iter().zip(&layout.field_types).enumerate()
+                {
                     let name = &code.fields[usize::from(field.0)];
                     let field_ty = substitute(field_ty, args);
                     let field_path = self.member(path, name);
+                    let defaulted = default_of(layout, defaults, at).is_some();
                     let read = match members.get(name.as_str()) {
+                        // Only an absent key takes the default: `null` is
+                        // a value, which the field may not hold.
+                        Some(member)
+                            if defaulted
+                                && matches!(node(member), Json::Null)
+                                && !allows_null(&field_ty) =>
+                        {
+                            let expected = skate_bytecode::type_text(code, &field_ty);
+                            self.issues.push(
+                                &field_path,
+                                format!("should be `{expected}`, but it's `null`; leave `{name}` out to get its default"),
+                            );
+                            None
+                        }
                         Some(member) => self.decode(&field_ty, member, &field_path),
-                        None if allows_null(&field_ty) => Some(Value::Null),
+                        // Filled in once the whole value has been read:
+                        // a default is the program's code, run by `gated`.
+                        None if defaulted => Some(absent()),
                         // A file input left empty sends no file.
                         None if matches!(&field_ty, TypeDesc::Record { tag, .. } if Some(tag.0) == form_file_tag(self.vm)) =>
                         {
@@ -1063,29 +1089,99 @@ fn near_miss<'k>(keys: impl Iterator<Item = &'k str>, field: &str) -> Option<Str
     looks_alike
 }
 
-/// A decoded value with every stored field that has a setter passed
-/// through it, as building the value in code does. Done after decoding,
-/// which only reads: a setter is the program's code, so it may trap.
+/// A decoded value finished as building it in code would: each field
+/// whose key was absent given its default, then every stored field that
+/// has a setter passed through it. Done after decoding, which only
+/// reads: defaults and setters are the program's code, so they may
+/// trap. Every decoder's value goes through here before the program
+/// sees it, since an absent field holds only a marker until then.
 pub fn gated(vm: &mut Vm<'_>, ty: &TypeDesc, value: Value) -> Result<Value, Trap> {
-    if !vm.code().layouts.iter().any(|l| !l.gates.is_empty()) {
+    let any_layout = vm
+        .code()
+        .layouts
+        .iter()
+        .any(|l| !l.gates.is_empty() || !l.defaults.is_empty());
+    if !any_layout && !carries_defaults(ty) {
         return Ok(value);
     }
     gate_value(vm, ty, value)
 }
 
+/// What a decoder puts in a field whose key is absent and that has a
+/// default, until `gated` calls the default. No decoded value is ever a
+/// type, so the marker can't be mistaken for one.
+pub(crate) fn absent() -> Value {
+    Value::Type(std::rc::Rc::new(TypeDesc::Other(ABSENT.to_string())))
+}
+
+const ABSENT: &str = "absent field";
+
+fn is_absent(value: &Value) -> bool {
+    matches!(value, Value::Type(ty) if matches!(&**ty, TypeDesc::Other(text) if text == ABSENT))
+}
+
+/// The default of the field at `at` in a record of this layout: a named
+/// type's is its layout's, and a record type with no name carries its
+/// own in its descriptor.
+pub(crate) fn default_of(
+    layout: &Layout,
+    defaults: &[(u16, FunctionId)],
+    at: usize,
+) -> Option<FunctionId> {
+    layout
+        .defaults
+        .iter()
+        .chain(defaults)
+        .find(|(i, _)| usize::from(*i) == at)
+        .map(|&(_, function)| function)
+}
+
+/// Whether a descriptor has a record type with no name that has
+/// defaults, anywhere inside it.
+fn carries_defaults(ty: &TypeDesc) -> bool {
+    match ty {
+        TypeDesc::Record { args, defaults, .. } => {
+            !defaults.is_empty() || args.iter().any(carries_defaults)
+        }
+        TypeDesc::Array(item) | TypeDesc::Set(item) | TypeDesc::Secret(item) => {
+            carries_defaults(item)
+        }
+        TypeDesc::Map(key, value) => carries_defaults(key) || carries_defaults(value),
+        TypeDesc::Union(members) => members.iter().any(carries_defaults),
+        _ => false,
+    }
+}
+
 fn gate_value(vm: &mut Vm<'_>, ty: &TypeDesc, value: Value) -> Result<Value, Trap> {
     match (ty, value) {
-        (TypeDesc::Record { tag, args }, Value::Record(record)) if record.tag == tag.0 => {
+        (
+            TypeDesc::Record {
+                tag,
+                args,
+                defaults,
+            },
+            Value::Record(record),
+        ) if record.tag == tag.0 => {
             let layout = vm.code().layouts[usize::from(tag.0)].clone();
             let mut fields: Vec<Value> = record.fields.to_vec();
+            // The fields read first, each finished; those left out take
+            // their defaults, in the type's order; then the setters, as
+            // building the value in code runs them.
             for (at, field_ty) in layout.field_types.iter().enumerate() {
-                let field_ty = substitute(field_ty, args);
                 let value = std::mem::replace(&mut fields[at], Value::Null);
-                let mut value = gate_value(vm, &field_ty, value)?;
-                if let Some(&(_, gate)) = layout.gates.iter().find(|(i, _)| usize::from(*i) == at) {
-                    value = vm.call(gate.0, vec![value])?;
-                }
-                fields[at] = value;
+                fields[at] = if is_absent(&value) {
+                    match default_of(&layout, defaults, at) {
+                        Some(default) => vm.call(default.0, Vec::new())?,
+                        None => return Err(wrong("an absent field without a default")),
+                    }
+                } else {
+                    gate_value(vm, &substitute(field_ty, args), value)?
+                };
+            }
+            for &(at, gate) in &layout.gates {
+                let at = usize::from(at);
+                let value = std::mem::replace(&mut fields[at], Value::Null);
+                fields[at] = vm.call(gate.0, vec![value])?;
             }
             Ok(Value::record(tag.0, fields))
         }
@@ -1095,6 +1191,23 @@ fn gate_value(vm: &mut Vm<'_>, ty: &TypeDesc, value: Value) -> Result<Value, Tra
                 out.push(gate_value(vm, item_ty, item.clone())?);
             }
             Ok(Value::array(out))
+        }
+        (TypeDesc::Map(_, value_ty), Value::Map(entries)) => {
+            let mut out = IndexMap::with_capacity(entries.len());
+            for (key, item) in entries.iter() {
+                out.insert(key.clone(), gate_value(vm, value_ty, item.clone())?);
+            }
+            Ok(Value::map(out))
+        }
+        (TypeDesc::Set(item_ty), Value::Set(members)) => {
+            let mut out = indexmap::IndexSet::with_capacity(members.len());
+            for member in members.iter() {
+                out.insert(Key(gate_value(vm, item_ty, member.0.clone())?));
+            }
+            Ok(Value::set(out))
+        }
+        (TypeDesc::Secret(inner), Value::Secret(hidden)) => {
+            Ok(Value::secret(gate_value(vm, inner, hidden.0.clone())?))
         }
         (TypeDesc::Union(members), value) => match member_of(ty, &value).cloned() {
             Some(member) if !matches!(member, TypeDesc::Union(_)) => gate_value(vm, &member, value),
@@ -1174,9 +1287,14 @@ pub(crate) fn substitute(ty: &TypeDesc, args: &[TypeDesc]) -> TypeDesc {
             .unwrap_or(TypeDesc::Null),
         TypeDesc::Union(members) => TypeDesc::Union(all(members)),
         TypeDesc::Array(item) => TypeDesc::Array(Box::new(substitute(item, args))),
-        TypeDesc::Record { tag, args: inner } => TypeDesc::Record {
+        TypeDesc::Record {
+            tag,
+            args: inner,
+            defaults,
+        } => TypeDesc::Record {
             tag: *tag,
             args: all(inner),
+            defaults: defaults.clone(),
         },
         other => other.clone(),
     }
@@ -1282,7 +1400,7 @@ pub fn encode(
             // type's arguments have to come from the descriptor, and
             // only when it describes this very layout.
             let args: &[TypeDesc] = match ty {
-                Some(TypeDesc::Record { tag, args }) if tag.0 == record.tag => args,
+                Some(TypeDesc::Record { tag, args, .. }) if tag.0 == record.tag => args,
                 _ => &[],
             };
             out.push('{');
@@ -1504,15 +1622,17 @@ fn read_as(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let Value::Type(ty) = vm.arg(args, 1).clone() else {
         return Err(wrong("`as` without a type"));
     };
-    Ok(read(
+    match read(
         vm,
         &ty,
         vm.arg(args, 0),
         Source::Json,
         Paths::Pointer,
         Some(1),
-    )
-    .unwrap_or(Value::Null))
+    ) {
+        Ok(value) => gated(vm, &ty, value),
+        Err(_) => Ok(Value::Null),
+    }
 }
 
 fn keys(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {

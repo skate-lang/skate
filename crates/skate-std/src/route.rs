@@ -90,6 +90,17 @@ fn field_names(vm: &Vm<'_>, ty: &TypeDesc) -> Vec<String> {
         .collect()
 }
 
+/// Whether the field at `at` of a record type has a default.
+fn has_default(vm: &Vm<'_>, ty: &TypeDesc, at: usize) -> bool {
+    let TypeDesc::Record { tag, defaults, .. } = ty else {
+        return false;
+    };
+    vm.code()
+        .layouts
+        .get(usize::from(tag.0))
+        .is_some_and(|layout| crate::json::default_of(layout, defaults, at).is_some())
+}
+
 /// A route value for `source`, its names checked against `ty`'s fields.
 /// A literal pattern was checked when the program was; this catches one
 /// built at run time.
@@ -108,6 +119,17 @@ fn new_route(vm: &Vm<'_>, source: String, ty: TypeDesc) -> Result<Value, Trap> {
         if !names.contains(field) {
             return Err(panic(format!(
                 "the parameters' type has a field `{field}`, and `{source}` has no `:{field}`"
+            )));
+        }
+    }
+    // An optional parameter that matches nothing is left out of the
+    // values, so its field needs a default to take.
+    for param in pair.0.params().into_iter().filter(|p| p.optional) {
+        let at = fields.iter().position(|f| *f == param.name);
+        if !at.is_some_and(|at| has_default(vm, &ty, at)) {
+            let name = param.name;
+            return Err(panic(format!(
+                "`{source}`'s `:{name}` may match nothing, so the parameters' type needs a default for `{name}`, such as `{name}: string | null = null`"
             )));
         }
     }
@@ -133,7 +155,7 @@ fn create(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 
 /// The route's values for a raw path, as a JSON object of text for the
 /// decoder: each segment percent-decoded after splitting, a repeated
-/// parameter as an array, an absent optional one `null`. `None` when the
+/// parameter as an array, an absent optional one left out. `None` when the
 /// path doesn't match.
 fn captures(source: &str, raw_path: &str) -> Result<Option<Value>, Trap> {
     let pair = compiled(source)?;
@@ -145,8 +167,9 @@ fn values(pattern: &Pattern, regex: &Regex, raw_path: &str) -> Option<Value> {
     let found = regex.captures(raw_path)?;
     let mut object: IndexMap<String, Value> = IndexMap::new();
     for param in pattern.params() {
+        // A parameter that matched nothing is left out, so its field
+        // takes its default.
         let Some(text) = found.name(&skate_route::group_name(&param.name)) else {
-            object.insert(param.name, Value::json(Json::Null));
             continue;
         };
         let value = if param.repeated {

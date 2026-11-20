@@ -39,7 +39,7 @@ fn index.main(): { arrayField: string, emptyIsSet: string, notANumber: string, n
         let written%4: string = call index.settings(map_from_record(record { "true", "dev", "8080" }))
         let written%5: string = call index.settings(map_from_record(record { "x", "true", "dev", "lots" }))
         let written%6: string = call index.settings(map_from_record(record { "x", "true", "staging", "1" }))
-        let written%7: string = call index.settings(map_from_record(record { "", "prod", "0" }))
+        let written%7: string = call index.settings(map_from_record(record { "", "0" }))
         let written%8: string = {
             let matched%1: Result<Listed, DecodeError> = listed%0
             if(test(matched%1 is DecodeError), {
@@ -50,4 +50,12 @@ fn index.main(): { arrayField: string, emptyIsSet: string, notANumber: string, n
         let written%9: boolean = call @skate.map.Map.has(call @skate.process.Environment.read(), "PATH")
         record { written%8, written%7, written%5, written%6, written%3, written%9, written%4 }
     }
+}
+
+fn index.Settings#default.MODE(): 'dev' | 'prod' {
+    return coerce("prod" to 'dev' | 'prod')
+}
+
+fn index.Settings#default.DEBUG(): boolean | null {
+    return coerce(null to boolean | null)
 }

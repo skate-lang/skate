@@ -103,7 +103,7 @@ impl Checker {
         if table.at.is_none() && key.is_empty() {
             let missing: Vec<Field> = fields
                 .into_iter()
-                .filter(|field| !self.allows_null(field.ty))
+                .filter(|field| field.default.is_none())
                 .collect();
             if !missing.is_empty() {
                 self.no_table(place, path, &missing);
@@ -117,7 +117,8 @@ impl Checker {
                     let value_path = format!("{path}.{}", field.name);
                     self.value(place, field.ty, &entry.value, &value_path, &name);
                 }
-                None if self.allows_null(field.ty) => {}
+                // An absent key takes the field's default.
+                None if field.default.is_some() => {}
                 None => self.missing(place, table, path, &name, &field),
             }
         }
@@ -257,7 +258,7 @@ impl Checker {
                 fields.iter().all(|field| {
                     match table.entries.iter().find(|entry| entry.key == field.name) {
                         Some(entry) => self.fits(field.ty, &entry.value),
-                        None => self.allows_null(field.ty),
+                        None => field.default.is_some(),
                     }
                 })
             }
@@ -317,8 +318,13 @@ impl Checker {
                     place.profile
                 )),
         };
+        let defaulted = if self.allows_null(field.ty) {
+            format!("{}: {field_ty} = null", field.name)
+        } else {
+            format!("{}: {field_ty} | null = null", field.name)
+        };
         self.diagnostics.push(diagnostic.help(format!(
-            "{line}, or make the field `{field_ty} | null` if a profile may leave it out"
+            "{line}, or give the field a default if a profile may leave it out: `{defaulted}`"
         )));
     }
 
@@ -365,7 +371,7 @@ impl Checker {
                 .fields(record.ty)
                 .unwrap_or_default()
                 .into_iter()
-                .filter(|field| !self.allows_null(field.ty))
+                .filter(|field| field.default.is_none())
                 .collect();
             self.skeleton(&inner, &format!("{path}.{}", record.name), out);
         }

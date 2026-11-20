@@ -1,0 +1,143 @@
+// feature: every decoder gives a field whose key is absent its default (JSON, `readAs`, a form, a query, the environment, a database row and a route's optional parameter), in records nested anywhere and in a record type with no name, through the field's setter; a key whose field has no default is required, even one that can be `null`; an explicit `null` for a field that can't hold it is an issue, not the default; and a decode with an issue runs no default
+// describes: "Field defaults"
+// expect: { environment: 'prod 8080 none / dev 8080 none', environmentRequired: '`SENTRY_DSN` should be `null | string`, but it\'s missing', failed: '`/count` should be `integer`, but it\'s the string "x"', form: 'false 1 / true 3', inline: 'none 7', json: 'EUR -1 3 / USD 5 -1', jsonNull: '`/currency` should be `\'EUR\' | \'USD\'`, but it\'s `null`; leave `currency` out to get its default', jsonRequired: '`/giftNote` should be `null | string`, but it\'s missing', map: '1 4', nested: '1 4', query: '1 / 3', readAs: '1', route: '1 / 3', row: 'member / admin', setter: 'AB' }
+//
+// Profile parameters are `profile_parameters`, and a Redis reply's map
+// is `corpus/redis/client`, which runs against a real server.
+
+import @skate.errors [DecodeError];
+import @skate.http [Headers, Query, Request, Route];
+import @skate.json [Json];
+import @skate.process [Environment];
+import @skate.sql [Database, sql];
+
+type Order = {
+    id: integer,
+    items: string[],
+    // `| null` without a default: the key is still required.
+    giftNote: string | null,
+    currency: 'EUR' | 'USD' = 'EUR',
+    priority: integer | null = null,
+    // Absent is 3, and `null` stays `null`.
+    retries: integer | null = 3,
+};
+
+type Line = { sku: string, quantity: integer = 1 };
+type Cart = { lines: Line[] };
+type LinesByName = Map<string, Line>;
+
+// A default the decode must not reach: the value has an issue.
+type Guarded = { count: integer, label: string = panic('a default run for a decode that failed') };
+
+type Product = {
+    sku: string = '  ab  ',
+    setter sku = (sku) => sku.trim().toUpperCase(),
+};
+
+type Settings = {
+    MODE: 'dev' | 'prod' = 'prod',
+    PORT: integer = 8080,
+    SENTRY_DSN: string | null = null,
+};
+
+// The message of a failed decode.
+constant reason = (result: Result<{}, Error>): string => match (result) {
+    failed: DecodeError => failed.message,
+    else => 'decoded',
+};
+
+constant summary = (order: Order): string =>
+    `{order.currency} {order.priority ?? -1} {order.retries ?? -1}`;
+
+constant stored = (): Result<string, Error> => {
+    constant db = try Database.configure('sqlite::memory:');
+    try db.execute(sql`CREATE TABLE people (name TEXT)`);
+    try db.execute(sql`INSERT INTO people VALUES ('Ada')`);
+    type Person = { name: string, role: string = 'member' };
+    constant plain = try db.fetchOne(Person, sql`SELECT name FROM people`);
+    constant chosen = try db.fetchOne(Person, sql`SELECT name, 'admin' AS role FROM people`);
+    return ok(`{plain.role} / {chosen.role}`);
+};
+
+constant posted = (body: string): Request =>
+    Request.create(
+        'POST',
+        '/subscribe',
+        headers = Headers({ 'content-type': 'application/x-www-form-urlencoded' }),
+        body = bytes(body),
+    );
+
+export constant main = (): {
+    environment: string,
+    environmentRequired: string,
+    failed: string,
+    form: string,
+    inline: string,
+    json: string,
+    jsonNull: string,
+    jsonRequired: string,
+    map: string,
+    nested: string,
+    query: string,
+    readAs: string,
+    route: string,
+    row: string,
+    setter: string,
+} => {
+    constant absent = Json.decode(Order, '{"id":1,"items":["tea"],"giftNote":null}') ??
+        panic('absent');
+    constant present = Json.decode(
+        Order,
+        '{"id":2,"items":[],"giftNote":"hi","currency":"USD","priority":5,"retries":null}',
+    ) ??
+        panic('present');
+    constant cart = Json.decode(Cart, '{"lines":[{"sku":"a"},{"sku":"b","quantity":4}]}') ??
+        panic('a cart');
+    constant byName = Json.decode(LinesByName, '{"x":{"sku":"a"},"y":{"sku":"b","quantity":4}}') ??
+        panic('a map');
+    constant note = Json.decode(type { note: string | null = null, size: integer = 7 }, '{}') ??
+        panic('an inline type');
+    constant line = (Json.decode(Json, '{"sku":"c"}') ?? panic('json')).readAs(Line);
+    constant plain = posted(
+        'name=Ada',
+    ).decodeForm(type { name: string, newsletter: boolean = false, page: integer = 1 }) ??
+        panic('a form');
+    constant ticked = posted(
+        'name=Ada&newsletter=true&page=3',
+    ).decodeForm(type { name: string, newsletter: boolean = false, page: integer = 1 }) ??
+        panic('a form');
+    constant first = Request.create(
+        'GET',
+        '/search',
+        query = Query({ term: 'tea' }),
+    ).url.query.decode(type { term: string, page: integer = 1 }) ??
+        panic('a query');
+    constant third = Request.create(
+        'GET',
+        '/search',
+        query = Query({ term: 'tea', page: '3' }),
+    ).url.query.decode(type { term: string, page: integer = 1 }) ??
+        panic('a query');
+    constant unset = Environment.decode(Settings, Map()) ?? panic('the environment');
+    constant dev = Environment.decode(Settings, Map({ MODE: 'dev' })) ?? panic('the environment');
+    constant pages = Route.create('/posts{/:page}?', type { page: integer = 1 });
+    constant listing = pages.match(Request.create('GET', '/posts'));
+    constant later = pages.match(Request.create('GET', '/posts/3'));
+    return {
+        environment: `{unset.MODE} {unset.PORT} {unset.SENTRY_DSN ?? 'none'} / {dev.MODE} {dev.PORT} {dev.SENTRY_DSN ?? 'none'}`,
+        environmentRequired: reason(Environment.decode(type { SENTRY_DSN: string | null }, Map())),
+        failed: reason(Json.decode(Guarded, '{"count":"x"}')),
+        form: `{plain.newsletter} {plain.page} / {ticked.newsletter} {ticked.page}`,
+        inline: `{note.note ?? 'none'} {note.size}`,
+        json: `{summary(absent)} / {summary(present)}`,
+        jsonNull: reason(Json.decode(Order, '{"id":1,"items":[],"giftNote":null,"currency":null}')),
+        jsonRequired: reason(Json.decode(Order, '{"id":1,"items":[]}')),
+        map: `{byName['x']?.quantity ?? 0} {byName['y']?.quantity ?? 0}`,
+        nested: `{cart.lines[0]?.quantity ?? 0} {cart.lines[1]?.quantity ?? 0}`,
+        query: `{first.page} / {third.page}`,
+        readAs: `{line?.quantity ?? 0}`,
+        route: `{listing?.params?.page ?? 0} / {later?.params?.page ?? 0}`,
+        row: stored() ?? panic('the database case failed'),
+        setter: (Json.decode(Product, '{}') ?? panic('a product')).sku,
+    };
+};

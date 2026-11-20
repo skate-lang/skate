@@ -622,7 +622,7 @@ fn renders_as_a_record(text: &str) -> bool {
 fn show(desc: &skate_bytecode::TypeDesc, code: &skate_bytecode::Code) -> String {
     use skate_bytecode::TypeDesc;
     match desc {
-        TypeDesc::Record { tag, args } => {
+        TypeDesc::Record { tag, args, .. } => {
             let name = &code.layouts[usize::from(tag.0)].name;
             let name = if name.is_empty() { "<anonymous>" } else { name };
             let args: Vec<String> = args.iter().map(|arg| show(arg, code)).collect();

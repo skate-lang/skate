@@ -136,6 +136,7 @@ impl<'a> Compiler<'a> {
             self.ids.insert(fid, id);
             self.worklist.push((fid, Substitution::new(), id));
         }
+        self.field_types();
         for global in &module.globals {
             let init = self.ids[&global.init];
             self.code.globals.push(Global {
@@ -165,6 +166,18 @@ impl<'a> Compiler<'a> {
                     .push((index as u16, id));
             }
         }
+        // Each type's defaults, its inherited ones included, for the
+        // decoders: a field whose key is absent takes its default.
+        let decls: Vec<_> = self.types.decls().map(|(id, d)| (id, d.clone())).collect();
+        for (id, decl) in decls {
+            for (index, field) in decl.fields.iter().enumerate() {
+                if let Some(id_) = self.field_default_id(field) {
+                    self.code.layouts[id.0 as usize]
+                        .defaults
+                        .push((index as u16, id_));
+                }
+            }
+        }
         for dispatch in &module.dispatch {
             let table = dispatch
                 .table
@@ -176,6 +189,13 @@ impl<'a> Compiler<'a> {
                 table,
             });
         }
+    }
+
+    /// The compiled function computing a field's default, when it has
+    /// one that was lowered.
+    fn field_default_id(&self, field: &skate_semantics::types::Field) -> Option<FunctionId> {
+        let function = self.module.field_default(field.default?)?;
+        self.ids.get(&function).copied()
     }
 
     /// A function's slot, filled in when it's compiled.
@@ -390,9 +410,21 @@ impl<'a> Compiler<'a> {
                 field_types: Vec::new(),
                 named: true,
                 gates: Vec::new(),
+                defaults: Vec::new(),
             });
         }
-        // Field types refer to other layouts, so they come second.
+        // The empty record always has a layout: the runtime fills a
+        // request's `params` with one when no route has matched it.
+        let empty = self.types.empty_record;
+        self.shape(empty);
+    }
+
+    /// Each named layout's field types. They refer to other layouts, so
+    /// they come after every layout exists; and a record type with no
+    /// name inside one carries its defaults' functions, so they come
+    /// after every function has its id.
+    fn field_types(&mut self) {
+        let decls: Vec<_> = self.types.decls().map(|(id, d)| (id, d.clone())).collect();
         for (id, decl) in &decls {
             let params: Substitution = decl
                 .params
@@ -407,10 +439,6 @@ impl<'a> Compiler<'a> {
                 .collect();
             self.code.layouts[id.0 as usize].field_types = field_types;
         }
-        // The empty record always has a layout: the runtime fills a
-        // request's `params` with one when no route has matched it.
-        let empty = self.types.empty_record;
-        self.shape(empty);
     }
 
     fn std_tag(&self, name: &str) -> Option<Tag> {
@@ -447,6 +475,7 @@ impl<'a> Compiler<'a> {
             field_types: Vec::new(),
             named: false,
             gates: Vec::new(),
+            defaults: Vec::new(),
         });
         self.shapes.insert(names, tag);
         self.code.layouts[usize::from(tag.0)].field_types = (0..fields.len())
@@ -514,12 +543,19 @@ impl<'a> Compiler<'a> {
                     .iter()
                     .map(|&t| self.type_desc(t, substitution))
                     .collect(),
+                defaults: Vec::new(),
             },
             TypeKind::Record(fields) => TypeDesc::Record {
                 tag: self.shape(ty),
                 args: fields
                     .iter()
                     .map(|f| self.type_desc(f.ty, substitution))
+                    .collect(),
+                defaults: fields
+                    .iter()
+                    .filter(|f| !f.is_hook())
+                    .enumerate()
+                    .filter_map(|(at, f)| Some((at as u16, self.field_default_id(f)?)))
                     .collect(),
             },
             TypeKind::Param(param) => match substitution.get(&param) {

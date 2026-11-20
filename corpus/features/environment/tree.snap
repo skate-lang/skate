@@ -72,6 +72,10 @@ SOURCE_FILE
       COMMA ","
       WHITESPACE "\n    "
       RECORD_TYPE_FIELD
+        COMMENT "// Unset, it's `'prod'`: a default in the type, rather than `??` at"
+        WHITESPACE "\n    "
+        COMMENT "// each use."
+        WHITESPACE "\n    "
         NAME
           IDENT "MODE"
         TYPE_ANNOTATION
@@ -87,6 +91,12 @@ SOURCE_FILE
             LITERAL_TYPE
               LITERAL
                 STRING "'prod'"
+        WHITESPACE " "
+        DEFAULT
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            STRING "'prod'"
       COMMA ","
       WHITESPACE "\n    "
       RECORD_TYPE_FIELD
@@ -101,6 +111,8 @@ SOURCE_FILE
       COMMA ","
       WHITESPACE "\n    "
       RECORD_TYPE_FIELD
+        COMMENT "// Unset, it's `null`: `| null` alone would make it required."
+        WHITESPACE "\n    "
         NAME
           IDENT "DEBUG"
         TYPE_ANNOTATION
@@ -116,6 +128,12 @@ SOURCE_FILE
             LITERAL_TYPE
               LITERAL
                 NULL_KW "null"
+        WHITESPACE " "
+        DEFAULT
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            NULL_KW "null"
       COMMA ","
       WHITESPACE "\n"
       R_CURLY "}"
@@ -379,9 +397,9 @@ SOURCE_FILE
               COMMA ","
               WHITESPACE "\n        "
               MATCH_ARM
-                COMMENT "// Pipes so an empty value is visible as one, and `unset` for an"
+                COMMENT "// Pipes so an empty value is visible as one, and `unset` for a"
                 WHITESPACE "\n        "
-                COMMENT "// absent nullable field, so it tells itself from `false` -- a"
+                COMMENT "// field left `null`, so it tells itself from `false` -- a"
                 WHITESPACE "\n        "
                 COMMENT "// bare `{found.DEBUG}` would show `null` as nothing at all."
                 WHITESPACE "\n        "
@@ -900,9 +918,9 @@ SOURCE_FILE
               OBJECT_FIELD
                 COMMENT "// `FOO=` is set and empty, which POSIX distinguishes from"
                 WHITESPACE "\n        "
-                COMMENT "// unset: it fills a `string`. `DEBUG` is absent, and nullable,"
+                COMMENT "// unset: it fills a `string`. `MODE` and `DEBUG` are absent, so"
                 WHITESPACE "\n        "
-                COMMENT "// so it is `null` rather than a failure."
+                COMMENT "// they take their defaults rather than failing."
                 WHITESPACE "\n        "
                 NAME_REF
                   IDENT "emptyIsSet"
@@ -928,15 +946,6 @@ SOURCE_FILE
                             WHITESPACE " "
                             LITERAL
                               STRING "''"
-                          COMMA ","
-                          WHITESPACE " "
-                          OBJECT_FIELD
-                            NAME_REF
-                              IDENT "MODE"
-                            COLON ":"
-                            WHITESPACE " "
-                            LITERAL
-                              STRING "'prod'"
                           COMMA ","
                           WHITESPACE " "
                           OBJECT_FIELD

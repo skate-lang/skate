@@ -121,7 +121,7 @@ constant decoded = (): string => {
 // Anything else is a `DecodeError` with the path: a wire boundary is
 // where garbage is refused, which is what a number on the wire could
 // not do.
-constant refusedJson = (): string => match (Json.decode(Reading, '{"at":"tuesday"}')) {
+constant refusedJson = (): string => match (Json.decode(Reading, '{"at":"tuesday","ended":null}')) {
     error: Error => error.message,
     else => 'read',
 };
