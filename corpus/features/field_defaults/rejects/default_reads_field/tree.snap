@@ -1,0 +1,126 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a default can't read the record's other fields, however many it names"
+---
+SOURCE_FILE
+  COMMENT "// feature: a default can't read the record's other fields, however many it names"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Field defaults\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0230"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Shape"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "width"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+      COMMA ","
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "height"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+      COMMA ","
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "area"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+        WHITESPACE " "
+        DEFAULT
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            NAME_REF
+              IDENT "width"
+            WHITESPACE " "
+            STAR "*"
+            WHITESPACE " "
+            NAME_REF
+              IDENT "height"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      FIELD_EXPR
+        CALL_EXPR
+          NAME_REF
+            IDENT "Shape"
+          ARG_LIST
+            L_PAREN "("
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE " "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "width"
+                COLON ":"
+                WHITESPACE " "
+                LITERAL
+                  INT_NUMBER "2"
+              COMMA ","
+              WHITESPACE " "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "height"
+                COLON ":"
+                WHITESPACE " "
+                LITERAL
+                  INT_NUMBER "3"
+              WHITESPACE " "
+              R_CURLY "}"
+            R_PAREN ")"
+        DOT "."
+        NAME_REF
+          IDENT "area"
+    SEMICOLON ";"
+  WHITESPACE "\n"

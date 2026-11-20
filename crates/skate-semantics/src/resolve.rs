@@ -47,6 +47,7 @@ pub(crate) fn resolve(
             import_at: import_position(&program.files.get(*file).text, parse),
             scope: &tables.scopes[file],
             stack: Vec::new(),
+            hidden: Vec::new(),
             local_types: Vec::new(),
             local_self_functions: HashMap::new(),
             in_type_decl: false,
@@ -89,6 +90,9 @@ struct Resolver<'a> {
     scope: &'a FileScope,
     /// Local scopes, innermost last: name → where it was declared.
     stack: Vec<HashMap<String, Range<usize>>>,
+    /// The local scopes around a field's default, which it can't see:
+    /// a name found here is reported as such rather than as unknown.
+    hidden: Vec<HashMap<String, Range<usize>>>,
     /// The types declared in each local scope, innermost last.
     local_types: Vec<HashSet<String>>,
     /// Local `self` functions, by where their name is declared: the
@@ -515,6 +519,25 @@ impl Resolver<'_> {
     }
 
     fn unknown(&mut self, node: &SyntaxNode, name: &str, range: Range<usize>) {
+        if let Some(declared) = self.hidden.iter().rev().find_map(|scope| scope.get(name)) {
+            self.analysis
+                .diagnostics
+                .push(crate::check::defaults::default_reads_local(
+                    self.file,
+                    node,
+                    name,
+                    declared.clone(),
+                ));
+            return;
+        }
+        if crate::check::defaults::reads_field(node, name) {
+            if let Some(diagnostic) =
+                crate::check::defaults::default_reads_field(self.file, node, name)
+            {
+                self.analysis.diagnostics.push(diagnostic);
+            }
+            return;
+        }
         // A habit from another language (`set` for `Set`) says more than
         // a built-in type's `self` function of the same name.
         let habit = builtins::foreign(name).is_some();
@@ -975,11 +998,37 @@ impl Resolver<'_> {
             }
             RECORD_TYPE_FIELD | GENERIC_PARAM_LIST => {
                 for child in node.children().filter(|c| c.kind() != NAME) {
-                    self.walk(&child);
+                    if child.kind() == DEFAULT {
+                        self.field_default(&child);
+                    } else {
+                        self.walk(&child);
+                    }
                 }
             }
             _ => self.walk_children(node),
         }
+    }
+
+    /// A field's default, `theme: string = 'light'`: code run wherever a
+    /// value of the type is built or decoded without the field, so it
+    /// sees the file's top level and nothing local to where the type is
+    /// written.
+    fn field_default(&mut self, node: &SyntaxNode) {
+        let stack = std::mem::take(&mut self.stack);
+        let hidden = std::mem::replace(&mut self.hidden, stack.clone());
+        let in_type_decl = std::mem::replace(&mut self.in_type_decl, false);
+        let current = std::mem::take(&mut self.current);
+        let depth = std::mem::replace(&mut self.depth, 1);
+        self.loops.push(0);
+        self.push();
+        self.walk_children(node);
+        self.pop();
+        self.loops.pop();
+        self.depth = depth;
+        self.current = current;
+        self.in_type_decl = in_type_decl;
+        self.hidden = hidden;
+        self.stack = stack;
     }
 
     fn enter_loop(&mut self, looping: bool) {

@@ -1,0 +1,143 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a field with no default is written, even one that can be `null`; the note names the fields that have one"
+---
+SOURCE_FILE
+  COMMENT "// feature: a field with no default is written, even one that can be `null`; the note names the fields that have one"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Field defaults\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0305"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Settings"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "theme"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          UNION_TYPE
+            LITERAL_TYPE
+              LITERAL
+                STRING "'light'"
+            WHITESPACE " "
+            PIPE "|"
+            WHITESPACE " "
+            LITERAL_TYPE
+              LITERAL
+                STRING "'dark'"
+        WHITESPACE " "
+        DEFAULT
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            STRING "'light'"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "pageSize"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+        WHITESPACE " "
+        DEFAULT
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            INT_NUMBER "20"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "title"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "note"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          UNION_TYPE
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+            WHITESPACE " "
+            PIPE "|"
+            WHITESPACE " "
+            LITERAL_TYPE
+              LITERAL
+                NULL_KW "null"
+      COMMA ","
+      WHITESPACE "\n"
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      FIELD_EXPR
+        CALL_EXPR
+          NAME_REF
+            IDENT "Settings"
+          ARG_LIST
+            L_PAREN "("
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE " "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "title"
+                COLON ":"
+                WHITESPACE " "
+                LITERAL
+                  STRING "'x'"
+              WHITESPACE " "
+              R_CURLY "}"
+            R_PAREN ")"
+        DOT "."
+        NAME_REF
+          IDENT "pageSize"
+    SEMICOLON ";"
+  WHITESPACE "\n"

@@ -552,6 +552,7 @@ impl Checker<'_> {
         let record = self.sig.types.intern(TypeKind::Record(vec![Field {
             name: "content".to_string(),
             ty: html,
+            default: None,
         }]));
         self.sig.types.intern(TypeKind::Html(record))
     }
@@ -643,7 +644,11 @@ impl Checker<'_> {
                     self.nest(&deeper)
                 }
             };
-            fields.push(Field { name, ty });
+            fields.push(Field {
+                name,
+                ty,
+                default: None,
+            });
         }
         self.sig.types.intern(TypeKind::Record(fields))
     }
@@ -663,6 +668,7 @@ impl Checker<'_> {
                     Kind::Decimal => self.sig.types.decimal,
                     Kind::Markup => self.wrapping_type(),
                 },
+                default: None,
             })
             .collect();
         let record = self.sig.types.intern(TypeKind::Record(fields));

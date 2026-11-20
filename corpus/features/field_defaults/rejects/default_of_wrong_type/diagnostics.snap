@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a field's default has the field's type"
+---
+error[E0304]: expected `integer`, found `boolean`
+  ╭▸ src/index.sk8:5:54
+  │
+5 │ type Settings = { title: string, pageSize: integer = true };
+  │                                            ┬──────   ━━━━ this is `boolean`
+  │                                            │
+  │                                            declared as `integer` here
+  │
+  ├ note: Skate never converts values implicitly: a value is used where its type fits.
+  ╰ help: make this an `integer`, or change the annotation to `boolean`

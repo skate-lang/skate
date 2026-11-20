@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a default can't fail, so `try` in one has nowhere to pass a failure"
+---
+error[E0513]: the default for `port` can't fail, so `try` has nowhere to pass a failure
+  ╭▸ src/index.sk8:7:35
+  │
+7 │ type Settings = { port: integer = try readPort() };
+  │                                   ━━━━━━━━━━━━━━ a failure here would have nowhere to go
+  │
+  ├ note: A default runs wherever its value is left out, and none of those places expects a failure from it.
+  ╰ help: say what to use when it fails, with `??` instead of `try`, or leave the default off and give `port` a value wherever it's left out

@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a default can't read the record's other fields, however many it names"
+---
+error[E0230]: the default for `area` can't read the field `width`
+  ╭▸ src/index.sk8:5:65
+  │
+5 │ type Shape = { width: integer, height: integer, area: integer = width * height };
+  │                                                                 ━━━━━ a field of `Shape`, not a value in scope
+  │
+  ╰ note: A default is worked out before the record exists, so it can use the file's constants and functions, not the other fields.
+help: compute `area` from the record each time it's read, with a getter: `getter area: integer = (self) => self.width * self.height`
+  ╭╴
+5 - type Shape = { width: integer, height: integer, area: integer = width * height };
+5 + type Shape = { width: integer, height: integer, getter area: integer = (self) => self.width * self.height };
+  ╰╴

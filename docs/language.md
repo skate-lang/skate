@@ -137,10 +137,29 @@ type Admin extends User = { permissions: string[] };
 
 - Named record types are **nominal** and carry a runtime type tag; anonymous records are structural.
 - **Construction:** `TypeName(value)` checks a value against the type and tags it: `NotFound({ id })`, `User(draft)`. An untyped literal is tagged where the expected type is a named record. For your own types, `TypeName(value)` only constructs: the value must already have the type's shape (there's no conversion hook), and passing a value that already is the type (`User(admin)`) is an error.
-- Optional fields are given explicitly: `displayName: null`.
+- A field that can be `null` is still written, `displayName: null`, unless the type gives it a default (*Field defaults*, below).
 - `extends` adds fields and inherits requirements, from one parent or several. It's data only: no classes, methods or behaviour inheritance. Recursive types are allowed.
 - **One name, one member.** A type's fields, `self` functions, properties and associated declarations share one set of names, so `value.name` and `Type.name` each mean one thing. This counts both ways through `extends`: a type can't declare a member beside a field it inherits, nor a field beside a member it inherits (E0215). The second half is the one that would otherwise go unseen — a field doesn't replace the parent's function, so the name would give the field when read on the subtype and call the function when the same value is passed as the parent, and with a `property` the two aren't even spelled differently. A subtype answers a name its own way through a **requirement** on the parent, not by shadowing it. The rule holds inside the standard library, and a `self` function declared for a type's subtypes (`self: $M extends Message`) takes the name on every one of them.
 - `type A = B` is an alias: another name for the same type, interchangeable with it. An alias may take type arguments, `type Step<$Context> = …` (see *Generics*). A new type of its own needs a record body, or `opaque(B)` below.
+
+### Field defaults
+
+```sk8
+type Settings = {
+    theme: 'light' | 'dark' = 'light',
+    pageSize: integer = 20,
+    title: string,
+};
+
+constant settings = Settings({ title: 'Guestbook' });   // theme: 'light', pageSize: 20
+```
+
+- **`field: T = value` gives a field a default: what it has when it's left out.** Every other field is written, even one that can be `null` (E0305); `| null` says only that the field may hold `null`, and a field that may be left out is `note: string | null = null`. The type is always written (E0172).
+- **Wherever a value is built, a field left out takes its default:** a record literal given to `Settings(…)`, an annotation, an argument or a return; `Settings(draft)` from a record lacking the field (one the record has is copied, so `Settings(draft)` and `Settings({ title })` agree); and a literal whose spreads don't bring it (`{ ...overrides, title }`). A spread of a value that has the field always brings it, so copying a value never resets a field to its default.
+- **A default is any expression of the field's type, run each time the field is left out**, as a parameter's default is: never when the field is given, never once at load. It sees the file's top level (its constants, functions and imports), not the record's other fields (E0230; a member worked out from the others is a getter, and a default taking `self` is E0229) nor anything local to where the type is written, and it can't fail (E0513: write `?? …` for a value that might be missing). **The fields written run first, in the order written; then the defaults of those left out, in the type's order; then each field's setter**, which a default passes through like any value.
+- **A subtype inherits its parents' defaults.** A generic record's default must fit every type argument (`items: $Item[] = []`, `next: $Cursor | null = null`; `meta: $Meta = {}` is E0304). A requirement or a hook has no default (E0231).
+- **A default isn't part of the value.** `Settings({ title: 'x' }) == Settings({ title: 'x', theme: 'light', pageSize: 20 })`, and `Json.encode` writes every field. Changing a default changes how every value built or decoded without the field reads.
+- **A record type with no name takes defaults too**, `(options: { term: string, limit: integer = 10 })`, where it is written: two record types that differ only by their defaults are the same type.
 
 ### Opaque types
 

@@ -16,8 +16,8 @@ use skate_syntax::{Parse, SyntaxNode, trimmed_range};
 
 use crate::collect::{name_range, name_text, span};
 use crate::types::{
-    AliasName, Field, FloatKind, FnParam, FnType, IntKind, Lit, Requirement, TypeDecl, TypeDeclId,
-    TypeId, TypeKind, TypeParamId, Types,
+    AliasName, DefaultAt, Field, FloatKind, FnParam, FnType, IntKind, Lit, Requirement, TypeDecl,
+    TypeDeclId, TypeId, TypeKind, TypeParamId, Types,
 };
 use crate::{Analysis, DefId, DefKind, Resolution};
 
@@ -93,6 +93,19 @@ pub(crate) struct VarOwner {
 /// Where a type declaration is: its file and the start of its name.
 type DeclKey = (FileId, usize);
 
+/// A field's default as the checker lowers it: the field it belongs to,
+/// and the type the value must have.
+#[derive(Debug, Clone)]
+pub(crate) struct DefaultField {
+    /// The record type's name, or `type` for one written without a name.
+    pub owner: String,
+    pub name: String,
+    /// The field's type as declared, type variables and all.
+    pub ty: TypeId,
+    /// Where the field's type is written, for a mismatch to point at.
+    pub annotation: std::ops::Range<usize>,
+}
+
 pub(crate) struct Signatures {
     pub types: Types,
     /// Declared types, by where their name is declared.
@@ -103,6 +116,9 @@ pub(crate) struct Signatures {
     pub generic_aliases: Vec<GenericAlias>,
     /// Every use of an alias, in the order lowered.
     pub alias_sites: Vec<AliasSite>,
+    /// Each field default lowered so far, by where it's written: what
+    /// the checker needs to lower it to a function.
+    pub field_defaults: HashMap<DefaultAt, DefaultField>,
     /// Type declarations by where their name is, for lowering on demand.
     decl_nodes: HashMap<DeclKey, SyntaxNode>,
     /// Declarations being lowered, to catch `type A = B; type B = A;`.
@@ -463,7 +479,9 @@ impl Signatures {
         let self_param = self.types.add_param("Self");
         if let Some(body) = &body {
             for field in body.children().filter(|c| c.kind() == RECORD_TYPE_FIELD) {
-                if let Some(lowered) = self.lower_field(analysis, file, &field, &mut vars) {
+                if let Some(lowered) =
+                    self.lower_field(analysis, file, &field, &mut vars, Some(&name))
+                {
                     if lowered.is_hook() {
                         if !hooks.contains(&lowered.name) {
                             hooks.push(lowered.name);
@@ -551,30 +569,78 @@ impl Signatures {
     }
 
     /// A data field of a record type; requirements (members whose type
-    /// takes `self`) and hooks are a later stage's.
+    /// takes `self`) and hooks are a later stage's. `owner` is the
+    /// record type's name, when it has one.
     fn lower_field(
         &mut self,
         analysis: &mut Analysis,
         file: FileId,
         field: &SyntaxNode,
         vars: &mut TypeVars,
+        owner: Option<&str>,
     ) -> Option<Field> {
         let name = field.children().find(|c| c.kind() == NAME)?;
         let name = name_text(&name);
+        let default = field.children().find(|c| c.kind() == DEFAULT);
         if name.starts_with('@') {
+            if let Some(default) = &default {
+                analysis
+                    .diagnostics
+                    .push(crate::check::defaults::default_on_requirement(
+                        file, field, default, &name, owner,
+                    ));
+            }
             // A hook requirement: a marker the constraint checks look for.
-            return Some(Field {
-                name,
-                ty: self.types.void,
-            });
+            return Some(Field::new(name, self.types.void));
         }
         let annotation = field.children().find(|c| c.kind() == TYPE_ANNOTATION)?;
         let ty_node = annotation.children().find(|c| c.kind().is_type())?;
         if is_requirement(&ty_node) {
+            if let Some(default) = &default {
+                analysis
+                    .diagnostics
+                    .push(crate::check::defaults::default_on_requirement(
+                        file, field, default, &name, owner,
+                    ));
+            }
             return None;
         }
         let ty = self.lower(analysis, file, &ty_node, vars);
-        Some(Field { name, ty })
+        let mut lowered = Field::new(name, ty);
+        let Some(default) = default else {
+            return Some(lowered);
+        };
+        // `label: string = (self) => …` is a getter without its keyword.
+        if let Some(owner) = owner
+            && ty_node.kind() != FUNCTION_TYPE
+            && let Some(diagnostic) =
+                crate::check::defaults::getter_without_keyword(file, field, &default, owner)
+        {
+            analysis.diagnostics.push(diagnostic);
+            // Still defaulted, so the field isn't also reported missing;
+            // with nothing to lower, a construction relying on it is an
+            // error, as the program already has one.
+            lowered.default = Some(DefaultAt {
+                file,
+                offset: trimmed_range(&default).start as u32,
+            });
+            return Some(lowered);
+        }
+        let at = DefaultAt {
+            file,
+            offset: trimmed_range(&default).start as u32,
+        };
+        self.field_defaults.insert(
+            at,
+            DefaultField {
+                owner: owner.unwrap_or("type").to_string(),
+                name: lowered.name.clone(),
+                ty,
+                annotation: trimmed_range(&ty_node),
+            },
+        );
+        lowered.default = Some(at);
+        Some(lowered)
     }
 
     /// Lowers a type expression.
@@ -661,7 +727,7 @@ impl Signatures {
                 for field in node.children().filter(|c| c.kind() == RECORD_TYPE_FIELD) {
                     // A shape with hooks (`{ @add }`) is a generic
                     // constraint; a requirement is a later stage's.
-                    match self.lower_field(analysis, file, &field, vars) {
+                    match self.lower_field(analysis, file, &field, vars, None) {
                         Some(lowered) => fields.push(lowered),
                         None => return self.types.error,
                     }
@@ -1363,6 +1429,7 @@ pub(crate) fn collect(
         functions: HashMap::new(),
         generic_aliases: Vec::new(),
         alias_sites: Vec::new(),
+        field_defaults: HashMap::new(),
         decl_nodes: HashMap::new(),
         in_progress: Vec::new(),
         def_keys: HashMap::new(),

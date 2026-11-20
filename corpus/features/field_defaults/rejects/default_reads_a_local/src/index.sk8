@@ -1,0 +1,9 @@
+// feature: a default sees the file's top level, not what's local to where its type is written
+// describes: "Field defaults"
+// expect: error E0230
+
+export constant main = (): integer => {
+    constant fallback = 3;
+    type Sized = { size: integer = fallback };
+    return Sized({}).size;
+};

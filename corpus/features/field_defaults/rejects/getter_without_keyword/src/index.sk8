@@ -1,0 +1,11 @@
+// feature: a default taking `self` is a getter written without `getter`
+// describes: "Field defaults"
+// expect: error E0229
+
+type Product = {
+    title: string,
+    sku: string,
+    label: string = (self) => `{self.title} ({self.sku})`,
+};
+
+export constant main = (): string => Product({ title: 'Mug', sku: 'm-1' }).label;

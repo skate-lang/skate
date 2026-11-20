@@ -193,6 +193,7 @@ impl Checker<'_> {
         self.sig.types.intern(TypeKind::Record(vec![Field {
             name: "@toString".to_string(),
             ty: void,
+            default: None,
         }]))
     }
 
@@ -223,6 +224,7 @@ impl Checker<'_> {
             params.fields.push(Field {
                 name: name.to_string(),
                 ty,
+                default: None,
             });
             params.from.push(node.clone());
             return true;

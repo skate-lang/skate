@@ -98,9 +98,32 @@ pub enum Lit {
 pub struct Field {
     pub name: String,
     pub ty: TypeId,
+    /// `theme: string = 'light'`: what the field has when it's left out
+    /// of a value being built or decoded. A record type with no name
+    /// carries it too, but structural comparison ignores it: two shapes
+    /// that differ only by a default fit each other.
+    pub default: Option<DefaultAt>,
+}
+
+/// Where a field's default is written: the file, and where its `DEFAULT`
+/// node starts. The checker lowers each to a function once, which every
+/// construction and decode that leaves the field out calls.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct DefaultAt {
+    pub file: FileId,
+    pub offset: u32,
 }
 
 impl Field {
+    /// A field with no default.
+    pub fn new(name: impl Into<String>, ty: TypeId) -> Self {
+        Field {
+            name: name.into(),
+            ty,
+            default: None,
+        }
+    }
+
     /// A hook a shape requires, `{ @add }`, rather than a field.
     pub fn is_hook(&self) -> bool {
         self.name.starts_with('@')
@@ -785,6 +808,7 @@ impl Types {
                         .map(|field| Field {
                             name: field.name.clone(),
                             ty: self.substitute(field.ty, &map),
+                            default: field.default,
                         })
                         .collect(),
                 )
@@ -826,6 +850,7 @@ impl Types {
                     .map(|f| Field {
                         name: f.name,
                         ty: self.substitute(f.ty, map),
+                        default: f.default,
                     })
                     .collect(),
             ),
@@ -1328,20 +1353,24 @@ mod tests {
             Field {
                 name: "name".into(),
                 ty: s,
+                default: None,
             },
             Field {
                 name: "id".into(),
                 ty: i,
+                default: None,
             },
         ]));
         let b = types.intern(TypeKind::Record(vec![
             Field {
                 name: "id".into(),
                 ty: i,
+                default: None,
             },
             Field {
                 name: "name".into(),
                 ty: s,
+                default: None,
             },
         ]));
         assert_eq!(a, b);
@@ -1355,6 +1384,7 @@ mod tests {
         let name_field = Field {
             name: "name".into(),
             ty: s,
+            default: None,
         };
         let user = decl(&mut types, "User", vec![name_field.clone()]);
         let admin = decl(
@@ -1365,6 +1395,7 @@ mod tests {
                 Field {
                     name: "level".into(),
                     ty: i,
+                    default: None,
                 },
             ],
         );

@@ -1,0 +1,9 @@
+// feature: a default can't fail, so `try` in one has nowhere to pass a failure
+// describes: "Field defaults"
+// expect: error E0513
+
+constant readPort = (): Result<integer, Error> => ok(8080);
+
+type Settings = { port: integer = try readPort() };
+
+export constant main = (): integer => Settings({}).port;

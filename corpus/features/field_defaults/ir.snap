@@ -1,0 +1,230 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a field's default is what it has when it's left out: of a record literal (given to `T(…)`, an annotation or a parameter), of `T(value)` from a record lacking it, and of a spread that doesn't bring it; it runs each time, after the fields written, then the setters; a written value or a spread's is kept; a subtype inherits it, a generic record's fits every argument, and a record type with no name takes one too"
+---
+global g15 log: Shared<string> = index.log
+global g16 limit: integer = index.limit
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, UpgradeRequired => @skate.http.UpgradeRequired.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, UpgradeRequired => @skate.http.UpgradeRequired.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, WebSocketClosed => @skate.http.WebSocketClosed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, EventStreamClosed => @skate.http.EventStreamClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, ReadError => @skate.io.ReadError.message, OpenError => @skate.io.OpenError.message, RemoveError => @skate.io.RemoveError.message, LockBusy => @skate.lock.LockBusy.message, InvalidAddress => @skate.network.InvalidAddress.message, QrTooLong => @skate.qr.QrTooLong.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message
+dispatch r3 Writer.write: Stdout => @skate.io.Stdout.write, Stderr => @skate.io.Stderr.write, FileWriter => @skate.io.FileWriter.write
+dispatch r4 Reader.read: FileReader => @skate.io.FileReader.read
+dispatch r5 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r6 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r7 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r8 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r9 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+fn index.mark(name%0: string): string {
+    let before%1: string = call @skate.process.Shared.get(g15)
+    call @skate.process.Shared.set(g15, if(equal(before%1, ""), name%0, add(add(before%1, " "), name%0)))
+    return name%0
+}
+
+fn index.taken(): string {
+    let ran%0: string = call @skate.process.Shared.get(g15)
+    call @skate.process.Shared.set(g15, "")
+    return ran%0
+}
+
+fn index.a(a%0: string): string {
+    call index.mark("gate")
+    return a%0
+}
+
+fn index.sku(sku%0: string): string {
+    return call @skate.string.string.toUpperCase(call @skate.string.string.trim(sku%0))
+}
+
+fn index.search(options%0: { limit: integer, term: string }): string {
+    return add(add(options%0.term#1, ":"), to_text(options%0.limit#0))
+}
+
+fn index.settle(settings%0: Settings): Settings {
+    return settings%0
+}
+
+fn index.local(): string {
+    return to_text({
+        let default%0: integer = call index.Sized#default.size()
+        Sized { "box", default%0 }
+    }.size#1)
+}
+
+fn index.main(): { built: string, copied: string, each: string, encoded: string, equal: string, generic: string, given: string, inherited: string, inline: string, local: string, nullable: string, order: string, setter: string, spread: string, value: string } {
+    let guestbook%3: Settings = {
+        let default%0: 'light' | 'dark' = call index.Settings#default.theme()
+        let default%1: integer = call index.Settings#default.pageSize()
+        let default%2: integer | null = call index.Settings#default.retries()
+        Settings { default%0, default%1, "Guestbook", default%2 }
+    }
+    let annotated%6: Settings = {
+        let default%4: 'light' | 'dark' = call index.Settings#default.theme()
+        let default%5: integer | null = call index.Settings#default.retries()
+        Settings { default%4, 50: integer, "Shop", default%5 }
+    }
+    let passed%10: Settings = call index.settle({
+        let default%7: 'light' | 'dark' = call index.Settings#default.theme()
+        let default%8: integer = call index.Settings#default.pageSize()
+        let default%9: integer | null = call index.Settings#default.retries()
+        Settings { default%7, default%8, "Blog", default%9 }
+    })
+    {
+        let default%11: string = call index.Stamped#default.stamp()
+        Stamped { default%11 }
+    }
+    {
+        let default%12: string = call index.Stamped#default.stamp()
+        Stamped { default%12 }
+    }
+    let each%13: string = call index.taken()
+    {
+        let written%14: string = call index.mark("b")
+        let written%15: string = call index.mark("a")
+        let default%16: string = call index.Ordered#default.c()
+        let default%17: string = call index.Ordered#default.d()
+        Ordered { call index.a(written%15), written%14, default%16, default%17 }
+    }
+    let order%18: string = call index.taken()
+    let draft%19: { pageSize: integer, title: string } = record { 5: integer, "Draft" }
+    let darkDraft%20: { theme: 'light' | 'dark', title: string } = record { coerce("dark" to 'light' | 'dark'), "Dark" }
+    let overrides%21: { pageSize: integer } = record { 50: integer }
+    let fromSpread%26: Settings = {
+        let spread%22: { pageSize: integer } = overrides%21
+        let title%23: string = "Spread"
+        let default%24: 'light' | 'dark' = call index.Settings#default.theme()
+        let default%25: integer | null = call index.Settings#default.retries()
+        Settings { default%24, spread%22.pageSize#0, title%23, default%25 }
+    }
+    let dark%30: Settings = {
+        let written%27: 'light' | 'dark' = coerce("dark" to 'light' | 'dark')
+        let default%28: integer = call index.Settings#default.pageSize()
+        let default%29: integer | null = call index.Settings#default.retries()
+        Settings { written%27, default%28, "Dark", default%29 }
+    }
+    let wider%33: Settings = {
+        let spread%31: Settings = dark%30
+        let pageSize%32: integer = 100: integer
+        Settings { spread%31.theme#0, pageSize%32, spread%31.title#2, spread%31.retries#3 }
+    }
+    let page%36: Page<integer> = {
+        let default%34: integer[] = call index.Page#default.items()
+        let default%35: string | null = call index.Page#default.next()
+        Page { default%34, 0: integer, default%35 }
+    }
+    let other%40: Page<string, integer> = {
+        let written%37: string[] = []: string[]
+        let default%38: integer = call index.Page#default.total()
+        let default%39: integer | null = call index.Page#default.next()
+        Page { written%37, default%38, default%39 }
+    }
+    return record { add(add(add(add(to_text(guestbook%3.pageSize#1), " "), to_text(annotated%6.pageSize#1)), " "), to_text(passed%10.theme#0)), add(add(to_text(wider%33.theme#0), " "), to_text(wider%33.pageSize#1)), each%13, call @skate.json.Json.encode(guestbook%3, type Settings), add(add(to_text(equal(guestbook%3, Settings { coerce("light" to 'light' | 'dark'), 20: integer, "Guestbook", coerce(3: integer to integer | null) })), " "), to_text(equal(guestbook%3, {
+        let default%41: 'light' | 'dark' = call index.Settings#default.theme()
+        let default%42: integer | null = call index.Settings#default.retries()
+        Settings { default%41, 21: integer, "Guestbook", default%42 }
+    }))), add(add(add(add(add(add(to_text(call @skate.array.$Item[].length(page%36.items#0)), " "), or_else(page%36.next#2, "none")), " "), to_text(call @skate.array.$Item[].length(other%40.items#0))), " "), to_text(or_else(other%40.next#2, -1: integer))), to_text(Guarded { true }.flag#0), add(add(to_text({
+        let default%43: 'member' | 'admin' = call index.Account#default.role()
+        Staff { "kim@example.test", default%43, 7: integer }
+    }.role#1), " "), to_text(Staff { "lee@example.test", coerce("admin" to 'member' | 'admin'), 8: integer }.role#1)), add(add(call index.search({
+        let default%44: integer = call index.type#default.limit()
+        record { default%44, "a" }
+    }), " "), call index.search(record { 2: integer, "b" })), call index.local(), add(add(add(add(to_text(or_else(guestbook%3.retries#3, -1: integer)), " "), to_text(or_else({
+        let written%45: integer | null = coerce(null to integer | null)
+        let default%46: 'light' | 'dark' = call index.Settings#default.theme()
+        let default%47: integer = call index.Settings#default.pageSize()
+        Settings { default%46, default%47, "x", written%45 }
+    }.retries#3, -1: integer))), " "), to_text(or_else({
+        let written%48: integer | null = coerce(5: integer to integer | null)
+        let default%49: 'light' | 'dark' = call index.Settings#default.theme()
+        let default%50: integer = call index.Settings#default.pageSize()
+        Settings { default%49, default%50, "x", written%48 }
+    }.retries#3, -1: integer))), order%18, {
+        let default%51: string = call index.Product#default.sku()
+        Product { call index.sku(default%51) }
+    }.sku#0, add(add(to_text(fromSpread%26.theme#0), " "), to_text(fromSpread%26.pageSize#1)), add(add(add(add(add(add({
+        let value%52: { pageSize: integer, title: string } = draft%19
+        let default%53: 'light' | 'dark' = call index.Settings#default.theme()
+        let default%54: integer | null = call index.Settings#default.retries()
+        Settings { default%53, value%52.pageSize#0, value%52.title#1, default%54 }
+    }.title#2, " "), to_text({
+        let value%55: { pageSize: integer, title: string } = draft%19
+        let default%56: 'light' | 'dark' = call index.Settings#default.theme()
+        let default%57: integer | null = call index.Settings#default.retries()
+        Settings { default%56, value%55.pageSize#0, value%55.title#1, default%57 }
+    }.pageSize#1)), " "), to_text({
+        let value%58: { pageSize: integer, title: string } = draft%19
+        let default%59: 'light' | 'dark' = call index.Settings#default.theme()
+        let default%60: integer | null = call index.Settings#default.retries()
+        Settings { default%59, value%58.pageSize#0, value%58.title#1, default%60 }
+    }.theme#0)), " "), to_text({
+        let value%61: { theme: 'light' | 'dark', title: string } = darkDraft%20
+        let default%62: integer = call index.Settings#default.pageSize()
+        let default%63: integer | null = call index.Settings#default.retries()
+        Settings { value%61.theme#0, default%62, value%61.title#1, default%63 }
+    }.theme#0)) }
+}
+
+fn index.log(): Shared<string> {
+    return call @skate.process.Shared.create("", type string)
+}
+
+fn index.limit(): integer {
+    return 10: integer
+}
+
+fn index.Sized#default.size(): integer {
+    return 3: integer
+}
+
+fn index.Settings#default.theme(): 'light' | 'dark' {
+    return coerce("light" to 'light' | 'dark')
+}
+
+fn index.Settings#default.pageSize(): integer {
+    return 20: integer
+}
+
+fn index.Settings#default.retries(): integer | null {
+    return coerce(3: integer to integer | null)
+}
+
+fn index.Stamped#default.stamp(): string {
+    return call index.mark("stamp")
+}
+
+fn index.Ordered#default.c(): string {
+    return call index.mark("c")
+}
+
+fn index.Ordered#default.d(): string {
+    return call index.mark("d")
+}
+
+fn index.Page#default.items(): $Item[] {
+    return []: $Item[]
+}
+
+fn index.Page#default.next(): $Cursor | null {
+    return coerce(null to $Cursor | null)
+}
+
+fn index.Page#default.total(): integer {
+    return 0: integer
+}
+
+fn index.Account#default.role(): 'member' | 'admin' {
+    return coerce("member" to 'member' | 'admin')
+}
+
+fn index.type#default.limit(): integer {
+    return g16
+}
+
+fn index.Product#default.sku(): string {
+    return "  ab  "
+}
+
+fn index.Guarded#default.flag(): boolean {
+    return coerce(panic("a default that runs when the field is given") to boolean)
+}

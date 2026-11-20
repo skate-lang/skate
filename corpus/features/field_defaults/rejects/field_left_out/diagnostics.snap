@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a field with no default is written, even one that can be `null`; the note names the fields that have one"
+---
+error[E0305]: `Settings` needs the field `note`
+   ╭▸ src/index.sk8:12:48
+   │
+12 │ export constant main = (): integer => Settings({ title: 'x' }).pageSize;
+   │                                                ━━━━━━━━━━━━━━ the field `note` is missing
+   │
+   ╰ note: Every field is written out unless its type gives it a default, even one that can be `null`: a missing field is more often a mistake than a choice. `theme` and `pageSize` have defaults here, so they may be left out.
+help: add the field `note`
+   ╭╴
+12 │ export constant main = (): integer => Settings({ title: 'x', note: null }).pageSize;
+   ╰╴                                                           ++++++++++++

@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a generic record's default fits every type argument"
+---
+error[E0304]: the default for `meta` has to fit every `$Meta`, and `{}` fits only one
+  ╭▸ src/index.sk8:5:64
+  │
+5 │ type Page<$Item, $Meta> = { items: $Item[] = [], meta: $Meta = {} };
+  │                                                        ┬────   ━━ fits only where `$Meta` is `{}`
+  │                                                        │
+  │                                                        declared as `$Meta` here
+  │
+  ├ note: A record built without `meta` gets this value whatever `$Meta` is there, so it has to be a `$Meta` for every one.
+  ╰ help: let the field be empty instead: `meta: $Meta | null = null`, or leave the default off

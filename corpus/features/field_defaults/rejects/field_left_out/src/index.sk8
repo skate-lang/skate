@@ -1,0 +1,12 @@
+// feature: a field with no default is written, even one that can be `null`; the note names the fields that have one
+// describes: "Field defaults"
+// expect: error E0305
+
+type Settings = {
+    theme: 'light' | 'dark' = 'light',
+    pageSize: integer = 20,
+    title: string,
+    note: string | null,
+};
+
+export constant main = (): integer => Settings({ title: 'x' }).pageSize;

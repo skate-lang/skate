@@ -202,13 +202,18 @@ impl Checker<'_> {
             Target::Nowhere(ret) => {
                 let _ = self.infer(&value_node);
                 let shown = self.sig.types.display(ret);
-                self.analysis.diagnostics.push(cannot_fail(
-                    file,
-                    trimmed_range(node),
-                    "fail",
-                    &shown,
-                    self.ret_range(),
-                ));
+                let diagnostic = match self.defaulted_name() {
+                    Some(name) => crate::check_errors::default_cannot_fail(
+                        file,
+                        trimmed_range(node),
+                        "fail",
+                        &name,
+                    ),
+                    None => {
+                        cannot_fail(file, trimmed_range(node), "fail", &shown, self.ret_range())
+                    }
+                };
+                self.analysis.diagnostics.push(diagnostic);
                 return self.diverge_error(node);
             }
             Target::Collect => {
@@ -299,13 +304,16 @@ impl Checker<'_> {
             }
             Target::Nowhere(ret) => {
                 let shown = self.sig.types.display(ret);
-                self.analysis.diagnostics.push(cannot_fail(
-                    file,
-                    trimmed_range(node),
-                    "try",
-                    &shown,
-                    self.ret_range(),
-                ));
+                let diagnostic = match self.defaulted_name() {
+                    Some(name) => crate::check_errors::default_cannot_fail(
+                        file,
+                        trimmed_range(node),
+                        "try",
+                        &name,
+                    ),
+                    None => cannot_fail(file, trimmed_range(node), "try", &shown, self.ret_range()),
+                };
+                self.analysis.diagnostics.push(diagnostic);
             }
             Target::Collect => self.frame().errors.push(error),
             Target::Anything => {}

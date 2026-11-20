@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a field's default needs the field's type before it"
+---
+error[E0172]: the field `theme` needs its type
+  ╭▸ src/index.sk8:5:25
+  │
+5 │ type Settings = { theme = 'light', title: string };
+  │                         ━ add `: <type>` before `=`
+  │
+  ├ note: A field's type is always written, so the type's body says what every member is.
+  ╰ help: write the type, then the default: `theme: string = 'light'`
+help: write `: string`
+  ╭╴
+5 │ type Settings = { theme: string = 'light', title: string };
+  ╰╴                       ++++++++

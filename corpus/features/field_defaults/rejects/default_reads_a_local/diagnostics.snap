@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a default sees the file's top level, not what's local to where its type is written"
+---
+error[E0230]: the default for `size` can't read `fallback`, which is local to where the type is written
+  ╭▸ src/index.sk8:7:36
+  │
+6 │     constant fallback = 3;
+  │              ──────── declared here
+7 │     type Sized = { size: integer = fallback };
+  │                                    ━━━━━━━━ not visible to a default
+  │
+  ├ note: A default runs wherever a value of the type is built or decoded, so it sees the file's top level and nothing local to one place.
+  ╰ help: declare `fallback` at the file's top level, or leave the default off and give `size` where the record is built

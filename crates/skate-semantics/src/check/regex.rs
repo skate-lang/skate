@@ -285,6 +285,7 @@ impl Checker<'_> {
                     fields.push(Field {
                         name: group.name.clone(),
                         ty,
+                        default: None,
                     });
                 }
                 continue;
@@ -315,6 +316,7 @@ impl Checker<'_> {
             fields.push(Field {
                 name: name.clone(),
                 ty,
+                default: None,
             });
         }
         if hir.properties().minimum_len() == Some(0) && splices.is_empty() {

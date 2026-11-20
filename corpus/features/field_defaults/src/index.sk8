@@ -1,0 +1,132 @@
+// feature: a field's default is what it has when it's left out: of a record literal (given to `T(…)`, an annotation or a parameter), of `T(value)` from a record lacking it, and of a spread that doesn't bring it; it runs each time, after the fields written, then the setters; a written value or a spread's is kept; a subtype inherits it, a generic record's fits every argument, and a record type with no name takes one too
+// describes: "Field defaults"
+// expect: { built: '20 50 light', copied: 'dark 100', each: 'stamp stamp', encoded: '{"theme":"light","pageSize":20,"title":"Guestbook","retries":3}', equal: 'true false', generic: '0 none 0 -1', given: 'true', inherited: 'member admin', inline: 'a:10 b:2', local: '3', nullable: '3 -1 5', order: 'b a c d gate', setter: 'AB', spread: 'light 50', value: 'Draft 5 light dark' }
+
+import @skate.json [Json];
+import @skate.process [Shared];
+
+// What has run so far, in the order it ran.
+constant log = Shared.create('');
+
+// Writes `name` down and gives it back.
+constant mark = (name: string): string => {
+    constant before = log.get();
+    log.set((before == '') ? name : `{before} {name}`);
+    return name;
+};
+
+// The log so far, emptied for the next construct.
+constant taken = (): string => {
+    constant ran = log.get();
+    log.set('');
+    return ran;
+};
+
+type Settings = {
+    theme: 'light' | 'dark' = 'light',
+    pageSize: integer = 20,
+    title: string,
+    // `null` and absent differ: left out, it's 3.
+    retries: integer | null = 3,
+};
+
+// A default runs only when the field is left out.
+type Guarded = { flag: boolean = panic('a default that runs when the field is given') };
+
+// Each construction runs the default again.
+type Stamped = { stamp: string = mark('stamp') };
+
+type Ordered = {
+    a: string,
+    setter a = (a) => {
+        mark('gate');
+        return a;
+    },
+
+    b: string,
+    c: string = mark('c'),
+    d: string = mark('d'),
+};
+
+// The default passes through the field's setter, as every value does.
+type Product = {
+    sku: string = '  ab  ',
+    setter sku = (sku) => sku.trim().toUpperCase(),
+};
+
+type Account = { email: string, role: 'member' | 'admin' = 'member' };
+type Staff extends Account = { badge: integer };
+
+type Page<$Item, $Cursor = string> = {
+    items: $Item[] = [],
+    total: integer = 0,
+    next: $Cursor | null = null,
+};
+
+constant limit = 10;
+
+// A record type with no name takes a default too.
+constant search = (options: { term: string, limit: integer = limit }): string =>
+    `{options.term}:{options.limit}`;
+
+constant settle = (settings: Settings): Settings => settings;
+
+constant local = (): string => {
+    type Sized = { name: string, size: integer = 3 };
+    return `{Sized({ name: 'box' }).size}`;
+};
+
+export constant main = (): {
+    built: string,
+    copied: string,
+    each: string,
+    encoded: string,
+    equal: string,
+    generic: string,
+    given: string,
+    inherited: string,
+    inline: string,
+    local: string,
+    nullable: string,
+    order: string,
+    setter: string,
+    spread: string,
+    value: string,
+} => {
+    constant guestbook = Settings({ title: 'Guestbook' });
+    constant annotated: Settings = { title: 'Shop', pageSize: 50 };
+    constant passed = settle({ title: 'Blog' });
+    Stamped({});
+    Stamped({});
+    constant each = taken();
+    Ordered({ b: mark('b'), a: mark('a') });
+    constant order = taken();
+    constant draft = { title: 'Draft', pageSize: 5 };
+    constant darkDraft: {
+        title: string,
+        theme: 'light' | 'dark',
+    } = { title: 'Dark', theme: 'dark' };
+    constant overrides = { pageSize: 50 };
+    constant fromSpread: Settings = { ...overrides, title: 'Spread' };
+    constant dark = Settings({ title: 'Dark', theme: 'dark' });
+    constant wider: Settings = { ...dark, pageSize: 100 };
+    constant page: Page<integer> = Page({ total: 0 });
+    constant other: Page<string, integer> = { items: [] };
+    return {
+        built: `{guestbook.pageSize} {annotated.pageSize} {passed.theme}`,
+        copied: `{wider.theme} {wider.pageSize}`,
+        each,
+        encoded: Json.encode(guestbook),
+        equal: `{guestbook == Settings({ title: 'Guestbook', theme: 'light', pageSize: 20, retries: 3 })} {guestbook == Settings({ title: 'Guestbook', pageSize: 21 })}`,
+        generic: `{page.items.length} {page.next ?? 'none'} {other.items.length} {other.next ?? -1}`,
+        given: `{Guarded({ flag: true }).flag}`,
+        inherited: `{Staff({ email: 'kim@example.test', badge: 7 }).role} {Staff({ email: 'lee@example.test', role: 'admin', badge: 8 }).role}`,
+        inline: `{search({ term: 'a' })} {search({ term: 'b', limit: 2 })}`,
+        local: local(),
+        nullable: `{guestbook.retries ?? -1} {Settings({ title: 'x', retries: null }).retries ?? -1} {Settings({ title: 'x', retries: 5 }).retries ?? -1}`,
+        order,
+        setter: Product({}).sku,
+        spread: `{fromSpread.theme} {fromSpread.pageSize}`,
+        value: `{Settings(draft).title} {Settings(draft).pageSize} {Settings(draft).theme} {Settings(darkDraft).theme}`,
+    };
+};

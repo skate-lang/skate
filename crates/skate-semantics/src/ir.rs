@@ -12,7 +12,7 @@ use std::ops::Range;
 use skate_diagnostics::FileId;
 
 use crate::DefId;
-use crate::types::{TypeDeclId, TypeId, Types};
+use crate::types::{DefaultAt, TypeDeclId, TypeId, Types};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct FunctionId(pub u32);
@@ -54,6 +54,10 @@ pub struct Module {
     /// Stored fields with a setter, by type and field position: the
     /// function every decoded value passes through, as a built one does.
     pub gates: Vec<(TypeDeclId, u32, FunctionId)>,
+    /// Every field default, by where it's written, sorted: the function
+    /// a decoder calls for a field whose key is absent, as a
+    /// construction leaving the field out does.
+    pub field_defaults: Vec<(DefaultAt, FunctionId)>,
     /// The files `embedFile` made part of the program, each once, read
     /// when it was checked: what `ExprKind::EmbeddedFile` indexes.
     pub embedded: Vec<crate::embed::Embedded>,
@@ -92,6 +96,15 @@ impl Module {
         self.symbols
             .get(id.0 as usize)
             .expect("symbols are assigned once lowering is done")
+    }
+
+    /// The function a field's default is lowered to: `None` when it
+    /// had errors, and so was never lowered.
+    pub fn field_default(&self, at: DefaultAt) -> Option<FunctionId> {
+        self.field_defaults
+            .binary_search_by_key(&at, |&(at, _)| at)
+            .ok()
+            .map(|i| self.field_defaults[i].1)
     }
 
     pub fn span(&self, id: SpanId) -> &(FileId, Range<usize>) {

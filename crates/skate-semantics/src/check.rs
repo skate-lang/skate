@@ -24,6 +24,7 @@ use crate::check_errors as errors;
 use crate::hooks::Hooks;
 
 mod conversions;
+pub(crate) mod defaults;
 mod embed;
 mod html;
 mod i18n;
@@ -175,6 +176,10 @@ struct Checker<'a> {
     /// A function reading a stored field that provides a required getter,
     /// by type and field.
     field_readers: HashMap<(crate::types::TypeDeclId, String), FunctionId>,
+    /// Each field default's function, once lowered.
+    field_defaults: HashMap<crate::types::DefaultAt, FunctionId>,
+    /// Each field default's value, by where the default is written.
+    default_nodes: HashMap<crate::types::DefaultAt, SyntaxNode>,
     /// The folder each of `module.embedded` was read from, parallel to it:
     /// the same path in two packages is two files.
     embedded_roots: Vec<Option<std::path::PathBuf>>,
@@ -224,6 +229,8 @@ pub(crate) fn check(
         placed: None,
         placed_setter: None,
         field_readers: HashMap::new(),
+        field_defaults: HashMap::new(),
+        default_nodes: HashMap::new(),
         embedded_roots: Vec::new(),
         translator_call_at: None,
         groups: HashMap::new(),
@@ -287,6 +294,7 @@ pub(crate) fn check(
         }
     }
     checker.collect_members(parsed);
+    checker.collect_field_defaults(parsed);
     checker.check_field_providers();
     checker.check_private_parents();
     checker.check_self_functions();
@@ -331,6 +339,7 @@ pub(crate) fn check(
     checker.fill_dispatch();
     checker.fill_operator_hooks();
     checker.fill_gates();
+    checker.fill_defaults();
     checker.collect_route_tables();
     // Globals are created once their initialiser is checked, after the
     // values it reads: creation order is evaluation order.
@@ -2053,10 +2062,12 @@ impl Checker<'_> {
             Field {
                 name: "key".to_string(),
                 ty: key,
+                default: None,
             },
             Field {
                 name: "value".to_string(),
                 ty: value,
+                default: None,
             },
         ]))
     }
@@ -2235,6 +2246,10 @@ impl Checker<'_> {
     }
 
     fn report_mismatch(&mut self, node: &SyntaxNode, found: TypeId, expected: TypeId) {
+        if let Some(diagnostic) = self.generic_default_mismatch(node, found, expected) {
+            self.analysis.diagnostics.push(diagnostic);
+            return;
+        }
         if let Some(diagnostic) = self.hook_mismatch(node, found, expected) {
             self.analysis.diagnostics.push(diagnostic);
             return;
@@ -2271,7 +2286,7 @@ impl Checker<'_> {
             errors::number_mismatch(file, at, &expected_text, &found_text)
         } else if let (TypeKind::Record(_), Some(named)) = (types.kind(found), expected_named)
             && {
-                let shape = self.shape_of(named);
+                let shape = self.shape_for(named, found);
                 self.sig.types.fits(found, shape)
             }
         {
@@ -2974,6 +2989,27 @@ impl Checker<'_> {
     /// The anonymous shape of a named type's fields.
     fn shape_of(&mut self, named: TypeId) -> TypeId {
         let fields = self.sig.types.fields(named).unwrap_or_default();
+        let fields = fields
+            .into_iter()
+            .map(|f| Field::new(f.name, f.ty))
+            .collect();
+        self.sig.types.intern(TypeKind::Record(fields))
+    }
+
+    /// The shape a record value of type `found` must have to build a
+    /// `named` from it: every field, apart from those with a default
+    /// that `found` hasn't got, which take their default.
+    fn shape_for(&mut self, named: TypeId, found: TypeId) -> TypeId {
+        let have = self.sig.types.fields(found).unwrap_or_default();
+        let fields = self
+            .sig
+            .types
+            .fields(named)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|f| f.default.is_none() || have.iter().any(|h| h.name == f.name))
+            .map(|f| Field::new(f.name, f.ty))
+            .collect();
         self.sig.types.intern(TypeKind::Record(fields))
     }
 
@@ -2984,6 +3020,8 @@ impl Checker<'_> {
         let have = self.sig.types.fields(found)?;
         for field in wanted {
             match have.iter().find(|h| h.name == field.name) {
+                // A field with a default may be left out.
+                None if field.default.is_some() => {}
                 None => return Some(format!("It has no field `{}`.", field.name)),
                 Some(h) if !self.sig.types.fits(h.ty, field.ty) => {
                     return Some(format!(
@@ -4500,8 +4538,18 @@ impl Checker<'_> {
                     Piece::Field(i) => vec![Field {
                         name: given[i].0.clone(),
                         ty: given[i].1.ty,
+                        default: None,
                     }],
-                    Piece::Spread(i) => self.sig.types.fields(spreads[i].0.ty).unwrap_or_default(),
+                    // A record with no name made from a spread has no
+                    // defaults: they belong to the type that declares them.
+                    Piece::Spread(i) => self
+                        .sig
+                        .types
+                        .fields(spreads[i].0.ty)
+                        .unwrap_or_default()
+                        .into_iter()
+                        .map(|f| Field::new(f.name, f.ty))
+                        .collect(),
                 };
                 for field in supplied {
                     match fields.iter_mut().find(|f| f.name == field.name) {
@@ -4597,8 +4645,14 @@ impl Checker<'_> {
                 !given.iter().any(|(n, _, _)| *n == f.name)
                     && !spread_fields.contains(&f.name)
                     && !meant.contains(&f.name)
+                    && f.default.is_none()
             })
             .map(|f| (f.name.clone(), self.sig.types.display(f.ty)))
+            .collect();
+        let defaulted: Vec<String> = fields
+            .iter()
+            .filter(|f| f.default.is_some())
+            .map(|f| f.name.clone())
             .collect();
         // A spread that was itself reported says nothing about which
         // fields are missing: whatever it would have supplied is
@@ -4628,6 +4682,7 @@ impl Checker<'_> {
                 range,
                 &subject,
                 &missing,
+                &defaulted,
                 insert_at,
                 leading_comma,
             ));
@@ -4766,7 +4821,25 @@ impl Checker<'_> {
                     written.push((at, value.clone()));
                 }
             }
-            let (stmts, mut placed) = self.evaluated_as_written(written);
+            // A field left out takes its default, worked out after every
+            // field written, in the type's declared order.
+            let defaulted: Vec<usize> = (0..fields.len())
+                .filter(|&at| {
+                    fields[at].default.is_some() && !written.iter().any(|(slot, _)| *slot == at)
+                })
+                .collect();
+            let (mut stmts, mut placed) = if defaulted.is_empty() {
+                self.evaluated_as_written(written)
+            } else {
+                self.evaluated_first(written)
+            };
+            let file = self.file();
+            let span = self.span(file, trimmed_range(node));
+            for at in defaulted {
+                let value = self.default_value(&fields[at], span);
+                let value = self.temporary("default", value, &mut stmts);
+                placed.push((at, value));
+            }
             let values: Vec<Expr> = fields
                 .iter()
                 .enumerate()
@@ -4852,7 +4925,15 @@ impl Checker<'_> {
                     break;
                 }
             }
-            let value = value.unwrap_or_else(|| missing(field.ty));
+            let value = match value {
+                Some(value) => value,
+                // Left out by every part: its default, after the parts.
+                None if field.default.is_some() => {
+                    let value = self.default_value(field, span);
+                    self.temporary("default", value, &mut stmts)
+                }
+                None => missing(field.ty),
+            };
             values.push(self.as_wider(value, field.ty));
         }
         if let Some(decl) = tag {
@@ -4882,20 +4963,6 @@ impl Checker<'_> {
         &mut self,
         written: Vec<(usize, Expr)>,
     ) -> (Vec<Stmt>, Vec<(usize, Expr)>) {
-        // A constant gives the same value whenever it's read, and does
-        // nothing else. A local doesn't count: a later value may be a
-        // `mutable self` call that changes it.
-        let settled = |value: &Expr| {
-            matches!(
-                value.kind,
-                ExprKind::Const(_)
-                    | ExprKind::Null
-                    | ExprKind::Global(_)
-                    | ExprKind::Function(_)
-                    | ExprKind::TypeArg(_)
-                    | ExprKind::EmbeddedFile(_)
-            )
-        };
         let places: Vec<usize> = written
             .iter()
             .filter(|(_, value)| !settled(value))
@@ -4904,6 +4971,23 @@ impl Checker<'_> {
         if places.is_sorted() {
             return (Vec::new(), written);
         }
+        let mut stmts = Vec::new();
+        let placed = written
+            .into_iter()
+            .map(|(at, value)| {
+                if settled(&value) {
+                    return (at, value);
+                }
+                (at, self.temporary("written", value, &mut stmts))
+            })
+            .collect();
+        (stmts, placed)
+    }
+
+    /// Values written in one order and used in another, each run in the
+    /// order written before anything else is: what a record with
+    /// defaults needs, since its defaults run after every field written.
+    fn evaluated_first(&mut self, written: Vec<(usize, Expr)>) -> (Vec<Stmt>, Vec<(usize, Expr)>) {
         let mut stmts = Vec::new();
         let placed = written
             .into_iter()
@@ -6747,23 +6831,25 @@ impl Checker<'_> {
             ));
             return Expr { ty, ..value };
         }
-        let shape = self.shape_of(ty);
+        let shape = self.shape_for(ty, value.ty);
         if matches!(self.sig.types.kind(value.ty), TypeKind::Record(_))
             && self.sig.types.fits(value.ty, shape)
         {
-            // Copy the fields into a tagged record.
+            // Copy the fields into a tagged record; one the value lacks
+            // takes its default, after the value is read.
             let fields = self.sig.types.fields(ty).unwrap_or_default();
             let source_fields = self.sig.types.fields(value.ty).unwrap_or_default();
             let temp = self.new_local("value", value.ty, false);
             let span = value.span;
             let source_ty = value.ty;
+            let mut stmts = Vec::new();
             let values = fields
                 .iter()
                 .map(|f| {
-                    let index = source_fields
-                        .iter()
-                        .position(|s| s.name == f.name)
-                        .unwrap_or(0);
+                    let Some(index) = source_fields.iter().position(|s| s.name == f.name) else {
+                        let value = self.default_value(f, span);
+                        return self.temporary("default", value, &mut stmts);
+                    };
                     let get = Expr {
                         kind: ExprKind::GetField(
                             Box::new(Expr {
@@ -6800,13 +6886,9 @@ impl Checker<'_> {
                 },
                 ty,
             );
+            stmts.insert(0, Stmt::Let(temp, value));
             return Expr {
-                kind: ExprKind::Block(
-                    Block {
-                        stmts: vec![Stmt::Let(temp, value)],
-                    },
-                    Box::new(record.clone()),
-                ),
+                kind: ExprKind::Block(Block { stmts }, Box::new(record.clone())),
                 ..record
             };
         }
@@ -7298,6 +7380,21 @@ fn leaving_inside(node: &SyntaxNode) -> Vec<(Range<usize>, String)> {
         }
     }
     found
+}
+
+/// A value that's the same whenever it's read and does nothing else, so
+/// reading it later than it's written can't be seen. A local doesn't
+/// count: a later value may be a `mutable self` call that changes it.
+fn settled(value: &Expr) -> bool {
+    matches!(
+        value.kind,
+        ExprKind::Const(_)
+            | ExprKind::Null
+            | ExprKind::Global(_)
+            | ExprKind::Function(_)
+            | ExprKind::TypeArg(_)
+            | ExprKind::EmbeddedFile(_)
+    )
 }
 
 #[cfg(test)]

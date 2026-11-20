@@ -505,6 +505,7 @@ pub(crate) fn missing_fields(
     at: Range<usize>,
     subject: &str,
     missing: &[(String, String)],
+    defaulted: &[String],
     insert_at: usize,
     leading_comma: bool,
 ) -> Diagnostic {
@@ -532,12 +533,26 @@ pub(crate) fn missing_fields(
     }
     Diagnostic::error("E0305", format!("`{subject}` needs the {what}"))
         .primary(span(file, at), format!("the {what} {verb} missing"))
-        .note("Every field of a record is written out, even one that can be `null`: a missing field is more often a mistake than a choice.")
+        .note(missing_fields_note(defaulted))
         .suggest(
             format!("add the {what}"),
             [Edit::insert(span(file, insert_at..insert_at), insertion)],
             Applicability::NeedsReview,
         )
+}
+
+/// Why E0305 asks for a field: only a default lets one be left out.
+fn missing_fields_note(defaulted: &[String]) -> String {
+    let rule = "Every field is written out unless its type gives it a default, even one that can be `null`: a missing field is more often a mistake than a choice.";
+    let names: Vec<String> = defaulted.iter().map(|n| format!("`{n}`")).collect();
+    match names.as_slice() {
+        [] => rule.to_string(),
+        [one] => format!("{rule} {one} has a default here, so it may be left out."),
+        [init @ .., last] => format!(
+            "{rule} {} and {last} have defaults here, so they may be left out.",
+            init.join(", ")
+        ),
+    }
 }
 
 /// E0306: an object literal field the type doesn't have.
@@ -2217,6 +2232,29 @@ pub(crate) fn cannot_fail(
         ),
         None => diagnostic
             .help("handle the failure here instead, with `.catch((error) => …)` or `?? return …`"),
+    }
+}
+
+/// E0513 again, for `try` or `fail` in a default: nothing it runs in
+/// expects a failure.
+pub(crate) fn default_cannot_fail(
+    file: FileId,
+    at: Range<usize>,
+    what: &str,
+    name: &str,
+) -> Diagnostic {
+    let diagnostic = Diagnostic::error(
+        "E0513",
+        format!("the default for `{name}` can't fail, so `{what}` has nowhere to pass a failure"),
+    )
+    .primary(span(file, at), "a failure here would have nowhere to go")
+    .note("A default runs wherever its value is left out, and none of those places expects a failure from it.");
+    if what == "try" {
+        diagnostic.help(format!("say what to use when it fails, with `??` instead of `try`, or leave the default off and give `{name}` a value wherever it's left out"))
+    } else {
+        diagnostic.help(format!(
+            "leave the default off, and give `{name}` a value wherever it's left out"
+        ))
     }
 }
 
