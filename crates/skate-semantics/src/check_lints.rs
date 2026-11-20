@@ -97,12 +97,18 @@ pub(crate) fn hex_separators(file: FileId, inner: Range<usize>, text: &str) -> O
     let start = inner.start + offset;
     let at = span(file, start..start + found.len_utf8());
     // Every digit of an address is also a hex digit, so a reader that
-    // allowed any separator would read `10.0.0.1` as three bytes.
-    let groups = |separator: char| {
-        let parts: Vec<&str> = text.split(separator).collect();
-        parts.len() > 1 && parts.iter().all(|p| !p.is_empty())
-    };
-    let address = groups('.') || groups(':');
+    // allowed any separator would read `10.0.0.1` as three bytes. An
+    // address is what `IpAddress.parse` reads, which is `std::net`'s
+    // rules (`network::read` in skate-std); dotted decimal groups that
+    // aren't one (`10.0.0`) can still only have been meant as one.
+    // Colon-separated pairs that aren't a whole IPv6 address
+    // (`de:ad:be:ef`) are bytes with the wrong separator.
+    let address = text.parse::<std::net::IpAddr>().is_ok();
+    let parts: Vec<&str> = text.split('.').collect();
+    let dotted = parts.len() > 1
+        && parts
+            .iter()
+            .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()));
     let diagnostic = Diagnostic::warning(
         "L0009",
         format!("`bytes.fromHex('{text}')` always fails: `{found}` isn't a hex digit"),
@@ -110,8 +116,12 @@ pub(crate) fn hex_separators(file: FileId, inner: Range<usize>, text: &str) -> O
     .primary(at, "not a hex digit")
     .note("`fromHex` reads pairs of hex digits, with ASCII whitespace allowed between bytes and nothing else. Every digit of an address is also a hex digit, so a reader that took any separator would turn `10.0.0.1` into three bytes without complaining.");
     Some(if address {
+        diagnostic.help(format!(
+            "if this is an IP address, read it as one: `IpAddress.parse('{text}')`, after `import @skate.network [IpAddress];`, and its `bytes` are the 4 or 16 bytes it's sent as"
+        ))
+    } else if dotted {
         diagnostic.help(
-            "if this is an address rather than bytes, read it with an address parser: dotted or colon-separated groups aren't hex",
+            "if this is meant as an IP address, `IpAddress.parse` from `@skate.network` reads one: dotted numbers aren't hex",
         )
     } else {
         // Shown, never applied: a call that always fails becoming one

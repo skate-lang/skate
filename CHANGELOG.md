@@ -157,8 +157,9 @@ do for you.
   RFC 5952's canonical form, `address.bytes` is its 4 or 16 bytes and
   `address.version` its family; `==` compares addresses, and `<` puts
   IPv4 first, then numeric order. An IPv4-mapped address stays IPv6.
-  `fromHex`'s `InvalidHex` names `IpAddress.parse` for text that reads
-  like an address.
+  L0009 and `fromHex`'s `InvalidHex` name `IpAddress.parse` for text
+  that reads like an address, and colon-separated hex pairs
+  (`'89:50:4e:47'`) get the spaces written for them.
 - **Markdown, in the new `@skate.markdown`**: `renderMarkdown(text,
   topHeading = 1)` renders CommonMark, with tables, strikethrough and
   task lists, as `Html` for a page, such as a README under a page's

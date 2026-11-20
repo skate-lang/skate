@@ -122,102 +122,133 @@ warning[L0007]: `[ ]` gives `null` both for a missing entry and for an entry tha
    ╰ help: use `nicknames.lookup(who)`, which fails with an error when there's no entry and gives the entry, `null` or not, when there is
 
 warning[L0009]: `bytes.fromHex('89:50:4e:47')` always fails: `:` isn't a hex digit
-   ╭▸ src/index.sk8:56:59
+   ╭▸ src/index.sk8:58:59
    │
-56 │ export constant signature = (): bytes => bytes.fromHex('89:50:4e:47') ?? panic('a literal');
+58 │ export constant signature = (): bytes => bytes.fromHex('89:50:4e:47') ?? panic('a literal');
+   │                                                           ━ not a hex digit
+   │
+   ╰ note: `fromHex` reads pairs of hex digits, with ASCII whitespace allowed between bytes and nothing else. Every digit of an address is also a hex digit, so a reader that took any separator would turn `10.0.0.1` into three bytes without complaining.
+help: write the separators as spaces: `'89 50 4e 47'`
+   ╭╴
+58 - export constant signature = (): bytes => bytes.fromHex('89:50:4e:47') ?? panic('a literal');
+58 + export constant signature = (): bytes => bytes.fromHex('89 50 4e 47') ?? panic('a literal');
+   ╰╴
+
+warning[L0009]: `bytes.fromHex('10.0.0.1')` always fails: `.` isn't a hex digit
+   ╭▸ src/index.sk8:59:57
+   │
+59 │ export constant gateway = (): bytes => bytes.fromHex('10.0.0.1') ?? panic('a literal');
+   │                                                         ━ not a hex digit
+   │
+   ├ note: `fromHex` reads pairs of hex digits, with ASCII whitespace allowed between bytes and nothing else. Every digit of an address is also a hex digit, so a reader that took any separator would turn `10.0.0.1` into three bytes without complaining.
+   ╰ help: if this is an IP address, read it as one: `IpAddress.parse('10.0.0.1')`, after `import @skate.network [IpAddress];`, and its `bytes` are the 4 or 16 bytes it's sent as
+
+warning[L0009]: `bytes.fromHex('2001:db8::1')` always fails: `:` isn't a hex digit
+   ╭▸ src/index.sk8:60:58
+   │
+60 │ export constant server = (): bytes => bytes.fromHex('2001:db8::1') ?? panic('a literal');
+   │                                                          ━ not a hex digit
+   │
+   ├ note: `fromHex` reads pairs of hex digits, with ASCII whitespace allowed between bytes and nothing else. Every digit of an address is also a hex digit, so a reader that took any separator would turn `10.0.0.1` into three bytes without complaining.
+   ╰ help: if this is an IP address, read it as one: `IpAddress.parse('2001:db8::1')`, after `import @skate.network [IpAddress];`, and its `bytes` are the 4 or 16 bytes it's sent as
+
+warning[L0009]: `bytes.fromHex('10.0.1')` always fails: `.` isn't a hex digit
+   ╭▸ src/index.sk8:61:59
+   │
+61 │ export constant shortened = (): bytes => bytes.fromHex('10.0.1') ?? panic('a literal');
    │                                                           ━ not a hex digit
    │
    ├ note: `fromHex` reads pairs of hex digits, with ASCII whitespace allowed between bytes and nothing else. Every digit of an address is also a hex digit, so a reader that took any separator would turn `10.0.0.1` into three bytes without complaining.
-   ╰ help: if this is an address rather than bytes, read it with an address parser: dotted or colon-separated groups aren't hex
+   ╰ help: if this is meant as an IP address, `IpAddress.parse` from `@skate.network` reads one: dotted numbers aren't hex
 
 warning[L0008]: `// allow L0002` needs a reason after a `:`, so the next reader knows why
-   ╭▸ src/index.sk8:63:5
+   ╭▸ src/index.sk8:68:5
    │
-63 │     // allow L0002
+68 │     // allow L0002
    │     ━━━━━━━━━━━━━━ this `allow`
    │
    ╰ note: A lint is allowed with a comment naming its code and saying why: `// allow L0002: kept for the next release`, on the line before the warning or at the end of its line.
 
 warning[L0002]: `third` is never used
-   ╭▸ src/index.sk8:64:14
+   ╭▸ src/index.sk8:69:14
    │
-64 │     constant third = who.length;
+69 │     constant third = who.length;
    │              ━━━━━ declared here, never read
    │
    ├ note: A value nobody reads is either left over from earlier code, or a sign that something meant to use it doesn't.
    ╰ help: remove `third`, or use it where it was meant to be used
 
 warning[L0008]: `// allow L0003` allows nothing here
-   ╭▸ src/index.sk8:66:5
+   ╭▸ src/index.sk8:71:5
    │
-66 │     // allow L0003: left over
+71 │     // allow L0003: left over
    │     ━━━━━━━━━━━━━━━━━━━━━━━━━ nothing to allow
    │
    ├ note: The warning it was written for is gone, or is on another line: an `allow` covers the line after it, or its own line when it follows code.
    ╰ help: remove the comment, or move it next to the warning
 
 warning[L0002]: `label` is never used
-   ╭▸ src/index.sk8:73:14
+   ╭▸ src/index.sk8:78:14
    │
-73 │     constant label = (self: Money): string => `{self.cents}c`;
+78 │     constant label = (self: Money): string => `{self.cents}c`;
    │              ━━━━━ declared here, never read
    │
    ├ note: A value nobody reads is either left over from earlier code, or a sign that something meant to use it doesn't.
    ╰ help: remove `label`, or use it where it was meant to be used
 
 warning[L0002]: `name` is never used
-   ╭▸ src/index.sk8:89:20
+   ╭▸ src/index.sk8:94:20
    │
-89 │     constant { id, name } = person;
+94 │     constant { id, name } = person;
    │                    ━━━━ declared here, never read
    ╰╴
 help: leave `name` out of the pattern (`skate check --write` can apply this)
    ╭╴
-89 -     constant { id, name } = person;
-89 +     constant { id } = person;
+94 -     constant { id, name } = person;
+94 +     constant { id } = person;
    ╰╴
 
 warning[L0002]: `card` is never used
-   ╭▸ src/index.sk8:96:9
-   │
-96 │         card: Card => 1,
-   │         ━━━━ declared here, never read
-   ╰╴
+    ╭▸ src/index.sk8:101:9
+    │
+101 │         card: Card => 1,
+    │         ━━━━ declared here, never read
+    ╰╴
 help: test the type without naming the value: `Card` (`skate check --write` can apply this)
-   ╭╴
-96 -         card: Card => 1,
-96 +         Card => 1,
-   ╰╴
+    ╭╴
+101 -         card: Card => 1,
+101 +         Card => 1,
+    ╰╴
 
 warning[L0002]: `transfer` is never used
-    ╭▸ src/index.sk8:103:20
+    ╭▸ src/index.sk8:108:20
     │
-103 │     if (payment is transfer: Transfer) {
+108 │     if (payment is transfer: Transfer) {
     │                    ━━━━━━━━ declared here, never read
     ╰╴
 help: test the type without naming the value: `Transfer` (`skate check --write` can apply this)
     ╭╴
-103 -     if (payment is transfer: Transfer) {
-103 +     if (payment is Transfer) {
+108 -     if (payment is transfer: Transfer) {
+108 +     if (payment is Transfer) {
     ╰╴
 
 warning[L0011]: `client.send` is given the request this handler received
-    ╭▸ src/index.sk8:115:47
+    ╭▸ src/index.sk8:120:47
     │
-115 │ ): Result<Response, SendError> => client.send(request);
+120 │ ): Result<Response, SendError> => client.send(request);
     │                                               ━━━━━━━ the visitor's request
     │
     ├ note: Its headers and body came from the visitor: an `authorization` header, or anything else they sent, would go on to the other service.
     ╰ help: build the request for the other service with `Request.create`, giving it only what that service needs: `client.send(Request.create(request.method, request.url.path))`
 
 warning[L0011]: `client.send` is given the request this handler received
-    ╭▸ src/index.sk8:120:47
+    ╭▸ src/index.sk8:125:47
     │
-120 │ ): Result<Response, SendError> => client.send(request.setHeader('x-from', 'skate'));
+125 │ ): Result<Response, SendError> => client.send(request.setHeader('x-from', 'skate'));
     │                                               ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ the visitor's request
     │
     ├ note: Its headers and body came from the visitor: an `authorization` header, or anything else they sent, would go on to the other service.
     ╰ help: build the request for the other service with `Request.create`, giving it only what that service needs: `client.send(Request.create(request.method, request.url.path))`
 
 For more detail on why, run `skate explain L0001`, or the same for L0002, L0003, L0004, L0005, L0006, L0007, L0008, L0009, L0011, N0001.
-checked 1 file: 20 warnings, 1 notice
+checked 1 file: 23 warnings, 1 notice

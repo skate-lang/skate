@@ -52,8 +52,13 @@ export constant tidy = (
     return nicknames[who] ?? price;
 };
 
-// L0009: a colon between hex bytes, so the call can only fail.
+// L0009: a colon between hex bytes, so the call can only fail. Bytes
+// with the wrong separator get the spaces written for them; an IP
+// address gets `IpAddress.parse`, with the text when it is one.
 export constant signature = (): bytes => bytes.fromHex('89:50:4e:47') ?? panic('a literal');
+export constant gateway = (): bytes => bytes.fromHex('10.0.0.1') ?? panic('a literal');
+export constant server = (): bytes => bytes.fromHex('2001:db8::1') ?? panic('a literal');
+export constant shortened = (): bytes => bytes.fromHex('10.0.1') ?? panic('a literal');
 
 export constant allowed = (who: string): string => {
     // allow L0002: kept to show an allowed warning
