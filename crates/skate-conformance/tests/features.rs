@@ -105,10 +105,13 @@ fn cases_check_and_lower() {
                 snapshot(case, "ir", &skate_conformance::ir(&program, &analysis));
             }
             Expect::Error(code) => {
+                // The expected code and nothing else: an error that follows
+                // from the first, such as a type error in a tree the parser
+                // recovered wrongly, is a defect of its own.
                 let codes = skate_conformance::codes(&program, &analysis);
                 assert!(
-                    codes.iter().any(|reported| reported == code),
-                    "{} should report {code}, got {codes:?}",
+                    !codes.is_empty() && codes.iter().all(|reported| reported == code),
+                    "{} should report {code} and nothing else, got {codes:?}",
                     case.name
                 );
                 snapshot(

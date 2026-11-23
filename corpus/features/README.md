@@ -62,7 +62,7 @@ is the checker's.
 
 ## Adding a case
 
-Write the project, run `skate-fmt` on it, and add the header. Then:
+Write the project, run `skate check --write` on it (it formats as it checks), and add the header. Then:
 
 ```sh
 cargo test -p skate-conformance                      # see it fail
