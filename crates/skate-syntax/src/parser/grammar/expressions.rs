@@ -82,7 +82,10 @@ pub(super) fn expr(p: &mut Parser<'_>) -> bool {
 
 fn infix_bp(kind: SyntaxKind) -> Option<(u8, u8)> {
     Some(match kind {
-        QUESTION => (2, 3),
+        // Right-associative, as `??` is: a ternary in the third part is
+        // read as that part (`a ? b : (c ? d : e)`), so a refused nesting
+        // is checked as it reads, and no type error follows E0115.
+        QUESTION => (2, 2),
         PIPE2 => (4, 5),
         AMP2 => (6, 7),
         EQ2 | NEQ => (8, 9),
@@ -471,12 +474,20 @@ fn primary(p: &mut Parser<'_>) -> Option<CompletedMarker> {
             return Some(lambda_expr(p, false));
         }
         L_PAREN => {
+            let open = p.current_range().start;
             p.bump(L_PAREN);
             let saved = p.bindings_allowed;
             p.bindings_allowed = false;
             let saved_depth = std::mem::replace(&mut p.ternary_depth, 0);
-            if !expr(p) {
-                p.error_expected("an expression");
+            let inner_start = p.current_range().start;
+            match expr_bp(p, 0) {
+                None => p.error_expected("an expression"),
+                // Parentheses don't make a nested ternary allowed: the
+                // ternary they hold is found through them.
+                Some(inner) if is_ternary(p, inner, inner_start) => {
+                    p.paren_ternaries.insert(open);
+                }
+                Some(_) => {}
             }
             p.bindings_allowed = saved;
             p.ternary_depth = saved_depth;
@@ -965,9 +976,9 @@ fn ternary_follows(p: &Parser<'_>) -> bool {
 /// `(condition) ? a : b`. `start` is where the condition begins.
 fn ternary(p: &mut Parser<'_>, condition: Parsed, start: usize, right_bp: u8) -> Parsed {
     let question = p.current_range();
-    if condition.marker.kind(p) == TERNARY_EXPR {
+    if is_ternary(p, condition, start) {
         let first = p.last_ternary.clone();
-        nested_ternary_check(p, condition, first, question.clone());
+        nested_ternary_check(p, condition, start, first, question.clone());
     } else if condition.marker.kind(p) != PAREN_EXPR {
         let end = p.after_previous().end;
         let mut error = SyntaxError::new(
@@ -989,21 +1000,23 @@ fn ternary(p: &mut Parser<'_>, condition: Parsed, start: usize, right_bp: u8) ->
     p.ternary_depth += 1;
     let saved = p.bindings_allowed;
     p.bindings_allowed = false;
+    let then_start = p.current_range().start;
     let then_branch = expr_bp(p, right_bp);
     p.ternary_depth -= 1;
     if let Some(then_branch) = then_branch {
         let second = p.last_ternary.clone();
-        nested_ternary_check(p, then_branch, question.clone(), second);
+        nested_ternary_check(p, then_branch, then_start, question.clone(), second);
     }
     if then_branch.is_none() {
         p.error_expected("an expression after `?`");
     }
     if p.expect(COLON, "`:` and the other branch") {
+        let else_start = p.current_range().start;
         match expr_bp(p, right_bp) {
             None => p.error_expected("an expression after `:`"),
             Some(else_branch) => {
                 let second = p.last_ternary.clone();
-                nested_ternary_check(p, else_branch, question.clone(), second);
+                nested_ternary_check(p, else_branch, else_start, question.clone(), second);
             }
         }
     }
@@ -1016,16 +1029,31 @@ fn ternary(p: &mut Parser<'_>, condition: Parsed, start: usize, right_bp: u8) ->
     }
 }
 
-/// Reports `part` (a condition or branch) if it's a ternary. `first` and
-/// `second` are the two ternaries' `?`s, in source order.
+/// Whether `part`, starting at `start`, is a ternary, or parentheses
+/// around one.
+fn is_ternary(p: &Parser<'_>, part: Parsed, start: usize) -> bool {
+    match part.marker.kind(p) {
+        TERNARY_EXPR => true,
+        PAREN_EXPR => p.paren_ternaries.contains(&start),
+        _ => false,
+    }
+}
+
+/// Reports `part` (a condition or branch, starting at `start`) if it's a
+/// ternary. `first` and `second` are the two ternaries' `?`s, in source
+/// order.
 fn nested_ternary_check(
     p: &mut Parser<'_>,
     part: Parsed,
+    start: usize,
     first: Range<usize>,
     second: Range<usize>,
 ) {
-    if part.marker.kind(p) == TERNARY_EXPR {
-        p.error(
+    if is_ternary(p, part, start) {
+        // The inner ternary may have said its condition needs parentheses
+        // (E0112) at this `?`; that fix would leave it nested, so this
+        // error takes its place.
+        p.replace_error(
             SyntaxError::new(
                 "E0115",
                 "ternaries can't be nested",

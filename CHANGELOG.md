@@ -27,6 +27,13 @@ do for you.
   except with the same type and a new default. Redeclaring one with
   another type was accepted and ran on with a wrong value. Rename the
   subtype's field, or remove it.
+- **A ternary nested in parentheses is refused** (E0115), as nested
+  ternaries already were: `(a) ? b : ((c) ? d : e)` used to pass. Write
+  it as a `match`, or an `if` with a `mutable`. A nested ternary is now
+  read as the third part it sits in, so E0115 no longer comes with a
+  type error about the wrong reading, and one whose own condition lacks
+  parentheses says it's nested rather than offering parentheses that
+  wouldn't fix it.
 - **A type declaration's record body can't be in parentheses**
   (E0233). `type Point = ({ x: integer });` was an alias of a record
   with no name, which any value with those fields fit, while `type

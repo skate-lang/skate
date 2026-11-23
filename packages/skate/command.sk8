@@ -85,6 +85,9 @@ export type ExitError extends Error = {
 export type StopError extends Error = {
     program: string,
     reason: 'time' | 'output' | 'signal',
-    getter message: string = (self) =>
-        `{self.program} was stopped: {(self.reason == 'time') ? 'it ran out of time' : ((self.reason == 'output') ? 'it wrote more than its maxOutputBytes' : 'a signal ended it')}`,
+    getter message: string = (self) => `{self.program} was stopped: {match (self.reason) {
+            'time' => 'it ran out of time',
+            'output' => 'it wrote more than its maxOutputBytes',
+            'signal' => 'a signal ended it',
+        }}`,
 };

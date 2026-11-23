@@ -1,0 +1,89 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a ternary in another's third part is refused, and read as that part, so no type error follows"
+---
+SOURCE_FILE
+  COMMENT "// feature: a ternary in another's third part is refused, and read as that part, so no type error follows"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Control flow\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0115"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "sign"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "n"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "integer"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n  "
+      TERNARY_EXPR
+        PAREN_EXPR
+          L_PAREN "("
+          BIN_EXPR
+            NAME_REF
+              IDENT "n"
+            WHITESPACE " "
+            LT "<"
+            WHITESPACE " "
+            LITERAL
+              INT_NUMBER "0"
+          R_PAREN ")"
+        WHITESPACE " "
+        QUESTION "?"
+        WHITESPACE " "
+        LITERAL
+          STRING "'negative'"
+        WHITESPACE " "
+        COLON ":"
+        WHITESPACE " "
+        TERNARY_EXPR
+          PAREN_EXPR
+            L_PAREN "("
+            BIN_EXPR
+              NAME_REF
+                IDENT "n"
+              WHITESPACE " "
+              EQ2 "=="
+              WHITESPACE " "
+              LITERAL
+                INT_NUMBER "0"
+            R_PAREN ")"
+          WHITESPACE " "
+          QUESTION "?"
+          WHITESPACE " "
+          LITERAL
+            STRING "'zero'"
+          WHITESPACE " "
+          COLON ":"
+          WHITESPACE " "
+          LITERAL
+            STRING "'positive'"
+    SEMICOLON ";"
+  WHITESPACE "\n"

@@ -1,0 +1,11 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a ternary in another's third part is refused, and read as that part, so no type error follows"
+---
+error[E0115]: ternaries can't be nested
+  ╭▸ src/index.sk8:6:35
+  │
+6 │   (n < 0) ? 'negative' : (n == 0) ? 'zero' : 'positive';
+  │           ─ first ternary         ━ second ternary starts here
+  │
+  ╰ note: Nested ternaries are hard to read. Use a `match` expression, or an `if` with a `mutable`.

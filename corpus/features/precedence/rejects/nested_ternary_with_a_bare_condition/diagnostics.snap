@@ -1,0 +1,11 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a nested ternary whose own condition lacks parentheses is refused for the nesting, since parentheses wouldn't fix it"
+---
+error[E0115]: ternaries can't be nested
+  ╭▸ src/index.sk8:6:34
+  │
+6 │   (n < 0) ? 'negative' : (n == 0 ? 'zero' : 'positive');
+  │           ─ first ternary        ━ second ternary starts here
+  │
+  ╰ note: Nested ternaries are hard to read. Use a `match` expression, or an `if` with a `mutable`.

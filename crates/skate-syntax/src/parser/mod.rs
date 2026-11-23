@@ -52,6 +52,9 @@ pub(crate) struct Parser<'t> {
     /// The `?` of the ternary completed last, to point at when it turns
     /// out to be nested in another.
     pub(crate) last_ternary: Range<usize>,
+    /// Where each parenthesised expression holding a ternary starts, so
+    /// a ternary nested inside parentheses is still found.
+    pub(crate) paren_ternaries: HashSet<usize>,
     /// Whether the statements being parsed are inside a block, not at a
     /// file's top level.
     pub(crate) in_block: bool,
@@ -77,6 +80,7 @@ impl<'t> Parser<'t> {
             previous_statement_failed: false,
             ternary_depth: 0,
             last_ternary: 0..0,
+            paren_ternaries: HashSet::new(),
             in_block: false,
             last_import_end: None,
         }
@@ -409,6 +413,15 @@ impl<'t> Parser<'t> {
         if self.error_starts.insert(error.range.start) {
             self.errors.push(error);
         }
+    }
+
+    /// Records an error in place of any recorded at the same position.
+    pub(crate) fn replace_error(&mut self, error: SyntaxError) {
+        if !self.error_starts.insert(error.range.start) {
+            self.errors
+                .retain(|old| old.range.start != error.range.start);
+        }
+        self.errors.push(error);
     }
 
     pub(crate) fn error_count(&self) -> usize {
