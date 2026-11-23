@@ -59,21 +59,6 @@ impl CommandEntry {
     }
 }
 
-/// Programs that run whatever they're told to: listing one lets the
-/// project run any program, so `skate check` warns.
-pub const SHELLS: &[&str] = &[
-    "sh", "bash", "zsh", "dash", "ksh", "fish", "csh", "tcsh", "env", "sudo", "doas", "xargs",
-    "nohup", "nice", "timeout", "python", "python3", "node", "perl", "ruby", "php", "lua", "deno",
-    "bun",
-];
-
-/// Whether `program` (an entry as written) is one of [`SHELLS`], by its
-/// last part: `/bin/sh` is `sh`.
-pub fn is_shell(program: &str) -> bool {
-    let name = program.rsplit('/').next().unwrap_or(program);
-    SHELLS.contains(&name)
-}
-
 /// Why `text` can't be a `[commands] run` entry, with the help to give,
 /// or `None` when it can be.
 pub fn command_entry_problem(text: &str) -> Option<(String, String)> {

@@ -533,7 +533,7 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
         // A profile's parameters read against the program: both files.
         let parameters = matches!(
             &code[..],
-            "E0708" | "E0709" | "E0711" | "E0714" | "E0715" | "E0716" | "E0719" | "E0769" | "L0023"
+            "E0708" | "E0709" | "E0711" | "E0714" | "E0715" | "E0716" | "E0719" | "E0769"
         );
         // Found only when the server loads the program, from what its
         // constants hold.

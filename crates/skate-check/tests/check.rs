@@ -766,18 +766,6 @@ export constant full = Command.configure('/usr/bin/git') ?? panic('full');
     std::fs::write(dir.path().join("skate.toml"), &fixed).unwrap();
     let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
-
-    let dir = project(
-        "[commands]\nrun = ['git', '/bin/sh']\n",
-        "import @skate.command [Command];\n\nexport constant git = Command.configure('git') ?? panic('git');\n",
-    );
-    let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
-    let text = stderr(&output);
-    assert!(
-        text.contains("warning[L0023]: listing `/bin/sh` lets this project run any program"),
-        "{text}"
-    );
-    assert!(!text.contains("listing `git`"), "{text}");
 }
 
 /// A database's literal file is read against every profile's `[files]`:

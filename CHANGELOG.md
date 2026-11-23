@@ -218,10 +218,10 @@ do for you.
   `directory` names one `[files]` lists; it's stopped, with what it
   started, at its `timeout`, the run's deadline or `maxOutputBytes`. A
   status other than 0 is an `ExitError`. A program, once started, is
-  outside every check Skate makes. `skate check` refuses a program
-  written in the code that isn't listed (E0769) and warns about a
-  shell in the list (L0023), and `skate check app.sk8r` lists the
-  programs. Under `skate test` no program starts: a test answers a
+  outside every check Skate makes, and listing one grants whatever it
+  does with any arguments. `skate check` refuses a program written in
+  the code that isn't listed (E0769), and `skate check app.sk8r` lists
+  the programs. Under `skate test` no program starts: a test answers a
   command's runs with `interceptCommand(command, handler)` from
   `@skate.test`. A package that names one needs the `commands`
   capability, which replaces the unused `process`.

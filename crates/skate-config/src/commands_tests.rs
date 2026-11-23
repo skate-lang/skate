@@ -105,16 +105,3 @@ fn a_command_that_isnt_one_exact_program_is_refused() {
         "{problems}"
     );
 }
-
-/// A shell or an interpreter is known by its last part, written bare or
-/// as a path; a program merely named like one isn't.
-#[test]
-fn a_shell_is_known_by_its_name() {
-    assert!(is_shell("sh"));
-    assert!(is_shell("/bin/bash"));
-    assert!(is_shell("python3"));
-    assert!(is_shell("/usr/bin/env"));
-    assert!(!is_shell("git"));
-    assert!(!is_shell("/opt/shell/convert"));
-    assert!(!is_shell("shasum"));
-}

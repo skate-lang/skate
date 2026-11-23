@@ -33,8 +33,7 @@ mod proxies;
 mod schema;
 
 pub use commands::{
-    CommandEntry, CommandGrants, DEFAULT_MAXIMUM as DEFAULT_COMMANDS_MAXIMUM, SHELLS,
-    command_entry_problem, is_shell,
+    CommandEntry, CommandGrants, DEFAULT_MAXIMUM as DEFAULT_COMMANDS_MAXIMUM, command_entry_problem,
 };
 pub use packages::{
     CAPABILITIES, Dependency, PackagePolicy, PackageSettings, Revision, Version, is_package_name,

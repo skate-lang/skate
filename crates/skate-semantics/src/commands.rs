@@ -1,8 +1,7 @@
 //! Every `Command.configure('…')` whose program is written as a literal,
 //! read against `skate.toml`'s `[commands] run`: one the list doesn't
 //! hold is refused when the program loads, so it's found on the laptop
-//! rather than when production starts (E0769). And every entry that's a
-//! shell or an interpreter, which runs whatever it's told to (L0023).
+//! rather than when production starts (E0769).
 //!
 //! `skate check` runs it. A program must be listed under every profile,
 //! since any of them may run the program; a script's own list counts,
@@ -91,42 +90,6 @@ pub fn check(analysis: &Analysis, config: &Config, file: FileId, text: &str) -> 
                 "add `'{program}'` to `[commands] run` in `skate.toml`, or to `[profiles.<name>.commands] run` for one profile"
             )),
         });
-    }
-    let mut entries: Vec<&skate_config::CommandEntry> = Vec::new();
-    for entry in config
-        .profiles
-        .iter()
-        .flat_map(|profile| &profile.commands.run)
-        .chain(config.scripts.iter().flat_map(|script| &script.commands))
-    {
-        if !entries.iter().any(|e| e.at == entry.at) {
-            entries.push(entry);
-        }
-    }
-    entries.sort_by_key(|entry| entry.at.start);
-    for entry in entries
-        .into_iter()
-        .filter(|entry| skate_config::is_shell(&entry.program))
-    {
-        let program = &entry.program;
-        found.push(
-            Diagnostic::warning(
-                "L0023",
-                format!("listing `{program}` lets this project run any program"),
-            )
-            .primary(
-                Span {
-                    file,
-                    start: entry.at.start,
-                    end: entry.at.end,
-                },
-                "runs whatever it's given to run",
-            )
-            .note(format!(
-                "`{program}` starts the program its arguments name, so the list no longer says which programs run, and an argument from outside can name any. {OUTSIDE}"
-            ))
-            .help("list the programs it would run instead, such as `'git'`, and give each its arguments as a list"),
-        );
     }
     found
 }
