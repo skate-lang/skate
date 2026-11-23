@@ -227,17 +227,37 @@ fn groups() -> &'static Mutex<HashSet<i32>> {
 }
 
 /// Stops every program running now, and what each started: for a host
-/// that's ending, so no program outlives the runs that started it.
+/// that's ending, so no program outlives the runs that started it. As a
+/// run's own time does: `SIGTERM`, so a program can tidy up (git removes
+/// its lock files), then `SIGKILL` for what's left after [`GRACE`].
+/// Returns once every program has gone, the run waiting for each having
+/// reaped it, or the grace is over.
 pub fn stop_all() {
-    let running: Vec<i32> = groups()
+    for group in running_groups() {
+        signal(group, rustix::process::Signal::TERM);
+    }
+    let until = Instant::now() + GRACE;
+    while !running_groups().is_empty() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    kill_all();
+}
+
+/// Kills every program running now, and what each started, with no
+/// grace: for a second signal, which means now.
+pub fn kill_all() {
+    for group in running_groups() {
+        signal(group, rustix::process::Signal::KILL);
+    }
+}
+
+fn running_groups() -> Vec<i32> {
+    groups()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .iter()
         .copied()
-        .collect();
-    for group in running {
-        signal(group, rustix::process::Signal::KILL);
-    }
+        .collect()
 }
 
 /// Forgets the settings of the `Command` handles `ids` (see

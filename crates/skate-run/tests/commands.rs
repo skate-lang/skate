@@ -422,3 +422,98 @@ export constant main = (bin: string): void => {{
         "the script went on past the refusal"
     );
 }
+
+/// Says it started, then waits; on `SIGTERM` it leaves `tidied` behind,
+/// as git removes its lock files, and ends.
+const TIDY: &str = "#!/bin/sh\ntrap ': > \"$1/tidied\"; exit 0' TERM\necho $$ > \"$1/child\"\nwhile :; do /bin/sleep 0.1; done\n";
+
+/// Says it started, then waits, deaf to `SIGTERM`.
+const DEAF: &str =
+    "#!/bin/sh\ntrap '' TERM\necho $$ > \"$1/child\"\nwhile :; do /bin/sleep 0.1; done\n";
+
+/// `skate run` on `program` in `bin/`, given `pids`, sent `signals`
+/// SIGTERMs once the program has said it started; gives how long the
+/// script took to end after the first, and the program's process id.
+fn stop_script(program: (&str, &str), signals: usize) -> (Duration, String, tempfile::TempDir) {
+    let pids = tempfile::tempdir().unwrap();
+    let script = format!(
+        "{IMPORTS}
+{SHOW}
+export constant main = (bin: string, pids: string): void => {{
+    constant program = Command.configure(`{{bin}}/{}`, timeout = Duration.fromSeconds(60)) ?? panic('program');
+    print(show(program.run([pids])));
+}};
+",
+        program.0
+    );
+    let dir = project(
+        &format!("[commands]\nrun = ['{{bin}}/{}']\n", program.0),
+        &script,
+        &[program],
+    );
+    let bin = dir.path().canonicalize().unwrap().join("bin");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_skate-run"))
+        .args([
+            "src/main.sk8",
+            bin.to_str().unwrap(),
+            pids.path().to_str().unwrap(),
+        ])
+        .current_dir(dir.path())
+        .env("NO_COLOR", "1")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let started = pids.path().join("child");
+    let waited = Instant::now();
+    while !started.exists() {
+        assert!(
+            waited.elapsed() < Duration::from_secs(20),
+            "the program never started"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    // Its pid is written; its trap was set before.
+    std::thread::sleep(Duration::from_millis(100));
+    let signalled = Instant::now();
+    for _ in 0..signals {
+        Command::new("/bin/kill")
+            .args(["-TERM", &child.id().to_string()])
+            .status()
+            .unwrap();
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    child.wait().unwrap();
+    let took = signalled.elapsed();
+    let pid = std::fs::read_to_string(&started).unwrap();
+    (took, pid, pids)
+}
+
+/// A script that's stopped stops its programs as a run's own time does:
+/// `SIGTERM` first, so a program that tidies up on it gets to (with
+/// `SIGKILL` at once, as before, `tidied` is never written); one deaf
+/// to it is killed two seconds later; and a second signal kills at
+/// once, without the two seconds.
+#[test]
+fn a_stopped_script_lets_its_programs_tidy_up() {
+    let (_, pid, pids) = stop_script(("tidy", TIDY), 1);
+    assert!(
+        pids.path().join("tidied").exists(),
+        "the program wasn't let tidy up"
+    );
+    assert!(!alive(&pid), "the program {pid} is still running");
+
+    let (took, pid, _pids) = stop_script(("deaf", DEAF), 1);
+    assert!(!alive(&pid), "the program {pid} is still running");
+    assert!(
+        took >= Duration::from_millis(1900),
+        "killed before its grace: {took:?}"
+    );
+
+    let (took, pid, _pids) = stop_script(("deaf", DEAF), 2);
+    assert!(!alive(&pid), "the program {pid} is still running");
+    assert!(
+        took < Duration::from_millis(1500),
+        "a second signal waited: {took:?}"
+    );
+}

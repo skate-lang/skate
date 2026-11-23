@@ -971,10 +971,14 @@ fn watch_signals(log_file: Option<PathBuf>) -> Option<std::thread::JoinHandle<()
                 {
                     skate_vm::interrupt();
                     // A program it's waiting for is in a group of its own,
-                    // which the terminal's signal didn't reach.
-                    skate_std::command::stop_all();
+                    // which the terminal's signal didn't reach. Stopped on
+                    // a thread of its own, so a second signal during the
+                    // grace is still heard.
+                    let _ = std::thread::Builder::new()
+                        .name("skate-stop-commands".into())
+                        .spawn(skate_std::command::stop_all);
                 } else {
-                    skate_std::command::stop_all();
+                    skate_std::command::kill_all();
                     end_by_signal(signal);
                 }
             }
