@@ -13,7 +13,9 @@
 //! to; and it ends with the run that started it. The program leads a
 //! process group of its own, so what it starts is stopped with it.
 //!
-//! Under `skate test` no program is ever started.
+//! Under `skate test` no program is ever started: a test answers a
+//! command's runs with `interceptCommand`, as it answers a client's
+//! requests with `intercept`.
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -35,6 +37,7 @@ use crate::{Natives, panic, wrong};
 pub(crate) const NATIVES: Natives = &[
     ("@skate.command.Command.configure", configure),
     ("@skate.command.Command.run", run),
+    ("@skate.test.interceptCommand", intercept_command),
 ];
 
 /// How long a program asked to stop (`SIGTERM`) has before it's made to
@@ -183,6 +186,33 @@ struct Settings {
 fn settings() -> &'static Mutex<HashMap<u64, Arc<Settings>>> {
     static SETTINGS: OnceLock<Mutex<HashMap<u64, Arc<Settings>>>> = OnceLock::new();
     SETTINGS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+thread_local! {
+    /// A test's handlers, by command id. Cleared when the test ends.
+    static INTERCEPTS: RefCell<HashMap<u64, Value>> = RefCell::new(HashMap::new());
+}
+
+/// A test has ended: the next intercepts no command until it says.
+pub(crate) fn release_test() {
+    INTERCEPTS.with(|i| i.borrow_mut().clear());
+}
+
+/// `interceptCommand(command, handler)`: the command's runs go to
+/// `handler` for the rest of the test, and no program starts.
+fn intercept_command(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    if !crate::client::in_test() {
+        return Err(panic(
+            "`interceptCommand` answers a command's runs in a test, under `skate test`; outside one a command runs its program",
+        ));
+    }
+    let Value::Resource(resource) = vm.arg(args, 0) else {
+        return Err(wrong("a command that isn't a `Command`"));
+    };
+    let id = resource.id;
+    let handler = vm.arg(args, 1).clone();
+    INTERCEPTS.with(|i| i.borrow_mut().insert(id, handler));
+    Ok(Value::Null)
 }
 
 static NEXT: AtomicU64 = AtomicU64::new(1);
@@ -385,11 +415,20 @@ fn run(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         other => Some(other.as_str().to_string()),
     };
     let program = command.program.as_str();
-    let Some(file) = command.file.clone().filter(|_| !crate::client::in_test()) else {
-        return Err(panic(format!(
-            "a test ran `{program}` with `Command`: under `skate test` no program is ever started, so a test can't run one. Test what builds its arguments and what reads its output as functions of their own, and run the program itself with `skate run`"
-        )));
+    let Value::Resource(resource) = vm.arg(args, 0) else {
+        return Err(wrong("a command that isn't a `Command`"));
     };
+    // A handler counts only in a test, which clears its own as it ends.
+    let in_test = crate::client::in_test();
+    let intercepted = INTERCEPTS
+        .with(|i| i.borrow().get(&resource.id).cloned())
+        .filter(|_| in_test);
+    let file = command.file.clone().filter(|_| !in_test);
+    if intercepted.is_none() && file.is_none() {
+        return Err(panic(format!(
+            "a test ran `{program}` without `interceptCommand`: under `skate test` no program is ever started, so answer the command's runs with `interceptCommand(command, (arguments, input, directory) => …)` from `@skate.test`"
+        )));
+    }
     if let Some(at) = arguments.iter().position(|a| a.contains('\0')) {
         return Ok(start_error(
             vm,
@@ -408,6 +447,7 @@ fn run(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             Ok(folder) => folder,
             Err(reason) => return Ok(start_error(vm, program, reason)),
         },
+        None if intercepted.is_some() => PathBuf::new(),
         None => {
             empty = match empty_folder() {
                 Ok(empty) => empty,
@@ -421,6 +461,20 @@ fn run(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             };
             empty.path().to_path_buf()
         }
+    };
+    // Checked as the run would be, then answered by the test, so a test
+    // sees the same `StartError`s production would.
+    if let Some(handler) = intercepted {
+        vm.log(Level::Debug, &format!("{program} arguments {arguments:?}"));
+        let given = vec![
+            vm.arg(args, 1).clone(),
+            vm.arg(args, 2).clone(),
+            vm.arg(args, 3).clone(),
+        ];
+        return vm.call_value(&handler, given);
+    }
+    let Some(file) = file else {
+        return Err(wrong("a run with no program to start"));
     };
     let timeout = vm.deadline().map_or(command.timeout, |deadline| {
         deadline

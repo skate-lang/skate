@@ -490,9 +490,106 @@ test('a listed program never starts', () => {{
     );
     assert!(
         report.contains(&format!(
-            "a test ran `{}` with `Command`: under `skate test` no program is ever started",
+            "a test ran `{}` without `interceptCommand`: under `skate test` no program is ever started",
             marker.display()
         )),
+        "{report}"
+    );
+    assert!(!root.join("ran").exists(), "the program ran");
+}
+
+/// `interceptCommand` answers a command's runs in a test: the handler
+/// gets what `run` was given and returns what `run` returns, a failure
+/// included, after the checks a run makes before it starts anything.
+/// The program never starts, and the handler lasts only the test that
+/// set it.
+#[test]
+fn a_test_answers_a_command_with_its_handler() {
+    let dir = tempfile::tempdir().expect("a directory");
+    let root = dir.path().canonicalize().unwrap();
+    let marker = root.join("marker");
+    std::fs::write(&marker, "#!/bin/sh\n: > \"$(dirname \"$0\")/ran\"\n").unwrap();
+    std::fs::set_permissions(&marker, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    std::fs::write(
+        root.join("skate.toml"),
+        format!(
+            "[project]\nskate = '{}'\n\n[commands]\nrun = ['{}']\n\n[files]\nread = ['repository/']\n",
+            skate_config::toolchain(),
+            marker.display()
+        ),
+    )
+    .unwrap();
+    std::fs::create_dir(root.join("src")).unwrap();
+    std::fs::write(
+        root.join("src/index.test.sk8"),
+        format!(
+            "import @skate.command [Command, CommandOutput, ExitError, RunError, StartError, StopError];
+import @skate.test [assertEqual, interceptCommand, test];
+import @skate.timestamp [Duration];
+
+constant marker = Command.configure('{}') ?? panic('configured');
+
+constant show = (ran: Result<CommandOutput, RunError>): string => match (ran) {{
+    failed: ExitError => `ExitError {{failed.status}} {{string(failed.errorOutput) ?? panic('text')}}`,
+    failed: StartError => `StartError {{failed.reason}}`,
+    failed: StopError => `StopError {{failed.reason}}`,
+    done: CommandOutput => string(done.output) ?? panic('text'),
+}};
+
+test('the handler gets what run was given', () => {{
+    interceptCommand(marker, (arguments, input, directory) => ok(CommandOutput({{
+        output: bytes(`{{arguments.join('|')}} / {{string(input) ?? panic('text')}} / {{directory ?? 'none'}}`),
+        errorOutput: bytes(''),
+        duration: Duration.fromSeconds(0),
+    }})));
+    assertEqual(show(marker.run(['log', '--', 'a b'])), 'log|--|a b /  / none');
+    assertEqual(
+        show(marker.run(['cat-file'], input = bytes('ref'), directory = 'repository')),
+        'cat-file / ref / repository',
+    );
+}});
+
+test('the handler can fail as the program would', () => {{
+    interceptCommand(marker, (arguments, input, directory) => failure(ExitError({{
+        program: 'marker',
+        status: 128,
+        output: bytes(''),
+        errorOutput: bytes(`fatal: {{arguments[0] ?? 'nothing'}}`),
+    }})));
+    assertEqual(show(marker.run(['fetch'])), 'ExitError 128 fatal: fetch');
+}});
+
+test('a run is checked before the handler is called', () => {{
+    interceptCommand(marker, (arguments, input, directory) => panic('the handler was called'));
+    assertEqual(
+        show(marker.run(['a', `b{{'\\u{{0}}'}}c`])),
+        'StartError argument 2 holds a NUL, which no program can be given',
+    );
+    assertEqual(show(marker.run([], directory = 'elsewhere')).startsWith('StartError `elsewhere` isn\\'t a folder'), true);
+}});
+
+test('a handler lasts only its own test', () => {{
+    marker.run([]) ?? panic('ran');
+}});
+",
+            marker.display()
+        ),
+    )
+    .unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_skate-test"))
+        .arg(&root)
+        .env("NO_COLOR", "1")
+        .output()
+        .expect("skate-test runs");
+    let report = String::from_utf8(output.stdout).expect("UTF-8");
+    assert_eq!(output.status.code(), Some(1), "{report}");
+    assert!(
+        report.contains("3 passed") && report.contains("1 failed"),
+        "{report}"
+    );
+    assert!(
+        report.contains("a handler lasts only its own test")
+            && report.contains("without `interceptCommand`"),
         "{report}"
     );
     assert!(!root.join("ran").exists(), "the program ran");

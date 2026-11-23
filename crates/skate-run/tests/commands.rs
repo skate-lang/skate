@@ -382,3 +382,43 @@ export constant main = (bin: string): void => {{
         stderr(&output)
     );
 }
+
+/// `interceptCommand` belongs to a test: a script that calls it is
+/// stopped saying so, and the command it named still runs its program
+/// as before, so no script can swap a program's answers for its own.
+#[test]
+fn a_script_cannot_intercept_a_command() {
+    let script = format!(
+        "{IMPORTS}
+import @skate.test [interceptCommand];
+
+export constant main = (bin: string): void => {{
+    constant marker = Command.configure(`{{bin}}/marker`) ?? panic('marker');
+    interceptCommand(marker, (arguments, input, directory) => ok(CommandOutput({{
+        output: bytes('answered'),
+        errorOutput: bytes(''),
+        duration: Duration.fromSeconds(0),
+    }})));
+    marker.run([]) ?? panic('ran');
+}};
+"
+    );
+    let dir = project(
+        "[commands]\nrun = ['{bin}/marker']\n",
+        &script,
+        &[("marker", MARKER)],
+    );
+    let output = run(dir.path());
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains(
+            "`interceptCommand` answers a command's runs in a test, under `skate test`; outside one a command runs its program"
+        ),
+        "{}",
+        stderr(&output)
+    );
+    assert!(
+        !dir.path().join("ran").exists(),
+        "the script went on past the refusal"
+    );
+}

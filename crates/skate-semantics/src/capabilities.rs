@@ -373,6 +373,7 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.test.describe",
     "@skate.test.intercept",
     "@skate.test.interceptChannels",
+    "@skate.test.interceptCommand",
     "@skate.test.loseMessages",
     "@skate.test.readLog",
     "@skate.test.readRequests",

@@ -1,6 +1,7 @@
 // Writing tests in `*.test.sk8` files.
 
 import @skate.channel [Channel];
+import @skate.command [Command, CommandOutput, RunError];
 import @skate.embed [EmbeddedFile];
 import @skate.http [Application, Closed, CloseCode, HttpClient, Request, Response];
 import @skate.log [Level];
@@ -50,6 +51,22 @@ export constant readLog = (): LogEntry[] => native;
 export constant intercept = (
     client: HttpClient,
     handler: (request: Request, response: Response) => Response,
+): void => native;
+
+// Answers `command`'s runs with `handler` for the rest of this test,
+// instead of a program: the handler gets what `run` was given, after the
+// checks a run makes first (an argument holding a NUL, a `directory`
+// `[files]` doesn't grant), and returns what `run` returns, so a test
+// can answer with an `ExitError` as well as a `CommandOutput`. Under
+// `skate test` a command that isn't intercepted refuses to run, so a
+// test never starts a program by accident.
+export constant interceptCommand = (
+    command: Command,
+    handler: (
+        arguments: string[],
+        input: bytes,
+        directory: string | null,
+    ) => Result<CommandOutput, RunError>,
 ): void => native;
 
 // Every request this test sent through an intercepted client, oldest
