@@ -70,7 +70,7 @@ const ARGS: &str = "#!/bin/sh\nfor argument in \"$@\"; do printf '[%s]\\n' \"$ar
 const FAIL: &str = "#!/bin/sh\nprintf 'partial'\nprintf 'it broke' >&2\nexit 3\n";
 
 /// What a run shows, as one line.
-const SHOW: &str = "constant show = (ran: Result<CommandOutput, CommandError>): string => match (ran) {
+const SHOW: &str = "constant show = (ran: Result<CommandOutput, RunError>): string => match (ran) {
     failed: ExitError => `ExitError {failed.status} output={string(failed.output) ?? panic('text')} errorOutput={string(failed.errorOutput) ?? panic('text')}`,
     failed: StartError => `StartError {failed.reason}`,
     failed: StopError => `StopError {failed.reason}: {failed.message}`,
@@ -78,7 +78,8 @@ const SHOW: &str = "constant show = (ran: Result<CommandOutput, CommandError>): 
 };
 ";
 
-const IMPORTS: &str = "import @skate.command [Command, CommandError, CommandOutput, ExitError, StartError, StopError];
+const IMPORTS: &str =
+    "import @skate.command [Command, RunError, CommandOutput, ExitError, StartError, StopError];
 import @skate.io [print];
 import @skate.timestamp [Duration];
 ";

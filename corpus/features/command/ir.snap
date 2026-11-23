@@ -2,9 +2,9 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a `Command` runs a program `[commands] run` lists, its arguments a list that reaches it unchanged and its input written to it; a status of 0 is the `CommandOutput`, another an `ExitError` holding the status; an argument with a NUL is a `StartError`; a program that isn't listed is refused at `configure`; each run is logged with its status, at `warning` when it isn't 0, and its arguments at `debug`"
 ---
-fn index.show(ran%0: Result<CommandOutput, CommandError>): string {
+fn index.show(ran%0: Result<CommandOutput, RunError>): string {
     return {
-        let matched%1: Result<CommandOutput, CommandError> = ran%0
+        let matched%1: Result<CommandOutput, RunError> = ran%0
         if(test(matched%1 is ExitError), {
             let failed%2: ExitError = downcast(matched%1 to ExitError)
             add(add(add("ExitError ", to_text(failed%2.status#1)), " "), failed%2.program#0)
@@ -34,7 +34,7 @@ fn index.run(): Result<Seen, Error> {
             call @skate.command.Command.configure(arg0%0, arg1%1, arg2%2, arg3%3)
         }
         if is_failure(result%4) {
-            return propagate(result%4) @1716
+            return propagate(result%4) @1708
         }
         unwrap_ok(result%4)
     }
@@ -47,7 +47,7 @@ fn index.run(): Result<Seen, Error> {
             call @skate.command.Command.configure(arg0%6, arg1%7, arg2%8, arg3%9)
         }
         if is_failure(result%10) {
-            return propagate(result%10) @1768
+            return propagate(result%10) @1760
         }
         unwrap_ok(result%10)
     }
@@ -59,13 +59,13 @@ fn index.run(): Result<Seen, Error> {
         call @skate.command.Command.run(arg0%12, arg1%13, arg2%14, arg3%15)
     })
     let echoed%23: CommandOutput = {
-        let result%22: Result<CommandOutput, CommandError> = {
+        let result%22: Result<CommandOutput, RunError> = {
             let arg0%18: Command = cat%11
             let arg1%19: string[] = []: string[]
             let arg2%20: bytes = {
                 let result%17: Result<bytes, InvalidHex> = call @skate.bytes.bytes.fromHex("00ff0a41")
                 if is_failure(result%17) {
-                    return propagate(result%17) @2106
+                    return propagate(result%17) @2098
                 }
                 unwrap_ok(result%17)
             }
@@ -73,7 +73,7 @@ fn index.run(): Result<Seen, Error> {
             call @skate.command.Command.run(arg0%18, arg1%19, arg2%20, arg3%21)
         }
         if is_failure(result%22) {
-            return propagate(result%22) @2082
+            return propagate(result%22) @2074
         }
         unwrap_ok(result%22)
     }

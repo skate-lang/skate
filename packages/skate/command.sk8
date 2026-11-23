@@ -1,4 +1,4 @@
-// Running other programs: `import @skate.command [Command, CommandError, CommandOutput, ExitError];`
+// Running other programs: `import @skate.command [Command, RunError, CommandOutput, ExitError];`
 //
 // `skate.toml` lists every program the project may run, in
 // `[commands] run`; a `Command` for one that isn't listed is refused when
@@ -50,14 +50,14 @@ export constant run = (
     arguments: string[],
     input: bytes = bytes(''),
     directory: string | null = null,
-): Result<CommandOutput, CommandError> => native;
+): Result<CommandOutput, RunError> => native;
 
 // What a run that ended with status 0 wrote, and how long it took. Text
 // is `string(output)`.
 export type CommandOutput = { output: bytes, errorOutput: bytes, duration: Duration };
 
 // What can go wrong with a `run`.
-export type CommandError = StartError | ExitError | StopError;
+export type RunError = StartError | ExitError | StopError;
 
 // It never ran: the program is gone, an argument holds a NUL, the
 // directory isn't granted, or `[profiles.<name>.commands] maximum` are
