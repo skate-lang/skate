@@ -1,43 +1,59 @@
-// Strings: the `self` functions of `string`. Built in: never imported.
+//! Strings: the `self` functions of `string`, called on any text:
+//! `name.trim()`, `'a=b'.split('=')`.
+//!
+//! A `string` is immutable Unicode text, and every function here gives
+//! back new text rather than changing it. Lengths and positions count
+//! characters, which are Unicode code points, never bytes:
+//! [`byteLength`](#string.byteLength) is the one count in bytes. What a `string` is,
+//! its literals and templates are in
+//! [*Primitive types and numbers*](../language/primitive-types.md) and
+//! [*Templates*](../language/templates.md); patterns are
+//! `@skate.regex`'s.
 
-// The number of characters (Unicode code points).
+/// The number of characters (Unicode code points).
 export property length = (self: string): integer => native;
-// The number of bytes in UTF-8.
+/// The number of bytes in UTF-8.
 export property byteLength = (self: string): integer => native;
 
-// Without whitespace at the start and end.
+/// The text without whitespace at the start and end.
 export constant trim = (self: string): string => native;
+/// The text in capitals: `'Ann'.toUpperCase()` is `'ANN'`.
 export constant toUpperCase = (self: string): string => native;
+/// The text in small letters: `'Ann'.toLowerCase()` is `'ann'`.
 export constant toLowerCase = (self: string): string => native;
 
+/// Whether `part` appears anywhere in the text.
 export constant contains = (self: string, part: string): boolean => native;
+/// Whether the text begins with `prefix`.
 export constant startsWith = (self: string, prefix: string): boolean => native;
+/// Whether the text ends with `suffix`.
 export constant endsWith = (self: string, suffix: string): boolean => native;
-// The characters from `start` up to (not including) `end`, as new
-// text. Counted in code points, as `length` and `indexOf` count, so a
-// cut can split what reads as one character (a flag, or a letter and
-// its combining accent). An `end` past the last character stops there;
-// a negative index panics.
+/// The characters from `start` up to (not including) `end`, as new
+/// text. Counted in code points, as `length` and `indexOf` count, so a
+/// cut can split what reads as one character (a flag, or a letter and
+/// its combining accent). An `end` past the last character stops there;
+/// a negative index panics.
 export constant slice = (
     self: string,
     start: integer,
     end: integer = self.length,
 ): string => native;
-// Where `part` first appears, counted in characters from 0, or `null`
-// if it doesn't: `'a=b=c'.indexOf('=')` is `1`.
+/// Where `part` first appears, counted in characters from 0, or `null`
+/// if it doesn't: `'a=b=c'.indexOf('=')` is `1`.
 export constant indexOf = (self: string, part: string): integer | null => native;
-// Where `part` last appears: `'a=b=c'.lastIndexOf('=')` is `3`.
+/// Where `part` last appears, or `null` if it doesn't:
+/// `'a=b=c'.lastIndexOf('=')` is `3`.
 export constant lastIndexOf = (self: string, part: string): integer | null => native;
-// The parts between each `separator`. With a `limit`, at most that many
-// parts, the last holding the rest: `'a=b=c'.split('=', 2)` is
-// `['a', 'b=c']`.
+/// The parts between each `separator`. With a `limit`, at most that many
+/// parts, the last holding the rest: `'a=b=c'.split('=', 2)` is
+/// `['a', 'b=c']`.
 export constant split = (
     self: string,
     separator: string,
     limit: integer | null = null,
 ): string[] => native;
-// Every occurrence of `from` replaced by `to`; with a `limit`, only the
-// first that many.
+/// Every occurrence of `from` replaced by `to`; with a `limit`, only the
+/// first that many. `from` is text, never a pattern.
 export constant replace = (
     self: string,
     from: string,
@@ -45,13 +61,14 @@ export constant replace = (
     limit: integer | null = null,
 ): string => native;
 
-// Made `length` characters long by adding `filler` at the start,
-// repeated as needed: `'7'.padStart(3, '0')` is `'007'`. Text that long
-// already comes back unchanged.
+/// Made `length` characters long by adding `filler` at the start,
+/// repeated as needed: `'7'.padStart(3, '0')` is `'007'`. Text that long
+/// already comes back unchanged.
 export constant padStart = (self: string, length: integer, filler: string = ' '): string => native;
-// Made `length` characters long by adding `filler` at the end.
+/// Made `length` characters long by adding `filler` at the end, as
+/// [`padStart`](#string.padStart) adds it at the start.
 export constant padEnd = (self: string, length: integer, filler: string = ' '): string => native;
 
-// Whether this text comes before `other` (by code point, so `'Z'`
-// comes before `'a'`): `'less'`, `'equal'` or `'greater'`, for `sort`.
+/// Whether this text comes before `other` (by code point, so `'Z'`
+/// comes before `'a'`): `'less'`, `'equal'` or `'greater'`, for `sort`.
 export constant compare = (self: string, other: string): Ordering => native;
