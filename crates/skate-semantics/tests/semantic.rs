@@ -91,6 +91,80 @@ fn the_standard_library_checks_clean() {
     );
 }
 
+/// The ` ```sk8 ` examples in the standard library's doc comments
+/// compile. `skate check` checks a file's examples only when it's asked
+/// about that file, and nobody asks about `@skate.toml`'s, so without
+/// this a recipe could teach code that doesn't build.
+#[test]
+fn the_standard_library_examples_check() {
+    let mut program = Program::new();
+    // A program's check skips the standard library's comments.
+    program.std_docs = true;
+    let analysis = analyze(&program);
+    let std_files: Vec<_> = program
+        .infos
+        .iter()
+        .filter(|info| info.is_std)
+        .map(|info| info.id)
+        .collect();
+    // The comments' own warnings too, such as a `[Name]` link that
+    // names nothing.
+    let problems: Vec<_> = analysis
+        .diagnostics
+        .iter()
+        .cloned()
+        .chain(skate_semantics::examples::check(
+            &program, &analysis, &std_files,
+        ))
+        .filter(|d| d.level != Level::Notice)
+        .collect();
+    assert!(
+        problems.is_empty(),
+        "a standard-library example doesn't check:\n{}",
+        render_human(&problems, &program.files, false)
+    );
+    // The check found examples to check: `@skate.toml`'s recipe, at least.
+    let toml = program
+        .infos
+        .iter()
+        .find(|info| info.module == "@skate.toml")
+        .expect("`@skate.toml` is a standard-library file");
+    let docs = analysis
+        .docs
+        .files
+        .iter()
+        .find(|docs| docs.file == toml.id)
+        .expect("`@skate.toml` has documentation");
+    let examples = docs
+        .doc
+        .iter()
+        .flat_map(|doc| doc.examples.iter())
+        .filter(|example| example.language == "sk8")
+        .count();
+    assert_eq!(examples, 1, "`@skate.toml`'s recipe is one `sk8` example");
+    // A `[Name]` link in a standard-library file isn't warned about,
+    // since no user can fix it, so a broken one is caught here.
+    for docs in analysis
+        .docs
+        .files
+        .iter()
+        .filter(|docs| std_files.contains(&docs.file))
+    {
+        let texts = docs
+            .doc
+            .iter()
+            .chain(docs.items.iter().filter_map(|item| item.doc.as_ref()));
+        for link in texts.flat_map(|doc| doc.links.iter()) {
+            assert!(
+                link.target.is_some(),
+                "`[{}]` in {} names nothing",
+                link.text,
+                docs.module
+            );
+        }
+    }
+}
+
 /// One name, one member -- E0215 -- holds inside the standard library
 /// too. It did not: the pass skipped every std file, so a `self`
 /// function could be declared beside a field of its own type and the
