@@ -1,32 +1,42 @@
-// Numbers: the `self` functions of the number types, and reading one
-// from text. Built in: never imported. Arithmetic and comparison are
-// built into the language.
+//! Numbers: the `self` functions of the number types, and reading one
+//! from text: `integer.parse('42')`, `price.toFixed(2)`.
+//!
+//! Arithmetic and comparison are built into the language, as are the
+//! number types themselves and the conversions between them
+//! ([*Primitive types and numbers*](../language/primitive-types.md)).
+//! Text is read on the type it becomes, as `Timestamp.parse` and
+//! `bytes.fromHex` are.
 
 import @skate.errors [InvalidNumber];
 
-// A whole number written in decimal digits, with an optional `-`:
-// `integer.parse('42')`. Text is read on the type it becomes, as
-// `Timestamp.parse` and `bytes.fromHex` are.
+/// A whole number written in decimal digits, with an optional `-`:
+/// `integer.parse('42')`. Anything else is an [InvalidNumber].
 export constant integer.parse = (text: string): Result<integer, InvalidNumber> => native;
-// A decimal number such as `12.50`, with an optional `-`.
+/// A decimal number such as `12.50`, with an optional `-`. Anything else
+/// is an [InvalidNumber].
 export constant decimal.parse = (text: string): Result<decimal, InvalidNumber> => native;
 
-// Division rounded towards zero: `7.divideWhole(2)` is `3` (`7 / 2` is the
-// `decimal` `3.5`).
+/// Division rounded towards zero: `7.divideWhole(2)` is `3` (`7 / 2` is
+/// the `decimal` `3.5`).
 export constant divideWhole = (self: integer, divisor: integer): integer => native;
 
-// Rounded to `places` decimal places (halves away from zero).
+/// Rounded to `places` decimal places (halves away from zero).
 export constant round = (self: decimal, places: integer): decimal => native;
-// Written with exactly `places` decimal places: `12.5.toFixed(2)` is
-// `'12.50'`.
+/// Written with exactly `places` decimal places: `12.5.toFixed(2)` is
+/// `'12.50'`.
 export constant toFixed = (self: decimal, places: integer): string => native;
-// The same for a `float`, from its exact value: `0.125.toFixed(2)` is
-// `'0.13'`, but `1.005.toFixed(2)` is `'1.00'`, as `1.005` is stored as
-// a little less. Not a number or infinite panics.
+/// Written with exactly `places` decimal places, from the `float`'s
+/// exact value: `0.125.toFixed(2)` is `'0.13'`, but `1.005.toFixed(2)` is
+/// `'1.00'`, as `1.005` is stored as a little less. Not a number or
+/// infinite panics.
 export constant toFixed = (self: float, places: integer): string => native;
 
-// Whether this number comes before `other`: `'less'`, `'equal'` or
-// `'greater'`, for `sort`: `(a, b) => a.price.compare(b.price)`.
+/// Whether this number comes before `other`: `'less'`, `'equal'` or
+/// `'greater'`, for `sort`: `(a, b) => a.count.compare(b.count)`.
 export constant compare = (self: integer, other: integer): Ordering => native;
+/// Whether this number comes before `other`, as an `integer`'s
+/// `compare` says.
 export constant compare = (self: float, other: float): Ordering => native;
+/// Whether this number comes before `other`, for `sort`:
+/// `(a, b) => a.price.compare(b.price)`.
 export constant compare = (self: decimal, other: decimal): Ordering => native;
