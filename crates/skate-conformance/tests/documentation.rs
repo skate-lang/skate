@@ -82,9 +82,20 @@ struct Block {
 }
 
 fn blocks() -> Vec<Block> {
+    // A page `skate doc` writes is checked where its words come from:
+    // `skate doc` refuses a file whose doc comments' examples don't
+    // check, with the file's exports in scope as `skate check` has them,
+    // and its signature blocks are the file's declarations without their
+    // bodies. `std_pages.rs` checks that each is what `skate doc` writes.
+    let generated: Vec<String> = skate_conformance::list_generated_pages()
+        .into_iter()
+        .map(|generated| generated.page)
+        .collect();
     let mut found = Vec::new();
     for page in skate_conformance::read_pages() {
-        found.extend(page_blocks(&page));
+        if !generated.contains(&page.id) {
+            found.extend(page_blocks(&page));
+        }
     }
     assert!(found.len() > 5, "the documentation should have examples");
     found

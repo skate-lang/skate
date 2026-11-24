@@ -10,14 +10,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use skate_conformance::{Page, read_contents, read_docs_version, read_pages};
+use skate_conformance::{Page, list_generated_pages, read_contents, read_docs_version, read_pages};
 use skate_semantics::STD_FILES;
 
 /// The standard-library pages written by hand, moved from the old single
-/// `language.md`. Each waits for its file's doc comments, when `skate doc`
-/// writes the page at the same address instead, and comes off this list;
-/// the list has to empty. (Telling that `skate doc` can now write one is
-/// for when `skate doc` exists.)
+/// `language.md`. Each is hand-written until its file has a `//!`
+/// comment: then `make docs` writes the page at the same address from
+/// the file's doc comments, and it comes off this list. The list has to
+/// empty. (That a generated page is current is `std_pages.rs`'s check.)
 const NOT_YET_GENERATED: &[&str] = &[
     "std/broadcast",
     "std/channel",
@@ -143,11 +143,13 @@ fn every_hand_written_std_page_waits_to_be_generated() {
         .map(|page| page.id)
         .filter(|id| id.starts_with("std/"))
         .collect();
+    let generated = list_generated_pages();
     for page in &written {
         assert!(
-            NOT_YET_GENERATED.contains(&page.as_str()),
-            "{} is written by hand, so it's on NOT_YET_GENERATED until `skate doc` \
-             writes it from its file's doc comments.",
+            NOT_YET_GENERATED.contains(&page.as_str())
+                || generated.iter().any(|generated| &generated.page == page),
+            "{} is written by hand, so it's on NOT_YET_GENERATED until its file has a \
+             `//!` comment and `make docs` writes it.",
             name(page)
         );
     }
@@ -156,6 +158,15 @@ fn every_hand_written_std_page_waits_to_be_generated() {
             written.iter().any(|written| written == page),
             "`{page}` is on NOT_YET_GENERATED but isn't a written page: take it off."
         );
+        if let Some(generated) = generated.iter().find(|generated| generated.page == *page) {
+            panic!(
+                "{} has a `//!` comment now, so `make docs` writes {} from it: take \
+                 `\"{page}\"` off NOT_YET_GENERATED in {}, and run `make docs`.",
+                generated.source,
+                name(page),
+                file!(),
+            );
+        }
     }
 }
 

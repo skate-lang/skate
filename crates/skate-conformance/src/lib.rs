@@ -321,6 +321,38 @@ impl Page {
     }
 }
 
+/// A standard-library file whose page `skate doc` writes: one with a
+/// `//!` comment. Its page is `docs/<minor>/std/<file>.md`, and has to
+/// be what `skate doc` writes from the file now.
+pub struct GeneratedPage {
+    /// Its import path, `@skate.toml`.
+    pub module: &'static str,
+    /// Its page's id, `std/toml`.
+    pub page: String,
+    /// Its source, from the repository root: `packages/skate/toml.sk8`.
+    pub source: String,
+}
+
+/// Every standard-library file with a `//!` comment, whose page `make
+/// docs` writes; a file without one keeps its hand-written page. Read
+/// from the files on disk, as `make docs` reads them.
+pub fn list_generated_pages() -> Vec<GeneratedPage> {
+    skate_semantics::STD_FILES
+        .iter()
+        .filter_map(|(module, _)| {
+            let file = module.trim_start_matches("@skate.");
+            let source = format!("packages/skate/{file}.sk8");
+            let text = std::fs::read_to_string(root().join(&source))
+                .unwrap_or_else(|error| panic!("{source}: {error}"));
+            skate_doc::has_file_doc(&text).then(|| GeneratedPage {
+                module,
+                page: format!("std/{file}"),
+                source,
+            })
+        })
+        .collect()
+}
+
 /// Every page the manifest lists that is written, in its order.
 pub fn read_pages() -> Vec<Page> {
     let contents = read_contents();
