@@ -32,7 +32,6 @@ const NOT_YET_GENERATED: &[&str] = &[
     "std/io",
     "std/lock",
     "std/markdown",
-    "std/network",
     "std/process",
     "std/qr",
     "std/redis",
