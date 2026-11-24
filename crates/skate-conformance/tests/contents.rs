@@ -20,13 +20,11 @@ use skate_semantics::STD_FILES;
 /// empty. (That a generated page is current is `std_pages.rs`'s check.)
 const NOT_YET_GENERATED: &[&str] = &[
     "std/broadcast",
-    "std/channel",
     "std/embed",
     "std/html",
     "std/http",
     "std/image",
     "std/markdown",
-    "std/process",
     "std/qr",
     "std/session",
 ];
