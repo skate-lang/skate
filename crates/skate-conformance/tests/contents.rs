@@ -19,7 +19,6 @@ use skate_semantics::STD_FILES;
 /// the file's doc comments, and it comes off this list. The list has to
 /// empty. (That a generated page is current is `std_pages.rs`'s check.)
 const NOT_YET_GENERATED: &[&str] = &[
-    "std/broadcast",
     "std/embed",
     "std/html",
     "std/http",
