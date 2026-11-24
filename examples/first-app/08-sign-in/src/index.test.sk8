@@ -1,0 +1,114 @@
+// Tests call the app's functions as the server does, with requests they
+// build and a context of their own, so no server or network is
+// involved.
+
+import @skate.http [Headers, Request, Response];
+import @skate.session [SessionStore];
+import @skate.sql [Database];
+import @skate.test [assert, assertEqual, createResponse, describe, test];
+import index [app, Context, Visitor];
+
+// A context with a private, empty database, which holds the sessions
+// too, and which `onStart` has given its table, as the server does
+// before the first request. Each test starts with an empty one.
+constant createContext = (): Context => {
+    constant db = Database.configure('sqlite::memory:') ?? panic('the URL is right');
+    constant context = Context({
+        db,
+        sessions: SessionStore.create(Visitor, db) ?? panic('the settings are right'),
+    });
+    app.onStart(context) ?? panic('the table is made');
+    return context;
+};
+
+// `createResponse()` is the response the server starts each request
+// with. `cookie` is what a browser sends back: see `readCookie`.
+constant send = (context: Context, request: Request): Response =>
+    app.onRequest(request, createResponse(), context);
+
+constant get = (context: Context, path: string, cookie: string = ''): Response =>
+    send(context, Request.create('GET', path, headers = Headers({ cookie })));
+
+constant post = (context: Context, path: string, cookie: string = ''): Response =>
+    send(context, Request.create('POST', path, headers = Headers({ cookie })));
+
+// What a browser sends when the sign-in form is filled in.
+constant signIn = (context: Context, name: string): Response =>
+    send(context, Request.create('POST', '/sign-in').setForm(type { name: string }, { name }));
+
+// The cookie a browser keeps from a response, as it sends it back:
+// `name=value`, without the attributes after the first `;`.
+constant readCookie = (sent: Response): string =>
+    (sent.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
+
+// A body is `bytes`; these are text the app wrote.
+constant readText = (sent: Response): string => string(sent.body) ?? panic('the body is text');
+
+describe('signing in', () => {
+    test('keeps the visitor in a session', () => {
+        constant context = createContext();
+        constant sent = signIn(context, ' Ada ');
+        assertEqual(sent.status, 303);
+        assertEqual(sent.headers.get('location'), '/');
+        assert(readText(get(context, '/', readCookie(sent))).contains('<p>Signed in as Ada.</p>'));
+    });
+    test('refuses an empty name', () => {
+        constant sent = signIn(createContext(), '   ');
+        assertEqual(sent.status, 422);
+        assertEqual(readText(sent), '`/name` can\'t be empty');
+    });
+    test('is offered to a visitor who isn\'t signed in', () => {
+        assert(readText(get(createContext(), '/')).contains('<a href="/sign-in">Sign in</a>'));
+    });
+    test('ends at signing out', () => {
+        constant context = createContext();
+        constant cookie = readCookie(signIn(context, 'Ada'));
+        assertEqual(post(context, '/sign-out', cookie).status, 303);
+        assert(readText(get(context, '/', cookie)).contains('Signed in') == false);
+    });
+});
+
+describe('saying hello', () => {
+    test('sends a visitor who isn\'t signed in to sign in, and keeps nothing', () => {
+        constant context = createContext();
+        constant sent = post(context, '/hello');
+        assertEqual(sent.status, 303);
+        assertEqual(sent.headers.get('location'), '/sign-in');
+        assert(readText(get(context, '/')).contains('<li>') == false);
+    });
+    test('keeps the visitor\'s name, newest first, and sends them to the greeting', () => {
+        constant context = createContext();
+        post(context, '/hello', readCookie(signIn(context, 'Ada')));
+        constant sent = post(context, '/hello', readCookie(signIn(context, 'Grace')));
+        assertEqual(sent.headers.get('location'), '/hello/Grace');
+        constant home = readText(get(context, '/'));
+        assert(
+            home.contains(
+                '<li><a href="/hello/Grace">Grace</a></li><li><a href="/hello/Ada">Ada</a></li>',
+            ),
+        );
+    });
+});
+
+describe('the greeting', () => {
+    test('escapes the name in the URL', () => {
+        constant page = readText(get(createContext(), '/hello/%3Cb%3EAda'));
+        assert(page.contains('<h1>Hello, &lt;b&gt;Ada!</h1>'));
+    });
+});
+
+describe('every page', () => {
+    test('links the stylesheet, which is served', () => {
+        constant context = createContext();
+        constant link = '<link rel="stylesheet" href="/site.css">';
+        assert(readText(get(context, '/')).contains(link));
+        assert(readText(get(context, '/sign-in')).contains(link));
+        constant stylesheet = get(context, '/site.css');
+        assertEqual(stylesheet.status, 200);
+        assertEqual(stylesheet.headers.get('content-type'), 'text/css; charset=utf-8');
+    });
+});
+
+test('answers 404 where there is no page', () => {
+    assertEqual(get(createContext(), '/nothing').status, 404);
+});

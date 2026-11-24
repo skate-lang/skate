@@ -1,0 +1,26 @@
+// Tests call the app's `onRequest` as the server does: step 6 of *Your
+// first app* explains them.
+
+import @skate.http [Request, Response];
+import @skate.test [assertEqual, createResponse, test];
+import index [app];
+
+// What a browser sends when the home page's form is filled in.
+constant postName = (name: string): Response =>
+    app.onRequest(
+        Request.create('POST', '/hello').setForm(type { name: string }, { name }),
+        createResponse(),
+        app.context,
+    );
+
+test('a name sends the browser to its greeting', () => {
+    constant sent = postName(' Grace Hopper ');
+    assertEqual(sent.status, 303);
+    assertEqual(sent.headers.get('location'), '/hello/Grace%20Hopper');
+});
+
+test('a name that breaks a rule is refused', () => {
+    assertEqual(postName('').status, 422);
+    assertEqual(postName(''.padEnd(41, 'a')).status, 422);
+    assertEqual(postName(''.padEnd(40, 'a')).status, 303);
+});

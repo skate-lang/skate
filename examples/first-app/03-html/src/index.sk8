@@ -1,0 +1,42 @@
+import @skate.html [html, Html, Page];
+import @skate.http [Application, Request, Response, Routes];
+
+// The home page: a whole HTML document, its title and its body.
+constant renderHome = (): Html => Page.create().finish({
+    title: 'Hello',
+    body: html`<h1>Hello, world!</h1>
+<p>Say hello to <a href="/hello/Ada">Ada</a>.</p>`,
+});
+
+// A hole in an `html` template is escaped, so a name in the URL is
+// shown as text: it can't add markup to the page.
+constant renderHello = (name: string): Html => Page.create().finish({
+    title: `Hello, {name}`,
+    body: html`<h1>Hello, {name}!</h1>
+<p><a href="/">Back</a></p>`,
+});
+
+// `GET /`.
+constant handleHome = (request: Request, response: Response): Result<Response, Error> =>
+    ok(response.setHtml(renderHome()));
+
+// `GET /hello/Ada`. The route's `:name` is read into the type the
+// request states: here a `string`, `request.params.name`.
+constant handleHello = (
+    request: Request<{ name: string }>,
+    response: Response,
+): Result<Response, Error> => ok(response.setHtml(renderHello(request.params.name)));
+
+// Which handler answers which request: a method, a pattern and a
+// handler each. `type {}` is the empty record: the handlers are given
+// no context of the app's.
+constant routes = Routes.create(type {})
+    .add('GET', '/', handleHome)
+    .add('GET', '/hello/:name', handleHello);
+
+// The response to every request: the route's, or, when no route takes
+// it, a 404.
+constant respond = (request: Request, response: Response): Response =>
+    routes.dispatch(request, response, {}).catch((error) => ok(response.answer(error)));
+
+export constant app = Application.create(onRequest = respond);

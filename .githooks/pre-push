@@ -52,7 +52,7 @@ if [ -d "$grammar/node_modules" ]; then
             npx tree-sitter generate >/dev/null 2>&1 &&
             git diff --quiet -- src &&
             npx tree-sitter test >/dev/null 2>&1 &&
-            npx tree-sitter parse --quiet ../../corpus/ok/*.sk8 ../../examples/*/src/*.sk8 >/dev/null 2>&1 &&
+            npx tree-sitter parse --quiet ../../corpus/ok/*.sk8 ../../examples/*/src/*.sk8 ../../examples/first-app/*/src/*.sk8 >/dev/null 2>&1 &&
             for query in queries/*.scm queries/zed/*.scm; do
                 npx tree-sitter query "$query" ../../corpus/ok/types.sk8 >/dev/null 2>&1 || exit 1
             done

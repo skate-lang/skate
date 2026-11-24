@@ -1,0 +1,25 @@
+// Tests call the app's `onRequest` as the server does: step 6 of *Your
+// first app* explains them.
+
+import @skate.http [Request, Response];
+import @skate.test [assertEqual, createResponse, test];
+import index [app];
+
+constant get = (path: string): Response =>
+    app.onRequest(Request.create('GET', path), createResponse(), app.context);
+
+constant readText = (sent: Response): string => string(sent.body) ?? panic('the body is text');
+
+test('says hello to the world at /', () => {
+    assertEqual(readText(get('/')), 'Hello, world!');
+});
+
+test('says hello to the name in the path', () => {
+    assertEqual(readText(get('/hello/Ada')), 'Hello, Ada!');
+    assertEqual(readText(get('/hello/Grace%20Hopper')), 'Hello, Grace Hopper!');
+});
+
+test('answers 404 where there is no route', () => {
+    assertEqual(get('/hello').status, 404);
+    assertEqual(get('/hello/Ada/again').status, 404);
+});

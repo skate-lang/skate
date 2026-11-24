@@ -127,12 +127,39 @@ fn the_examples_pass() {
         if ON_A_SERVER.iter().any(|(listed, _)| *listed == name) {
             continue;
         }
-        let config = path.join("skate.toml");
-        if config.exists() {
+        for config in example_projects(&path) {
             let (report, code) = run(&config, &[]);
             assert_eq!(code, 0, "{}:\n{report}", config.display());
         }
     }
+}
+
+/// The `skate.toml` of the example project at `path`, or, for a folder
+/// of projects such as `examples/first-app/`, each of its projects'.
+fn example_projects(path: &Path) -> Vec<std::path::PathBuf> {
+    let config = path.join("skate.toml");
+    if config.exists() {
+        return vec![config];
+    }
+    let Ok(entries) = std::fs::read_dir(path) else {
+        return Vec::new();
+    };
+    let mut configs: Vec<_> = entries
+        .map(|entry| entry.expect("an entry").path().join("skate.toml"))
+        .filter(|config| config.exists())
+        .collect();
+    configs.sort();
+    configs
+}
+
+/// The steps of *Your first app* are tested where they're kept, each a
+/// project of its own in a folder of them: the test above runs every
+/// one, so a step that stops passing fails it.
+#[test]
+fn the_first_app_steps_are_examples() {
+    let steps =
+        example_projects(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/first-app"));
+    assert_eq!(steps.len(), 8, "{steps:?}");
 }
 
 /// Run from inside a project, a bare `skate.toml` (or no argument at

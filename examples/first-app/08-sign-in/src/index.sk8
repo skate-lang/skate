@@ -1,0 +1,214 @@
+import @skate.embed [embedFile];
+import @skate.errors [Validator];
+import @skate.html [html, Html, Page];
+import @skate.http [Application, Handler, Request, Response, Route, Routes];
+import @skate.session [SessionStore];
+import @skate.sql [sql, Database];
+
+// The database, in `hello.sqlite` beside `skate.toml`. `configure` only
+// checks the URL: each request connects when it first needs to. If
+// the URL were wrong, `try` would stop the program loading.
+constant db = try Database.configure('sqlite:hello.sqlite');
+
+// What the app remembers about a visitor between requests: who they
+// signed in as.
+export type Visitor = { name: string };
+
+// The visitors' sessions, kept in the same database. The browser holds
+// only a random identifier, in a cookie.
+constant sessions = try SessionStore.create(Visitor, db);
+
+// What the app gives every function the server calls: the database and
+// the sessions. A handler that needs it takes it, last.
+export type Context = { db: Database, sessions: SessionStore<Visitor> };
+
+// What the routes after `requireVisitor` are given: the context, and
+// who is signed in.
+type SignedIn extends Context = { visitor: Visitor };
+
+// What the sign-in form sends: its fields, by name.
+type SignInForm = { name: string };
+
+// What a name must be beyond its type: each rule is a path into the
+// form, what must hold, and what to tell the visitor when it doesn't.
+constant signInRules = Validator.create(SignInForm)
+    .require('/name', (form) => form.name.trim().length > 0, 'can\'t be empty')
+    .require('/name', (form) => form.name.length <= 40, 'can be 40 characters at most');
+
+// The greeting's page, as a route of its own, so a link to it can be
+// built: `helloRoute.fill({ name: 'Ada' })` is `'/hello/Ada'`.
+constant helloRoute = Route.create('/hello/:name', type { name: string });
+
+// What every page shares: the document around it, linking the
+// stylesheet. `page` is built once; each page finishes it with its own
+// title and body.
+constant page = Page.create().addStylesheet('/site.css');
+
+// The layout: a header linking home, then the page's own content.
+constant renderPage = (title: string, content: Html): Html => page.finish({
+    title,
+    body: html`<header><a href="/">Hello</a></header>
+<main>
+    <h1>{title}</h1>
+    {content}
+</main>`,
+});
+
+// The home page: a button to say hello for a visitor who is signed in,
+// a link to sign in for one who isn't, and the names that said hello
+// last, newest first.
+constant renderHome = (visitor: Visitor | null, names: string[]): Html =>
+    renderPage(
+        'Hello, world!',
+        html`{(visitor == null) ? renderSignInLink() : renderSignedIn(visitor)}
+    <h2>Who said hello</h2>
+    <ul>{names.map(renderName)}</ul>`,
+    );
+
+constant renderSignInLink = (): Html => html`<p><a href="/sign-in">Sign in</a> to say hello.</p>`;
+
+constant renderSignedIn = (visitor: Visitor): Html => html`<p>Signed in as {visitor.name}.</p>
+<form method="post" action="/hello"><button type="submit">Say hello</button></form>
+<form method="post" action="/sign-out"><button type="submit">Sign out</button></form>`;
+
+// One name, as a link to its greeting.
+constant renderName = (name: string): Html =>
+    html`<li><a href="{helloRoute.fill({ name })}">{name}</a></li>`;
+
+// A hole in an `html` template is escaped, so a name in the URL is
+// shown as text: it can't add markup to the page.
+constant renderHello = (name: string): Html =>
+    renderPage(`Hello, {name}!`, html`<p><a href="/">Back</a></p>`);
+
+constant renderSignIn = (): Html =>
+    renderPage(
+        'Sign in',
+        html`<form method="post" action="/sign-in">
+        <label>Your name <input name="name" required></label>
+        <button type="submit">Sign in</button>
+    </form>`,
+    );
+
+// `GET /`. `read` gives the visitor's session, or `null` when they
+// have none. A hole in an `sql` template is never part of the SQL text:
+// it's sent beside it, so a name can't change the query.
+constant handleHome = (
+    request: Request,
+    response: Response,
+    context: Context,
+): Result<Response, Error> => {
+    constant visitor = try context.sessions.read(request);
+    constant names = try context.db.fetchAll(
+        string,
+        sql`SELECT name FROM greetings ORDER BY id DESC LIMIT 10`,
+    );
+    return ok(response.setHtml(renderHome(visitor, names)));
+};
+
+// `GET /hello/Ada`. The route's `:name` is read into the type the
+// request states: here a `string`, `request.params.name`. This
+// handler doesn't need the context, so it leaves it off.
+constant handleHello = (
+    request: Request<{ name: string }>,
+    response: Response,
+): Result<Response, Error> => ok(response.setHtml(renderHello(request.params.name)));
+
+// `GET /sign-in`.
+constant handleSignInPage = (request: Request, response: Response): Result<Response, Error> =>
+    ok(response.setHtml(renderSignIn()));
+
+// `POST /sign-in`, from the sign-in form. A form that doesn't fit
+// `SignInForm`, or breaks a rule, is answered 422. `lock` waits until
+// no other request is changing the session; `save` keeps the visitor
+// and sets the cookie, and `renew = true` gives the session a new
+// identifier, so one planted in the browser before signing in is
+// worthless.
+constant handleSignIn = (
+    request: Request,
+    response: Response,
+    context: Context,
+): Result<Response, Error> => {
+    constant form = try request.decodeForm(SignInForm, rules = signInRules);
+    constant session = try context.sessions.lock(request);
+    constant saved = try session.save(response, Visitor({ name: form.name.trim() }), renew = true);
+    return ok(saved.redirect('/'));
+};
+
+// `POST /sign-out`: the session is removed, and the browser told to
+// forget its cookie.
+constant handleSignOut = (
+    request: Request,
+    response: Response,
+    context: Context,
+): Result<Response, Error> => {
+    constant session = try context.sessions.lock(request);
+    constant removed = try session.remove(response);
+    return ok(removed.redirect('/'));
+};
+
+// A step: it runs before every route added after it, and calls `next`
+// to go on to the route's handler. A visitor who isn't signed in is
+// sent to sign in instead; one who is goes on, with who they are in the
+// context.
+constant requireVisitor = (
+    request: Request,
+    response: Response,
+    next: Handler<SignedIn>,
+    context: Context,
+): Result<Response, Error> => {
+    constant visitor = try context.sessions.read(request);
+    return ok(response.redirect('/sign-in')) if (visitor == null);
+    return next(request, response, SignedIn({ ...context, visitor }));
+};
+
+// `POST /hello`, from the home page's button, for a visitor who is
+// signed in: their name is kept, and the browser is sent to its
+// greeting with a 303, so it follows with a `GET`, and reloading that
+// page doesn't send the form again.
+constant handleGreeting = (
+    request: Request,
+    response: Response,
+    context: SignedIn,
+): Result<Response, Error> => {
+    constant name = context.visitor.name;
+    try context.db.execute(sql`INSERT INTO greetings (name) VALUES ({name})`);
+    return ok(response.redirect(helloRoute.fill({ name })));
+};
+
+// Which handler answers which request: a method, a pattern and a
+// handler each. Each handler is given a `Context`, if it takes one,
+// and the routes after `requireVisitor` a `SignedIn`. The stylesheet is
+// embedded: read when the program is compiled, and served with a type
+// from its extension.
+constant routes = Routes.create(Context)
+    .add('GET', '/', handleHome)
+    .add('GET', '/hello/:name', handleHello)
+    .add('GET', '/sign-in', handleSignInPage)
+    .add('POST', '/sign-in', handleSignIn)
+    .add('POST', '/sign-out', handleSignOut)
+    .addFile('/site.css', embedFile('assets/site.css'))
+    .addStep(requireVisitor)
+    .add('POST', '/hello', handleGreeting);
+
+// Creates the table, once, before the first request. If it fails, the
+// server doesn't start, and says why. The sessions make their own.
+constant prepare = (context: Context): Result<void, Error> => {
+    try context.db.execute(
+        sql`CREATE TABLE IF NOT EXISTS greetings (
+            id INTEGER PRIMARY KEY,
+            name TEXT NOT NULL
+        )`,
+    );
+};
+
+// The response to every request: the route's, or, when no route takes
+// it, a 404. A failure is answered here too: a database that can't be
+// reached is a 500, and the log says why.
+constant respond = (request: Request, response: Response, context: Context): Response =>
+    routes.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
+
+export constant app = Application.create(
+    onRequest = respond,
+    context = Context({ db, sessions }),
+    onStart = prepare,
+);
