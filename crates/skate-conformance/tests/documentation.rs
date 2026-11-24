@@ -287,3 +287,28 @@ fn no_pending_type_has_been_built() {
         );
     }
 }
+
+/// The pages have no section numbers, so `§12` names nothing: a
+/// reference to another part of the documentation is a link by page and
+/// heading id, which survives a section being added before it.
+#[test]
+fn no_page_cites_a_section_number() {
+    for page in skate_conformance::read_pages() {
+        for (number, line) in page.text.lines().enumerate() {
+            let cited = line.match_indices('§').any(|(at, sign)| {
+                line[at + sign.len()..]
+                    .trim_start()
+                    .starts_with(|c: char| c.is_ascii_digit())
+            });
+            assert!(
+                !cited,
+                "docs/{}/{}.md:{}: `§` and a number names a section, and the pages \
+                 aren't numbered. Link to the page and heading instead: \
+                 `[*Field defaults*](../language/records.md#field-defaults)`.",
+                skate_conformance::read_docs_version(),
+                page.id,
+                number + 1,
+            );
+        }
+    }
+}

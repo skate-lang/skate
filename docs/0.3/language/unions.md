@@ -1,12 +1,12 @@
 # Unions, absence and type tests
 
-## Unions and absence
+## Unions and absence {#unions}
 
 - A union is either literals of one primitive kind (`'pending' | 'paid'`) or **named types** (`Circle | Square`). `null` can join any union. Unions are structural; their members stay nominal. Unions of mixed primitive types aren't allowed (**provisional**).
 - **A member every alternative has can be read through the union:** `payment.holder` on `Card | Transfer` when both have a `holder`, field or property. Its type is the union of what each gives, which must itself be a valid union; otherwise test first with `is` or `match`. A member of a value that can be `null` is read with `?.`. **A `self` function every alternative provides is called the same way**, dispatched on the value's type: its parameters must be identical across the alternatives (an argument has to suit whichever it turns out to be), while the returns need only make a union, as a field's do. A `mutable self` function can't be called through a union — narrowing gives a value, not a place to write the changed `self` back to.
 - **An optional value is `T | null`.** There's no `T?`.
 
-## Type tests
+## Type tests {#type-tests}
 
 - `is` tests a value against any alternative of its union. On a `Result`, `is` and `match` test the success and error types.
 - **A record type written inline is a structural test**: `shape is { radius: integer }` and the arm `round: { radius: integer } =>` match a value that has each of its fields, holding a value of that field's type (a wider record matches too, and a field of the right name holding a `string` doesn't). The test binds and narrows the value as that record type, and where it failed the name has what's left. **Among named types the checker decides which have the fields**: on `Circle | Square`, `Circle` has `radius: integer` and `Square` doesn't, so the test is a test for a `Circle` (or for a subtype that has them, a `Base` that is a `Wheel`), and after it fails `shape` is a `Square`; a `match` arm covers the alternatives that always have the fields, so `round: { radius: integer } =>` alone covers `Circle | Ring`. On `{ x: integer } | null` it means "isn't null". **A `Json` or a type variable's value is checked as the program runs**: a `Json` is read as `readAs` reads it, and the narrowed name or the binding is the value read as the record (`if (event is { id: integer }) { return event.id; }`), and any other value by what its fields hold (a `Json` passed as a type variable is read as one). What it can't check is an error (E0523): on a `Json`, a record type that isn't plain data; on a type variable, a field whose values don't show their type, such as an opaque type (`Timestamp`, held as its number), a function or a generic type's arguments. A record type no alternative can have is a warning (L0022), since the test is always false.

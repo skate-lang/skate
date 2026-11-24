@@ -6,7 +6,7 @@ can't change without a second scheme, so they are fixed here. The commands
 that write them, and the rules for what a package may do, are in
 [Packages](packages.md).
 
-## `skate.lock`
+## `skate.lock` {#skate-lock}
 
 A JSON file beside `skate.toml`, written only by `skate package`, and
 committed (by libraries too). It records exactly which code a project runs:
@@ -59,7 +59,7 @@ own (a list's items too, and an empty list as `[]`), two spaces per
 level of indent, and a line feed at the end. `skipReleaseAge` is left
 out unless it's true.
 
-## The tree hash
+## The tree hash {#tree-hash}
 
 A package's files, hashed so that the same files give the same hash from
 any source:
@@ -74,7 +74,7 @@ any source:
 4. The tree hash is `sha512:` followed by the lowercase hexadecimal SHA-512
    of all the lines joined.
 
-### Test vectors
+### Test vectors {#test-vectors}
 
 An empty directory: no lines, so the SHA-512 of nothing:
 

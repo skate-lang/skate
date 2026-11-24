@@ -3,7 +3,7 @@
 - **Keywords as names:** keywords and reserved words can be used where a name is always reached through `.`: field names and object keys (`{ class: 'card' }`, `routes.match`), associated declarations (`Routes.match`) and `self` functions (`constant match = (self: Routes, request: Request) => …`). Anywhere else, a keyword can't be a name. **`property`, `getter` and `setter` are keywords only where a declaration starts** (`property` at a file's top level, `getter` and `setter` at the start of an entry in a record type's body), so they stay usable as names elsewhere; in that position `setter` is reserved until setters are built (later).
 - **Reserved words**, each with a helpful error: `public`, `private` (for private fields, later), `protected`, `final`, `discard`, `class`, `elseif`, `elif`, `new`, `async`, `await`, `typeof`, `where`. Habits from other languages (`const`, `let`, `function`, `throw`, `try { }`, `->`, `and`, …) aren't reserved, but the compiler recognises them and suggests the Skate form.
 
-## Keywords
+## Keywords {#keywords}
 
 | Keyword | Meaning |
 |---|---|

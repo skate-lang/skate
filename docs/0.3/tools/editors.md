@@ -8,7 +8,7 @@ formatting, hover and go-to-definition.
 Neither extension is published yet: you build and install it from this
 repository.
 
-## 1. Install the Skate programs
+## Install the Skate programs {#install}
 
 The extensions start the language server by running `skate lsp`, so
 install the programs first, from the repository root:
@@ -22,7 +22,7 @@ Highlighting works without them; diagnostics and formatting don't. If
 `skate` isn't on the editor's `PATH`, give its path in the settings
 (below).
 
-## 2. Zed
+## Zed {#zed}
 
 1. **Use rustup's Rust.** Zed compiles the extension to WebAssembly with
    whichever `cargo` is first on your `PATH`, and that must be rustup's.
@@ -60,7 +60,7 @@ Settings (`zed: open settings`):
 `lsp.skate.binary` is optional: by default the extension runs `skate lsp`
 from your `PATH`.
 
-## 3. VS Code
+## VS Code {#vscode}
 
 1. **Build the extension**, in `editors/vscode`:
 
@@ -96,7 +96,7 @@ Settings (`Preferences: Open User Settings (JSON)`):
 - `skate.trace.server` (`off`, `messages` or `verbose`) logs the messages
   between VS Code and the server in the "Skate" output channel.
 
-## 4. Keeping them up to date
+## Keeping them up to date {#updating}
 
 The extensions don't update themselves. After pulling changes to Skate:
 
@@ -109,7 +109,7 @@ The extensions don't update themselves. After pulling changes to Skate:
 - **VS Code:** `npm run package` and install the new `.vsix`, then
   `Developer: Reload Window`.
 
-## Troubleshooting
+## Troubleshooting {#troubleshooting}
 
 - **Highlighting stops partway through a file**, and the rest is one
   colour (only names the language server colours stand out): the

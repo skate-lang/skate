@@ -12,7 +12,7 @@ fix `skate check --write` can apply.
 [*The language*](../language/syntax.md) is the full description of the language;
 each row here is a pointer into it, not a definition.
 
-## Syntax
+## Syntax {#syntax}
 
 | JavaScript / TypeScript | Skate | Why |
 |---|---|---|
@@ -35,7 +35,7 @@ each row here is a pointer into it, not a definition.
 | `x /= 2` (on an integer) | `x = x.divideWhole(2)` | `7 / 2` is the `decimal` `3.5`, so there's no `/=`. |
 | `Math.trunc(7 / 2)` | `7.divideWhole(2)` | Whole-number division, rounded towards zero. |
 
-## Names
+## Names {#names}
 
 | JavaScript / TypeScript | Skate | Why |
 |---|---|---|
@@ -64,7 +64,7 @@ each row here is a pointer into it, not a definition.
 | `it('works', () => …)` | `test('works', () => …)` | |
 | `expect(a).toBe(b)` | `assertEqual(a, b)` | |
 
-## The same as JavaScript
+## The same as JavaScript {#the-same}
 
 These names were kept although they don't start with a verb, because
 they're the ones JavaScript readers know and no verb-first name reads

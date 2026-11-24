@@ -1,6 +1,6 @@
 # @skate.markdown
 
-## Markdown
+## Markdown {#markdown}
 
 ```sk8
 import @skate.markdown [renderMarkdown];

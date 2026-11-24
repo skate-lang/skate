@@ -13,9 +13,9 @@ type Admin extends User = { permissions: string[] };
 - A field that can be `null` is still written, `displayName: null`, unless the type gives it a default (*Field defaults*, below).
 - `extends` adds fields and inherits requirements, from one parent or several. It's data only: no classes, methods or behaviour inheritance. Recursive types are allowed. A subtype has every field of its parents, with their types: declaring one again is refused (E0232), except with the same type and a new default (*Field defaults*), and two parents may share a field only with one type (E0321).
 - **One name, one member.** A type's fields, `self` functions, properties and associated declarations share one set of names, so `value.name` and `Type.name` each mean one thing. This counts both ways through `extends`: a type can't declare a member beside a field it inherits, nor a field beside a member it inherits (E0215). The second half is the one that would otherwise go unseen — a field doesn't replace the parent's function, so the name would give the field when read on the subtype and call the function when the same value is passed as the parent, and with a `property` the two aren't even spelled differently. A subtype answers a name its own way through a **requirement** on the parent, not by shadowing it. The rule holds inside the standard library, and a `self` function declared for a type's subtypes (`self: $M extends Message`) takes the name on every one of them.
-- `type A = B` is an alias: another name for the same type, interchangeable with it. An alias may take type arguments, `type Step<$Context> = …` (see *Generics*). A new type of its own needs a record body, or `opaque(B)` below.
+- `type A = B` is an alias: another name for the same type, interchangeable with it. An alias may take type arguments, `type Step<$Context> = …` (see [*Generics*](generics.md)). A new type of its own needs a record body, or `opaque(B)` below.
 
-## Field defaults
+## Field defaults {#field-defaults}
 
 ```sk8
 type Settings = {
@@ -36,7 +36,7 @@ constant settings = Settings({ title: 'Guestbook' });   // theme: 'light', pageS
 - **A record type with no name takes defaults too**, wherever it's written: `Json.decode(type { note: string | null = null }, text)`, a route's `type { page: integer = 1 }`, `(options: { term: string, limit: integer = 10 })`. Two record types that differ only by their defaults are the same type, so a `Box<{ size: integer = 3 }>` is a `Box<{ size: integer }>`. A default in a type an `is` test or a `match` arm reads does nothing, since a test builds nothing, and is a warning (L0020).
 - **The standard library's records have defaults where a field's value means "nothing" or is one the library already applies:** a request's `headers` (none), `body` (empty), `clientAddress` (`null`), its `url`'s `query` and `rawQuery` (empty), a response's `status` (200, as the seed response has), an error's optional details (`null`), a handler's functions (`null`), an `Application`'s `onStart` (nothing to do), and a `DecodeError`'s `truncated` (`false`). **A field added to an exported record of the standard library always has a default**, so code that builds or decodes one keeps working.
 
-## Opaque types
+## Opaque types {#opaque-types}
 
 `type Timestamp = opaque(s64);` makes a type that **holds** an `s64` and won't say so. `opaque` comes from `@skate.typing` (`import @skate.typing [opaque];`) and is recognised by which definition it is, so renaming it on import works and your own `opaque` means whatever you declare it to mean. It is called like a function and is not one: each occurrence makes its own type, which no function can do — just as two record declarations with the same fields are already two types.
 
@@ -57,7 +57,7 @@ Compare the three ways to name a type over another:
 - **A union it is in can only be `| null`** (E0320). There is no tag to test, so `Timestamp | Ticket` — two opaque types over an `s64` — would give `is` and `match` nothing to go on, and `Timestamp | null` works only because `null` is the one thing a representation can be told from. Where the representation can itself be `null`, even that is refused. Inside `T | null`, `match (at) { t: Timestamp => … }` reads as "isn't null", which is what it compiles to.
 - `opaque(…)` takes exactly one type (E0426): with nothing it would hide nothing, and with several there would be no way to say which part is which — that is a record, whose fields have names.
 
-## Local types
+## Local types {#local-types}
 
 A `type` can be declared inside a function or any block. It behaves exactly like a top-level type, scoped to its block: it's nominal, and works with `is`, `match`, construction and `db.fetchAll(Row, query)`. It can use the enclosing function's type variables. Its `self` functions, hooks and `Type.name` declarations are declared in the same block.
 
@@ -69,7 +69,7 @@ constant listUsers = (db: Database): Result<Html, DatabaseError | DecodeError> =
 };
 ```
 
-## Requirements and abstract types
+## Requirements and abstract types {#requirements}
 
 <!-- fragment: declares `Error` to show the standard library's requirement, which shadows the built-in name -->
 ```sk8
@@ -83,7 +83,7 @@ type NotFound extends Error = {
 
 A type can list getters, `self` functions and hooks that its subtypes must provide. **A getter with no function is a required getter** (`getter message: string`), which each subtype provides with a getter of its own and callers read without `()`: `failed.message`. A member whose function type starts with `self` is a required `self` function, which each subtype's file provides as a `self` function and callers call: `shape.area()`. Fields have no `constant` or `mutable` of their own: a field can change when the value is held in a `mutable` binding. A requirement may say its `self` is `mutable` (`bump: (self: mutable Self, by: integer) => void`), and a provider's `self` is `mutable` exactly when the requirement's is. Called through the abstract type, or a variable bounded by it, the provider's final `self` is written back where the value came from, as for any `mutable self` call (through a union it's refused, E0349: narrowing gives a value, not a place). A type that doesn't provide its own requirements is **abstract**: it has no literals, and a value of the type holds one of its subtypes. That covers what interfaces do elsewhere, with ordinary subtyping.
 
-## Getters, setters and private fields
+## Getters, setters and private fields {#getters-and-setters}
 
 ```sk8
 export type Product = {
@@ -115,4 +115,4 @@ A record type's body lists every member, one entry each, and an entry says where
 - A field and its setter, or a getter and its setter, are one member under *one name, one member*; any other repeat is E0215.
 - The formatter keeps each member's entries together, getter before setter, with a blank line around a member that spans several lines. A clause that fits stays on one line.
 
-Types with no record body (`string`, arrays, `Map`, `Set`, `bytes`, opaque types and the standard library's native types) keep top-level **properties** (§6).
+Types with no record body (`string`, arrays, `Map`, `Set`, `bytes`, opaque types and the standard library's native types) keep top-level **properties** ([Functions](functions.md)).

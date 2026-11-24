@@ -1,6 +1,6 @@
 # @skate.qr
 
-## QR codes
+## QR codes {#qr-codes}
 
 <!-- fragment: lines from a handler that returns a `Result<Response, Error>` -->
 ```sk8

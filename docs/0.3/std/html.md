@@ -1,6 +1,6 @@
 # @skate.html
 
-## A whole page
+## A whole page {#Page}
 
 ```sk8
 import @skate.html [Page];

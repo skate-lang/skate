@@ -1,6 +1,6 @@
 # @skate.command
 
-## Running programs
+## Running programs {#running-programs}
 
 ```sk8
 import @skate.command [Command];

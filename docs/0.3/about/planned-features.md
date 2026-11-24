@@ -10,10 +10,10 @@ language as currently designed; this file lists what comes after it.
   "strict first, loosen later", adding any of them would only make more
   code valid.
 
-## Planned
+## Planned {#planned}
 
 - **A package registry.** Packages come from git today
-  (`docs/language.md` §7); a registry gives each release a publish time
+  ([Packages](../tools/packages.md)); a registry gives each release a publish time
   it vouches for, which `minimumReleaseAge` can trust as it can't trust a
   git tag's date.
 - **Semantic versions checked from the exported API.** `skate package`
@@ -23,14 +23,14 @@ language as currently designed; this file lists what comes after it.
 - **Compiled mode.** Native binaries for general-purpose and systems
   programming, built by `skate build` from a `main` entry point, most
   likely through Cranelift. Still to design: the memory model.
-- **More for scripts** (`skate run` is built, `docs/language.md` §15):
+- **More for scripts** (`skate run` is built, [`skate run`](../tools/run.md)):
   limits of a script's own, as keys in its `[scripts.<name>]` table;
   short options and abbreviations, if asked for; `--dry-run` accepted
   beside `--dryRun`; a chosen exit status per failure, as an
   `ExitError extends Error`; catching a signal to finish a batch first;
   an executable `.sk8r`.
 - **More of `@skate.io`:** `stdin`, an in-memory buffer and the
-  adapters over a `Writer` (`docs/language.md` §15 has `stdout`,
+  adapters over a `Writer` ([`@skate.io`](../std/io.md) has `stdout`,
   `stderr`, `print` and files); making, listing and renaming folders
   and files, and a `'createNew'` mode.
 - **Codec protocols**, one requirement bundle per boundary, declared by
@@ -52,14 +52,14 @@ language as currently designed; this file lists what comes after it.
   the type's file has only its public API to work from, which is why
   `Timestamp` exports the microsecond pair.
 - **Translated messages, `@skate.i18n`.** Built, with `skate check
-  --translations` (`docs/language.md` §12, *Translated messages*).
+  --translations` ([*Translated messages*](../std/i18n.md#translated-messages)).
   Later: dates (they wait for time zones), `:currency` and
   `:percent`, Unicode names for keys outside ASCII, exchange with
   translation platforms (`skate build --emit xliff`), and selection in
   template literals.
 - **Building URLs**: a `Url` from its parts with its query string
   encoded, for redirects and links. Reading one is built (`Url.parse`,
-  `docs/language.md` §12).
+  [`@skate.http`](../std/http.md)).
 - **Subset types.** `type Percent = integer where (value >= 0 && value <= 100);`
 - **Streamed responses.** `response.stream((body: Writer) => …)`: the response
   holds a function, and the server calls it after `onRequest` returns, so a
@@ -68,7 +68,7 @@ language as currently designed; this file lists what comes after it.
 - **Long-lived connections and background jobs.** Jobs run by a worker
   from a database-backed queue, beside WebSockets (with binary
   messages), event streams and their groups, which are built
-  (`docs/language.md` §12).
+  ([`@skate.http`](../std/http.md)).
 - **Worked examples** of what isn't the language's job: a test database
   (tests build their own `Database.configure('sqlite::memory:')` and
   context).
@@ -104,15 +104,15 @@ language as currently designed; this file lists what comes after it.
   advertised as an importable package. Spawning other processes is
   deliberately not here, and is not planned.
 
-- **Beside regular expressions** (built: `docs/language.md` §11):
+- **Beside regular expressions** (built: [`@skate.regex`](../std/regex.md)):
   `Regex.compile(text)` for a pattern whose syntax arrives at run time (a
   search box, rules kept in a database), with `InvalidRegex`; a computed
   replacement, under its own name; a `string` hole inside `[…]`; and
   `Url.parse` on the WHATWG URL Standard, since "is this a URL" is what a
   pattern can't answer.
 
-- **More of `@skate.network`.** Built: `IpAddress` (`docs/language.md`
-  §12, *IP addresses*). To come: ranges (`10.0.0.0/8`) with a test for
+- **More of `@skate.network`.** Built: `IpAddress`
+  ([*IP addresses*](../std/network.md#ip-addresses)). To come: ranges (`10.0.0.0/8`) with a test for
   whether an address is in one, an address made from its 4 or 16 bytes,
   and the IPv4 address inside a mapped one (`::ffff:192.0.2.1`), each
   under its own name rather than folded into `==`.
@@ -140,7 +140,7 @@ language as currently designed; this file lists what comes after it.
   README's relative links, `rel` on links, a plain-text excerpt, the
   headings as a list, front matter, and rendering doc comments with it.
 
-## Possible
+## Possible {#possible}
 
 - **Shaping Markdown's elements.** Like react-markdown's `components`:
   `renderMarkdown(text, elements = { link: html`<a class="x" href="{$href}">{$content}</a>` })`,

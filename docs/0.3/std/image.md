@@ -1,6 +1,6 @@
 # @skate.image
 
-## Images
+## Images {#images}
 
 <!-- fragment: lines from a handler that returns a `Result<Response, Error>` -->
 ```sk8

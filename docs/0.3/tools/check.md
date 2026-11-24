@@ -8,7 +8,7 @@
 - Diagnostics have stable codes, labelled spans and suggested code, in human-readable and JSON form. `skate explain <code>` explains any code.
 - **`skate check` refuses what the server couldn't serve**, so a clean check isn't followed by a refusal when the server loads the program: an `app` that isn't an `Application`, or an `onRequest` that returns a `Result` (E0710); an exported `main(request, response)` and no `app`, the shape the server used to call (E0725, with the line that serves it); an `Application` in the entrypoint under another name or not exported (E0726). A function given to `Application.create` that takes another context than the app's is refused there, naming the hook and both types; a record written out as the context (`context = { db }`) is a record of its own type, so it's written `Context({ db })`. An entrypoint with no trace of an application isn't judged, since a library's or a script's has none: `skate serve` and `skate build` refuse it (E0727), with the line to add built from what the file has.
 
-## Translations
+## Translations {#translations}
 
 - **`skate check --translations[=missing|all] [--locale <tag>]… [--match <pattern>]… [prefix…]`** reports a program's translations, for translators and project leads, on standard output beside the check (whose exit status it keeps). **`missing`**, the default, lists each partial language's missing messages, by group, each with the locale it falls back to and the default's text:
 

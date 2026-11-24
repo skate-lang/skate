@@ -1,6 +1,6 @@
 # @skate.secret
 
-## Secrets
+## Secrets {#secrets}
 
 **`Secret<$Value>`** is built in, like `Result`: a password, an API key, a token or a private key, held so that it can't leak by accident. Nothing reads through it except **`secret.reveal()`**, so every place the value leaves is a word a reviewer can search for.
 

@@ -1,6 +1,6 @@
 # @skate.compression
 
-## Compression
+## Compression {#compression}
 
 <!-- fragment: lines from a function that returns a `Result<…, Error>` -->
 ```sk8

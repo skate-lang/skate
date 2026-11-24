@@ -1,6 +1,6 @@
 # @skate.network
 
-## IP addresses
+## IP addresses {#ip-addresses}
 
 ```sk8
 import @skate.network [InvalidAddress, IpAddress];
@@ -19,5 +19,5 @@ constant normalized = (text: string): Result<string, InvalidAddress> =>
 - **An IPv4-mapped address is an IPv6 address.** `::ffff:192.0.2.1` has version `6`, 16 bytes, is written back as `::ffff:192.0.2.1` and isn't equal to `192.0.2.1`. The two reach the same host, but folding one into the other would make `==` answer a question about routing that the text didn't ask, and an allowlist written in one family would quietly start matching the other.
 - **An `IpAddress` isn't `Data`**: it holds bytes, which JSON has no form for, so `Json.encode` refuses a value with one in it (E0416, naming the field). Write `` `{address}` `` into a `string` field, and read it back with `IpAddress.parse`.
 - **It needs no capability**: parsing and writing are work on the text.
-- **A request's client is an `IpAddress`**: `request.clientAddress`, read behind a list of trusted proxies (*The client's address*).
+- **A request's client is an `IpAddress`**: `request.clientAddress`, read behind a list of trusted proxies ([*The client's address*](http.md#client-address)).
 - **(later):** ranges (`10.0.0.0/8`) as a type, an address from its bytes, and the IPv4 address inside a mapped one.
