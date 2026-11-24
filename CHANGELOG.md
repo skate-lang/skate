@@ -166,6 +166,11 @@ do for you.
   `--skip-release-age` that is still too young is refused by `fetch`:
   add it again with the same `skate package add … --skip-release-age`.
 
+- **A cookie name is letters, digits, `-`, `_` and `.`.** `setCookie`
+  and `removeCookie` used to take any HTTP token character, `!` and `~`
+  among them, though the documentation gave this rule; a name with any
+  other character now panics, naming the rule. Rename such a cookie.
+
 ### Moved for you by `skate check --write`
 
 - **Every encoder takes the type it writes, first**, as decoding does:
