@@ -353,7 +353,7 @@ impl Parser<'_> {
 }
 
 /// Line and column, from 1 (the column in characters), of a byte offset.
-fn position(text: &str, at: usize) -> (i64, i64) {
+pub(crate) fn position(text: &str, at: usize) -> (i64, i64) {
     let before = &text[..at];
     let line = before.matches('\n').count() + 1;
     let column = before.rsplit('\n').next().unwrap_or("").chars().count() + 1;
@@ -550,6 +550,68 @@ pub fn decode_parameters(
     read(vm, ty, value, Source::Json, Paths::Names, max)
 }
 
+/// A tree `@skate.toml` built from TOML text, read as a value of `ty`
+/// as JSON's is: tables are objects and TOML's numbers are JSON's, so
+/// one decoder holds the rules. Its dates and times have no `Json`
+/// node, so they are [`TomlMoment`] leaves. Issues are named by JSON
+/// Pointers, as every document's are, so a `Validator`'s paths work for
+/// both formats.
+pub fn decode_toml(
+    vm: &Vm<'_>,
+    ty: &TypeDesc,
+    value: &Value,
+    max: Option<usize>,
+) -> Result<Value, Issues> {
+    read(vm, ty, value, Source::Toml, Paths::Pointer, max)
+}
+
+/// A TOML date or time: a leaf of the tree [`decode_toml`] reads, held
+/// in a handle since no `Json` node is one. Only an offset date-time is
+/// an instant, and so only it reads into a `Timestamp`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TomlMoment {
+    pub kind: MomentKind,
+    /// As TOML writes it, for an issue to show.
+    pub text: String,
+    /// The instant, for an offset date-time a `Timestamp` can hold.
+    pub micros: Option<i64>,
+    /// Its second is 60, which TOML allows and a `Timestamp` doesn't.
+    pub leap_second: bool,
+}
+
+/// TOML's four kinds of date and time.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum MomentKind {
+    /// `1979-05-27T07:32:00Z`: an instant.
+    Offset,
+    /// `1979-05-27T07:32:00`: a clock reading, on no particular clock.
+    LocalDateTime,
+    /// `1979-05-27`.
+    LocalDate,
+    /// `07:32:00`.
+    LocalTime,
+}
+
+impl MomentKind {
+    /// What TOML calls it.
+    fn to_name(self) -> &'static str {
+        match self {
+            MomentKind::Offset => "offset date-time",
+            MomentKind::LocalDateTime => "local date-time",
+            MomentKind::LocalDate => "local date",
+            MomentKind::LocalTime => "local time",
+        }
+    }
+}
+
+/// The moment a tree's leaf holds, if it's one.
+fn find_moment(value: &Value) -> Option<TomlMoment> {
+    match value {
+        Value::Handle(handle) => handle.state.borrow().downcast_ref::<TomlMoment>().cloned(),
+        _ => None,
+    }
+}
+
 /// How a place in the value is named: a JSON Pointer (RFC 6901) into a
 /// document, or, where there's no document, the bare name at the top
 /// (`PORT`) and a pointer below it.
@@ -661,6 +723,8 @@ enum Source {
     Environment,
     /// A route's values, from a request's path.
     Path,
+    /// A TOML document, which says what each value is, as JSON does.
+    Toml,
 }
 
 impl Source {
@@ -863,6 +927,13 @@ impl Decoding<'_, '_> {
             self.text_for_file(path, node(value));
             return None;
         }
+        // A TOML date or time, one type at a time: a union tries each
+        // member below, and each comes back here.
+        if let Some(moment) = find_moment(value)
+            && !matches!(ty, TypeDesc::Union(_))
+        {
+            return self.read_moment(ty, &moment, path);
+        }
         let json = node(value);
         if self.from.is_text()
             && let Some(retyped) = as_form_value(ty, json, self.from)
@@ -870,6 +941,15 @@ impl Decoding<'_, '_> {
             return self.decode(ty, &Value::json(retyped), path);
         }
         match (ty, json) {
+            // The checker refuses a `Json` from TOML, which has values
+            // JSON hasn't; a generic function's type can still get here.
+            (TypeDesc::Json, _) if self.from == Source::Toml => {
+                self.issues.push(
+                    path,
+                    "should be `Json`, which `Toml.decode` doesn't read: TOML has dates and times that JSON can't hold, so name the shape with a record, array or `Map` type",
+                );
+                None
+            }
             (TypeDesc::Json, _) => Some(value.clone()),
             // The first member that fits. A value that fits none is one
             // issue, at the union: why each member failed would be a
@@ -902,6 +982,10 @@ impl Decoding<'_, '_> {
                     && !matches!(json, Json::Null)
                 {
                     self.text_for_file(path, json);
+                    return None;
+                }
+                if let Some(moment) = find_moment(value) {
+                    self.wanted(path, ty, &describe_moment(&moment));
                     return None;
                 }
                 self.mismatch(path, ty, json)
@@ -1057,6 +1141,57 @@ impl Decoding<'_, '_> {
             _ => self.mismatch(path, ty, json),
         }
     }
+}
+
+impl Decoding<'_, '_> {
+    /// A TOML date or time read as a value of `ty`, which only an
+    /// offset date-time into a `Timestamp` is. A local one names no
+    /// instant, and Skate has no type for it yet, so the issue says how
+    /// to write it as something Skate can read.
+    fn read_moment(&mut self, ty: &TypeDesc, moment: &TomlMoment, path: &str) -> Option<Value> {
+        let timestamp = matches!(ty, TypeDesc::Timestamp);
+        if let (true, Some(micros)) = (timestamp, moment.micros) {
+            return Some(Value::Int(micros));
+        }
+        let expected = skate_bytecode::type_text(self.vm.code(), ty);
+        let found = describe_moment(moment);
+        let text = &moment.text;
+        let what = moment.kind.to_name();
+        let reason = match moment.kind {
+            MomentKind::Offset if timestamp && moment.leap_second => format!(
+                "should be `{expected}`, but it's {found}, a leap second, which a `Timestamp` has none of; write the second before it, :59"
+            ),
+            // Every year TOML writes is in range but the last, which an
+            // offset west of UTC can carry into the year 10000.
+            MomentKind::Offset if timestamp => format!(
+                "should be `{expected}`, but it's {found}, which is after the last instant a `Timestamp` holds, the end of the year 9999 in UTC"
+            ),
+            MomentKind::LocalDateTime if timestamp => format!(
+                "should be `{expected}`, but it's {found}, which has no offset: Skate has no type for a {what} yet, so add the offset, such as {text}Z for UTC"
+            ),
+            MomentKind::LocalDate if timestamp => format!(
+                "should be `{expected}`, but it's {found}: Skate has no type for a {what} yet, so give it a time and an offset, such as {text}T00:00:00Z"
+            ),
+            // Quoting is the fix only where text is wanted.
+            _ if !timestamp && !matches!(ty, TypeDesc::String) => {
+                format!("should be `{expected}`, but it's {found}")
+            }
+            MomentKind::Offset => format!(
+                "should be `{expected}`, but it's {found}; quote it, '{text}', to read it as a `string`"
+            ),
+            // A time of day is no instant, whatever the field.
+            MomentKind::LocalDateTime | MomentKind::LocalDate | MomentKind::LocalTime => format!(
+                "should be `{expected}`, but it's {found}: Skate has no type for a {what} yet, so quote it, '{text}', to read it as a `string`"
+            ),
+        };
+        self.issues.push(path, reason);
+        None
+    }
+}
+
+/// A TOML date or time as an issue shows it.
+fn describe_moment(moment: &TomlMoment) -> String {
+    format!("the {} {}", moment.kind.to_name(), moment.text)
 }
 
 /// Why a field is missing when a key given is the field spelled another
@@ -1269,6 +1404,7 @@ fn found(json: &Json, from: Source) -> String {
             format!("the string {}{more}", quoted(&start))
         }
         Json::Array(items) => format!("an array of {}", count(items.len(), "item")),
+        Json::Object(_) if from == Source::Toml => "a table".to_string(),
         Json::Object(_) => "an object".to_string(),
     }
 }
