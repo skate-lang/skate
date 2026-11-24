@@ -21,7 +21,7 @@ fn index.save(path%0: string, mode%1: WriteMode, data%2: bytes): Result<void, Wr
     let file%4: FileWriter = {
         let result%3: Result<FileWriter, OpenError> = call @skate.io.FileWriter.open(path%0, mode%1)
         if is_failure(result%3) {
-            return propagate(result%3) @1755
+            return propagate(result%3) @1759
         }
         unwrap_ok(result%3)
     }
@@ -31,14 +31,14 @@ fn index.save(path%0: string, mode%1: WriteMode, data%2: bytes): Result<void, Wr
     {
         let result%5: Result<void, WriteError> = call @skate.io.FileWriter.write(file%4, data%2)
         if is_failure(result%5) {
-            return propagate(result%5) @1816
+            return propagate(result%5) @1820
         }
         unwrap_ok(result%5)
     }
     {
         let result%6: Result<void, WriteError> = call @skate.io.FileWriter.flush(file%4)
         if is_failure(result%6) {
-            return propagate(result%6) @1842
+            return propagate(result%6) @1846
         }
         unwrap_ok(result%6)
     }

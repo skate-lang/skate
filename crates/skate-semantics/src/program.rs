@@ -7,6 +7,16 @@ use skate_diagnostics::{FileId, Files};
 
 include!(concat!(env!("OUT_DIR"), "/std_files.rs"));
 
+/// Where the standard-library file imported as `module` is under
+/// `packages/skate/`, without its `.sk8`: `http` for `@skate.http`,
+/// `http/status` for `@skate.http.status`. `None` for a name that isn't
+/// under `@skate`.
+pub fn locate_std_file(module: &str) -> Option<String> {
+    module
+        .strip_prefix("@skate.")
+        .map(|path| path.replace('.', "/"))
+}
+
 /// One file in the program.
 #[derive(Debug, Clone)]
 pub struct FileInfo {

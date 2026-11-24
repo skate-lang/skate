@@ -1,5 +1,5 @@
 // feature: `BadRequest`, `Forbidden`, `NotFound` and `Conflict` carry a `reason`; `answer(failed, 'json')` sends RFC 9457 problem details, with every issue of an `InvalidBody`, and never a 500's message
-// describes: "language/errors" "@skate.http"
+// describes: "language/errors" "@skate.http.sk8"
 // expect: { extended: '404 no entry 7', invalid: '422 application/problem+json {"title":"Unprocessable Content","status":422,"detail":"`/name` can\'t be empty; `/message` can\'t be empty","errors":[{"pointer":"/name","detail":"can\'t be empty"},{"pointer":"/message","detail":"can\'t be empty"}]}', json: '404 application/problem+json {"title":"Not Found","status":404,"detail":"no entry 7"}', logged: ['error: the disk is full', 'error: the disk is full'], serverJson: '500 application/problem+json {"title":"Internal Server Error","status":500}', serverText: '500  ', statuses: '400 bad/403 forbidden/404 no entry 7/409 taken', text: '404 text/plain; charset=utf-8 no entry 7' }
 
 import @skate.errors [SimpleError, Validator];

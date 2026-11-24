@@ -10,7 +10,7 @@ warning[L0012]: this doc comment links to `Amont`, which isn't a name this file 
 14 │ /// A near miss ([Amont]), a member that isn't there ([Amount.cent]), a
    │                   ━━━━━ names nothing
    │
-   ╰ note: `[Name]` in a doc comment links to what `Name` means in this file's code: a name it declares or imports, a member such as `Money.cents`, or a full path such as `@skate.http.Request`.
+   ╰ note: `[Name]` in a doc comment links to what `Name` means in this file's code: a name it declares or imports, a member such as `Money.cents`, a full path such as `@skate.http.Request`, or a whole file such as `@skate.http.sk8`.
 help: link to `Amount`
    ╭╴
 14 │ /// A near miss ([Amount]), a member that isn't there ([Amount.cent]), a
@@ -22,7 +22,7 @@ warning[L0012]: this doc comment links to `Amount.cent`, which isn't a name this
 14 │ /// A near miss ([Amont]), a member that isn't there ([Amount.cent]), a
    │                                                        ━━━━━━━━━━━ names nothing
    │
-   ╰ note: `[Name]` in a doc comment links to what `Name` means in this file's code: a name it declares or imports, a member such as `Money.cents`, or a full path such as `@skate.http.Request`.
+   ╰ note: `[Name]` in a doc comment links to what `Name` means in this file's code: a name it declares or imports, a member such as `Money.cents`, a full path such as `@skate.http.Request`, or a whole file such as `@skate.http.sk8`.
 help: link to `Amount.cents`
    ╭╴
 14 │ /// A near miss ([Amont]), a member that isn't there ([Amount.cents]), a
@@ -34,26 +34,38 @@ warning[L0012]: this doc comment links to `Nothing`, which isn't a name this fil
 15 │ /// name with nothing near it ([Nothing]), a file's private type
    │                                 ━━━━━━━ names nothing
    │
-   ├ note: `[Name]` in a doc comment links to what `Name` means in this file's code: a name it declares or imports, a member such as `Money.cents`, or a full path such as `@skate.http.Request`.
+   ├ note: `[Name]` in a doc comment links to what `Name` means in this file's code: a name it declares or imports, a member such as `Money.cents`, a full path such as `@skate.http.Request`, or a whole file such as `@skate.http.sk8`.
    ╰ help: write the name as this file's code would, or `\[Nothing\]` if the brackets are only text
 
 warning[L0012]: this doc comment links to `lib.money.Ledger`, which its file doesn't export
    ╭▸ src/index.sk8:16:7
    │
-16 │ /// ([lib.money.Ledger]) and the name an import renamed ([Money]).
+16 │ /// ([lib.money.Ledger]), the name an import renamed ([Money]) and a file
    │       ━━━━━━━━━━━━━━━━ not exported
    │
    ├ note: A doc comment can link to what this file's code could use: another file's item only when that file exports it.
    ╰ help: export it from its file, or write it as code (`` `lib.money.Ledger` ``) instead of a link
 
 warning[L0012]: this doc comment links to `Money`, which isn't a name this file can see
-   ╭▸ src/index.sk8:16:59
+   ╭▸ src/index.sk8:16:56
    │
-16 │ /// ([lib.money.Ledger]) and the name an import renamed ([Money]).
-   │                                                           ━━━━━ names nothing
+16 │ /// ([lib.money.Ledger]), the name an import renamed ([Money]) and a file
+   │                                                        ━━━━━ names nothing
    │
-   ├ note: `[Name]` in a doc comment links to what `Name` means in this file's code: a name it declares or imports, a member such as `Money.cents`, or a full path such as `@skate.http.Request`.
+   ├ note: `[Name]` in a doc comment links to what `Name` means in this file's code: a name it declares or imports, a member such as `Money.cents`, a full path such as `@skate.http.Request`, or a whole file such as `@skate.http.sk8`.
    ╰ help: write the name as this file's code would, or `\[Money\]` if the brackets are only text
 
+warning[L0012]: this doc comment links to the file `lib.money` without its `.sk8`
+   ╭▸ src/index.sk8:17:26
+   │
+17 │ /// without its `.sk8` ([lib.money]).
+   │                          ━━━━━━━━━ a file, written as an item
+   │
+   ╰ note: A link to a whole file is its import path then `.sk8`, so it's never mistaken for an item of the same name.
+help: link to `lib.money.sk8` (`skate check --write` can apply this)
+   ╭╴
+17 │ /// without its `.sk8` ([lib.money.sk8]).
+   ╰╴                                  ++++
+
 For more detail on why, run `skate explain L0012`.
-checked 2 files: 5 warnings
+checked 2 files: 6 warnings

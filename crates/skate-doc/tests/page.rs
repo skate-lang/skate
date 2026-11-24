@@ -8,7 +8,9 @@
 //! type with a documented field and a private one, an associated and a
 //! `self` function, a constant, an error type, and `[Name]` links to
 //! items of its own, to a member, and to two other files' items, each
-//! linked at its heading on the page `skate doc` writes. (A link to a
+//! linked at its heading on the page `skate doc` writes, and to a whole
+//! file (`[@skate.toml.sk8]`), shown as code imports it and linked to
+//! its page. (A link to a
 //! page written by hand goes to the page alone, but every
 //! standard-library file has a `//!` now, so no file can show it.)
 
@@ -96,7 +98,7 @@ type Badge = {
 ```
 
 A label: its text and its colour, shown for a [`Duration`](timestamp.md#Duration) and read
-with [`Toml.decode`](toml.md#Toml.decode).
+with [`Toml.decode`](toml.md#Toml.decode) from [`@skate.toml`](toml.md).
 
 - `text: string`: What it says, at most [`maximumLength`](#maximumLength) characters.
 
@@ -203,7 +205,7 @@ type Badge = {
 ```
 
 A label: its text and its colour, shown for a [`Duration`](timestamp.md#Duration) and read
-with [`Toml.decode`](toml.md#Toml.decode).
+with [`Toml.decode`](toml.md#Toml.decode) from [`@skate.toml`](toml.md).
 
 - `text: string`: What it says, at most [`maximumLength`](#maximumLength) characters.
 
@@ -361,7 +363,7 @@ fn a_link_to_nothing_offers_the_nearest_name() {
 5 │ //! one is cheap: see [Badge.drew].
   │                        ━━━━━━━━━━ names nothing
   │
-  ╰ note: `[Name]` in a doc comment links to what `Name` means in this file's code: a name it declares or imports, a member such as `Money.cents`, or a full path such as `@skate.http.Request`.
+  ╰ note: `[Name]` in a doc comment links to what `Name` means in this file's code: a name it declares or imports, a member such as `Money.cents`, a full path such as `@skate.http.Request`, or a whole file such as `@skate.http.sk8`.
 help: link to `Badge.draw`
   ╭╴
 5 - //! one is cheap: see [Badge.drew].

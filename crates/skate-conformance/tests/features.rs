@@ -32,7 +32,7 @@ fn every_case_says_what_it_proves() {
                  the feature isn't described there yet (describe it). A page is named by \
                  its path without `.md` (\"language/records\"), a section by the page and \
                  its heading's id (\"language/records#field-defaults\"), and a \
-                 standard-library file by its import path (\"@skate.redis\").\nIds: {}",
+                 standard-library file by its import path and `.sk8` (\"@skate.redis.sk8\").\nIds: {}",
                 case.name,
                 skate_conformance::read_docs_version(),
                 ids.join(", ")

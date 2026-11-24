@@ -90,7 +90,8 @@ fn unused_names_are_reported_where_a_name_can_go() {
 /// answers: resolving a renamed import by its old name (would drop
 /// `Money`), letting a link see another file's private type (would drop
 /// `lib.money.Ledger`), treating Markdown's own links, code spans and
-/// escaped brackets as links (would add `code`, `0`, `Name`), or not
+/// escaped brackets as links (would add `code`, `0`, `Name`), resolving
+/// a file named without its `.sk8` (would drop `lib.money`), or not
 /// counting a link as a use of the import it names (would add an L0001
 /// for `Duration`, which only a link uses).
 #[test]
@@ -133,6 +134,10 @@ fn doc_links_that_name_nothing_are_reported() {
         (
             "this doc comment links to `Money`, which isn't a name this file can see",
             "",
+        ),
+        (
+            "this doc comment links to the file `lib.money` without its `.sk8`",
+            ".sk8",
         ),
     ];
     let expected: Vec<(String, String)> = expected

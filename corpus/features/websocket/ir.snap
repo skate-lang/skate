@@ -30,7 +30,7 @@ fn index.countOpen(context%0: Context, socket%1: WebSocket, state%2: Count): Res
     {
         let result%3: Result<void, WebSocketClosed> = call @skate.http.WebSocket.sendText(socket%1, "ready")
         if is_failure(result%3) {
-            return propagate(result%3) @3533
+            return propagate(result%3) @3537
         }
         unwrap_ok(result%3)
     }
@@ -43,7 +43,7 @@ fn index.count(context%0: Context, socket%1: WebSocket, state%2: Count, text%3: 
     {
         let result%5: Result<void, WebSocketClosed> = call @skate.http.WebSocket.sendText(socket%1, add(add(text%3, " "), to_text(seen%4)))
         if is_failure(result%5) {
-            return propagate(result%5) @3857
+            return propagate(result%5) @3861
         }
         unwrap_ok(result%5)
     }
@@ -59,14 +59,14 @@ fn index.pair(context%0: Context, socket%1: WebSocket, state%2: {}, text%3: stri
     {
         let result%4: Result<void, WebSocketClosed> = call @skate.http.WebSocket.sendText(socket%1, "a")
         if is_failure(result%4) {
-            return propagate(result%4) @4507
+            return propagate(result%4) @4511
         }
         unwrap_ok(result%4)
     }
     {
         let result%5: Result<void, WebSocketClosed> = call @skate.http.WebSocket.sendText(socket%1, "b")
         if is_failure(result%5) {
-            return propagate(result%5) @4537
+            return propagate(result%5) @4541
         }
         unwrap_ok(result%5)
     }
@@ -76,7 +76,7 @@ fn index.pair(context%0: Context, socket%1: WebSocket, state%2: {}, text%3: stri
 fn index.failing(context%0: Context, socket%1: WebSocket, state%2: Count, text%3: string): Result<Count, Error> {
     if equal(text%3, "fail") {
         {
-            return failure(coerce(SimpleError { "the disk is full" } to Error)) @4786
+            return failure(coerce(SimpleError { "the disk is full" } to Error)) @4790
             null
         }
     }
@@ -96,7 +96,7 @@ fn index.welcome(context%0: Context, socket%1: WebSocket, state%2: {}): Result<{
     {
         let result%3: Result<void, WebSocketClosed> = call @skate.http.WebSocket.sendText(socket%1, "welcome")
         if is_failure(result%3) {
-            return propagate(result%3) @5475
+            return propagate(result%3) @5479
         }
         unwrap_ok(result%3)
     }
@@ -124,7 +124,7 @@ fn index.echoBytes(context%0: Context, socket%1: WebSocket, state%2: {}, data%3:
     {
         let result%4: Result<void, WebSocketClosed> = call @skate.http.WebSocket.sendBytes(socket%1, data%3)
         if is_failure(result%4) {
-            return propagate(result%4) @6384
+            return propagate(result%4) @6388
         }
         unwrap_ok(result%4)
     }
@@ -136,7 +136,7 @@ fn index.tellText(context%0: Context, socket%1: WebSocket, state%2: Count, text%
     {
         let result%5: Result<void, WebSocketClosed> = call @skate.http.WebSocket.sendText(socket%1, add(add(add("text ", text%3), " "), to_text(seen%4)))
         if is_failure(result%5) {
-            return propagate(result%5) @6736
+            return propagate(result%5) @6740
         }
         unwrap_ok(result%5)
     }
@@ -148,14 +148,14 @@ fn index.tellBytes(context%0: Context, socket%1: WebSocket, state%2: Count, data
     {
         let result%5: Result<void, WebSocketClosed> = call @skate.http.WebSocket.sendText(socket%1, add(add(add("bytes ", call @skate.bytes.bytes.toHex(data%3)), " "), to_text(seen%4)))
         if is_failure(result%5) {
-            return propagate(result%5) @6987
+            return propagate(result%5) @6991
         }
         unwrap_ok(result%5)
     }
     {
         let result%6: Result<void, WebSocketClosed> = call @skate.http.WebSocket.sendBytes(socket%1, data%3)
         if is_failure(result%6) {
-            return propagate(result%6) @7043
+            return propagate(result%6) @7047
         }
         unwrap_ok(result%6)
     }
@@ -166,14 +166,14 @@ fn index.measure(context%0: Context, socket%1: WebSocket, state%2: {}, data%3: b
     {
         let result%4: Result<void, WebSocketClosed> = call @skate.http.WebSocket.sendText(socket%1, to_text(call @skate.bytes.bytes.length(data%3)))
         if is_failure(result%4) {
-            return propagate(result%4) @7340
+            return propagate(result%4) @7344
         }
         unwrap_ok(result%4)
     }
     {
         let result%5: Result<void, WebSocketClosed> = call @skate.http.WebSocket.sendBytes(socket%1, data%3)
         if is_failure(result%5) {
-            return propagate(result%5) @7382
+            return propagate(result%5) @7386
         }
         unwrap_ok(result%5)
     }
@@ -184,7 +184,7 @@ fn index.sayProtocol(context%0: Context, socket%1: WebSocket, state%2: {}): Resu
     {
         let result%3: Result<void, WebSocketClosed> = call @skate.http.WebSocket.sendText(socket%1, or_else(call @skate.http.WebSocket.protocol(socket%1), "none"))
         if is_failure(result%3) {
-            return propagate(result%3) @7582
+            return propagate(result%3) @7586
         }
         unwrap_ok(result%3)
     }
@@ -197,14 +197,14 @@ fn index.whoAsks(context%0: Context, socket%1: WebSocket, state%2: {}, text%3: s
     {
         let result%6: Result<void, WebSocketClosed> = call @skate.http.WebSocket.sendText(socket%1, add(add(add(add(asked%4.url#3.path#3, " "), name%5), " "), or_else(call @skate.http.Headers.get(asked%4.headers#0, "x-name"), "")))
         if is_failure(result%6) {
-            return propagate(result%6) @7942
+            return propagate(result%6) @7946
         }
         unwrap_ok(result%6)
     }
     {
         let result%7: Result<void, WebSocketClosed> = call @skate.http.WebSocket.sendText(socket%1, call @skate.http.WebSocket.id(socket%1))
         if is_failure(result%7) {
-            return propagate(result%7) @8030
+            return propagate(result%7) @8034
         }
         unwrap_ok(result%7)
     }
@@ -220,7 +220,7 @@ fn index.echoJson(context%0: Context, socket%1: WebSocket, state%2: {}, text%3: 
     {
         let result%4: Result<void, WebSocketClosed> = call @skate.http.WebSocket.sendJson(socket%1, type Said, coerce(Heard { 1: integer, text%3, "SECRET" } to Said))
         if is_failure(result%4) {
-            return propagate(result%4) @8444
+            return propagate(result%4) @8448
         }
         unwrap_ok(result%4)
     }
@@ -242,7 +242,7 @@ fn index.dropFirst(context%0: Context, socket%1: WebSocket, state%2: Count, data
             call @skate.bytes.bytes.slice(arg0%4, arg1%5, arg2%6)
         })
         if is_failure(result%7) {
-            return propagate(result%7) @9433
+            return propagate(result%7) @9437
         }
         unwrap_ok(result%7)
     }
@@ -601,7 +601,7 @@ fn index.greeted#1(context%0: Context, socket%1: WebSocket, state%2: Count): Res
     {
         let result%3: Result<void, WebSocketClosed> = call @skate.http.WebSocket.sendText(socket%1, "hello")
         if is_failure(result%3) {
-            return propagate(result%3) @8895
+            return propagate(result%3) @8899
         }
         unwrap_ok(result%3)
     }

@@ -6,7 +6,7 @@ fn index.VisitsBackend.load(self%0: VisitsBackend, key%1: string): Result<string
     let row%3: { data: string } | null = {
         let result%2: Result<{ data: string } | null, DecodeError | ConnectError | QueryError | RowCountError> = call @skate.sql.Database.fetchOneOrNull(self%0.db#0, type { data: string }, sql("SELECT data FROM visits WHERE key = ", bind key%1))
         if is_failure(result%2) {
-            return propagate(result%2) @1231
+            return propagate(result%2) @1235
         }
         unwrap_ok(result%2)
     }
@@ -20,7 +20,7 @@ fn index.VisitsBackend.save(self%0: VisitsBackend, key%1: string, text%2: string
     {
         let result%4: Result<Executed, DatabaseError> = call @skate.sql.Database.execute(self%0.db#0, sql("INSERT INTO visits (key, data, expires)\n            VALUES (", bind key%1, ", ", bind text%2, ", ", bind call @skate.timestamp.Timestamp.toMicroseconds(expires%3), ")\n            ON CONFLICT (key) DO UPDATE SET data = excluded.data, expires = excluded.expires"))
         if is_failure(result%4) {
-            return propagate(result%4) @1517
+            return propagate(result%4) @1521
         }
         unwrap_ok(result%4)
     }
@@ -30,7 +30,7 @@ fn index.VisitsBackend.remove(self%0: VisitsBackend, key%1: string): Result<void
     {
         let result%2: Result<Executed, DatabaseError> = call @skate.sql.Database.execute(self%0.db#0, sql("DELETE FROM visits WHERE key = ", bind key%1))
         if is_failure(result%2) {
-            return propagate(result%2) @1842
+            return propagate(result%2) @1846
         }
         unwrap_ok(result%2)
     }
@@ -40,7 +40,7 @@ fn index.VisitsBackend.removeExpired(self%0: VisitsBackend, at%1: Timestamp): Re
     {
         let result%2: Result<Executed, DatabaseError> = call @skate.sql.Database.execute(self%0.db#0, sql("DELETE FROM visits WHERE expires <= ", bind call @skate.timestamp.Timestamp.toMicroseconds(at%1)))
         if is_failure(result%2) {
-            return propagate(result%2) @2002
+            return propagate(result%2) @2006
         }
         unwrap_ok(result%2)
     }
@@ -50,7 +50,7 @@ fn index.VisitsBackend.lock(self%0: VisitsBackend, key%1: string, wait%2: Durati
     {
         let result%3: Result<Executed, DatabaseError> = call @skate.sql.Database.execute(self%0.db#0, sql("INSERT INTO locks (key, count) VALUES (", bind key%1, ", 1)\n            ON CONFLICT (key) DO UPDATE SET count = count + 1"))
         if is_failure(result%3) {
-            return propagate(result%3) @2262
+            return propagate(result%3) @2266
         }
         unwrap_ok(result%3)
     }
@@ -62,7 +62,7 @@ fn index.VisitsBackend.lock(self%0: VisitsBackend, key%1: string, wait%2: Durati
             call @skate.lock.Lock.acquire(arg0%4, arg1%5, arg2%6)
         }
         if is_failure(result%7) {
-            return propagate(result%7) @2435
+            return propagate(result%7) @2439
         }
         unwrap_ok(result%7)
     }
@@ -92,12 +92,12 @@ fn index.FailingBackend.removeExpired(self%0: FailingBackend, at%1: Timestamp): 
 fn index.FailingBackend.lock(self%0: FailingBackend, key%1: string, wait%2: Duration): Result<Lock, Error> {
     if self%0.busy#1 {
         {
-            return failure(coerce(LockBusy { wait%2 } to Error)) @3441
+            return failure(coerce(LockBusy { wait%2 } to Error)) @3445
             null
         }
     }
     {
-        return failure(coerce(Down {  } to Error)) @3493
+        return failure(coerce(Down {  } to Error)) @3497
         null
     }
 }

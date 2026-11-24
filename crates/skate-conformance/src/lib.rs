@@ -120,7 +120,7 @@ fn read_case(features: &Path, config: PathBuf) -> Case {
 /// The header every case opens with, shown when one is wrong.
 pub const HEADER_FORM: &str = "\nEvery case opens with a header:\n\n\
     // feature: a short name for what this proves\n\
-    // describes: \"language/records\", \"language/records#field-defaults\" or \"@skate.redis\": a page, section or std file of the docs (several are fine)\n\
+    // describes: \"language/records\", \"language/records#field-defaults\" or \"@skate.redis.sk8\": a page, section or std file of the docs (several are fine)\n\
     // expect: the text `main`'s result renders as, or `error E0123`\n";
 
 struct Header {
@@ -340,7 +340,7 @@ pub fn list_generated_pages() -> Vec<GeneratedPage> {
     skate_semantics::STD_FILES
         .iter()
         .filter_map(|(module, _)| {
-            let file = module.trim_start_matches("@skate.");
+            let file = skate_semantics::locate_std_file(module)?;
             let source = format!("packages/skate/{file}.sk8");
             let text = std::fs::read_to_string(root().join(&source))
                 .unwrap_or_else(|error| panic!("{source}: {error}"));
@@ -402,8 +402,8 @@ pub fn list_page_files() -> Vec<String> {
 /// What a case's `// describes:` line may name: every written page
 /// (`language/records`), every heading id on one
 /// (`language/records#field-defaults`), and every standard-library file
-/// (`@skate.redis`), whose page may be hand-written today and generated
-/// tomorrow at the same address.
+/// by its id (`@skate.redis.sk8`), whose page may be hand-written today
+/// and generated tomorrow at the same address.
 pub fn list_documented_ids() -> Vec<String> {
     let mut ids = Vec::new();
     for page in read_pages() {
@@ -417,7 +417,7 @@ pub fn list_documented_ids() -> Vec<String> {
     ids.extend(
         skate_semantics::STD_FILES
             .iter()
-            .map(|(name, _)| name.to_string()),
+            .map(|(name, _)| skate_semantics::docs::file_id(name)),
     );
     ids
 }

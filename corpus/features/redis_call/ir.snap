@@ -26,7 +26,7 @@ fn index.connected(cache%0: Redis): Result<string, DecodeError | ConnectError | 
     {
         let result%1: Result<void, ConnectError> = call @skate.redis.Redis.connect(cache%0)
         if is_failure(result%1) {
-            return propagate(result%1) @2284
+            return propagate(result%1) @2288
         }
         unwrap_ok(result%1)
     }
@@ -37,56 +37,56 @@ fn index.read(cache%0: Redis, page%1: string, visitor%2: string): Result<string,
     let hits%4: integer = {
         let result%3: Result<integer, DecodeError | ConnectError | CommandError> = call @skate.redis.Redis.call(cache%0, type integer, call @skate.redis.words(["INCR", add("hits:", page%1)]: string[], "INCR hits:?"))
         if is_failure(result%3) {
-            return propagate(result%3) @2591
+            return propagate(result%3) @2595
         }
         unwrap_ok(result%3)
     }
     let body%6: bytes | null = {
         let result%5: Result<bytes | null, DecodeError | ConnectError | CommandError> = call @skate.redis.Redis.call(cache%0, type bytes | null, call @skate.redis.words(["GET", add("page:", page%1)]: string[], "GET page:?"))
         if is_failure(result%5) {
-            return propagate(result%5) @2661
+            return propagate(result%5) @2665
         }
         unwrap_ok(result%5)
     }
     let known%8: boolean = {
         let result%7: Result<boolean, DecodeError | ConnectError | CommandError> = call @skate.redis.Redis.call(cache%0, type boolean, call @skate.redis.joined([call @skate.redis.words(["SISMEMBER", "seen"]: string[], "SISMEMBER seen"), call @skate.redis.argument(visitor%2, type string)]: RedisCommand[]))
         if is_failure(result%7) {
-            return propagate(result%7) @2736
+            return propagate(result%7) @2740
         }
         unwrap_ok(result%7)
     }
     let top%10: Scored[] = {
         let result%9: Result<Scored[], DecodeError | ConnectError | CommandError> = call @skate.redis.Redis.call(cache%0, type Scored[], call @skate.redis.words(["ZRANGE", "board", "0", "9", "REV", "WITHSCORES"]: string[], "ZRANGE board 0 9 REV WITHSCORES"))
         if is_failure(result%9) {
-            return propagate(result%9) @2813
+            return propagate(result%9) @2817
         }
         unwrap_ok(result%9)
     }
     let profile%12: Profile = {
         let result%11: Result<Profile, DecodeError | ConnectError | CommandError> = call @skate.redis.Redis.call(cache%0, type Profile, call @skate.redis.words(["HGETALL", add("profile:", visitor%2)]: string[], "HGETALL profile:?"))
         if is_failure(result%11) {
-            return propagate(result%11) @2902
+            return propagate(result%11) @2906
         }
         unwrap_ok(result%11)
     }
     let members%14: Set<string> = {
         let result%13: Result<Set<string>, DecodeError | ConnectError | CommandError> = call @skate.redis.Redis.call(cache%0, type Set<string>, call @skate.redis.words(["SMEMBERS", "seen"]: string[], "SMEMBERS seen"))
         if is_failure(result%13) {
-            return propagate(result%13) @2984
+            return propagate(result%13) @2988
         }
         unwrap_ok(result%13)
     }
     let fields%16: Map<string, string> = {
         let result%15: Result<Map<string, string>, DecodeError | ConnectError | CommandError> = call @skate.redis.Redis.call(cache%0, type Map<string, string>, call @skate.redis.words(["HGETALL", "settings"]: string[], "HGETALL settings"))
         if is_failure(result%15) {
-            return propagate(result%15) @3053
+            return propagate(result%15) @3057
         }
         unwrap_ok(result%15)
     }
     let set%18: string = {
         let result%17: Result<'OK', DecodeError | ConnectError | CommandError> = call @skate.redis.Redis.call(cache%0, type 'OK', call @skate.redis.words(["SET", "greeting", "hello"]: string[], "SET greeting hello"))
         if is_failure(result%17) {
-            return propagate(result%17) @3121
+            return propagate(result%17) @3125
         }
         unwrap_ok(result%17)
     }
@@ -100,8 +100,8 @@ fn index.main(): { called: string, connected: string, refused: string, unanswere
     return {
         let written%0: string = call index.said(call index.connected(g15))
         let written%1: string = call index.said(call index.read(g15, "about", "ann"))
-        let written%2: string = call index.said(failure(coerce(CommandError { coerce("WRONGTYPE" to string | null), "Operation against a key holding the wrong kind of value", "LPUSH ? ?" } to DecodeError | ConnectError | CommandError)) @3662)
-        let written%3: string = call index.said(failure(coerce(CommandError { coerce(null to string | null), "there was no reply within the `timeout` of 5s, so the command may have run", "BLPOP jobs ? 0" } to DecodeError | ConnectError | CommandError)) @3918)
+        let written%2: string = call index.said(failure(coerce(CommandError { coerce("WRONGTYPE" to string | null), "Operation against a key holding the wrong kind of value", "LPUSH ? ?" } to DecodeError | ConnectError | CommandError)) @3666)
+        let written%3: string = call index.said(failure(coerce(CommandError { coerce(null to string | null), "there was no reply within the `timeout` of 5s, so the command may have run", "BLPOP jobs ? 0" } to DecodeError | ConnectError | CommandError)) @3922)
         record { written%1, written%0, written%2, written%3 }
     }
 }

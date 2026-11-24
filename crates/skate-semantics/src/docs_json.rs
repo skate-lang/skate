@@ -8,10 +8,10 @@
 //!
 //! ```json
 //! {
-//!   "schemaVersion": 1,
+//!   "schemaVersion": 2,
 //!   "files": [
 //!     {
-//!       "id": "@skate.timestamp",
+//!       "id": "@skate.timestamp.sk8",
 //!       "doc": { "markdown": "Points and spans of time.", "links": [] },
 //!       "items": [
 //!         {
@@ -36,8 +36,9 @@
 //!
 //! - **`id`** names a file or an item the same way in every version of
 //!   the program, which is what a page and a link find it by; the scheme
-//!   is in [`crate::docs`]. `path` is the item's part of it, split, so a
-//!   reader never has to split an id (a file's id has dots of its own).
+//!   is in [`crate::docs`]. A file's ends in `.sk8`, so it is never an
+//!   item's. `path` is the item's part of it, split, so a reader never
+//!   has to split an id (a file's id has dots of its own).
 //! - **`kind`** is `type`, `constant`, `function`, `selfFunction`,
 //!   `property`, `associated`, `hook`, `field`, `getter`, `setter` or
 //!   `alternative`.
@@ -60,8 +61,10 @@ use skate_diagnostics::FileId;
 use crate::Analysis;
 use crate::docs::{DocText, FileDocs, Item};
 
-/// Version of the JSON shape produced by [`render`].
-pub const SCHEMA_VERSION: u32 = 1;
+/// Version of the JSON shape produced by [`render`]. 2: a file's `id`,
+/// and a link's `target` that names a whole file, end in `.sk8`
+/// (`@skate.http.sk8`).
+pub const SCHEMA_VERSION: u32 = 2;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -72,7 +75,7 @@ struct Document<'a> {
 
 #[derive(Serialize)]
 struct JsonFile<'a> {
-    id: &'a str,
+    id: String,
     doc: Option<JsonDoc<'a>>,
     items: Vec<JsonItem<'a>>,
 }
@@ -118,7 +121,7 @@ pub fn render(analysis: &Analysis, files: &[FileId]) -> String {
 
 fn file(docs: &FileDocs) -> JsonFile<'_> {
     JsonFile {
-        id: &docs.module,
+        id: crate::docs::file_id(&docs.module),
         doc: docs.doc.as_ref().map(doc),
         items: docs.items.iter().map(item).collect(),
     }
@@ -157,7 +160,8 @@ mod tests {
     use crate::Program;
 
     /// The whole shape, written out by hand for a small file: a file doc,
-    /// a documented type with a link, an undocumented member, an
+    /// a documented type with a link, a link to the file itself (its id
+    /// ending in `.sk8`, never an item's), an undocumented member, an
     /// unresolved link (`null`), offsets of the brackets in the Markdown.
     #[test]
     fn the_shape_is_as_documented() {
@@ -165,7 +169,7 @@ mod tests {
         let file = program.add_file(
             "lib.money",
             "src/lib/money.sk8",
-            "//! Money.
+            "//! Money. See [lib.money.sk8].
 
 /// An amount; see [Money.cents] and [Nope].
 export type Money = {
@@ -179,10 +183,15 @@ export type Money = {
         assert_eq!(
             json,
             serde_json::json!({
-                "schemaVersion": 1,
+                "schemaVersion": 2,
                 "files": [{
-                    "id": "lib.money",
-                    "doc": { "markdown": "Money.", "links": [] },
+                    "id": "lib.money.sk8",
+                    "doc": {
+                        "markdown": "Money. See [lib.money.sk8].",
+                        "links": [
+                            { "text": "lib.money.sk8", "start": 11, "end": 26, "target": "lib.money.sk8" },
+                        ],
+                    },
                     "items": [
                         {
                             "id": "lib.money.Money",

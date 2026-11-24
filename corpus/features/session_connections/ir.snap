@@ -31,14 +31,14 @@ fn index.Recording.load(self%0: Recording, key%1: string): Result<string | null,
     call @skate.process.Shared.set(self%0.loads#2, add(call @skate.process.Shared.get(self%0.loads#2), 1: integer))
     if call @skate.process.Shared.get(self%0.down#1) {
         {
-            return failure(coerce(SimpleError { "the session store is down" } to Error)) @4370
+            return failure(coerce(SimpleError { "the session store is down" } to Error)) @4378
             null
         }
     }
     let text%3: string | null = {
         let result%2: Result<string | null, Error> = call @skate.session.DatabaseBackend.load(self%0.inner#0, key%1)
         if is_failure(result%2) {
-            return propagate(result%2) @4455
+            return propagate(result%2) @4463
         }
         unwrap_ok(result%2)
     }
@@ -55,7 +55,7 @@ fn index.Recording.load(self%0: Recording, key%1: string): Result<string | null,
         {
             let result%10: Result<void, Error> = call @skate.session.DatabaseBackend.save(self%0.inner#0, key%1, changed%9, call @skate.timestamp.@add(call @skate.timestamp.Timestamp.now(), call @skate.timestamp.Duration.fromHours(1: integer)))
             if is_failure(result%10) {
-                return propagate(result%10) @4817
+                return propagate(result%10) @4825
             }
             unwrap_ok(result%10)
         }
@@ -151,7 +151,7 @@ fn index.said(context%0: Context, socket%1: WebSocket, state%2: {}, text%3: stri
                 call @skate.session.SessionStore.read(arg0%9, arg1%10, arg2%11, type Visitor)
             }
             if is_failure(result%12) {
-                return propagate(result%12) @7793
+                return propagate(result%12) @7801
             }
             unwrap_ok(result%12)
         }
@@ -161,7 +161,7 @@ fn index.said(context%0: Context, socket%1: WebSocket, state%2: {}, text%3: stri
                 if(test(value%14 is null), coerce(null to string | null), coerce(downcast(value%14 to Visitor).name#0 to string | null))
             }, "nobody"))
             if is_failure(result%15) {
-                return propagate(result%15) @7844
+                return propagate(result%15) @7852
             }
             unwrap_ok(result%15)
         }
@@ -171,7 +171,7 @@ fn index.said(context%0: Context, socket%1: WebSocket, state%2: {}, text%3: stri
             {
                 let result%17: Result<void, WebSocketClosed> = call @skate.http.WebSocket.sendText(socket%1, call index.outcome(result%16))
                 if is_failure(result%17) {
-                    return propagate(result%17) @8130
+                    return propagate(result%17) @8138
                 }
                 unwrap_ok(result%17)
             }
@@ -180,14 +180,14 @@ fn index.said(context%0: Context, socket%1: WebSocket, state%2: {}, text%3: stri
                 {
                     let result%18: Result<void, Error> = call @skate.session.SessionStore.updateExisting(context%0.sessions#0, call @skate.http.WebSocket.request(socket%1), coerce(closure index.said#2 [name%8] to (current: Visitor) => Visitor), type Visitor)
                     if is_failure(result%18) {
-                        return propagate(result%18) @8211
+                        return propagate(result%18) @8219
                     }
                     unwrap_ok(result%18)
                 }
                 {
                     let result%19: Result<void, WebSocketClosed> = call @skate.http.WebSocket.sendText(socket%1, "renamed")
                     if is_failure(result%19) {
-                        return propagate(result%19) @8304
+                        return propagate(result%19) @8312
                     }
                     unwrap_ok(result%19)
                 }
@@ -223,7 +223,7 @@ fn index.streamOpened(context%0: Context, stream%1: EventStream, state%2: {}): R
             call @skate.session.SessionStore.read(arg0%3, arg1%4, arg2%5, type Visitor)
         }
         if is_failure(result%6) {
-            return propagate(result%6) @9046
+            return propagate(result%6) @9054
         }
         unwrap_ok(result%6)
     }
@@ -233,7 +233,7 @@ fn index.streamOpened(context%0: Context, stream%1: EventStream, state%2: {}): R
             if(test(value%8 is null), coerce(null to string | null), coerce(downcast(value%8 to Visitor).name#0 to string | null))
         }, "nobody"))
         if is_failure(result%9) {
-            return propagate(result%9) @9093
+            return propagate(result%9) @9101
         }
         unwrap_ok(result%9)
     }
@@ -260,7 +260,7 @@ fn index.signingIn(context%0: Context, request%1: Request, response%2: Response)
     let session%4: Session<Visitor> = {
         let result%3: Result<Session<Visitor>, Error> = call @skate.session.SessionStore.lock(context%0.sessions#0, request%1, type Visitor)
         if is_failure(result%3) {
-            return propagate(result%3) @9847
+            return propagate(result%3) @9855
         }
         unwrap_ok(result%3)
     }
@@ -271,7 +271,7 @@ fn index.signingOut(context%0: Context, request%1: Request, response%2: Response
     let session%4: Session<Visitor> = {
         let result%3: Result<Session<Visitor>, Error> = call @skate.session.SessionStore.lock(context%0.sessions#0, request%1, type Visitor)
         if is_failure(result%3) {
-            return propagate(result%3) @10184
+            return propagate(result%3) @10192
         }
         unwrap_ok(result%3)
     }
@@ -292,7 +292,7 @@ fn index.answering(context%0: Context, request%1: Request, response%2: Response)
             call @skate.session.SessionStore.read(arg0%3, arg1%4, arg2%5, type Visitor)
         }
         if is_failure(result%6) {
-            return propagate(result%6) @10742
+            return propagate(result%6) @10750
         }
         unwrap_ok(result%6)
     }

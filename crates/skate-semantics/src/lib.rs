@@ -53,7 +53,7 @@ pub use builtins::TYPES as BUILTIN_TYPES;
 pub use collect::NEVER_IMPORTED;
 pub use program::{
     CatalogFile, FileInfo, PackageInfo, PackageSource, Program, Project, STD_FILES, ScriptSource,
-    list_catalogs,
+    list_catalogs, locate_std_file,
 };
 use skate_diagnostics::{Diagnostic, FileId, Level, Span};
 

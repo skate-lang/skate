@@ -38,7 +38,7 @@ fn index.requireUser(context%0: Context, request%1: Request, response%2: Respons
 fn index.requireAdmin(context%0: UserContext, request%1: Request, response%2: Response, next%3: Handler<AdminContext>): Result<Response, Error> {
     if equal(context%0.user#1.admin#1, false) {
         {
-            return failure(coerce(NotFound { "no such page" } to Error)) @3114
+            return failure(coerce(NotFound { "no such page" } to Error)) @3118
             null
         }
     }
@@ -53,7 +53,7 @@ fn index.marked(name%0: string, context%1: $Context, request%2: Request, respons
     let answered%7: Response = {
         let result%6: Result<Response, Error> = call_value next%4(context%1, request%2, going%5)
         if is_failure(result%6) {
-            return propagate(result%6) @3710
+            return propagate(result%6) @3714
         }
         unwrap_ok(result%6)
     }
@@ -73,7 +73,7 @@ fn index.timed(context%0: Context, request%1: Request, response%2: Response, nex
     let answered%6: Response = {
         let result%5: Result<Response, Error> = call_value next%3(context%0, request%1, response%2)
         if is_failure(result%5) {
-            return propagate(result%5) @4512
+            return propagate(result%5) @4516
         }
         unwrap_ok(result%5)
     }
@@ -151,7 +151,7 @@ fn index.handleCreated(context%0: Context, request%1: Request, response%2: Respo
 
 fn index.handleBroken(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
     return coerce({
-        return failure(coerce(NotFound { "no order 7" } to Error)) @7528
+        return failure(coerce(NotFound { "no order 7" } to Error)) @7532
         null
     } to Result<Response, Error>)
 }
@@ -164,7 +164,7 @@ fn index.greeted(context%0: UserContext, socket%1: WebSocket, state%2: {}, text%
     {
         let result%4: Result<void, WebSocketClosed> = call @skate.http.WebSocket.sendText(socket%1, add(add(context%0.user#1.name#0, ": "), text%3))
         if is_failure(result%4) {
-            return propagate(result%4) @7919
+            return propagate(result%4) @7923
         }
         unwrap_ok(result%4)
     }

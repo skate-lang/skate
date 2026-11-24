@@ -218,12 +218,25 @@ pub(crate) fn unresolved_doc_link(
             "export it from its file, or write it as code (`` `{text}` ``) instead of a link"
         ));
     }
+    if closest == Some(&format!("{text}.sk8")) {
+        return Diagnostic::warning(
+            "L0012",
+            format!("this doc comment links to the file `{text}` without its `.sk8`"),
+        )
+        .primary(span(file, at.clone()), "a file, written as an item")
+        .note("A link to a whole file is its import path then `.sk8`, so it's never mistaken for an item of the same name.")
+        .suggest(
+            format!("link to `{text}.sk8`"),
+            [Edit::insert(span(file, at.end..at.end), ".sk8")],
+            Applicability::Mechanical,
+        );
+    }
     let diagnostic = Diagnostic::warning(
         "L0012",
         format!("this doc comment links to `{text}`, which isn't a name this file can see"),
     )
     .primary(span(file, at.clone()), "names nothing")
-    .note("`[Name]` in a doc comment links to what `Name` means in this file's code: a name it declares or imports, a member such as `Money.cents`, or a full path such as `@skate.http.Request`.");
+    .note("`[Name]` in a doc comment links to what `Name` means in this file's code: a name it declares or imports, a member such as `Money.cents`, a full path such as `@skate.http.Request`, or a whole file such as `@skate.http.sk8`.");
     match closest {
         Some(closest) => diagnostic.suggest(
             format!("link to `{closest}`"),

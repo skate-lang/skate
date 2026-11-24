@@ -1,6 +1,7 @@
 //! A standard-library file's documentation as one Markdown page: what
 //! `skate doc` prints, and what `make docs` writes to
-//! `docs/<minor>/std/<file>.md`.
+//! `docs/<minor>/std/<file>.md` (`std/http/status.md` for a nested file,
+//! `packages/skate/http/status.sk8`).
 //!
 //! Every file's page has the same shape:
 //!
@@ -25,16 +26,19 @@
 //! setter or union alternative is shown in its type's signature, so a
 //! link to one goes to its type. A `[Name]` link is written as a link to
 //! the page and heading that name has: `#Redis.call` on the same page,
-//! `http.md#Message.setHeader` on another file's, or `http.md` while
-//! that file has no `//!` and its page is written by hand.
+//! `http.md#Message.setHeader` on another file's (relative to this
+//! page, so `../http.md#…` from `std/http/status.md`), or `http.md`
+//! while that file has no `//!` and its page is written by hand. A link
+//! to a whole file (`[@skate.http.sk8]`) goes to its page.
 
 use std::collections::HashMap;
 use std::ops::Range;
 
 use pulldown_cmark::{Event, Options, Parser, Tag};
 use skate_diagnostics::{Applicability, Diagnostic, Edit, FileId, Files, Level, Span};
+use skate_semantics::docs::file_id;
 use skate_semantics::docs::{DocText, FileDocs, Item, ItemKind, Link};
-use skate_semantics::{Analysis, NEVER_IMPORTED, Program, STD_FILES};
+use skate_semantics::{Analysis, NEVER_IMPORTED, Program, STD_FILES, locate_std_file};
 
 /// The deepest heading Markdown has: `######`.
 const DEEPEST: usize = 6;
@@ -329,7 +333,7 @@ impl<'a> PageWriter<'a> {
                 self.write_type(entry, &mut blocks);
             }
         }
-        let file = self.docs.module.trim_start_matches("@skate.");
+        let file = locate_std_file(&self.docs.module).unwrap_or_default();
         blocks.push(format!("Source: `packages/skate/{file}.sk8`"));
         let blocks: Vec<String> = blocks.into_iter().filter(|b| !b.is_empty()).collect();
         format!("{}\n", blocks.join("\n\n"))
@@ -656,7 +660,14 @@ impl<'a> PageWriter<'a> {
             return None;
         };
         match self.locate(target) {
-            Ok(href) => Some(format!("[`{}`]({href})", link.text)),
+            // A whole file's link shows what code imports it by.
+            Ok(href) => {
+                let shown = STD_FILES
+                    .iter()
+                    .find(|(module, _)| file_id(module) == *target)
+                    .map_or(link.text.as_str(), |(module, _)| module);
+                Some(format!("[`{shown}`]({href})"))
+            }
             Err(module) => {
                 self.problems.push(
                     Diagnostic::error(
@@ -705,11 +716,11 @@ impl<'a> PageWriter<'a> {
         let module = STD_FILES
             .iter()
             .map(|(module, _)| *module)
-            .filter(|module| id == *module || id.starts_with(&format!("{module}.")))
+            .filter(|module| id.starts_with(&format!("{module}.")))
             .max_by_key(|module| module.len())
             .ok_or_else(|| id.to_string())?;
-        let page = format!("{}.md", module.trim_start_matches("@skate."));
-        if id == module {
+        let page = self.find_page(module);
+        if id == file_id(module) {
             return Ok(page);
         }
         let item = self
@@ -731,6 +742,25 @@ impl<'a> PageWriter<'a> {
         } else {
             Ok(page)
         }
+    }
+
+    /// The page of the std file `module`, from this page's folder:
+    /// `redis.md` beside it, `http/status.md` below it, `../http.md` above.
+    fn find_page(&self, module: &str) -> String {
+        let here = locate_std_file(&self.docs.module).unwrap_or_default();
+        let there = locate_std_file(module).unwrap_or_default();
+        let mut folder: Vec<&str> = here.split('/').collect();
+        folder.pop();
+        let target: Vec<&str> = there.split('/').collect();
+        let shared = folder
+            .iter()
+            .zip(&target)
+            .take_while(|(a, b)| a == b)
+            .count()
+            .min(target.len() - 1);
+        let mut parts: Vec<&str> = vec![".."; folder.len() - shared];
+        parts.extend(&target[shared..]);
+        format!("{}.md", parts.join("/"))
     }
 
     /// Whether `skate doc` writes the page of the std file `module`: it

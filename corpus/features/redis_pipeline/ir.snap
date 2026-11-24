@@ -26,7 +26,7 @@ fn index.counted(cache%0: Redis, visitor%1: string): Result<string, DecodeError 
     let window%3: Window = {
         let result%2: Result<Window, DecodeError | ConnectError | CommandError> = call @skate.redis.sendNamedPipeline(cache%0, type Window, [call @skate.redis.words(["INCR", add("rate:", visitor%1)]: string[], "INCR rate:?"), call @skate.redis.words(["PTTL", add("rate:", visitor%1)]: string[], "PTTL rate:?")]: RedisCommand[], ["count", "remaining"]: string[], true)
         if is_failure(result%2) {
-            return propagate(result%2) @2416
+            return propagate(result%2) @2420
         }
         unwrap_ok(result%2)
     }
@@ -43,7 +43,7 @@ fn index.lengths(cache%0: Redis, keys%1: string[]): Result<string, DecodeError |
             call @skate.redis.Redis.sendPipeline(arg0%2, arg1%3, arg2%4, arg3%5)
         }
         if is_failure(result%6) {
-            return propagate(result%6) @2798
+            return propagate(result%6) @2802
         }
         unwrap_ok(result%6)
     }
@@ -60,7 +60,7 @@ fn index.passedOn(cache%0: Redis, $Replies%1: type, commands%2: RedisCommand[]):
             call @skate.redis.Redis.sendPipeline(arg0%3, arg1%4, arg2%5, arg3%6)
         }
         if is_failure(result%7) {
-            return propagate(result%7) @3179
+            return propagate(result%7) @3183
         }
         unwrap_ok(result%7)
     }

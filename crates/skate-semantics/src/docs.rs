@@ -4,11 +4,14 @@
 //! Each item is named by an **id** that stays the same from one version
 //! to the next, so a page about it, a link to it and a release's record of
 //! its signature can all be found by it: the file's import path, then the
-//! item's path inside the file, joined with dots.
+//! item's path inside the file, joined with dots. A file's own id is its
+//! import path then `.sk8`, so it can't be an item's: `lib/users/admin.sk8`
+//! is `lib.users.admin.sk8`, and an item `admin` that `lib/users.sk8`
+//! exports is `lib.users.admin`.
 //!
 //! | item | id |
 //! |---|---|
-//! | a file | `@skate.http` |
+//! | a file | `@skate.http.sk8` |
 //! | a type, constant or function | `@skate.http.Request`, `lib.money.add` |
 //! | an associated declaration | `@skate.timestamp.Duration.fromMinutes` |
 //! | a `self` function or getter | `@skate.timestamp.Duration.toIso` |
@@ -25,7 +28,8 @@
 //! declares `@add` for several pairs of them. A setter is a part of its
 //! member, so it's named under it.
 //!
-//! The id is the one place this naming is decided ([`item_id`]); links,
+//! The id is the one place this naming is decided ([`item_id`] and
+//! [`file_id`]); links,
 //! hover and the JSON all go through it.
 
 use std::collections::HashMap;
@@ -51,7 +55,7 @@ pub struct Docs {
 #[derive(Debug, Clone)]
 pub struct FileDocs {
     pub file: FileId,
-    /// Its import path: the id of the file itself.
+    /// Its import path; its id is [`file_id`] of it.
     pub module: String,
     /// The `//!` comment.
     pub doc: Option<DocText>,
@@ -274,8 +278,16 @@ fn looks_like_a_name(text: &str) -> bool {
         .all(|(i, part)| segment(part, i == 0))
 }
 
-/// The id of the item at `path` in the file imported as `module`; the
-/// file's own id when `path` is empty.
+/// The id of the file imported as `module`: `@skate.http.sk8`.
+pub fn file_id(module: &str) -> String {
+    format!("{module}.{FILE_SEGMENT}")
+}
+
+/// The last segment of a file's id, which no export may be named.
+pub const FILE_SEGMENT: &str = "sk8";
+
+/// The id of the item at `path` in the file imported as `module`. A
+/// file's own id is [`file_id`].
 pub fn item_id(module: &str, path: &[String]) -> String {
     let mut id = module.to_string();
     for segment in path {
@@ -762,8 +774,8 @@ fn resolve_links(program: &Program, tables: &Tables, analysis: &mut Analysis, do
     }
 }
 
-/// The id a link names from `file`: a full path (`@skate.http.Request`,
-/// `lib.money.Money`), or a name this file declares or imports followed
+/// The id a link names from `file`: a whole file (`@skate.http.sk8`), a
+/// full path (`@skate.http.Request`, `lib.money.Money`), or a name this file declares or imports followed
 /// by members (`Money.cents`). Another file's item must be exported.
 fn resolve(
     program: &Program,
@@ -784,16 +796,17 @@ fn resolve(
                 || (program.info(owner).is_std && program.info(file).is_std),
         )
     };
+    // A whole file: its import path then `.sk8`.
+    if let Some(module) = text.strip_suffix(&format!(".{FILE_SEGMENT}"))
+        && let Some(owner) = tables.module_files.get(module)
+        && (*owner == file || !program.info(*owner).is_test)
+    {
+        return Found::Item(file_id(module), None);
+    }
     let mut hidden = false;
-    for split in (1..=segments.len()).rev() {
+    for split in (1..segments.len()).rev() {
         let module = segments[..split].join(".");
-        let Some(owner) = tables.module_files.get(&module) else {
-            continue;
-        };
-        if split == segments.len() {
-            if *owner == file || !program.info(*owner).is_test {
-                return Found::Item(module, None);
-            }
+        if !tables.module_files.contains_key(&module) {
             continue;
         }
         let id = item_id(&module, &segments[split..]);
@@ -854,6 +867,14 @@ fn closest_name(
     file: FileId,
     text: &str,
 ) -> Option<String> {
+    // A file named without its `.sk8`, as links to one once were.
+    if tables
+        .module_files
+        .get(text)
+        .is_some_and(|owner| *owner == file || !program.info(*owner).is_test)
+    {
+        return Some(format!("{text}.{FILE_SEGMENT}"));
+    }
     let mut candidates: Vec<String> = Vec::new();
     if let Some(scope) = tables.scopes.get(&file) {
         candidates.extend(scope.names.keys().cloned());
@@ -1083,7 +1104,8 @@ constant helper = (
 
     /// Each link's target, by id. The nearest wrong answers: a renamed
     /// import resolved by its new name (`index.Amount`), a link to a file
-    /// resolved as an item, a member path that stops at the type.
+    /// resolved as an item, a file named without its `.sk8` still
+    /// resolved, a member path that stops at the type.
     #[test]
     fn links_resolve_to_ids() {
         let analysis = analysed(&[
@@ -1095,8 +1117,8 @@ constant helper = (
                 "index",
                 "import lib.money [Money as Amount];
 
-/// [Amount], [Amount.cents], [lib.money], [@skate.http.Request.method],
-/// [Request] and [helper].
+/// [Amount], [Amount.cents], [lib.money.sk8], [lib.money],
+/// [@skate.http.Request.method], [Request] and [helper].
 export constant helper = (amount: Amount): integer => amount.cents;
 ",
             ),
@@ -1118,7 +1140,11 @@ export constant helper = (amount: Amount): integer => amount.cents;
                     "Amount.cents".to_string(),
                     Some("lib.money.Money.cents".to_string())
                 ),
-                ("lib.money".to_string(), Some("lib.money".to_string())),
+                (
+                    "lib.money.sk8".to_string(),
+                    Some("lib.money.sk8".to_string())
+                ),
+                ("lib.money".to_string(), None),
                 (
                     "@skate.http.Request.method".to_string(),
                     Some("@skate.http.Request.method".to_string())
@@ -1131,6 +1157,39 @@ export constant helper = (amount: Amount): integer => amount.cents;
         assert_eq!(
             links("lib.money", money.doc.as_ref()),
             [("Money".to_string(), Some("lib.money.Money".to_string()))]
+        );
+    }
+
+    /// A file and an item never share an id: `lib/users/admin.sk8` beside
+    /// an `admin` that `lib/users.sk8` exports. The nearest wrong answer
+    /// is both named `lib.users.admin`, one link resolving to the other.
+    #[test]
+    fn a_file_and_an_item_never_share_an_id() {
+        let analysis = analysed(&[
+            ("lib.users", "export constant admin = 'root';\n"),
+            ("lib.users.admin", "export constant level = 3;\n"),
+            (
+                "index",
+                "/// [lib.users.admin] and [lib.users.admin.sk8].\nexport constant main = (): integer => 0;\n",
+            ),
+        ]);
+        assert_eq!(
+            file_id(&file(&analysis, "lib.users.admin").module),
+            "lib.users.admin.sk8"
+        );
+        assert!(analysis.docs.item("lib.users.admin").is_some());
+        let index = file(&analysis, "index");
+        let targets: Vec<Option<&str>> = index.items[0]
+            .doc
+            .as_ref()
+            .expect("a doc")
+            .links
+            .iter()
+            .map(|link| link.target.as_deref())
+            .collect();
+        assert_eq!(
+            targets,
+            [Some("lib.users.admin"), Some("lib.users.admin.sk8")]
         );
     }
 }

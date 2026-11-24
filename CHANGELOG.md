@@ -221,6 +221,12 @@ do for you.
     `matchWhole`, `matchFirst` and `matchAll`.
   - `@skate.redis`: `pipeline` is `sendPipeline`; a record of replies
     now needs its commands named (above).
+- **A doc comment's link to a whole file ends in `.sk8`**:
+  `[lib.money.sk8]`, `[@skate.http.sk8]`. A file's documentation id is
+  its import path then `.sk8`, so a file `lib/users/admin.sk8` and an
+  item `admin` exported by `lib/users.sk8` no longer share
+  `lib.users.admin`. A link written the old way (`[lib.money]`) is
+  L0012, whose fix adds the `.sk8`. A link to an item is unchanged.
 
 ### Other changes
 
