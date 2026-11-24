@@ -226,7 +226,9 @@ do for you.
   the server under `tools/`, worked examples under `guides/`, and
   `about/`. `docs/0.3/contents.toml` lists them in reading order. A
   heading has an id (`{#field-defaults}`) instead of a section number,
-  and a reference to one is a link.
+  and a reference to one is a link. `docs/0.3/index.md` introduces
+  Skate, with a first look at an app, its test and a script
+  (`examples/hello`).
 - **`skate doc` prints a standard-library file's page** from its doc
   comments, as Markdown: `skate doc packages/skate/toml.sk8 --name
   @skate.toml`. `make docs` writes every such page into the version's

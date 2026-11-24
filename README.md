@@ -1,10 +1,14 @@
 # Skate
 
-Skate is a programming language for serving web pages and JSON APIs, with
-strict static typing. It is at an early stage: `skate init` starts a web
-app or a library, `skate serve` runs web apps on Skate's bytecode VM,
-from source or from a file `skate build` compiled, with SQLite, HTML and
-SQL templates and JSON, and `skate test` runs their tests. `skate check`,
+Skate is a strictly typed language, designed for general-purpose
+programming and built first for the web. Today Skate programs run on a
+bytecode VM: as web apps under the Skate server, as scripts, and as
+tests. Native compilation comes later.
+
+It is at an early stage: `skate init` starts a web app or a library,
+`skate serve` runs web apps, from source or from a file `skate build`
+compiled, with SQLite, HTML and SQL templates and JSON, `skate run`
+runs scripts, and `skate test` runs their tests. `skate check`,
 `lint`, `fmt`, `fix` and `explain`, a language server, and extensions for
 Zed and VS Code help write it. [`examples/guestbook`](examples/guestbook)
 is a larger app to learn from.
@@ -15,7 +19,8 @@ cd guestbook
 skate serve --profile development    # http://127.0.0.1:8080
 ```
 
-The chapters of [`docs/0.3/language/`](docs/0.3/language/syntax.md) describe the language as it's
+[`docs/0.3/index.md`](docs/0.3/index.md) is where the documentation
+starts. The chapters of [`docs/0.3/language/`](docs/0.3/language/syntax.md) describe the language as it's
 currently designed, and [`docs/0.3/about/planned-features.md`](docs/0.3/about/planned-features.md)
 lists what's planned or being considered.
 Coming from JavaScript or TypeScript,

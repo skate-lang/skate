@@ -1,0 +1,95 @@
+# Skate
+
+Skate is a strictly typed language, designed for general-purpose programming and built first for the web. Today Skate programs run on a bytecode VM: as web apps under the Skate server, as scripts, and as tests. Native compilation comes later.
+
+## A first look {#first-look}
+
+A web app with one HTML page and one JSON endpoint, in `src/index.sk8`:
+
+<!-- example: examples/hello/src/index.sk8 -->
+```sk8
+import @skate.html [html, Page];
+import @skate.http [Application, Request, Response, Routes];
+
+export type Context = {};
+
+type Greeting = { greeting: string, name: string };
+
+// `GET /?name=Ada`: a page. A hole in an `html` template is escaped, so
+// a name can't add markup to it.
+constant handleHome = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => {
+    constant name = request.url.query.get('name') ?? 'world';
+    constant body = html`<h1>Hello, {name}!</h1>`;
+    return ok(response.setHtml(Page.create().finish({ title: 'Hello', body })));
+};
+
+// `GET /greetings/Ada`: JSON. `:name` is read into the type the request
+// states.
+constant handleGreeting = (
+    context: Context,
+    request: Request<{ name: string }>,
+    response: Response,
+): Result<Response, Error> =>
+    ok(response.setJson(Greeting, Greeting({ greeting: 'Hello', name: request.params.name })));
+
+constant routes = Routes.create(Context)
+    .add('GET', '/', handleHome)
+    .add('GET', '/greetings/:name', handleGreeting);
+
+// What the server serves. It calls `respond` once for each request; no
+// route for the path is a 404.
+export constant app = Application.create(context = Context({}), onRequest = respond);
+
+constant respond = (context: Context, request: Request, response: Response): Response =>
+    routes.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+```
+
+[`skate serve`](tools/serve.md) serves it. Each request is handled on its own, and when it's done, everything its code opened is closed, so the next request starts with nothing left over.
+
+A test calls the app directly, with no server or network, in `src/index.test.sk8`. [`skate test`](tools/test.md) runs it:
+
+<!-- example: examples/hello/src/index.test.sk8 -->
+```sk8
+import @skate.http [Request];
+import @skate.test [assertEqual, createResponse, test];
+import index [app, Context];
+
+test('the greeting is JSON', () => {
+    constant request = Request.create('GET', '/greetings/Ada');
+    constant sent = app.onRequest(Context({}), request, createResponse());
+    assertEqual(string(sent.body) ?? panic('text'), '{"greeting":"Hello","name":"Ada"}');
+});
+```
+
+A script is a file that exports `main`, whose parameters are its command line, here `src/greet.sk8`. [`skate run`](tools/run.md) runs it: `skate run src/greet.sk8 Ada` prints `Hello, Ada!`, and `--help` prints its usage.
+
+<!-- example: examples/hello/src/greet.sk8 -->
+```sk8
+#!/usr/bin/env skate-run
+import @skate.io [print];
+
+/// Greets `name`, or everyone with `--everyone`.
+export constant main = (name: string, everyone: boolean = false): void => {
+    print((everyone) ? 'Hello, everyone!' : `Hello, {name}!`);
+};
+```
+
+## Status {#status}
+
+Skate is young, and these pages describe version 0.3. Before 1.0, each minor version may change the language, so a project names the one it's written for in its `skate.toml` (`skate = '0.3'`). `skate check --write` moves a project to the Skate you're running, and the changelog says what it can't do for you.
+
+In these pages, **(later)** marks what's planned but not built yet, and **(provisional)** a decision that may change once there's real Skate code to judge it by. [*What's settled, and what isn't*](about/status.md) says which parts are which, and [*Planned features*](about/planned-features.md) lists what's coming.
+
+## How these pages are organised {#organisation}
+
+- **Learn** teaches, in an order for learning, and leaves things out. Coming from JavaScript or TypeScript, [*Skate for JavaScript developers*](learn/skate-for-javascript.md) lists where Skate is close but spelt differently.
+- **Tools and the server** covers each `skate` command, `skate.toml`, and the Skate server: how it handles a request, its limits and its log.
+- **The language** specifies what's true of every Skate program, with no `import`: its syntax, types, errors and the rest, starting with [*Syntax*](language/syntax.md). It's complete, and read in order.
+- **The standard library** has a page for each file, such as [`@skate.http`](std/http.md), grouped by what it's for.
+- **Guides** show how to do a job that spans several of these, linking to the rules rather than repeating them.
+- **Diagnostics** explains each error and warning code. Until its pages are written, `skate explain <code>` prints each one.
+- **About Skate** says what Skate is for, the principles behind it, and what's settled.

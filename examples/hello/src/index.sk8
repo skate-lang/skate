@@ -1,0 +1,38 @@
+import @skate.html [html, Page];
+import @skate.http [Application, Request, Response, Routes];
+
+export type Context = {};
+
+type Greeting = { greeting: string, name: string };
+
+// `GET /?name=Ada`: a page. A hole in an `html` template is escaped, so
+// a name can't add markup to it.
+constant handleHome = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => {
+    constant name = request.url.query.get('name') ?? 'world';
+    constant body = html`<h1>Hello, {name}!</h1>`;
+    return ok(response.setHtml(Page.create().finish({ title: 'Hello', body })));
+};
+
+// `GET /greetings/Ada`: JSON. `:name` is read into the type the request
+// states.
+constant handleGreeting = (
+    context: Context,
+    request: Request<{ name: string }>,
+    response: Response,
+): Result<Response, Error> =>
+    ok(response.setJson(Greeting, Greeting({ greeting: 'Hello', name: request.params.name })));
+
+constant routes = Routes.create(Context)
+    .add('GET', '/', handleHome)
+    .add('GET', '/greetings/:name', handleGreeting);
+
+// What the server serves. It calls `respond` once for each request; no
+// route for the path is a 404.
+export constant app = Application.create(context = Context({}), onRequest = respond);
+
+constant respond = (context: Context, request: Request, response: Response): Response =>
+    routes.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
