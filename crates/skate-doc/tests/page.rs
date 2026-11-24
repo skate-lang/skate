@@ -1,5 +1,7 @@
-//! `skate doc`'s page for a small file, written out by hand in full, and
-//! each problem that stops it, with its message.
+//! `skate doc`'s page for a small standard-library file, written out by
+//! hand in full, and each problem that stops it, with its message. A
+//! project's pages, and what `skate doc` says of a path it can't
+//! document, are in `project.rs`.
 //!
 //! The fixture stands in for `@skate.qr`, a file nothing else in the
 //! standard library imports, so reading it in that file's place changes
@@ -14,13 +16,13 @@
 //! page written by hand goes to the page alone, but every
 //! standard-library file has a `//!` now, so no file can show it.)
 
-use skate_doc::{Refusal, render_page};
+use skate_doc::{Refusal, render_std_page};
 
 const FIXTURE: &str = include_str!("fixtures/badges.sk8");
 const PATH: &str = "tests/fixtures/badges.sk8";
 
 fn render(source: &str, top_heading: usize) -> String {
-    match render_page("@skate.qr", PATH, source, top_heading) {
+    match render_std_page("@skate.qr", PATH, source, top_heading) {
         Ok(page) => page,
         Err(refusal) => panic!("no page: {}", describe(refusal)),
     }
@@ -29,7 +31,7 @@ fn render(source: &str, top_heading: usize) -> String {
 /// What stopped the page, as `skate doc` prints it, without colour.
 fn describe(refusal: Refusal) -> String {
     match refusal {
-        Refusal::UnknownName(message) => message,
+        Refusal::Path(message) | Refusal::Unreadable(message) => message,
         Refusal::Problems { files, diagnostics } => {
             skate_diagnostics::render_human(&diagnostics, &files, false)
         }
@@ -40,7 +42,7 @@ fn describe(refusal: Refusal) -> String {
 fn refuse(from: &str, to: &str) -> String {
     assert!(FIXTURE.contains(from), "the fixture has `{from}`");
     let source = FIXTURE.replacen(from, to, 1);
-    match render_page("@skate.qr", PATH, &source, 1) {
+    match render_std_page("@skate.qr", PATH, &source, 1) {
         Ok(page) => panic!("a page was written:\n{page}"),
         Err(refusal) => describe(refusal),
     }
@@ -276,23 +278,6 @@ fn no_heading_is_deeper_than_six() {
             "###### Errors {#errors}",
             "###### TooLong {#TooLong}",
         ]
-    );
-}
-
-#[test]
-fn an_unknown_name_says_which_to_write() {
-    let near = render_page("@skate.qrr", PATH, FIXTURE, 1).unwrap_err();
-    assert_eq!(
-        describe(near),
-        "`@skate.qrr` isn't a standard-library file, and `skate doc` writes a \
-         standard-library file's page: did you mean `--name @skate.qr`?"
-    );
-    let far = render_page("lib.badges", PATH, FIXTURE, 1).unwrap_err();
-    assert_eq!(
-        describe(far),
-        "`lib.badges` isn't a standard-library file, and `skate doc` writes a \
-         standard-library file's page: name one as it's imported, such as `--name \
-         @skate.http`; its file is `packages/skate/http.sk8`."
     );
 }
 

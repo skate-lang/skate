@@ -1,3 +1,3 @@
 # skate-doc
 
-The `skate doc` program: writes a standard-library file's documentation as a Markdown page.
+The `skate doc` program: writes the documentation of a file of a project, or of the standard library, as a Markdown page.

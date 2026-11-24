@@ -1,0 +1,17 @@
+//! Books, and the loans a [index.Shelf] keeps.
+
+import @skate.timestamp [Duration];
+
+/// A book, by its title.
+export type Book = { title: string };
+
+/// A book lent out.
+export type Loan = {
+    book: Book,
+    /// How long it's lent for: a [Duration], written out with
+    /// [Duration.toIso].
+    length: Duration,
+};
+
+/// `book` lent for two weeks: [lib.shelving.sk8] puts it back.
+export constant lend = (book: Book): Loan => Loan({ book, length: Duration.fromDays(14) });

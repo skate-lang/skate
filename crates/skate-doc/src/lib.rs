@@ -1,7 +1,16 @@
-//! A standard-library file's documentation as one Markdown page: what
-//! `skate doc` prints, and what `make docs` writes to
+//! One file's documentation as one Markdown page: what `skate doc`
+//! prints for a file of a project, named by its path, and for a
+//! standard-library file, which `make docs` writes to
 //! `docs/<minor>/std/<file>.md` (`std/http/status.md` for a nested file,
 //! `packages/skate/http/status.sk8`).
+//!
+//! A project's file is found in the project its nearest `skate.toml`
+//! makes, and analysed as part of it, as `skate check` analyses it. Its
+//! name is its import path from the project's source folder
+//! (`src/lib/users.sk8` is `lib.users`), and a library's is what a
+//! dependent imports it by (`@acme.billing`, `@acme.billing.money`). A
+//! file with no `skate.toml` above it is the standard library's when it
+//! is one of `packages/skate/`'s, read in place of the copy built in.
 //!
 //! Every file's page has the same shape:
 //!
@@ -20,6 +29,8 @@
 //!   out as types are;
 //! - where its source is.
 //!
+//! A file with no doc comments has the same page, of its signatures.
+//!
 //! Every heading has a written id, `{#Redis.call}`: an item's is its path
 //! in the file, the tail of its stable id (`@skate.redis.Redis.call`), and
 //! a heading in a doc comment has to be written with one. A field, getter,
@@ -30,15 +41,24 @@
 //! page, so `../http.md#…` from `std/http/status.md`), or `http.md`
 //! while that file has no `//!` and its page is written by hand. A link
 //! to a whole file (`[@skate.http.sk8]`) goes to its page.
+//!
+//! A project's pages sit as the standard library's do, each where its
+//! import path says (`lib/users.md`), so a link to another of the
+//! project's files is relative in the same way. A link from one to the
+//! standard library, or to a package, is written as code naming the
+//! item in full (`` `@skate.timestamp.Duration` ``): those pages aren't
+//! among the project's, and the published documentation has no address
+//! to link to yet.
 
 use std::collections::HashMap;
 use std::ops::Range;
+use std::path::Path;
 
 use pulldown_cmark::{Event, Options, Parser, Tag};
 use skate_diagnostics::{Applicability, Diagnostic, Edit, FileId, Files, Level, Span};
 use skate_semantics::docs::file_id;
 use skate_semantics::docs::{DocText, FileDocs, Item, ItemKind, Link};
-use skate_semantics::{Analysis, NEVER_IMPORTED, Program, STD_FILES, locate_std_file};
+use skate_semantics::{Analysis, NEVER_IMPORTED, Program, Project, STD_FILES, locate_std_file};
 
 /// The deepest heading Markdown has: `######`.
 const DEEPEST: usize = 6;
@@ -52,29 +72,84 @@ const ERRORS: (&str, &str) = ("Errors", "errors");
 /// Why `skate doc` wrote no page.
 #[derive(Debug)]
 pub enum Refusal {
-    /// The name given isn't a standard-library file's: the message, with
-    /// what to write instead.
-    UnknownName(String),
-    /// The file, or its documentation, has problems, each said where.
+    /// The path given isn't one a page can be written for: the message,
+    /// with what to give instead. A mistake in the command line.
+    Path(String),
+    /// The file or its project couldn't be read: the message.
+    Unreadable(String),
+    /// The file, its project, or its documentation has problems, each
+    /// said where.
     Problems {
         files: Files,
         diagnostics: Vec<Diagnostic>,
     },
 }
 
+/// The page of the file at `path`: a project's, found by the nearest
+/// `skate.toml` above it, or the standard library's, under
+/// `packages/skate/`. Its title is a heading of level `top_heading` (1
+/// to 6), and every heading below it is shifted by as much, stopping at
+/// `######`.
+pub fn render_page(path: &Path, top_heading: usize) -> Result<String, Refusal> {
+    let shown = path.display().to_string();
+    if path.as_os_str() == "-" {
+        return Err(Refusal::Path(
+            "`skate doc` can't read a file from standard input: a page is named by where its \
+             file is (`src/lib/users.sk8` is `lib.users`), and standard input has no path. Give \
+             the file's path instead of `-`."
+                .to_string(),
+        ));
+    }
+    if path.is_dir() {
+        return Err(Refusal::Path(describe_folder(path)));
+    }
+    if path.extension().is_none_or(|extension| extension != "sk8") {
+        return Err(Refusal::Path(format!(
+            "`{shown}` isn't a Skate file: `skate doc` writes the page of a `.sk8` file, such as \
+             `src/index.sk8`"
+        )));
+    }
+    match Project::find_config(path).map_err(Refusal::Unreadable)? {
+        Some(config) => render_project_page(&config, path, top_heading),
+        None => match find_std_module(path) {
+            Some(module) if STD_FILES.iter().any(|(m, _)| *m == module) => {
+                let source = std::fs::read_to_string(path).map_err(|error| {
+                    Refusal::Unreadable(format!("couldn't read {shown}: {error}"))
+                })?;
+                render_std_page(&module, &shown, &source, top_heading)
+            }
+            Some(module) => Err(Refusal::Path(format!(
+                "`{shown}` is in the standard library's folder, but this Skate wasn't built with \
+                 `{module}`: build Skate again (`cargo build`) and run `skate doc` with the new \
+                 one"
+            ))),
+            None => Err(Refusal::Path(format!(
+                "`{shown}` isn't in a project: no folder above it has a `skate.toml`, and a page \
+                 is named by its file's import path, which starts at a project's source folder. \
+                 Document a file inside a project, or start one around this file with `skate \
+                 init <folder>`."
+            ))),
+        },
+    }
+}
+
 /// The page of the standard-library file imported as `name`, from
-/// `source`, its text, read from `path`. Its title is a heading of level
-/// `top_heading` (1 to 6), and every heading below it is shifted by as
-/// much, stopping at `######`.
-pub fn render_page(
+/// `source`, its text, read from `path` in place of the copy built in.
+/// Its headings are as [`render_page`]'s.
+///
+/// # Panics
+///
+/// When `name` isn't a standard-library file's.
+pub fn render_std_page(
     name: &str,
     path: &str,
     source: &str,
     top_heading: usize,
 ) -> Result<String, Refusal> {
-    if !STD_FILES.iter().any(|(module, _)| *module == name) {
-        return Err(Refusal::UnknownName(describe_unknown_name(name)));
-    }
+    assert!(
+        STD_FILES.iter().any(|(module, _)| *module == name),
+        "`{name}` is a standard-library file"
+    );
     let (program, file) = build_program(name, path, source);
     let parse = skate_syntax::parse(source);
     if !parse.errors().is_empty() {
@@ -84,20 +159,143 @@ pub fn render_page(
         });
     }
     let analysis = skate_semantics::analyze(&program);
-    let mut errors: Vec<Diagnostic> = analysis
+    let errors: Vec<Diagnostic> = analysis
         .diagnostics
         .iter()
         .filter(|d| d.level == Level::Error)
         .cloned()
         .collect();
+    let pages = STD_FILES
+        .iter()
+        .map(|(module, _)| {
+            let page = locate_std_file(module).unwrap_or_default();
+            (module.to_string(), page)
+        })
+        .collect();
+    let site = Site {
+        title: name.to_string(),
+        import: if NEVER_IMPORTED.contains(&name) {
+            Import::Never("Built in: never imported.")
+        } else {
+            Import::By {
+                path: name.to_string(),
+                lead: None,
+            }
+        },
+        source: format!(
+            "packages/skate/{}.sk8",
+            locate_std_file(name).unwrap_or_default()
+        ),
+        pages,
+        import_paths: HashMap::new(),
+        std: true,
+    };
+    write_checked(&program, &analysis, file, errors, &site, top_heading)
+}
+
+/// The page of `path`, a file of the project whose `skate.toml` is
+/// `config`.
+fn render_project_page(config: &Path, path: &Path, top_heading: usize) -> Result<String, Refusal> {
+    let shown = path.display().to_string();
+    let project = Project::from_config(config).map_err(Refusal::Unreadable)?;
+    let read = skate_config::read(config).map_err(Refusal::Unreadable)?;
+    let mut program = Program::load(&project).map_err(Refusal::Unreadable)?;
+    let wanted = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    let file = program
+        .infos
+        .iter()
+        .filter(|info| !info.is_std && info.package.is_none())
+        .find(|info| {
+            let at = project.root.join(&program.files.get(info.id).name);
+            at.canonicalize().unwrap_or(at) == wanted
+        })
+        .map(|info| info.id);
+    let Some(file) = file else {
+        return Err(Refusal::Path(describe_stray(&shown, &project)));
+    };
+    // Every problem in the project's code stops the page, as it stops
+    // `skate check`: a page describes code that checks.
+    let mut errors = Vec::new();
+    for info in program.infos.iter().filter(|info| !info.is_std) {
+        let parse = skate_syntax::parse(&program.files.get(info.id).text);
+        errors.extend(parse.to_diagnostics(info.id));
+    }
+    let analysis = skate_semantics::analyze(&program);
+    errors.extend(
+        analysis
+            .diagnostics
+            .iter()
+            .filter(|d| d.level == Level::Error)
+            .cloned(),
+    );
+    // And the project's settings, shown as `skate check` shows them.
+    if read.diagnostics.iter().any(|d| d.level == Level::Error) {
+        let text = read.files.get(read.file).text.clone();
+        let settings = program.files.add(skate_config::FILE_NAME, text.clone());
+        let (_, problems) = skate_config::parse(&text, settings);
+        errors.extend(problems.into_iter().filter(|d| d.level == Level::Error));
+    }
+    let (title, import) = name_project_file(program.info(file), read.config.package.as_ref());
+    // A problem in another file stops this page too: say so beside it.
+    let errors = errors
+        .into_iter()
+        .map(|error| {
+            if error.primary_span().is_some_and(|span| span.file != file) {
+                error.note(format!(
+                    "A page is written only when its whole project has no errors, so this \
+                     stops `{title}`'s page too."
+                ))
+            } else {
+                error
+            }
+        })
+        .collect();
+    // The project's own files have pages beside this one.
+    let pages = program
+        .infos
+        .iter()
+        .filter(|info| !info.is_std && info.package.is_none())
+        .map(|info| (info.module.clone(), info.module.replace('.', "/")))
+        .collect();
+    // A package's `index` is imported by the package's name alone.
+    let import_paths = program
+        .infos
+        .iter()
+        .filter_map(|info| {
+            let package = info.package.as_ref()?;
+            (info.module == format!("{package}.index"))
+                .then(|| (info.module.clone(), package.clone()))
+        })
+        .collect();
+    let site = Site {
+        title,
+        import,
+        source: program.files.get(file).name.clone(),
+        pages,
+        import_paths,
+        std: false,
+    };
+    write_checked(&program, &analysis, file, errors, &site, top_heading)
+}
+
+/// The page of `file`, once neither the program (`errors`) nor the
+/// file's examples have errors.
+fn write_checked(
+    program: &Program,
+    analysis: &Analysis,
+    file: FileId,
+    mut errors: Vec<Diagnostic>,
+    site: &Site,
+    top_heading: usize,
+) -> Result<String, Refusal> {
     // The examples are checked against the file, so only once it has no
     // errors of its own, as `skate check` does.
     if errors.is_empty() {
-        errors = skate_semantics::examples::check(&program, &analysis, &[file]);
+        errors = skate_semantics::examples::check(program, analysis, &[file]);
     }
     if !errors.is_empty() {
         return Err(Refusal::Problems {
-            files: program.files,
+            files: program.files.clone(),
             diagnostics: errors,
         });
     }
@@ -105,15 +303,125 @@ pub fn render_page(
         .docs
         .file(file)
         .expect("every file of the program has its documentation");
-    let mut writer = PageWriter::new(&analysis, docs, top_heading.clamp(1, DEEPEST));
+    let mut writer = PageWriter::new(analysis, docs, site, top_heading.clamp(1, DEEPEST));
     let page = writer.write_page();
     if !writer.problems.is_empty() {
         return Err(Refusal::Problems {
-            files: program.files,
+            files: program.files.clone(),
             diagnostics: writer.problems,
         });
     }
     Ok(page)
+}
+
+/// A project file's title, and the line that imports it: its import
+/// path, or for a library's, the path a dependent imports it by
+/// (`@acme.billing` for its `index`, `@acme.billing.money`).
+fn name_project_file(
+    info: &skate_semantics::FileInfo,
+    package: Option<&skate_config::PackageSettings>,
+) -> (String, Import) {
+    let module = &info.module;
+    if info.is_test {
+        return (
+            module.clone(),
+            Import::Never("A test file: never imported."),
+        );
+    }
+    let Some(package) = package else {
+        return (
+            module.clone(),
+            Import::By {
+                path: module.clone(),
+                lead: None,
+            },
+        );
+    };
+    let name = &package.name;
+    let qualified = if module == "index" {
+        name.clone()
+    } else {
+        format!("{name}.{module}")
+    };
+    if package.exports.contains(module) {
+        let import = Import::By {
+            path: qualified.clone(),
+            lead: None,
+        };
+        return (qualified, import);
+    }
+    let import = Import::By {
+        path: module.clone(),
+        lead: Some(format!(
+            "Not exported: only `{name}`'s own files import it, by its path inside the package."
+        )),
+    };
+    (qualified, import)
+}
+
+/// What to say about a folder given in place of a file: the project's
+/// entrypoint, when it's a project's folder.
+fn describe_folder(path: &Path) -> String {
+    let shown = path.display();
+    let entrypoint = Project::discover(path)
+        .ok()
+        .flatten()
+        .filter(|project| project.entrypoint.is_file())
+        .map(|project| {
+            // As the folder was given, not from the root of the disk.
+            let inside = project.entrypoint.strip_prefix(&project.root).ok();
+            inside.map_or(project.entrypoint.clone(), |inside| path.join(inside))
+        });
+    match entrypoint {
+        Some(entrypoint) => format!(
+            "`{shown}` is a folder, and `skate doc` writes one file's page: name the file, such \
+             as its project's entrypoint, `skate doc {}`",
+            entrypoint.display()
+        ),
+        None => format!(
+            "`{shown}` is a folder, and `skate doc` writes one file's page: name a `.sk8` file \
+             in it"
+        ),
+    }
+}
+
+/// What to say about a file in a project that isn't one of the files it
+/// loads: outside its source folder, or in a folder starting with `.`.
+fn describe_stray(shown: &str, project: &Project) -> String {
+    let source = project
+        .source_root
+        .strip_prefix(&project.root)
+        .unwrap_or(&project.source_root)
+        .display()
+        .to_string();
+    let source = if source.is_empty() {
+        ".".to_string()
+    } else {
+        source
+    };
+    format!(
+        "`{shown}` isn't one of its project's files, so it has no import path to name its page \
+         by: a project's files are the `.sk8` files under its source folder, `{source}/`, \
+         leaving out folders whose names start with `.`. Move it there, or document a file \
+         that is."
+    )
+}
+
+/// The standard-library file `path` would be, by where it is under a
+/// `packages/skate/` folder: `@skate.http.status` for
+/// `packages/skate/http/status.sk8`.
+fn find_std_module(path: &Path) -> Option<String> {
+    let path = path.canonicalize().ok()?;
+    let folder = path.ancestors().skip(1).find(|folder| {
+        folder.file_name().is_some_and(|name| name == "skate")
+            && folder
+                .parent()
+                .and_then(Path::file_name)
+                .is_some_and(|name| name == "packages")
+    })?;
+    let relative = path.strip_prefix(folder).ok()?.to_string_lossy();
+    let relative = relative.strip_suffix(".sk8")?;
+    Some(format!("@skate.{}", relative.replace(['/', '\\'], ".")))
 }
 
 /// Whether `source` has a `//!` comment, which is what makes `make docs`
@@ -151,44 +459,39 @@ fn build_program(name: &str, path: &str, source: &str) -> (Program, FileId) {
     )
 }
 
-/// What to say about a `--name` that isn't a standard-library file.
-fn describe_unknown_name(name: &str) -> String {
-    let wanted = if name.starts_with('@') {
-        name.to_string()
-    } else {
-        format!("@skate.{name}")
-    };
-    let nearest = STD_FILES
-        .iter()
-        .map(|(module, _)| *module)
-        .filter(|module| measure_distance(module, &wanted) <= 2)
-        .min_by_key(|module| measure_distance(module, &wanted));
-    let fix = match nearest {
-        Some(module) => format!("did you mean `--name {module}`?"),
-        None => "name one as it's imported, such as `--name @skate.http`; its file is \
-                 `packages/skate/http.sk8`."
-            .to_string(),
-    };
-    format!(
-        "`{name}` isn't a standard-library file, and `skate doc` writes a standard-library \
-         file's page: {fix}"
-    )
+/// What a page is called and where it sits among the pages it links to.
+struct Site {
+    /// The title: the file's import path.
+    title: String,
+    import: Import,
+    /// Where the file is, as the page's last line says.
+    source: String,
+    /// The pages beside this one, this one's too, by the import path the
+    /// program knows each file by: where each is, without its `.md`
+    /// (`http/status`). A link to a file without one is written as code.
+    pages: HashMap<String, String>,
+    /// The import path code writes for a file the program knows by
+    /// another (a package's `index`), by the program's.
+    import_paths: HashMap<String, String>,
+    /// Whether these are the standard library's pages, some of which are
+    /// written by hand.
+    std: bool,
 }
 
-/// The edits that turn `a` into `b`, counted in characters.
-fn measure_distance(a: &str, b: &str) -> usize {
-    let b: Vec<char> = b.chars().collect();
-    let mut row: Vec<usize> = (0..=b.len()).collect();
-    for (i, ca) in a.chars().enumerate() {
-        let mut previous = row[0];
-        row[0] = i + 1;
-        for (j, cb) in b.iter().enumerate() {
-            let substituted = previous + usize::from(ca != *cb);
-            previous = row[j + 1];
-            row[j + 1] = substituted.min(previous + 1).min(row[j] + 1);
-        }
-    }
-    row[b.len()]
+/// The line below a page's title.
+enum Import {
+    /// The file can't be imported, and this says why.
+    Never(&'static str),
+    /// `import <path> [...]`, after `lead` when there's one.
+    By { path: String, lead: Option<String> },
+}
+
+/// Where a `[Name]` link goes.
+enum Target {
+    /// A page and heading: `#Redis.call`, `../http.md#Message`.
+    Page(String),
+    /// Off the site: written as code, the name in full.
+    Elsewhere(String),
 }
 
 /// Whose heading an id is.
@@ -230,6 +533,7 @@ struct TypeEntry<'a> {
 struct PageWriter<'a> {
     analysis: &'a Analysis,
     docs: &'a FileDocs,
+    site: &'a Site,
     /// The title's level.
     top: usize,
     /// Every heading id on the page, with whose heading has it.
@@ -238,10 +542,11 @@ struct PageWriter<'a> {
 }
 
 impl<'a> PageWriter<'a> {
-    fn new(analysis: &'a Analysis, docs: &'a FileDocs, top: usize) -> Self {
+    fn new(analysis: &'a Analysis, docs: &'a FileDocs, site: &'a Site, top: usize) -> Self {
         PageWriter {
             analysis,
             docs,
+            site,
             top,
             ids: HashMap::new(),
             problems: Vec::new(),
@@ -291,7 +596,7 @@ impl<'a> PageWriter<'a> {
             names.push((entry.heading.clone(), entry.id()));
         }
 
-        let mut blocks = vec![format!("{} {}", self.hashes(0), self.docs.module)];
+        let mut blocks = vec![format!("{} {}", self.hashes(0), self.site.title)];
         blocks.push(self.write_import());
         if let (Some(doc), Some(parts)) = (doc, &parts)
             && let Some(first) = &parts.first
@@ -333,8 +638,7 @@ impl<'a> PageWriter<'a> {
                 self.write_type(entry, &mut blocks);
             }
         }
-        let file = locate_std_file(&self.docs.module).unwrap_or_default();
-        blocks.push(format!("Source: `packages/skate/{file}.sk8`"));
+        blocks.push(format!("Source: `{}`", self.site.source));
         let blocks: Vec<String> = blocks.into_iter().filter(|b| !b.is_empty()).collect();
         format!("{}\n", blocks.join("\n\n"))
     }
@@ -466,7 +770,7 @@ impl<'a> PageWriter<'a> {
             "E0771",
             format!(
                 "`{id}` is the id of two headings on `{}`'s page",
-                self.docs.module
+                self.site.title
             ),
         )
         .primary(self.span(range.clone()), "a second heading with this id");
@@ -505,12 +809,12 @@ impl<'a> PageWriter<'a> {
     }
 
     /// The line that imports the file's names, as the formatter lays it
-    /// out.
+    /// out, or why there's none.
     fn write_import(&self) -> String {
-        let module = &self.docs.module;
-        if NEVER_IMPORTED.contains(&module.as_str()) {
-            return "Built in: never imported.".to_string();
-        }
+        let (path, lead) = match &self.site.import {
+            Import::Never(why) => return why.to_string(),
+            Import::By { path, lead } => (path, lead),
+        };
         let names: Vec<&str> = self
             .docs
             .items
@@ -525,11 +829,18 @@ impl<'a> PageWriter<'a> {
             .map(|item| item.path[0].as_str())
             .collect();
         if names.is_empty() {
-            return String::new();
+            return if self.site.std {
+                String::new()
+            } else {
+                "It exports nothing, so no other file can import from it.".to_string()
+            };
         }
-        let line = format!("import {module} [{}];\n", names.join(", "));
+        let line = format!("import {path} [{}];\n", names.join(", "));
         let line = skate_format::format(&line).unwrap_or(line);
-        format!("```sk8\n{line}```")
+        match lead {
+            Some(lead) => format!("{lead}\n\n```sk8\n{line}```"),
+            None => format!("```sk8\n{line}```"),
+        }
     }
 
     fn write_type(&mut self, entry: &TypeEntry<'a>, blocks: &mut Vec<String>) {
@@ -660,14 +971,15 @@ impl<'a> PageWriter<'a> {
             return None;
         };
         match self.locate(target) {
-            // A whole file's link shows what code imports it by.
-            Ok(href) => {
-                let shown = STD_FILES
-                    .iter()
-                    .find(|(module, _)| file_id(module) == *target)
-                    .map_or(link.text.as_str(), |(module, _)| module);
+            Ok(Target::Page(href)) => {
+                // A whole file's link shows what code imports it by.
+                let shown = self
+                    .find_module(target)
+                    .filter(|module| file_id(module) == *target)
+                    .map_or(link.text.clone(), |module| self.show_module(module));
                 Some(format!("[`{shown}`]({href})"))
             }
+            Ok(Target::Elsewhere(name)) => Some(format!("`{name}`")),
             Err(module) => {
                 self.problems.push(
                     Diagnostic::error(
@@ -708,47 +1020,80 @@ impl<'a> PageWriter<'a> {
         })
     }
 
-    /// Where the item `id` names is: `#Redis.call` on this page,
-    /// `http.md#Message.setHeader` on another's. A member of a type is
-    /// shown in its type's signature, so it's found at its type. `Err`
-    /// with its file when that file doesn't export it.
-    fn locate(&self, id: &str) -> Result<String, String> {
-        let module = STD_FILES
+    /// The file whose item `id` is, or which `id` is, by the import path
+    /// the program knows it by: the longest that `id` starts with.
+    fn find_module(&self, id: &str) -> Option<&'a str> {
+        self.analysis
+            .docs
+            .files
             .iter()
-            .map(|(module, _)| *module)
+            .map(|file| file.module.as_str())
             .filter(|module| id.starts_with(&format!("{module}.")))
             .max_by_key(|module| module.len())
-            .ok_or_else(|| id.to_string())?;
-        let page = self.find_page(module);
+    }
+
+    /// The import path code writes for `module`: `@acme.billing` for a
+    /// package's `index`, which the program knows as
+    /// `@acme.billing.index`.
+    fn show_module(&self, module: &str) -> String {
+        self.site
+            .import_paths
+            .get(module)
+            .cloned()
+            .unwrap_or_else(|| module.to_string())
+    }
+
+    /// Where the item `id` names is: `#Redis.call` on this page,
+    /// `http.md#Message.setHeader` on another's, or off the site, as its
+    /// name in full. A member of a type is shown in its type's signature,
+    /// so it's found at its type. `Err` with its file when that file
+    /// doesn't export it.
+    fn locate(&self, id: &str) -> Result<Target, String> {
+        let module = self.find_module(id).ok_or_else(|| id.to_string())?;
+        let page = self.site.pages.get(module).map(|page| self.find_page(page));
         if id == file_id(module) {
-            return Ok(page);
+            return Ok(match page {
+                Some(page) => Target::Page(page),
+                None => Target::Elsewhere(self.show_module(module)),
+            });
         }
         let item = self
             .analysis
             .docs
             .item(id)
             .filter(|item| item.exported)
-            .ok_or_else(|| module.to_string())?;
+            .ok_or_else(|| self.show_module(module))?;
         let anchor = match item.kind {
             ItemKind::Field | ItemKind::Getter | ItemKind::Setter | ItemKind::Alternative => {
                 item.path[0].clone()
             }
             _ => item.path.join("."),
         };
+        let Some(page) = page else {
+            let rest = &id[module.len()..];
+            return Ok(Target::Elsewhere(format!(
+                "{}{rest}",
+                self.show_module(module)
+            )));
+        };
         if module == self.docs.module {
-            Ok(format!("#{anchor}"))
-        } else if self.is_written(module) {
-            Ok(format!("{page}#{anchor}"))
+            Ok(Target::Page(format!("#{anchor}")))
+        } else if !self.site.std || self.is_written(module) {
+            Ok(Target::Page(format!("{page}#{anchor}")))
         } else {
-            Ok(page)
+            Ok(Target::Page(page))
         }
     }
 
-    /// The page of the std file `module`, from this page's folder:
-    /// `redis.md` beside it, `http/status.md` below it, `../http.md` above.
-    fn find_page(&self, module: &str) -> String {
-        let here = locate_std_file(&self.docs.module).unwrap_or_default();
-        let there = locate_std_file(module).unwrap_or_default();
+    /// The page at `there` (`http/status`), from this page's folder:
+    /// `redis.md` beside it, `http/status.md` below it, `../http.md`
+    /// above.
+    fn find_page(&self, there: &str) -> String {
+        let here = self
+            .site
+            .pages
+            .get(&self.docs.module)
+            .map_or("", String::as_str);
         let mut folder: Vec<&str> = here.split('/').collect();
         folder.pop();
         let target: Vec<&str> = there.split('/').collect();

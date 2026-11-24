@@ -30,7 +30,8 @@ constant listFiles = (minor: string): Result<string[], Error> => {
 
 // `skate`, which runs `skate doc` from beside itself. It starts in the
 // standard library's folder, so a file is named as it is there:
-// `http/status.sk8`, imported as `@skate.http.status`.
+// `http/status.sk8`, which `skate doc` knows is `@skate.http.status`
+// by where it is.
 constant skate = Command.configure('skate', directory = 'packages/skate') ?? panic('skate');
 
 // Whether a standard-library file's text has a `//!` comment: a file
@@ -41,7 +42,7 @@ constant hasFileDoc = (text: string): boolean =>
 
 // The page `skate doc` writes for `file`, or its problems written out.
 constant writePage = (file: string): Result<string, RunError> => {
-    constant ran = skate.run(['doc', `{file}.sk8`, '--name', `@skate.{file.replace('/', '.')}`]);
+    constant ran = skate.run(['doc', `{file}.sk8`]);
     return match (ran) {
         written: CommandOutput => ok(string(written.output) ?? panic('a page is text')),
         failed: ExitError => {

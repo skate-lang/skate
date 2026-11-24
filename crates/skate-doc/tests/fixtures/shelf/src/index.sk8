@@ -1,0 +1,10 @@
+//! A shelf of books, some of them lent out with [lib.books.lend].
+
+import lib.books [Book, Loan, lend];
+
+/// Every book on the shelf, and the ones lent out.
+export type Shelf = { books: Book[], loans: Loan[] };
+
+/// The [Shelf] with `book` lent out for a [Loan.length].
+export constant lendFrom = (shelf: Shelf, book: Book): Shelf =>
+    Shelf({ books: shelf.books, loans: [...shelf.loans, lend(book)] });

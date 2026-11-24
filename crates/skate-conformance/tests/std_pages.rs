@@ -36,21 +36,20 @@ fn compare_page(
     committed: Option<&str>,
 ) -> Result<(), String> {
     let page = page_path(generated);
-    let written = skate_doc::render_page(generated.module, &generated.source, source, 1).map_err(
-        |refusal| {
+    let written = skate_doc::render_std_page(generated.module, &generated.source, source, 1)
+        .map_err(|refusal| {
             let problems = match refusal {
-                skate_doc::Refusal::UnknownName(message) => message,
                 skate_doc::Refusal::Problems { files, diagnostics } => {
                     skate_diagnostics::render_human(&diagnostics, &files, false)
                 }
+                other => format!("{other:?}"),
             };
             format!(
                 "`skate doc` can't write {page} from {}:\n\n{problems}Fix them, then run \
                  `make docs`.",
                 generated.source
             )
-        },
-    )?;
+        })?;
     match committed {
         Some(committed) if committed == written => Ok(()),
         Some(committed) => {
@@ -88,7 +87,7 @@ fn a_stale_or_missing_page_says_to_run_make_docs() {
     };
     let source = std::fs::read_to_string(root().join("crates/skate-doc/tests/fixtures/badges.sk8"))
         .expect("the fixture");
-    let page = skate_doc::render_page("@skate.qr", "packages/skate/qr.sk8", &source, 1)
+    let page = skate_doc::render_std_page("@skate.qr", "packages/skate/qr.sk8", &source, 1)
         .expect("the fixture's page");
     assert_eq!(compare_page(&generated, &source, Some(&page)), Ok(()));
 

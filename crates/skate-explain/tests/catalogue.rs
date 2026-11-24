@@ -264,12 +264,12 @@ fn served_codes(example: &str) -> Vec<String> {
 /// the standard library imports.
 fn doc_codes(example: &str) -> Vec<String> {
     let text = format!("{}\n", example.trim_end());
-    match skate_doc::render_page("@skate.qr", "packages/skate/qr.sk8", &text, 1) {
+    match skate_doc::render_std_page("@skate.qr", "packages/skate/qr.sk8", &text, 1) {
         Ok(_) => Vec::new(),
         Err(skate_doc::Refusal::Problems { diagnostics, .. }) => {
             diagnostics.into_iter().map(|d| d.code).collect()
         }
-        Err(skate_doc::Refusal::UnknownName(message)) => panic!("{message}"),
+        Err(other) => panic!("{other:?}"),
     }
 }
 
