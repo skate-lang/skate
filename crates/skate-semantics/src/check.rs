@@ -2791,22 +2791,47 @@ impl Checker<'_> {
             return shape;
         }
         let types = &mut self.sig.types;
-        // A function of another number of parameters, where one is
-        // expected or may be `null` (a handler's optional function).
+        // A function of more parameters than are passed, where one is
+        // expected or may be `null` (a handler's optional function), or
+        // of fewer, one of which isn't the type's at its place.
         let wanted = types
             .members(expected)
             .into_iter()
             .find_map(|m| match types.kind(m) {
-                TypeKind::Function(want) => Some(want.params.len()),
+                TypeKind::Function(want) => Some(want.clone()),
                 _ => None,
             });
-        if let (TypeKind::Function(have), Some(wanted)) = (types.kind(found), wanted)
-            && have.params.len() != wanted
-        {
-            return errors::Shape::Params {
-                found: have.params.len(),
-                expected: wanted,
-            };
+        if let (TypeKind::Function(have), Some(wanted)) = (types.kind(found).clone(), wanted) {
+            if have.params.len() > wanted.params.len() {
+                return errors::Shape::Params {
+                    found: have.params.len(),
+                    expected: wanted.params.len(),
+                    defaulted: have.params[wanted.params.len()..]
+                        .iter()
+                        .all(|p| p.has_default),
+                };
+            }
+            if have.params.len() < wanted.params.len()
+                && let Some(at) = (0..have.params.len()).find(|&i| {
+                    // A variable still open isn't the mismatch.
+                    types.params_in(wanted.params[i].ty).is_empty()
+                        && !types.fits(wanted.params[i].ty, have.params[i].ty)
+                })
+            {
+                let show = |types: &crate::types::Types, p: &FnParam| {
+                    if p.name.is_empty() {
+                        types.display(p.ty)
+                    } else {
+                        format!("{}: {}", p.name, types.display(p.ty))
+                    }
+                };
+                return errors::Shape::ParamsInOrder {
+                    found: have.params.len(),
+                    expected: wanted.params.len(),
+                    takes: show(types, &have.params[at]),
+                    given: show(types, &wanted.params[at]),
+                };
+            }
         }
         match (types.kind(found).clone(), types.kind(expected).clone()) {
             (TypeKind::Result(value, _), _) if types.fits(value, expected) => {
@@ -6762,11 +6787,19 @@ impl Checker<'_> {
                     }
                 }
             }
-            // A function with another number of parameters doesn't fit,
-            // and pairing its parameters by place would bind the
-            // variables to what the mismatch shifted into them.
+            // A function may take fewer parameters than the type passes,
+            // each the type's at its place; one that takes more doesn't
+            // fit, and pairing its parameters by place would bind the
+            // variables to what the mismatch shifted into them. So would
+            // one that takes fewer but left off the wrong one, which a
+            // parameter of a fixed type that doesn't fit gives away.
             (TypeKind::Function(pf), TypeKind::Function(af))
-                if pf.params.len() == af.params.len() =>
+                if af.params.len() == pf.params.len()
+                    || (af.params.len() < pf.params.len()
+                        && pf.params.iter().zip(&af.params).all(|(p, a)| {
+                            !self.sig.types.params_in(p.ty).is_empty()
+                                || self.sig.types.fits(p.ty, a.ty)
+                        })) =>
             {
                 for (p, a) in pf.params.iter().zip(&af.params) {
                     self.bind(p.ty, a.ty, bound);

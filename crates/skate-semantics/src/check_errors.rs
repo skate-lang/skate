@@ -131,10 +131,20 @@ pub(crate) enum Shape {
         text: String,
         cases: Vec<String>,
     },
-    /// A function with another number of parameters.
+    /// A function that takes more parameters than are passed.
     Params {
         found: usize,
         expected: usize,
+        /// Every parameter past those passed has a default.
+        defaulted: bool,
+    },
+    /// A function that takes fewer parameters than are passed, one of
+    /// which (`takes`) isn't the type's at its place (`given`).
+    ParamsInOrder {
+        found: usize,
+        expected: usize,
+        takes: String,
+        given: String,
     },
     /// A `string` where a number is expected: `integer.parse` or
     /// `decimal.parse`.
@@ -295,11 +305,31 @@ pub(crate) fn mismatch(
         Shape::Params {
             found: have,
             expected: wanted_count,
+            defaulted,
         } => diagnostic
             .note(format!(
-                "It takes {have} parameter{} where {wanted_count} {} expected.",
+                "It takes {have} parameter{} where {} passed: a function may leave off the last parameters, but not take more{}.",
                 if have == 1 { "" } else { "s" },
-                if wanted_count == 1 { "is" } else { "are" }
+                match wanted_count {
+                    0 => "none is".to_string(),
+                    1 => "only 1 is".to_string(),
+                    n => format!("only {n} are"),
+                },
+                if defaulted {
+                    ", even with a default, which only a call by its name fills"
+                } else {
+                    ""
+                }
+            ))
+            .help(default),
+        Shape::ParamsInOrder {
+            found: have,
+            expected: wanted_count,
+            takes,
+            given,
+        } => diagnostic
+            .note(format!(
+                "It takes {have} of the {wanted_count} parameters it's passed, which come in order: a function may leave off the last ones, but its `{takes}` is where `{given}` is passed."
             ))
             .help(default),
         Shape::ToNumber { text, method } => diagnostic.note(implicit).help(format!(

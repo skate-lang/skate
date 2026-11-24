@@ -1,0 +1,9 @@
+// feature: a function that takes more parameters than its type passes doesn't fit, even when the extra one has a default, since a call through a function value fills no default
+// describes: "language/functions#function-values"
+// expect: error E0304
+
+constant apply = (f: (count: integer) => integer): integer => f(1);
+
+constant add = (count: integer, by: integer = 2): integer => count + by;
+
+export constant main = (): integer => apply(add);

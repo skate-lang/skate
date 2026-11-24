@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a function that takes more parameters than its type passes doesn't fit, even when the extra one has a default, since a call through a function value fills no default"
+---
+error[E0304]: expected `(count: integer) => integer`, found `(count: integer, by: integer) => integer`
+  ╭▸ src/index.sk8:9:45
+  │
+5 │ constant apply = (f: (count: integer) => integer): integer => f(1);
+  │                   ────────────────────────────── `apply` takes `f: (count: integer) => integer` here
+  ‡
+9 │ export constant main = (): integer => apply(add);
+  │                                             ━━━ this is `(count: integer, by: integer) => integer`
+  │
+  ├ note: It takes 2 parameters where only 1 is passed: a function may leave off the last parameters, but not take more, even with a default, which only a call by its name fills.
+  ╰ help: pass a value of `(count: integer) => integer` here, or change the type of `apply`'s parameter `f` to `(count: integer, by: integer) => integer`

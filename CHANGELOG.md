@@ -247,6 +247,14 @@ do for you.
 
 ### Other changes
 
+- **A function may take fewer parameters than its type passes.** A
+  callback leaves off the arguments it doesn't use: `(item) =>
+  item.name` fits `(item: User, index: integer) => string`, and the
+  arguments it doesn't take are dropped when it's called. The ones it
+  takes are the type's first, in order. A function taking more than
+  the type passes still doesn't fit, even when the extra ones have
+  defaults, and E0304 says which it is: too many parameters, or one
+  in the place of another.
 - **`Application.create`'s `context` can be left out**, for an app
   that shares nothing between requests: it's then `{}`, and
   `Application.create(onRequest = (context, request, response) =>

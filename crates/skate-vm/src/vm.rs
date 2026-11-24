@@ -857,6 +857,10 @@ impl<'c> Vm<'c> {
     ) -> Result<(), Trap> {
         self.tick()?;
         let f = &self.code.functions[function as usize];
+        // A function value may take fewer parameters than its type
+        // passes: the arguments it doesn't take are dropped here, so its
+        // registers past them start empty, as for any call.
+        let count = count.min(usize::from(f.params));
         if let Some(native) = f.native {
             let Some(native_fn) = self.natives[usize::from(native)] else {
                 let name = &self.code.natives[usize::from(native)];

@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a function that takes fewer parameters is given the type's first ones, in order, so one that leaves off the first doesn't fit, and the message names the parameter in its place"
+---
+error[E0304]: expected `(count: integer, label: string) => string`, found `(label: string) => string`
+  ╭▸ src/index.sk8:9:44
+  │
+5 │ constant apply = (f: (count: integer, label: string) => string): string => f(1, 'one');
+  │                   ──────────────────────────────────────────── `apply` takes `f: (count: integer, label: string) => string` here
+  ‡
+9 │ export constant main = (): string => apply(shout);
+  │                                            ━━━━━ this is `(label: string) => string`
+  │
+  ├ note: It takes 1 of the 2 parameters it's passed, which come in order: a function may leave off the last ones, but its `label: string` is where `count: integer` is passed.
+  ╰ help: pass a value of `(count: integer, label: string) => string` here, or change the type of `apply`'s parameter `f` to `(label: string) => string`

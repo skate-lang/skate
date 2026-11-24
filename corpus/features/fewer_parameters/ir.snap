@@ -1,0 +1,72 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a function that takes fewer parameters fits a function type that passes more, as an argument, a binding, a field, a returned value, a union's member and an alias, generic or not; it's given the type's first arguments, in order, and the rest are dropped when it's called"
+---
+fn index.apply(f%0: (a: integer, b: integer, c: integer) => integer): integer {
+    return call_value f%0(3: integer, 4: integer, 5: integer)
+}
+
+fn index.tenfold(a%0: integer): integer {
+    return multiply(a%0, 10: integer)
+}
+
+fn index.seven(): integer {
+    return 7: integer
+}
+
+fn index.decorate(item%0: $Item, f%1: (item: $Item, index: integer) => $Item): $Item {
+    return call_value f%1(item%0, 2: integer)
+}
+
+fn index.addMark(item%0: string): string {
+    return add(item%0, "!")
+}
+
+fn index.describe(): (count: integer, label: string) => string {
+    return coerce(closure index.describe#1 [] to (count: integer, label: string) => string)
+}
+
+fn index.runStep(step%0: Step<string>): string {
+    return call_value step%0(8: integer, "context")
+}
+
+fn index.runOptional(f%0: ((a: integer, b: integer) => integer) | null): integer {
+    return if({
+        let tested%1: ((a: integer, b: integer) => integer) | null = f%0
+        test(tested%1 is null)
+    }, 0: integer, call_value downcast(f%0 to (a: integer, b: integer) => integer)(12: integer, 13: integer))
+}
+
+fn index.main(): { alias: string, binding: string, field: integer, generic: string, lambda: integer, mapped: string, named: integer, none: integer, optional: integer, returned: string } {
+    let pick%0: (x: string, y: string) => string = coerce(closure index.main#1 [] to (x: string, y: string) => string)
+    let counter%1: Counter = Counter { coerce(closure index.main#2 [] to (count: integer, by: integer) => integer) }
+    return record { call index.runStep(coerce(closure index.main#3 [] to Step<string>)), call_value pick%0("one", "two"), call_value counter%1.bump#0(40: integer, 100: integer), call index.decorate("ab", coerce(index.addMark to (item: string, index: integer) => string)), call index.apply(coerce(closure index.main#4 [] to (a: integer, b: integer, c: integer) => integer)), call @skate.array.string[].join(call @skate.array.$Item[].map([5: integer, 6: integer, 7: integer]: integer[], closure index.main#5 []), ","), call index.apply(coerce(index.tenfold to (a: integer, b: integer, c: integer) => integer)), call index.apply(coerce(index.seven to (a: integer, b: integer, c: integer) => integer)), call index.runOptional(coerce(closure index.main#6 [] to ((a: integer, b: integer) => integer) | null)), call_value call index.describe()(9: integer, "label") }
+}
+
+fn index.describe#1(count%0: integer): string {
+    return add("r: ", to_text(count%0))
+}
+
+fn index.main#1(x%0: string): string {
+    return x%0
+}
+
+fn index.main#2(count%0: integer): integer {
+    return add(count%0, 1: integer)
+}
+
+fn index.main#3(count%0: integer): string {
+    return add("step ", to_text(count%0))
+}
+
+fn index.main#4(a%0: integer, b%1: integer): integer {
+    return subtract(a%0, b%1)
+}
+
+fn index.main#5(item%0: integer): string {
+    return to_text(add(item%0, 1: integer))
+}
+
+fn index.main#6(a%0: integer): integer {
+    return a%0
+}

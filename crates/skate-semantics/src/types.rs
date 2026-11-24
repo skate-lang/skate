@@ -1071,8 +1071,13 @@ impl Types {
                         .is_some_and(|h| self.fits(h.ty, w.ty))
                 })
             }
+            // A function may take fewer parameters than the type passes:
+            // the arguments it doesn't take are dropped, and the ones it
+            // does are checked against the type's first, in order. It
+            // can't take more, defaults or not, since a call through the
+            // type never fills them.
             (TypeKind::Function(a), TypeKind::Function(b)) => {
-                a.params.len() == b.params.len()
+                a.params.len() <= b.params.len()
                     && a.params
                         .iter()
                         .zip(&b.params)

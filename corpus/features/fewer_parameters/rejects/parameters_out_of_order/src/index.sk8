@@ -1,0 +1,9 @@
+// feature: a function that takes fewer parameters is given the type's first ones, in order, so one that leaves off the first doesn't fit, and the message names the parameter in its place
+// describes: "language/functions#function-values"
+// expect: error E0304
+
+constant apply = (f: (count: integer, label: string) => string): string => f(1, 'one');
+
+constant shout = (label: string): string => label.toUpperCase();
+
+export constant main = (): string => apply(shout);

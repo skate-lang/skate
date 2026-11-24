@@ -1,0 +1,58 @@
+// feature: a function that takes fewer parameters fits a function type that passes more, as an argument, a binding, a field, a returned value, a union's member and an alias, generic or not; it's given the type's first arguments, in order, and the rest are dropped when it's called
+// describes: "language/functions#function-values"
+// describes: "language/generics"
+// expect: { alias: 'step 8', binding: 'one', field: 41, generic: 'ab!', lambda: -1, mapped: '6,7,8', named: 30, none: 7, optional: 12, returned: 'r: 9' }
+
+type Step<$Context> = (count: integer, context: $Context) => string;
+
+type Counter = { bump: (count: integer, by: integer) => integer };
+
+// Three arguments, each telling its place apart: a function given the
+// second or third where it takes the first would answer 40 or 50.
+constant apply = (f: (a: integer, b: integer, c: integer) => integer): integer => f(3, 4, 5);
+
+constant tenfold = (a: integer): integer => a * 10;
+
+constant seven = (): integer => 7;
+
+// The variable is fixed by `item`; the function given leaves off `index`.
+constant decorate = (item: $Item, f: (item: $Item, index: integer) => $Item): $Item => f(item, 2);
+
+constant addMark = (item: string): string => `{item}!`;
+
+constant describe = (): (count: integer, label: string) => string => (count) => `r: {count}`;
+
+constant runStep = (step: Step<string>): string => step(8, 'context');
+
+constant runOptional = (f: ((a: integer, b: integer) => integer) | null): integer =>
+    (f is null) ? 0 : f(12, 13);
+
+export constant main = (): {
+    alias: string,
+    binding: string,
+    field: integer,
+    generic: string,
+    lambda: integer,
+    mapped: string,
+    named: integer,
+    none: integer,
+    optional: integer,
+    returned: string,
+} => {
+    constant pick: (x: string, y: string) => string = (x) => x;
+    constant counter = Counter({ bump: (count) => count + 1 });
+    return {
+        alias: runStep((count) => `step {count}`),
+        binding: pick('one', 'two'),
+        field: counter.bump(40, 100),
+        generic: decorate('ab', addMark),
+        // `a` and `b` take `integer` from the type's first two.
+        lambda: apply((a, b) => a - b),
+        // A native calling a function value it's given.
+        mapped: [5, 6, 7].map((item) => `{item + 1}`).join(','),
+        named: apply(tenfold),
+        none: apply(seven),
+        optional: runOptional((a) => a),
+        returned: describe()(9, 'label'),
+    };
+};
