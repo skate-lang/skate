@@ -7,7 +7,7 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.http\""
   WHITESPACE "\n"
-  COMMENT "// expect: { aged: 'theme=dark%20blue%3B%20x; Path=/; Max-Age=86400; Secure; HttpOnly; SameSite=Lax', encoded: 'Url.encodeComponent: caf%C3%A9%20%3B%2F~ back: café ;/~ broken: none', read: '1 | dark blue | none | 2 cookies', written: ['theme=light; Path=/; Secure; HttpOnly; SameSite=Lax', 'other=x; Path=/a; SameSite=Strict', 'gone=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax'] }"
+  COMMENT "// expect: { aged: 'theme=dark%20blue%3B%20x; Path=/; Max-Age=86400; Secure; HttpOnly; SameSite=Lax', encoded: 'Url.encodeComponent: caf%C3%A9%20%3B%2F~ back: café ;/~ broken: none', read: '1 | dark blue | none | 2 cookies', written: ['theme=light; Path=/; Secure; HttpOnly; SameSite=Lax', 'other=x; Path=/a; SameSite=Strict', 'session.id_v-2=x; Path=/; Secure; HttpOnly; SameSite=Lax', 'gone=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax'] }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -229,7 +229,9 @@ SOURCE_FILE
         BINDING_DECL
           COMMENT "// A second `setCookie` of `theme` replaces the first; `other` turns"
           WHITESPACE "\n    "
-          COMMENT "// every default off; `removeCookie` expires `gone`."
+          COMMENT "// every default off; `session.id_v-2` holds every symbol a name may;"
+          WHITESPACE "\n    "
+          COMMENT "// `removeCookie` expires `gone`."
           WHITESPACE "\n    "
           CONSTANT_KW "constant"
           WHITESPACE " "
@@ -248,10 +250,45 @@ SOURCE_FILE
                       CALL_EXPR
                         FIELD_EXPR
                           CALL_EXPR
-                            NAME_REF
-                              IDENT "createResponse"
+                            FIELD_EXPR
+                              CALL_EXPR
+                                NAME_REF
+                                  IDENT "createResponse"
+                                ARG_LIST
+                                  L_PAREN "("
+                                  R_PAREN ")"
+                              WHITESPACE "\n        "
+                              DOT "."
+                              NAME_REF
+                                IDENT "setCookie"
                             ARG_LIST
                               L_PAREN "("
+                              LITERAL
+                                STRING "'theme'"
+                              COMMA ","
+                              WHITESPACE " "
+                              LITERAL
+                                STRING "'dark blue; x'"
+                              COMMA ","
+                              WHITESPACE " "
+                              NAMED_ARG
+                                NAME_REF
+                                  IDENT "maxAge"
+                                WHITESPACE " "
+                                EQ "="
+                                WHITESPACE " "
+                                CALL_EXPR
+                                  FIELD_EXPR
+                                    NAME_REF
+                                      IDENT "Duration"
+                                    DOT "."
+                                    NAME_REF
+                                      IDENT "fromDays"
+                                  ARG_LIST
+                                    L_PAREN "("
+                                    LITERAL
+                                      INT_NUMBER "1"
+                                    R_PAREN ")"
                               R_PAREN ")"
                           WHITESPACE "\n        "
                           DOT "."
@@ -264,27 +301,7 @@ SOURCE_FILE
                           COMMA ","
                           WHITESPACE " "
                           LITERAL
-                            STRING "'dark blue; x'"
-                          COMMA ","
-                          WHITESPACE " "
-                          NAMED_ARG
-                            NAME_REF
-                              IDENT "maxAge"
-                            WHITESPACE " "
-                            EQ "="
-                            WHITESPACE " "
-                            CALL_EXPR
-                              FIELD_EXPR
-                                NAME_REF
-                                  IDENT "Duration"
-                                DOT "."
-                                NAME_REF
-                                  IDENT "fromDays"
-                              ARG_LIST
-                                L_PAREN "("
-                                LITERAL
-                                  INT_NUMBER "1"
-                                R_PAREN ")"
+                            STRING "'light'"
                           R_PAREN ")"
                       WHITESPACE "\n        "
                       DOT "."
@@ -293,11 +310,51 @@ SOURCE_FILE
                     ARG_LIST
                       L_PAREN "("
                       LITERAL
-                        STRING "'theme'"
+                        STRING "'other'"
                       COMMA ","
                       WHITESPACE " "
                       LITERAL
-                        STRING "'light'"
+                        STRING "'x'"
+                      COMMA ","
+                      WHITESPACE " "
+                      NAMED_ARG
+                        NAME_REF
+                          IDENT "secure"
+                        WHITESPACE " "
+                        EQ "="
+                        WHITESPACE " "
+                        LITERAL
+                          FALSE_KW "false"
+                      COMMA ","
+                      WHITESPACE " "
+                      NAMED_ARG
+                        NAME_REF
+                          IDENT "httpOnly"
+                        WHITESPACE " "
+                        EQ "="
+                        WHITESPACE " "
+                        LITERAL
+                          FALSE_KW "false"
+                      COMMA ","
+                      WHITESPACE " "
+                      NAMED_ARG
+                        NAME_REF
+                          IDENT "sameSite"
+                        WHITESPACE " "
+                        EQ "="
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'Strict'"
+                      COMMA ","
+                      WHITESPACE " "
+                      NAMED_ARG
+                        NAME_REF
+                          IDENT "path"
+                        WHITESPACE " "
+                        EQ "="
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'/a'"
                       R_PAREN ")"
                   WHITESPACE "\n        "
                   DOT "."
@@ -306,51 +363,11 @@ SOURCE_FILE
                 ARG_LIST
                   L_PAREN "("
                   LITERAL
-                    STRING "'other'"
+                    STRING "'session.id_v-2'"
                   COMMA ","
                   WHITESPACE " "
                   LITERAL
                     STRING "'x'"
-                  COMMA ","
-                  WHITESPACE " "
-                  NAMED_ARG
-                    NAME_REF
-                      IDENT "secure"
-                    WHITESPACE " "
-                    EQ "="
-                    WHITESPACE " "
-                    LITERAL
-                      FALSE_KW "false"
-                  COMMA ","
-                  WHITESPACE " "
-                  NAMED_ARG
-                    NAME_REF
-                      IDENT "httpOnly"
-                    WHITESPACE " "
-                    EQ "="
-                    WHITESPACE " "
-                    LITERAL
-                      FALSE_KW "false"
-                  COMMA ","
-                  WHITESPACE " "
-                  NAMED_ARG
-                    NAME_REF
-                      IDENT "sameSite"
-                    WHITESPACE " "
-                    EQ "="
-                    WHITESPACE " "
-                    LITERAL
-                      STRING "'Strict'"
-                  COMMA ","
-                  WHITESPACE " "
-                  NAMED_ARG
-                    NAME_REF
-                      IDENT "path"
-                    WHITESPACE " "
-                    EQ "="
-                    WHITESPACE " "
-                    LITERAL
-                      STRING "'/a'"
                   R_PAREN ")"
               WHITESPACE "\n        "
               DOT "."

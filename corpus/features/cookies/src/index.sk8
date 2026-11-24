@@ -1,6 +1,6 @@
 // feature: `request.cookies` reads a request's cookies, percent-decoded, the first of a name kept; `setCookie` and `removeCookie` write them with the secure defaults, replacing one with the same name, path and domain
 // describes: "@skate.http"
-// expect: { aged: 'theme=dark%20blue%3B%20x; Path=/; Max-Age=86400; Secure; HttpOnly; SameSite=Lax', encoded: 'Url.encodeComponent: caf%C3%A9%20%3B%2F~ back: café ;/~ broken: none', read: '1 | dark blue | none | 2 cookies', written: ['theme=light; Path=/; Secure; HttpOnly; SameSite=Lax', 'other=x; Path=/a; SameSite=Strict', 'gone=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax'] }
+// expect: { aged: 'theme=dark%20blue%3B%20x; Path=/; Max-Age=86400; Secure; HttpOnly; SameSite=Lax', encoded: 'Url.encodeComponent: caf%C3%A9%20%3B%2F~ back: café ;/~ broken: none', read: '1 | dark blue | none | 2 cookies', written: ['theme=light; Path=/; Secure; HttpOnly; SameSite=Lax', 'other=x; Path=/a; SameSite=Strict', 'session.id_v-2=x; Path=/; Secure; HttpOnly; SameSite=Lax', 'gone=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax'] }
 
 import @skate.http [Headers, Request, Url];
 import @skate.test [createResponse];
@@ -17,11 +17,13 @@ export constant main = (): { encoded: string, read: string, written: string[], a
     );
     constant cookies = request.cookies;
     // A second `setCookie` of `theme` replaces the first; `other` turns
-    // every default off; `removeCookie` expires `gone`.
+    // every default off; `session.id_v-2` holds every symbol a name may;
+    // `removeCookie` expires `gone`.
     constant response = createResponse()
         .setCookie('theme', 'dark blue; x', maxAge = Duration.fromDays(1))
         .setCookie('theme', 'light')
         .setCookie('other', 'x', secure = false, httpOnly = false, sameSite = 'Strict', path = '/a')
+        .setCookie('session.id_v-2', 'x')
         .removeCookie('gone');
     constant aged = createResponse().setCookie(
         'theme',

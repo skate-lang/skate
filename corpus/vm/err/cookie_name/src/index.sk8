@@ -1,0 +1,10 @@
+// A cookie name is letters, digits, `-`, `_` and `.`: `!` is an HTTP
+// token character, which a looser rule would take, so it tells the two
+// apart. Writing one is a bug, and it stops the code naming the rule.
+
+import @skate.test [createResponse];
+
+export constant main = (): string => {
+    constant response = createResponse().setCookie('theme!', 'dark');
+    return response.headers.get('set-cookie') ?? '';
+};

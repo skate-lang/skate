@@ -1364,8 +1364,10 @@ export constant removeCookie = (
         secure = secure,
     );
 
-// A cookie name is an HTTP token: letters, digits and these symbols.
-constant cookieName = regex`[!#$%&'*+\-.^_\`|~0-9A-Za-z]+`;
+// A cookie name: letters, digits, `-`, `_` and `.`. HTTP allows more
+// (any token character, `!` and `~` among them), but a name that needs
+// them is unusual enough to be a mistake.
+constant cookieName = regex`[\-._0-9A-Za-z]+`;
 
 // The combinations a browser drops without a word are bugs: they panic.
 constant checkCookie = (
