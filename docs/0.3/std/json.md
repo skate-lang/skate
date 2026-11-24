@@ -38,7 +38,7 @@ should be `decimal`, but it's the string "2"), up to `maxIssues` (100
 by default, `null` for every one; `truncated` says more were cut
 off). Text that isn't JSON is an [`InvalidJson`](#InvalidJson), with a line, column
 and reason; a request's body that isn't JSON is an
-[`@skate.http.InvalidJsonBody`](http.md), which answers 400.
+[`@skate.http.InvalidJsonBody`](http.md#InvalidJsonBody), which answers 400.
 
 #### How JSON is written {#writing}
 
@@ -177,7 +177,7 @@ type InvalidJson extends Error = {
 The text isn't JSON: `line` and `column` (from 1, in characters) say
 where it went wrong, `reason` how. It carries no HTTP status: text
 read from a file, a column or another service isn't the client's.
-A request's body that isn't JSON is an [`@skate.http.InvalidJsonBody`](http.md)
+A request's body that isn't JSON is an [`@skate.http.InvalidJsonBody`](http.md#InvalidJsonBody)
 (400).
 
 Source: `packages/skate/json.sk8`

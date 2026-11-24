@@ -42,7 +42,7 @@ command that runs them is [`skate test`](../tools/test.md).
 A test calls the app's functions the way the server does, with a
 context of its own: `app.onRequest(mine, request, createResponse())`
 and `app.onStart(mine)`. It builds its request with
-[`@skate.http.Request.create`](http.md), as a program builds one to send:
+[`@skate.http.Request.create`](http.md#Request.create), as a program builds one to send:
 `Request.create('GET', '/users?page=2')` takes the path apart as the
 server does (a `query`, headers and a body are optional parameters).
 [`createResponse`](#createResponse) gives the seed response with the server's defaults.
