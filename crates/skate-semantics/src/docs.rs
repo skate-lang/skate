@@ -826,6 +826,13 @@ fn resolve(
             Some(false) => hidden = true,
             None => {}
         }
+        // A `self` function this file declares for another file's type is
+        // named under this file: `[Response.upgrade]` in the file that
+        // declares `upgrade` is `@skate.http.websocket.Response.upgrade`.
+        let own = item_id(&program.info(file).module, &path);
+        if own != id && lookup(&own).is_some() {
+            return Found::Item(own, Some(def));
+        }
     }
     if hidden {
         Found::Hidden
