@@ -1,0 +1,5 @@
+# Data and handles
+
+- **`Data`** means plain data that can be decoded and encoded automatically: numbers, strings, booleans, literal types, `null`, and arrays, unions and records of those. It's a property every such type has without declaring it, used as a constraint (`$Row: type extends Data`); a type with a function, `Set`, `Iterator` or handle anywhere inside isn't `Data`. **A `Map` with `string` keys is `Data` to JSON only**, as an object ([`@skate.json`](../std/json.md)); a database row, a form, environment variables and a program's own `extends Data` refuse it, since none of them has a form for one. `Json` (any JSON value, [`@skate.json`](../std/json.md)) is `Data` too. A `Secret` (below) is read but never written. `==` is always structural, including the runtime type tag.
+- **`Secret<$Value>`** holds a sensitive value; see [*Secrets*](../std/secret.md#secrets).
+- **Resource handles** (`Database`, …) are opaque standard-library types. Copying one shares the resource, and they're lazy (§12).

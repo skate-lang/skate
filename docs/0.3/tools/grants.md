@@ -1,0 +1,26 @@
+# What a program may reach: files, network, commands
+
+## Files
+
+- **Every path goes through `[files]`** (§12): `FileReader.open` needs the file under `read` or `write`, `FileWriter.open` and `File.remove` under `write`. A path that isn't listed fails with an `OpenError` (or a `RemoveError`) whose reason is the line to add, naming the profile when another profile lists it; a `..` part, and a symbolic link leading out of the entry that allowed the path, are refused the same way. A relative path starts at the profile's `workingDirectory`, and under `skate test` at the test's own folder (§14). A path written in the code is checked by `skate check` (E0719).
+
+## Network
+
+```toml
+[network]
+destinations = ['https://api.stripe.com']
+```
+
+- **`skate.toml` lists every destination** the program may reach, in `[network] destinations`, and a profile may add its own under `[profiles.<name>.network]`. An entry is `scheme://host[:port]`; `*.example.com` allows its subdomains (not `example.com` itself), and `https://*` any public HTTPS host, never a loopback or private address, for webhooks to addresses users give. **With no list, the program sends nothing.** A client for a destination that isn't listed is a `ConfigurationError` that names the line to add. `skate check` reads a destination written in the code against every profile's list and offers the line to add (E0716).
+
+## Commands
+
+```toml
+[commands]
+run = ['git']
+
+[profiles.production.commands]
+maximum = 2
+```
+
+- **`skate.toml` lists every program the project may run**, in `[commands] run`; a profile adds its own under `[profiles.<name>.commands]`, and a declared script under `[scripts.<name>.commands]`, for that script only. **With no list, nothing runs.** An entry is one exact program: a bare name (`'git'`) or an absolute path (`'/usr/bin/convert'`), never a pattern, a relative path, `~` or `..` (E0703). `Command.configure(program)` must be given exactly an entry (`'/usr/bin/git'` isn't `'git'`); otherwise it's a `ConfigurationError` naming the line to add, and the profile that lacks it when another lists it. `skate check` reads a program written in the code against every profile's list (E0769). `skate check --write` never adds a grant. **Listing a program grants whatever it does with any arguments.** A shell or an interpreter (`sh`, `env`, `python`) runs whatever it's told to, and so does `git` with `-c core.sshCommand=…` or `--upload-pack`, `tar` with `--to-command` and `ssh` with `-o ProxyCommand`. So `skate check` doesn't sort programs into safe and dangerous: list only a program you'd trust with whatever this process can reach.

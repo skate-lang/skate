@@ -15,11 +15,11 @@ cd guestbook
 skate serve --profile development    # http://127.0.0.1:8080
 ```
 
-[`docs/0.3/language.md`](docs/0.3/language.md) describes the language as it's
-currently designed, and [`docs/0.3/planned-features.md`](docs/0.3/planned-features.md)
+The chapters of [`docs/0.3/language/`](docs/0.3/language/syntax.md) describe the language as it's
+currently designed, and [`docs/0.3/about/planned-features.md`](docs/0.3/about/planned-features.md)
 lists what's planned or being considered.
 Coming from JavaScript or TypeScript,
-[`docs/0.3/skate-for-javascript.md`](docs/0.3/skate-for-javascript.md) lists
+[`docs/0.3/learn/skate-for-javascript.md`](docs/0.3/learn/skate-for-javascript.md) lists
 where Skate is close but spelt differently.
 
 ## Layout
@@ -78,7 +78,7 @@ make uninstall PREFIX=~/.local   # removes them again
 
 ## Editors
 
-Extensions for Zed and VS Code: [`docs/0.3/editors.md`](docs/0.3/editors.md)
+Extensions for Zed and VS Code: [`docs/0.3/tools/editors.md`](docs/0.3/tools/editors.md)
 explains how to install them and keep them up to date. `editors/` holds
 the tree-sitter grammar and the extensions' sources.
 

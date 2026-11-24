@@ -4,7 +4,7 @@ A Zed extension for Skate: syntax highlighting (from the tree-sitter
 grammar in `editors/tree-sitter-skate`), and live diagnostics, formatting
 and go-to-definition from `skate lsp`.
 
-Installing it and its settings: [`docs/0.3/editors.md`](../../docs/0.3/editors.md).
+Installing it and its settings: [`docs/0.3/tools/editors.md`](../../docs/0.3/tools/editors.md).
 
 ## Development
 

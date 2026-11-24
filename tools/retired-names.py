@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Refuses a retired name offered as a live one in the design docs.
 
-`docs/language.md` has an oracle: the documentation conformance test runs
+The current version's pages, `docs/<minor>/`, have an oracle: the documentation conformance test runs
 every block and refuses a type that doesn't exist. The diagnostics
 catalogue has one too. `docs/planning/decisions.md` -- the source of
 truth -- has none, because it isn't committed, so nothing in the test
@@ -81,9 +81,11 @@ MARKER = re.compile(
 # is one line of several thousand characters, so this is the whole test.
 WINDOW = 240
 
-FILES = [
-    Path("docs/0.3/language.md"),
-    Path("docs/0.3/planned-features.md"),
+# The current version's pages (an old version's folder is frozen): the
+# minor of the workspace's version, `docs/0.3` for 0.3.0.
+VERSION = re.search(r'(?m)^version = "(\d+\.\d+)\.', Path("Cargo.toml").read_text())[1]
+
+FILES = sorted(Path("docs", VERSION).rglob("*.md")) + [
     Path("docs/planning/decisions.md"),
 ]
 

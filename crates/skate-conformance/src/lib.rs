@@ -17,7 +17,7 @@
 //! hasn't changed, not that it was ever right, so what a feature should
 //! produce is written by hand in the case and compared, never blessed.
 //!
-//! Each case also names the part of `docs/0.3/language.md` it proves, so
+//! Each case also names the part of the documentation it proves, so
 //! renaming a section or describing a feature nothing covers shows up
 //! here rather than going unnoticed.
 
@@ -45,7 +45,7 @@ pub struct Case {
     pub source: PathBuf,
     /// The feature in words, for a failure to name.
     pub feature: String,
-    /// The headings of `docs/0.3/language.md` this case proves.
+    /// The parts of the documentation this case proves.
     pub describes: Vec<String>,
     pub expect: Expect,
 }
@@ -194,21 +194,72 @@ fn quoted(text: &str) -> Vec<String> {
     found
 }
 
-/// The headings of `docs/0.3/language.md`, without their `#`s or numbers:
-/// what a case's `// describes:` line may name.
-pub fn documented_headings() -> Vec<String> {
-    let text = std::fs::read_to_string(root().join("docs/0.3/language.md"))
-        .expect("docs/0.3/language.md, beside the corpus it describes");
-    text.lines()
-        .filter(|line| line.starts_with('#'))
-        .map(|line| {
-            let heading = line.trim_start_matches('#').trim();
-            // "## 4. Values and bindings" is section 4.
-            match heading.split_once(". ") {
-                Some((number, rest)) if number.chars().all(|c| c.is_ascii_digit()) => rest.trim(),
-                _ => heading,
+/// The current version's documentation, `docs/0.3` while the workspace
+/// is at 0.3: the folder for the workspace version's minor.
+pub fn find_docs() -> PathBuf {
+    root().join("docs").join(read_docs_version())
+}
+
+/// The workspace version's minor, `0.3` for 0.3.0, which names the
+/// current version's documentation.
+pub fn read_docs_version() -> &'static str {
+    let version = env!("CARGO_PKG_VERSION");
+    version.rsplit_once('.').map_or(version, |(minor, _)| minor)
+}
+
+/// One hand-written page of the current version's documentation.
+pub struct Page {
+    /// Its path under the version's folder without `.md`:
+    /// `language/records`, what a link or a `// describes:` line names.
+    pub id: String,
+    pub path: PathBuf,
+    pub text: String,
+}
+
+/// Every page under the version's folder, by id.
+pub fn read_pages() -> Vec<Page> {
+    let folder = find_docs();
+    let mut paths = Vec::new();
+    let mut stack = vec![folder.clone()];
+    while let Some(dir) = stack.pop() {
+        for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+            } else if path.extension().is_some_and(|extension| extension == "md") {
+                paths.push(path);
             }
-            .to_string()
+        }
+    }
+    let mut pages: Vec<Page> = paths
+        .into_iter()
+        .map(|path| {
+            let id = path
+                .strip_prefix(&folder)
+                .unwrap_or(&path)
+                .with_extension("")
+                .to_string_lossy()
+                .replace('\\', "/");
+            let text = std::fs::read_to_string(&path)
+                .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+            Page { id, path, text }
+        })
+        .collect();
+    pages.sort_by(|a, b| a.id.cmp(&b.id));
+    pages
+}
+
+/// The headings of every page, without their `#`s: what a case's
+/// `// describes:` line may name.
+pub fn documented_headings() -> Vec<String> {
+    read_pages()
+        .iter()
+        .flat_map(|page| {
+            page.text
+                .lines()
+                .filter(|line| line.starts_with('#'))
+                .map(|line| line.trim_start_matches('#').trim().to_string())
+                .collect::<Vec<_>>()
         })
         .collect()
 }

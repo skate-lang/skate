@@ -9,7 +9,7 @@ come from two rules: **every function's name starts with a verb**, and
 the JavaScript spellings below and suggests the Skate one, usually as a
 fix `skate check --write` can apply.
 
-[`language.md`](language.md) is the full description of the language;
+[*The language*](../language/syntax.md) is the full description of the language;
 each row here is a pointer into it, not a definition.
 
 ## Syntax

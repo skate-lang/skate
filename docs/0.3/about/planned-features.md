@@ -1,6 +1,6 @@
 # Planned features
 
-What Skate doesn't have yet. [`language.md`](language.md) describes the
+What Skate doesn't have yet. [*The language*](../language/syntax.md) describes the
 language as currently designed; this file lists what comes after it.
 
 - **Planned** features are part of Skate's direction: they will be

@@ -1,7 +1,8 @@
-//! `docs/0.3/language.md` is the public description of the language, and its
-//! examples are part of the description. Nothing checked them: the
-//! harness reads that file only for its headings, which is how `Id<User>`
-//! came to sit in §9 and `Logger` in §12 — neither type exists anywhere.
+//! The pages of `docs/<minor>/` are the public description of the
+//! language, and their examples are part of the description. Nothing
+//! checked them: the harness read the one file there was only for its
+//! headings, which is how `Id<User>` came to sit in *Errors* and `Logger`
+//! in the web runtime's section — neither type exists anywhere.
 //!
 //! The diagnostic catalogue is the precedent. Every code's **Wrong**
 //! example is run and must report that code, every **Right** example must
@@ -68,7 +69,9 @@ const EXAMPLE_TYPES: &[&str] = &[
 const PENDING_TYPES: &[&str] = &[];
 
 struct Block {
-    /// 1-based, as the document reads.
+    /// The page it's on, from the repository root, for a failure to name.
+    page: String,
+    /// 1-based, within the page.
     number: usize,
     line: usize,
     text: String,
@@ -79,9 +82,22 @@ struct Block {
 }
 
 fn blocks() -> Vec<Block> {
-    let path = skate_conformance::root().join("docs/0.3/language.md");
-    let text = std::fs::read_to_string(&path).expect("docs/0.3/language.md");
-    let lines: Vec<&str> = text.lines().collect();
+    let mut found = Vec::new();
+    for page in skate_conformance::read_pages() {
+        found.extend(page_blocks(&page));
+    }
+    assert!(found.len() > 5, "the documentation should have examples");
+    found
+}
+
+/// The ` ```sk8 ` blocks of one page.
+fn page_blocks(page: &skate_conformance::Page) -> Vec<Block> {
+    let name = format!(
+        "docs/{}/{}.md",
+        skate_conformance::read_docs_version(),
+        page.id
+    );
+    let lines: Vec<&str> = page.text.lines().collect();
     let mut found = Vec::new();
     let mut i = 0;
     while i < lines.len() {
@@ -107,6 +123,7 @@ fn blocks() -> Vec<Block> {
             .find(|&j| lines[j].trim_end() == "```")
             .expect("every ```sk8 block is closed");
         found.push(Block {
+            page: name.clone(),
             number: found.len() + 1,
             line: start + 1,
             text: lines[start..end].join("\n") + "\n",
@@ -115,7 +132,6 @@ fn blocks() -> Vec<Block> {
         });
         i = end + 1;
     }
-    assert!(found.len() > 5, "docs/0.3/language.md should have examples");
     found
 }
 
@@ -156,7 +172,8 @@ fn every_example_parses() {
         let parse = skate_syntax::parse(&block.text);
         assert!(
             parse.errors().is_empty(),
-            "docs/0.3/language.md:{} (example {}) doesn't parse:\n{}\n{:?}",
+            "{}:{} (example {}) doesn't parse:\n{}\n{:?}",
+            block.page,
             block.line,
             block.number,
             block.text,
@@ -181,11 +198,11 @@ fn every_type_an_example_names_exists() {
                 || name == "Self";
             assert!(
                 exists,
-                "docs/0.3/language.md:{} (example {}) names the type `{name}`, \
+                "{}:{} (example {}) names the type `{name}`, \
                  which is not declared in the example, built in, or in the \
                  standard library. Either it should exist, or the example \
                  should declare it.",
-                block.line, block.number,
+                block.page, block.line, block.number,
             );
         }
     }
@@ -211,14 +228,16 @@ fn every_whole_file_example_checks() {
             // coverage waiver: the example is checkable, so check it.
             Some(reason) => assert!(
                 !problems.is_empty(),
-                "docs/0.3/language.md:{} (example {}) is marked `<!-- fragment: {reason} -->` \
+                "{}:{} (example {}) is marked `<!-- fragment: {reason} -->` \
                  but checks cleanly as a file. Remove the marker.",
+                block.page,
                 block.line,
                 block.number,
             ),
             None => assert!(
                 problems.is_empty(),
-                "docs/0.3/language.md:{} (example {}) doesn't check:\n{}\n{}",
+                "{}:{} (example {}) doesn't check:\n{}\n{}",
+                block.page,
                 block.line,
                 block.number,
                 block.text,
@@ -243,14 +262,14 @@ fn every_file_an_example_shows_is_the_file() {
         let file =
             std::fs::read_to_string(skate_conformance::root().join(path)).unwrap_or_else(|error| {
                 panic!(
-                    "docs/0.3/language.md:{} shows {path}, which can't be read: {error}",
-                    block.line
+                    "{}:{} shows {path}, which can't be read: {error}",
+                    block.page, block.line
                 )
             });
         assert_eq!(
             block.text, file,
-            "docs/0.3/language.md:{} (example {}) should be {path} as it is",
-            block.line, block.number
+            "{}:{} (example {}) should be {path} as it is",
+            block.page, block.line, block.number
         );
     }
 }
@@ -264,7 +283,7 @@ fn no_pending_type_has_been_built() {
         assert!(
             !known.contains(*name),
             "`{name}` is in the standard library now, so remove it from \
-             PENDING_TYPES: docs/0.3/language.md can name it for real.",
+             PENDING_TYPES: the documentation can name it for real.",
         );
     }
 }

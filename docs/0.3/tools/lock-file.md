@@ -4,7 +4,7 @@ This is the specification of `skate.lock` and of the hash it records for
 each package. Both are formats other tools may read and write, and the hash
 can't change without a second scheme, so they are fixed here. The commands
 that write them, and the rules for what a package may do, are in
-`docs/language.md`.
+[Packages](packages.md).
 
 ## `skate.lock`
 
