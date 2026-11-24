@@ -13,7 +13,7 @@ use crate::{Analysis, Def, DefId, DefKind, Program, builtins};
 
 /// Standard-library files whose names are built in, so they're never
 /// imported.
-pub(crate) const NEVER_IMPORTED: &[&str] = &[
+pub const NEVER_IMPORTED: &[&str] = &[
     "@skate.array",
     "@skate.bytes",
     "@skate.iterator",

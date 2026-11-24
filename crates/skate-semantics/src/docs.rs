@@ -724,7 +724,10 @@ fn resolve_links(program: &Program, tables: &Tables, analysis: &mut Analysis, do
                     let first = link.text.split('.').next().unwrap_or_default();
                     uses.push((file, start..start + first.len(), def));
                 }
-                if target.is_none() && !program.info(file).is_std {
+                // A standard-library file's links are reported only when
+                // its doc comments were asked for: by `skate doc`, which
+                // won't write a page with a link to nowhere.
+                if target.is_none() && (!program.info(file).is_std || program.std_docs) {
                     let start = doc.source_offset(link.range.start + 1);
                     let end = doc.source_offset(link.range.end - 1);
                     let closest = if hidden {

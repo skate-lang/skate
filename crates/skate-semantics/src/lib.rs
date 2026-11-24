@@ -50,6 +50,7 @@ use std::collections::HashMap;
 use std::ops::Range;
 
 pub use builtins::TYPES as BUILTIN_TYPES;
+pub use collect::NEVER_IMPORTED;
 pub use program::{
     CatalogFile, FileInfo, PackageInfo, PackageSource, Program, Project, STD_FILES, ScriptSource,
     list_catalogs,
