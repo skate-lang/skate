@@ -41,7 +41,7 @@ fn index.verify(key%0: Secret<bytes>, token%1: string): Result<Claims, Forbidden
     }
     if not_equal(call @skate.array.$Item[].length(parts%6), 3: integer) {
         {
-            return failure(refused%2) @1468
+            return failure(refused%2) @1458
             null
         }
     }
@@ -58,13 +58,13 @@ fn index.verify(key%0: Secret<bytes>, token%1: string): Result<Claims, Forbidden
             if(is_failure(entry%10), coerce(null to string | null), coerce(unwrap_ok(entry%10) to string | null))
         }, ""))
         if is_failure(result%11) {
-            return propagate(result%11) @1589
+            return propagate(result%11) @1579
         }
         unwrap_ok(result%11)
     }
     if equal(call @skate.crypto.isEqualInConstantTime(call @skate.crypto.computeHmac(key%0, bytes_from_text(signed%9), coerce("sha256" to HmacDigest)), signature%12), false) {
         {
-            return failure(refused%2) @1694
+            return failure(refused%2) @1684
             null
         }
     }
@@ -75,12 +75,12 @@ fn index.verify(key%0: Secret<bytes>, token%1: string): Result<Claims, Forbidden
                 if(is_failure(entry%13), coerce(null to string | null), coerce(unwrap_ok(entry%13) to string | null))
             }, ""))
             if is_failure(result%14) {
-                return propagate(result%14) @1914
+                return propagate(result%14) @1904
             }
             unwrap_ok(result%14)
         })
         if(is_failure(result%15), {
-            return continue_trace(failure(refused%2) @1946, from: result%15)
+            return continue_trace(failure(refused%2) @1936, from: result%15)
             null
         }, unwrap_ok(result%15))
     }
@@ -96,13 +96,13 @@ fn index.verify(key%0: Secret<bytes>, token%1: string): Result<Claims, Forbidden
             if(is_failure(result%21), coerce(continue_trace(call_value closure index.verify#1 [refused%2](unwrap_failure(result%21)), from: result%21) to Result<Header, Forbidden>), coerce(result%21 to Result<Header, Forbidden>))
         }
         if is_failure(result%22) {
-            return propagate(result%22) @1982
+            return propagate(result%22) @1972
         }
         unwrap_ok(result%22)
     }
     if not_equal(header%23.alg#0, "HS256") {
         {
-            return failure(refused%2) @2058
+            return failure(refused%2) @2048
             null
         }
     }
@@ -113,12 +113,12 @@ fn index.verify(key%0: Secret<bytes>, token%1: string): Result<Claims, Forbidden
                 if(is_failure(entry%24), coerce(null to string | null), coerce(unwrap_ok(entry%24) to string | null))
             }, ""))
             if is_failure(result%25) {
-                return propagate(result%25) @2132
+                return propagate(result%25) @2122
             }
             unwrap_ok(result%25)
         })
         if(is_failure(result%26), {
-            return continue_trace(failure(refused%2) @2164, from: result%26)
+            return continue_trace(failure(refused%2) @2154, from: result%26)
             null
         }, unwrap_ok(result%26))
     }
@@ -173,15 +173,15 @@ fn index.main(): { changed: string, otherAlgorithm: string, otherKey: string, re
 }
 
 fn index.decoded#1(error%0: InvalidBase64): Result<never, Forbidden> {
-    return failure(Forbidden { "not a valid token" }) @882
+    return failure(Forbidden { "not a valid token" }) @872
 }
 
 fn index.verify#1(error%0: DecodeError | InvalidJson): Result<never, Forbidden> captures [refused%1: Forbidden] {
-    return failure(refused%1) @2035
+    return failure(refused%1) @2025
 }
 
 fn index.verify#2(error%0: DecodeError | InvalidJson): Result<never, Forbidden> captures [refused%1: Forbidden] {
-    return failure(refused%1) @2238
+    return failure(refused%1) @2228
 }
 
 fn index.example(): string {

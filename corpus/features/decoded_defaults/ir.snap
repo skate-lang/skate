@@ -24,35 +24,35 @@ fn index.stored(): Result<string, Error> {
     let db%1: Database = {
         let result%0: Result<Database, ConfigurationError> = call @skate.sql.Database.configure("sqlite::memory:")
         if is_failure(result%0) {
-            return propagate(result%0) @2760
+            return propagate(result%0) @2777
         }
         unwrap_ok(result%0)
     }
     {
         let result%2: Result<Executed, DatabaseError> = call @skate.sql.Database.execute(db%1, sql("CREATE TABLE people (name TEXT)"))
         if is_failure(result%2) {
-            return propagate(result%2) @2807
+            return propagate(result%2) @2824
         }
         unwrap_ok(result%2)
     }
     {
         let result%3: Result<Executed, DatabaseError> = call @skate.sql.Database.execute(db%1, sql("INSERT INTO people VALUES ('Ada')"))
         if is_failure(result%3) {
-            return propagate(result%3) @2865
+            return propagate(result%3) @2882
         }
         unwrap_ok(result%3)
     }
     let plain%5: Person = {
         let result%4: Result<Person, DecodeError | ConnectError | QueryError | RowCountError> = call @skate.sql.Database.fetchOne(db%1, type Person, sql("SELECT name FROM people"))
         if is_failure(result%4) {
-            return propagate(result%4) @3003
+            return propagate(result%4) @3020
         }
         unwrap_ok(result%4)
     }
     let chosen%7: Person = {
         let result%6: Result<Person, DecodeError | ConnectError | QueryError | RowCountError> = call @skate.sql.Database.fetchOne(db%1, type Person, sql("SELECT name, 'admin' AS role FROM people"))
         if is_failure(result%6) {
-            return propagate(result%6) @3080
+            return propagate(result%6) @3097
         }
         unwrap_ok(result%6)
     }

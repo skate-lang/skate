@@ -13,35 +13,35 @@ fn index.run(): Result<{ kind: string, roundTrip: string, same: boolean, textCol
     let db%1: Database = {
         let result%0: Result<Database, ConfigurationError> = call @skate.sql.Database.configure("sqlite::memory:")
         if is_failure(result%0) {
-            return propagate(result%0) @705
+            return propagate(result%0) @702
         }
         unwrap_ok(result%0)
     }
     {
         let result%2: Result<Executed, DatabaseError> = call @skate.sql.Database.execute(db%1, sql("CREATE TABLE files (id INTEGER PRIMARY KEY, data BLOB, note TEXT)"))
         if is_failure(result%2) {
-            return propagate(result%2) @752
+            return propagate(result%2) @749
         }
         unwrap_ok(result%2)
     }
     {
         let result%3: Result<Executed, DatabaseError> = call @skate.sql.Database.execute(db%1, sql("INSERT INTO files (id, data, note) VALUES (1, ", bind call index.sample(), ", '00ff')"))
         if is_failure(result%3) {
-            return propagate(result%3) @844
+            return propagate(result%3) @841
         }
         unwrap_ok(result%3)
     }
     let kind%5: string = {
         let result%4: Result<string, DecodeError | ConnectError | QueryError | RowCountError> = call @skate.sql.Database.fetchOne(db%1, type string, sql("SELECT typeof(data) || ' ' || length(data) FROM files WHERE id = 1"))
         if is_failure(result%4) {
-            return propagate(result%4) @1024
+            return propagate(result%4) @1021
         }
         unwrap_ok(result%4)
     }
     let stored%7: Stored = {
         let result%6: Result<Stored, DecodeError | ConnectError | QueryError | RowCountError> = call @skate.sql.Database.fetchOne(db%1, type Stored, sql("SELECT id, data FROM files WHERE id = 1"))
         if is_failure(result%6) {
-            return propagate(result%6) @1167
+            return propagate(result%6) @1164
         }
         unwrap_ok(result%6)
     }

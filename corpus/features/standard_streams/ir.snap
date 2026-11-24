@@ -6,14 +6,14 @@ fn index.Prefixed.write(self%0: Prefixed, data%1: bytes): Result<void, WriteErro
     {
         let result%2: Result<void, WriteError> = call @skate.io.Stdout.write(g15, bytes_from_text(self%0.prefix#0))
         if is_failure(result%2) {
-            return propagate(result%2) @601
+            return propagate(result%2) @585
         }
         unwrap_ok(result%2)
     }
     {
         let result%3: Result<void, WriteError> = call @skate.io.Stdout.write(g15, data%1)
         if is_failure(result%3) {
-            return propagate(result%3) @643
+            return propagate(result%3) @627
         }
         unwrap_ok(result%3)
     }
@@ -27,7 +27,7 @@ fn index.greet(out%0: Writer, name%1: string): Result<void, WriteError> {
     {
         let result%2: Result<void, WriteError> = call @skate.io.Writer.writeLine(out%0, add("hello, ", name%1))
         if is_failure(result%2) {
-            return propagate(result%2) @908
+            return propagate(result%2) @892
         }
         unwrap_ok(result%2)
     }
@@ -38,35 +38,35 @@ fn index.main(): Result<void, WriteError> {
     {
         let result%0: Result<void, WriteError> = call @skate.io.Stdout.write(g15, bytes_from_text("tw"))
         if is_failure(result%0) {
-            return propagate(result%0) @1093
+            return propagate(result%0) @1077
         }
         unwrap_ok(result%0)
     }
     {
         let result%1: Result<void, WriteError> = call @skate.io.Stdout.write(g15, bytes_from_text("o\n"))
         if is_failure(result%1) {
-            return propagate(result%1) @1128
+            return propagate(result%1) @1112
         }
         unwrap_ok(result%1)
     }
     {
         let result%2: Result<void, WriteError> = call @skate.io.Writer.writeLine(coerce(g16 to Writer), "three")
         if is_failure(result%2) {
-            return propagate(result%2) @1164
+            return propagate(result%2) @1148
         }
         unwrap_ok(result%2)
     }
     {
         let result%3: Result<void, WriteError> = call index.greet(coerce(g15 to Writer), "four")
         if is_failure(result%3) {
-            return propagate(result%3) @1199
+            return propagate(result%3) @1183
         }
         unwrap_ok(result%3)
     }
     {
         let result%4: Result<void, WriteError> = call index.greet(coerce(Prefixed { "> " } to Writer), "five")
         if is_failure(result%4) {
-            return propagate(result%4) @1230
+            return propagate(result%4) @1214
         }
         unwrap_ok(result%4)
     }
@@ -74,7 +74,7 @@ fn index.main(): Result<void, WriteError> {
     {
         let result%5: Result<void, WriteError> = call @skate.io.Stdout.flush(g15)
         if is_failure(result%5) {
-            return propagate(result%5) @1305
+            return propagate(result%5) @1289
         }
         unwrap_ok(result%5)
     }

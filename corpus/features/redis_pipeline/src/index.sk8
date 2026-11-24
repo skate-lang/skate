@@ -1,5 +1,5 @@
 // feature: `cache.sendPipeline(Type, commands)` sends several commands in one write and reads their replies in the shape the commands went in, an array as an array and commands named in the call as a record by name, and `atomic = true` runs them with no other client's command between; a record type a generic function passes on with unnamed commands is refused before anything is sent, and a server that isn't there is a `ConnectError`
-// describes: "Redis"
+// describes: "@skate.redis"
 // expect: { atomic: 'connect: couldn\'t connect to redis://127.0.0.1:1: nothing is listening at 127.0.0.1:1: check the port, and that the server is running', plain: 'connect: couldn\'t connect to redis://127.0.0.1:1: nothing is listening at 127.0.0.1:1: check the port, and that the server is running', unnamed: 'decode: the value should be `Window`, but the commands have no names: a pipeline\'s replies fill a record by name, so each command is named in the call, `{ field: redis`…` }`, and nothing was sent' }
 //
 // Pipelines on a real server (the replies in order, one write, a

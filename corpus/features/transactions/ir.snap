@@ -6,21 +6,21 @@ fn index.opened(): Result<Database, Error> {
     let db%1: Database = {
         let result%0: Result<Database, ConfigurationError> = call @skate.sql.Database.configure("sqlite::memory:")
         if is_failure(result%0) {
-            return propagate(result%0) @578
+            return propagate(result%0) @587
         }
         unwrap_ok(result%0)
     }
     {
         let result%2: Result<Executed, DatabaseError> = call @skate.sql.Database.execute(db%1, sql("CREATE TABLE accounts (name TEXT PRIMARY KEY, amount INTEGER)"))
         if is_failure(result%2) {
-            return propagate(result%2) @625
+            return propagate(result%2) @634
         }
         unwrap_ok(result%2)
     }
     {
         let result%3: Result<Executed, DatabaseError> = call @skate.sql.Database.execute(db%1, sql("INSERT INTO accounts (name, amount) VALUES ('ada', 100), ('bo', 0)"))
         if is_failure(result%3) {
-            return propagate(result%3) @713
+            return propagate(result%3) @722
         }
         unwrap_ok(result%3)
     }
@@ -31,7 +31,7 @@ fn index.balances(db%0: Database): Result<string, Error> {
     let rows%2: Balance[] = {
         let result%1: Result<Balance[], DecodeError | ConnectError | QueryError> = call @skate.sql.Database.fetchAll(db%0, type Balance, sql("SELECT name, amount FROM accounts ORDER BY name"))
         if is_failure(result%1) {
-            return propagate(result%1) @908
+            return propagate(result%1) @917
         }
         unwrap_ok(result%1)
     }
@@ -42,7 +42,7 @@ fn index.transfer(db%0: Database, amount%1: integer, failHalfway%2: boolean): Re
     {
         let result%3: Result<void, DatabaseError> = call @skate.sql.Database.beginTransaction(db%0)
         if is_failure(result%3) {
-            return propagate(result%3) @1302
+            return propagate(result%3) @1311
         }
         unwrap_ok(result%3)
     }
@@ -52,27 +52,27 @@ fn index.transfer(db%0: Database, amount%1: integer, failHalfway%2: boolean): Re
     {
         let result%4: Result<Executed, DatabaseError> = call @skate.sql.Database.execute(db%0, sql("UPDATE accounts SET amount = amount - ", bind amount%1, " WHERE name = 'ada'"))
         if is_failure(result%4) {
-            return propagate(result%4) @1358
+            return propagate(result%4) @1367
         }
         unwrap_ok(result%4)
     }
     if failHalfway%2 {
         {
-            return failure(coerce(SimpleError { "stopped halfway" } to Error)) @1450
+            return failure(coerce(SimpleError { "stopped halfway" } to Error)) @1459
             null
         }
     }
     {
         let result%5: Result<Executed, DatabaseError> = call @skate.sql.Database.execute(db%0, sql("UPDATE accounts SET amount = amount + ", bind amount%1, " WHERE name = 'bo'"))
         if is_failure(result%5) {
-            return propagate(result%5) @1520
+            return propagate(result%5) @1529
         }
         unwrap_ok(result%5)
     }
     {
         let result%6: Result<void, DatabaseError> = call @skate.sql.Database.commit(db%0)
         if is_failure(result%6) {
-            return propagate(result%6) @1611
+            return propagate(result%6) @1620
         }
         unwrap_ok(result%6)
     }
@@ -96,7 +96,7 @@ fn index.run(): Result<{ committed: string, doubleBegin: string, failedHalfway: 
     let halfway%1: Database = {
         let result%0: Result<Database, Error> = call index.opened()
         if is_failure(result%0) {
-            return propagate(result%0) @1970
+            return propagate(result%0) @1979
         }
         unwrap_ok(result%0)
     }
@@ -104,28 +104,28 @@ fn index.run(): Result<{ committed: string, doubleBegin: string, failedHalfway: 
     let whole%4: Database = {
         let result%3: Result<Database, Error> = call index.opened()
         if is_failure(result%3) {
-            return propagate(result%3) @2057
+            return propagate(result%3) @2066
         }
         unwrap_ok(result%3)
     }
     {
         let result%5: Result<void, Error> = call index.transfer(whole%4, 30: integer, false)
         if is_failure(result%5) {
-            return propagate(result%5) @2075
+            return propagate(result%5) @2084
         }
         unwrap_ok(result%5)
     }
     let twice%7: Database = {
         let result%6: Result<Database, Error> = call index.opened()
         if is_failure(result%6) {
-            return propagate(result%6) @2128
+            return propagate(result%6) @2137
         }
         unwrap_ok(result%6)
     }
     {
         let result%8: Result<void, DatabaseError> = call @skate.sql.Database.beginTransaction(twice%7)
         if is_failure(result%8) {
-            return propagate(result%8) @2146
+            return propagate(result%8) @2155
         }
         unwrap_ok(result%8)
     }
@@ -134,7 +134,7 @@ fn index.run(): Result<{ committed: string, doubleBegin: string, failedHalfway: 
     let none%11: Database = {
         let result%10: Result<Database, Error> = call index.opened()
         if is_failure(result%10) {
-            return propagate(result%10) @2265
+            return propagate(result%10) @2274
         }
         unwrap_ok(result%10)
     }
@@ -145,14 +145,14 @@ fn index.run(): Result<{ committed: string, doubleBegin: string, failedHalfway: 
         }, {
             let result%13: Result<string, Error> = call index.balances(halfway%1)
             if is_failure(result%13) {
-                return propagate(result%13) @2441
+                return propagate(result%13) @2450
             }
             unwrap_ok(result%13)
         }, "not stopped")
         let written%16: string = {
             let result%14: Result<string, Error> = call index.balances(whole%4)
             if is_failure(result%14) {
-                return propagate(result%14) @2499
+                return propagate(result%14) @2508
             }
             unwrap_ok(result%14)
         }

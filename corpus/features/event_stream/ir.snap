@@ -44,21 +44,21 @@ fn index.sendLines(context%0: Context, stream%1: EventStream, state%2: {}): Resu
     {
         let result%3: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, "a\nb")
         if is_failure(result%3) {
-            return propagate(result%3) @4223
+            return propagate(result%3) @4221
         }
         unwrap_ok(result%3)
     }
     {
         let result%4: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, "a\n")
         if is_failure(result%4) {
-            return propagate(result%4) @4256
+            return propagate(result%4) @4254
         }
         unwrap_ok(result%4)
     }
     {
         let result%5: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, "")
         if is_failure(result%5) {
-            return propagate(result%5) @4288
+            return propagate(result%5) @4286
         }
         unwrap_ok(result%5)
     }
@@ -69,7 +69,7 @@ fn index.snapshot(context%0: Context, stream%1: EventStream, state%2: {}): Resul
     {
         let result%3: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, "at 0")
         if is_failure(result%3) {
-            return propagate(result%3) @4511
+            return propagate(result%3) @4509
         }
         unwrap_ok(result%3)
     }
@@ -90,7 +90,7 @@ fn index.leave(context%0: Context, stream%1: EventStream, state%2: Count): Resul
     {
         let result%3: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, "bye")
         if is_failure(result%3) {
-            return propagate(result%3) @5255
+            return propagate(result%3) @5253
         }
         unwrap_ok(result%3)
     }
@@ -106,7 +106,7 @@ fn index.leave(context%0: Context, stream%1: EventStream, state%2: Count): Resul
 
 fn index.failing(context%0: Context, stream%1: EventStream, state%2: Count): Result<Count, Error> {
     return coerce({
-        return failure(coerce(SimpleError { "the disk is full" } to Error)) @5624
+        return failure(coerce(SimpleError { "the disk is full" } to Error)) @5622
         null
     } to Result<Count, Error>)
 }
@@ -124,7 +124,7 @@ fn index.json(context%0: Context, stream%1: EventStream, state%2: {}): Result<{}
     {
         let result%3: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendJson(stream%1, type Done, coerce(Finished { 3: integer, "SECRET" } to Done))
         if is_failure(result%3) {
-            return propagate(result%3) @6245
+            return propagate(result%3) @6243
         }
         unwrap_ok(result%3)
     }
@@ -137,14 +137,14 @@ fn index.whoAsks(context%0: Context, stream%1: EventStream, state%2: {}): Result
     {
         let result%5: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, add(add(add(add(asked%3.url#3.path#3, " "), name%4), " "), or_else(call @skate.http.Headers.get(asked%3.headers#0, "x-name"), "")))
         if is_failure(result%5) {
-            return propagate(result%5) @6588
+            return propagate(result%5) @6586
         }
         unwrap_ok(result%5)
     }
     {
         let result%6: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, call @skate.http.EventStream.id(stream%1))
         if is_failure(result%6) {
-            return propagate(result%6) @6676
+            return propagate(result%6) @6674
         }
         unwrap_ok(result%6)
     }

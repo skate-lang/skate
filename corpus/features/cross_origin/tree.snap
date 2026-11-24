@@ -5,7 +5,7 @@ description: "`Routes`'s `dispatch` refuses a cross-origin request that changes 
 SOURCE_FILE
   COMMENT "// feature: `Routes`'s `dispatch` refuses a cross-origin request that changes something with 403, logging a warning, once a route has taken it (a path no route has is 404, and one with no route for the method 405, neither logged): `GET` passes, `Sec-Fetch-Site` must say `same-origin` or `none`, without it `Origin`'s host must be `host` (port included), a request with neither header passes, `[http] trustedOrigins` (and a profile's additions) pass; `checkOrigin = false` turns it off and `request.checkOrigin()` checks by hand"
   WHITESPACE "\n"
-  COMMENT "// describes: \"Cross-origin requests\""
+  COMMENT "// describes: \"@skate.http\""
   WHITESPACE "\n"
   COMMENT "// expect: { allowedElsewhere: '405', answered: '403 {\"title\":\"Forbidden\",\"status\":403,\"detail\":\"this request came from another site\"}', byHand: 'refused: this request came from another site', crossSite: '403', getElsewhere: '200', hostMatches: '200', logged: 'warning refused a cross-origin request: POST /entries (sec-fetch-site: cross-site)|warning refused a cross-origin request: DELETE /entries (origin: https://shop.example.com:8443)', neither: '200', none: '200', nowhere: '404', otherPort: '403', profileTrusted: '200', sameOrigin: '200', sibling: '403', trusted: '200', unchecked: '200' }"
   WHITESPACE "\n\n"
