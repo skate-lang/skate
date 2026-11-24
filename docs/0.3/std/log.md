@@ -17,7 +17,7 @@ error, beside the server's own lines, with the request's reference
 and where it was written; the profile's `log.minimum_level` in
 `skate.toml` says which levels are kept ([The log](../tools/log.md)
 has the server's side). Under `skate test`, each test's entries are
-kept, and a test reads them with [`@skate.test.readLog`](test.md).
+kept, and a test reads them with [`@skate.test.readLog`](test.md#readLog).
 
 ## Recipes {#recipes}
 

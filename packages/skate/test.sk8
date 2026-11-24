@@ -1,4 +1,66 @@
-// Writing tests in `*.test.sk8` files.
+//! Writing tests in `*.test.sk8` files: [test], [describe] and the
+//! assertions, and the stand-ins a test uses for the network, the
+//! clock, programs and channels.
+//! `import @skate.test [describe, test, assertEqual];`
+//!
+//! How test files are found and run is in
+//! [*Test files*](../language/files-and-imports.md#test-files), and the
+//! command that runs them is [`skate test`](../tools/test.md).
+//!
+//! ## Calling the app {#calling-the-app}
+//!
+//! A test calls the app's functions the way the server does, with a
+//! context of its own: `app.onRequest(mine, request, createResponse())`
+//! and `app.onStart(mine)`. It builds its request with
+//! [@skate.http.Request.create], as a program builds one to send:
+//! `Request.create('GET', '/users?page=2')` takes the path apart as the
+//! server does (a `query`, headers and a body are optional parameters).
+//! [createResponse] gives the seed response with the server's defaults.
+//! `onRequest` returns its response, so the test reads it directly:
+//!
+//! ```sk8
+//! import @skate.http [Application, Request, Response];
+//!
+//! constant app = Application.create(
+//!     context = {},
+//!     onRequest = (context: {}, request: Request, response: Response): Response =>
+//!         response.setText('hello'),
+//! );
+//!
+//! test('says hello', () => {
+//!     assertEqual(app.onRequest(app.context, Request.create('GET', '/'), createResponse()).status, 200);
+//! });
+//! ```
+//!
+//! ## What the code logged {#log}
+//!
+//! [readLog] gives what the code has logged so far, oldest first, as
+//! [LogEntry] records (`level`, and `message` as written):
+//! `assertEqual(readLog().map((e) => e.message), ['read 3 entries'])`.
+//! A test reads its log there rather than through a logger it passes
+//! in, since a logger that kept entries would need state Skate programs
+//! don't have; a `Log` that does nothing is easy to write if a test
+//! wants silence. Under `skate test`, each test's entries are kept,
+//! every level whatever `skate.toml` says, and a failing test's report
+//! shows them under its failure (`--format=json` lists them per test);
+//! a passing test's stay out of the way.
+//!
+//! ## The files a test starts with {#files}
+//!
+//! **A test declares the files its world starts with**, and the runner
+//! puts them in the folder before the body runs, as a deployment puts
+//! files in place: `test('makes a thumbnail', files = Map({
+//! 'photos/cat.png': embedFile('test/fixtures/cat.png') }), () => { …
+//! })`. That's how a test gets a file the program may only read
+//! (`[files] read`), which the program can't make.
+//!
+//! **Nothing the program can call gets round `[files]`**: the body and
+//! everything it calls run under the grants as they are, so code that
+//! writes into a read-only folder is refused in a test exactly as in
+//! production. A declared path must be relative, inside the folder (no
+//! `..`, no `/` at either end) and one `[files]` lets the code under
+//! test open; otherwise the test fails before its body runs, saying
+//! which rule and what to write.
 
 import @skate.channel [Channel];
 import @skate.command [Command, CommandOutput, RunError];
@@ -7,61 +69,70 @@ import @skate.http [Application, Closed, CloseCode, HttpClient, Request, Respons
 import @skate.log [Level];
 import @skate.timestamp [Duration];
 
+/// Groups the tests `body` declares under `name`:
+/// `describe('users', () => { test(…); })`.
 export constant describe = (name: string, body: () => void): void => native;
-// Runs `body` as a test named `name`, as a run of its own, in a fresh,
-// empty folder of its own where relative paths start. Every folder
-// `skate.toml`'s `[files]` lists is in it, empty, and so is each of
-// `files`, placed by the runner before `body` runs, as a deployment puts
-// files in place: `test('makes a thumbnail', files = Map({
-// 'photos/cat.png': embedFile('test/fixtures/cat.png') }), () => { … })`.
-// A path is relative to the folder, and must be one `[files]` lets the
-// code under test open; `body` runs under the grants as they are, so a
-// file it may only read, it can't write.
+
+/// Runs `body` as a test named `name`, as a run of its own, in a fresh,
+/// empty folder of its own where relative paths start. Every folder
+/// `skate.toml`'s `[files]` lists is in it, empty, and so is each of
+/// `files`, placed by the runner before `body` runs, as a deployment puts
+/// files in place: `test('makes a thumbnail', files = Map({
+/// 'photos/cat.png': embedFile('test/fixtures/cat.png') }), () => { … })`.
+/// A path is relative to the folder, and must be one `[files]` lets the
+/// code under test open; `body` runs under the grants as they are, so a
+/// file it may only read, it can't write.
 export constant test = (
     name: string,
     body: () => void,
     files: Map<string, EmbeddedFile> = Map(),
 ): void => native;
+
+/// Fails the test when `condition` is `false`, and says only that: to
+/// see what the values were, use [assertEqual]. It doesn't look inside
+/// its condition, so evaluating it anywhere else would behave the same.
+/// A failed assertion panics and fails that test; the others still run,
+/// and the report shows its trace.
 export constant assert = (condition: boolean): void => native;
+
+/// Fails the test when `actual` isn't `expected`, showing both and, for
+/// records, the fields that differ.
 export constant assertEqual = (actual: $Value, expected: $Value): void => native;
 
-// A test builds its request with `@skate.http`'s `Request.create`, as a
-// program builds one to send: `Request.create('GET', '/users?page=2')`.
-
-// The seed response the server would hand `onRequest`, carrying the
-// same defaults, so a test and the server reach one by the same route.
+/// The seed response the server would hand `onRequest`, carrying the
+/// same defaults, so a test and the server reach one by the same route.
 export constant createResponse = (): Response => native;
 
-// One entry the program logged: its level, and the message as it was
-// written, before the log escaped it.
+/// One entry the program logged: its level, and the message as it was
+/// written, before the log escaped it.
 export type LogEntry = { level: Level, message: string };
 
-// Every entry this test has logged so far, oldest first, at every level
-// whatever `skate.toml` says. A test reads what its code logged here
-// rather than through a logger of its own, since a logger that kept
-// entries would need state Skate programs don't have.
+/// Every entry this test has logged so far, oldest first, at every level
+/// whatever `skate.toml` says. A test reads what its code logged here
+/// rather than through a logger of its own, since a logger that kept
+/// entries would need state Skate programs don't have.
 export constant readLog = (): LogEntry[] => native;
 
-// Answers `client`'s requests with `handler` for the rest of this test,
-// instead of the network: the handler gets each request as it would have
-// been sent (the client's headers added, the URL the client's
-// destination) and a fresh response, and returns the reply, as a route
-// does. Under `skate test` a client that isn't intercepted refuses to
-// send, so a test never reaches a real service by accident.
+/// Answers `client`'s requests with `handler` for the rest of this test,
+/// instead of the network: the handler gets each request as it would have
+/// been sent (the client's headers added, the URL the client's
+/// destination) and a fresh response, and returns the reply, as a route
+/// does. Under `skate test` a client that isn't intercepted refuses to
+/// send, so a test never reaches a real service by accident.
 export constant intercept = (
     client: HttpClient,
     handler: (request: Request, response: Response) => Response,
 ): void => native;
 
-// Answers `command`'s runs with `handler` for the rest of this test,
-// instead of a program: the handler gets the arguments the program would
-// (the command's `fixedArguments`, then the run's), its input, and the
-// folder it would start in, after the checks a run makes first (an
-// argument holding a NUL, a `directory` `[files]` doesn't grant), and
-// returns what `run` returns, so a test can answer with an `ExitError`
-// as well as a `CommandOutput`. Under `skate test` a command that isn't
-// intercepted refuses to run, so a test never starts a program by
-// accident.
+/// Answers `command`'s runs with `handler` for the rest of this test,
+/// instead of a program: the handler gets the arguments the program would
+/// (the command's `fixedArguments`, then the run's), its input, and the
+/// folder it would start in, after the checks a run makes first (an
+/// argument holding a NUL, a `directory` `[files]` doesn't grant), and
+/// returns what `run` returns, so a test can answer with an `ExitError`
+/// as well as a `CommandOutput`. Under `skate test` a command that isn't
+/// intercepted refuses to run, so a test never starts a program by
+/// accident.
 export constant interceptCommand = (
     command: Command,
     handler: (
@@ -71,109 +142,112 @@ export constant interceptCommand = (
     ) => Result<CommandOutput, RunError>,
 ): void => native;
 
-// Every request this test sent through an intercepted client, oldest
-// first, as it was sent: what a test checks a call was made with.
+/// Every request this test sent through an intercepted client, oldest
+/// first, as it was sent: what a test checks a call was made with.
 export constant readRequests = (): Request[] => native;
 
-// Moves this test's clock forward by `by`, running every timer that
-// comes due on the way, in order, each as a run of its own at its own
-// time: a timer that sets itself again runs as often as the span covers.
-// `Timestamp.now()` follows the test's clock once this is called; a test
-// that never calls it sees the real time. A timer that's due already
-// runs at `advanceTime(Duration.fromSeconds(0))`.
+/// Moves this test's clock forward by `by`, running every timer that
+/// comes due on the way, in order, each as a run of its own at its own
+/// time: a timer that sets itself again runs as often as the span covers.
+/// `Timestamp.now()` follows the test's clock once this is called; a test
+/// that never calls it sees the real time. A timer that's due already
+/// runs at `advanceTime(Duration.fromSeconds(0))`.
 export constant advanceTime = (by: Duration): void => native;
 
-// A WebSocket connection to `application`, with no network and no
-// server: `request` is sent to its `onRequest` as a handshake (the
-// handshake's headers are added; give it `origin` and `host` to test
-// what `upgrade` checks), and if it upgrades, the connection opens and
-// its handler's `onOpen` has run when this returns. Each `sendText` or
-// `sendBytes` runs the handler's function there and then, as a run of
-// its own, so what it sent is in `received` (or `receivedBytes`) on
-// the next line. What was sent to the connection from elsewhere (a
-// group's send, another connection's run) is read when the test next
-// uses the client, and a close sent that way closes it then, running
-// `onClose`: a client the test leaves alone isn't reading, and falls
-// behind as a slow one would. The profile's
-// `[websockets]` limits apply, and close it with the codes the server
-// uses. A failure in a function is logged, as the server logs it.
+/// A WebSocket connection to `application`, with no network and no
+/// server: `request` is sent to its `onRequest` as a handshake (the
+/// handshake's headers are added; give it `origin` and `host` to test
+/// what `upgrade` checks), and if it upgrades, the connection opens and
+/// its handler's `onOpen` has run when this returns. Each `sendText` or
+/// `sendBytes` runs the handler's function there and then, as a run of
+/// its own, so what it sent is in `received` (or `receivedBytes`) on
+/// the next line. What was sent to the connection from elsewhere (a
+/// group's send, another connection's run) is read when the test next
+/// uses the client, and a close sent that way closes it then, running
+/// `onClose`: a client the test leaves alone isn't reading, and falls
+/// behind as a slow one would. The profile's
+/// `[websockets]` limits apply, and close it with the codes the server
+/// uses. A failure in a function is logged, as the server logs it.
 export constant connectWebSocket = (
     application: Application<$Context>,
     request: Request,
 ): WebSocketClient => native;
 
+/// The client's end of a WebSocket connection, from [connectWebSocket].
 export type WebSocketClient = native;
 
-// What the app answered the handshake with: the 101, or the refusal.
+/// What the app answered the handshake with: the 101, or the refusal.
 export property response = (self: WebSocketClient): Response => native;
 
-// Sends `text` as a message from the client.
+/// Sends `text` as a message from the client.
 export constant sendText = (self: WebSocketClient, text: string): void => native;
 
-// Sends `data` as a binary message from the client.
+/// Sends `data` as a binary message from the client.
 export constant sendBytes = (self: WebSocketClient, data: bytes): void => native;
 
-// Every text message the server sent so far, oldest first.
+/// Every text message the server sent so far, oldest first.
 export property received = (self: WebSocketClient): string[] => native;
 
-// Every binary message the server sent so far, oldest first: the
-// counterpart of `received`, as `sendBytes` is of `sendText`.
+/// Every binary message the server sent so far, oldest first: the
+/// counterpart of `received`, as `sendBytes` is of `sendText`.
 export property receivedBytes = (self: WebSocketClient): bytes[] => native;
 
-// Closes the connection from the client's side, and the handler's
-// `onClose` is told `code` and `reason`. Closing again does nothing.
+/// Closes the connection from the client's side, and the handler's
+/// `onClose` is told `code` and `reason`. Closing again does nothing.
 export constant close = (
     self: WebSocketClient,
     code: integer = CloseCode.normal,
     reason: string = '',
 ): void => native;
 
-// How the connection closed, by either side, or `null` while it's open.
+/// How the connection closed, by either side, or `null` while it's open.
 export property closed = (self: WebSocketClient): Closed | null => native;
 
-// An event stream from `application`, read as a browser's `EventSource`
-// reads one, with no network and no server: `request` is sent to its
-// `onRequest`, and if it answers with `setEventStream`, the stream opens
-// and its handler's `onOpen` has run when this returns. What was sent to
-// the stream (by `onOpen`, a group, another connection's run) is read
-// when the test next uses the client, written in the stream's format
-// and read back as the browser reads it, and an end sent that way ends
-// it then, running `onClose`: a client the test leaves alone isn't
-// reading, and falls behind as a slow one would. The profile's
-// `[eventStreams]` limits apply. A failure in a function is logged, as
-// the server logs it.
+/// An event stream from `application`, read as a browser's `EventSource`
+/// reads one, with no network and no server: `request` is sent to its
+/// `onRequest`, and if it answers with `setEventStream`, the stream opens
+/// and its handler's `onOpen` has run when this returns. What was sent to
+/// the stream (by `onOpen`, a group, another connection's run) is read
+/// when the test next uses the client, written in the stream's format
+/// and read back as the browser reads it, and an end sent that way ends
+/// it then, running `onClose`: a client the test leaves alone isn't
+/// reading, and falls behind as a slow one would. The profile's
+/// `[eventStreams]` limits apply. A failure in a function is logged, as
+/// the server logs it.
 export constant connectEventStream = (
     application: Application<$Context>,
     request: Request,
 ): EventStreamClient => native;
 
+/// The browser's end of an event stream, from [connectEventStream].
 export type EventStreamClient = native;
 
-// What the app answered with: the stream's 200, or what it answered
-// instead.
+/// What the app answered with: the stream's 200, or what it answered
+/// instead.
 export property response = (self: EventStreamClient): Response => native;
 
-// The data of every message the server sent so far, oldest first, as
-// the browser's `onmessage` would be given it.
+/// The data of every message the server sent so far, oldest first, as
+/// the browser's `onmessage` would be given it.
 export property received = (self: EventStreamClient): string[] => native;
 
-// Closes the stream from the client's side, as a closed tab does, and
-// the handler's `onClose` runs. Closing again does nothing.
+/// Closes the stream from the client's side, as a closed tab does, and
+/// the handler's `onClose` runs. Closing again does nothing.
 export constant close = (self: EventStreamClient): void => native;
 
-// Whether the stream has ended, from either side.
+/// Whether the stream has ended, from either side.
 export property closed = (self: EventStreamClient): boolean => native;
-// For the rest of this test, a publish to any channel runs this test's
-// subscriber to it here, as a run of its own: on a Redis at once, before
-// `publish` returns, with nothing sent; on Postgres when the database
-// delivers it, at once outside a transaction and at commit inside one,
-// since the publish goes through the database. Without it, `subscribe`
-// and `publish` panic under `skate test`, so a test never reaches a
-// real server by accident.
+
+/// For the rest of this test, a publish to any channel runs this test's
+/// subscriber to it here, as a run of its own: on a Redis at once, before
+/// `publish` returns, with nothing sent; on Postgres when the database
+/// delivers it, at once outside a transaction and at commit inside one,
+/// since the publish goes through the database. Without it, `subscribe`
+/// and `publish` panic under `skate test`, so a test never reaches a
+/// real server by accident.
 export constant interceptChannels = (): void => native;
 
-// Runs the `onMissed` of this test's subscription to `channel`, at once,
-// as a run of its own, as a lost connection or a process falling behind
-// would: the function that matters most on a bad day is otherwise the
-// one no test runs.
+/// Runs the `onMissed` of this test's subscription to `channel`, at once,
+/// as a run of its own, as a lost connection or a process falling behind
+/// would: the function that matters most on a bad day is otherwise the
+/// one no test runs.
 export constant loseMessages = (channel: Channel): void => native;

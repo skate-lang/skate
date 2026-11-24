@@ -36,7 +36,6 @@ const NOT_YET_GENERATED: &[&str] = &[
     "std/secret",
     "std/session",
     "std/sql",
-    "std/test",
 ];
 
 fn name(page: &str) -> String {
