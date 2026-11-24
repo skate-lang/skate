@@ -1,0 +1,98 @@
+// Tests call the app's `onRequest` with a request they build, so no
+// server or network is involved. A filled text placeholder sits between
+// U+2068 and U+2069, which keep a name in one script from reordering a
+// sentence in another, so the expected text writes them as escapes, as
+// it does French's narrow no-break space in a number, U+202F.
+
+import @skate.http [Headers, Request, Response];
+import @skate.test [assert, assertEqual, createResponse, describe, test];
+import index [app, Context];
+
+constant send = (request: Request): Response =>
+    app.onRequest(Context({}), request, createResponse());
+
+// The page at `path`, for a browser asking for `languages` and holding
+// `cookie`.
+constant readPage = (path: string, languages: string = '', cookie: string = ''): string => {
+    constant request = Request.create(
+        'GET',
+        path,
+        headers = Headers({ 'accept-language': languages, cookie }),
+    );
+    return string(send(request).body) ?? panic('the page is text');
+};
+
+describe('the language', () => {
+    test('is English when the browser asks for nothing served', () => {
+        constant page = readPage('/', languages = 'ja');
+        assert(page.contains('<html lang="en">'));
+        assert(page.contains('<h1>Hello, \u{2068}world\u{2069}!</h1>'));
+    });
+    test('is the first served one the browser asks for', () => {
+        constant page = readPage('/', languages = 'ja, fr-CA;q=0.9, de;q=0.8');
+        assert(page.contains('<html lang="fr">'));
+        assert(page.contains('<h1>Bonjour, \u{2068}world\u{2069} !</h1>'));
+    });
+    test('is the one the visitor chose, before the browser’s', () => {
+        constant page = readPage('/', languages = 'fr', cookie = 'language=de');
+        assert(page.contains('<html lang="de">'));
+        assert(page.contains('<h1>Hallo, \u{2068}world\u{2069}!</h1>'));
+    });
+});
+
+test('the page tells caches it depends on the language', () => {
+    assertEqual(send(Request.create('GET', '/')).headers.get('vary'), 'Accept-Language, Cookie');
+});
+
+describe('a partial translation', () => {
+    test('shows a message it lacks in English', () => {
+        constant page = readPage('/', cookie = 'language=de');
+        assert(
+            page.contains('<p>Your language is kept in a <a href="/about-cookies">cookie</a>.</p>'),
+        );
+    });
+});
+
+describe('the count', () => {
+    test('chooses by English plural rules', () => {
+        assert(readPage('/?count=0').contains('<p>No notes yet.</p>'));
+        assert(readPage('/?count=1').contains('<p>1 note.</p>'));
+        assert(readPage('/?count=2').contains('<p>2 notes.</p>'));
+    });
+    test('chooses by French plural rules, where 0 and 1 are both one', () => {
+        assert(
+            readPage('/?count=0', languages = 'fr').contains('<p>Aucune note pour l’instant.</p>'),
+        );
+        assert(readPage('/?count=1', languages = 'fr').contains('<p>1 note.</p>'));
+        assert(readPage('/?count=2', languages = 'fr').contains('<p>2 notes.</p>'));
+    });
+    test('is written as the language writes numbers', () => {
+        assert(readPage('/?count=1234').contains('<p>1,234 notes.</p>'));
+        assert(readPage('/?count=1234', languages = 'fr').contains('<p>1\u{202F}234 notes.</p>'));
+    });
+});
+
+test('a name is escaped', () => {
+    assert(readPage('/?name=<b>').contains('<h1>Hello, \u{2068}&lt;b&gt;\u{2069}!</h1>'));
+});
+
+type Choice = { language: string };
+
+describe('choosing a language', () => {
+    test('keeps it in a cookie for a year', () => {
+        constant sent = send(
+            Request.create('POST', '/language').setForm(Choice, Choice({ language: 'fr' })),
+        );
+        assertEqual(sent.status, 303);
+        assertEqual(
+            sent.headers.get('set-cookie'),
+            'language=fr; Path=/; Max-Age=31536000; Secure; HttpOnly; SameSite=Lax',
+        );
+    });
+    test('refuses a language there are no pages in', () => {
+        constant sent = send(
+            Request.create('POST', '/language').setForm(Choice, Choice({ language: 'ja' })),
+        );
+        assertEqual(sent.status, 400);
+    });
+});

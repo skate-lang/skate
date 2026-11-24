@@ -1,0 +1,91 @@
+// A page in the visitor's language: English, French, or German where
+// it's translated. The text is in `i18n/pages.<locale>.mf2`, read when
+// the program is compiled; a visitor's choice of language is kept in a
+// cookie, and otherwise their browser's `Accept-Language` decides.
+
+import @skate.html [html, Page];
+import @skate.http [Application, BadRequest, Request, Response, Routes];
+import @skate.i18n [Translator];
+import @skate.timestamp [Duration];
+
+export type Context = {};
+
+// English is the default, and English and French are complete: each
+// holds every message. German is partial: a message it lacks is shown
+// in English.
+constant translator = Translator.create('en', ['en', 'fr']).addMessages('i18n/pages');
+
+// The languages a visitor may choose, by the tag `matchLocale` takes,
+// each named in its own language.
+constant languages = [
+    { tag: 'en', name: 'English' },
+    { tag: 'fr', name: 'français' },
+    { tag: 'de', name: 'Deutsch' },
+];
+
+// What the home page's address may say: `/?name=Ada&count=3`.
+type HomeQuery = { name: string = 'world', count: integer = 0 };
+
+// `GET /`.
+constant handleHome = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => {
+    // The messages in the visitor's language: the one they chose, kept
+    // in the `language` cookie, before the ones their browser asks for.
+    constant t = translator.matchLocale(
+        preferred = request.cookies['language'],
+        header = request.headers.get('accept-language'),
+    );
+    constant query = try request.url.query.decode(HomeQuery);
+    // Markup in a message marks words for the code to wrap: the catalog
+    // says where the link is, and the code what it is.
+    constant cookie = t.cookie.fill({ link: html`<a href="/about-cookies">{$content}</a>` });
+    constant buttons = languages.filter((language) => language.tag != t.locale).map((language) =>
+        html`<button name="language" value="{language.tag}">{t.switch} {language.name}</button>`);
+    constant body = html`<main>
+    <h1>{t.hello.fill({ name: query.name })}</h1>
+    <p>{t.entries.count.fill({ count: query.count })}</p>
+    <p>{cookie}</p>
+    <form method="post" action="/language">{buttons}</form>
+</main>`;
+    // The page depends on the header and the cookie, so a cache must
+    // keep one copy for each.
+    return ok(
+        response.setHtml(
+            Page.create(language = t.locale).finish({ title: t.title, body }),
+        ).setHeader('vary', 'Accept-Language, Cookie'),
+    );
+};
+
+type LanguageChoice = { language: string };
+
+// `POST /language`: keeps the visitor's choice for a year, then shows
+// the page again in it.
+constant handleLanguage = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => {
+    constant choice = try request.decodeForm(LanguageChoice);
+    if (languages.some((language) => language.tag == choice.language) == false) {
+        fail BadRequest({ reason: `there's no page in {choice.language}` });
+    }
+    return ok(
+        response.setCookie(
+            'language',
+            choice.language,
+            maxAge = Duration.fromDays(365),
+        ).redirect('/'),
+    );
+};
+
+constant routes = Routes.create(Context)
+    .add('GET', '/', handleHome)
+    .add('POST', '/language', handleLanguage);
+
+export constant app = Application.create(context = Context({}), onRequest = respond);
+
+constant respond = (context: Context, request: Request, response: Response): Response =>
+    routes.dispatch(context, request, response).catch((error) => ok(response.answer(error)));

@@ -104,6 +104,22 @@ fn blocks() -> Vec<Block> {
 
 /// The ` ```sk8 ` blocks of one page.
 fn page_blocks(page: &skate_conformance::Page) -> Vec<Block> {
+    fenced_blocks(page, |language| language == "sk8")
+}
+
+/// The blocks of every page, in any language, marked as showing a file
+/// of the repository: a catalog (` ```text `) is shown exactly as a
+/// Skate file is.
+fn shown_blocks() -> Vec<Block> {
+    skate_conformance::read_pages()
+        .iter()
+        .flat_map(|page| fenced_blocks(page, |_| true))
+        .filter(|block| block.example.is_some())
+        .collect()
+}
+
+/// The fenced blocks of one page whose language `wanted` takes.
+fn fenced_blocks(page: &skate_conformance::Page, wanted: impl Fn(&str) -> bool) -> Vec<Block> {
     let name = format!(
         "docs/{}/{}.md",
         skate_conformance::read_docs_version(),
@@ -113,7 +129,8 @@ fn page_blocks(page: &skate_conformance::Page) -> Vec<Block> {
     let mut found = Vec::new();
     let mut i = 0;
     while i < lines.len() {
-        if lines[i].trim_end() != "```sk8" {
+        let fence = lines[i].trim_end();
+        if !(fence.starts_with("```") && fence.len() > 3 && wanted(&fence[3..])) {
             i += 1;
             continue;
         }
@@ -133,7 +150,7 @@ fn page_blocks(page: &skate_conformance::Page) -> Vec<Block> {
         let start = i + 1;
         let end = (start..lines.len())
             .find(|&j| lines[j].trim_end() == "```")
-            .expect("every ```sk8 block is closed");
+            .expect("every fenced block is closed");
         found.push(Block {
             page: name.clone(),
             number: found.len() + 1,
@@ -264,10 +281,7 @@ fn every_whole_file_example_checks() {
 /// (`examples/reminders`, in *Timers and shared values*).
 #[test]
 fn every_file_an_example_shows_is_the_file() {
-    let shown: Vec<Block> = blocks()
-        .into_iter()
-        .filter(|b| b.example.is_some())
-        .collect();
+    let shown = shown_blocks();
     assert!(!shown.is_empty(), "the reminders example is shown");
     for block in shown {
         let path = block.example.as_deref().unwrap_or_default();
