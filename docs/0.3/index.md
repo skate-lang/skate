@@ -48,7 +48,7 @@ constant respond = (context: Context, request: Request, response: Response): Res
     routes.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
 ```
 
-[`skate serve`](tools/serve.md) serves it. Each request is handled on its own, and when it's done, everything its code opened is closed, so the next request starts with nothing left over.
+[`skate serve`](tools/serve.md) serves it. Each request is handled on its own, and when it's done, everything its code opened is closed, so the next request starts with nothing left over ([*How Skate code runs*](tools/how-skate-code-runs.md)).
 
 A test calls the app directly, with no server or network, in `src/index.test.sk8`. [`skate test`](tools/test.md) runs it:
 

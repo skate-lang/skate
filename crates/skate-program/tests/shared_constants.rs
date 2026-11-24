@@ -126,7 +126,7 @@ fn a_change_to_a_constant_stays_in_its_request() {
 /// nothing, whether it is the first on the thread to read it or a later
 /// one, and leaves nothing behind it in the count; a copy of it is
 /// charged, and stops the request, and with memory enough it is made:
-/// the limit, not something else, stopped it. (`docs/0.3/tools/how-a-request-runs.md`,
+/// the limit, not something else, stopped it. (`docs/0.3/tools/request-lifecycle.md`,
 /// "Workers": what the memory limit counts.)
 #[test]
 fn a_request_is_charged_for_copies_of_a_constant_not_for_reading_it() {
