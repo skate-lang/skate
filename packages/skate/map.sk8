@@ -1,17 +1,21 @@
-// Maps: the `self` functions of `Map<$Key, $Value>`. Built in: never
-// imported. `map[key]`, `map.lookup(key)` and `for` are built into the
-// language.
+//! Maps: the `self` functions of `Map<$Key, $Value>`, entries looked up
+//! by key, kept in the order they were added.
+//!
+//! `Map(…)`, `map[key]`, `map.lookup(key)` and `for` are built into the
+//! language ([*Collections and lookup*](../language/collections.md)).
+//! `set` and `remove` take a `mutable` map.
 
-// The number of entries.
+/// The number of entries.
 export property length = (self: Map<$Key, $Value>): integer => native;
+/// Whether there's an entry for `key`.
 export constant has = (self: Map<$Key, $Value>, key: $Key): boolean => native;
 
-// Sets the entry for `key`, adding it at the end if it's new.
+/// Sets the entry for `key`, adding it at the end if it's new.
 export constant set = (self: mutable Map<$Key, $Value>, key: $Key, value: $Value): void => native;
-// Removes the entry for `key`, if there is one.
+/// Removes the entry for `key`, if there is one.
 export constant remove = (self: mutable Map<$Key, $Value>, key: $Key): void => native;
 
-// The keys, in insertion order.
+/// The keys, in insertion order.
 export property keys = (self: Map<$Key, $Value>): Iterator<$Key> => native;
-// The values, in insertion order.
+/// The values, in insertion order.
 export property values = (self: Map<$Key, $Value>): Iterator<$Value> => native;

@@ -1,47 +1,57 @@
-// Bytes: the `self` functions of `bytes`, an immutable sequence of
-// `u8` beside `string`. Built in: never imported. `bytes(text)` and
-// `string(data)` are conversions, built into the language.
+//! Bytes: the `self` functions of `bytes`, an immutable sequence of
+//! `u8` beside `string`, and reading bytes from hexadecimal, base64 and
+//! base32 text.
+//!
+//! `bytes(text)` and `string(data)` are conversions, built into the
+//! language; `string(data)` gives a `Result`, since bytes needn't be
+//! UTF-8. A request's body, a file and an upload are `bytes`.
+//!
+//! Text that doesn't decode is an `InvalidHex`, `InvalidBase64` or
+//! `InvalidBase32`, which say where and why but never hold the text,
+//! since what's decoded is often a secret.
 
 import @skate.errors [InvalidBase32, InvalidBase64, InvalidHex];
 
-// How many bytes there are. `bytes(text).length` is `text.byteLength`.
+/// How many bytes there are. `bytes(text).length` is `text.byteLength`.
 export property length = (self: bytes): integer => native;
 
-// The bytes from `start` up to (not including) `end`, as new bytes.
-// An `end` past the last byte stops there; a negative index panics.
+/// The bytes from `start` up to (not including) `end`, as new bytes.
+/// An `end` past the last byte stops there; a negative index panics.
 export constant slice = (self: bytes, start: integer, end: integer = self.length): bytes => native;
 
-// Bytes written as pairs of hexadecimal digits: `bytes.fromHex('89 50 4e 47')`.
-// ASCII whitespace may separate bytes and nothing else may, because
-// every digit of an address is also a hex digit, so a permissive reader
-// would turn `10.0.0.1` into three bytes without complaining.
+/// Bytes written as pairs of hexadecimal digits:
+/// `bytes.fromHex('89 50 4e 47')`. ASCII whitespace may separate bytes
+/// and nothing else may, because every digit of an address is also a hex
+/// digit, so a permissive reader would turn `10.0.0.1` into three bytes
+/// without complaining.
 export constant bytes.fromHex = (hex: string): Result<bytes, InvalidHex> => native;
 
-// The bytes as pairs of lowercase hexadecimal digits, with nothing
-// between them.
+/// The bytes as pairs of lowercase hexadecimal digits, with nothing
+/// between them.
 export constant toHex = (self: bytes): string => native;
 
-// Bytes written as base64: the standard alphabet, padded with `=`, and
-// nothing else allowed, not even a line break. With `urlSafe`, base64url
-// (RFC 4648 §5): `-` and `_` in place of `+` and `/`, and no padding, as
-// a JWT or a token in a URL writes it.
+/// Bytes written as base64: the standard alphabet, padded with `=`, and
+/// nothing else allowed, not even a line break. With `urlSafe`,
+/// base64url (RFC 4648, section 5): `-` and `_` in place of `+` and `/`,
+/// and no padding, as a JWT or a token in a URL writes it.
 export constant bytes.fromBase64 = (
     text: string,
     urlSafe: boolean = false,
 ): Result<bytes, InvalidBase64> => native;
 
-// The bytes as base64: the standard alphabet, padded with `=`. With
-// `urlSafe`, base64url without padding: `bytes.generateRandom(32).toBase64(urlSafe = true)`
-// is a token safe in a URL or a cookie.
+/// The bytes as base64: the standard alphabet, padded with `=`. With
+/// `urlSafe`, base64url without padding:
+/// `bytes.generateRandom(32).toBase64(urlSafe = true)` is a token safe
+/// in a URL or a cookie.
 export constant toBase64 = (self: bytes, urlSafe: boolean = false): string => native;
 
-// Bytes written as base32 (RFC 4648): `A`-`Z` and `2`-`7`, padded with
-// `=`, and nothing else allowed. Lowercase is refused.
+/// Bytes written as base32 (RFC 4648): `A`-`Z` and `2`-`7`, padded with
+/// `=`, and nothing else allowed. Lowercase is refused.
 export constant bytes.fromBase32 = (text: string): Result<bytes, InvalidBase32> => native;
 
-// The bytes as base32: uppercase, padded with `=`.
+/// The bytes as base32: uppercase, padded with `=`.
 export constant toBase32 = (self: bytes): string => native;
 
-// `length` unpredictable bytes from the secure generator, the only one
-// there is: for tokens, keys and salts. A negative length panics.
+/// `length` unpredictable bytes from the secure generator, the only one
+/// there is: for tokens, keys and salts. A negative length panics.
 export constant bytes.generateRandom = (length: integer): bytes => native;

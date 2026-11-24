@@ -1,21 +1,27 @@
-// Sets: the `self` functions of `Set<$Item>`. Built in: never imported.
-// `for` is built into the language.
+//! Sets: the `self` functions of `Set<$Item>`, items held once each,
+//! kept in the order they were added.
+//!
+//! `Set(…)` and `for` are built into the language
+//! ([*Collections and lookup*](../language/collections.md)). `add` and
+//! `remove` take a `mutable` set; `union`, `intersection` and
+//! `difference` give back a new one.
 
-// The number of items.
+/// The number of items.
 export property length = (self: Set<$Item>): integer => native;
+/// Whether `item` is in the set.
 export constant has = (self: Set<$Item>, item: $Item): boolean => native;
 
-// Adds an item at the end, unless it's there already.
+/// Adds an item at the end, unless it's there already.
 export constant add = (self: mutable Set<$Item>, item: $Item): void => native;
-// Removes an item, if it's there.
+/// Removes an item, if it's there.
 export constant remove = (self: mutable Set<$Item>, item: $Item): void => native;
 
-// The items of both, this set's first.
+/// The items of both, this set's first.
 export constant union = (self: Set<$Item>, other: Set<$Item>): Set<$Item> => native;
-// The items in both, in this set's order.
+/// The items in both, in this set's order.
 export constant intersection = (self: Set<$Item>, other: Set<$Item>): Set<$Item> => native;
-// The items not in `other`, in this set's order.
+/// The items not in `other`, in this set's order.
 export constant difference = (self: Set<$Item>, other: Set<$Item>): Set<$Item> => native;
 
-// The items, in insertion order.
+/// The items, in insertion order.
 export property values = (self: Set<$Item>): Iterator<$Item> => native;
