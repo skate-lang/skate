@@ -5715,6 +5715,11 @@ impl Checker<'_> {
             mutating = place;
         }
         for phase in [false, true] {
+            if phase {
+                // Before the lambdas: a variable only an omitted default
+                // fixes, so a lambda's unannotated parameters take it.
+                self.bind_omitted_defaults(def, &function, &slots, &vars, &mut bound, true);
+            }
             for (i, slot) in slots.iter().enumerate() {
                 let Some(arg) = slot else { continue };
                 // A lambda, or a generic function passed bare, waits until
@@ -5825,27 +5830,9 @@ impl Checker<'_> {
             ));
             return self.error_expr(node);
         }
-        // A variable only an omitted parameter's default determines:
-        // `wrap('a')` for `(label: string, item: $Item = {})` takes `$Item`
-        // from `{}`. Arguments given always win.
-        for (i, param) in function.params.iter().enumerate() {
-            if slots.get(i).is_some_and(|slot| slot.is_some()) || !param.has_default {
-                continue;
-            }
-            if !self.mentions_vars(param.ty, &vars) {
-                continue;
-            }
-            let unbound = vars.iter().any(|v| {
-                let ty = self.sig.types.intern(TypeKind::Param(*v));
-                self.mentions(param.ty, ty) && !bound.contains_key(v)
-            });
-            if !unbound {
-                continue;
-            }
-            if let Some(default_ty) = self.default_type(def, i) {
-                self.bind(param.ty, default_ty, &mut bound);
-            }
-        }
+        // What's still open after the lambdas, from the defaults: a
+        // lambda that could have fixed a variable and didn't.
+        self.bind_omitted_defaults(def, &function, &slots, &vars, &mut bound, false);
         // A variable only the expected type determines.
         let ret_generic = self.sig.types.substitute(function.ret, &bound);
         if let Some(expected) = expected
@@ -6039,7 +6026,11 @@ impl Checker<'_> {
                         let ty = self.sig.types.substitute(function.params[i].ty, &bound);
                         // A generic parameter's default has its own type,
                         // which has to fit what this call bound.
+                        // One that uses an earlier parameter has that
+                        // one's type in this call: `$First` is the type of
+                        // the `first` given.
                         let default_ty = self.functions_ret(default);
+                        let default_ty = self.sig.types.substitute(default_ty, &bound);
                         if !self.sig.types.params_in(function.params[i].ty).is_empty()
                             && !self.sig.types.fits(default_ty, ty)
                             && !self.sig.types.involves_error(ty)
@@ -6141,7 +6132,12 @@ impl Checker<'_> {
     /// default fixes. Defaults holding a lambda aren't inferred here (a
     /// lambda would be lowered as a stray function); their variables are
     /// left to the other arguments, as before.
-    fn default_type(&mut self, def: DefId, index: usize) -> Option<TypeId> {
+    fn default_type(
+        &mut self,
+        def: DefId,
+        index: usize,
+        bound: &HashMap<TypeParamId, TypeId>,
+    ) -> Option<TypeId> {
         let callee = self.analysis.def(def).clone();
         let decl = self.decl(&callee)?;
         let lambda = decl.children().find(|c| c.kind() == LAMBDA_EXPR)?;
@@ -6191,7 +6187,11 @@ impl Checker<'_> {
                 .children()
                 .find(|c| c.kind().is_declaration_pattern())
                 .and_then(|p| p.children().find(|c| c.kind() == NAME));
-            let local = self.new_local(&function.params[i].name, function.params[i].ty, false);
+            // An earlier parameter is what the call gave it: `$Other`
+            // in `(first: $Item, second: $Other = first)` is the type of
+            // the `first` given.
+            let ty = self.sig.types.substitute(function.params[i].ty, bound);
+            let local = self.new_local(&function.params[i].name, ty, false);
             if let Some(name) = name {
                 self.bind_name(&name, local);
             }
@@ -6423,6 +6423,104 @@ impl Checker<'_> {
             }
         }
         None
+    }
+
+    /// A variable only an omitted parameter's default determines:
+    /// `wrap('a')` for `(label: string, item: $Item = {})` takes `$Item`
+    /// from `{}`. Arguments given always win, so before the lambdas are
+    /// checked (`before_lambdas`) a variable is left to any lambda or bare
+    /// generic function that can fix it: one whose annotated parameter or
+    /// result mentions it. A lambda whose parameters say nothing about it
+    /// (`Application.create(onRequest = (context, request, response) =>
+    /// …)`) takes it from the default instead.
+    fn bind_omitted_defaults(
+        &mut self,
+        def: DefId,
+        function: &FnType,
+        slots: &[Option<SyntaxNode>],
+        vars: &[TypeParamId],
+        bound: &mut HashMap<TypeParamId, TypeId>,
+        before_lambdas: bool,
+    ) {
+        for (i, param) in function.params.iter().enumerate() {
+            if slots.get(i).is_some_and(|slot| slot.is_some()) || !param.has_default {
+                continue;
+            }
+            if !self.mentions_vars(param.ty, vars) {
+                continue;
+            }
+            let mut open: Vec<TypeParamId> = vars
+                .iter()
+                .copied()
+                .filter(|&v| self.mentions_param(param.ty, v) && !bound.contains_key(&v))
+                .collect();
+            if before_lambdas {
+                open.retain(|&v| {
+                    !function.params.iter().zip(slots).any(|(other, slot)| {
+                        slot.as_ref().is_some_and(|arg| {
+                            (arg.kind() == LAMBDA_EXPR || self.generic_function_ref(arg))
+                                && self.argument_fixes(arg, other.ty, v)
+                        })
+                    })
+                });
+            }
+            if open.is_empty() {
+                continue;
+            }
+            if let Some(default_ty) = self.default_type(def, i, bound) {
+                // Only the open variables: what's bound already stays,
+                // and one the default leaves open (an earlier parameter
+                // nothing fixed) stays open.
+                let mut found = HashMap::new();
+                self.bind(param.ty, default_ty, &mut found);
+                for v in open {
+                    if let Some(&ty) = found.get(&v)
+                        && self.sig.types.param_inside(ty).is_none()
+                    {
+                        bound.insert(v, ty);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Whether a lambda (or a generic function passed bare) given for a
+    /// parameter of type `param_ty` can fix `var`: a lambda through a
+    /// parameter it annotates, or through what it returns. A lambda that
+    /// leaves out a parameter, or its annotation, says nothing about it.
+    fn argument_fixes(&self, arg: &SyntaxNode, param_ty: TypeId, var: TypeParamId) -> bool {
+        if !self.mentions_param(param_ty, var) {
+            return false;
+        }
+        if arg.kind() != LAMBDA_EXPR {
+            return true;
+        }
+        let wanted: Vec<FnType> = std::iter::once(param_ty)
+            .chain(self.sig.types.members(param_ty))
+            .filter_map(|ty| match self.sig.types.kind(ty) {
+                TypeKind::Function(function) => Some(function.clone()),
+                _ => None,
+            })
+            .collect();
+        if wanted.is_empty() {
+            return true;
+        }
+        let written: Vec<SyntaxNode> = arg
+            .children()
+            .find(|c| c.kind() == PARAM_LIST)
+            .map(|list| list.children().filter(|c| c.kind() == PARAM).collect())
+            .unwrap_or_default();
+        wanted.iter().any(|function| {
+            self.mentions_param(function.ret, var)
+                || function
+                    .params
+                    .iter()
+                    .zip(&written)
+                    .any(|(wanted, written)| {
+                        self.mentions_param(wanted.ty, var)
+                            && written.children().any(|c| c.kind() == TYPE_ANNOTATION)
+                    })
+        })
     }
 
     /// `ty` written out with `var` as the default its type gives it

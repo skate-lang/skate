@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a lambda's annotated parameter decides a type variable over an omitted default, so a default that doesn't fit it is refused at the call, not at the lambda"
+---
+error[E0356]: `item`'s default is `{ id: integer }`, but this call to `describe` needs `{ id: integer, name: string }`
+  ╭▸ src/index.sk8:7:38
+  │
+7 │ export constant main = (): string => describe((item: { id: integer, name: string }) => item.name);
+  │                                      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ `item` left out, so its default `{ id: integer }` is used
+  │
+  ├ note: `item`'s type is generic: when it's left out, its default decides it, unless the other arguments already did. Here they made it `{ id: integer, name: string }`.
+  ╰ help: give `item` here: `item = …`, a value of `{ id: integer, name: string }`

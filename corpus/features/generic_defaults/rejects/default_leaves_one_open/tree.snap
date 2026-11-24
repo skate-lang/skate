@@ -1,0 +1,142 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an omitted default decides only the variables in its own type: a lambda parameter's variable that no argument or default fixes still needs a type, and the error names that parameter"
+---
+SOURCE_FILE
+  COMMENT "// feature: an omitted default decides only the variables in its own type: a lambda parameter's variable that no argument or default fixes still needs a type, and the error names that parameter"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"language/generics\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0405"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "describe"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "show"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            FUNCTION_TYPE
+              PARAM_LIST
+                L_PAREN "("
+                PARAM
+                  IDENT_PAT
+                    NAME
+                      IDENT "item"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    TYPE_VAR_TYPE
+                      TYPE_VAR "$Item"
+                COMMA ","
+                WHITESPACE " "
+                PARAM
+                  IDENT_PAT
+                    NAME
+                      IDENT "other"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    TYPE_VAR_TYPE
+                      TYPE_VAR "$Other"
+                R_PAREN ")"
+              WHITESPACE " "
+              FAT_ARROW "=>"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "item"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            TYPE_VAR_TYPE
+              TYPE_VAR "$Item"
+          WHITESPACE " "
+          DEFAULT
+            EQ "="
+            WHITESPACE " "
+            LITERAL
+              INT_NUMBER "7"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      LITERAL
+        STRING "'not called'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "describe"
+        ARG_LIST
+          L_PAREN "("
+          LAMBDA_EXPR
+            PARAM_LIST
+              L_PAREN "("
+              PARAM
+                IDENT_PAT
+                  NAME
+                    IDENT "item"
+              COMMA ","
+              WHITESPACE " "
+              PARAM
+                IDENT_PAT
+                  NAME
+                    IDENT "other"
+              R_PAREN ")"
+            WHITESPACE " "
+            FAT_ARROW "=>"
+            WHITESPACE " "
+            LITERAL
+              STRING "'shown'"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"

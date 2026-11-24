@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a type variable only an omitted parameter's default fixes takes that default's type; an argument given still decides it"
+description: "a type variable only an omitted parameter's default fixes takes that default's type, before a lambda's unannotated parameters take it; an argument given still decides it, and a default naming an earlier parameter takes the type the call gave that one"
 ---
 fn index.wrap(label%0: string, item%1: $Item): Box<$Item> {
     return Box { item%1 }
@@ -10,7 +10,15 @@ fn index.pair(first%0: $Item, second%1: $Item): $Item[] {
     return [first%0, second%1]: $Item[]
 }
 
-fn index.main(): { given: string, omitted: string, twice: string } {
+fn index.describe(show%0: (item: $Item) => string, item%1: $Item): string {
+    return call_value show%0(item%1)
+}
+
+fn index.echo(first%0: $First, second%1: $Second): Box<$Second> {
+    return Box { second%1 }
+}
+
+fn index.main(): { earlier: string, given: string, lambda: string, lambdaGiven: string, omitted: string, twice: string } {
     let plain%2: Box<{}> = {
         let arg0%0: string = "a"
         let arg1%1: {} = call index.wrap#default.item(arg0%0)
@@ -19,13 +27,44 @@ fn index.main(): { given: string, omitted: string, twice: string } {
     let empty%3: Box<{}> = plain%2
     let given%4: Box<{ id: integer }> = call index.wrap("b", record { 7: integer })
     return {
-        let written%5: string = if(equal(empty%3.item#0, record {  }), "no fields", "fields")
-        let written%6: string = add("id ", to_text(given%4.item#0.id#0))
-        let written%7: string = call @skate.array.string[].join(call index.pair("a", "b"), "")
-        record { written%6, written%5, written%7 }
+        let written%11: string = if(equal(empty%3.item#0, record {  }), "no fields", "fields")
+        let written%12: string = add("id ", to_text(given%4.item#0.id#0))
+        let written%13: string = call @skate.array.string[].join(call index.pair("a", "b"), "")
+        let written%14: string = {
+            let arg0%5: (item: { id: integer }) => string = closure index.main#1 []
+            let arg1%6: { id: integer } = call index.describe#default.item(arg0%5)
+            call index.describe(arg0%5, arg1%6)
+        }
+        let written%15: string = call index.describe(closure index.main#2 [], record { 41: integer })
+        let written%16: string = add(add(to_text(add({
+            let arg0%7: integer = 5: integer
+            let arg1%8: integer = call index.echo#default.second(arg0%7)
+            call index.echo(arg0%7, arg1%8)
+        }.item#0, 1: integer)), " "), {
+            let arg0%9: string = "a"
+            let arg1%10: string = call index.echo#default.second(arg0%9)
+            call index.echo(arg0%9, arg1%10)
+        }.item#0)
+        record { written%16, written%12, written%14, written%15, written%11, written%13 }
     }
 }
 
 fn index.wrap#default.item(label%0: string): {} {
     return record {  }
+}
+
+fn index.main#1(item%0: { id: integer }): string {
+    return add("id ", to_text(item%0.id#0))
+}
+
+fn index.describe#default.item(show%0: (item: $Item) => string): { id: integer } {
+    return record { 7: integer }
+}
+
+fn index.main#2(item%0: { id: integer }): string {
+    return to_text(add(item%0.id#0, 1: integer))
+}
+
+fn index.echo#default.second(first%0: $First): $First {
+    return first%0
 }

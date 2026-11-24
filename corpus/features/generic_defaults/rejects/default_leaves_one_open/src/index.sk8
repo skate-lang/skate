@@ -1,0 +1,8 @@
+// feature: an omitted default decides only the variables in its own type: a lambda parameter's variable that no argument or default fixes still needs a type, and the error names that parameter
+// describes: "language/generics"
+// expect: error E0405
+
+constant describe = (show: (item: $Item, other: $Other) => string, item: $Item = 7): string =>
+    'not called';
+
+export constant main = (): string => describe((item, other) => 'shown');

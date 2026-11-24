@@ -1,62 +1,145 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a type variable only an omitted parameter's default fixes takes that default's type; an argument given still decides it"
+description: "a type variable only an omitted parameter's default fixes takes that default's type, before a lambda's unannotated parameters take it; an argument given still decides it, and a default naming an earlier parameter takes the type the call gave that one"
 ---
 fn index.wrap (src/index.sk8) params=2 captures=0 frame=4
     ; r0=label r1=item
-    0  Move r3, r1                          ; 7:72
-    1  MakeRecord r2, Box, r3               ; 7:70
+    0  Move r3, r1                          ; 8:72
+    1  MakeRecord r2, Box, r3               ; 8:70
     2  Return r2
 
 fn index.pair (src/index.sk8) params=2 captures=0 frame=5
     ; r0=first r1=second
-    0  Move r3, r0                          ; 11:68
-    1  Move r4, r1                          ; 11:75
-    2  MakeArray r2, r3, 2                  ; 11:67
+    0  Move r3, r0                          ; 12:68
+    1  Move r4, r1                          ; 12:75
+    2  MakeArray r2, r3, 2                  ; 12:67
     3  Return r2
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=24
-    ; r0=arg0 r1=arg1 r2=plain r3=empty r4=given r5=written r6=written r7=written
-    0  LoadConst r0, "a"                    ; 15:27
-    1  Copy r8, r0
-    2  Call r8, index.wrap#default.item     ; 15:22
-    3  Move r1, r8
-    4  Move r9, r0                          ; 15:27
-    5  Move r10, r1                         ; 15:22
-    6  Call r9, index.wrap
-    7  Move r2, r9
-    8  Move r3, r2                          ; 16:31
-    9  LoadConst r8, "b"                    ; 18:27
-   10  LoadInt r10, 7                       ; 18:45
-   11  MakeRecord r9, { id: integer }, r10  ; 18:39
-   12  Call r8, index.wrap                  ; 18:22
-   13  Move r4, r8
-   14  GetField r10, r3, .item, #0          ; 21:19
-   15  MakeRecord r11, {}, r12              ; 21:33
-   16  Eq r9, r10, r11                      ; 21:19
-   17  JumpIfFalse r9, -> 20                ; 21:18
-   18  LoadConst r5, "no fields"            ; 21:39
-   19  Jump -> 21                           ; 21:18
-   20  LoadConst r5, "fields"               ; 21:53
-   21  LoadConst r13, "id "                 ; 22:16
-   22  GetField r16, r4, .item, #0          ; 22:21
-   23  GetField r15, r16, .id, #0
-   24  ToText r14, r15, s64
-   25  ConcatStr r6, r13, r14               ; 22:16
-   26  LoadConst r19, "a"                   ; 23:21
-   27  LoadConst r20, "b"                   ; 23:35
-   28  Call r19, index.pair                 ; 23:16
-   29  Move r17, r19
-   30  LoadConst r18, ""                    ; 23:45
-   31  Call r17, @skate.array.string[].join ; 23:16
-   32  Move r7, r17
-   33  Move r21, r6                         ; 22:16
-   34  Move r22, r5                         ; 21:18
-   35  Move r23, r7                         ; 23:16
-   36  MakeRecord r8, { given: string, omitted: string, twice: string }, r21 ; 19:12
-   37  Return r8
+fn index.describe (src/index.sk8) params=2 captures=0 frame=5
+    ; r0=show r1=item
+    0  Move r3, r0                          ; 17:89
+    1  Move r4, r1                          ; 17:94
+    2  CallClosure r3, r4, 1                ; 17:89
+    3  Move r2, r4
+    4  Return r2
+
+fn index.echo (src/index.sk8) params=2 captures=0 frame=4
+    ; r0=first r1=second
+    0  Move r3, r1                          ; 21:87
+    1  MakeRecord r2, Box, r3               ; 21:79
+    2  Return r2
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=59
+    ; r0=arg0 r1=arg1 r2=plain r3=empty r4=given r5=arg0 r6=arg1 r7=arg0 r8=arg1 r9=arg0 r10=arg1 r11=written r12=written r13=written r14=written r15=written r16=written
+    0  LoadConst r0, "a"                    ; 32:27
+    1  Copy r17, r0
+    2  Call r17, index.wrap#default.item    ; 32:22
+    3  Move r1, r17
+    4  Move r18, r0                         ; 32:27
+    5  Move r19, r1                         ; 32:22
+    6  Call r18, index.wrap
+    7  Move r2, r18
+    8  Move r3, r2                          ; 33:31
+    9  LoadConst r17, "b"                   ; 35:27
+   10  LoadInt r19, 7                       ; 35:45
+   11  MakeRecord r18, { id: integer }, r19 ; 35:39
+   12  Call r17, index.wrap                 ; 35:22
+   13  Move r4, r17
+   14  GetField r19, r3, .item, #0          ; 38:19
+   15  MakeRecord r20, {}, r21              ; 38:33
+   16  Eq r18, r19, r20                     ; 38:19
+   17  JumpIfFalse r18, -> 20               ; 38:18
+   18  LoadConst r11, "no fields"           ; 38:39
+   19  Jump -> 21                           ; 38:18
+   20  LoadConst r11, "fields"              ; 38:53
+   21  LoadConst r22, "id "                 ; 39:16
+   22  GetField r25, r4, .item, #0          ; 39:21
+   23  GetField r24, r25, .id, #0
+   24  ToText r23, r24, s64
+   25  ConcatStr r12, r22, r23              ; 39:16
+   26  LoadConst r28, "a"                   ; 40:21
+   27  LoadConst r29, "b"                   ; 40:35
+   28  Call r28, index.pair                 ; 40:16
+   29  Move r26, r28
+   30  LoadConst r27, ""                    ; 40:45
+   31  Call r26, @skate.array.string[].join ; 40:16
+   32  Move r13, r26
+   33  MakeClosure r30, index.main#1        ; 42:26
+   34  Move r5, r30
+   35  Copy r31, r5
+   36  Call r31, index.describe#default.item ; 42:17
+   37  Move r6, r31
+   38  Move r32, r5                         ; 42:26
+   39  Move r33, r6                         ; 42:17
+   40  Call r32, index.describe
+   41  Move r14, r32
+   42  MakeClosure r36, index.main#2        ; 44:31
+   43  Move r34, r36
+   44  LoadInt r37, 41                      ; 44:71
+   45  MakeRecord r35, { id: integer }, r37 ; 44:65
+   46  Call r34, index.describe             ; 44:22
+   47  Move r15, r34
+   48  LoadInt r7, 5                        ; 47:25
+   49  Copy r43, r7
+   50  Call r43, index.echo#default.second  ; 47:20
+   51  Move r8, r43
+   52  Move r44, r7                         ; 47:25
+   53  Move r45, r8                         ; 47:20
+   54  Call r44, index.echo
+   55  Move r42, r44
+   56  GetField r41, r42, .item, #0
+   57  LoadInt r46, 1                       ; 47:35
+   58  AddS64 r40, r41, r46                 ; 47:20
+   59  ToText r39, r40, s64
+   60  LoadConst r47, " "                   ; 47:18
+   61  ConcatStr r38, r39, r47
+   62  LoadConst r9, "a"                    ; 47:44
+   63  Copy r50, r9
+   64  Call r50, index.echo#default.second  ; 47:39
+   65  Move r10, r50
+   66  Move r51, r9                         ; 47:44
+   67  Move r52, r10                        ; 47:39
+   68  Call r51, index.echo
+   69  Move r49, r51
+   70  GetField r48, r49, .item, #0
+   71  ConcatStr r16, r38, r48              ; 47:18
+   72  Move r53, r16
+   73  Move r54, r12                        ; 39:16
+   74  Move r55, r14                        ; 42:17
+   75  Move r56, r15                        ; 44:22
+   76  Move r57, r11                        ; 38:18
+   77  Move r58, r13                        ; 40:16
+   78  MakeRecord r17, { earlier: string, given: string, lambda: string, lambdaGiven: string, omitted: string, twice: string }, r53 ; 36:12
+   79  Return r17
 
 fn index.wrap#default.item (src/index.sk8) params=1 captures=0 frame=3
     ; r0=label
-    0  MakeRecord r1, {}, r2                ; 7:47
+    0  MakeRecord r1, {}, r2                ; 8:47
+    1  Return r1
+
+fn index.main#1 (src/index.sk8) params=1 captures=0 frame=5
+    ; r0=item
+    0  LoadConst r2, "id "                  ; 42:36
+    1  GetField r4, r0, .id, #0             ; 42:41
+    2  ToText r3, r4, s64
+    3  ConcatStr r1, r2, r3                 ; 42:36
+    4  Return r1
+
+fn index.describe#default.item (src/index.sk8) params=1 captures=0 frame=3
+    ; r0=show
+    0  LoadInt r2, 7                        ; 17:73
+    1  MakeRecord r1, { id: integer }, r2   ; 17:67
+    2  Return r1
+
+fn index.main#2 (src/index.sk8) params=1 captures=0 frame=5
+    ; r0=item
+    0  GetField r3, r0, .id, #0             ; 44:43
+    1  LoadInt r4, 1                        ; 44:53
+    2  AddS64 r2, r3, r4                    ; 44:43
+    3  ToText r1, r2, s64                   ; 44:41
+    4  Return r1
+
+fn index.echo#default.second (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=first
+    0  Move r1, r0                          ; 21:51
     1  Return r1

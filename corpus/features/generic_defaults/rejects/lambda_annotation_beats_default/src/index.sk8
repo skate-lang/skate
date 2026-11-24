@@ -1,0 +1,7 @@
+// feature: a lambda's annotated parameter decides a type variable over an omitted default, so a default that doesn't fit it is refused at the call, not at the lambda
+// describes: "language/generics"
+// expect: error E0356
+
+constant describe = (show: (item: $Item) => string, item: $Item = { id: 7 }): string => show(item);
+
+export constant main = (): string => describe((item: { id: integer, name: string }) => item.name);

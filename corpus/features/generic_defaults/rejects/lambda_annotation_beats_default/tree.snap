@@ -1,0 +1,173 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a lambda's annotated parameter decides a type variable over an omitted default, so a default that doesn't fit it is refused at the call, not at the lambda"
+---
+SOURCE_FILE
+  COMMENT "// feature: a lambda's annotated parameter decides a type variable over an omitted default, so a default that doesn't fit it is refused at the call, not at the lambda"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"language/generics\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0356"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "describe"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "show"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            FUNCTION_TYPE
+              PARAM_LIST
+                L_PAREN "("
+                PARAM
+                  IDENT_PAT
+                    NAME
+                      IDENT "item"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    TYPE_VAR_TYPE
+                      TYPE_VAR "$Item"
+                R_PAREN ")"
+              WHITESPACE " "
+              FAT_ARROW "=>"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "item"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            TYPE_VAR_TYPE
+              TYPE_VAR "$Item"
+          WHITESPACE " "
+          DEFAULT
+            EQ "="
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE " "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "id"
+                COLON ":"
+                WHITESPACE " "
+                LITERAL
+                  INT_NUMBER "7"
+              WHITESPACE " "
+              R_CURLY "}"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "show"
+        ARG_LIST
+          L_PAREN "("
+          NAME_REF
+            IDENT "item"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "describe"
+        ARG_LIST
+          L_PAREN "("
+          LAMBDA_EXPR
+            PARAM_LIST
+              L_PAREN "("
+              PARAM
+                IDENT_PAT
+                  NAME
+                    IDENT "item"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  RECORD_TYPE
+                    L_CURLY "{"
+                    WHITESPACE " "
+                    RECORD_TYPE_FIELD
+                      NAME
+                        IDENT "id"
+                      TYPE_ANNOTATION
+                        COLON ":"
+                        WHITESPACE " "
+                        PATH_TYPE
+                          NAME_REF
+                            IDENT "integer"
+                    COMMA ","
+                    WHITESPACE " "
+                    RECORD_TYPE_FIELD
+                      NAME
+                        IDENT "name"
+                      TYPE_ANNOTATION
+                        COLON ":"
+                        WHITESPACE " "
+                        PATH_TYPE
+                          NAME_REF
+                            IDENT "string"
+                    WHITESPACE " "
+                    R_CURLY "}"
+              R_PAREN ")"
+            WHITESPACE " "
+            FAT_ARROW "=>"
+            WHITESPACE " "
+            FIELD_EXPR
+              NAME_REF
+                IDENT "item"
+              DOT "."
+              NAME_REF
+                IDENT "name"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"

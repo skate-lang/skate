@@ -1,6 +1,7 @@
-// feature: a type variable only an omitted parameter's default fixes takes that default's type; an argument given still decides it
+// feature: a type variable only an omitted parameter's default fixes takes that default's type, before a lambda's unannotated parameters take it; an argument given still decides it, and a default naming an earlier parameter takes the type the call gave that one
 // describes: "language/generics"
-// expect: { given: 'id 7', omitted: 'no fields', twice: 'ab' }
+// describes: "language/functions"
+// expect: { earlier: '6 a', given: 'id 7', lambda: 'id 7', lambdaGiven: '42', omitted: 'no fields', twice: 'ab' }
 
 type Box<$Item> = { item: $Item };
 
@@ -10,7 +11,23 @@ constant wrap = (label: string, item: $Item = {}): Box<$Item> => Box({ item });
 // second's default fits.
 constant pair = (first: $Item, second: $Item = first): $Item[] => [first, second];
 
-export constant main = (): { given: string, omitted: string, twice: string } => {
+// The lambda's `item` says nothing about `$Item`, so the default left out
+// decides it, as `Application.create`'s `{}` decides a handler's
+// `context`.
+constant describe = (show: (item: $Item) => string, item: $Item = { id: 7 }): string => show(item);
+
+// A default that is an earlier parameter: `$Second` is the type of the
+// `first` this call gave.
+constant echo = (first: $First, second: $Second = first): Box<$Second> => Box({ item: second });
+
+export constant main = (): {
+    earlier: string,
+    given: string,
+    lambda: string,
+    lambdaGiven: string,
+    omitted: string,
+    twice: string,
+} => {
     // `$Item` is `{}` here, from the default.
     constant plain = wrap('a');
     constant empty: Box<{}> = plain;
@@ -21,5 +38,12 @@ export constant main = (): { given: string, omitted: string, twice: string } => 
         omitted: (empty.item == {}) ? 'no fields' : 'fields',
         given: `id {given.item.id}`,
         twice: pair('a', second = 'b').join(''),
+        // `item.id` type-checks only when `$Item` is `{ id: integer }`.
+        lambda: describe((item) => `id {item.id}`),
+        // Given, the argument decides it, and its value is the one used.
+        lambdaGiven: describe((item) => `{item.id + 1}`, item = { id: 41 }),
+        // `+ 1` needs an integer; the string shows `$Second` follows
+        // `first` call by call.
+        earlier: `{echo(5).item + 1} {echo('a').item}`,
     };
 };

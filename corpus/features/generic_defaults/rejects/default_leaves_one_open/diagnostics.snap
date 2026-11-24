@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an omitted default decides only the variables in its own type: a lambda parameter's variable that no argument or default fixes still needs a type, and the error names that parameter"
+---
+error[E0405]: `other` needs a type in this call to `describe`
+  ╭▸ src/index.sk8:8:54
+  │
+8 │ export constant main = (): string => describe((item, other) => 'shown');
+  │                                                      ━━━━━ say what `other` is here
+  │
+  ├ note: A lambda's parameters take their types from `describe`, but `describe` works part of its own out from this one's, so the lambda has to write it.
+  ╰ help: annotate `other` with the type it takes
