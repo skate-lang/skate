@@ -21,7 +21,6 @@ use skate_semantics::STD_FILES;
 const NOT_YET_GENERATED: &[&str] = &[
     "std/broadcast",
     "std/channel",
-    "std/command",
     "std/embed",
     "std/html",
     "std/http",
