@@ -1,0 +1,12 @@
+// feature: a `Map` read from TOML with keys that aren't `string`s, since a table's keys are text
+// describes: "Special types"
+// expect: error E0416
+
+import @skate.toml [Toml];
+
+type Seats = { taken: Map<integer, string> };
+
+export constant main = (): string => match (Toml.decode(Seats, '[taken]\n1 = "Ada"')) {
+    failed: Error => failed.message,
+    else => 'read',
+};

@@ -281,6 +281,16 @@ const OPERATIONS: &[Operation] = &[
         property: "",
         says: "",
     },
+    // The same guard at TOML's boundary, which differs from JSON's: no
+    // `Json`, and a `Timestamp` from a date-time of TOML's own.
+    Operation {
+        predicate: "not_data",
+        name: "toml_decode",
+        body: "import @skate.toml [Toml];\n\nconstant used = (): string => match (Toml.decode({name}, 'value = 1')) {\n    error: Error => 'refused',\n    else => 'decoded',\n};\n\nexport constant main = (): string => used();\n",
+        through_generic: "",
+        property: "",
+        says: "",
+    },
     // What `Environment.decode` refuses before it runs: only a record of
     // single values can be filled from variables.
     Operation {

@@ -406,6 +406,10 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.timestamp.Timestamp.toMicroseconds",
     "@skate.timestamp.Timestamp.toMilliseconds",
     "@skate.timestamp.Timestamp.toSeconds",
+    // @skate.toml: reading the text it's given, which a program has
+    // already read from wherever it came from.
+    "@skate.toml.InvalidToml.message",
+    "@skate.toml.Toml.decode",
     // The language's own.
     "bytes_from_text",
     "map_from_record",

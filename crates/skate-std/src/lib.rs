@@ -51,6 +51,7 @@ pub mod testing;
 pub mod timers;
 mod timestamp;
 mod tls;
+mod toml;
 pub mod websocket;
 
 /// Whether `text` is an instant as a decoder reads one into a `Timestamp`
@@ -99,6 +100,7 @@ pub fn natives() -> NativeTable {
         .chain(testing::NATIVES)
         .chain(string::NATIVES)
         .chain(timestamp::NATIVES)
+        .chain(toml::NATIVES)
         .chain(secret::NATIVES)
         .chain(shapes::NATIVES)
         .chain(shared::NATIVES)

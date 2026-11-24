@@ -19,6 +19,9 @@ pub(crate) enum Boundary {
     /// A Redis reply: text, bytes, numbers, booleans, null, arrays,
     /// sets and maps, read into the declared type.
     Redis,
+    /// A TOML document, read as JSON is, with dates and times of its own
+    /// and no `null`.
+    Toml,
     /// No format of its own: a program's own `extends Data`.
     Any,
 }
@@ -413,6 +416,7 @@ impl Checker<'_> {
             "@skate.process" if def.name.starts_with("Environment.") => Boundary::Environment,
             "@skate.process" => Boundary::Any,
             "@skate.redis" => Boundary::Redis,
+            "@skate.toml" => Boundary::Toml,
             _ => Boundary::Any,
         }
     }
@@ -574,8 +578,9 @@ impl Checker<'_> {
         // `skate.toml`'s parameters, read as JSON). SQL has no portable
         // column type for one yet; a form or an environment variable
         // would be text, but no codec reaches them yet.
+        // A TOML file writes a span as text too (`timeout = '30s'`).
         if Some(decl) == self.sig.types.duration_decl {
-            return boundary == Boundary::Json;
+            return matches!(boundary, Boundary::Json | Boundary::Toml);
         }
         if Some(decl) != self.sig.types.timestamp_decl {
             return false;
@@ -597,6 +602,8 @@ impl Checker<'_> {
             Boundary::Environment => false,
             // A reply holds only the number; its unit is the command's.
             Boundary::Redis => false,
+            // An offset date-time in, or text as JSON's; nothing out yet.
+            Boundary::Toml => true,
             Boundary::Any => false,
         }
     }
@@ -670,6 +677,15 @@ impl Checker<'_> {
             {
                 Some(at(
                     "a `Json`, which can't be read from a Redis reply: a value stored as JSON is text"
+                        .to_string(),
+                ))
+            }
+            // TOML has dates and times, which no `Json` can hold.
+            TypeKind::Named(decl, _)
+                if Some(decl) == self.sig.types.json_decl && boundary == Boundary::Toml =>
+            {
+                Some(at(
+                    "a `Json`, which can't be read from TOML: TOML has dates and times JSON can't hold"
                         .to_string(),
                 ))
             }
@@ -838,7 +854,7 @@ impl Checker<'_> {
                                 boundary,
                             )
                         }),
-                    Boundary::Json if string_keys => self.not_data_inner(
+                    Boundary::Json | Boundary::Toml if string_keys => self.not_data_inner(
                         value,
                         seen,
                         &format!("{path}[…]"),
@@ -847,6 +863,9 @@ impl Checker<'_> {
                     ),
                     Boundary::Json => Some(at(format!(
                         "a `Map` with `{key_shown}` keys, and JSON names an object's members with strings"
+                    ))),
+                    Boundary::Toml => Some(at(format!(
+                        "a `Map` with `{key_shown}` keys, and TOML names a table's keys with strings"
                     ))),
                     Boundary::Sql => Some(at(
                         "a `Map`, which a database column can't hold".to_string(),
@@ -862,7 +881,7 @@ impl Checker<'_> {
                         )))
                     }
                     Boundary::Any => Some(at(
-                        "a `Map`, which is plain data only to JSON's own functions".to_string(),
+                        "a `Map`, which is plain data only to JSON's and TOML's own functions".to_string(),
                     )),
                 }
             }
@@ -877,6 +896,10 @@ impl Checker<'_> {
             // `bytes` is deliberately not plain data elsewhere: JSON has
             // no byte type, so allowing it would silently choose an
             // encoding.
+            TypeKind::Bytes if boundary == Boundary::Toml => Some(at(
+                "`bytes`, which can't be read from TOML: TOML has no byte type"
+                    .to_string(),
+            )),
             TypeKind::Bytes => Some(at(
                 "`bytes`, which isn't plain data: JSON has no byte type, so the encoding is written out (`data.toBase64()`)"
                     .to_string(),

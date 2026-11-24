@@ -227,6 +227,16 @@ do for you.
   `about/`. `docs/0.3/contents.toml` lists them in reading order. A
   heading has an id (`{#field-defaults}`) instead of a section number,
   and a reference to one is a link.
+- **A program can read TOML.** `import @skate.toml [Toml];`, then
+  `Toml.decode(Contents, text)` reads a hand-written file by
+  `Json.decode`'s rules: tables into records or a `Map<string, …>`,
+  arrays of tables into arrays of records, integers range-checked, an
+  offset date-time into a `Timestamp`. Text that isn't TOML is an
+  `InvalidToml` with a line, column and reason; a value that doesn't
+  fit is a `DecodeError` with every issue. A local date, time or
+  date-time is an issue, since Skate has no type for one yet. A `Json`
+  or `bytes` field can't be read from TOML (E0416). There's no
+  `Toml.encode`.
 - **A program can run another, if `skate.toml` lists it.** `import
   @skate.command [Command];`, then `Command.configure('git')` and
   `git.run(['fetch', '--', remote])`, for a program in `[commands] run`

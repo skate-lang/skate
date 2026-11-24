@@ -1,0 +1,266 @@
+//! `@skate.toml`: TOML text read into values of a type.
+//!
+//! The `toml` crate parses the text, which is then built into the tree
+//! `@skate.json`'s decoder reads ([`crate::json::decode_toml`]), so a
+//! record, a default or an issue means the same in both formats. This
+//! file is the only one that calls the crate, so a Skate built without
+//! `@skate.toml` leaves it out.
+
+use indexmap::IndexMap;
+use skate_vm::{Args, Json, Trap, Value, Vm};
+use toml::de::{DeTable, DeValue};
+use toml::value::{Datetime, Offset};
+
+use crate::json::{MomentKind, TomlMoment};
+use crate::{Natives, wrong};
+
+pub(crate) const NATIVES: Natives = &[
+    ("@skate.toml.Toml.decode", toml_decode),
+    ("@skate.toml.InvalidToml.message", invalid_toml_message),
+];
+
+/// Why text isn't TOML, and where: the byte offset.
+#[derive(Debug, PartialEq)]
+struct Invalid {
+    at: usize,
+    reason: String,
+}
+
+/// TOML text as the tree the decoder reads: tables as objects, arrays
+/// as arrays, numbers as their text, and dates and times as
+/// [`TomlMoment`] leaves.
+fn parse(text: &str) -> Result<Value, Invalid> {
+    match DeTable::parse(text) {
+        Ok(table) => Ok(build_table(table.get_ref())),
+        Err(error) => Err(Invalid {
+            at: error.span().map_or(0, |span| span.start),
+            reason: error.message().trim().to_string(),
+        }),
+    }
+}
+
+fn build_table(table: &DeTable<'_>) -> Value {
+    let members: IndexMap<String, Value> = table
+        .iter()
+        .map(|(key, value)| (key.get_ref().to_string(), build_value(value.get_ref())))
+        .collect();
+    Value::json(Json::Object(members))
+}
+
+fn build_value(value: &DeValue<'_>) -> Value {
+    match value {
+        DeValue::String(text) => Value::json(Json::String(text.to_string())),
+        DeValue::Integer(integer) => Value::json(Json::Number(to_decimal_digits(
+            integer.as_str(),
+            integer.radix(),
+        ))),
+        DeValue::Float(float) => Value::json(Json::Number(to_number_text(float.as_str()))),
+        DeValue::Boolean(on) => Value::json(Json::Bool(*on)),
+        DeValue::Datetime(datetime) => Value::handle(to_moment(datetime)),
+        DeValue::Array(items) => Value::json(Json::Array(
+            items
+                .iter()
+                .map(|item| build_value(item.get_ref()))
+                .collect(),
+        )),
+        DeValue::Table(table) => build_table(table),
+    }
+}
+
+/// A TOML integer in decimal, as JSON writes a number: `0xff` is `255`.
+/// TOML's integers are 64-bit, so the parser has refused any wider.
+fn to_decimal_digits(digits: &str, radix: u32) -> String {
+    let digits = digits.replace('_', "");
+    match i128::from_str_radix(&digits, radix) {
+        Ok(n) => n.to_string(),
+        Err(_) => digits,
+    }
+}
+
+/// A TOML float as JSON's number text, so a `decimal` is read exactly
+/// as it was written. `inf` and `nan` stay as they are: no number type
+/// reads them, so each is an issue naming what was written.
+fn to_number_text(text: &str) -> String {
+    let text = text.replace('_', "");
+    text.strip_prefix('+').unwrap_or(&text).to_string()
+}
+
+/// A date, a time or both, with what kind of moment it is and, for an
+/// offset date-time, the instant.
+fn to_moment(datetime: &Datetime) -> TomlMoment {
+    let kind = match (datetime.date, datetime.time, datetime.offset) {
+        (Some(_), Some(_), Some(_)) => MomentKind::Offset,
+        (Some(_), Some(_), None) => MomentKind::LocalDateTime,
+        (Some(_), None, _) => MomentKind::LocalDate,
+        (None, _, _) => MomentKind::LocalTime,
+    };
+    let micros = match (datetime.date, datetime.time, datetime.offset) {
+        (Some(date), Some(time), Some(offset)) => {
+            // Written out in full, seconds and offset included, for the
+            // one reader of instants: TOML may leave seconds out, and its
+            // own display then does too.
+            let fraction = time.nanosecond.unwrap_or(0) / 1000;
+            let zone = match offset {
+                Offset::Z => "Z".to_string(),
+                Offset::Custom { minutes } => {
+                    let sign = if minutes < 0 { '-' } else { '+' };
+                    let minutes = minutes.unsigned_abs();
+                    format!("{sign}{:02}:{:02}", minutes / 60, minutes % 60)
+                }
+            };
+            crate::timestamp::from_wire(&format!(
+                "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{fraction:06}{zone}",
+                date.year,
+                date.month,
+                date.day,
+                time.hour,
+                time.minute,
+                time.second.unwrap_or(0),
+            ))
+        }
+        _ => None,
+    };
+    TomlMoment {
+        kind,
+        text: datetime.to_string(),
+        micros,
+        leap_second: datetime.time.is_some_and(|time| time.second == Some(60)),
+    }
+}
+
+/// `Toml.decode($Value, text, maxIssues, rules)`: as `Json.decode`.
+fn toml_decode(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let Value::Type(ty) = vm.arg(args, 0).clone() else {
+        return Err(wrong("`Toml.decode` without a type"));
+    };
+    let text = vm.arg(args, 1).as_str().to_string();
+    let max = crate::json::max_issues(vm.arg(args, 2))?;
+    let rules = vm.arg(args, 3).clone();
+    let tree = match parse(&text) {
+        Ok(tree) => tree,
+        Err(invalid) => return Ok(invalid_toml(vm, &text, invalid)),
+    };
+    match crate::json::decode_toml(vm, &ty, &tree, max) {
+        Err(issues) => Ok(crate::json::issues_failure(vm, "DecodeError", issues)),
+        Ok(value) => {
+            let value = crate::json::gated(vm, &ty, value)?;
+            crate::json::checked(vm, value, &rules, max, "DecodeError")
+        }
+    }
+}
+
+fn invalid_toml(vm: &Vm<'_>, text: &str, invalid: Invalid) -> Value {
+    let (line, column) = crate::json::position(text, invalid.at);
+    let error = vm.std_record(
+        "InvalidToml",
+        &[
+            ("line", Value::Int(line)),
+            ("column", Value::Int(column)),
+            ("reason", Value::str(invalid.reason)),
+        ],
+    );
+    Value::failure(error, Vec::new())
+}
+
+fn invalid_toml_message(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let error = vm.arg(args, 0);
+    let line = vm.field(error, "line").as_int();
+    let column = vm.field(error, "column").as_int();
+    let reason = vm.field(error, "reason").as_str().to_string();
+    Ok(Value::str(format!(
+        "invalid TOML at line {line}, column {column}: {reason}"
+    )))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn find_failure(text: &str) -> (i64, i64, String) {
+        let invalid = parse(text).expect_err("invalid");
+        let (line, column) = crate::json::position(text, invalid.at);
+        (line, column, invalid.reason)
+    }
+
+    fn parse_moment(text: &str) -> TomlMoment {
+        let table = DeTable::parse(text).expect("TOML");
+        let value = table.get_ref().get("at").expect("an `at` key");
+        match value.get_ref() {
+            DeValue::Datetime(datetime) => to_moment(datetime),
+            other => panic!("not a date or time: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn says_where_the_text_stops_being_toml() {
+        // The column counts characters, not bytes: `é` is two bytes.
+        let (line, column, reason) = find_failure("name = 'é'\nport = \n");
+        assert_eq!((line, column), (2, 8));
+        assert!(!reason.is_empty());
+        let (line, column, _) = find_failure("a = 1\na = 2\n");
+        assert_eq!((line, column), (2, 1));
+    }
+
+    #[test]
+    fn integers_are_written_in_decimal() {
+        assert_eq!(to_decimal_digits("ff", 16), "255");
+        assert_eq!(to_decimal_digits("755", 8), "493");
+        assert_eq!(to_decimal_digits("1_000", 10), "1000");
+        assert_eq!(
+            to_decimal_digits("-9223372036854775808", 10),
+            "-9223372036854775808"
+        );
+    }
+
+    #[test]
+    fn floats_keep_their_digits() {
+        assert_eq!(to_number_text("1.50"), "1.50");
+        assert_eq!(to_number_text("+1_000.25"), "1000.25");
+        assert_eq!(to_number_text("-inf"), "-inf");
+    }
+
+    #[test]
+    fn an_offset_is_applied() {
+        let utc = parse_moment("at = 2026-11-23T09:30:00Z");
+        let plus_two = parse_moment("at = 2026-11-23T09:30:00+02:00");
+        let minus_half = parse_moment("at = 2026-11-23T09:30:00-00:30");
+        assert_eq!(utc.kind, MomentKind::Offset);
+        let utc = utc.micros.expect("an instant");
+        assert_eq!(plus_two.micros, Some(utc - 2 * 3_600_000_000));
+        assert_eq!(minus_half.micros, Some(utc + 30 * 60_000_000));
+    }
+
+    #[test]
+    fn seconds_and_fractions_are_optional_and_cut_at_microseconds() {
+        let whole = parse_moment("at = 2026-11-23T09:30Z")
+            .micros
+            .expect("instant");
+        let fine = parse_moment("at = 2026-11-23T09:30:00.123456789Z");
+        assert_eq!(fine.micros, Some(whole + 123_456));
+    }
+
+    #[test]
+    fn local_moments_have_no_instant() {
+        for (text, kind) in [
+            ("at = 2026-11-23T09:30:00", MomentKind::LocalDateTime),
+            ("at = 2026-11-23", MomentKind::LocalDate),
+            ("at = 09:30:00", MomentKind::LocalTime),
+        ] {
+            let moment = parse_moment(text);
+            assert_eq!((moment.kind, moment.micros), (kind, None), "{text}");
+        }
+    }
+
+    #[test]
+    fn an_offset_date_time_a_timestamp_cant_hold_has_no_instant() {
+        // TOML allows a leap second; a `Timestamp` has none.
+        let leap = parse_moment("at = 2016-12-31T23:59:60Z");
+        assert_eq!((leap.micros, leap.leap_second), (None, true));
+        // The year 9999's last second, a minute west of UTC, is in the
+        // year 10000 there, past a `Timestamp`'s last; the same second
+        // in UTC is the last it holds.
+        let past = parse_moment("at = 9999-12-31T23:59:59-00:01");
+        assert_eq!((past.micros, past.leap_second), (None, false));
+        assert!(parse_moment("at = 9999-12-31T23:59:59Z").micros.is_some());
+    }
+}

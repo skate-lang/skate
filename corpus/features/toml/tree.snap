@@ -1,0 +1,1717 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Toml.decode` reads TOML by `Json.decode`'s rules: a nested table into a record, an array of tables into an array of records, an offset date-time into a `Timestamp`, a table into a `Map` in the order written; a key the type has no field for is ignored, an absent one takes its default or is an issue, and an integer is range-checked; a date or time the field's type can't take is an issue saying how to write it; text that isn't TOML is an `InvalidToml`"
+---
+SOURCE_FILE
+  COMMENT "// feature: `Toml.decode` reads TOML by `Json.decode`'s rules: a nested table into a record, an array of tables into an array of records, an offset date-time into a `Timestamp`, a table into a `Map` in the order written; a key the type has no field for is ignored, an absent one takes its default or is an issue, and an integer is range-checked; a date or time the field's type can't take is an issue saying how to write it; text that isn't TOML is an `InvalidToml`"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Special types\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { generic: 'the value should be `Json`, which `Toml.decode` doesn\\'t read: TOML has dates and times that JSON can\\'t hold, so name the shape with a record, array or `Map` type', invalid: '2:9 invalid TOML at line 2, column 9: string values must be quoted, expected literal string', issues: ['/server/port should be `u16`, but it\\'s the number 65536', '/pages/0/path should be `string`, but it\\'s missing', '/published should be `Timestamp`, but it\\'s the local date 2026-11-23: Skate has no type for a local date yet, so give it a time and an offset, such as 2026-11-23T00:00:00Z', '/prices should be `Map<string, decimal>`, but it\\'s missing'], moments: ['/opens should be `string`, but it\\'s the local time 09:00:00: Skate has no type for a local time yet, so quote it, \\'09:00:00\\', to read it as a `string`', '/closes should be `null | Timestamp`, but it\\'s the local time 17:00:00', '/updated should be `string`, but it\\'s the offset date-time 2026-11-23T09:30:00Z; quote it, \\'2026-11-23T09:30:00Z\\', to read it as a `string`', '/starts should be `Timestamp`, but it\\'s the local date-time 2026-11-23T09:00:00, which has no offset: Skate has no type for a local date-time yet, so add the offset, such as 2026-11-23T09:00:00Z for UTC', '/leap should be `Timestamp`, but it\\'s the offset date-time 2016-12-31T23:59:60Z, a leap second, which a `Timestamp` has none of; write the second before it, :59', '/last should be `Timestamp`, but it\\'s the offset date-time 9999-12-31T23:59:59-00:01, which is after the last instant a `Timestamp` holds, the end of the year 9999 in UTC', '/count should be `integer`, but it\\'s the local date 2026-11-23'], name: 'Manual', offsets: '2026-11-23T09:30:00Z 2026-11-23T08:30:00Z false', pages: 'Start start true / Templates templates false', prices: 'pear 1.50 / apple 0', published: '2026-11-23T08:30:00Z', server: 'localhost 65535' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "errors"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "DecodeError"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "json"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Json"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "timestamp"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Timestamp"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "toml"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "InvalidToml"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Toml"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Server"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "host"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "port"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "u16"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Page"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "title"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "path"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "draft"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "boolean"
+        WHITESPACE " "
+        DEFAULT
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            FALSE_KW "false"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Site"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "name"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "server"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "Server"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "pages"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          ARRAY_TYPE
+            PATH_TYPE
+              NAME_REF
+                IDENT "Page"
+            L_BRACK "["
+            R_BRACK "]"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "published"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "Timestamp"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "prices"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "Map"
+            GENERIC_ARG_LIST
+              LT "<"
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+              COMMA ","
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "decimal"
+              GT ">"
+      COMMA ","
+      WHITESPACE "\n"
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Moment"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "at"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "Timestamp"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Moments"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "opens"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "closes"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          UNION_TYPE
+            PATH_TYPE
+              NAME_REF
+                IDENT "Timestamp"
+            WHITESPACE " "
+            PIPE "|"
+            WHITESPACE " "
+            LITERAL_TYPE
+              LITERAL
+                NULL_KW "null"
+        WHITESPACE " "
+        DEFAULT
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            NULL_KW "null"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "updated"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "starts"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "Timestamp"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "leap"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "Timestamp"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "last"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "Timestamp"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "count"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+      COMMA ","
+      WHITESPACE "\n"
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// `ignored` has no field in `Site`, so it's read past. The port is"
+    WHITESPACE "\n"
+    COMMENT "// `u16`'s largest. The second page leaves `draft` out, which has a"
+    WHITESPACE "\n"
+    COMMENT "// default. `pear` comes before `apple`, out of alphabetical order, and"
+    WHITESPACE "\n"
+    COMMENT "// its price keeps both places."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "site"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        ARRAY_EXPR
+          L_BRACK "["
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'name = \"Manual\"'"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'ignored = \"a key the type has no field for\"'"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'published = 2026-11-23T09:30:00+01:00'"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "''"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'[server]'"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'host = \"localhost\"'"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'port = 65535'"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "''"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'[[pages]]'"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'title = \"Start\"'"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'path = \"start\"'"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'draft = true'"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "''"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'[[pages]]'"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'title = \"Templates\"'"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'path = \"templates\"'"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "''"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'[prices]'"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'pear = 1.50'"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'apple = 0'"
+          COMMA ","
+          WHITESPACE "\n"
+          R_BRACK "]"
+        DOT "."
+        NAME_REF
+          IDENT "join"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'\\n'"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// One past the port's range, a page without its required `path`, a"
+    WHITESPACE "\n"
+    COMMENT "// date with no time or offset, and no `prices` at all: four issues, in"
+    WHITESPACE "\n"
+    COMMENT "// the order of the type's fields."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "broken"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        ARRAY_EXPR
+          L_BRACK "["
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'name = \"Manual\"'"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'published = 2026-11-23'"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "''"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'[server]'"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'host = \"localhost\"'"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'port = 65536'"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "''"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'[[pages]]'"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'title = \"Start\"'"
+          COMMA ","
+          WHITESPACE "\n"
+          R_BRACK "]"
+        DOT "."
+        NAME_REF
+          IDENT "join"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'\\n'"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Each date or time a `Moments` field can't take: a local time for a"
+    WHITESPACE "\n"
+    COMMENT "// `string` and for a union, which tries each member and reports once;"
+    WHITESPACE "\n"
+    COMMENT "// an offset date-time for a `string`; and three for a `Timestamp`: a"
+    WHITESPACE "\n"
+    COMMENT "// local date-time, a leap second, and the year 9999's last second a"
+    WHITESPACE "\n"
+    COMMENT "// minute west of UTC, which is in the year 10000 there. Last, a date for"
+    WHITESPACE "\n"
+    COMMENT "// an `integer`, where quoting it wouldn't help."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "moments"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        ARRAY_EXPR
+          L_BRACK "["
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'opens = 09:00:00'"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'closes = 17:00:00'"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'updated = 2026-11-23T09:30:00Z'"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'starts = 2026-11-23T09:00:00'"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'leap = 2016-12-31T23:59:60Z'"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'last = 9999-12-31T23:59:59-00:01'"
+          COMMA ","
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'count = 2026-11-23'"
+          COMMA ","
+          WHITESPACE "\n"
+          R_BRACK "]"
+        DOT "."
+        NAME_REF
+          IDENT "join"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'\\n'"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Given the same clock reading at two offsets below: two instants an"
+    WHITESPACE "\n"
+    COMMENT "// hour apart, not one."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "readMoment"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "text"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Timestamp"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      FIELD_EXPR
+        PAREN_EXPR
+          L_PAREN "("
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Toml"
+                DOT "."
+                NAME_REF
+                  IDENT "decode"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "Moment"
+                COMMA ","
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "text"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'not a moment'"
+                R_PAREN ")"
+          R_PAREN ")"
+        DOT "."
+        NAME_REF
+          IDENT "at"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Given a string left unquoted below, the mistake a hand-written file"
+    WHITESPACE "\n"
+    COMMENT "// makes: where it is, from 1, and why."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "describeInvalid"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "text"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "Toml"
+            DOT "."
+            NAME_REF
+              IDENT "decode"
+          ARG_LIST
+            L_PAREN "("
+            NAME_REF
+              IDENT "Site"
+            COMMA ","
+            WHITESPACE " "
+            NAME_REF
+              IDENT "text"
+            R_PAREN ")"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "failed"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "InvalidToml"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "failed"
+                DOT "."
+                NAME_REF
+                  IDENT "line"
+              HOLE_END "}"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT ":"
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "failed"
+                DOT "."
+                NAME_REF
+                  IDENT "column"
+              HOLE_END "}"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT " "
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "failed"
+                DOT "."
+                NAME_REF
+                  IDENT "message"
+              HOLE_END "}"
+            TEMPLATE_END "`"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          ELSE_PAT
+            ELSE_KW "else"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          LITERAL
+            STRING "'read'"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "listIssues"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "result"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Result"
+              GENERIC_ARG_LIST
+                LT "<"
+                TYPE_VAR_TYPE
+                  TYPE_VAR "$Value"
+                COMMA ","
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Error"
+                GT ">"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        ARRAY_TYPE
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+          L_BRACK "["
+          R_BRACK "]"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        NAME_REF
+          IDENT "result"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "failed"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "DecodeError"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "failed"
+                DOT "."
+                NAME_REF
+                  IDENT "issues"
+              DOT "."
+              NAME_REF
+                IDENT "map"
+            ARG_LIST
+              L_PAREN "("
+              LAMBDA_EXPR
+                PARAM_LIST
+                  L_PAREN "("
+                  PARAM
+                    IDENT_PAT
+                      NAME
+                        IDENT "issue"
+                  R_PAREN ")"
+                WHITESPACE " "
+                FAT_ARROW "=>"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "issue"
+                      DOT "."
+                      NAME_REF
+                        IDENT "path"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "issue"
+                      DOT "."
+                      NAME_REF
+                        IDENT "reason"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              R_PAREN ")"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          ELSE_PAT
+            ELSE_KW "else"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          ARRAY_EXPR
+            L_BRACK "["
+            R_BRACK "]"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Given `Json` below, through a type variable: the checker refuses a"
+    WHITESPACE "\n"
+    COMMENT "// `Json` from TOML where the type is named, so the decoder refuses one"
+    WHITESPACE "\n"
+    COMMENT "// that arrives unnamed."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "describeFailure"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              TYPE_VAR "$Value"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            META_TYPE
+              TYPE_KW "type"
+              WHITESPACE " "
+              EXTENDS_KW "extends"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "Data"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "text"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        COMMA ","
+        WHITESPACE "\n"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "Toml"
+            DOT "."
+            NAME_REF
+              IDENT "decode"
+          ARG_LIST
+            L_PAREN "("
+            TYPE_ARG_EXPR
+              TYPE_VAR_TYPE
+                TYPE_VAR "$Value"
+            COMMA ","
+            WHITESPACE " "
+            NAME_REF
+              IDENT "text"
+            R_PAREN ")"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "failed"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "failed"
+            DOT "."
+            NAME_REF
+              IDENT "message"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          ELSE_PAT
+            ELSE_KW "else"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          LITERAL
+            STRING "'read'"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "generic"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "invalid"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "issues"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              ARRAY_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                L_BRACK "["
+                R_BRACK "]"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "moments"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              ARRAY_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                L_BRACK "["
+                R_BRACK "]"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "name"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "offsets"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "pages"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "prices"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "published"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "server"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "read"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Toml"
+                DOT "."
+                NAME_REF
+                  IDENT "decode"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "Site"
+                COMMA ","
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "site"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'the site'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "utc"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "readMoment"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'at = 2026-11-23T09:30:00Z'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "plusOne"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "readMoment"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'at = 2026-11-23T09:30:00+01:00'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "prices"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+              L_BRACK "["
+              R_BRACK "]"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          ARRAY_EXPR
+            L_BRACK "["
+            R_BRACK "]"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        FOR_STMT
+          FOR_KW "for"
+          WHITESPACE " "
+          L_PAREN "("
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "name"
+          WHITESPACE " "
+          IN_KW "in"
+          WHITESPACE " "
+          FIELD_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "read"
+              DOT "."
+              NAME_REF
+                IDENT "prices"
+            DOT "."
+            NAME_REF
+              IDENT "keys"
+          R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            EXPR_STMT
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "prices"
+                  DOT "."
+                  NAME_REF
+                    IDENT "push"
+                ARG_LIST
+                  L_PAREN "("
+                  TEMPLATE_LITERAL
+                    TEMPLATE_START "`"
+                    TEMPLATE_HOLE
+                      HOLE_START "{"
+                      NAME_REF
+                        IDENT "name"
+                      HOLE_END "}"
+                    TEMPLATE_FRAGMENT
+                      TEMPLATE_TEXT " "
+                    TEMPLATE_HOLE
+                      HOLE_START "{"
+                      BIN_EXPR
+                        INDEX_EXPR
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "read"
+                            DOT "."
+                            NAME_REF
+                              IDENT "prices"
+                          L_BRACK "["
+                          NAME_REF
+                            IDENT "name"
+                          R_BRACK "]"
+                        WHITESPACE " "
+                        QUESTION2 "??"
+                        WHITESPACE " "
+                        CALL_EXPR
+                          NAME_REF
+                            IDENT "panic"
+                          ARG_LIST
+                            L_PAREN "("
+                            LITERAL
+                              STRING "'listed'"
+                            R_PAREN ")"
+                      HOLE_END "}"
+                    TEMPLATE_END "`"
+                  R_PAREN ")"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "name"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "read"
+                  DOT "."
+                  NAME_REF
+                    IDENT "name"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "server"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "read"
+                        DOT "."
+                        NAME_REF
+                          IDENT "server"
+                      DOT "."
+                      NAME_REF
+                        IDENT "host"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "read"
+                        DOT "."
+                        NAME_REF
+                          IDENT "server"
+                      DOT "."
+                      NAME_REF
+                        IDENT "port"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "pages"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      FIELD_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "read"
+                          DOT "."
+                          NAME_REF
+                            IDENT "pages"
+                        DOT "."
+                        NAME_REF
+                          IDENT "map"
+                      ARG_LIST
+                        L_PAREN "("
+                        LAMBDA_EXPR
+                          PARAM_LIST
+                            L_PAREN "("
+                            PARAM
+                              IDENT_PAT
+                                NAME
+                                  IDENT "page"
+                            R_PAREN ")"
+                          WHITESPACE " "
+                          FAT_ARROW "=>"
+                          WHITESPACE " "
+                          TEMPLATE_LITERAL
+                            TEMPLATE_START "`"
+                            TEMPLATE_HOLE
+                              HOLE_START "{"
+                              FIELD_EXPR
+                                NAME_REF
+                                  IDENT "page"
+                                DOT "."
+                                NAME_REF
+                                  IDENT "title"
+                              HOLE_END "}"
+                            TEMPLATE_FRAGMENT
+                              TEMPLATE_TEXT " "
+                            TEMPLATE_HOLE
+                              HOLE_START "{"
+                              FIELD_EXPR
+                                NAME_REF
+                                  IDENT "page"
+                                DOT "."
+                                NAME_REF
+                                  IDENT "path"
+                              HOLE_END "}"
+                            TEMPLATE_FRAGMENT
+                              TEMPLATE_TEXT " "
+                            TEMPLATE_HOLE
+                              HOLE_START "{"
+                              FIELD_EXPR
+                                NAME_REF
+                                  IDENT "page"
+                                DOT "."
+                                NAME_REF
+                                  IDENT "draft"
+                              HOLE_END "}"
+                            TEMPLATE_END "`"
+                        R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "join"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "' / '"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "published"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "read"
+                      DOT "."
+                      NAME_REF
+                        IDENT "published"
+                    DOT "."
+                    NAME_REF
+                      IDENT "toIso"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "prices"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "prices"
+                    DOT "."
+                    NAME_REF
+                      IDENT "join"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "' / '"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "offsets"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "utc"
+                        DOT "."
+                        NAME_REF
+                          IDENT "toIso"
+                      ARG_LIST
+                        L_PAREN "("
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "plusOne"
+                        DOT "."
+                        NAME_REF
+                          IDENT "toIso"
+                      ARG_LIST
+                        L_PAREN "("
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      NAME_REF
+                        IDENT "utc"
+                      WHITESPACE " "
+                      EQ2 "=="
+                      WHITESPACE " "
+                      NAME_REF
+                        IDENT "plusOne"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "issues"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "listIssues"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "Toml"
+                        DOT "."
+                        NAME_REF
+                          IDENT "decode"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "Site"
+                        COMMA ","
+                        WHITESPACE " "
+                        NAME_REF
+                          IDENT "broken"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "moments"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "listIssues"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "Toml"
+                        DOT "."
+                        NAME_REF
+                          IDENT "decode"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "Moments"
+                        COMMA ","
+                        WHITESPACE " "
+                        NAME_REF
+                          IDENT "moments"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "generic"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "describeFailure"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "Json"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'payload = 1'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "invalid"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "describeInvalid"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'name = \"Manual\"\\ntitle = Manual\\n'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

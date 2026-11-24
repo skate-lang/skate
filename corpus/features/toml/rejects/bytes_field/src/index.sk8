@@ -1,0 +1,12 @@
+// feature: a `bytes` field read from TOML, which has no byte type
+// describes: "Special types"
+// expect: error E0416
+
+import @skate.toml [Toml];
+
+type Upload = { name: string, contents: bytes };
+
+export constant main = (): string => match (Toml.decode(Upload, 'name = "logo"')) {
+    failed: Error => failed.message,
+    else => 'read',
+};

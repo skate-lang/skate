@@ -1,0 +1,153 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Toml.decode` reads TOML by `Json.decode`'s rules: a nested table into a record, an array of tables into an array of records, an offset date-time into a `Timestamp`, a table into a `Map` in the order written; a key the type has no field for is ignored, an absent one takes its default or is an issue, and an integer is range-checked; a date or time the field's type can't take is an issue saying how to write it; text that isn't TOML is an `InvalidToml`"
+---
+global g15 site: string = index.site
+global g16 broken: string = index.broken
+global g17 moments: string = index.moments
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, UpgradeRequired => @skate.http.UpgradeRequired.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, UpgradeRequired => @skate.http.UpgradeRequired.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, StartError => @skate.command.StartError.message, ExitError => @skate.command.ExitError.message, StopError => @skate.command.StopError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, WebSocketClosed => @skate.http.WebSocketClosed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, EventStreamClosed => @skate.http.EventStreamClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, ReadError => @skate.io.ReadError.message, OpenError => @skate.io.OpenError.message, RemoveError => @skate.io.RemoveError.message, LockBusy => @skate.lock.LockBusy.message, InvalidAddress => @skate.network.InvalidAddress.message, QrTooLong => @skate.qr.QrTooLong.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message, InvalidToml => @skate.toml.InvalidToml.message
+dispatch r3 Writer.write: Stdout => @skate.io.Stdout.write, Stderr => @skate.io.Stderr.write, FileWriter => @skate.io.FileWriter.write
+dispatch r4 Reader.read: FileReader => @skate.io.FileReader.read
+dispatch r5 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r6 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r7 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r8 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r9 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+fn index.readMoment(text%0: string): Timestamp {
+    return {
+        let result%5: Result<Moment, DecodeError | InvalidToml> = {
+            let arg0%1: Moment = type Moment
+            let arg1%2: string = text%0
+            let arg2%3: integer | null = call @skate.toml.Toml.decode#default.maxIssues(arg0%1, arg1%2)
+            let arg3%4: Validator<Moment> | null = call @skate.toml.Toml.decode#default.rules(arg0%1, arg1%2, arg2%3)
+            call @skate.toml.Toml.decode(arg0%1, arg1%2, arg2%3, arg3%4)
+        }
+        if(is_failure(result%5), panic("not a moment", cause: result%5), unwrap_ok(result%5))
+    }.at#0
+}
+
+fn index.describeInvalid(text%0: string): string {
+    return {
+        let matched%5: Result<Site, DecodeError | InvalidToml> = {
+            let arg0%1: Site = type Site
+            let arg1%2: string = text%0
+            let arg2%3: integer | null = call @skate.toml.Toml.decode#default.maxIssues(arg0%1, arg1%2)
+            let arg3%4: Validator<Site> | null = call @skate.toml.Toml.decode#default.rules(arg0%1, arg1%2, arg2%3)
+            call @skate.toml.Toml.decode(arg0%1, arg1%2, arg2%3, arg3%4)
+        }
+        if(test(matched%5 is InvalidToml), {
+            let failed%6: InvalidToml = downcast(matched%5 to InvalidToml)
+            add(add(add(add(to_text(failed%6.line#0), ":"), to_text(failed%6.column#1)), " "), call @skate.toml.InvalidToml.message(failed%6))
+        }, if(true, "read", unreachable))
+    }
+}
+
+fn index.listIssues(result%0: Result<$Value, Error>): string[] {
+    return {
+        let matched%1: Result<$Value, Error> = result%0
+        if(test(matched%1 is DecodeError), {
+            let failed%2: DecodeError = downcast(matched%1 to DecodeError)
+            call @skate.array.$Item[].map(failed%2.issues#0, coerce(closure index.listIssues#1 [] to (item: Issue) => string))
+        }, if(true, []: string[], unreachable))
+    }
+}
+
+fn index.describeFailure($Value%0: type, text%1: string): string {
+    return {
+        let matched%6: Result<$Value, DecodeError | InvalidToml> = {
+            let arg0%2: $Value = type $Value
+            let arg1%3: string = text%1
+            let arg2%4: integer | null = call @skate.toml.Toml.decode#default.maxIssues(arg0%2, arg1%3)
+            let arg3%5: Validator<$Value> | null = call @skate.toml.Toml.decode#default.rules(arg0%2, arg1%3, arg2%4)
+            call @skate.toml.Toml.decode(arg0%2, arg1%3, arg2%4, arg3%5)
+        }
+        if(test(matched%6 is Error), {
+            let failed%7: Error = downcast(matched%6 to Error)
+            call_required r2(failed%7)
+        }, if(true, "read", unreachable))
+    }
+}
+
+fn index.main(): { generic: string, invalid: string, issues: string[], moments: string[], name: string, offsets: string, pages: string, prices: string, published: string, server: string } {
+    let read%5: Site = {
+        let result%4: Result<Site, DecodeError | InvalidToml> = {
+            let arg0%0: Site = type Site
+            let arg1%1: string = g15
+            let arg2%2: integer | null = call @skate.toml.Toml.decode#default.maxIssues(arg0%0, arg1%1)
+            let arg3%3: Validator<Site> | null = call @skate.toml.Toml.decode#default.rules(arg0%0, arg1%1, arg2%2)
+            call @skate.toml.Toml.decode(arg0%0, arg1%1, arg2%2, arg3%3)
+        }
+        if(is_failure(result%4), panic("the site", cause: result%4), unwrap_ok(result%4))
+    }
+    let utc%6: Timestamp = call index.readMoment("at = 2026-11-23T09:30:00Z")
+    let plusOne%7: Timestamp = call index.readMoment("at = 2026-11-23T09:30:00+01:00")
+    let mutable prices%8: string[] = []: string[]
+    let iterator%9: Iterator<string> = call @skate.map.Map.keys(read%5.prices#4)
+    loop {
+        if iterator_done(iterator%9) {
+            break
+        }
+        let name%10: string = iterator_next(iterator%9)
+        call_mutating @skate.array.$Item[].push(prices%8, add(add(name%10, " "), to_text(or_else({
+            let entry%11: Result<decimal, MissingKey> = get(read%5.prices#4, name%10)
+            if(is_failure(entry%11), coerce(null to decimal | null), coerce(unwrap_ok(entry%11) to decimal | null))
+        }, panic("listed"))))) into prices%8
+    }
+    return {
+        let written%20: string = read%5.name#0
+        let written%21: string = add(add(read%5.server#1.host#0, " "), to_text(read%5.server#1.port#1))
+        let written%22: string = call @skate.array.string[].join(call @skate.array.$Item[].map(read%5.pages#2, coerce(closure index.main#1 [] to (item: Page) => string)), " / ")
+        let written%23: string = call @skate.timestamp.Timestamp.toIso(read%5.published#3)
+        let written%24: string = call @skate.array.string[].join(prices%8, " / ")
+        let written%25: string = add(add(add(add(call @skate.timestamp.Timestamp.toIso(utc%6), " "), call @skate.timestamp.Timestamp.toIso(plusOne%7)), " "), to_text(equal(utc%6, plusOne%7)))
+        let written%26: string[] = call index.listIssues(coerce({
+            let arg0%12: Site = type Site
+            let arg1%13: string = g16
+            let arg2%14: integer | null = call @skate.toml.Toml.decode#default.maxIssues(arg0%12, arg1%13)
+            let arg3%15: Validator<Site> | null = call @skate.toml.Toml.decode#default.rules(arg0%12, arg1%13, arg2%14)
+            call @skate.toml.Toml.decode(arg0%12, arg1%13, arg2%14, arg3%15)
+        } to Result<Site, Error>))
+        let written%27: string[] = call index.listIssues(coerce({
+            let arg0%16: Moments = type Moments
+            let arg1%17: string = g17
+            let arg2%18: integer | null = call @skate.toml.Toml.decode#default.maxIssues(arg0%16, arg1%17)
+            let arg3%19: Validator<Moments> | null = call @skate.toml.Toml.decode#default.rules(arg0%16, arg1%17, arg2%18)
+            call @skate.toml.Toml.decode(arg0%16, arg1%17, arg2%18, arg3%19)
+        } to Result<Moments, Error>))
+        let written%28: string = call index.describeFailure(type Json, "payload = 1")
+        let written%29: string = call index.describeInvalid("name = \"Manual\"\ntitle = Manual\n")
+        record { written%28, written%29, written%26, written%27, written%20, written%25, written%22, written%24, written%23, written%21 }
+    }
+}
+
+fn index.site(): string {
+    return call @skate.array.string[].join(["name = \"Manual\"", "ignored = \"a key the type has no field for\"", "published = 2026-11-23T09:30:00+01:00", "", "[server]", "host = \"localhost\"", "port = 65535", "", "[[pages]]", "title = \"Start\"", "path = \"start\"", "draft = true", "", "[[pages]]", "title = \"Templates\"", "path = \"templates\"", "", "[prices]", "pear = 1.50", "apple = 0"]: string[], "\n")
+}
+
+fn index.broken(): string {
+    return call @skate.array.string[].join(["name = \"Manual\"", "published = 2026-11-23", "", "[server]", "host = \"localhost\"", "port = 65536", "", "[[pages]]", "title = \"Start\""]: string[], "\n")
+}
+
+fn index.moments(): string {
+    return call @skate.array.string[].join(["opens = 09:00:00", "closes = 17:00:00", "updated = 2026-11-23T09:30:00Z", "starts = 2026-11-23T09:00:00", "leap = 2016-12-31T23:59:60Z", "last = 9999-12-31T23:59:59-00:01", "count = 2026-11-23"]: string[], "\n")
+}
+
+fn index.listIssues#1(issue%0: Issue): string {
+    return add(add(issue%0.path#0, " "), issue%0.reason#1)
+}
+
+fn index.main#1(page%0: Page): string {
+    return add(add(add(add(page%0.title#0, " "), page%0.path#1), " "), to_text(page%0.draft#2))
+}
+
+fn index.Page#default.draft(): boolean {
+    return false
+}
+
+fn index.Moments#default.closes(): Timestamp | null {
+    return coerce(null to Timestamp | null)
+}

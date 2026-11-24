@@ -2768,7 +2768,7 @@ fn not_data(
     Diagnostic::error("E0416", headline)
         .primary(span(file, at), format!("`{actual}` is used here"))
         .note(format!(
-            "Plain data is what can be written out as text and read back: numbers, strings, booleans, `null`, and arrays, unions and records of those, and for JSON a `Map` with `string` keys. {detail}."
+            "Plain data is what can be written out as text and read back: numbers, strings, booleans, `null`, and arrays, unions and records of those, and for JSON and TOML a `Map` with `string` keys. {detail}."
         ))
         .help(not_data_fix(actual, problem))
 }
@@ -2824,7 +2824,9 @@ fn not_data_fix(actual: &str, problem: &str) -> String {
         format!(
             "encode a type without the `Secret` field, or one with a plain field set from `.reveal()` if the value really has to be sent: `{actual}` itself keeps it"
         )
-    } else if problem.contains("JSON names an object's members with strings") {
+    } else if problem.contains("JSON names an object's members with strings")
+        || problem.contains("TOML names a table's keys with strings")
+    {
         String::from("give the `Map` `string` keys, and convert each key where you use it")
     } else if problem.contains("which a database column can't hold") {
         String::from(
@@ -2832,15 +2834,19 @@ fn not_data_fix(actual: &str, problem: &str) -> String {
         )
     } else if problem.contains("the names to read are a record type's fields") {
         String::from("use a record type with a field for each name you expect")
-    } else if problem.contains("plain data only to JSON's own functions") {
+    } else if problem.contains("plain data only to JSON's and TOML's own functions") {
         String::from(
-            "pass the `Map` to `Json.encode` or `Json.decode` directly, or use a record type with a field for each key",
+            "pass the `Map` to `Json.encode`, `Json.decode` or `Toml.decode` directly, or use a record type with a field for each key",
         )
     } else if problem.starts_with("isn't plain data: `[…]` is ") {
         String::from("give the `Map` values that are plain data")
     } else if problem.contains("a value stored as JSON is text") {
         String::from(
             "read the reply as a `string`, and pass that to `Json.decode` with the type the JSON holds",
+        )
+    } else if problem.contains("a `Json`, which can't be read from TOML") {
+        String::from(
+            "give the field the type of what the TOML holds there: a record type for a table, an array for an array",
         )
     } else if problem.contains("can't be read from a Redis reply") {
         // The number is in the reply and its unit in the command, so the

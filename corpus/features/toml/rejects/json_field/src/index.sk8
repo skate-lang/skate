@@ -1,0 +1,13 @@
+// feature: a `Json` field read from TOML, which has dates and times no `Json` can hold
+// describes: "Special types"
+// expect: error E0416
+
+import @skate.json [Json];
+import @skate.toml [Toml];
+
+type Event = { name: string, payload: Json };
+
+export constant main = (): string => match (Toml.decode(Event, 'name = "launch"')) {
+    failed: Error => failed.message,
+    else => 'read',
+};

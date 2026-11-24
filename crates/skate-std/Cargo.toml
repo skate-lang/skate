@@ -40,6 +40,10 @@ tempfile = "3"
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 jiff = { version = "0.2.38", default-features = false, features = ["std"] }
 regex = { version = "1.13", default-features = false, features = ["std", "unicode", "perf"] }
+# TOML for `src/toml.rs` only, `Toml.decode`'s parser: the version
+# `skate-config` reads `skate.toml` with, so one copy is built. Tables
+# keep their order, so a `Map` has its keys as they were written.
+toml = { version = "1", features = ["preserve_order"] }
 # QR codes (ISO/IEC 18004): Nayuki's reference encoder, one file with
 # no dependencies, called from `src/qr.rs` only. The SVG is ours.
 qrcodegen = "1.8"
