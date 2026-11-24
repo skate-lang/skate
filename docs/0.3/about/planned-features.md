@@ -77,10 +77,11 @@ language as currently designed; this file lists what comes after it.
 - **Worked examples** of what isn't the language's job: a test database
   (tests build their own `Database.configure('sqlite::memory:')` and
   context).
-- **More from doc comments.** `skate doc` writes a standard-library
-  file's page; next, pages for a project's own files, the documentation
-  as JSON, ```` ```sk8 ```` examples run as tests, and pages rendered as
-  HTML, with raw HTML in a comment shown as text.
+- **More from doc comments.** `skate doc` writes one file's page; next,
+  every page of a project at once, into a folder, the documentation as
+  JSON (`--format json`), links from a project's page to the published
+  standard-library pages, ```` ```sk8 ```` examples run as tests, and
+  pages rendered as HTML, with raw HTML in a comment shown as text.
 - **The minimum Skate version against the code and the packages.** From
   1.0, a use of standard-library API newer than `[project] skate` is an
   error, and a project naming an older minimum than one of its packages

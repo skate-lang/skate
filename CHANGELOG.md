@@ -270,12 +270,17 @@ do for you.
 - **The standard library has files in folders**, as a package does:
   `packages/skate/http/status.sk8` is `@skate.http.status`, and its
   page is `std/http/status`.
-- **`skate doc` prints a standard-library file's page** from its doc
-  comments, as Markdown: `skate doc packages/skate/toml.sk8 --name
-  @skate.toml`. `make docs` writes every such page into the version's
-  folder, and a test checks the committed pages are current. Each
-  heading in a doc comment now needs an id, `## Reading {#reading}`
-  (E0770).
+- **`skate doc` prints a file's page** from its doc comments, as
+  Markdown: `skate doc src/lib/users.sk8`. The file's project (the
+  nearest `skate.toml` above it) is checked first, as `skate check`
+  checks it, and the page is titled by the file's import path
+  (`lib.users`, or `@acme.billing.money` in a library); its links to
+  the project's other files are relative to where their pages would
+  sit (`../index.md#Shelf`). A standard-library file is named by its
+  path the same way (`skate doc packages/skate/toml.sk8`), and `make
+  docs` writes every such page into the version's folder, with a test
+  checking the committed pages are current. Each heading in a doc
+  comment now needs an id, `## Reading {#reading}` (E0770).
 - **A program can read TOML.** `import @skate.toml [Toml];`, then
   `Toml.decode(Contents, text)` reads a hand-written file by
   `Json.decode`'s rules: tables into records or a `Map<string, …>`,

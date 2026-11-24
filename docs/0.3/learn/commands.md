@@ -56,7 +56,7 @@ Every tool is a command of `skate`. Each one has a page of its own in [*Tools an
   ```
 
 - **[`skate keys`](../tools/keys.md)** makes a new key for [`@skate.crypto`](../std/crypto.md): `encryption`, or a `signing` key pair.
-- **[`skate doc`](../tools/doc.md)** prints a standard-library file's documentation as Markdown.
+- **[`skate doc`](../tools/doc.md)** prints a file's documentation as Markdown: `skate doc src/lib/users.sk8`.
 - **`skate lsp`** is the language server an editor runs ([*Editor support*](../tools/editors.md)).
 
 A project is configured by its `skate.toml` ([*skate.toml*](../tools/skate-toml.md)): what it may read, write and connect to, and its profiles, such as `development` and `production`.
