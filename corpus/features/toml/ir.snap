@@ -72,7 +72,7 @@ fn index.describeFailure($Value%0: type, text%1: string): string {
     }
 }
 
-fn index.main(): { generic: string, invalid: string, issues: string[], moments: string[], name: string, offsets: string, pages: string, prices: string, published: string, server: string } {
+fn index.main(): { edge: string, generic: string, invalid: string, issues: string[], moments: string[], name: string, offsets: string, pages: string, prices: string, published: string, server: string } {
     let read%5: Site = {
         let result%4: Result<Site, DecodeError | InvalidToml> = {
             let arg0%0: Site = type Site
@@ -118,9 +118,10 @@ fn index.main(): { generic: string, invalid: string, issues: string[], moments: 
             let arg3%19: Validator<Moments> | null = call @skate.toml.Toml.decode#default.rules(arg0%16, arg1%17, arg2%18)
             call @skate.toml.Toml.decode(arg0%16, arg1%17, arg2%18, arg3%19)
         } to Result<Moments, Error>))
-        let written%28: string = call index.describeFailure(type Json, "payload = 1")
-        let written%29: string = call index.describeInvalid("name = \"Manual\"\ntitle = Manual\n")
-        record { written%28, written%29, written%26, written%27, written%20, written%25, written%22, written%24, written%23, written%21 }
+        let written%28: string = call @skate.timestamp.Timestamp.toIso(call index.readMoment("at = 9999-12-30T22:00:00Z"))
+        let written%29: string = call index.describeFailure(type Json, "payload = 1")
+        let written%30: string = call index.describeInvalid("name = \"Manual\"\ntitle = Manual\n")
+        record { written%28, written%29, written%30, written%26, written%27, written%20, written%25, written%22, written%24, written%23, written%21 }
     }
 }
 
@@ -133,7 +134,7 @@ fn index.broken(): string {
 }
 
 fn index.moments(): string {
-    return call @skate.array.string[].join(["opens = 09:00:00", "closes = 17:00:00", "updated = 2026-11-23T09:30:00Z", "starts = 2026-11-23T09:00:00", "leap = 2016-12-31T23:59:60Z", "last = 9999-12-31T23:59:59-00:01", "count = 2026-11-23"]: string[], "\n")
+    return call @skate.array.string[].join(["opens = 09:00:00", "closes = 17:00:00", "updated = 2026-11-23T09:30:00Z", "starts = 2026-11-23T09:00:00", "leap = 2016-12-31T23:59:60Z", "last = 9999-12-30T22:00:01Z", "count = 2026-11-23"]: string[], "\n")
 }
 
 fn index.listIssues#1(issue%0: Issue): string {

@@ -1161,10 +1161,10 @@ impl Decoding<'_, '_> {
             MomentKind::Offset if timestamp && moment.leap_second => format!(
                 "should be `{expected}`, but it's {found}, a leap second, which a `Timestamp` has none of; write the second before it, :59"
             ),
-            // Every year TOML writes is in range but the last, which an
-            // offset west of UTC can carry into the year 10000.
+            // Every instant TOML writes is in range but the year 9999's
+            // last 26 hours, in UTC.
             MomentKind::Offset if timestamp => format!(
-                "should be `{expected}`, but it's {found}, which is after the last instant a `Timestamp` holds, the end of the year 9999 in UTC"
+                "should be `{expected}`, but it's {found}, which is after the last instant a `Timestamp` holds, 9999-12-30T22:00:00.999999Z"
             ),
             MomentKind::LocalDateTime if timestamp => format!(
                 "should be `{expected}`, but it's {found}, which has no offset: Skate has no type for a {what} yet, so add the offset, such as {text}Z for UTC"

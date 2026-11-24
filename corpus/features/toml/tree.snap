@@ -7,7 +7,7 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.toml\""
   WHITESPACE "\n"
-  COMMENT "// expect: { generic: 'the value should be `Json`, which `Toml.decode` doesn\\'t read: TOML has dates and times that JSON can\\'t hold, so name the shape with a record, array or `Map` type', invalid: '2:9 invalid TOML at line 2, column 9: string values must be quoted, expected literal string', issues: ['/server/port should be `u16`, but it\\'s the number 65536', '/pages/0/path should be `string`, but it\\'s missing', '/published should be `Timestamp`, but it\\'s the local date 2026-11-23: Skate has no type for a local date yet, so give it a time and an offset, such as 2026-11-23T00:00:00Z', '/prices should be `Map<string, decimal>`, but it\\'s missing'], moments: ['/opens should be `string`, but it\\'s the local time 09:00:00: Skate has no type for a local time yet, so quote it, \\'09:00:00\\', to read it as a `string`', '/closes should be `null | Timestamp`, but it\\'s the local time 17:00:00', '/updated should be `string`, but it\\'s the offset date-time 2026-11-23T09:30:00Z; quote it, \\'2026-11-23T09:30:00Z\\', to read it as a `string`', '/starts should be `Timestamp`, but it\\'s the local date-time 2026-11-23T09:00:00, which has no offset: Skate has no type for a local date-time yet, so add the offset, such as 2026-11-23T09:00:00Z for UTC', '/leap should be `Timestamp`, but it\\'s the offset date-time 2016-12-31T23:59:60Z, a leap second, which a `Timestamp` has none of; write the second before it, :59', '/last should be `Timestamp`, but it\\'s the offset date-time 9999-12-31T23:59:59-00:01, which is after the last instant a `Timestamp` holds, the end of the year 9999 in UTC', '/count should be `integer`, but it\\'s the local date 2026-11-23'], name: 'Manual', offsets: '2026-11-23T09:30:00Z 2026-11-23T08:30:00Z false', pages: 'Start start true / Templates templates false', prices: 'pear 1.50 / apple 0', published: '2026-11-23T08:30:00Z', server: 'localhost 65535' }"
+  COMMENT "// expect: { edge: '9999-12-30T22:00:00Z', generic: 'the value should be `Json`, which `Toml.decode` doesn\\'t read: TOML has dates and times that JSON can\\'t hold, so name the shape with a record, array or `Map` type', invalid: '2:9 invalid TOML at line 2, column 9: string values must be quoted, expected literal string', issues: ['/server/port should be `u16`, but it\\'s the number 65536', '/pages/0/path should be `string`, but it\\'s missing', '/published should be `Timestamp`, but it\\'s the local date 2026-11-23: Skate has no type for a local date yet, so give it a time and an offset, such as 2026-11-23T00:00:00Z', '/prices should be `Map<string, decimal>`, but it\\'s missing'], moments: ['/opens should be `string`, but it\\'s the local time 09:00:00: Skate has no type for a local time yet, so quote it, \\'09:00:00\\', to read it as a `string`', '/closes should be `null | Timestamp`, but it\\'s the local time 17:00:00', '/updated should be `string`, but it\\'s the offset date-time 2026-11-23T09:30:00Z; quote it, \\'2026-11-23T09:30:00Z\\', to read it as a `string`', '/starts should be `Timestamp`, but it\\'s the local date-time 2026-11-23T09:00:00, which has no offset: Skate has no type for a local date-time yet, so add the offset, such as 2026-11-23T09:00:00Z for UTC', '/leap should be `Timestamp`, but it\\'s the offset date-time 2016-12-31T23:59:60Z, a leap second, which a `Timestamp` has none of; write the second before it, :59', '/last should be `Timestamp`, but it\\'s the offset date-time 9999-12-30T22:00:01Z, which is after the last instant a `Timestamp` holds, 9999-12-30T22:00:00.999999Z', '/count should be `integer`, but it\\'s the local date 2026-11-23'], name: 'Manual', offsets: '2026-11-23T09:30:00Z 2026-11-23T08:30:00Z false', pages: 'Start start true / Templates templates false', prices: 'pear 1.50 / apple 0', published: '2026-11-23T08:30:00Z', server: 'localhost 65535' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -571,9 +571,9 @@ SOURCE_FILE
     WHITESPACE "\n"
     COMMENT "// an offset date-time for a `string`; and three for a `Timestamp`: a"
     WHITESPACE "\n"
-    COMMENT "// local date-time, a leap second, and the year 9999's last second a"
+    COMMENT "// local date-time, a leap second, and the second after a `Timestamp`'s"
     WHITESPACE "\n"
-    COMMENT "// minute west of UTC, which is in the year 10000 there. Last, a date for"
+    COMMENT "// last (the second before it fits: `edge`, in `main`). Last, a date for"
     WHITESPACE "\n"
     COMMENT "// an `integer`, where quoting it wouldn't help."
     WHITESPACE "\n"
@@ -611,7 +611,7 @@ SOURCE_FILE
           COMMA ","
           WHITESPACE "\n    "
           LITERAL
-            STRING "'last = 9999-12-31T23:59:59-00:01'"
+            STRING "'last = 9999-12-30T22:00:01Z'"
           COMMA ","
           WHITESPACE "\n    "
           LITERAL
@@ -1090,6 +1090,17 @@ SOURCE_FILE
         WHITESPACE " "
         RECORD_TYPE
           L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "edge"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
           WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
@@ -1672,6 +1683,29 @@ SOURCE_FILE
                         NAME_REF
                           IDENT "moments"
                         R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "edge"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "readMoment"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'at = 9999-12-30T22:00:00Z'"
+                        R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "toIso"
+                  ARG_LIST
+                    L_PAREN "("
                     R_PAREN ")"
               COMMA ","
               WHITESPACE "\n        "

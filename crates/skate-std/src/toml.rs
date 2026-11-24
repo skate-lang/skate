@@ -256,11 +256,14 @@ mod tests {
         // TOML allows a leap second; a `Timestamp` has none.
         let leap = parse_moment("at = 2016-12-31T23:59:60Z");
         assert_eq!((leap.micros, leap.leap_second), (None, true));
-        // The year 9999's last second, a minute west of UTC, is in the
-        // year 10000 there, past a `Timestamp`'s last; the same second
-        // in UTC is the last it holds.
-        let past = parse_moment("at = 9999-12-31T23:59:59-00:01");
+        // A `Timestamp`'s last second starts at 9999-12-30T22:00:00Z,
+        // a day before the year ends, so every TOML year fits but the
+        // last day of the last; an offset moves the edge with it.
+        let last = parse_moment("at = 9999-12-30T22:00:00Z");
+        assert_eq!(last.micros, Some(253_402_207_200_000_000));
+        let past = parse_moment("at = 9999-12-30T22:00:01Z");
         assert_eq!((past.micros, past.leap_second), (None, false));
-        assert!(parse_moment("at = 9999-12-31T23:59:59Z").micros.is_some());
+        let east = parse_moment("at = 9999-12-30T23:00:00+01:00");
+        assert_eq!(east.micros, last.micros);
     }
 }
