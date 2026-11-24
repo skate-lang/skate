@@ -1,36 +1,194 @@
-// Sessions: what a site remembers about a visitor between requests,
-// kept on the server under a random identifier the visitor's browser
-// holds in a cookie. `import @skate.session [SessionStore];`
-//
-// This file is plain Skate, with no `native` in it: everything it does
-// uses functions any program can call (`request.cookies`, `setCookie`,
-// `Lock`, `bytes.generateRandom`, `hash`, `Json`, `Database`, `Redis`), so a
-// scheme of your own, such as signed tokens, is built from the same
-// parts.
-//
-// A session is opted into in code, and a project that never creates a
-// `SessionStore` has none:
-//
-//     constant sessions = try SessionStore.create(Visitor);
-//
-// - `sessions.read(request)` gives the visitor's data, or `null`. It never
-//   waits, so pages that only read run side by side.
-// - `sessions.update(request, response, change)` waits until no other
-//   request is changing this session, reads it, stores what `change`
-//   makes of it and lets the next one in, all in one call.
-// - For a change around slow work, `sessions.lock(request)` holds the
-//   session until `session.save(response, data)`; `session.release()`
-//   lets the next one in without a change, and to change it after that,
-//   `lock` it again, which reads it fresh.
-// - `sessions.updateExisting(request, change)` changes a session that
-//   exists where no cookie can be sent: from a WebSocket's event, given
-//   `socket.request`.
-// - `sessions.guard(handler)` wraps a `WebSocketHandler` so each
-//   connection lasts only as long as the session its handshake carried,
-//   and keeps that session from going idle while it's open;
-//   `sessions.guardStream(handler)` does the same for an event stream's
-//   `EventStreamHandler`. They're built on `ConnectionGroups`, `Timers`
-//   and a `Channel`, as a scheme of your own could be.
+//! Sessions: what a site remembers about a visitor between requests, a
+//! typed value kept on the server under a random identifier the
+//! visitor's browser holds in a cookie. `import @skate.session
+//! [SessionStore];`
+//!
+//! A session is opted into in code, and a project that never creates a
+//! [SessionStore] has none. This file is plain Skate, with no `native` in
+//! it (a test checks): everything it does uses functions any program can
+//! call (`request.cookies`, `setCookie`, `Lock`, `bytes.generateRandom`,
+//! `hash`, `Json`, `Database`, `Redis`), so a scheme of your own, such as
+//! signed tokens, is built from the same parts.
+//!
+//! **(later):** encryption at rest, a cookie store, saving, locking or
+//! removing a session from a WebSocket's or an event stream's event (a
+//! save with no response), and a lint for a route that reads a session
+//! and upgrades with an unguarded handler. Ending every session of one
+//! user isn't provided: it's the app's, with a `userId` column in a store
+//! of its own.
+//!
+//! ## Reading and changing a session {#sessions}
+//!
+//! ```sk8
+//! import @skate.http [Request, Response];
+//!
+//! type Visitor = { name: string };
+//!
+//! // Kept in `sessions.sqlite`, which `[files] write` must list.
+//! constant sessions = try SessionStore.create(Visitor);
+//!
+//! // A page that reads: never waits, `null` when there's no session.
+//! constant greet = (request: Request, response: Response): Result<Response, Error> => {
+//!     constant visitor = try sessions.read(request);
+//!     return ok(response.setText(`Hello, {visitor?.name ?? 'stranger'}`));
+//! };
+//!
+//! // A handler that writes, in one call.
+//! constant remember = (request: Request, response: Response, name: string): Result<Response, Error> =>
+//!     sessions.update(request, response, (current) => Visitor({ name }));
+//!
+//! // At sign-in, with `lock` and `save`, which `update` is made of.
+//! constant signIn = (request: Request, response: Response, name: string): Result<Response, Error> => {
+//!     constant session = try sessions.lock(request);
+//!     return session.save(response, Visitor({ name }), renew = true);
+//! };
+//! ```
+//!
+//! - [SessionStore.read] gives the visitor's data, or `null`. It never
+//!   waits, so pages that only read run side by side.
+//! - [SessionStore.update] waits until no other request is changing this
+//!   session, reads it, stores what `change` makes of it and lets the
+//!   next one in, all in one call: the usual way to write.
+//! - For a change around slow work, [SessionStore.lock] holds the session
+//!   until [Session.save] or [Session.remove]; [Session.release] lets the
+//!   next request in without a change, and to change it after that,
+//!   `lock` it again, which reads it fresh. A request can lock, save,
+//!   work, then lock and save again: the second `lock` sees what other
+//!   requests saved in between.
+//! - **`renew = true` at sign-in** moves the session to a new identifier
+//!   and removes the old one, so an identifier planted before sign-in is
+//!   worthless.
+//!
+//! In tests, `SessionStore.create(Visitor, Database.configure('sqlite::memory:') ?? panic(…))`
+//! is empty per test. There is no in-memory store, since one would lose
+//! every session on deploy and split them across workers.
+//!
+//! ## How a session is kept {#keeping}
+//!
+//! - **The identifier is 32 random bytes, base64url, and the store keeps
+//!   only its SHA-512**, so a copy of the store opens no session, and an
+//!   identifier the store never issued reads as no session; saving then
+//!   issues a new one rather than adopting it.
+//! - **A session ends `lifetime` (14 days) after it began**, however
+//!   active, and `idle` (1 day) after its last use, a read included;
+//!   either may be `null`. Use is recorded at most every tenth of `idle`,
+//!   so pages that only read rarely write. **A read records it under the
+//!   session's lock, taken only if it's free**, and reads the session
+//!   again first, so it never puts back what a request changing the
+//!   session meanwhile replaced; when the lock is busy (another request,
+//!   or this one, holds it) the use is skipped, and the next read records
+//!   it.
+//! - **The cookie is `__Host-session; Path=/; Secure; HttpOnly;
+//!   SameSite=Lax`**: sent over HTTPS only, to this host only, hidden
+//!   from scripts. It's set only when a session is created or renewed,
+//!   and those responses get `cache-control: no-store`, unless they
+//!   already say how they're cached. **`secure` follows the profile:** on
+//!   in every profile but `development`, which runs on plain HTTP on
+//!   localhost, where the cookie has no `Secure` and no `__Host-` prefix,
+//!   which needs it. `secure = true` or `false` says so whatever the
+//!   profile. `readProfileName()` in `@skate.process` names the profile
+//!   the program runs under.
+//! - **Data that no longer fits `$Data`** (the type changed since it was
+//!   saved) reads as no session, with a warning naming the paths that
+//!   didn't fit; the row is kept. Saved data over 64 KB fails with
+//!   [SessionTooLarge].
+//! - **Only another request holding the session is [SessionBusy]** (429),
+//!   which tells the client to try again; a backend that can't be reached
+//!   fails with its own error (a `ConnectError`, say), a 500, since
+//!   trying again won't help.
+//! - A form another site posts can't ride the session cookie:
+//!   `SameSite=Lax` keeps it off, and the cross-origin check refuses the
+//!   request anyway ([Cross-origin requests](http.md#cross-origin)).
+//!
+//! ## Sessions on a WebSocket {#websockets}
+//!
+//! **A session is read as in a request, from the handshake's request:**
+//! `context.sessions.read(socket.request)`, in any of the connection's
+//! events, gives the session as it is now, so a name changed in another
+//! tab is the name the next message sees; nothing about the visitor is
+//! copied into the connection's state. After the session has ended
+//! there's nothing to read, so what a goodbye in `onClose` needs, it
+//! keeps in the state on purpose. [SessionStore.updateExisting] changes a
+//! session from an event, where no cookie can be sent.
+//!
+//! [SessionStore.guard] wraps a `WebSocketHandler` so each connection
+//! lasts only as long as the session its handshake carried, and keeps
+//! that session from going idle while it's open. It's used where the
+//! connection is accepted:
+//!
+//! ```sk8
+//! import @skate.http [Forbidden, Request, Response, WebSocket, WebSocketHandler];
+//!
+//! type Visitor = { name: string };
+//! type Context = { sessions: SessionStore<Visitor> };
+//!
+//! constant say = (context: Context, socket: WebSocket, state: {}, text: string): Result<{}, Error> => {
+//!     constant visitor = try context.sessions.read(socket.request);
+//!     try socket.sendText(`{visitor?.name ?? 'someone'}: {text}`);
+//!     return ok(state);
+//! };
+//!
+//! constant chat = WebSocketHandler.create(onTextMessage = say);
+//!
+//! constant join = (context: Context, request: Request, response: Response): Result<Response, Error> => {
+//!     // Strangers are refused here; a handshake with no session cookie isn't watched.
+//!     try context.sessions.read(request) ?? fail Forbidden({ reason: 'sign in first' });
+//!     return response.upgrade(request, context.sessions.guard(chat), context);
+//! };
+//! ```
+//!
+//! [SessionStore.guardStream] does the same for an event stream's
+//! `EventStreamHandler` ([Event streams](http.md#event-streams)). Both
+//! are plain Skate over `ConnectionGroups`, `Timers` and a `Channel`, so
+//! a scheme of your own can do the same.
+//!
+//! - **Ending the session closes its connections with 3000**
+//!   (`CloseCode.unauthorized`), reason `session ended`, and `onClose`
+//!   runs as for any close, with `Closed({ code: 3000, reason: 'session
+//!   ended' })`; an event already running finishes first.
+//!   [Session.remove] (sign-out) and [Session.save] with `renew = true`
+//!   (sign-in) close the old session's connections in this process at
+//!   once and announce the end on the store's `endedChannel`, which
+//!   closes them in every process listening; the `lifetime` running out
+//!   closes them at that moment; a session that goes from the backend
+//!   some other way (an administrator's `DELETE`, a `$Data` that no
+//!   longer fits) is found at the connection's next check, within the
+//!   hour. A page treats 3000 as "don't come back". Events aren't checked
+//!   one by one: a handler that mustn't act for a visitor who has just
+//!   signed out reads the session.
+//! - **An open guarded connection keeps its session from going idle**,
+//!   whether anything is said on it or not: each connection is checked
+//!   at the soonest of a tenth of `idle` from then, the end of
+//!   `lifetime`, and an hour, and a check records a use as a read does
+//!   (under the lock, only if it's free). **`lifetime` is never
+//!   extended.** A check that can't reach the backend keeps the
+//!   connection, tries again in 30 seconds, and logs one warning until a
+//!   check reaches it again. A backend that can't be reached as a
+//!   connection opens fails its `onOpen`, closing it 1011, and the client
+//!   tries again. Closing the connection cancels its check.
+//! - **A handshake with no session cookie isn't watched**: the connection
+//!   is anonymous, and `read(socket.request)` is `null`. A cookie for a
+//!   session that has already ended gets as far as `onOpen`, where the
+//!   first check closes it with 3000 before the handler's own `onOpen`
+//!   runs (which still runs, and whose sends then fail); an app that
+//!   reads the session in the route, as most do to learn who is
+//!   connecting, refuses it there.
+//! - **Ended sessions reach other processes through `endedChannel`**
+//!   ([SessionStore.create] says which channel). The store listens in a
+//!   process once it first watches a connection there, and a process
+//!   that never holds one never listens. Without a channel, other
+//!   processes' connections close at their next check, within the hour,
+//!   and the store logs once, as it first watches a connection:
+//!   `sessions: connections are closed when a session ends in this
+//!   process only (give SessionStore.create an endedChannel to reach the
+//!   others)`. An announcement that can't be sent doesn't fail the
+//!   sign-out: this process's connections still close, and a warning says
+//!   the others close at their next check. When announcements may have
+//!   been lost (the channel's `onMissed`), every guarded connection in
+//!   the process closes with 1013, reconnects, and reads its session
+//!   afresh at the handshake. Under `skate test`, a sign-out on a store
+//!   with a channel publishes to it, so the test calls
+//!   `interceptChannels()` first, as for any channel.
 
 import @skate.channel [Channel, ChannelMessage, PublishError];
 import @skate.crypto [hash];
@@ -57,155 +215,11 @@ import @skate.sql [sql, Database, DatabaseError, QueryError];
 import @skate.timestamp [Duration, Timestamp];
 import @skate.typing [opaque];
 
-// Where sessions are kept, for a backend of your own. `key` is the hash
-// of a session's identifier, never the identifier itself, so a copy of
-// the backend opens no session. `text` is the session as JSON; `expires`
-// when it stops being one. `lock` keeps two requests from changing one
-// session at once, among every process that shares the backend: a
-// `Lock`, waiting up to `wait`, and `LockBusy` when another request
-// still held it then (any other failure is the backend's, and a 500).
-// One process's lock, `Lock.acquire`, will do for a backend only one
-// process uses.
-export type SessionBackend = {
-    load: (self: Self, key: string) => Result<string | null, Error>,
-    save: (self: Self, key: string, text: string, expires: Timestamp) => Result<void, Error>,
-    remove: (self: Self, key: string) => Result<void, Error>,
-    removeExpired: (self: Self, at: Timestamp) => Result<void, Error>,
-    lock: (self: Self, key: string, wait: Duration) => Result<Lock, Error>,
-};
-
-// A backend in a database table, `skate_sessions`: `DatabaseBackend({ db })`.
-// Give it a `Database` of its own (a second `Database.configure`), so a
-// handler that rolls back its own transaction can't undo a session's
-// save. Making one does no I/O: the table is created by the first query
-// that finds it missing, so loading a program touches no file. Its lock
-// is this process's: two processes or machines on one database (Postgres)
-// can each change a session at once, and the later save wins.
-export type DatabaseBackend extends SessionBackend = { db: Database };
-
-export constant load = (self: DatabaseBackend, key: string): Result<string | null, Error> => {
-    constant row = try self.withTable(() =>
-        self.db.fetchOneOrNull(
-            type { data: string },
-            sql`SELECT data FROM skate_sessions WHERE key = {key}`,
-        ));
-    return ok(row?.data);
-};
-
-export constant save = (
-    self: DatabaseBackend,
-    key: string,
-    text: string,
-    expires: Timestamp,
-): Result<void, Error> => {
-    try self.withTable(() =>
-        self.db.execute(
-            sql`INSERT INTO skate_sessions (key, data, expires)
-                VALUES ({key}, {text}, {expires.toMicroseconds()})
-                ON CONFLICT (key) DO UPDATE SET data = excluded.data, expires = excluded.expires`,
-        ));
-};
-
-export constant remove = (self: DatabaseBackend, key: string): Result<void, Error> => {
-    try self.withTable(() => self.db.execute(sql`DELETE FROM skate_sessions WHERE key = {key}`));
-};
-
-export constant removeExpired = (self: DatabaseBackend, at: Timestamp): Result<void, Error> => {
-    try self.withTable(() =>
-        self.db.execute(sql`DELETE FROM skate_sessions WHERE expires <= {at.toMicroseconds()}`));
-};
-
-export constant lock = (
-    self: DatabaseBackend,
-    key: string,
-    wait: Duration,
-): Result<Lock, Error> => {
-    constant held = try Lock.acquire(`session/{key}`, wait);
-    return ok(held);
-};
-
-// Runs `query`, and if the table isn't there yet, creates it and runs
-// `query` again. Every query is safe to run twice. Two first requests
-// at once may both create it: `IF NOT EXISTS` makes the second do
-// nothing, and where the database refuses it anyway (Postgres can, for
-// two at the same moment) the table is there by then, so the query runs.
-constant withTable = (
-    self: DatabaseBackend,
-    query: () => Result<$Value, Error>,
-): Result<$Value, Error> => {
-    constant first = query();
-    if (first is failed: QueryError) {
-        if (isMissingTable(failed)) {
-            // `expires` is in microseconds, which outgrow Postgres's
-            // 32-bit `INTEGER`; SQLite's integers are 64-bit either way.
-            constant created = self.db.execute(
-                sql`CREATE TABLE IF NOT EXISTS skate_sessions (
-                    key TEXT PRIMARY KEY,
-                    data TEXT NOT NULL,
-                    expires BIGINT NOT NULL
-                )`,
-            );
-            if (created is refused: DatabaseError) {
-                // Still missing, and why: the reason the table couldn't
-                // be made, not that it isn't there.
-                return query().catch((error) => failure(refused));
-            }
-            return query();
-        }
-    }
-    return first;
-};
-
-// The table isn't there: SQLite's message, or Postgres's
-// `undefined_table`.
-constant isMissingTable = (error: QueryError): boolean =>
-    error.code == '42P01' || error.reason == 'no such table: skate_sessions';
-
-// A backend on a Redis server: `RedisBackend({ redis })`. Each session is
-// one key, `skate:session:{key}`, which Redis itself removes when the
-// session expires, and its lock is the server's, so every process using
-// the server waits for the others. Keep sessions on a server configured
-// to keep what it's given (`maxmemory-policy noeviction`), not on one
-// used as a cache, which drops keys when its memory is full. Two apps on
-// one server share the key names: give each its own database number in
-// the URL.
-export type RedisBackend extends SessionBackend = { redis: Redis };
-
-export constant load = (self: RedisBackend, key: string): Result<string | null, Error> => {
-    constant text = try self.redis.call(string | null, redis`GET skate:session:{key}`);
-    return ok(text);
-};
-
-export constant save = (
-    self: RedisBackend,
-    key: string,
-    text: string,
-    expires: Timestamp,
-): Result<void, Error> => {
-    try self.redis.call(
-        Done,
-        redis`SET skate:session:{key} {text} PXAT {expires.toMilliseconds()}`,
-    );
-};
-
-export constant remove = (self: RedisBackend, key: string): Result<void, Error> => {
-    try self.redis.call(integer, redis`DEL skate:session:{key}`);
-};
-
-// Nothing to do: Redis removes each session at its own expiry.
-export constant removeExpired = (self: RedisBackend, at: Timestamp): Result<void, Error> => {};
-
-export constant lock = (self: RedisBackend, key: string, wait: Duration): Result<Lock, Error> => {
-    constant held = try self.redis.lock(`skate:session-lock:{key}`, wait);
-    return ok(held);
-};
-
-// What `SET` answers.
-type Done = 'OK';
-
-// The settings, fixed for the program, and what this process keeps for
-// the connections `guard` watches: made once by `SessionStore.create`,
-// at the top level, where every run reaches the same one.
+/// Where a program's sessions are kept, each holding a `$Data`, with
+/// their settings, fixed for the program, and what this process keeps for
+/// the connections [SessionStore.guard] watches: made once by
+/// [SessionStore.create], at the top level, so every request, script or
+/// test reaches the same one.
 export type SessionStore<$Data> = {
     private backend: SessionBackend,
     private lifetime: Duration,
@@ -229,29 +243,39 @@ export type SessionStore<$Data> = {
 // reached by a connection's check (until a check reaches it again).
 type Told = { thisProcessOnly: boolean, unreachable: boolean };
 
-// Sessions holding a `$Data` each. `backend` is where they're kept: by
-// default the SQLite file `sessions.sqlite` in the working directory (it
-// must be in `skate.toml`'s `[files] write`), or a `Database` (another
-// file: `try Database.configure('sqlite:visitors.sqlite')`), or a
-// `Redis`, or a backend of your own. Making the store does no I/O: the file is opened,
-// and its table made, by the first request that reads or saves a
-// session, so a file that can't be opened fails that request; what can
-// fail here is a setting, such as a file `skate.toml` doesn't list. A
-// session lasts `lifetime` from when it began, however busy (14 days by
-// default), and ends sooner after `idle` unused (a day; `null` for no
-// limit). The cookie is `__Host-session`: sent over HTTPS only,
-// to this host only, hidden from scripts. `secure` is that, and is on
-// in every profile but `development`, which runs on `http://localhost`.
-// A request that wants to change a session waits up to `lockWait` for
-// another one to finish.
-//
-// `endedChannel` is where a session that ends is announced, so that the
-// connections `guard` watches in other processes close too. A `Redis`
-// backend announces on that server, on `skate:session-ended`, unless
-// given another. Any other backend announces nowhere unless given one:
-// on Postgres, `endedChannel = try Channel.configure(db,
-// 'session_ended')`; one SQLite file is served by one process, which
-// needs none.
+/// Sessions holding a `$Data` each. `backend` is where they're kept: by
+/// default the SQLite file `sessions.sqlite` in the working directory (it
+/// must be in `skate.toml`'s `[files] write`), or a `Database` (another
+/// file: `try Database.configure('sqlite:visitors.sqlite')`, or
+/// Postgres), kept as a [DatabaseBackend] keeps it, or a `Redis`, kept
+/// as a [RedisBackend] keeps it, or a [SessionBackend] of your own.
+///
+/// **Making the store does no I/O**, as `Database.configure` does none:
+/// the file is opened, and its table made, by the first request that
+/// reads or saves a session, so loading the program (`skate serve`,
+/// `skate test`) touches no file, and a file that can't be opened fails
+/// that request with a `ConnectError` saying why. What can fail here is
+/// a setting, such as a file `skate.toml` doesn't list, so it's meant
+/// for the top level with `try`.
+///
+/// A session lasts `lifetime` from when it began, however busy (14 days
+/// by default), and ends sooner after `idle` unused (a day; `null` for no
+/// limit). The cookie is named `cookie` with the `__Host-` prefix,
+/// `__Host-session`: sent over HTTPS only, to this host only, hidden from
+/// scripts. `secure` is that (without it, the prefix is left off), and is
+/// on in every profile but `development`, which runs on
+/// `http://localhost`; `true` or `false` says so whatever the profile. A
+/// request that wants to change a session waits up to `lockWait` for
+/// another one to finish.
+///
+/// `endedChannel` is the `Channel` a session that ends is announced on,
+/// so that the connections [SessionStore.guard] watches in other
+/// processes close at once. **A `Redis` backend announces on that
+/// server, on `skate:session-ended`, with nothing written**, unless
+/// given another. Any other backend announces nowhere unless given one:
+/// on Postgres, `endedChannel = try Channel.configure(db,
+/// 'session_ended')`; one SQLite file is served by one process, which
+/// needs none.
 export constant SessionStore.create = (
     $Data: type extends Data,
     backend: Database | Redis | SessionBackend | null = null,
@@ -294,17 +318,24 @@ type SessionId = opaque(string);
 
 constant textOf = (id: SessionId): string => id;
 
-// A session a request has locked: its data (`null` for none yet), and
-// what saving it needs. Save, remove or release it once; the lock is
-// given back then, or when the request ends. A new session (no cookie
-// yet) holds a lock of its own too, so it can't be saved twice either.
+/// A session a request has locked, from [SessionStore.lock]: its data,
+/// and what saving it needs.
+///
+/// **A `Session` is saved, removed or released once:** each gives the
+/// lock back, which is otherwise given back when the request, script or
+/// test is done. Saving or removing a session whose lock is gone panics,
+/// since another request may have changed the session since; `lock` it
+/// again, which waits and reads it fresh. A new session (no cookie yet)
+/// holds a lock of its own too, so it can't be saved twice either.
 export type Session<$Data> = {
+    /// The visitor's data as it was when the lock was taken, or `null`
+    /// when there's no session yet.
     data: $Data | null,
     private id: SessionId | null,
     private lock: Lock,
     private sessions: SessionStore<$Data>,
-    // Whether this session still keeps other requests out: `false` once
-    // `save`, `remove` or `release` gave the lock back.
+    /// Whether this session still keeps other requests out: `false` once
+    /// `save`, `remove` or `release` gave the lock back.
     getter held: boolean = (self) => self.lock.held,
 };
 
@@ -312,15 +343,17 @@ export type Session<$Data> = {
 // data, as JSON.
 type Stored = { created: Timestamp, seen: Timestamp, data: Json };
 
-// Another request was still changing this session after `lockWait`: the
-// client is told to try again (429).
+/// Another request was still changing this session after `lockWait`: the
+/// client is told to try again (429). Only another request holding the
+/// session is `SessionBusy`; a backend that can't be reached fails with
+/// its own error, a 500.
 export type SessionBusy extends HttpError = {
     getter message: string = (self) => 'another request is still changing this session; try again',
     getter status: integer = (self) => Status.tooManyRequests,
 };
 
-// The session's data, encoded, is over 64 KB: a session holds who the
-// visitor is, not what they've been looking at.
+/// The session's data, encoded, is over 64 KB: a session holds who the
+/// visitor is, not what they've been looking at.
 export type SessionTooLarge extends Error = {
     size: integer,
     getter message: string = (self) =>
@@ -414,10 +447,16 @@ constant recordUse = (
     try self.write(key, Stored({ ...fresh, seen: at }));
 };
 
-// The session the request carries, or `null`. It doesn't wait: a write
-// in flight may finish after this reads. With `waitForWriter`, it waits
-// for one (up to `lockWait`, then `SessionBusy`), for the page right
-// after a change that must show it.
+/// The visitor's data from the session the request carries, or `null`
+/// when it carries none, or one that has ended. It reads what's stored
+/// and doesn't wait: a write in flight may finish after this reads. With
+/// `waitForWriter`, it waits for one (up to `lockWait`, then
+/// [SessionBusy], a 429), for the page right after a change that must
+/// show it, such as the one after "add to cart". A read records the
+/// session's use, as [How a session is kept](#keeping) says.
+///
+/// On a WebSocket or an event stream, `read(socket.request)` reads the
+/// session as it is now, in any of the connection's events.
 export constant read = (
     self: SessionStore<$Data extends Data>,
     request: Request<$Params>,
@@ -430,8 +469,11 @@ export constant read = (
     return self.find($Data, id, held = true);
 };
 
-// Waits until no other request is changing the session, then reads it.
-// The lock is held until `save` or `remove`, or the request's end.
+/// Waits until no other request is changing the session (up to
+/// `lockWait`, 5 s by default, then [SessionBusy]), then reads it: a
+/// [Session] whose `data` is the value or `null`. The lock is held until
+/// [Session.save], [Session.remove] or [Session.release], or until the
+/// request is done.
 export constant lock = (
     self: SessionStore<$Data extends Data>,
     request: Request<$Params>,
@@ -468,10 +510,12 @@ constant locked = (self: SessionStore<$Data>, key: string): Result<Lock, Error> 
     self.backend.lock(key, self.lockWait).catch((error) =>
         failure((error is LockBusy) ? SessionBusy({}) : error));
 
-// Changes the session in one call: waits until no other request is
-// changing it, reads it, stores what `change` makes of its data (`null`
-// when there's none yet), and lets the next request in. The response
-// comes back with the cookie when the session is new.
+/// Changes the session in one call: waits until no other request is
+/// changing it, reads it, stores what `change` makes of its data (`null`
+/// when there's none yet), and lets the next request in: the usual way to
+/// write. The response comes back with the cookie when the session is
+/// new. [SessionStore.lock], [Session.save] and [Session.release], which
+/// it's made of, are for changes around slow work.
 export constant update = (
     self: SessionStore<$Data extends Data>,
     request: Request<$Params>,
@@ -482,15 +526,21 @@ export constant update = (
     return session.save(response, change(session.data));
 };
 
-// Changes a session that exists, where no cookie can be sent, such as a
-// WebSocket's event given `socket.request`: waits until no other request
-// is changing it (up to `lockWait`, then `SessionBusy`), reads it,
-// stores what `change` makes of its data, and lets the next one in.
-// When the request carries no session, or one that has ended, it fails
-// with `SessionEnded` and `change` isn't called: a new session needs a
-// cookie, which only a response can send. In an event, a `SessionBusy`
-// passed on with `try` closes the connection with 1011, so `.catch` it
-// there.
+/// Changes a session that exists, where no cookie can be sent, such as a
+/// WebSocket's event given `socket.request`: waits until no other request
+/// is changing it (up to `lockWait`, then [SessionBusy]), as
+/// [SessionStore.update] does, gives `change` its data (never `null`),
+/// stores what it returns, and lets the next one in. It works in a
+/// request handler too.
+///
+/// When the request carries no session, or one that has ended, it fails
+/// with [SessionEnded] and `change` isn't called: starting, renewing and
+/// removing a session need a `Set-Cookie`, which only a request's
+/// response carries, so signing in and out stay requests. In an event, a
+/// `SessionBusy` passed on with `try` closes the connection with 1011, so
+/// `.catch` it there; a session holds who the visitor is, and what
+/// changes with every message belongs in the connection's state or the
+/// database.
 export constant updateExisting = (
     self: SessionStore<$Data extends Data>,
     request: Request<$Params>,
@@ -506,17 +556,18 @@ export constant updateExisting = (
     try session.rewrite(id, change(current), Timestamp.now());
 };
 
-// There's no session to change: the request carried none, or one that
-// has ended (signed out, renewed, or past its time).
+/// There's no session to change: the request carried none, or one that
+/// has ended (signed out, renewed, or past its time).
 export type SessionEnded extends Error = {
     getter message: string = (self) =>
         'there is no session to change: the visitor has none, or theirs has ended, and starting one needs a response to send its cookie: start it in a request handler, with `update` or `lock`',
 };
 
-// Stores `data` and gives the lock back. A new session, or one renewed
-// (`renew = true`, at sign-in, so an identifier from before can't follow
-// the visitor in), gets a new identifier: the response comes back with
-// its cookie, and the old session is removed.
+/// Stores `data` and gives the lock back. A new session, or one renewed
+/// (`renew = true`, at sign-in, so an identifier from before can't follow
+/// the visitor in), gets a new identifier: the response comes back with
+/// its cookie, and the old session is removed and its guarded
+/// connections closed. Data over 64 KB fails with [SessionTooLarge].
 export constant save = (
     self: Session<$Data extends Data>,
     response: Response,
@@ -556,8 +607,9 @@ export constant save = (
     );
 };
 
-// Ends the session: removes it, gives the lock back, and tells the
-// browser to forget the cookie (at sign-out).
+/// Ends the session: removes it, gives the lock back, tells the browser
+/// to forget the cookie (at sign-out), and closes its guarded
+/// connections.
 export constant remove = (self: Session<$Data>, response: Response): Result<Response, Error> => {
     self.mustHold('remove');
     constant sessions = self.sessions;
@@ -591,11 +643,11 @@ constant rewrite = (
     self.lock.release();
 };
 
-// Gives the lock back without saving, so other requests can change the
-// session while this one goes on with something slow. The data this
-// session read may then be out of date: to change the session later,
-// `lock` it again, which waits and reads it fresh. Does nothing if the
-// lock was already given back.
+/// Gives the lock back without saving, so other requests can change the
+/// session while this one goes on with something slow. The data this
+/// session read may then be out of date: to change the session later,
+/// `lock` it again, which waits and reads it fresh. Does nothing if the
+/// lock was already given back.
 export constant release = (self: Session<$Data>): void => self.lock.release();
 
 // Saving or removing writes over what's stored, which is only safe
@@ -627,24 +679,25 @@ constant noStore = (response: Response): Response =>
 
 // ---- connections that last as long as their session ----
 
-// `handler`, for connections that last only as long as the session
-// their handshake carried, given where the connection is accepted:
-// `response.upgrade(request, context.sessions.guard(chat), context)`.
-//
-// Ending the session (`remove`, `save` with `renew`, its `lifetime`
-// running out, or its going from the backend some other way) closes its
-// connections with 3000 (`CloseCode.unauthorized`), reason `session
-// ended`, and `onClose` runs as for any close. That's at once in this
-// process and in the others `endedChannel` reaches; a session removed
-// behind the store's back is found within the hour. While a connection
-// is open its session doesn't go idle, said anything or not, but it
-// still ends at its `lifetime`.
-//
-// A handshake with no session cookie isn't watched. One whose session
-// has already ended is closed as it opens, before `handler`'s `onOpen`
-// runs, so a send there fails: refuse it in the route, with the `read`
-// that says who is connecting. Each event reads the session afresh with
-// `read(socket.request)`, which is `null` once it has ended.
+/// `handler`, for connections that last only as long as the session
+/// their handshake carried, given where the connection is accepted:
+/// `response.upgrade(request, context.sessions.guard(chat), context)`.
+///
+/// Ending the session (`remove`, `save` with `renew`, its `lifetime`
+/// running out, or its going from the backend some other way) closes its
+/// connections with 3000 (`CloseCode.unauthorized`), reason `session
+/// ended`, and `onClose` runs as for any close. That's at once in this
+/// process and in the others `endedChannel` reaches; a session removed
+/// behind the store's back is found within the hour. While a connection
+/// is open its session doesn't go idle, said anything or not, but it
+/// still ends at its `lifetime`.
+///
+/// A handshake with no session cookie isn't watched. One whose session
+/// has already ended is closed as it opens, before `handler`'s `onOpen`
+/// runs, so a send there fails: refuse it in the route, with the `read`
+/// that says who is connecting. Each event reads the session afresh with
+/// `read(socket.request)`, which is `null` once it has ended.
+/// [Sessions on a WebSocket](#websockets) has the rest.
 export constant guard = (
     self: SessionStore<$Data extends Data>,
     handler: WebSocketHandler<$Context, $State>,
@@ -683,14 +736,16 @@ export constant guard = (
     );
 };
 
-// `handler`, for event streams that last only as long as the session
-// their request carried, as `guard` does for a WebSocket, given where
-// the stream is answered: `response.setEventStream(request,
-// context.sessions.guardStream(feed), context)`. Ending the session ends
-// the stream (a stream has no close code; the page's `EventSource`
-// reconnects, and its request is refused or unwatched like any other),
-// and an open stream keeps its session from going idle, but not past
-// its `lifetime`.
+/// `handler`, for event streams that last only as long as the session
+/// their request carried, as `guard` does for a WebSocket, given where
+/// the stream is answered: `response.setEventStream(request,
+/// context.sessions.guardStream(feed), context)`. Ending the session ends
+/// the stream, `onClose` running (a stream has no close code; the page's
+/// `EventSource` reconnects, and its new request is refused or unwatched
+/// like any other), and an open stream keeps its session from going idle
+/// as a connection does, but not past its `lifetime`. It's a name of its
+/// own because the two handlers are two types, and Skate has no
+/// overloading.
 export constant guardStream = (
     self: SessionStore<$Data extends Data>,
     handler: EventStreamHandler<$Context, $State>,
@@ -898,3 +953,181 @@ constant recheckAll = (connections: ConnectionGroups, channel: string): Result<v
     connections.closeAll(CloseCode.tryAgainLater, 'checking sessions again');
     return ok();
 };
+
+// ---- where sessions are kept ----
+
+/// Where sessions are kept, for a backend of your own. `key` is the hash
+/// of a session's identifier, never the identifier itself, so a copy of
+/// the backend opens no session. `text` is the session as JSON; `expires`
+/// when it stops being one. `lock` keeps two requests from changing one
+/// session at once, among every process that shares the backend: a
+/// `Lock`, waiting up to `wait`, and `LockBusy` when another request
+/// still held it then (any other failure is the backend's, and a 500).
+/// One process's lock, `` Lock.acquire(`session/{key}`, wait) ``, will do
+/// for a backend only one process uses. Give one to [SessionStore.create]
+/// as its `backend`.
+export type SessionBackend = {
+    /// The text kept under `key`, or `null` when there's none.
+    load: (self: Self, key: string) => Result<string | null, Error>,
+    /// Keeps `text` under `key`, replacing what was there, until `expires`.
+    save: (self: Self, key: string, text: string, expires: Timestamp) => Result<void, Error>,
+    /// Forgets what's kept under `key`, if anything is.
+    remove: (self: Self, key: string) => Result<void, Error>,
+    /// Forgets every session that expired at or before `at`.
+    removeExpired: (self: Self, at: Timestamp) => Result<void, Error>,
+    /// The lock on the session under `key`, waiting up to `wait` for it,
+    /// then `LockBusy`.
+    lock: (self: Self, key: string, wait: Duration) => Result<Lock, Error>,
+};
+
+/// A backend in a database table, `skate_sessions`: `DatabaseBackend({ db })`,
+/// or a `Database` given to [SessionStore.create] as its `backend`. Give
+/// it a `Database` of its own (a second `Database.configure`), so a
+/// handler that rolls back its own transaction can't undo a session's
+/// save, and sessions don't contend with the app's writes. Making one
+/// does no I/O: the table is created by the first query that finds it
+/// missing (two first requests at once both succeed), so loading a
+/// program (`skate serve`, `skate test`) touches no file. Expired
+/// sessions are removed whenever one is created.
+///
+/// **Its lock is this process's own** (`Lock.acquire`): two processes or
+/// machines on one database (Postgres) can each change a session at
+/// once, and the later save wins. A lock in the database itself, so that
+/// it holds across machines, is **(later)**; until then, sessions shared
+/// by several processes belong in Redis.
+export type DatabaseBackend extends SessionBackend = { db: Database };
+
+/// The session kept under `key`, from the table.
+export constant load = (self: DatabaseBackend, key: string): Result<string | null, Error> => {
+    constant row = try self.withTable(() =>
+        self.db.fetchOneOrNull(
+            type { data: string },
+            sql`SELECT data FROM skate_sessions WHERE key = {key}`,
+        ));
+    return ok(row?.data);
+};
+
+/// Keeps the session under `key` in the table, replacing what was there.
+export constant save = (
+    self: DatabaseBackend,
+    key: string,
+    text: string,
+    expires: Timestamp,
+): Result<void, Error> => {
+    try self.withTable(() =>
+        self.db.execute(
+            sql`INSERT INTO skate_sessions (key, data, expires)
+                VALUES ({key}, {text}, {expires.toMicroseconds()})
+                ON CONFLICT (key) DO UPDATE SET data = excluded.data, expires = excluded.expires`,
+        ));
+};
+
+/// Deletes the session under `key` from the table.
+export constant remove = (self: DatabaseBackend, key: string): Result<void, Error> => {
+    try self.withTable(() => self.db.execute(sql`DELETE FROM skate_sessions WHERE key = {key}`));
+};
+
+/// Deletes every session that expired at or before `at` from the table.
+export constant removeExpired = (self: DatabaseBackend, at: Timestamp): Result<void, Error> => {
+    try self.withTable(() =>
+        self.db.execute(sql`DELETE FROM skate_sessions WHERE expires <= {at.toMicroseconds()}`));
+};
+
+/// This process's lock on the session under `key`, `Lock.acquire`.
+export constant lock = (
+    self: DatabaseBackend,
+    key: string,
+    wait: Duration,
+): Result<Lock, Error> => {
+    constant held = try Lock.acquire(`session/{key}`, wait);
+    return ok(held);
+};
+
+// Runs `query`, and if the table isn't there yet, creates it and runs
+// `query` again. Every query is safe to run twice. Two first requests
+// at once may both create it: `IF NOT EXISTS` makes the second do
+// nothing, and where the database refuses it anyway (Postgres can, for
+// two at the same moment) the table is there by then, so the query runs.
+constant withTable = (
+    self: DatabaseBackend,
+    query: () => Result<$Value, Error>,
+): Result<$Value, Error> => {
+    constant first = query();
+    if (first is failed: QueryError) {
+        if (isMissingTable(failed)) {
+            // `expires` is in microseconds, which outgrow Postgres's
+            // 32-bit `INTEGER`; SQLite's integers are 64-bit either way.
+            constant created = self.db.execute(
+                sql`CREATE TABLE IF NOT EXISTS skate_sessions (
+                    key TEXT PRIMARY KEY,
+                    data TEXT NOT NULL,
+                    expires BIGINT NOT NULL
+                )`,
+            );
+            if (created is refused: DatabaseError) {
+                // Still missing, and why: the reason the table couldn't
+                // be made, not that it isn't there.
+                return query().catch((error) => failure(refused));
+            }
+            return query();
+        }
+    }
+    return first;
+};
+
+// The table isn't there: SQLite's message, or Postgres's
+// `undefined_table`.
+constant isMissingTable = (error: QueryError): boolean =>
+    error.code == '42P01' || error.reason == 'no such table: skate_sessions';
+
+/// A backend on a Redis server: `RedisBackend({ redis })`, or a `Redis`
+/// given to [SessionStore.create] as its `backend`. Each session is one
+/// key, `skate:session:{key}`, which Redis itself removes when the
+/// session expires, so `removeExpired` has nothing to do, and its lock is
+/// the server's, so every process using the server waits for the others.
+///
+/// **Keep sessions on a server configured to keep what it's given**
+/// (`maxmemory-policy noeviction`), not on one used as a cache, which
+/// drops keys when its memory is full, and with them the visitors'
+/// sessions. Two apps on one server share the key names: give each its
+/// own database number in the URL (`redis://cache.internal/2`).
+export type RedisBackend extends SessionBackend = { redis: Redis };
+
+/// The session kept under `key`, from `skate:session:{key}`.
+export constant load = (self: RedisBackend, key: string): Result<string | null, Error> => {
+    constant text = try self.redis.call(string | null, redis`GET skate:session:{key}`);
+    return ok(text);
+};
+
+/// Sets `skate:session:{key}` to the session, to expire when it does
+/// (`SET … PXAT`), so Redis removes it by itself.
+export constant save = (
+    self: RedisBackend,
+    key: string,
+    text: string,
+    expires: Timestamp,
+): Result<void, Error> => {
+    try self.redis.call(
+        Done,
+        redis`SET skate:session:{key} {text} PXAT {expires.toMilliseconds()}`,
+    );
+};
+
+/// Deletes `skate:session:{key}`.
+export constant remove = (self: RedisBackend, key: string): Result<void, Error> => {
+    try self.redis.call(integer, redis`DEL skate:session:{key}`);
+};
+
+/// Does nothing: Redis removes each session at its own expiry.
+export constant removeExpired = (self: RedisBackend, at: Timestamp): Result<void, Error> => {};
+
+/// The server's lock on the session, `cache.lock` on
+/// `skate:session-lock:{key}`, so requests in every process using the
+/// server wait for each other.
+export constant lock = (self: RedisBackend, key: string, wait: Duration): Result<Lock, Error> => {
+    constant held = try self.redis.lock(`skate:session-lock:{key}`, wait);
+    return ok(held);
+};
+
+// What `SET` answers.
+type Done = 'OK';

@@ -1,15 +1,47 @@
-// HTML templates: html`<p>{name}</p>`.
+//! HTML templates, `` html`<p>{name}</p>` ``, and a whole page built
+//! from one: [Page] writes the document every page needs, and each route
+//! gives it a title and a body. The rules for templates themselves, where
+//! a hole sits and how it's escaped, are in
+//! [*Templates*](../language/templates.md).
+//!
+//! ## A whole page {#whole-page}
+//!
+//! What every page of a site shares, then what one route adds:
+//!
+//! ```sk8
+//! // Once, for the whole site:
+//! constant page = Page.create(favicon = '/icon.svg')
+//!     .addStylesheet('/css/site.css')
+//!     .addScript('/js/app.js')
+//!     .addMeta('description', 'Recipes from our kitchen');
+//!
+//! // In a route:
+//! constant entryPage = (title: string): Html => page
+//!     .addStylesheet('/css/entry.css')
+//!     .finish({ title, body: html`<h1>{title}</h1>` });
+//! ```
+//!
+//! Each addition gives back a `Page` whose head is still open, so tags
+//! come out in the order they were added. [Page] is written in Skate, in
+//! this file, as any function returning `Html` could be.
 
+/// Markup, built by an `html` template. `$Params` are the placeholders it
+/// still has open (`{$title}`), filled with `fill`; `Html` alone
+/// (`Html<{}>`) has none, as `string` is `Text<{}>`. There is no
+/// conversion between `Html` and `string` either way.
 export type Html<$Params> = native;
 
+/// The tag of an HTML template: `` html`<p>{name}</p>` `` is an [Html],
+/// with each hole escaped by where it sits.
 export constant html = native;
 
-/// The `<meta>` names `addMeta` takes: those whose `content` is text
-/// for people to read. Any other tag is written with `addToHead`.
+/// The `<meta>` names [Page.addMeta] takes: those whose `content` is text
+/// for people to read. Any other tag is written with [Page.addToHead].
 export type AllowedMetaName = 'description' | 'author' | 'keywords';
 
 /// A whole HTML document, waiting for its `title`, its `body` and anything
-/// more its `head` needs. Build the parts every page shares once, as a
+/// more its `head` needs: an `html` template of a document, with `{$head}`
+/// and `{$body}` still open. Build the parts every page shares once, as a
 /// top-level constant, and finish it in each route:
 ///
 /// ```sk8
@@ -18,9 +50,10 @@ export type AllowedMetaName = 'description' | 'author' | 'keywords';
 /// ```
 export type Page = Html<{ title: string, body: Html, head: Html }>;
 
-/// A page with nothing in it yet. It sets the document's language, its
-/// character set (UTF-8) and the viewport phones need; it adds no heading
-/// of its own.
+/// A page with nothing in it yet: the doctype, `<html lang>` with
+/// `language`, its character set (UTF-8), the viewport phones need, its
+/// `<title>`, and the favicon's `<link rel="icon">` when one is given. It
+/// adds no heading of its own.
 export constant Page.create = (language: string = 'en', favicon: string | null = null): Page => html`<!DOCTYPE html>
 <html lang="{language}">
 <head>
@@ -37,7 +70,8 @@ export constant Page.create = (language: string = 'en', favicon: string | null =
 // Each addition fills `head` with its tag and a new `{$head}`, so the
 // head stays open for the next one until `finish` closes it.
 
-/// Adds a stylesheet to the page's head, after any added before it.
+/// Adds a stylesheet to the page's head, after any added before it. The
+/// URL goes through the same check as any `href`.
 export constant addStylesheet = (self: Page, url: string): Page => self.fill({
     head: html`
 <link rel="stylesheet" href="{url}">{$head}`,
@@ -45,6 +79,7 @@ export constant addStylesheet = (self: Page, url: string): Page => self.fill({
 
 /// Adds a script to the page's head. It loads while the page is read and
 /// runs once it has been (`defer`), in the order the scripts were added.
+/// The URL goes through the same check as any `src`.
 export constant addScript = (self: Page, url: string): Page => self.fill({
     head: html`
 <script src="{url}" defer></script>{$head}`,
@@ -52,7 +87,8 @@ export constant addScript = (self: Page, url: string): Page => self.fill({
 
 /// Adds a `<meta name="…" content="…">` tag to the page's head: its
 /// description, which search engines may show under its title, its
-/// author or its keywords. `content` is escaped.
+/// author or its keywords. `content` is escaped. Any other tag is written
+/// with [Page.addToHead].
 export constant addMeta = (self: Page, name: AllowedMetaName, content: string): Page => self.fill({
     head: html`
 <meta name="{name}" content="{content}">{$head}`,
@@ -66,5 +102,9 @@ export constant addToHead = (self: Page, markup: Html): Page => self.fill({
 
 /// Gives the page its `title` and `body` and closes its head, so it is
 /// finished and can be sent.
+///
+/// Leaving out `title` or `body` is an error at the call (E0305). A page
+/// sent without `finish` is refused where a finished one is needed
+/// (E0604), naming what's still open, with `.finish({ … })` as the fix.
 export constant finish = (self: Page, content: { title: string, body: Html }): Html =>
     self.fill({ title: content.title, body: content.body, head: html`` });

@@ -18,15 +18,7 @@ use skate_semantics::STD_FILES;
 /// comment: then `make docs` writes the page at the same address from
 /// the file's doc comments, and it comes off this list. The list has to
 /// empty. (That a generated page is current is `std_pages.rs`'s check.)
-const NOT_YET_GENERATED: &[&str] = &[
-    "std/embed",
-    "std/html",
-    "std/http",
-    "std/image",
-    "std/markdown",
-    "std/qr",
-    "std/session",
-];
+const NOT_YET_GENERATED: &[&str] = &["std/embed", "std/http", "std/image", "std/qr"];
 
 fn name(page: &str) -> String {
     format!("docs/{}/{page}.md", read_docs_version())
