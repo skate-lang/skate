@@ -29,16 +29,19 @@ corpus/features/loop_control/
 
 ```sk8
 // feature: `break` and `continue`, in `for` and `while`
-// describes: "Control flow"
+// describes: "language/control-flow"
 // expect: { firstEven: 4, skipped: 3, tries: 3 }
 ```
 
 - **`feature`** says in words what the case proves. A failure quotes it,
   so write it for someone reading the failure.
-- **`describes`** names the headings of `docs/language.md` the case
-  proves, in double quotes, as many as apply. They're checked: renaming a
-  section, or describing a feature nothing covers, fails here instead of
-  going unnoticed.
+- **`describes`** names the parts of the documentation in
+  `docs/<minor>/` the case proves, in double quotes, as many as apply: a
+  page by its path without `.md` (`"language/generics"`), a section by
+  its page and heading id (`"language/records#field-defaults"`), or a
+  standard-library file by its import path (`"@skate.redis"`). They're
+  checked: renaming or moving a section, or describing a feature nothing
+  covers, fails here instead of going unnoticed.
 - **`expect`** is the text `main`'s result renders as, followed by what
   it wrote to standard output and standard error, if anything, each as
   a quoted string: `null stdout: "one\ntwo\n" stderr: "three\n"`. For code the
@@ -120,21 +123,23 @@ shrink — every line in it is a case somebody still has to write.
 
 ## What belongs here
 
-A case for every feature `docs/language.md` describes without a
+A case for every feature `docs/<minor>/` describes without a
 **(later)** marker. The other corpora stay as they are: `corpus/ok` and
 `corpus/err` for the parser's own output, `corpus/semantic` for the
 checker's diagnostics, `corpus/vm` for the runtime's behaviour under
 limits and failure. This corpus is for proving a feature works end to
 end.
 
-Three sections of `docs/language.md` have no case here, for reasons
+Three parts of `docs/<minor>/` have no case here, for reasons
 rather than oversight:
 
-- **Tests** and **Tooling and diagnostics** describe the tools, which
-  their own crates test (`corpus/test`, `corpus/lint`). The one part a
-  case can show is `// allow L0002: …`, which one case uses.
-- **Concurrency** describes features that don't exist yet: there is no
-  `parallel` or `race`. A case can only be written once they run.
+- **`skate test`** and **`skate check`** (`tools/test`, `tools/check`)
+  describe the tools, which their own crates test (`corpus/test`,
+  `corpus/lint`). The one part a case can show is `// allow L0002: …`,
+  which one case uses.
+- **Concurrency** (`language/concurrency`) describes features that don't
+  exist yet: there is no `parallel` or `race`. A case can only be
+  written once they run.
   (*Schemas and validation* was in this list until the section was
   removed: `@validate`, `@decode` and `@encode` were never checked, a
   declared `@validate` hook was accepted and silently skipped, and a

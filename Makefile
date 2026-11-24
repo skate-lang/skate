@@ -78,7 +78,7 @@ lint:
 grammar:
 	cd editors/tree-sitter-skate && npm run --silent check-corpus
 
-# `docs/language.md` has an oracle -- the documentation conformance test
+# The docs in `docs/<minor>/` have an oracle -- the documentation test
 # runs every block and refuses a type that doesn't exist -- and so does
 # the diagnostic catalogue. The decisions log, which is the source of
 # truth, has none, because it isn't committed and no test can read it.

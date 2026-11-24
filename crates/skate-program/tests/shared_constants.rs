@@ -97,7 +97,7 @@ const ROWS: &str = "'1:a,2:b,3:c'";
 
 /// A request that changes its copy of a constant, at any depth, leaves
 /// the constant as it was for the requests after it on the thread, and
-/// for itself. (`docs/language.md` §4, "A file's top level": shared
+/// for itself. (`docs/0.3/language/values.md`, "A file's top level": shared
 /// read-only by all requests.)
 #[test]
 fn a_change_to_a_constant_stays_in_its_request() {
@@ -126,7 +126,7 @@ fn a_change_to_a_constant_stays_in_its_request() {
 /// nothing, whether it is the first on the thread to read it or a later
 /// one, and leaves nothing behind it in the count; a copy of it is
 /// charged, and stops the request, and with memory enough it is made:
-/// the limit, not something else, stopped it. (`docs/language.md` §12,
+/// the limit, not something else, stopped it. (`docs/0.3/tools/how-a-request-runs.md`,
 /// "Workers": what the memory limit counts.)
 #[test]
 fn a_request_is_charged_for_copies_of_a_constant_not_for_reading_it() {
@@ -177,7 +177,7 @@ fn each_program_reads_its_own_constants() {
 /// of the new one (`enter`), not only when it next runs a request: a
 /// worker that stays idle would otherwise hold them for good. (decisions:
 /// *Serving: startup & reload*, the old version's resources released;
-/// `docs/language.md` §12, "Reloading".)
+/// `docs/0.3/tools/reloading.md`.)
 #[test]
 fn entering_the_new_program_drops_the_old_one_s_copies() {
     let (_a, old) = load(PROGRAM);

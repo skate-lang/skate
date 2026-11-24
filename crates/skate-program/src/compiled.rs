@@ -179,7 +179,7 @@ impl NoApp {
 pub struct CompiledPackage {
     pub name: String,
     pub version: String,
-    /// Its tree hash (`docs/packages.md`).
+    /// Its tree hash (`docs/0.3/tools/lock-file.md`).
     pub hash: String,
     pub capabilities: Vec<String>,
 }

@@ -19,18 +19,23 @@ fn snapshot(case: &Case, name: &str, value: &str) {
 
 #[test]
 fn every_case_says_what_it_proves() {
-    let headings = skate_conformance::documented_headings();
+    let ids = skate_conformance::list_documented_ids();
     let cases = cases();
     assert!(!cases.is_empty(), "no cases in corpus/features");
     for case in &cases {
         for describes in &case.describes {
             assert!(
-                headings.iter().any(|heading| heading == describes),
-                "{}: `// describes: \"{describes}\"` names no heading in docs/0.3/language.md.\n\
-                 Either the heading was renamed (point the case at the new one) or the \
-                 feature isn't described there yet (describe it).\nHeadings: {}",
+                ids.iter().any(|id| id == describes),
+                "{}: `// describes: \"{describes}\"` names no page, section or \
+                 standard-library file of docs/{}/.\n\
+                 Either the section was renamed or moved (point the case at its id now) or \
+                 the feature isn't described there yet (describe it). A page is named by \
+                 its path without `.md` (\"language/records\"), a section by the page and \
+                 its heading's id (\"language/records#field-defaults\"), and a \
+                 standard-library file by its import path (\"@skate.redis\").\nIds: {}",
                 case.name,
-                headings.join(", ")
+                skate_conformance::read_docs_version(),
+                ids.join(", ")
             );
         }
     }

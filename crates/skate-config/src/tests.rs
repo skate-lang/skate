@@ -1360,7 +1360,7 @@ const LOG_FILE: &str = "[profiles.production.daemon]\nlogFile = 'app.log'\n";
 
 /// `rotateLog` takes the hour counts that divide a day and whole days,
 /// each read with its `keepLogs` (decisions: *Daemon mode and server
-/// control*, log rotation; `docs/language.md` §12, *Rotating the log*).
+/// control*, log rotation; `docs/0.3/tools/log.md`, *Rotating the log*).
 #[test]
 fn log_rotation_is_read_at_each_interval_it_allows() {
     let (empty, _) = check(LOG_FILE);

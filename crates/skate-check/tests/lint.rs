@@ -84,7 +84,7 @@ fn unused_names_are_reported_where_a_name_can_go() {
     );
 }
 
-/// L0012 (language.md, "Doc comments") names exactly the doc links that
+/// L0012 (`docs/0.3/language/doc-comments.md`) names exactly the doc links that
 /// name nothing, each with the
 /// nearest name as its fix where there is one. The nearest wrong
 /// answers: resolving a renamed import by its old name (would drop

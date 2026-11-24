@@ -1,6 +1,6 @@
 use super::*;
 
-/// The vectors in `docs/packages.md`, computed independently (Python's
+/// The vectors in `docs/0.3/tools/lock-file.md`, computed independently (Python's
 /// `hashlib`). The two-file one discriminates the sort: by bytes,
 /// `lib-x.sk8` (`-` is 0x2d) comes before `lib/money.sk8` (`/` is
 /// 0x2f), where sorting directory by directory would put `lib/` first.
@@ -66,7 +66,7 @@ fn sample() -> Lock {
     }
 }
 
-/// The JSON layout in `docs/packages.md`: packages in name order, each
+/// The JSON layout in `tools/lock-file.md`: packages in name order, each
 /// field on its own line in the spec's order, lists sorted, two-space
 /// indents and a trailing newline.
 #[test]

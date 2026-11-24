@@ -1,0 +1,303 @@
+//! The current version's documentation holds together: `contents.toml`
+//! lists every page once and only pages that exist, every standard-library
+//! file has its page, every heading has an id of its own, and every link
+//! between pages reaches a heading that's there.
+//!
+//! The site and the one-file book are built from the manifest and the
+//! ids, so a page left out of the manifest is a page nobody can reach,
+//! and a link to an id that was renamed is a link to nothing. The
+//! examples on the pages are checked by `documentation.rs`.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use skate_conformance::{Page, read_contents, read_docs_version, read_pages};
+use skate_semantics::STD_FILES;
+
+/// The standard-library pages written by hand, moved from the old single
+/// `language.md`. Each waits for its file's doc comments, when `skate doc`
+/// writes the page at the same address instead, and comes off this list;
+/// the list has to empty. (Telling that `skate doc` can now write one is
+/// for when `skate doc` exists.)
+const NOT_YET_GENERATED: &[&str] = &[
+    "std/broadcast",
+    "std/channel",
+    "std/command",
+    "std/compression",
+    "std/crypto",
+    "std/embed",
+    "std/errors",
+    "std/html",
+    "std/http",
+    "std/i18n",
+    "std/image",
+    "std/io",
+    "std/json",
+    "std/lock",
+    "std/markdown",
+    "std/network",
+    "std/process",
+    "std/qr",
+    "std/redis",
+    "std/regex",
+    "std/secret",
+    "std/session",
+    "std/sql",
+    "std/test",
+    "std/timestamp",
+];
+
+fn name(page: &str) -> String {
+    format!("docs/{}/{page}.md", read_docs_version())
+}
+
+#[test]
+fn the_manifest_is_this_versions() {
+    let contents = read_contents();
+    assert_eq!(
+        contents.skate,
+        read_docs_version(),
+        "docs/{0}/contents.toml says `skate = \"{1}\"`, but it's the manifest of {0}'s \
+         folder: write `skate = \"{0}\"`.",
+        read_docs_version(),
+        contents.skate,
+    );
+}
+
+#[test]
+fn every_page_is_listed_once_and_every_listed_page_exists() {
+    let contents = read_contents();
+    let files: BTreeSet<String> = skate_conformance::list_page_files().into_iter().collect();
+    let mut seen = BTreeSet::new();
+    for page in contents.list_pages() {
+        assert!(
+            seen.insert(page),
+            "contents.toml lists `{page}` twice: a page has one place in the contents."
+        );
+        if contents.is_unwritten(page) {
+            assert!(
+                !files.contains(page),
+                "{} exists, so take `{page}` off contents.toml's `unwritten` list.",
+                name(page)
+            );
+        } else {
+            assert!(
+                files.contains(page),
+                "contents.toml lists `{page}`, but there's no {}. Write it, or add \
+                 `\"{page}\"` to `unwritten` if it has its place before it's written.",
+                name(page)
+            );
+        }
+    }
+    for page in &contents.unwritten {
+        assert!(
+            seen.contains(page.as_str()),
+            "`{page}` is in contents.toml's `unwritten` list but in no part: give it \
+             its place in a group's `pages`, or take it off the list."
+        );
+    }
+    for file in &files {
+        assert!(
+            seen.contains(file.as_str()),
+            "{} isn't in contents.toml, so nothing leads to it: add `\"{file}\"` to the \
+             `pages` of the group it belongs in.",
+            name(file)
+        );
+    }
+}
+
+#[test]
+fn every_standard_library_file_has_one_page() {
+    let contents = read_contents();
+    let part = contents
+        .parts
+        .iter()
+        .find(|part| part.id == "std")
+        .expect("contents.toml has the standard library's part, `id = \"std\"`");
+    let listed: Vec<&str> = part
+        .groups
+        .iter()
+        .flat_map(|group| group.pages.iter().map(String::as_str))
+        .collect();
+    for (file, _) in STD_FILES {
+        let page = format!("std/{}", file.trim_start_matches("@skate."));
+        let count = listed.iter().filter(|listed| **listed == page).count();
+        assert_eq!(
+            count, 1,
+            "`{file}` should have one page in contents.toml's standard library, \
+             `\"{page}\"`, in the group its subject belongs to."
+        );
+    }
+    for page in listed {
+        let file = format!("@skate.{}", page.trim_start_matches("std/"));
+        assert!(
+            STD_FILES.iter().any(|(name, _)| *name == file),
+            "contents.toml's standard library lists `{page}`, but there's no `{file}`."
+        );
+    }
+}
+
+#[test]
+fn every_hand_written_std_page_waits_to_be_generated() {
+    let written: Vec<String> = read_pages()
+        .into_iter()
+        .map(|page| page.id)
+        .filter(|id| id.starts_with("std/"))
+        .collect();
+    for page in &written {
+        assert!(
+            NOT_YET_GENERATED.contains(&page.as_str()),
+            "{} is written by hand, so it's on NOT_YET_GENERATED until `skate doc` \
+             writes it from its file's doc comments.",
+            name(page)
+        );
+    }
+    for page in NOT_YET_GENERATED {
+        assert!(
+            written.iter().any(|written| written == page),
+            "`{page}` is on NOT_YET_GENERATED but isn't a written page: take it off."
+        );
+    }
+}
+
+#[test]
+fn every_heading_has_an_id_of_its_own() {
+    for page in read_pages() {
+        let headings = page.list_headings();
+        let titles: Vec<_> = headings.iter().filter(|h| h.level == 1).collect();
+        assert!(
+            titles.len() == 1 && headings[0].level == 1,
+            "{} should start with its title, one `#` heading, and have no other: \
+             the next level down is `##`.",
+            name(&page.id)
+        );
+        let mut seen = BTreeMap::new();
+        for heading in headings.iter().filter(|h| h.level > 1) {
+            let Some(id) = &heading.id else {
+                panic!(
+                    "{}:{}: `{}` has no id, so nothing can link to it. Write one after \
+                     it, lowercase words joined by `-`: `{} {{#{}}}`.",
+                    name(&page.id),
+                    heading.line,
+                    heading.text,
+                    heading.text,
+                    heading.text.to_lowercase().replace(' ', "-"),
+                )
+            };
+            if let Some(line) = seen.insert(id.clone(), heading.line) {
+                panic!(
+                    "{}:{}: `{{#{id}}}` is the id of line {line}'s heading too. An id \
+                     names one heading of its page: give this one another.",
+                    name(&page.id),
+                    heading.line,
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn every_link_between_pages_reaches_a_heading() {
+    let pages = read_pages();
+    let ids: BTreeMap<&str, BTreeSet<String>> = pages
+        .iter()
+        .map(|page| {
+            let ids = page.list_headings().into_iter().filter_map(|h| h.id);
+            (page.id.as_str(), ids.collect())
+        })
+        .collect();
+    let mut checked = 0;
+    for page in &pages {
+        for (line, target) in list_links(page) {
+            let (path, fragment) = target.split_once('#').unwrap_or((&target, ""));
+            let reached = if path.is_empty() {
+                Some(page.id.clone())
+            } else {
+                resolve_link(&page.id, path)
+            };
+            let Some(reached) = reached else {
+                panic!(
+                    "{}:{line}: `{target}` isn't a page of this version: a link between \
+                     pages names another page's `.md` file, by its path from this one.",
+                    name(&page.id)
+                );
+            };
+            let Some(headings) = ids.get(reached.as_str()) else {
+                panic!(
+                    "{}:{line}: `{target}` names `{reached}`, which contents.toml \
+                     doesn't list as a written page.",
+                    name(&page.id)
+                );
+            };
+            assert!(
+                fragment.is_empty() || headings.contains(fragment),
+                "{}:{line}: `{target}` names `#{fragment}`, but {} has no heading with \
+                 that id. Its ids: {}.",
+                name(&page.id),
+                name(&reached),
+                headings.iter().cloned().collect::<Vec<_>>().join(", "),
+            );
+            checked += 1;
+        }
+    }
+    assert!(
+        checked > 50,
+        "the pages link to each other: {checked} links found"
+    );
+}
+
+/// The page a link from `from` reaches, by its id: `../std/http.md` from
+/// `language/records` is `std/http`. `None` when it isn't a `.md` file
+/// inside the version's folder.
+fn resolve_link(from: &str, path: &str) -> Option<String> {
+    let mut parts: Vec<&str> = from.split('/').collect();
+    parts.pop();
+    for part in path.strip_suffix(".md")?.split('/') {
+        match part {
+            ".." => {
+                parts.pop()?;
+            }
+            "." => {}
+            part => parts.push(part),
+        }
+    }
+    Some(parts.join("/"))
+}
+
+/// The targets of a page's Markdown links that go to another page or a
+/// heading, with their lines: not a link to a website, and not anything in
+/// a code block or a code span, which is code.
+fn list_links(page: &Page) -> Vec<(usize, String)> {
+    let mut links = Vec::new();
+    let mut fenced = false;
+    for (number, line) in page.text.lines().enumerate() {
+        if line.trim_start().starts_with("```") {
+            fenced = !fenced;
+            continue;
+        }
+        if fenced {
+            continue;
+        }
+        let mut code = false;
+        let mut rest = line;
+        while let Some(at) = rest.find(['`', ']']) {
+            let (found, after) = (rest.as_bytes()[at], &rest[at + 1..]);
+            rest = after;
+            if found == b'`' {
+                code = !code;
+                continue;
+            }
+            let Some(target) = after.strip_prefix('(') else {
+                continue;
+            };
+            let Some(end) = target.find(')') else {
+                continue;
+            };
+            let target = &target[..end];
+            if code || target.contains("://") || target.starts_with("mailto:") {
+                continue;
+            }
+            links.push((number + 1, target.to_string()));
+        }
+    }
+    links
+}

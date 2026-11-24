@@ -1052,8 +1052,8 @@ fn gunzip(path: &Path) -> String {
 /// boundary in UTC the entries before it end up compressed in a file
 /// named for the hour, and the entries after it in a new `logFile`; and
 /// only the newest `keepLogs` of its own files are kept. (decisions:
-/// *Daemon mode and server control*, log rotation; `docs/language.md`
-/// §12, *Rotating the log*.)
+/// *Daemon mode and server control*, log rotation; `docs/0.3/tools/log.md`,
+/// *Rotating the log*.)
 #[test]
 fn the_server_rotates_its_log_at_each_boundary() {
     let project = Project::new(

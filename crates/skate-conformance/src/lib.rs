@@ -24,6 +24,7 @@
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
+use serde::Deserialize;
 use skate_diagnostics::Level;
 use skate_semantics::{Analysis, Program, Project, analyze};
 
@@ -119,7 +120,7 @@ fn read_case(features: &Path, config: PathBuf) -> Case {
 /// The header every case opens with, shown when one is wrong.
 pub const HEADER_FORM: &str = "\nEvery case opens with a header:\n\n\
     // feature: a short name for what this proves\n\
-    // describes: \"a heading in docs/0.3/language.md\" (several are fine)\n\
+    // describes: \"language/records\", \"language/records#field-defaults\" or \"@skate.redis\": a page, section or std file of the docs (several are fine)\n\
     // expect: the text `main`'s result renders as, or `error E0123`\n";
 
 struct Header {
@@ -161,7 +162,7 @@ impl Header {
             return Err("the `// feature:` line is empty".to_string());
         }
         if describes.is_empty() {
-            return Err("no quoted heading on the `// describes:` line".to_string());
+            return Err("no quoted id on the `// describes:` line".to_string());
         }
         let expect = expect.ok_or("no `// expect:` line")?;
         let expect = match expect.strip_prefix("error ") {
@@ -207,6 +208,68 @@ pub fn read_docs_version() -> &'static str {
     version.rsplit_once('.').map_or(version, |(minor, _)| minor)
 }
 
+/// The manifest, `contents.toml`: the parts of the documentation in
+/// order, each with groups of pages. It's written by hand, since only a
+/// person can say what order a reader wants.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Contents {
+    /// The version, `0.3`, matching the folder it's in.
+    pub skate: String,
+    /// The page before every part.
+    pub introduction: String,
+    /// Pages with their place in the contents that aren't written yet.
+    #[serde(default)]
+    pub unwritten: Vec<String>,
+    pub parts: Vec<Part>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Part {
+    pub id: String,
+    pub title: String,
+    /// Read in order, page after page.
+    #[serde(default)]
+    pub sequence: bool,
+    pub groups: Vec<Group>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Group {
+    #[serde(default)]
+    pub title: Option<String>,
+    pub pages: Vec<String>,
+}
+
+impl Contents {
+    /// Every page it lists, written or not, in the order a reader meets
+    /// them: the introduction, then each part's.
+    pub fn list_pages(&self) -> Vec<&str> {
+        let mut pages = vec![self.introduction.as_str()];
+        for part in &self.parts {
+            for group in &part.groups {
+                pages.extend(group.pages.iter().map(String::as_str));
+            }
+        }
+        pages
+    }
+
+    /// Whether `page` has its place here but isn't written yet.
+    pub fn is_unwritten(&self, page: &str) -> bool {
+        self.unwritten.iter().any(|unwritten| unwritten == page)
+    }
+}
+
+/// The current version's manifest.
+pub fn read_contents() -> Contents {
+    let path = find_docs().join("contents.toml");
+    let text = std::fs::read_to_string(&path)
+        .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+    toml::from_str(&text).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+}
+
 /// One hand-written page of the current version's documentation.
 pub struct Page {
     /// Its path under the version's folder without `.md`:
@@ -216,10 +279,75 @@ pub struct Page {
     pub text: String,
 }
 
-/// Every page under the version's folder, by id.
+/// One heading of a page, outside its code blocks.
+pub struct Heading {
+    /// 1-based.
+    pub line: usize,
+    /// 1 for the page's title.
+    pub level: usize,
+    pub text: String,
+    /// What `{#id}` at its end says.
+    pub id: Option<String>,
+}
+
+impl Page {
+    /// The page's headings, in order. A `#` line in a code block is code,
+    /// not a heading.
+    pub fn list_headings(&self) -> Vec<Heading> {
+        let mut headings = Vec::new();
+        let mut fenced = false;
+        for (number, line) in self.text.lines().enumerate() {
+            if line.trim_start().starts_with("```") {
+                fenced = !fenced;
+                continue;
+            }
+            let level = line.chars().take_while(|&c| c == '#').count();
+            if fenced || level == 0 || !line[level..].starts_with(' ') {
+                continue;
+            }
+            let rest = line[level..].trim();
+            let (text, id) = match rest.strip_suffix('}').and_then(|r| r.rsplit_once(" {#")) {
+                Some((text, id)) => (text.to_string(), Some(id.to_string())),
+                None => (rest.to_string(), None),
+            };
+            headings.push(Heading {
+                line: number + 1,
+                level,
+                text,
+                id,
+            });
+        }
+        headings
+    }
+}
+
+/// Every page the manifest lists that is written, in its order.
 pub fn read_pages() -> Vec<Page> {
+    let contents = read_contents();
     let folder = find_docs();
-    let mut paths = Vec::new();
+    contents
+        .list_pages()
+        .into_iter()
+        .filter(|id| !contents.is_unwritten(id))
+        .map(|id| {
+            let path = folder.join(format!("{id}.md"));
+            let text = std::fs::read_to_string(&path).unwrap_or_else(|error| {
+                panic!("{}, which contents.toml lists: {error}", path.display())
+            });
+            Page {
+                id: id.to_string(),
+                path,
+                text,
+            }
+        })
+        .collect()
+}
+
+/// Every `.md` file under the version's folder, by page id, whether the
+/// manifest lists it or not.
+pub fn list_page_files() -> Vec<String> {
+    let folder = find_docs();
+    let mut ids = Vec::new();
     let mut stack = vec![folder.clone()];
     while let Some(dir) = stack.pop() {
         for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
@@ -227,41 +355,39 @@ pub fn read_pages() -> Vec<Page> {
             if path.is_dir() {
                 stack.push(path);
             } else if path.extension().is_some_and(|extension| extension == "md") {
-                paths.push(path);
+                let id = path
+                    .strip_prefix(&folder)
+                    .unwrap_or(&path)
+                    .with_extension("");
+                ids.push(id.to_string_lossy().replace('\\', "/"));
             }
         }
     }
-    let mut pages: Vec<Page> = paths
-        .into_iter()
-        .map(|path| {
-            let id = path
-                .strip_prefix(&folder)
-                .unwrap_or(&path)
-                .with_extension("")
-                .to_string_lossy()
-                .replace('\\', "/");
-            let text = std::fs::read_to_string(&path)
-                .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
-            Page { id, path, text }
-        })
-        .collect();
-    pages.sort_by(|a, b| a.id.cmp(&b.id));
-    pages
+    ids.sort();
+    ids
 }
 
-/// The headings of every page, without their `#`s: what a case's
-/// `// describes:` line may name.
-pub fn documented_headings() -> Vec<String> {
-    read_pages()
-        .iter()
-        .flat_map(|page| {
-            page.text
-                .lines()
-                .filter(|line| line.starts_with('#'))
-                .map(|line| line.trim_start_matches('#').trim().to_string())
-                .collect::<Vec<_>>()
-        })
-        .collect()
+/// What a case's `// describes:` line may name: every written page
+/// (`language/records`), every heading id on one
+/// (`language/records#field-defaults`), and every standard-library file
+/// (`@skate.redis`), whose page may be hand-written today and generated
+/// tomorrow at the same address.
+pub fn list_documented_ids() -> Vec<String> {
+    let mut ids = Vec::new();
+    for page in read_pages() {
+        ids.push(page.id.clone());
+        for heading in page.list_headings() {
+            if let Some(id) = heading.id {
+                ids.push(format!("{}#{id}", page.id));
+            }
+        }
+    }
+    ids.extend(
+        skate_semantics::STD_FILES
+            .iter()
+            .map(|(name, _)| name.to_string()),
+    );
+    ids
 }
 
 /// Stage 1: the tree the case parses to. A case parses cleanly unless it

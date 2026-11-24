@@ -1,6 +1,6 @@
 //! WebSockets in a real server, spoken to by a raw client written frame
 //! by frame (`client/`) (decisions: *WebSockets and pub/sub*, 1 to 5, 11 to
-//! 15; `docs/language.md` §12, "WebSockets"): the corpus's app, served,
+//! 15; `docs/0.3/std/http.md`, "WebSockets"): the corpus's app, served,
 //! accepts a page's `upgrade`, keeps its state across messages, sends
 //! text and JSON, takes and sends binary messages byte for byte, closes
 //! with its code, checks the `Origin`, and closes 1011 for a failure or a

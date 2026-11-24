@@ -1,6 +1,5 @@
 //! Sessions on WebSocket connections in real servers (decisions:
-//! *WebSockets and pub/sub*, 5, 6, 8, 9 and 32; `docs/language.md` §12,
-//! "Cookies, locks and sessions"): two servers on one Redis, where a
+//! *WebSockets and pub/sub*, 5, 6, 8, 9 and 32; `docs/0.3/std/session.md`): two servers on one Redis, where a
 //! sign-out on one closes the visitor's connection held by the other
 //! with 3000 and leaves another visitor's open, with nothing written to
 //! reach it; a sign-out while the channel's Redis is down, which still

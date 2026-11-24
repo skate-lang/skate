@@ -577,7 +577,7 @@ mod tests {
     /// Each interval's period around 09:30 UTC on a Monday, 16 November
     /// 2026: hours from midnight, days from 1 January 1970 (a Thursday,
     /// so seven days start on Thursdays). (decisions: *Daemon mode and
-    /// server control*, log rotation; `docs/language.md` §12, *Rotating
+    /// server control*, log rotation; `docs/0.3/tools/log.md`, *Rotating
     /// the log*.)
     #[test]
     fn boundaries_are_counted_in_utc_for_each_interval() {

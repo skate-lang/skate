@@ -1,6 +1,6 @@
 //! `skate.lock`, the tree hash and the package cache: exactly which code a
 //! project's dependencies are, and where it is on this machine. The
-//! format is specified in `docs/packages.md`.
+//! format is specified in `docs/0.3/tools/lock-file.md`.
 //!
 //! Nothing here fetches: `skate package` does, and everything else reads
 //! the lock, finds each package in the cache and checks its hash.
@@ -165,7 +165,7 @@ impl Lock {
 }
 
 /// One package as a JSON object, indented to sit in the lock's
-/// `packages`: its fields in the order `docs/packages.md` lists them,
+/// `packages`: its fields in the order `tools/lock-file.md` lists them,
 /// the optional ones left out when they're empty.
 fn render_package(p: &Locked) -> String {
     let mut fields = vec![
@@ -214,7 +214,7 @@ fn list(items: &[String]) -> String {
     format!("[\n{}\n      ]", lines.join(",\n"))
 }
 
-/// The tree hash of the files under `dir` (`docs/packages.md`).
+/// The tree hash of the files under `dir` (`docs/0.3/tools/lock-file.md`).
 pub fn tree_hash(dir: &Path) -> Result<String, String> {
     let mut files = Vec::new();
     walk(dir, dir, &mut files)?;

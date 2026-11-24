@@ -219,6 +219,14 @@ do for you.
 
 ### Other changes
 
+- **The documentation is in chapters, one folder per version.**
+  `docs/language.md` is split into the pages of `docs/0.3/`: the
+  language's eighteen chapters under `language/`, a page for each
+  standard-library file under `std/`, the commands, `skate.toml` and
+  the server under `tools/`, worked examples under `guides/`, and
+  `about/`. `docs/0.3/contents.toml` lists them in reading order. A
+  heading has an id (`{#field-defaults}`) instead of a section number,
+  and a reference to one is a link.
 - **A program can run another, if `skate.toml` lists it.** `import
   @skate.command [Command];`, then `Command.configure('git')` and
   `git.run(['fetch', '--', remote])`, for a program in `[commands] run`
@@ -483,10 +491,10 @@ do for you.
   error report) show characters a reader can't see, such as the
   isolates a translated message puts around a placeholder, as escapes:
   `'\u{2068}Ada\u{2069}'`.
-- **`docs/skate-for-javascript.md`** lists where Skate is close to
+- **`docs/0.3/learn/skate-for-javascript.md`** lists where Skate is close to
   JavaScript and TypeScript but spelt differently (`contains`, `test`,
   `Json.decode`, `== false`, `{}` in templates, `fetchAll`, `readAs`,
-  `divideWhole`, …), and `docs/language.md` states the naming rule:
+  `divideWhole`, …), and `docs/0.3/language/syntax.md` states the naming rule:
   every function's name starts with a verb.
 - **`skate run` runs a script**: a `.sk8` file that exports `main`,
   named by its path, by its name under `[scripts.<name>]` in

@@ -8,7 +8,7 @@ A back office on Postgres, served by every process: feature flags each process k
 // flags every process keeps in memory, read again whenever a trigger
 // says the table changed, and a queue of jobs worked as soon as one is
 // queued, with a sweep every minute for any whose news was lost
-// (`docs/language.md`, *Channels*). Its tables are `schema.sql`.
+// (`docs/0.3/std/channel.md`). Its tables are `schema.sql`.
 //
 // `skate-test`'s Postgres test runs `index.test.sk8` on a throwaway
 // database that `DATABASE_URL` names, and `skate-serve`'s

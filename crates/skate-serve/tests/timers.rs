@@ -1,6 +1,6 @@
 //! Timers and `Shared` values in a real server, on the real clock
 //! (decisions: *WebSockets and pub/sub*, 19, 27 and 28; *Application
-//! value*, 9 to 11; `docs/language.md` §12, "Timers and shared values"):
+//! value*, 9 to 11; `docs/0.3/std/process.md`, "Timers and shared values"):
 //! a timer runs on a worker at its time, on the version that set it,
 //! until that version is released; the release line names what was
 //! dropped; shutdown runs nothing; a `Shared` value set in one request
@@ -612,7 +612,7 @@ fn post_json(socket: &Path, target: &str, body: &str) -> u16 {
     response[9..12].parse().unwrap()
 }
 
-/// `docs/language.md`'s worked example of a timer made from a request,
+/// `docs/0.3/guides/reminders.md`, the worked example of a timer made from a request,
 /// `examples/reminders`, across a restart: a reminder due already is
 /// sent once, as soon as it's added; one due after the server stops
 /// isn't lost with the timers, since its row is the truth, and the next

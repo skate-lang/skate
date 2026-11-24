@@ -1,6 +1,6 @@
 //! Channels in a real server, on a real Redis (decisions: *WebSockets
 //! and pub/sub*, 22 to 26; *Application value*, 9 to 11;
-//! `docs/language.md` §12, "Channels"): a message published by anyone
+//! `docs/0.3/std/channel.md`): a message published by anyone
 //! runs the handler in every subscribed process, in order, one lane per
 //! channel; patterns; subscribing and unsubscribing from a request; a
 //! server that's down at start or drops the connection, and `onMissed`
@@ -1390,7 +1390,7 @@ fn post_as(socket: &Path, target: &str, cookie: &str, json: &str) -> (u16, Strin
     (status, set)
 }
 
-/// The chat (`examples/chat`, in `docs/language.md`'s *Broadcasting*),
+/// The chat (`examples/chat`, in `docs/0.3/guides/chat.md`),
 /// served by two processes on one Redis, which holds both its lines'
 /// channel and its sessions. Ann in A and Bob in B are in one room: a
 /// line said in either reaches both, in one order. Ann signs out on B,
