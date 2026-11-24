@@ -1,42 +1,60 @@
-// A lock across the requests of one process, by key: for a change that
-// must not run twice at once, such as a session being saved, a payment
-// being taken or a counter being raised. `import @skate.lock [Lock];`
-//
-// Start a key with what it's for, since keys share one namespace:
-// `` `session/{key}` ``, `` `idempotency/{requestKey}` ``, `'reindex'`.
-//
-// It works within one `skate serve` process. Several processes or
-// machines share nothing here: for a lock among them, take it on the
-// Redis server they share, `cache.lock(key, wait)` in `@skate.redis`,
-// which gives the same `Lock`.
+//! A lock by key across the requests of one process: for a change that
+//! must not run twice at once, such as a session being saved, a payment
+//! being taken or a counter being raised. `import @skate.lock [Lock];`
+//!
+//! ```sk8
+//! import @skate.timestamp [Duration];
+//!
+//! constant raise = (id: string): Result<void, LockBusy> => {
+//!     constant lock = try Lock.acquire(`orders/{id}`, Duration.fromSeconds(5));
+//!     defer lock.release();
+//!     // Only one request at a time gets here for this order.
+//!     return ok();
+//! };
+//! ```
+//!
+//! Start a key with what it's for, since keys share one namespace:
+//! `` `session/{key}` ``, `` `idempotency/{requestKey}` ``, `'reindex'`.
+//!
+//! **It holds across one process only**: two servers behind a balancer
+//! each have their own. For a lock among them, take it on the Redis
+//! server they share, [@skate.redis.Redis.lock], which gives the same
+//! [Lock].
 
 import @skate.timestamp [Duration];
 
-// A lock this run holds on a key. It's given back by `release`, or when
-// the run (the request, the test) ends, however it ends.
+/// A lock this request holds on a key. It's given back by
+/// [Lock.release], or when the request, timer or test is done, however
+/// it ends. A lock is a lease: a request held past its deadline (plus
+/// five seconds) loses it to the next waiter.
 export type Lock = native;
 
-// Takes the lock on `key`, waiting up to `wait` while another run holds
-// it, and never past this run's own deadline. Waiters are served in the
-// order they came, and at most `queue` wait for one key: one more fails
-// at once. `Duration.fromSeconds(0)` takes it only if it's free, and a
-// key this run already holds isn't. Waiting for a key this run already
-// holds panics, since it would wait for itself.
+/// Takes the lock on `key`, waiting until no other request holds it, up
+/// to `wait` and never past this request's own deadline, whichever is
+/// first. Waiters are served in the order they came, and at most `queue`
+/// wait for one key: one more fails at once, so a busy key refuses
+/// rather than piling up workers. Either way the result is a [LockBusy],
+/// with how long it waited.
+///
+/// With no wait, `Duration.fromSeconds(0)`, it takes the lock only if
+/// it's free, and a key this request already holds isn't: that's a
+/// `LockBusy`, as a key another request holds is. Waiting for a key this
+/// request already holds panics, since it would wait for itself.
 export constant Lock.acquire = (
     key: string,
     wait: Duration,
     queue: integer = 4,
 ): Result<Lock, LockBusy> => native;
 
-// Gives the lock back. Does nothing if it was already given back.
+/// Gives the lock back. Does nothing if it was already given back.
 export constant release = (self: Lock): void => native;
 
-// Whether this run still holds it: not given back, and not passed on to
-// a waiter after this run outlived its deadline.
+/// Whether this request still holds it: not given back, and not passed
+/// on to a waiter after this request outlived its deadline.
 export property held = (self: Lock): boolean => native;
 
-// The lock wasn't free within the wait, or too many runs were already
-// waiting for it. `waited` is how long this one waited.
+/// The lock wasn't free within the wait, or too many requests were
+/// already waiting for it. `waited` is how long this one waited.
 export type LockBusy extends Error = {
     waited: Duration,
     getter message: string = (self) =>

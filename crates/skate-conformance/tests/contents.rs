@@ -26,11 +26,9 @@ const NOT_YET_GENERATED: &[&str] = &[
     "std/html",
     "std/http",
     "std/image",
-    "std/lock",
     "std/markdown",
     "std/process",
     "std/qr",
-    "std/redis",
     "std/session",
 ];
 
