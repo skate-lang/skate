@@ -7,7 +7,7 @@ import @skate.toml [Toml, InvalidToml];
 TOML text read into values of a type: `Toml.decode(Settings, text)`
 reads a `Settings`. TOML is for files people write, such as a site's
 table of contents; a file a program writes is JSON
-([`@skate.json.Json`](json.md)). `import @skate.toml [Toml];`
+([`@skate.json.Json`](json.md#Json)). `import @skate.toml [Toml];`
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Errors](#errors)
 
@@ -17,7 +17,7 @@ table of contents; a file a program writes is JSON
 
 #### How TOML is read {#reading}
 
-[`Toml.decode`](#Toml.decode) reads by the rules [`@skate.json.Json.decode`](json.md) reads JSON
+[`Toml.decode`](#Toml.decode) reads by the rules [`@skate.json.Json.decode`](json.md#Json.decode) reads JSON
 with, so a type, its defaults and its issues mean the same in both:
 
 - **A table is read into a record type**, each field from the key of
@@ -130,7 +130,7 @@ type InvalidToml extends Error = {
 
 The text isn't TOML: `line` and `column` (from 1, in characters) say
 where it went wrong, `reason` how. It carries no HTTP status, as an
-[`@skate.json.InvalidJson`](json.md) doesn't: text read from a file isn't the
+[`@skate.json.InvalidJson`](json.md#InvalidJson) doesn't: text read from a file isn't the
 client's.
 
 Source: `packages/skate/toml.sk8`
