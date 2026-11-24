@@ -48,7 +48,7 @@ constant respond = (context: Context, request: Request, response: Response): Res
     routes.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
 ```
 
-[`skate serve`](tools/serve.md) serves it. Each request is handled on its own, and when it's done, everything its code opened is closed, so the next request starts with nothing left over ([*How Skate code runs*](tools/how-skate-code-runs.md)).
+[`skate serve`](tools/serve.md) serves it. Each request is handled on its own, and when it's done, everything its code opened is closed, so the next request starts with nothing left over ([*How Skate code runs*](learn/how-skate-code-runs.md)).
 
 A test calls the app directly, with no server or network, in `src/index.test.sk8`. [`skate test`](tools/test.md) runs it:
 
@@ -86,10 +86,10 @@ In these pages, **(later)** marks what's planned but not built yet, and **(provi
 
 ## How these pages are organised {#organisation}
 
-- **Learn** teaches, in an order for learning, and leaves things out. Coming from JavaScript or TypeScript, [*Skate for JavaScript developers*](learn/skate-for-javascript.md) lists where Skate is close but spelt differently.
-- **Tools and the server** covers each `skate` command, `skate.toml`, and the Skate server: how it handles a request, its limits and its log.
+- **Learn** teaches, in an order for learning, and leaves things out: installing Skate, [the `skate` commands](learn/commands.md) in brief, a first app, and [*How Skate code runs*](learn/how-skate-code-runs.md). Coming from JavaScript or TypeScript, [*Skate for JavaScript developers*](learn/skate-for-javascript.md) lists where Skate is close but spelt differently.
 - **The language** specifies what's true of every Skate program, with no `import`: its syntax, types, errors and the rest, starting with [*Syntax*](language/syntax.md). It's complete, and read in order.
 - **The standard library** has a page for each file, such as [`@skate.http`](std/http.md), grouped by what it's for.
-- **Guides** show how to do a job that spans several of these, linking to the rules rather than repeating them.
+- **Tools and the server** covers each `skate` command in full, `skate.toml`, and the Skate server: the request lifecycle, its limits and its log.
+- **Guides** show how to do a job that spans several of these, such as translating an app, linking to the rules rather than repeating them.
 - **Diagnostics** explains each error and warning code. Until its pages are written, `skate explain <code>` prints each one.
 - **About Skate** says what Skate is for, the principles behind it, and what's settled.

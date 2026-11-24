@@ -2,9 +2,9 @@
 
 Skate code runs in one of three ways: under the Skate server, as a script, or under the test runner. Each has a lifecycle: something starts, your code handles it, and when it's done, everything your code opened (a database connection, a file, a program it started) is closed, and the next one starts with nothing left over.
 
-- **Under the Skate server**, each request has the same lifecycle. [`skate serve`](serve.md) loads the program once, computing its top-level constants and building the app's context, then calls the app's `onRequest` for each request that arrives, and sends the response it returns. A timer firing, a WebSocket message and a message on a channel each have the same lifecycle as a request. [*The request lifecycle*](request-lifecycle.md) covers the workers, the limits and what happens when a request fails.
-- **A script**'s lifecycle runs from the start until its `main` returns. [`skate run`](run.md) loads the program, reads the command line into `main`'s parameters, and calls it; the process ends when `main` returns, with its exit status saying how it went.
-- **Under the test runner**, each test has its own lifecycle. [`skate test`](test.md) runs each test with a fresh, empty folder as its working directory, and nothing a test sets up, such as an `intercept`, outlives it.
+- **Under the Skate server**, each request has the same lifecycle. [`skate serve`](../tools/serve.md) loads the program once, computing its top-level constants and building the app's context, then calls the app's `onRequest` for each request that arrives, and sends the response it returns. A timer firing, a WebSocket message and a message on a channel each have the same lifecycle as a request. [*The request lifecycle*](../tools/request-lifecycle.md) covers the workers, the limits and what happens when a request fails.
+- **A script**'s lifecycle runs from the start until its `main` returns. [`skate run`](../tools/run.md) loads the program, reads the command line into `main`'s parameters, and calls it; the process ends when `main` returns, with its exit status saying how it went.
+- **Under the test runner**, each test has its own lifecycle. [`skate test`](../tools/test.md) runs each test with a fresh, empty folder as its working directory, and nothing a test sets up, such as an `intercept`, outlives it.
 
 ## What carries over {#what-carries-over}
 

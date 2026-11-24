@@ -1,6 +1,6 @@
 # The request lifecycle: workers, limits and failures
 
-A request arrives, waits for a worker, is handled by the app's `onRequest`, and is answered; then everything its code opened is closed ([*How Skate code runs*](how-skate-code-runs.md#cleanup)). A timer firing, a WebSocket message and a message on a channel have the same lifecycle, and the same limits.
+A request arrives, waits for a worker, is handled by the app's `onRequest`, and is answered; then everything its code opened is closed ([*How Skate code runs*](../learn/how-skate-code-runs.md#cleanup)). A timer firing, a WebSocket message and a message on a channel have the same lifecycle, and the same limits.
 
 - **The context is a type the app declares.** Standard-library features take explicit arguments, never a particular context.
 - **Service handles are configured, then connect lazily.** `Type.configure(settings)` builds a handle without any I/O (it fails only on bad settings; a database URL's scheme picks the driver), and the connection is made on first use. `handle.connect()` connects now, for a route that wants every resource checked before it starts: `try parallel([() => context.db.connect(), () => context.mailer.connect()]);`. Sessions read nothing until `sessions.read` or `sessions.lock` is called. **A handle equals only itself**, wherever it's held: a second `configure` makes another handle, even with the same settings, and handles of two kinds are never equal, as values of one union (`Database | Redis`) or as a `Map`'s keys.
