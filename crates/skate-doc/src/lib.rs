@@ -25,7 +25,7 @@
 //! setter or union alternative is shown in its type's signature, so a
 //! link to one goes to its type. A `[Name]` link is written as a link to
 //! the page and heading that name has: `#Redis.call` on the same page,
-//! `http.md#Response.setHeader` on another file's, or `http.md` while
+//! `http.md#Message.setHeader` on another file's, or `http.md` while
 //! that file has no `//!` and its page is written by hand.
 
 use std::collections::HashMap;
@@ -698,7 +698,7 @@ impl<'a> PageWriter<'a> {
     }
 
     /// Where the item `id` names is: `#Redis.call` on this page,
-    /// `http.md#Response.setHeader` on another's. A member of a type is
+    /// `http.md#Message.setHeader` on another's. A member of a type is
     /// shown in its type's signature, so it's found at its type. `Err`
     /// with its file when that file doesn't export it.
     fn locate(&self, id: &str) -> Result<String, String> {

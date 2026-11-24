@@ -30,8 +30,9 @@ type NotInBook extends Error = {
         `{self.page}.md links to {self.target}, which isn't a page of the book`,
 };
 
-// A link's target in Markdown: `[text](target)`.
-constant linkPattern = regex`\]\((?<target>[^)\s]+)\)`;
+// A link's target in Markdown: `[text](target)`. It may hold balanced
+// parentheses, as an operator hook's id does: `#@add(Duration,Duration)`.
+constant linkPattern = regex`\]\((?<target>(?:[^()\s]|\([^()\s]*\))+)\)`;
 
 // What `skate` printed, or its problems written out.
 constant runSkate = (arguments: string[]): Result<string, RunError> => {
@@ -51,6 +52,16 @@ constant readText = (path: string): Result<string, Error> => {
     defer reader.close();
     return string(try reader.readAll());
 };
+
+// Characters an id can't hold in every format pandoc writes: EPUB's
+// XHTML drops an id with `@`, `(`, `$` or `[`, which an operator hook's
+// (`@add(Duration,Duration)`) and an array function's (`$Item[].map`)
+// have.
+constant unsafeInId = regex`[^A-Za-z0-9_.\-]`;
+
+// `id` with each character it can't hold as `-`, the same for a heading
+// and the links to it, so they still meet.
+constant sanitizeId = (id: string): string => unsafeInId.replace(id, '-');
 
 // A page's id as the start of every id on it, `language/records` as
 // `language-records`, so a heading's id is unique in the whole book.
@@ -87,7 +98,7 @@ constant rewriteTarget = (page: string, target: string, pages: string[]): Result
         fail NotInBook({ page, target });
     }
     constant prefix = writePrefix(linked);
-    return ok((anchor == '') ? `#{prefix}` : `#{prefix}-{anchor}`);
+    return ok((anchor == '') ? `#{prefix}` : `#{sanitizeId(`{prefix}-{anchor}`)}`);
 };
 
 // Where a code span is on a line, from `start` up to `end`.
@@ -226,7 +237,7 @@ constant writeChapter = (
                     ? prefix
                     : `{prefix}-{heading.id ?? panic(`{page}.md: a heading without an id`)}`;
                 lines.push(
-                    `{'######'.slice(0, level)} {try rewriteLinks(page, words, scanCode(words, 0).spans, pages)} \{#{id}}`,
+                    `{'######'.slice(0, level)} {try rewriteLinks(page, words, scanCode(words, 0).spans, pages)} \{#{sanitizeId(id)}}`,
                 );
             }
         }

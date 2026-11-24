@@ -108,12 +108,13 @@ docs:
 # become links inside the file. It's tools/docs/book.sk8, run as `docs`
 # runs its script. pandoc makes an EPUB or a PDF of it:
 #
-#   pandoc target/book/skate-0.3.md --toc --toc-depth=2 --split-level=2 \
+#   pandoc -f markdown-tex_math_dollars target/book/skate-0.3.md --toc --toc-depth=2 --split-level=2 \
 #       -o skate-0.3.epub
-#   pandoc target/book/skate-0.3.md --toc --toc-depth=2 --pdf-engine=xelatex \
+#   pandoc -f markdown-tex_math_dollars target/book/skate-0.3.md --toc --toc-depth=2 --pdf-engine=xelatex \
 #       -V geometry:margin=2.5cm -V mainfont=Palatino -V monofont=Menlo \
 #       -V monofontoptions=Scale=0.85 -o skate-0.3.pdf
 #
+# `-tex_math_dollars` keeps pandoc from reading `$Item` as TeX math.
 # The PDF's fonts lack the emoji and full-width letters a few examples
 # hold; an e-reader shows them, in its own fonts.
 book:
