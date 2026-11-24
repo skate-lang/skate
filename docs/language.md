@@ -402,7 +402,7 @@ minimumReleaseAge = '7d'
 - **A project imports only what it lists**, and a package only what its own `skate.toml` lists.
 - **One version of each package** is chosen by minimal version selection: every requirement is a minimum, and each package gets the newest version anything requires. Two versions that aren't compatible are an error, never two copies.
 - **A grant covers the dependency and everything it pulls in**: a package reached through it must need no more than it was allowed (through several dependencies, no more than each allows).
-- **`skate.lock`** records exactly which code that is: each package's version, commit, tree hash and capabilities (`docs/packages.md`). It's committed, and written only by `skate package`. `skate check`, `test`, `serve` and `build` read packages from the per-user cache (`~/.skate/packages`, or `$SKATE_HOME/packages`), checking each against its hash, and never fetch.
+- **`skate.lock`** records exactly which code that is: each package's version, commit, tree hash and capabilities (`docs/packages.md`). It's JSON, since a program writes it rather than a person (Skate's files people write are TOML), laid out so the same lock is always the same bytes and a change is a small diff. It's committed, and written only by `skate package`. `skate check`, `test`, `serve` and `build` read packages from the per-user cache (`~/.skate/packages`, or `$SKATE_HOME/packages`), checking each against its hash, and never fetch.
 - **No install scripts**: fetching a package only writes its files. Nothing it contains runs until the program does.
 
 The commands:

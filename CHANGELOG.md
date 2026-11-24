@@ -155,6 +155,16 @@ do for you.
   there: have the test write what it needs with `FileWriter.open`, or
   embed the file and write it out. The folder is removed when the test
   ends, unless it failed: then the report shows its path.
+- **`skate.lock` is JSON**, since `skate package` writes it and no
+  person does; it keeps its name and its fields, and its format
+  version is now 2. A project with dependencies that kept 0.2's TOML
+  lock is refused until it has a new one (`skate.lock is damaged: it
+  isn't valid JSON`): delete `skate.lock` and run `skate package
+  fetch`, which resolves `skate.toml` again and writes the lock. Check
+  that each package's `commit` is the old lock's before committing
+  it: a tag that moved since gives another. A version you added with
+  `--skip-release-age` that is still too young is refused by `fetch`:
+  add it again with the same `skate package add … --skip-release-age`.
 
 ### Moved for you by `skate check --write`
 

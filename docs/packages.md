@@ -8,41 +8,56 @@ that write them, and the rules for what a package may do, are in
 
 ## `skate.lock`
 
-A TOML file beside `skate.toml`, written only by `skate package`, and
+A JSON file beside `skate.toml`, written only by `skate package`, and
 committed (by libraries too). It records exactly which code a project runs:
 
-```toml
-version = 1
-
-[[package]]
-name = '@acme.billing'
-version = '1.4.0'
-skate = '0.3'
-git = 'https://example.com/acme/billing.git'
-commit = '0123456789abcdef0123456789abcdef01234567'
-hash = 'sha512:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08…'
-published = '2026-10-30T12:00:00Z'
-capabilities = ['network']
-dependencies = ['@acme.tax']
+```json
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "@acme.billing",
+      "version": "1.4.0",
+      "skate": "0.3",
+      "git": "https://example.com/acme/billing.git",
+      "commit": "0123456789abcdef0123456789abcdef01234567",
+      "hash": "sha512:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08…",
+      "published": "2026-10-30T12:00:00Z",
+      "capabilities": [
+        "network"
+      ],
+      "dependencies": [
+        "@acme.tax"
+      ]
+    }
+  ]
+}
 ```
 
-- `version` (top level) is the format's version: `1`.
-- One `[[package]]` per package in the program, the project's direct
-  dependencies and everything they pull in, sorted by name.
+- `version` (top level) is the format's version: `2`. Version 1 was the
+  same fields in TOML, written by Skate 0.2; this Skate reads only 2.
+- One object in `packages` per package in the program, the project's
+  direct dependencies and everything they pull in, sorted by name.
 - `name` and `version` are the package's own `[package]` values, and
   `skate` its `[project] skate`: the oldest Skate it runs on. A package
   this Skate wouldn't run as a project is refused when the program
-  loads. It's absent from a lock written before packages named one.
+  loads.
 - `git` and `commit` say where its files came from; a version tag `v1.4.0`
   is resolved to its commit when the lock is written.
 - `hash` is the package's tree hash, below. `skate check`, `test`, `serve`
   and `build` verify every package against it and never fetch.
 - `published` is when the version was published: for a git source, the
   time on the tag or commit, which its author controls.
-- `skipReleaseAge = true` appears when the version was added with
+- `"skipReleaseAge": true` appears when the version was added with
   `skate package add … --skip-release-age`, and applies to that version only.
 - `capabilities` are what the package's code needs, as inferred.
 - `dependencies` are the packages its own `skate.toml` lists.
+
+The same lock is always written as the same bytes, so a change shows as
+a small diff: the keys in the order above, each value on a line of its
+own (a list's items too, and an empty list as `[]`), two spaces per
+level of indent, and a line feed at the end. `skipReleaseAge` is left
+out unless it's true.
 
 ## The tree hash
 
