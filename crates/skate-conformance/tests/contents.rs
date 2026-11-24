@@ -22,7 +22,6 @@ const NOT_YET_GENERATED: &[&str] = &[
     "std/broadcast",
     "std/channel",
     "std/command",
-    "std/crypto",
     "std/embed",
     "std/html",
     "std/http",
