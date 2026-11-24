@@ -82,8 +82,8 @@ MARKER = re.compile(
 WINDOW = 240
 
 FILES = [
-    Path("docs/language.md"),
-    Path("docs/planned-features.md"),
+    Path("docs/0.3/language.md"),
+    Path("docs/0.3/planned-features.md"),
     Path("docs/planning/decisions.md"),
 ]
 

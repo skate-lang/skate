@@ -4,7 +4,7 @@ A VS Code extension for Skate: syntax highlighting (from a TextMate
 grammar, including SQL and HTML inside `sql` and `html` templates), and
 live diagnostics, formatting and go-to-definition from `skate lsp`.
 
-Installing it and its settings: [`docs/editors.md`](../../docs/editors.md).
+Installing it and its settings: [`docs/0.3/editors.md`](../../docs/0.3/editors.md).
 
 Highlighting works without `skate`. When the extension can't find it, it
 says so once and offers to open the settings.

@@ -17,7 +17,7 @@
 //! hasn't changed, not that it was ever right, so what a feature should
 //! produce is written by hand in the case and compared, never blessed.
 //!
-//! Each case also names the part of `docs/language.md` it proves, so
+//! Each case also names the part of `docs/0.3/language.md` it proves, so
 //! renaming a section or describing a feature nothing covers shows up
 //! here rather than going unnoticed.
 
@@ -45,7 +45,7 @@ pub struct Case {
     pub source: PathBuf,
     /// The feature in words, for a failure to name.
     pub feature: String,
-    /// The headings of `docs/language.md` this case proves.
+    /// The headings of `docs/0.3/language.md` this case proves.
     pub describes: Vec<String>,
     pub expect: Expect,
 }
@@ -119,7 +119,7 @@ fn read_case(features: &Path, config: PathBuf) -> Case {
 /// The header every case opens with, shown when one is wrong.
 pub const HEADER_FORM: &str = "\nEvery case opens with a header:\n\n\
     // feature: a short name for what this proves\n\
-    // describes: \"a heading in docs/language.md\" (several are fine)\n\
+    // describes: \"a heading in docs/0.3/language.md\" (several are fine)\n\
     // expect: the text `main`'s result renders as, or `error E0123`\n";
 
 struct Header {
@@ -194,11 +194,11 @@ fn quoted(text: &str) -> Vec<String> {
     found
 }
 
-/// The headings of `docs/language.md`, without their `#`s or numbers:
+/// The headings of `docs/0.3/language.md`, without their `#`s or numbers:
 /// what a case's `// describes:` line may name.
 pub fn documented_headings() -> Vec<String> {
-    let text = std::fs::read_to_string(root().join("docs/language.md"))
-        .expect("docs/language.md, beside the corpus it describes");
+    let text = std::fs::read_to_string(root().join("docs/0.3/language.md"))
+        .expect("docs/0.3/language.md, beside the corpus it describes");
     text.lines()
         .filter(|line| line.starts_with('#'))
         .map(|line| {

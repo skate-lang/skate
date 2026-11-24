@@ -26,7 +26,7 @@ fn every_case_says_what_it_proves() {
         for describes in &case.describes {
             assert!(
                 headings.iter().any(|heading| heading == describes),
-                "{}: `// describes: \"{describes}\"` names no heading in docs/language.md.\n\
+                "{}: `// describes: \"{describes}\"` names no heading in docs/0.3/language.md.\n\
                  Either the heading was renamed (point the case at the new one) or the \
                  feature isn't described there yet (describe it).\nHeadings: {}",
                 case.name,
