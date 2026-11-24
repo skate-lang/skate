@@ -7,9 +7,10 @@
 //! heading below that, a union with a documented alternative, a record
 //! type with a documented field and a private one, an associated and a
 //! `self` function, a constant, an error type, and `[Name]` links to
-//! items of its own, to a member, and to two other files' items: one
-//! whose page `skate doc` writes, linked at its heading, and one whose
-//! page is written by hand, linked at the page.
+//! items of its own, to a member, and to two other files' items, each
+//! linked at its heading on the page `skate doc` writes. (A link to a
+//! page written by hand goes to the page alone, but every
+//! standard-library file has a `//!` now, so no file can show it.)
 
 use skate_doc::{Refusal, render_page};
 
@@ -94,7 +95,7 @@ type Badge = {
 }
 ```
 
-A label: its text and its colour, shown for a [`Duration`](timestamp.md) and read
+A label: its text and its colour, shown for a [`Duration`](timestamp.md#Duration) and read
 with [`Toml.decode`](toml.md#Toml.decode).
 
 - `text: string`: What it says, at most [`maximumLength`](#maximumLength) characters.
@@ -201,7 +202,7 @@ type Badge = {
 }
 ```
 
-A label: its text and its colour, shown for a [`Duration`](timestamp.md) and read
+A label: its text and its colour, shown for a [`Duration`](timestamp.md#Duration) and read
 with [`Toml.decode`](toml.md#Toml.decode).
 
 - `text: string`: What it says, at most [`maximumLength`](#maximumLength) characters.
