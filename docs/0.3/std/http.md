@@ -1594,11 +1594,14 @@ plain record; only the server's reading of it is native.
 #### Application.create {#Application.create}
 
 ```sk8
-constant Application.create = (context: $Context, onRequest: (context: $Context, request: Request, response: Response) => Response, onStart: (context: $Context) => Result<void, Error> = (given: $Context): Result<void, Error> => ok()): Application<$Context>
+constant Application.create = (context: $Context = {}, onRequest: (context: $Context, request: Request, response: Response) => Response, onStart: (context: $Context) => Result<void, Error> = (given: $Context): Result<void, Error> => ok()): Application<$Context>
 ```
 
 The application to serve. `context` is built once, as the program
-loads, and handed first to `onRequest` and `onStart`.
+loads, and handed first to `onRequest` and `onStart`. Left out, it's
+`{}`, the empty record, for an app that shares nothing between
+requests: `Application.create(onRequest = (context, request, response)
+=> response.setText('Hello, world!'))`.
 
 `onRequest` answers one request: it's given the request and a seed
 response carrying the project's defaults, and returns the response to

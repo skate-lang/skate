@@ -247,6 +247,16 @@ do for you.
 
 ### Other changes
 
+- **`Application.create`'s `context` can be left out**, for an app
+  that shares nothing between requests: it's then `{}`, and
+  `Application.create(onRequest = (context, request, response) =>
+  response.setText('Hello, world!'))` is a whole app. Behind it, a
+  left-out parameter's default now decides a type variable before a
+  lambda's unannotated parameters take their types, where it used to
+  be E0405 ("needs a type in this call"); an annotated parameter still
+  decides it, as any argument does. A default that uses an earlier
+  parameter (`second: $Second = first`) takes the type that parameter
+  has in the call.
 - **The documentation is in chapters, one folder per version.**
   `docs/language.md` is split into the pages of `docs/0.3/`: the
   language's eighteen chapters under `language/`, a page for each
