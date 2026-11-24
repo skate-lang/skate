@@ -123,7 +123,7 @@
 //! type Visitor = { name: string };
 //! type Context = { sessions: SessionStore<Visitor> };
 //!
-//! constant say = (context: Context, socket: WebSocket, state: {}, text: string): Result<{}, Error> => {
+//! constant say = (socket: WebSocket, state: {}, text: string, context: Context): Result<{}, Error> => {
 //!     constant visitor = try context.sessions.read(socket.request);
 //!     try socket.sendText(`{visitor?.name ?? 'someone'}: {text}`);
 //!     return ok(state);
@@ -131,7 +131,7 @@
 //!
 //! constant chat = WebSocketHandler.create(onTextMessage = say);
 //!
-//! constant join = (context: Context, request: Request, response: Response): Result<Response, Error> => {
+//! constant join = (request: Request, response: Response, context: Context): Result<Response, Error> => {
 //!     // Strangers are refused here; a handshake with no session cookie isn't watched.
 //!     try context.sessions.read(request) ?? fail Forbidden({ reason: 'sign in first' });
 //!     return response.upgrade(request, context.sessions.guard(chat), context);
@@ -698,27 +698,27 @@ export constant guard = (
     constant closing = handler.onClose;
     constant fits = self.fitting($Data);
     constant open = (
-        context: $Context,
         socket: WebSocket,
         state: $State,
+        context: $Context,
     ): Result<$State, Error> => {
         try self.watch(socket, socket.request, socket.id, fits);
         if (opened is null) {
             return ok(state);
         }
-        return opened(context, socket, state);
+        return opened(socket, state, context);
     };
     constant close = (
-        context: $Context,
         socket: WebSocket,
         state: $State,
         closed: Closed,
+        context: $Context,
     ): Result<void, Error> => {
         self.timers.cancel(socket.id);
         if (closing is null) {
             return ok();
         }
-        return closing(context, socket, state, closed);
+        return closing(socket, state, closed, context);
     };
     return WebSocketHandler.create(
         onOpen = open,
@@ -746,26 +746,26 @@ export constant guardStream = (
     constant closing = handler.onClose;
     constant fits = self.fitting($Data);
     constant open = (
-        context: $Context,
         stream: EventStream,
         state: $State,
+        context: $Context,
     ): Result<$State, Error> => {
         try self.watch(stream, stream.request, stream.id, fits);
         if (opened is null) {
             return ok(state);
         }
-        return opened(context, stream, state);
+        return opened(stream, state, context);
     };
     constant close = (
-        context: $Context,
         stream: EventStream,
         state: $State,
+        context: $Context,
     ): Result<void, Error> => {
         self.timers.cancel(stream.id);
         if (closing is null) {
             return ok();
         }
-        return closing(context, stream, state);
+        return closing(stream, state, context);
     };
     return EventStreamHandler.create(onOpen = open, onClose = close);
 };
@@ -932,8 +932,8 @@ constant announce = (self: SessionStore<$Data>, key: string): void => {
 
 // Another process ended a session: closes its connections here.
 constant closeEnded = (
-    connections: ConnectionGroups,
     message: ChannelMessage,
+    connections: ConnectionGroups,
 ): Result<void, Error> => {
     connections.close(`session:{message.text}`, CloseCode.unauthorized, 'session ended');
     return ok();
@@ -941,7 +941,7 @@ constant closeEnded = (
 
 // Announcements may have been lost: every guarded connection here
 // reconnects, and its handshake reads its session afresh.
-constant recheckAll = (connections: ConnectionGroups, channel: string): Result<void, Error> => {
+constant recheckAll = (channel: string, connections: ConnectionGroups): Result<void, Error> => {
     connections.closeAll(CloseCode.tryAgainLater, 'checking sessions again');
     return ok();
 };

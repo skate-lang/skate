@@ -127,15 +127,15 @@ fn index.statements(status%0: Status): integer {
     return total%1
 }
 
-fn index.respond(context%0: {}, request%1: Request, response%2: Response): Response {
-    let code%3: integer = call index.route(request%1.url#3.path#3)
-    return call @skate.http.Response.setStatus(response%2, code%3)
+fn index.respond(request%0: Request, response%1: Response, context%2: {}): Response {
+    let code%3: integer = call index.route(request%0.url#3.path#3)
+    return call @skate.http.Response.setStatus(response%1, code%3)
 }
 
 fn index.app(): Application<{}> {
     return {
-        let arg0%0: {} = record {  }
-        let arg1%1: (context: {}, request: Request, response: Response) => Response = index.respond
+        let arg0%0: (request: Request, response: Response, context: {}) => Response = index.respond
+        let arg1%1: {} = record {  }
         let arg2%2: (context: {}) => Result<void, Error> = call @skate.http.Application.create#default.onStart(arg0%0, arg1%1)
         call @skate.http.Application.create(arg0%0, arg1%1, arg2%2)
     }

@@ -7,9 +7,9 @@ import @skate.http [Application, NotFound, Request, Response];
 type Context = { greeting: string };
 
 constant respond = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => {
     if (request.url.path != '/') {
         fail NotFound({ reason: 'only the front page' });
@@ -18,6 +18,6 @@ constant respond = (
 };
 
 export constant app = Application.create(
-    context = Context({ greeting: 'hello' }),
     onRequest = respond,
+    context = Context({ greeting: 'hello' }),
 );

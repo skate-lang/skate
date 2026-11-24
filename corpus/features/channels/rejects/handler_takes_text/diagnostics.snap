@@ -6,11 +6,11 @@ error[E0304]: `onMessage` is given a `ChannelMessage`, not a `string`
    ╭▸ src/index.sk8:16:31
    │
 16 │     changed.subscribe(prices, forget, reload);
-   │                               ━━━━━━ `forget` takes a `string` after the context
+   │                               ━━━━━━ `forget` takes a `string`
    │
    ╰ note: A `ChannelMessage` holds the message's `text` and the `channel` it came on, which a function subscribed to several channels, or to a pattern, needs.
 help: pass `forget` the message's text
    ╭╴
 16 -     changed.subscribe(prices, forget, reload);
-16 +     changed.subscribe(prices, (context, message) => forget(context, message.text), reload);
+16 +     changed.subscribe(prices, (message, context) => forget(message.text, context), reload);
    ╰╴

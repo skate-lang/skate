@@ -72,9 +72,9 @@ type HomeQuery = { name: string = 'world', count: integer = 0 };
 
 // `GET /`.
 constant handleHome = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => {
     // The messages in the visitor's language: the one they chose, kept
     // in the `language` cookie, before the ones their browser asks for.
@@ -108,9 +108,9 @@ type LanguageChoice = { language: string };
 // `POST /language`: keeps the visitor's choice for a year, then shows
 // the page again in it.
 constant handleLanguage = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => {
     constant choice = try request.decodeForm(LanguageChoice);
     if (languages.some((language) => language.tag == choice.language) == false) {
@@ -129,10 +129,10 @@ constant routes = Routes.create(Context)
     .add('GET', '/', handleHome)
     .add('POST', '/language', handleLanguage);
 
-export constant app = Application.create(context = Context({}), onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = Context({}));
 
-constant respond = (context: Context, request: Request, response: Response): Response =>
-    routes.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+constant respond = (request: Request, response: Response, context: Context): Response =>
+    routes.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
 ```
 
 The filled name is escaped like any hole in an `html` template, so `/?name=<b>` shows `<b>` as text. **Markup** in a message (`{#link}cookie{/link}`) marks words for the code to wrap: the catalog says where the link goes and the code what it is, so a translation can't write HTML ([*Markup*](../std/i18n.md#markup)).

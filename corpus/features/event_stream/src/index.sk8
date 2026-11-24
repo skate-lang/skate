@@ -56,7 +56,7 @@ type Done = { done: integer };
 type Finished extends Done = { secret: string };
 
 // Joins the group its request names, if it names one.
-constant join = (context: Context, stream: EventStream, state: {}): Result<{}, Error> => {
+constant join = (stream: EventStream, state: {}, context: Context): Result<{}, Error> => {
     constant group = stream.request.url.query.get('group');
     if (group != null) {
         context.groups.add(stream, group);
@@ -65,7 +65,7 @@ constant join = (context: Context, stream: EventStream, state: {}): Result<{}, E
 };
 
 // Writes down who closed, and the count it closed with.
-constant goodbye = (context: Context, stream: EventStream, state: Count): Result<void, Error> => {
+constant goodbye = (stream: EventStream, state: Count, context: Context): Result<void, Error> => {
     note(context, `{stream.request.url.query.get('name') ?? ''} closed after {state.seen}`);
     return ok();
 };
@@ -73,7 +73,7 @@ constant goodbye = (context: Context, stream: EventStream, state: Count): Result
 constant member = EventStreamHandler.create(onOpen = join);
 
 // Sends three messages, line breaks and all.
-constant sendLines = (context: Context, stream: EventStream, state: {}): Result<{}, Error> => {
+constant sendLines = (stream: EventStream, state: {}, context: Context): Result<{}, Error> => {
     try stream.sendText('a\nb');
     try stream.sendText('a\n');
     try stream.sendText('');
@@ -81,7 +81,7 @@ constant sendLines = (context: Context, stream: EventStream, state: {}): Result<
 };
 
 // The state where the import has got to, then whatever the group sends.
-constant snapshot = (context: Context, stream: EventStream, state: {}): Result<{}, Error> => {
+constant snapshot = (stream: EventStream, state: {}, context: Context): Result<{}, Error> => {
     try stream.sendText('at 0');
     context.groups.add(stream, 'feed');
     return ok(state);
@@ -89,21 +89,21 @@ constant snapshot = (context: Context, stream: EventStream, state: {}): Result<{
 
 // Counts ten more than it was given, so the state `onClose` gets is the
 // one `onOpen` returned, not the first.
-constant countOpen = (context: Context, stream: EventStream, state: Count): Result<Count, Error> =>
+constant countOpen = (stream: EventStream, state: Count, context: Context): Result<Count, Error> =>
     ok(Count({ seen: state.seen + 10 }));
 
 // Joins `mixed` and keeps a count, for `onClose`.
 constant joinCounting = (
-    context: Context,
     stream: EventStream,
     state: Count,
+    context: Context,
 ): Result<Count, Error> => {
     context.groups.add(stream, 'mixed');
     return ok(state);
 };
 
 // Says goodbye and ends, then tries to send again.
-constant leave = (context: Context, stream: EventStream, state: Count): Result<Count, Error> => {
+constant leave = (stream: EventStream, state: Count, context: Context): Result<Count, Error> => {
     try stream.sendText('bye');
     stream.close();
     constant sent = stream.sendText('after');
@@ -115,27 +115,27 @@ constant leave = (context: Context, stream: EventStream, state: Count): Result<C
     return ok(state);
 };
 
-constant failing = (context: Context, stream: EventStream, state: Count): Result<Count, Error> =>
+constant failing = (stream: EventStream, state: Count, context: Context): Result<Count, Error> =>
     fail SimpleError({ reason: 'the disk is full' });
 
 type Kept = { kept: string, seen: integer };
 
 // Keeps more than `websockets.state` allows.
-constant keepTooMuch = (context: Context, stream: EventStream, state: Kept): Result<Kept, Error> =>
+constant keepTooMuch = (stream: EventStream, state: Kept, context: Context): Result<Kept, Error> =>
     ok(Kept({ kept: ''.padEnd(2000, 'x'), seen: state.seen + 1 }));
 
-constant keptClose = (context: Context, stream: EventStream, state: Kept): Result<void, Error> => {
+constant keptClose = (stream: EventStream, state: Kept, context: Context): Result<void, Error> => {
     note(context, `{stream.request.url.query.get('name') ?? ''} closed after {state.seen}`);
     return ok();
 };
 
-constant json = (context: Context, stream: EventStream, state: {}): Result<{}, Error> => {
+constant json = (stream: EventStream, state: {}, context: Context): Result<{}, Error> => {
     try stream.sendJson(Done, Finished({ done: 3, secret: 'SECRET' }));
     return ok(state);
 };
 
 // Says what its request asked, then which stream this is.
-constant whoAsks = (context: Context, stream: EventStream, state: {}): Result<{}, Error> => {
+constant whoAsks = (stream: EventStream, state: {}, context: Context): Result<{}, Error> => {
     constant asked = stream.request;
     constant name = asked.url.query.get('name') ?? '';
     try stream.sendText(`{asked.url.path} {name} {asked.headers.get('x-name') ?? ''}`);
@@ -150,26 +150,26 @@ constant streamed = (
     handler: EventStreamHandler<Context, $State extends Data>,
     state: $State,
 ): (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ) => Result<
     Response,
     Error,
-> => (context: Context, request: Request, response: Response): Result<Response, Error> =>
+> => (request: Request, response: Response, context: Context): Result<Response, Error> =>
     ok(response.setEventStream(request, handler, context, state));
 
 // A WebSocket that joins the group its request names.
-constant joinSocket = (context: Context, socket: WebSocket, state: {}): Result<{}, Error> => {
+constant joinSocket = (socket: WebSocket, state: {}, context: Context): Result<{}, Error> => {
     context.groups.add(socket, socket.request.url.query.get('group') ?? '');
     return ok(state);
 };
 
 // An ordinary request, with no connection of its own, sending to a group.
 constant announce = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => {
     constant group = request.url.query.get('group') ?? '';
     context.groups.sendText(group, request.url.query.get('text') ?? '');
@@ -223,18 +223,18 @@ constant pages = Routes.create(Context)
     .add(
         'GET',
         '/socket',
-        (context: Context, request: Request, response: Response): Result<Response, Error> =>
+        (request: Request, response: Response, context: Context): Result<Response, Error> =>
             response.upgrade(request, WebSocketHandler.create(onOpen = joinSocket), context),
     )
     .add('POST', '/announce', announce);
 
-constant respond = (context: Context, request: Request, response: Response): Response =>
-    pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+constant respond = (request: Request, response: Response, context: Context): Response =>
+    pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
 
 constant groups = ConnectionGroups.create();
 constant notes = Shared.create(empty);
 
-export constant app = Application.create(context = Context({ groups, notes }), onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = Context({ groups, notes }));
 
 constant connect = (path: string, headers: Headers = Headers({})): EventStreamClient =>
     connectEventStream(app, Request.create('GET', path, headers = headers));
@@ -267,9 +267,9 @@ constant linesSent = (): string => {
 constant snapshotFirst = (): string => {
     constant client = connect('/snapshot');
     app.onRequest(
-        app.context,
         Request.create('POST', '/announce?group=feed&text=at%201'),
         createResponse(),
+        app.context,
     );
     return seen(client);
 };

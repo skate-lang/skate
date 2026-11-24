@@ -5,7 +5,7 @@ import index [app];
 // The harness builds the request and the seed response, so a test
 // calls the app the way the server does.
 constant get = (url: string): Response =>
-    app.onRequest(app.context, Request.create('GET', url), createResponse());
+    app.onRequest(Request.create('GET', url), createResponse(), app.context);
 
 describe('the app', () => {
     test('greets with an escaped name', () => {

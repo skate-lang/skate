@@ -23,7 +23,7 @@ constant send = (path: string, holding: string | null = null): Response => {
     constant asked = Request.create('GET', path);
     constant request = (holding == null) ? asked : asked.setHeader('if-none-match', holding);
     constant response = createResponse();
-    return files.dispatch({}, request, response).catch((error) =>
+    return files.dispatch(request, response, {}).catch((error) =>
         ok(response.answer(error, 'text')));
 };
 

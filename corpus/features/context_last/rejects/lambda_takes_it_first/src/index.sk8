@@ -1,0 +1,13 @@
+// feature: a lambda whose parameters take their types from where it's given, written with the context first, is E0772 alone: its body is checked as the new order types it, so `context.site` isn't a second error about a `Request`
+// describes: "@skate.http.sk8"
+// expect: error E0772
+
+import @skate.http [Application];
+
+type Context = { site: string };
+
+export constant app = Application.create(
+    onRequest = (context, request, response) =>
+        response.setText(`{context.site} {request.url.path}`),
+    context = Context({ site: 'ours' }),
+);

@@ -9,29 +9,29 @@ type Context = { site: string };
 type Named extends Context = { name: string };
 
 // Written out in full, with no mention of `Handler`.
-constant greet = (context: Named, request: Request, response: Response): Result<Response, Error> =>
+constant greet = (request: Request, response: Response, context: Named): Result<Response, Error> =>
     ok(response.setText(`{context.site} for {context.name}`));
 
 // A step: makes the `Named` context `next` needs, or answers itself.
 constant requireName = (
-    context: Context,
     request: Request,
     response: Response,
     next: Handler<Named>,
+    context: Context,
 ): Result<Response, Error> => {
     if (request.url.path == '/') {
         return ok(response.setStatus(401).setText('no name'));
     }
-    return next(Named({ site: context.site, name: request.url.path }), request, response);
+    return next(request, response, Named({ site: context.site, name: request.url.path }));
 };
 
 // The step with its `next` filled in, as a `Handler<Context>`.
 constant wrap = (next: Handler<Named>): Handler<Context> => {
     constant wrapped = (
-        context: Context,
         request: Request,
         response: Response,
-    ): Result<Response, Error> => requireName(context, request, response, next);
+        context: Context,
+    ): Result<Response, Error> => requireName(request, response, next, context);
     return wrapped;
 };
 
@@ -44,8 +44,8 @@ export constant main = (): { direct: string, refused: string, routed: string } =
     constant context = Context({ site: 'docs' });
     constant routes = Routes.create(Context).add('GET', '/grace', wrap(greet));
     return {
-        direct: show(requireName(context, Request.create('GET', '/ada'), createResponse(), greet)),
-        refused: show(wrap(greet)(context, Request.create('GET', '/'), createResponse())),
-        routed: show(routes.dispatch(context, Request.create('GET', '/grace'), createResponse())),
+        direct: show(requireName(Request.create('GET', '/ada'), createResponse(), greet, context)),
+        refused: show(wrap(greet)(Request.create('GET', '/'), createResponse(), context)),
+        routed: show(routes.dispatch(Request.create('GET', '/grace'), createResponse(), context)),
     };
 };

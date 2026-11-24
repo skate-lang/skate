@@ -67,13 +67,13 @@ import @skate.test [connectEventStream];
 
 type Kept = { kept: string };
 
-constant keep = (context: {}, stream: EventStream, state: Kept): Result<Kept, Error> =>
+constant keep = (stream: EventStream, state: Kept, context: {}): Result<Kept, Error> =>
     ok(Kept({ kept: 'ten bytes!' }));
 
-constant respond = (context: {}, request: Request, response: Response): Response =>
+constant respond = (request: Request, response: Response, context: {}): Response =>
     response.setEventStream(request, EventStreamHandler.create(onOpen = keep), context, Kept({ kept: '' }));
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 
 // The state `onOpen` returns.
 export constant sample = (): Kept => Kept({ kept: 'ten bytes!' });
@@ -122,12 +122,12 @@ type Holding = { guard: Lock };
 
 constant nothing: EventStreamHandler<Holding, {}> = EventStreamHandler.create();
 
-constant respond = (context: {}, request: Request, response: Response): Response => {
+constant respond = (request: Request, response: Response, context: {}): Response => {
     constant guard = Lock.acquire('stream', Duration.fromSeconds(1)) ?? panic('free');
     return response.setEventStream(request, nothing, Holding({ guard }));
 };
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 
 export constant main = (): boolean => connectEventStream(app, Request.create('GET', '/')).closed;
 ";
@@ -150,10 +150,10 @@ import @skate.test [connectEventStream];
 // Answers with a stream, then sets the body again: an ordinary response.
 constant nothing: EventStreamHandler<{}, {}> = EventStreamHandler.create();
 
-constant respond = (context: {}, request: Request, response: Response): Response =>
+constant respond = (request: Request, response: Response, context: {}): Response =>
     response.setEventStream(request, nothing, context).setText('not a stream');
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 
 export constant main = (): string => {
     constant client = connectEventStream(app, Request.create('GET', '/'));

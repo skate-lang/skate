@@ -1,12 +1,12 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`onTextMessage` is given the context, the socket, the state and the text, in that order: one that leaves out the socket doesn't fit"
+description: "`onTextMessage` is given the socket, the state, the text and the context, in that order: one that leaves out the socket doesn't fit, and the message names what's in its first parameter's place"
 ---
-error[E0304]: expected `((context: $Context, socket: WebSocket, state: $State, text: string) => Result<$State, Error>) | null`, found `(context: {}, state: Count, text: string) => Result<Count, Error>`
+error[E0304]: expected `((socket: WebSocket, state: $State, text: string, context: $Context) => Result<$State, Error>) | null`, found `(state: Count, text: string) => Result<Count, Error>`
    ╭▸ src/index.sk8:12:67
    │
 12 │ export constant handler = WebSocketHandler.create(onTextMessage = count);
-   │                                                                   ━━━━━ this is `(context: {}, state: Count, text: string) => Result<Count, Error>`
+   │                                                                   ━━━━━ this is `(state: Count, text: string) => Result<Count, Error>`
    │
-   ├ note: It takes 3 of the 4 parameters it's passed, which come in order: a function may leave off the last ones, but its `state: Count` is where `socket: WebSocket` is passed.
-   ╰ help: pass a value of `((context: $Context, socket: WebSocket, state: $State, text: string) => Result<$State, Error>) | null` here
+   ├ note: It takes 2 of the 4 parameters it's passed, which come in order: a function may leave off the last ones, but its `state: Count` is where `socket: WebSocket` is passed.
+   ╰ help: pass a value of `((socket: WebSocket, state: $State, text: string, context: $Context) => Result<$State, Error>) | null` here

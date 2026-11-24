@@ -22,7 +22,6 @@ import index [app];
 
 constant ask = (method: Method, path: string, body: string = ''): string => {
     constant response = app.onRequest(
-        app.context,
         Request.create(
             method,
             path,
@@ -30,6 +29,7 @@ constant ask = (method: Method, path: string, body: string = ''): string => {
             body = bytes(body),
         ),
         createResponse(),
+        app.context,
     );
     return string(response.body) ?? panic('the body is text');
 };

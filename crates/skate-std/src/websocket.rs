@@ -471,8 +471,8 @@ pub fn unhandled_line(kept: &Kept, what: &str) -> String {
 }
 
 /// Runs `happened` on a connection: the handler's function for it, with
-/// the context, a `WebSocket` sending to `outbound`, the state, and what
-/// the event carries. `separate` runs it as a run of its own inside the
+/// a `WebSocket` sending to `outbound`, the state, what the event
+/// carries, and the context. `separate` runs it as a run of its own inside the
 /// one running (a test's); otherwise it's the whole run (a worker's).
 ///
 /// A failure (an error the function returned, a panic, a limit) comes
@@ -502,7 +502,7 @@ pub fn event(
         protocol: kept.protocol.clone(),
         request: kept.request.thaw(),
     });
-    let mut args = vec![kept.context.thaw(), socket, kept.state.thaw()];
+    let mut args = vec![socket, kept.state.thaw()];
     let closing = matches!(happened, Happened::Closed { .. });
     // A message is the run's to pay for, like a value it made: one the
     // connection's `websockets.message` allows can still be over the
@@ -520,6 +520,7 @@ pub fn event(
         )),
         Happened::Opened => {}
     }
+    args.push(kept.context.thaw());
     vm.charge_next_run(skate_vm::heap::used().wrapping_sub(before));
     let called = if separate {
         vm.call_value_as_run(&callee, args)
@@ -612,7 +613,7 @@ fn connect(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let on_request = vm.field(&app, "onRequest");
     let context = vm.field(&app, "context");
     let seed = crate::http::seed(vm);
-    let response = vm.call_value_as_run(&on_request, vec![context, request, seed])?;
+    let response = vm.call_value_as_run(&on_request, vec![request, seed, context])?;
     let status = vm.field(&response, "status").as_int();
     let kept = (status == 101)
         .then(|| take_upgrade(&headers_of(vm, &response)))

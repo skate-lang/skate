@@ -300,38 +300,38 @@ type Context = { sessions: SessionStore<Visitor> };
 
 constant tagOf = (socket: WebSocket): string => socket.request.url.query.get('tag') ?? '';
 
-constant said = (context: Context, socket: WebSocket, state: {}, text: string): Result<{}, Error> => {
+constant said = (socket: WebSocket, state: {}, text: string, context: Context): Result<{}, Error> => {
     constant visitor = try context.sessions.read(socket.request);
     try socket.sendText(visitor?.name ?? 'nobody');
     return ok(state);
 };
 
-constant gone = (context: Context, socket: WebSocket, state: {}, closed: Closed): Result<void, Error> => {
+constant gone = (socket: WebSocket, state: {}, closed: Closed, context: Context): Result<void, Error> => {
     log('info', `closed {tagOf(socket)} {closed.code} {closed.reason}`);
     return ok();
 };
 
 constant chat = WebSocketHandler.create(onTextMessage = said, onClose = gone);
 
-constant join = (context: Context, request: Request, response: Response): Result<Response, Error> =>
+constant join = (request: Request, response: Response, context: Context): Result<Response, Error> =>
     response.upgrade(request, context.sessions.guard(chat), context);
 
-constant signIn = (context: Context, request: Request, response: Response): Result<Response, Error> => {
+constant signIn = (request: Request, response: Response, context: Context): Result<Response, Error> => {
     constant session = try context.sessions.lock(request);
     constant name = request.url.query.get('name') ?? '';
     return session.save(response.setText('in'), Visitor({ name, count: 0 }), renew = true);
 };
 
-constant signOut = (context: Context, request: Request, response: Response): Result<Response, Error> => {
+constant signOut = (request: Request, response: Response, context: Context): Result<Response, Error> => {
     constant session = try context.sessions.lock(request);
     return session.remove(response.setText('out'));
 };
 
-constant bump = (context: Context, request: Request, response: Response): Result<Response, Error> =>
+constant bump = (request: Request, response: Response, context: Context): Result<Response, Error> =>
     context.sessions.update(request, response.setText('bumped'), (current) =>
         Visitor({ name: current?.name ?? '', count: (current?.count ?? 0) + 1 }));
 
-constant whoAmI = (context: Context, request: Request, response: Response): Result<Response, Error> => {
+constant whoAmI = (request: Request, response: Response, context: Context): Result<Response, Error> => {
     slow.set(request.url.query.get('slow') == '1');
     constant visitor = try context.sessions.read(request);
     return ok(response.setText((visitor is null) ? 'nobody' : `{visitor.name} {visitor.count}`));
@@ -344,10 +344,10 @@ constant pages = Routes.create(Context)
     .add('POST', '/bump', bump)
     .add('GET', '/whoami', whoAmI);
 
-constant respond = (context: Context, request: Request, response: Response): Response =>
-    pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+constant respond = (request: Request, response: Response, context: Context): Response =>
+    pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
 
-export constant app = Application.create(context = Context({ sessions }), onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = Context({ sessions }));
 ";
 
 /// A project in a new temporary directory, listening on a Unix socket

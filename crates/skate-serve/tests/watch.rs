@@ -32,14 +32,14 @@ import @skate.http [Application, Request, Response, Routes];
 {imports}
 constant files = Routes.create(type {{}}).addFile('/site.css', embedFile('{css}'));
 
-constant respond = (context: {{}}, request: Request, response: Response): Response => {{
+constant respond = (request: Request, response: Response, context: {{}}): Response => {{
     if (request.url.path == '/site.css') {{
-        return files.dispatch({{}}, request, response).catch((error) => ok(response.answer(error)));
+        return files.dispatch(request, response, {{}}).catch((error) => ok(response.answer(error)));
     }}
     return response.setText({answer});
 }};
 
-export constant app = Application.create(context = {{}}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {{}});
 "
     )
 }

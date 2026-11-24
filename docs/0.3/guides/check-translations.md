@@ -86,7 +86,7 @@ import @skate.test [assert, assertEqual, createResponse, describe, test];
 import index [app, Context];
 
 constant send = (request: Request): Response =>
-    app.onRequest(Context({}), request, createResponse());
+    app.onRequest(request, createResponse(), Context({}));
 
 // The page at `path`, for a browser asking for `languages` and holding
 // `cookie`.

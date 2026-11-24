@@ -37,7 +37,7 @@ import @skate.http [Application, Request, Response];
 
 type Context = { greeting: string };
 
-constant respond = (context: Context, request: Request, response: Response): Response =>
+constant respond = (request: Request, response: Response, context: Context): Response =>
     response.setText(`{context.greeting} {request.url.path}`);
 
 constant prepare = (context: Context): Result<void, Error> => {
@@ -47,7 +47,7 @@ constant prepare = (context: Context): Result<void, Error> => {
     return ok();
 };
 
-export constant app = Application.create(context = Context({ greeting: 'GREETING' }), onRequest = respond, onStart = prepare);
+export constant app = Application.create(onRequest = respond, context = Context({ greeting: 'GREETING' }), onStart = prepare);
 ";
 
 /// The server calls `onRequest` with the context the app holds, the
@@ -55,6 +55,38 @@ export constant app = Application.create(context = Context({ greeting: 'GREETING
 #[test]
 fn on_request_is_called_with_the_apps_context() {
     let (_dir, built) = project(&GREETING.replace("GREETING", "hello"));
+    let loaded = load(&built);
+    let app = *loaded.app.as_ref().expect("an app");
+    let mut run = loaded.run(Limits::default());
+    let request = skate_std::http::request(
+        run.vm(),
+        "GET",
+        "/visitors",
+        &[],
+        &[],
+        skate_std::http::Arrival::default(),
+    );
+    let seed = skate_std::http::seed(run.vm());
+    let response = run.on_request(app, request, seed).unwrap();
+    let sent = skate_std::http::sent(run.vm(), response);
+    assert_eq!(sent.status, 200);
+    assert_eq!(&sent.body[..], b"hello /visitors");
+}
+
+/// An `onRequest` that leaves off the context is called as the server
+/// calls any: with the request, the seed response and the context, the
+/// last dropped. The nearest wrong answer, the arguments passed in the
+/// old order, would hand it the context as its request.
+#[test]
+fn on_request_may_leave_off_the_context() {
+    let (_dir, built) = project(
+        "import @skate.http [Application];
+
+export constant app = Application.create(
+    onRequest = (request, response) => response.setText(`hello {request.url.path}`),
+);
+",
+    );
     let loaded = load(&built);
     let app = *loaded.app.as_ref().expect("an app");
     let mut run = loaded.run(Limits::default());
@@ -106,7 +138,7 @@ fn on_start_reports_its_failure() {
 fn the_line_for_nothing_to_serve_serves_it() {
     for index in [
         // A function taking the context, the request and the response.
-        "import @skate.http [Request, Response];\n\nconstant respond = (context: {}, request: Request, response: Response): Response => response.setText('hi');\n\nexport constant unused = respond;\n",
+        "import @skate.http [Request, Response];\n\nconstant respond = (request: Request, response: Response, context: {}): Response => response.setText('hi');\n\nexport constant unused = respond;\n",
         // One taking only the request and the response.
         "import @skate.http [Request, Response];\n\nexport constant respond = (request: Request, response: Response): Response => response.setText('hi');\n",
         // Neither: the line comes with a function to start from, its

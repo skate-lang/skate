@@ -21,9 +21,9 @@
 //! constant database = Database.configure('sqlite:./data.db') ?? panic('invalid database settings');
 //!
 //! constant handleEntry = (
-//!     context: Context,
 //!     request: Request<{ id: integer }>,
 //!     response: Response,
+//!     context: Context,
 //! ): Result<Response, Error> => {
 //!     constant entry = try context.db.fetchOneOrNull(
 //!         Entry,
@@ -37,15 +37,15 @@
 //!
 //! // what the server serves: the context, built once, and the function it
 //! // calls for each request
-//! export constant app = Application.create(context = Context({ db: database }), onRequest = respond);
+//! export constant app = Application.create(onRequest = respond, context = Context({ db: database }));
 //!
-//! constant respond = (context: Context, request: Request, response: Response): Response =>
-//!     pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+//! constant respond = (request: Request, response: Response, context: Context): Response =>
+//!     pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
 //! ```
 //!
 //! - **The entrypoint exports `app`, an [Application]**, and that's what
-//!   the server serves: `export constant app = Application.create(context
-//!   = context, onRequest = respond, onStart = prepare);`. It's a plain
+//!   the server serves: `export constant app = Application.create(onRequest
+//!   = respond, context = context, onStart = prepare);`. It's a plain
 //!   record, built by [Application.create], which says what the server
 //!   does with it; only the server's reading of it is native. Settings
 //!   stay in `skate.toml`: the app holds no address, worker count or
@@ -67,7 +67,7 @@
 //!   exactly one response per request a matter of the type rather than of
 //!   the paths through the code. **`onRequest` returns a `Response`, never
 //!   a `Result`**: the functions it calls can return a `Result`, and it
-//!   answers the failure (`respond(context, request, response).catch((error)
+//!   answers the failure (`respond(request, response, context).catch((error)
 //!   => ok(response.answer(error)))`).
 //!
 //! ## Requests and their bodies {#bodies}
@@ -166,7 +166,7 @@
 //!
 //! A [Routes] table, `Routes.create(Context).add('GET', '/entries/:id',
 //! handleEntry)…`, holds a method, a pattern and a handler per route, and
-//! `pages.dispatch(context, request, response)` runs the handler of the
+//! `pages.dispatch(request, response, context)` runs the handler of the
 //! route that takes the request.
 //!
 //! - **Patterns are URL Pattern syntax**, for the path: `:id`,
@@ -211,9 +211,10 @@
 //! ## Steps {#steps}
 //!
 //! Code that runs around handlers (signing in, timing, catching a
-//! failure) is a **step**: a handler with a fourth parameter, `next`, the
-//! handler it hands on: `(context: Context, request: Request, response:
-//! Response, next: Handler<UserContext>): Result<Response, Error>`. It
+//! failure) is a **step**: a handler with a `next` before its context,
+//! the handler it hands on: `(request: Request, response: Response, next:
+//! Handler<UserContext>, context: Context): Result<Response, Error>`. A
+//! step that doesn't read the context leaves it off, as a handler does. It
 //! **stops the request** by returning or failing without calling `next`,
 //! **runs code after the handler** after the call, and **catches its
 //! failure** with `.catch` on what `next` returned. It's a plain
@@ -229,10 +230,10 @@
 //!   costs a call per request and nothing more.
 //! - **A step changes the context by building one the app declares**:
 //!   `type UserContext extends Context = { user: User };`, then
-//!   `next(UserContext({ ...context, user }), request, response)`; with
+//!   `next(request, response, UserContext({ ...context, user }))`; with
 //!   `extends`, a handler written for a `Context` still takes one. A check
 //!   that adds no field still makes a type of its own (`type AdminContext
-//!   extends UserContext = {};`, `next(AdminContext({ ...context }), …)`),
+//!   extends UserContext = {};`, `next(…, AdminContext({ ...context }))`),
 //!   and since records are nominal only that step makes one.
 //! - **The table carries both contexts, `Routes<$Given, $Inner>`**: what
 //!   `dispatch` is given, and what a route added now receives.
@@ -246,8 +247,8 @@
 //!   context it doesn't take.
 //! - Nothing requires steps to come before routes; a step that keeps its
 //!   type (`timed`) written below some routes simply doesn't cover them.
-//!   A step generic in its context, `(context: $Context, …, next:
-//!   Handler<$Context>)`, hands on whatever it's given; one written for a
+//!   A step generic in its context, `(…, next: Handler<$Context>,
+//!   context: $Context)`, hands on whatever it's given; one written for a
 //!   `Context` hands on a `Context`, and E0728 says so below it.
 //! - **The handler's `params` are its route's**, matched before any step
 //!   ran, whatever request a step hands on.
@@ -313,7 +314,7 @@
 //! type Progress = { done: integer, total: integer };
 //!
 //! // Where the import has got to, then whatever the group sends after it.
-//! constant watch = (context: Context, stream: EventStream, importId: integer): Result<integer, Error> => {
+//! constant watch = (stream: EventStream, importId: integer, context: Context): Result<integer, Error> => {
 //!     context.groups.add(stream, `import:{importId}`);
 //!     try stream.sendJson(Progress, Progress({ done: 0, total: 100 }));
 //!     return ok(importId);
@@ -323,9 +324,9 @@
 //!
 //! // `GET /imports/:id/progress`: an ordinary request that returns.
 //! constant handleProgress = (
-//!     context: Context,
 //!     request: Request<{ id: integer }>,
 //!     response: Response,
+//!     context: Context,
 //! ): Result<Response, Error> =>
 //!     ok(response.setEventStream(request, progressFeed, context, request.params.id));
 //!
@@ -335,8 +336,8 @@
 //!
 //! constant pages = Routes.create(Context).add('GET', '/imports/:id/progress', handleProgress);
 //!
-//! constant respond = (context: Context, request: Request, response: Response): Response =>
-//!     pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+//! constant respond = (request: Request, response: Response, context: Context): Response =>
+//!     pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
 //!
 //! export constant app = Application.create(
 //!     context = Context({ groups: ConnectionGroups.create() }),
@@ -1319,15 +1320,17 @@ export constant match = (self: Route<$Params>, request: Request): Request<$Param
 export constant fill = (self: Route<$Params>, values: $Params): string => native;
 
 /// A handler's type: what answers a request, given the app's context.
-/// `Handler<UserContext>` is `(context: UserContext, request: Request,
-/// response: Response) => Result<Response, Error>`, so any function of
-/// that type is one, with nothing to construct. A step, which takes the
-/// handler it hands on, writes `next: Handler<UserContext>`
-/// ([Steps](#steps)).
+/// `Handler<UserContext>` is `(request: Request, response: Response,
+/// context: UserContext) => Result<Response, Error>`, so any function of
+/// that type is one, with nothing to construct, and so is one that leaves
+/// off the context, `(request: Request, response: Response)`: the context
+/// comes last so that a handler that doesn't need it doesn't take it. A
+/// step, which takes the handler it hands on, writes `next:
+/// Handler<UserContext>` ([Steps](#steps)).
 export type Handler<$Context> = (
-    context: $Context,
     request: Request,
     response: Response,
+    context: $Context,
 ) => Result<Response, Error>;
 
 /// The routes of an app, each a method, a pattern and a handler: the most
@@ -1336,7 +1339,7 @@ export type Handler<$Context> = (
 /// refused. A `GET` route answers `HEAD` too. [Routing](#routing) has
 /// the rules.
 ///
-/// `pages.dispatch(context, request, response)` finds the route, checks
+/// `pages.dispatch(request, response, context)` finds the route, checks
 /// where the request came from (`checkOrigin`), then runs the handler
 /// inside the steps added above it, or fails with `NotFound`,
 /// `MethodNotAllowed` or `Forbidden`, for `response.answer` to send; a
@@ -1385,9 +1388,9 @@ export constant add = (
     method: Method,
     pattern: string,
     handler: (
-        context: $Inner,
         request: Request<$Params extends Data>,
         response: Response,
+        context: $Inner,
     ) => Result<Response, Error>,
 ): Routes<$Given, $Inner> =>
     self.addRoute(method, Route.create(pattern, $Params), self.wrap(fillParams(handler)));
@@ -1400,10 +1403,10 @@ export constant add = (
 export constant addStep = (
     self: Routes<$Given, $Inner>,
     step: (
-        context: $Inner,
         request: Request,
         response: Response,
         next: Handler<$Next>,
+        context: $Inner,
     ) => Result<Response, Error>,
 ): Routes<$Given, $Next> => {
     // The steps so far, and not the table: the closure holds no routes.
@@ -1416,10 +1419,10 @@ export constant addStep = (
         origins: self.origins,
         wrap: (handler: Handler<$Next>): Handler<$Given> =>
             outer((
-                context: $Inner,
                 request: Request,
                 response: Response,
-            ): Result<Response, Error> => step(context, request, response, handler)),
+                context: $Inner,
+            ): Result<Response, Error> => step(request, response, handler, context)),
     });
 };
 
@@ -1465,16 +1468,16 @@ constant joinRoutes = (
 // the route's whatever request a step made.
 constant fillParams = (
     handler: (
-        context: $Context,
         request: Request<$Params extends Data>,
         response: Response,
+        context: $Context,
     ) => Result<Response, Error>,
 ): Handler<$Context> => {
     constant filled = (
-        context: $Context,
         request: Request,
         response: Response,
-    ): Result<Response, Error> => handler(context, readMatched(request, $Params), response);
+        context: $Context,
+    ): Result<Response, Error> => handler(readMatched(request, $Params), response, context);
     return filled;
 };
 
@@ -1531,7 +1534,7 @@ export constant addFile = (
     return self.add(
         'GET',
         path,
-        (context: $Inner, request: Request, response: Response): Result<Response, Error> =>
+        (request: Request, response: Response): Result<Response, Error> =>
             ok(serveFile(file, mediaType, tag, caching, request, response)),
     );
 };
@@ -1587,18 +1590,18 @@ constant namesTag = (header: string | null, tag: string): boolean => {
 /// route answers `HEAD`, and the server sends `HEAD` no body.
 export constant dispatch = (
     self: Routes<$Given, $Inner>,
-    context: $Given,
     request: Request,
     response: Response,
-): Result<Response, Error> => routeRequest(self, context, request, response, checkRouted);
+    context: $Given,
+): Result<Response, Error> => routeRequest(self, request, response, context, checkRouted);
 
 // `dispatch`, given the origin check to make once a route has taken the
 // request and before its handler runs.
 constant routeRequest = (
     routes: Routes<$Given, $Inner>,
-    context: $Given,
     request: Request,
     response: Response,
+    context: $Given,
     check: (request: Request) => Result<void, Forbidden>,
 ): Result<Response, Error> => native;
 
@@ -1801,13 +1804,13 @@ export type EventStreamClosed extends Error = {
 
 /// What a stream does when it opens and when it ends: a plain record of
 /// functions, so a library can wrap one in its own. `onOpen` is given the
-/// context, the stream and the state, and returns the state to keep;
+/// stream, the state and the context, and returns the state to keep;
 /// `onClose` returns nothing, since nothing follows it. One left `null`
 /// does nothing.
 export type EventStreamHandler<$Context, $State> = {
-    onOpen: ((context: $Context, stream: EventStream, state: $State) => Result<$State, Error>)
+    onOpen: ((stream: EventStream, state: $State, context: $Context) => Result<$State, Error>)
         | null = null,
-    onClose: ((context: $Context, stream: EventStream, state: $State) => Result<void, Error>)
+    onClose: ((stream: EventStream, state: $State, context: $Context) => Result<void, Error>)
         | null = null,
 };
 
@@ -1825,9 +1828,9 @@ export type EventStreamHandler<$Context, $State> = {
 /// or returns a state over `websockets.state`, is logged, and the stream
 /// is ended; `onClose` still runs.
 export constant EventStreamHandler.create = (
-    onOpen: ((context: $Context, stream: EventStream, state: $State) => Result<$State, Error>)
+    onOpen: ((stream: EventStream, state: $State, context: $Context) => Result<$State, Error>)
         | null = null,
-    onClose: ((context: $Context, stream: EventStream, state: $State) => Result<void, Error>)
+    onClose: ((stream: EventStream, state: $State, context: $Context) => Result<void, Error>)
         | null = null,
 ): EventStreamHandler<$Context, $State> => EventStreamHandler({ onOpen, onClose });
 
@@ -1858,33 +1861,33 @@ export constant setEventStream = (
 /// function the server calls is given, and those functions. The server
 /// calls `onStart` once when a version of the program begins serving,
 /// then `onRequest` once per request. A test calls them itself, with a
-/// context of its own: `app.onRequest(mine, request, createResponse())`.
+/// context of its own: `app.onRequest(request, createResponse(), mine)`.
 ///
 /// **The server reads that constant, named exactly `app`, and nothing
 /// else**: another file may hold applications under any name. It's a
 /// plain record; only the server's reading of it is native.
 export type Application<$Context> = {
-    /// What every function the server calls is given first.
+    /// What every function the server calls is given last.
     context: $Context,
     /// Answers one request, as [Application.create] says.
-    onRequest: (context: $Context, request: Request, response: Response) => Response,
+    onRequest: (request: Request, response: Response, context: $Context) => Response,
     /// Runs once per version of the program, in each process. By default
     /// there's nothing to do.
-    onStart: (context: $Context) => Result<void, Error> = (given: $Context): Result<void, Error> =>
-        ok(),
+    onStart: (context: $Context) => Result<void, Error> = (): Result<void, Error> => ok(),
 };
 
 /// The application to serve. `context` is built once, as the program
-/// loads, and handed first to `onRequest` and `onStart`. Left out, it's
-/// `{}`, the empty record, for an app that shares nothing between
-/// requests: `Application.create(onRequest = (context, request, response)
-/// => response.setText('Hello, world!'))`.
+/// loads, and handed to `onRequest` and `onStart`, last, so a function
+/// that doesn't need it leaves it off. Left out, it's `{}`, the empty
+/// record, for an app that shares nothing between requests:
+/// `Application.create(onRequest = (request, response) =>
+/// response.setText('Hello, world!'))`.
 ///
 /// `onRequest` answers one request: it's given the request and a seed
 /// response carrying the project's defaults, and returns the response to
 /// send. It returns a `Response`, never a `Result`, so every failure is
-/// answered the way the program chose: `respond(context, request,
-/// response).catch((error) => ok(response.answer(error)))`.
+/// answered the way the program chose: `respond(request, response,
+/// context).catch((error) => ok(response.answer(error)))`.
 ///
 /// `onStart` runs once per version of the program, in each process:
 /// after its top-level values are computed and `[limits] shared` is
@@ -1902,10 +1905,8 @@ export type Application<$Context> = {
 /// serve reload`'s check can't see it, as it can't see a top-level value
 /// that fails.
 export constant Application.create = (
+    onRequest: (request: Request, response: Response, context: $Context) => Response,
     context: $Context = {},
-    onRequest: (context: $Context, request: Request, response: Response) => Response,
-    // By default there's nothing to do. (A default sees the parameters
-    // before it, so its own can't be called `context` too.)
-    onStart: (context: $Context) => Result<void, Error> = (given: $Context): Result<void, Error> =>
-        ok(),
+    // By default there's nothing to do.
+    onStart: (context: $Context) => Result<void, Error> = (): Result<void, Error> => ok(),
 ): Application<$Context> => Application({ context, onRequest, onStart });

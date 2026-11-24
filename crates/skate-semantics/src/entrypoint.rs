@@ -53,8 +53,8 @@ pub fn app_global(program: &Program, analysis: &Analysis) -> Option<u32> {
 /// A top-level function of the entrypoint that could answer requests.
 struct Handler {
     name: String,
-    /// It takes a context first, of this type, then the request and the
-    /// response; or only the request and the response.
+    /// It takes the request and the response, then a context of this
+    /// type; or only the request and the response.
     context: Option<TypeId>,
     /// Its parameters' names, which its file can't have taken.
     params: Vec<String>,
@@ -85,17 +85,13 @@ fn handlers(program: &Program, analysis: &Analysis, entry: FileId) -> Vec<Handle
         if !response(function.ret) && !returns_result {
             continue;
         }
-        let tail = |at: usize| {
-            params.len() == at + 2
-                && is_http(program, analysis, params[at].ty, "Request")
-                && response(params[at + 1].ty)
-        };
-        let context = if tail(0) {
-            None
-        } else if tail(1) {
-            Some(params[0].ty)
-        } else {
-            continue;
+        let head = params.len() >= 2
+            && is_http(program, analysis, params[0].ty, "Request")
+            && response(params[1].ty);
+        let context = match params.len() {
+            2 if head => None,
+            3 if head => Some(params[2].ty),
+            _ => continue,
         };
         found.push(Handler {
             name: def.name.clone(),
@@ -104,7 +100,7 @@ fn handlers(program: &Program, analysis: &Analysis, entry: FileId) -> Vec<Handle
             returns_result,
         });
     }
-    // One taking a context is already the shape `onRequest` wants.
+    // One taking a context first: it's the app's whole answer.
     found.sort_by_key(|handler| handler.context.is_none());
     found
 }
@@ -155,10 +151,9 @@ pub struct Serving {
 }
 
 /// [`Serving`] for the entrypoint: one of its functions that takes the
-/// context, the request and the response is the app's `onRequest`; one
-/// taking only the request and the response is called from one that
-/// takes the context too. `except` is a function not to build it from
-/// (`app` itself, when it's one).
+/// request and the response, and the context or not, is the app's
+/// `onRequest`. `except` is a function not to build it from (`app`
+/// itself, when it's one).
 pub fn serving(
     program: &Program,
     analysis: &Analysis,
@@ -175,7 +170,6 @@ pub fn serving(
         .collect();
     let Some(handler) = handler else {
         let respond = free(&taken, &["respond", "answer", "handleRequest"]);
-        let context = free(&taken, &["context", "appContext"]);
         let request = free(&taken, &["request", "incoming"]);
         let response = free(&taken, &["response", "reply"]);
         imports.extend(
@@ -184,11 +178,9 @@ pub fn serving(
                 .filter(|name| !taken.contains(*name)),
         );
         return Serving {
-            line: format!(
-                "export constant app = Application.create(context = {{}}, onRequest = {respond});"
-            ),
+            line: format!("export constant app = Application.create(onRequest = {respond});"),
             function: Some(format!(
-                "constant {respond} = ({context}: {{}}, {request}: Request, {response}: Response): Response => {response}.setText('hello');"
+                "constant {respond} = ({request}: Request, {response}: Response): Response => {response}.setText('hello');"
             )),
             imports,
         };
@@ -208,35 +200,21 @@ fn line_for(
     taken: &HashSet<String>,
 ) -> String {
     let name = &handler.name;
-    let (context, call_params) = match handler.context {
-        Some(ty) => (context_value(analysis, entry, ty), handler.params.clone()),
-        None => {
-            let mut params = vec![free(taken, &["context", "appContext"])];
-            params.extend(handler.params.iter().cloned());
-            ("{}".to_string(), params)
-        }
-    };
-    let passed = if handler.context.is_some() {
-        call_params.join(", ")
+    let on_request = if handler.returns_result {
+        let params = handler.params.join(", ");
+        let response = &handler.params[1];
+        let error = free(taken, &["error", "failed"]);
+        format!("({params}) => {name}({params}).catch(({error}) => ok({response}.answer({error})))")
     } else {
-        call_params[1..].join(", ")
-    };
-    let on_request = if handler.context.is_some() && !handler.returns_result {
         name.clone()
-    } else {
-        let call = format!("{name}({passed})");
-        let call = if handler.returns_result {
-            let response = call_params.last().expect("a response parameter");
-            let error = free(taken, &["error", "failed"]);
-            format!("{call}.catch(({error}) => ok({response}.answer({error})))")
-        } else {
-            call
-        };
-        format!("({}) => {call}", call_params.join(", "))
     };
-    format!(
-        "export constant app = Application.create(context = {context}, onRequest = {on_request});"
-    )
+    // Left out, the context is `{}`.
+    let context = handler
+        .context
+        .map(|ty| context_value(analysis, entry, ty))
+        .filter(|context| context != "{}")
+        .map_or(String::new(), |context| format!(", context = {context}"));
+    format!("export constant app = Application.create(onRequest = {on_request}{context});")
 }
 
 /// What to pass as the context of type `ty`: `{}`, a top-level constant
@@ -534,7 +512,7 @@ mod tests {
         for text in [
             "import @skate.http [Request, Response];\n\nexport constant main = (request: Request, response: Response): Response => response.setText('hi');\n",
             "import @skate.http [NotFound, Request, Response];\n\nexport constant main = (request: Request, response: Response): Result<Response, Error> => {\n    fail NotFound({ reason: 'gone' });\n};\n",
-            // A top-level `context`, so the lambda's can't be called that.
+            // A top-level `context`, which the line doesn't need.
             "import @skate.http [Request, Response];\n\nconstant context = 'mine';\n\nexport constant main = (request: Request, response: Response): Response => response.setText(context);\n",
         ] {
             let help = only(text, "E0725");
@@ -561,12 +539,12 @@ mod tests {
             quoted(&help, "build `app` from it: `")
         ));
 
-        let beside = "import @skate.http [Request, Response];\n\ntype Context = { name: string };\n\nconstant context: Context = { name: 'Ada' };\n\nconstant respond = (given: Context, request: Request, response: Response): Response => response.setText(given.name);\n\nexport constant app = 'not yet';\n";
+        let beside = "import @skate.http [Request, Response];\n\ntype Context = { name: string };\n\nconstant context: Context = { name: 'Ada' };\n\nconstant respond = (request: Request, response: Response, given: Context): Response => response.setText(given.name);\n\nexport constant app = 'not yet';\n";
         let help = only(beside, "E0710");
         let line = quoted(&help, "build it with `Application.create`: `");
         assert_eq!(
             line,
-            "export constant app = Application.create(context = context, onRequest = respond);"
+            "export constant app = Application.create(onRequest = respond, context = context);"
         );
         let without = beside.replace("export constant app = 'not yet';\n", "");
         served(&format!("{}\n{line}\n", importing_application(&without)));
@@ -575,7 +553,7 @@ mod tests {
     /// E0726's line serves an application held under another name.
     #[test]
     fn the_line_for_an_application_under_another_name_serves_it() {
-        let text = "import @skate.http [Application, Request, Response];\n\nconstant respond = (context: {}, request: Request, response: Response): Response => response.setText('hi');\n\nconstant site = Application.create(context = {}, onRequest = respond);\n";
+        let text = "import @skate.http [Application, Request, Response];\n\nconstant respond = (request: Request, response: Response): Response => response.setText('hi');\n\nconstant site = Application.create(onRequest = respond);\n";
         let help = only(text, "E0726");
         served(&format!("{text}\n{}\n", quoted(&help, "add `")));
     }
@@ -588,7 +566,7 @@ mod tests {
             "export constant double = (n: integer): integer => n * 2;\n",
             "export constant main = (): integer => 1;\n",
             // `main` beside an `app` is a function like any other.
-            "import @skate.http [Application, Request, Response];\n\nexport constant main = (request: Request, response: Response): Response => response;\n\nexport constant app = Application.create(context = {}, onRequest = (context, request, response) => main(request, response));\n",
+            "import @skate.http [Application, Request, Response];\n\nexport constant main = (request: Request, response: Response): Response => response;\n\nexport constant app = Application.create(onRequest = main);\n",
         ] {
             assert_eq!(errors(text), [], "{text}");
         }

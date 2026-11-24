@@ -4133,7 +4133,7 @@ pub(crate) fn hook_context(
     )
     .primary(
         span(file, at),
-        format!("{who} takes a `{takes}` first: the context it's given"),
+        format!("{who} takes a `{takes}` as the context it's given"),
     );
     if let Some(argument) = argument {
         diagnostic = diagnostic.secondary(
@@ -4150,7 +4150,7 @@ pub(crate) fn hook_context(
                 Applicability::Mechanical,
             ),
         None => diagnostic
-            .note(format!("The server calls `{hook}` with the application's context, so every function it holds takes the context's type first."))
+            .note(format!("The server calls `{hook}` with the application's context, so every function it holds takes the context's type last, if it takes the context at all."))
             .help(format!("pass a `{takes}` as `context`, or have {who} take a `{context}`")),
     }
 }
@@ -4163,10 +4163,8 @@ pub(crate) fn no_on_missed(
     at: Range<usize>,
     close: Option<usize>,
     after: bool,
-    context: &str,
-    channel: &str,
 ) -> Diagnostic {
-    let written = format!("({context}, {channel}) => ok()");
+    let written = "() => ok()".to_string();
     let diagnostic = Diagnostic::error(
         "E0401",
         "`subscribe` needs `onMissed`, the function that runs when messages may have been lost",
@@ -4213,20 +4211,20 @@ pub(crate) fn subscriber_message(
     at: Range<usize>,
     function: &str,
     takes: Received,
-    context: &str,
+    context: Option<&str>,
     message: &str,
 ) -> Diagnostic {
     let (headline, label, note, passed, what) = match takes {
         Received::Text => (
             "`onMessage` is given a `ChannelMessage`, not a `string`",
-            format!("`{function}` takes a `string` after the context"),
+            format!("`{function}` takes a `string`"),
             "A `ChannelMessage` holds the message's `text` and the `channel` it came on, which a function subscribed to several channels, or to a pattern, needs.",
             format!("{message}.text"),
             "the message's text",
         ),
         Received::Bytes => (
             "`onMessage` is given a `ChannelMessage`, whose message is text, not `bytes`",
-            format!("`{function}` takes `bytes` after the context"),
+            format!("`{function}` takes `bytes`"),
             "A channel's message is text: one that isn't UTF-8 is never delivered, and counts as lost.",
             format!("bytes({message}.text)"),
             "the text's bytes",
@@ -4239,14 +4237,19 @@ pub(crate) fn subscriber_message(
             format!("pass `{function}` {what}"),
             [Edit::replace(
                 span(file, at),
-                format!("({context}, {message}) => {function}({context}, {passed})"),
+                match context {
+                    Some(context) => {
+                        format!("({message}, {context}) => {function}({passed}, {context})")
+                    }
+                    None => format!("({message}) => {function}({passed})"),
+                },
             )],
             Applicability::NeedsReview,
         )
 }
 
 /// E0304: the `onMissed` given to a channel's `subscribe` takes only the
-/// context, where the channel's name comes after it.
+/// context, where the channel's name comes before it.
 pub(crate) fn subscriber_missed(
     file: FileId,
     at: Range<usize>,
@@ -4254,7 +4257,7 @@ pub(crate) fn subscriber_missed(
     context: &str,
     channel: &str,
 ) -> Diagnostic {
-    Diagnostic::error("E0304", "`onMissed` is given the channel's name after the context")
+    Diagnostic::error("E0304", "`onMissed` is given the channel's name before the context")
         .primary(
             span(file, at.clone()),
             format!("`{function}` takes only the context"),
@@ -4264,7 +4267,7 @@ pub(crate) fn subscriber_missed(
             format!("take the name and leave it unused, if `{function}` puts everything right"),
             [Edit::replace(
                 span(file, at),
-                format!("({context}, {channel}) => {function}({context})"),
+                format!("({channel}, {context}) => {function}({context})"),
             )],
             Applicability::NeedsReview,
         )
@@ -4287,15 +4290,16 @@ pub(crate) fn on_request_result(
     )
     .primary(span(file, at.clone()), format!("{who} returns `{returns}`"))
     .note("The server sends what `onRequest` returns, so every failure gets an answer you chose. The functions it calls can still return a `Result`.");
-    let [context, request, response] = names else {
+    let Some(response) = names.get(1) else {
         return diagnostic;
     };
+    let names = names.join(", ");
     match function {
         Some(function) => diagnostic.suggest(
             "answer its failure: `response.answer` sends an `HttpError` with its status, and anything else as a 500",
             [Edit::replace(
                 span(file, at),
-                format!("({context}, {request}, {response}) => {function}({context}, {request}, {response}).catch((error) => ok({response}.answer(error)))"),
+                format!("({names}) => {function}({names}).catch((error) => ok({response}.answer(error)))"),
             )],
             Applicability::NeedsReview,
         ),

@@ -7,15 +7,15 @@ import @skate.http.websocket [WebSocket, WebSocketHandler];
 
 type Rule = { apply: (n: integer) => integer };
 
-constant step = (context: {}, socket: WebSocket, state: Rule, text: string): Result<Rule, Error> =>
+constant step = (socket: WebSocket, state: Rule, text: string, context: {}): Result<Rule, Error> =>
     ok(state);
 
 constant double = (n: integer): integer => n * 2;
 
 export constant respond = (
-    context: {},
     request: Request,
     response: Response,
+    context: {},
 ): Result<Response, Error> =>
     response.upgrade(
         request,

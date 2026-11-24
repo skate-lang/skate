@@ -5,10 +5,10 @@
 import @skate.http [Request, Response];
 import @skate.http.websocket [WebSocket, WebSocketHandler];
 
-constant welcome = (context: {}, socket: WebSocket, state: {}): Result<{}, Error> => {
+constant welcome = (socket: WebSocket, state: {}, context: {}): Result<{}, Error> => {
     try socket.sendText('welcome');
     return ok(state);
 };
 
-export constant respond = (context: {}, request: Request, response: Response): Response =>
+export constant respond = (request: Request, response: Response, context: {}): Response =>
     response.setEventStream(request, WebSocketHandler.create(onOpen = welcome), context);

@@ -4,7 +4,7 @@
 
 import @skate.http.websocket [WebSocket, WebSocketHandler];
 
-constant echo = (context: {}, socket: WebSocket, state: {}, data: bytes): Result<{}, Error> => {
+constant echo = (socket: WebSocket, state: {}, data: bytes, context: {}): Result<{}, Error> => {
     try socket.sendBytes(data);
     return ok(state);
 };

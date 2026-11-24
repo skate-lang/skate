@@ -7,7 +7,7 @@ import @skate.redis [Redis];
 
 type Prices = { cache: Redis };
 
-constant forget = (prices: Prices, message: ChannelMessage): Result<void, Error> => ok();
+constant forget = (message: ChannelMessage, prices: Prices): Result<void, Error> => ok();
 
 export constant listen = (prices: Prices): Result<void, Error> => {
     constant changed = try Channel.configure(prices.cache, 'prices_changed');

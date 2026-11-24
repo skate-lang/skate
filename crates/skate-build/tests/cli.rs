@@ -138,7 +138,7 @@ fn every_form_writes_a_file() {
     let intermediate = std::fs::read_to_string(app.join("app.sk8intermediate")).unwrap();
     assert!(
         intermediate.contains(
-            "fn index.respond(context%0: {}, request%1: Request, response%2: Response): Response"
+            "fn index.respond(request%0: Request, response%1: Response, context%2: {}): Response"
         ),
         "{intermediate}"
     );
@@ -317,9 +317,9 @@ fn text_forms_show_what_the_program_can_reach() {
 
 constant unused = (text: string): string => text.trim();
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 
-constant respond = (context: {}, request: Request, response: Response): Response => {
+constant respond = (request: Request, response: Response, context: {}): Response => {
     constant starts = (text: string): boolean => text.startsWith('/');
     return response.setText((starts(request.url.path)) ? 'yes' : 'no');
 };
@@ -387,9 +387,9 @@ fn tests_are_not_built() {
 
 export constant double = (n: integer): integer => n * 2;
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 
-constant respond = (context: {}, request: Request, response: Response): Response => response.setText('hi');
+constant respond = (request: Request, response: Response, context: {}): Response => response.setText('hi');
 ",
     )
     .unwrap();
@@ -492,7 +492,7 @@ fn only_the_files_the_entrypoint_reaches_are_built() {
         "import @skate.http [Application];\nimport lib.first [greeting];\n\n\
          export constant app = Application.create(\n    \
          context = {},\n    \
-         onRequest = (context, request, response) => response.setText(greeting),\n\
+         onRequest = (request, response, context) => response.setText(greeting),\n\
          );\n",
     )
     .unwrap();

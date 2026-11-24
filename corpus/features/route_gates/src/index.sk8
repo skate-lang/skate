@@ -14,18 +14,18 @@ type Order = {
 };
 
 constant handleOrder = (
-    context: Context,
     request: Request<Order>,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => ok(response.setText(`order {request.params.code}`));
 
 constant orders = Routes.create(Context).add('GET', '/orders/:code', handleOrder);
 
 constant dispatched = (path: string): string => {
     constant sent = orders.dispatch(
-        { site: 'test' },
         Request.create('GET', path),
         createResponse(),
+        { site: 'test' },
     ) ??
         panic('the route answers');
     return string(sent.body) ?? panic('the body is text');

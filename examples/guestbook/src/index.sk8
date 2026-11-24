@@ -114,15 +114,15 @@ constant entryRoute = Route.create('/entries/:id', type { id: integer });
 // defaults, and sends back whatever it returns. Exactly one response per
 // request is therefore a matter of the type, not of the paths through
 // the code. A test calls them the same way, with a context of its own:
-// `app.onStart(mine)` and `app.onRequest(mine, request, response)`.
+// `app.onStart(mine)` and `app.onRequest(request, response, mine)`.
 //
 // `log` is `@skate.log`'s, an ordinary function: its entries go to the
 // server's log on standard error, each with the request's reference and
 // the line that wrote it, and the profile in `skate.toml` says which
 // levels are kept (production drops `'debug'`).
 export constant app = Application.create(
-    context = Context({ db, log, sessions }),
     onRequest = respond,
+    context = Context({ db, log, sessions }),
     onStart = prepare,
 );
 
@@ -148,7 +148,7 @@ constant prepare = (context: Context): Result<void, Error> => {
 // as a status code, so the handlers say `Result<Response, Error>`: any
 // error at all. A function whose caller handles each failure differently
 // names them instead, as a union: `Result<User, NotFound | Disabled>`.
-constant respond = (context: Context, request: Request, response: Response): Response => {
+constant respond = (request: Request, response: Response, context: Context): Response => {
     // `dispatch` runs the handler of the route that takes the request,
     // or fails with a `NotFound` (no page at that path, or `/entries/abc`,
     // whose `abc` isn't an `integer`) or a `MethodNotAllowed` (a page
@@ -162,7 +162,7 @@ constant respond = (context: Context, request: Request, response: Response): Res
     // request's reference. An API client that sent JSON gets the answer
     // as JSON too (RFC 9457 problem details, every issue listed); a
     // browser gets text.
-    return pages.dispatch(context, request, response).catch((error) =>
+    return pages.dispatch(request, response, context).catch((error) =>
         ok(response.answer(error, (request.bodyFormat == 'json') ? 'json' : 'text')));
 };
 
@@ -174,9 +174,9 @@ constant respond = (context: Context, request: Request, response: Response): Res
 // read the request. An unread parameter is never a warning: a signature
 // is often the caller's to decide.
 constant handleHome = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => {
     constant entries = try context.db.fetchAll(
         Entry,
@@ -201,9 +201,9 @@ constant handleHome = (
 // isn't one never reaches here. `oneOrNull` gives `null` for no row,
 // and `?? fail` turns that into a 404.
 constant handleEntry = (
-    context: Context,
     request: Request<{ id: integer }>,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => {
     constant entry = try context.db.fetchOneOrNull(
         Entry,
@@ -219,9 +219,9 @@ constant handleEntry = (
 // is: a browser gets a redirect back to the page, an API client gets
 // the entry it created.
 constant handleSigning = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => {
     constant fromForm = request.bodyFormat == 'form';
     // `bodyFormat` says which reader the body is for, from its content

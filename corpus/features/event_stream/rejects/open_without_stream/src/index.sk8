@@ -1,4 +1,4 @@
-// feature: an event stream's `onOpen` is given the context, the stream and the state, in that order: one that leaves out the stream doesn't fit
+// feature: an event stream's `onOpen` is given the stream, the state and the context, in that order: one that leaves out the stream doesn't fit, and the message names what's in its first parameter's place
 // describes: "@skate.http.sk8"
 // expect: error E0304
 
@@ -6,7 +6,6 @@ import @skate.http [EventStreamHandler];
 
 type Count = { seen: integer };
 
-constant start = (context: {}, state: Count): Result<Count, Error> =>
-    ok(Count({ seen: state.seen + 1 }));
+constant start = (state: Count): Result<Count, Error> => ok(Count({ seen: state.seen + 1 }));
 
 export constant handler = EventStreamHandler.create(onOpen = start);

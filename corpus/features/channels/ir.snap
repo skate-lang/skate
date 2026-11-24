@@ -26,16 +26,16 @@ fn index.note(into%0: Seen, what%1: string): Result<void, Error> {
     return ok(null)
 }
 
-fn index.text(into%0: Seen, message%1: ChannelMessage): Result<void, Error> {
-    return call index.note(into%0, message%1.text#1)
+fn index.text(message%0: ChannelMessage, into%1: Seen): Result<void, Error> {
+    return call index.note(into%1, message%0.text#1)
 }
 
-fn index.which(into%0: Seen, message%1: ChannelMessage): Result<void, Error> {
-    return call index.note(into%0, message%1.channel#0)
+fn index.which(message%0: ChannelMessage, into%1: Seen): Result<void, Error> {
+    return call index.note(into%1, message%0.channel#0)
 }
 
-fn index.missed(into%0: Seen, channel%1: string): Result<void, Error> {
-    return call index.note(into%0, add("missed ", channel%1))
+fn index.missed(channel%0: string, into%1: Seen): Result<void, Error> {
+    return call index.note(into%1, add("missed ", channel%0))
 }
 
 fn index.shown(table%0: Shared<string[]>): string {
@@ -60,8 +60,8 @@ fn index.writer(table%0: Shared<string[]>, prefix%1: string): Seen {
 
 fn index.routed(): string {
     let table%0: Shared<string[]> = call @skate.process.Shared.create(g19, type string[])
-    call @skate.channel.Channel.subscribe(call index.named("a"), call index.writer(table%0, "a:"), coerce(index.text to (context: Seen, message: ChannelMessage) => Result<void, Error>), coerce(index.missed to (context: Seen, channel: string) => Result<void, Error>))
-    call @skate.channel.Channel.subscribe(call index.named("b"), call index.writer(table%0, "b:"), coerce(index.text to (context: Seen, message: ChannelMessage) => Result<void, Error>), coerce(index.missed to (context: Seen, channel: string) => Result<void, Error>))
+    call @skate.channel.Channel.subscribe(call index.named("a"), call index.writer(table%0, "a:"), coerce(index.text to (message: ChannelMessage, context: Seen) => Result<void, Error>), coerce(index.missed to (channel: string, context: Seen) => Result<void, Error>))
+    call @skate.channel.Channel.subscribe(call index.named("b"), call index.writer(table%0, "b:"), coerce(index.text to (message: ChannelMessage, context: Seen) => Result<void, Error>), coerce(index.missed to (channel: string, context: Seen) => Result<void, Error>))
     {
         let result%1: Result<void, PublishError> = call @skate.channel.Channel.publish(call index.named("a"), "1")
         if(is_failure(result%1), panic("published", cause: result%1), unwrap_ok(result%1))
@@ -76,7 +76,7 @@ fn index.ordered(): string {
         let arg0%2: Shared<string[]> = table%0
         let arg1%3: string = call index.writer#default.prefix(arg0%2)
         call index.writer(arg0%2, arg1%3)
-    }, coerce(index.text to (context: Seen, message: ChannelMessage) => Result<void, Error>), coerce(index.missed to (context: Seen, channel: string) => Result<void, Error>))
+    }, coerce(index.text to (message: ChannelMessage, context: Seen) => Result<void, Error>), coerce(index.missed to (channel: string, context: Seen) => Result<void, Error>))
     {
         let result%4: Result<void, PublishError> = call @skate.channel.Channel.publish(numbers%1, "1")
         if(is_failure(result%4), panic("published", cause: result%4), unwrap_ok(result%4))
@@ -95,7 +95,7 @@ fn index.exact(): string {
         let arg0%2: Shared<string[]> = table%0
         let arg1%3: string = call index.writer#default.prefix(arg0%2)
         call index.writer(arg0%2, arg1%3)
-    }, coerce(index.text to (context: Seen, message: ChannelMessage) => Result<void, Error>), coerce(index.missed to (context: Seen, channel: string) => Result<void, Error>))
+    }, coerce(index.text to (message: ChannelMessage, context: Seen) => Result<void, Error>), coerce(index.missed to (channel: string, context: Seen) => Result<void, Error>))
     {
         let result%4: Result<void, PublishError> = call @skate.channel.Channel.publish(call index.named("exact"), sent%1)
         if(is_failure(result%4), panic("published", cause: result%4), unwrap_ok(result%4))
@@ -122,7 +122,7 @@ fn index.told(): string {
             let arg0%5: Shared<string[]> = messages%0
             let arg1%6: string = call index.writer#default.prefix(arg0%5)
             call index.writer(arg0%5, arg1%6)
-        }, coerce(index.which to (context: Seen, message: ChannelMessage) => Result<void, Error>), coerce(index.missed to (context: Seen, channel: string) => Result<void, Error>))
+        }, coerce(index.which to (message: ChannelMessage, context: Seen) => Result<void, Error>), coerce(index.missed to (channel: string, context: Seen) => Result<void, Error>))
     }
     {
         let result%7: Result<void, PublishError> = call @skate.channel.Channel.publish(call index.named("a"), "x")
@@ -144,7 +144,7 @@ fn index.told(): string {
             let arg0%12: Shared<string[]> = losses%1
             let arg1%13: string = call index.writer#default.prefix(arg0%12)
             call index.writer(arg0%12, arg1%13)
-        }, coerce(index.which to (context: Seen, message: ChannelMessage) => Result<void, Error>), coerce(index.missed to (context: Seen, channel: string) => Result<void, Error>))
+        }, coerce(index.which to (message: ChannelMessage, context: Seen) => Result<void, Error>), coerce(index.missed to (channel: string, context: Seen) => Result<void, Error>))
         call @skate.test.loseMessages(call index.named(name%11))
     }
     return add(add(call index.shown(messages%0), " "), call index.shown(losses%1))
@@ -153,8 +153,8 @@ fn index.told(): string {
 fn index.replaced(): string {
     let table%0: Shared<string[]> = call @skate.process.Shared.create(g19, type string[])
     let twice%1: Channel = call index.named("twice")
-    call @skate.channel.Channel.subscribe(twice%1, call index.writer(table%0, "first"), coerce(closure index.replaced#1 [] to (context: Seen, message: ChannelMessage) => Result<void, Error>), coerce(index.missed to (context: Seen, channel: string) => Result<void, Error>))
-    call @skate.channel.Channel.subscribe(twice%1, call index.writer(table%0, "second"), coerce(closure index.replaced#2 [] to (context: Seen, message: ChannelMessage) => Result<void, Error>), coerce(index.missed to (context: Seen, channel: string) => Result<void, Error>))
+    call @skate.channel.Channel.subscribe(twice%1, call index.writer(table%0, "first"), coerce(closure index.replaced#1 [] to (message: ChannelMessage, context: Seen) => Result<void, Error>), coerce(index.missed to (channel: string, context: Seen) => Result<void, Error>))
+    call @skate.channel.Channel.subscribe(twice%1, call index.writer(table%0, "second"), coerce(closure index.replaced#2 [] to (message: ChannelMessage, context: Seen) => Result<void, Error>), coerce(index.missed to (channel: string, context: Seen) => Result<void, Error>))
     {
         let result%2: Result<void, PublishError> = call @skate.channel.Channel.publish(twice%1, "x")
         if(is_failure(result%2), panic("published", cause: result%2), unwrap_ok(result%2))
@@ -169,7 +169,7 @@ fn index.unsubscribed(): string {
         let arg0%2: Shared<string[]> = table%0
         let arg1%3: string = call index.writer#default.prefix(arg0%2)
         call index.writer(arg0%2, arg1%3)
-    }, coerce(index.text to (context: Seen, message: ChannelMessage) => Result<void, Error>), coerce(index.missed to (context: Seen, channel: string) => Result<void, Error>))
+    }, coerce(index.text to (message: ChannelMessage, context: Seen) => Result<void, Error>), coerce(index.missed to (channel: string, context: Seen) => Result<void, Error>))
     let before%4: boolean = call @skate.channel.Channel.subscribed(gone%1)
     call @skate.channel.Channel.unsubscribe(gone%1)
     {
@@ -179,15 +179,15 @@ fn index.unsubscribed(): string {
     return add(add(add(add(to_text(before%4), " "), to_text(call @skate.channel.Channel.subscribed(gone%1))), " "), call index.shown(table%0))
 }
 
-fn index.fussy(into%0: Seen, message%1: ChannelMessage): Result<void, Error> {
+fn index.fussy(message%0: ChannelMessage, into%1: Seen): Result<void, Error> {
     {
-        let result%2: Result<void, Error> = call index.note(into%0, message%1.text#1)
+        let result%2: Result<void, Error> = call index.note(into%1, message%0.text#1)
         if is_failure(result%2) {
             return propagate(result%2) @7286
         }
         unwrap_ok(result%2)
     }
-    if equal(message%1.text#1, "bad") {
+    if equal(message%0.text#1, "bad") {
         {
             return failure(coerce(SimpleError { "bad news" } to Error)) @7357
             null
@@ -203,7 +203,7 @@ fn index.failed(): string {
         let arg0%2: Shared<string[]> = table%0
         let arg1%3: string = call index.writer#default.prefix(arg0%2)
         call index.writer(arg0%2, arg1%3)
-    }, coerce(index.fussy to (context: Seen, message: ChannelMessage) => Result<void, Error>), coerce(index.missed to (context: Seen, channel: string) => Result<void, Error>))
+    }, coerce(index.fussy to (message: ChannelMessage, context: Seen) => Result<void, Error>), coerce(index.missed to (channel: string, context: Seen) => Result<void, Error>))
     {
         let result%4: Result<void, PublishError> = call @skate.channel.Channel.publish(f%1, "bad")
         if(is_failure(result%4), panic("published", cause: result%4), unwrap_ok(result%4))
@@ -222,7 +222,7 @@ fn index.missedOnly(): string {
         let arg0%1: Shared<string[]> = table%0
         let arg1%2: string = call index.writer#default.prefix(arg0%1)
         call index.writer(arg0%1, arg1%2)
-    }, coerce(index.text to (context: Seen, message: ChannelMessage) => Result<void, Error>), coerce(index.missed to (context: Seen, channel: string) => Result<void, Error>))
+    }, coerce(index.text to (message: ChannelMessage, context: Seen) => Result<void, Error>), coerce(index.missed to (channel: string, context: Seen) => Result<void, Error>))
     call @skate.test.loseMessages(call index.named("l"))
     return call index.shown(table%0)
 }
@@ -237,7 +237,7 @@ fn index.pattern(): string {
         let arg0%3: Shared<string[]> = table%0
         let arg1%4: string = call index.writer#default.prefix(arg0%3)
         call index.writer(arg0%3, arg1%4)
-    }, coerce(index.which to (context: Seen, message: ChannelMessage) => Result<void, Error>), coerce(index.missed to (context: Seen, channel: string) => Result<void, Error>))
+    }, coerce(index.which to (message: ChannelMessage, context: Seen) => Result<void, Error>), coerce(index.missed to (channel: string, context: Seen) => Result<void, Error>))
     {
         let result%5: Result<void, PublishError> = call @skate.channel.Channel.publish(call index.named("orders.created"), "1")
         if(is_failure(result%5), panic("published", cause: result%5), unwrap_ok(result%5))
@@ -265,7 +265,7 @@ fn index.lost(): string {
         let arg0%2: Shared<string[]> = table%0
         let arg1%3: string = call index.writer#default.prefix(arg0%2)
         call index.writer(arg0%2, arg1%3)
-    }, coerce(closure index.lost#1 [] to (context: Seen, message: ChannelMessage) => Result<void, Error>), coerce(index.missed to (context: Seen, channel: string) => Result<void, Error>))
+    }, coerce(closure index.lost#1 [] to (message: ChannelMessage, context: Seen) => Result<void, Error>), coerce(index.missed to (channel: string, context: Seen) => Result<void, Error>))
     {
         let result%4: Result<void, PublishError> = call @skate.channel.Channel.publish(m%1, call @skate.string.string.padEnd("", 1024: integer, "x"))
         if(is_failure(result%4), panic("published", cause: result%4), unwrap_ok(result%4))
@@ -285,7 +285,7 @@ fn index.same(): string {
         let arg0%1: Shared<string[]> = table%0
         let arg1%2: string = call index.writer#default.prefix(arg0%1)
         call index.writer(arg0%1, arg1%2)
-    }, coerce(index.text to (context: Seen, message: ChannelMessage) => Result<void, Error>), coerce(index.missed to (context: Seen, channel: string) => Result<void, Error>))
+    }, coerce(index.text to (message: ChannelMessage, context: Seen) => Result<void, Error>), coerce(index.missed to (channel: string, context: Seen) => Result<void, Error>))
     let elsewhere%7: Channel = {
         let result%6: Result<Channel, ConfigurationError> = {
             let arg0%3: Database | Redis = coerce(g16 to Database | Redis)
@@ -325,8 +325,8 @@ fn index.postgres(): string {
         }
         if(is_failure(result%9), panic("configured", cause: result%9), unwrap_ok(result%9))
     }
-    call @skate.channel.Channel.subscribe(jobs%5, call index.writer(table%0, "jobs:"), coerce(index.text to (context: Seen, message: ChannelMessage) => Result<void, Error>), coerce(index.missed to (context: Seen, channel: string) => Result<void, Error>))
-    call @skate.channel.Channel.subscribe(capitals%10, call index.writer(table%0, "Jobs:"), coerce(index.text to (context: Seen, message: ChannelMessage) => Result<void, Error>), coerce(index.missed to (context: Seen, channel: string) => Result<void, Error>))
+    call @skate.channel.Channel.subscribe(jobs%5, call index.writer(table%0, "jobs:"), coerce(index.text to (message: ChannelMessage, context: Seen) => Result<void, Error>), coerce(index.missed to (channel: string, context: Seen) => Result<void, Error>))
+    call @skate.channel.Channel.subscribe(capitals%10, call index.writer(table%0, "Jobs:"), coerce(index.text to (message: ChannelMessage, context: Seen) => Result<void, Error>), coerce(index.missed to (channel: string, context: Seen) => Result<void, Error>))
     {
         let result%11: Result<void, PublishError> = call @skate.channel.Channel.publish(call index.named("jobs"), "on Redis")
         if(is_failure(result%11), panic("published", cause: result%11), unwrap_ok(result%11))
@@ -466,18 +466,18 @@ fn index.writer#default.prefix(table%0: Shared<string[]>): string {
     return ""
 }
 
-fn index.replaced#1(into%0: Seen, message%1: ChannelMessage): Result<void, Error> {
-    return call index.note(into%0, "")
+fn index.replaced#1(message%0: ChannelMessage, into%1: Seen): Result<void, Error> {
+    return call index.note(into%1, "")
 }
 
-fn index.replaced#2(into%0: Seen, message%1: ChannelMessage): Result<void, Error> {
-    return call index.note(into%0, "")
+fn index.replaced#2(message%0: ChannelMessage, into%1: Seen): Result<void, Error> {
+    return call index.note(into%1, "")
 }
 
 fn index.failed#1(entry%0: LogEntry): boolean {
     return equal(entry%0.level#0, "error")
 }
 
-fn index.lost#1(into%0: Seen, message%1: ChannelMessage): Result<void, Error> {
-    return call index.note(into%0, to_text(call @skate.string.string.byteLength(message%1.text#1)))
+fn index.lost#1(message%0: ChannelMessage, into%1: Seen): Result<void, Error> {
+    return call index.note(into%1, to_text(call @skate.string.string.byteLength(message%0.text#1)))
 }

@@ -16,8 +16,8 @@ dispatch r7 SessionBackend.removeExpired: DatabaseBackend => @skate.session.Data
 dispatch r8 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
 dispatch r9 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
 
-fn index.handleEntries(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, "done"))
+fn index.handleEntries(request%0: Request, response%1: Response, context%2: Context): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, "done"))
 }
 
 fn index.sent(method%0: Method, headers%1: Map<string, string>, path%2: string): Request {
@@ -36,7 +36,7 @@ fn index.sent(method%0: Method, headers%1: Map<string, string>, path%2: string):
 fn index.status(table%0: Routes<Context, Context>, request%1: Request): string {
     let response%2: Response = call @skate.test.createResponse()
     let answered%4: Response = {
-        let result%3: Result<Response, Error> = call @skate.http.Routes.dispatch(table%0, Context {  }, request%1, response%2)
+        let result%3: Result<Response, Error> = call @skate.http.Routes.dispatch(table%0, request%1, response%2, Context {  })
         if(is_failure(result%3), call_value closure index.status#1 [response%2](unwrap_failure(result%3)), unwrap_ok(result%3))
     }
     return to_text(answered%4.status#2)
@@ -61,12 +61,12 @@ fn index.main(): { allowedElsewhere: string, answered: string, byHand: string, c
     let entries%11: LogEntry[] = call @skate.test.readLog()
     let response%12: Response = call @skate.test.createResponse()
     let refused%17: Response = {
-        let result%16: Result<Response, Error> = call @skate.http.Routes.dispatch(g15, Context {  }, {
+        let result%16: Result<Response, Error> = call @skate.http.Routes.dispatch(g15, {
             let arg0%13: Method = coerce("POST" to Method)
             let arg1%14: Map<string, string> = evil%0
             let arg2%15: string = call index.sent#default.path(arg0%13, arg1%14)
             call index.sent(arg0%13, arg1%14, arg2%15)
-        }, response%12)
+        }, response%12, Context {  })
         if(is_failure(result%16), call_value closure index.main#1 [response%12](unwrap_failure(result%16)), unwrap_ok(result%16))
     }
     return record { allowedElsewhere%2, add(add(to_text(refused%17.status#2), " "), {

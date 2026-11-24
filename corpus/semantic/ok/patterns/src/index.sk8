@@ -74,9 +74,9 @@ constant statements = (status: Status): integer => {
     return total;
 };
 
-constant respond = (context: {}, request: Request, response: Response): Response => {
+constant respond = (request: Request, response: Response, context: {}): Response => {
     constant code = route(request.url.path);
     return response.setStatus(code);
 };
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});

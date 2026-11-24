@@ -26,9 +26,9 @@ export constant read = (): { length: integer, start: string } => {
 export constant copied = (): integer => big.contents.slice(1, big.contents.length).length;
 
 // Serves them.
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 
-constant respond = (context: {}, request: Request, response: Response): Response =>
+constant respond = (request: Request, response: Response, context: {}): Response =>
     response.setBody(big.contents, 'application/octet-stream');
 
 // Serves a page made by the request.

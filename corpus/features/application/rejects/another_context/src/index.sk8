@@ -7,13 +7,13 @@ import @skate.http [Application, Request, Response];
 type Context = { greeting: string };
 type Services = { greeting: string, name: string };
 
-constant respond = (context: Context, request: Request, response: Response): Response =>
+constant respond = (request: Request, response: Response, context: Context): Response =>
     response.setText(context.greeting);
 
 constant prepare = (services: Services): Result<void, Error> => ok();
 
 export constant app = Application.create(
-    context = Context({ greeting: 'hello' }),
     onRequest = respond,
+    context = Context({ greeting: 'hello' }),
     onStart = prepare,
 );

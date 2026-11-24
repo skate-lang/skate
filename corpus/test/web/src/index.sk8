@@ -9,12 +9,12 @@ type User = { id: integer, name: string, balance: decimal };
 
 constant grace = User({ id: 2, name: 'Grace', balance: 0.00 });
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 
 constant respond = (
-    context: {},
     request: Request,
     response: Response,
+    context: {},
 ): Response => match (request.url.path) {
     '/' => response.setHtml(html`<h1>Hello {request.url.query.get('name') ?? 'you'}</h1>`),
     '/user' => response.setJson(User, User({ id: 1, name: 'Ada', balance: 12.50 })),

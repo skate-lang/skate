@@ -42,14 +42,13 @@ constant createDatabase = (): Database => {
 // browser sends back: see `cookieOf`.
 constant get = (db: Database, path: string, cookie: string = '', language: string = ''): Response =>
     app.onRequest(
-        contextOf(db),
         Request.create('GET', path, headers = Headers({ cookie, 'accept-language': language })),
         createResponse(),
+        contextOf(db),
     );
 
 constant post = (db: Database, body: string): Response =>
     app.onRequest(
-        contextOf(db),
         Request.create(
             'POST',
             '/entries',
@@ -57,6 +56,7 @@ constant post = (db: Database, body: string): Response =>
             body = bytes(body),
         ),
         createResponse(),
+        contextOf(db),
     );
 
 // The page's own form posts urlencoded, which is what a browser sends.
@@ -67,7 +67,6 @@ constant postForm = (
     cookie: string = '',
 ): Response =>
     app.onRequest(
-        contextOf(db),
         Request.create(
             'POST',
             '/entries',
@@ -75,6 +74,7 @@ constant postForm = (
             body = bytes(body),
         ),
         createResponse(),
+        contextOf(db),
     );
 
 // The cookie a browser keeps from a response, as it sends it back:
@@ -325,25 +325,25 @@ describe('the page\'s files', () => {
         constant tag = get(createDatabase(), '/bootstrap.min.css').headers.get('etag') ??
             panic('an etag');
         constant again = app.onRequest(
-            contextOf(createDatabase()),
             Request.create(
                 'GET',
                 '/bootstrap.min.css',
                 headers = Headers({ 'if-none-match': tag }),
             ),
             createResponse(),
+            contextOf(createDatabase()),
         );
         assertEqual(again.status, 304);
         assertEqual(again.body.length, 0);
         // Another version's tag is no match.
         constant other = app.onRequest(
-            contextOf(createDatabase()),
             Request.create(
                 'GET',
                 '/bootstrap.min.css',
                 headers = Headers({ 'if-none-match': '"0"' }),
             ),
             createResponse(),
+            contextOf(createDatabase()),
         );
         assertEqual(other.status, 200);
     });
@@ -354,9 +354,9 @@ describe('the page\'s files', () => {
 describe('the app', () => {
     test('sends 404 for an unknown page', () => {
         constant sent = app.onRequest(
-            app.context,
             Request.create('GET', '/missing'),
             createResponse(),
+            app.context,
         );
         assertEqual(sent.status, 404);
     });

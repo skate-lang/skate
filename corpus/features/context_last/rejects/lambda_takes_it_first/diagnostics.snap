@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a lambda whose parameters take their types from where it's given, written with the context first, is E0772 alone: its body is checked as the new order types it, so `context.site` isn't a second error about a `Request`"
+---
+error[E0772]: the context comes last now, but this function takes it first
+   ╭▸ src/index.sk8:10:18
+   │
+10 │     onRequest = (context, request, response) =>
+   │                  ━━━━━━━ `context` is where the `request` is passed
+   │
+   ╰ note: A function the server calls is given the context last, so one that doesn't use it can leave it off.
+help: take the context last: `(request, response, context)`
+   ╭╴
+10 -     onRequest = (context, request, response) =>
+10 +     onRequest = (request, response, context) =>
+   ╰╴

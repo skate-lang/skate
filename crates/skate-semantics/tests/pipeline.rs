@@ -96,9 +96,9 @@ fn each_fix_e0728_writes_out_compiles() {
         // Generic in its context, it hands on the `UserContext`.
         (
             "step_keeping_its_type",
-            "`(context: $Context, request: Request, response: Response, next: Handler<$Context>)`",
-            "    context: Context,\n    request: Request,\n    response: Response,\n    next: Handler<Context>,",
-            "    context: $Context,\n    request: Request,\n    response: Response,\n    next: Handler<$Context>,",
+            "`(request: Request, response: Response, next: Handler<$Context>, context: $Context)`",
+            "    request: Request,\n    response: Response,\n    next: Handler<Context>,\n    context: Context,",
+            "    request: Request,\n    response: Response,\n    next: Handler<$Context>,\n    context: $Context,",
         ),
         // The group made for the context it's added where.
         (
@@ -145,29 +145,29 @@ export type Context = { site: string };
 export type UserContext extends Context = { name: string };
 
 export constant requireUser = (
-    context: Context,
     request: Request,
     response: Response,
     next: Handler<UserContext>,
-): Result<Response, Error> => next(UserContext({ ...context, name: 'ada' }), request, response);
+    context: Context,
+): Result<Response, Error> => next(request, response, UserContext({ ...context, name: 'ada' }));
 
 export constant timed = (
-    context: $Context,
     request: Request,
     response: Response,
     next: Handler<$Context>,
-): Result<Response, Error> => next(context, request, response);
+    context: $Context,
+): Result<Response, Error> => next(request, response, context);
 
 export constant handleUsers = (
-    context: UserContext,
     request: Request<{ id: integer }>,
     response: Response,
+    context: UserContext,
 ): Result<Response, Error> => ok(response);
 
 export constant handleReports = (
-    context: UserContext,
     request: Request,
     response: Response,
+    context: UserContext,
 ): Result<Response, Error> => ok(response);
 ";
     let admin = "import @skate.http [Routes];
@@ -185,7 +185,7 @@ export constant adminPages = Routes.create(UserContext)
 import admin [adminPages];
 import common [Context, handleUsers, requireUser, timed];
 
-constant handleHome = (context: Context, request: Request, response: Response): Result<Response, Error> =>
+constant handleHome = (request: Request, response: Response, context: Context): Result<Response, Error> =>
     ok(response);
 
 export constant pages = Routes.create(Context)
@@ -194,7 +194,7 @@ export constant pages = Routes.create(Context)
     .addStep(requireUser)
     .add('GET', '/account/:id', handleUsers)
     .addRoutes(adminPages, prefix = '/admin')
-    .add('POST', '/lambda', (context: Context, request: Request, response: Response): Result<Response, Error> => ok(response));
+    .add('POST', '/lambda', (request: Request, response: Response, context: Context): Result<Response, Error> => ok(response));
 ";
     let mut program = Program::new();
     program.add_file("common", "src/common.sk8", common.to_string());
@@ -256,7 +256,7 @@ export constant pages = Routes.create(Context)
 fn a_table_the_checker_cannot_read_says_where_it_stopped() {
     let text = "import @skate.http [Request, Response, Routes];
 
-constant handleHome = (context: {}, request: Request, response: Response): Result<Response, Error> =>
+constant handleHome = (request: Request, response: Response, context: {}): Result<Response, Error> =>
     ok(response);
 
 constant path = (): string => '/later';

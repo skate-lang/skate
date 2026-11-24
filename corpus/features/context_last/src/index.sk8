@@ -1,0 +1,111 @@
+// feature: every function the server calls is given the context last, so one that doesn't need it leaves it off: an `onRequest`, a handler, a step that answers without calling `next`, a WebSocket's `onTextMessage` and an event stream's `onOpen` each run without one, through `dispatch` and the test clients, while one that takes it gets the app's
+// describes: "@skate.http.sk8"
+// describes: "@skate.http.websocket.sk8"
+// expect: { bare: 'hello /bare', closed: '503 closed', home: '200 home /', site: '200 site ours /site', socket: '[seen: hi]', stream: '[opened /events]' }
+
+import @skate.http [
+    Application,
+    EventStream,
+    EventStreamHandler,
+    Handler,
+    Request,
+    Response,
+    Routes,
+];
+import @skate.http.websocket [WebSocket, WebSocketHandler];
+import @skate.test [connectEventStream, connectWebSocket, createResponse];
+
+type Context = { site: string };
+
+// Handlers: one that doesn't read the context, one that does. Each is
+// given the request first, so a context passed in its place would show.
+constant handleHome = (request: Request, response: Response): Result<Response, Error> =>
+    ok(response.setText(`home {request.url.path}`));
+
+constant handleSite = (
+    request: Request,
+    response: Response,
+    context: Context,
+): Result<Response, Error> => ok(response.setText(`site {context.site} {request.url.path}`));
+
+// A step that answers every request below it, so it hands on nothing
+// and needs no context.
+constant closeAll = (
+    request: Request,
+    response: Response,
+    next: Handler<Context>,
+): Result<Response, Error> => ok(response.setStatus(503).setText('closed'));
+
+constant echo = (socket: WebSocket, state: {}, text: string): Result<{}, Error> => {
+    try socket.sendText(`seen: {text}`);
+    return ok(state);
+};
+
+constant greet = (stream: EventStream, state: {}): Result<{}, Error> => {
+    try stream.sendText(`opened {stream.request.url.path}`);
+    return ok(state);
+};
+
+// Functions that leave off the context say nothing of its type, so the
+// handler's type is written where it's kept.
+constant echoes: WebSocketHandler<Context, {}> = WebSocketHandler.create(onTextMessage = echo);
+constant greets: EventStreamHandler<Context, {}> = EventStreamHandler.create(onOpen = greet);
+
+constant pages = Routes.create(Context)
+    .add('GET', '/', handleHome)
+    .add('GET', '/site', handleSite)
+    .add(
+        'GET',
+        '/socket',
+        (request: Request, response: Response, context: Context): Result<Response, Error> =>
+            response.upgrade(request, echoes, context),
+    )
+    .add(
+        'GET',
+        '/events',
+        (request: Request, response: Response, context: Context): Result<Response, Error> =>
+            ok(response.setEventStream(request, greets, context)),
+    )
+    .addStep(closeAll)
+    .add('GET', '/closed', handleHome);
+
+export constant app = Application.create(
+    onRequest = (request, response, context) =>
+        pages.dispatch(request, response, context).catch((error) => ok(response.answer(error))),
+    context = Context({ site: 'ours' }),
+);
+
+// An app that shares nothing: its `onRequest` takes no context.
+constant bare = Application.create(
+    onRequest = (request, response) => response.setText(`hello {request.url.path}`),
+);
+
+constant get = (path: string): string => {
+    constant sent = app.onRequest(Request.create('GET', path), createResponse(), app.context);
+    return `{sent.status} {string(sent.body) ?? panic('text')}`;
+};
+
+export constant main = (): {
+    bare: string,
+    closed: string,
+    home: string,
+    site: string,
+    socket: string,
+    stream: string,
+} => {
+    constant socket = connectWebSocket(app, Request.create('GET', '/socket'));
+    socket.sendText('hi');
+    constant answered = bare.onRequest(
+        Request.create('GET', '/bare'),
+        createResponse(),
+        bare.context,
+    );
+    return {
+        bare: string(answered.body) ?? panic('text'),
+        closed: get('/closed'),
+        home: get('/'),
+        site: get('/site'),
+        socket: `[{socket.received.join(' | ')}]`,
+        stream: `[{connectEventStream(app, Request.create('GET', '/events')).received.join(' | ')}]`,
+    };
+};

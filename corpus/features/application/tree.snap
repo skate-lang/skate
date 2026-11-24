@@ -1,9 +1,9 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "an application, the entrypoint's exported `app`: `Application.create` holds a context built once and the functions the server calls, each given a context first; a test calls them with a context of its own, and one built without `onStart` gets one that returns `ok`"
+description: "an application, the entrypoint's exported `app`: `Application.create` holds a context built once and the functions the server calls, each given the context last; a test calls them with a context of its own, one built without `onStart` gets one that returns `ok`, and a record written out as the context takes the type `onRequest` names"
 ---
 SOURCE_FILE
-  COMMENT "// feature: an application, the entrypoint's exported `app`: `Application.create` holds a context built once and the functions the server calls, each given a context first; a test calls them with a context of its own, and one built without `onStart` gets one that returns `ok`"
+  COMMENT "// feature: an application, the entrypoint's exported `app`: `Application.create` holds a context built once and the functions the server calls, each given the context last; a test calls them with a context of its own, one built without `onStart` gets one that returns `ok`, and a record written out as the context takes the type `onRequest` names"
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.http.sk8\""
   WHITESPACE "\n"
@@ -84,13 +84,9 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// What the server serves (decisions: *Application value*). The literal"
+    COMMENT "// What the server serves (decisions: *Application value*): `$Context`"
     WHITESPACE "\n"
-    COMMENT "// is made a `Context` by name, so `$Context` is the `Context` that"
-    WHITESPACE "\n"
-    COMMENT "// `respond` and `prepare` take: a bare `{ greeting: … }` would be a"
-    WHITESPACE "\n"
-    COMMENT "// record of its own type, and `respond` wouldn't fit it."
+    COMMENT "// is the `Context` that `respond` and `prepare` take."
     WHITESPACE "\n"
     EXPORT_KW "export"
     WHITESPACE " "
@@ -111,6 +107,16 @@ SOURCE_FILE
           IDENT "create"
       ARG_LIST
         L_PAREN "("
+        WHITESPACE "\n    "
+        NAMED_ARG
+          NAME_REF
+            IDENT "onRequest"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          NAME_REF
+            IDENT "respond"
+        COMMA ","
         WHITESPACE "\n    "
         NAMED_ARG
           NAME_REF
@@ -136,16 +142,6 @@ SOURCE_FILE
                 WHITESPACE " "
                 R_CURLY "}"
               R_PAREN ")"
-        COMMA ","
-        WHITESPACE "\n    "
-        NAMED_ARG
-          NAME_REF
-            IDENT "onRequest"
-          WHITESPACE " "
-          EQ "="
-          WHITESPACE " "
-          NAME_REF
-            IDENT "respond"
         COMMA ","
         WHITESPACE "\n    "
         NAMED_ARG
@@ -228,10 +224,6 @@ SOURCE_FILE
                 IDENT "onRequest"
             ARG_LIST
               L_PAREN "("
-              NAME_REF
-                IDENT "context"
-              COMMA ","
-              WHITESPACE " "
               CALL_EXPR
                 FIELD_EXPR
                   NAME_REF
@@ -256,6 +248,10 @@ SOURCE_FILE
                 ARG_LIST
                   L_PAREN "("
                   R_PAREN ")"
+              COMMA ","
+              WHITESPACE " "
+              NAME_REF
+                IDENT "context"
               R_PAREN ")"
           SEMICOLON ";"
         WHITESPACE "\n    "

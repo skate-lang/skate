@@ -29,10 +29,10 @@
 //! type Count = { seen: integer };
 //!
 //! constant answer = (
-//!     context: Context,
 //!     socket: WebSocket,
 //!     state: Count,
 //!     text: string,
+//!     context: Context,
 //! ): Result<Count, Error> => {
 //!     constant seen = state.seen + 1;
 //!     try socket.sendText(`{context.greeting}, message {seen}: {text}`);
@@ -40,10 +40,10 @@
 //! };
 //!
 //! constant goodbye = (
-//!     context: Context,
 //!     socket: WebSocket,
 //!     state: Count,
 //!     closed: Closed,
+//!     context: Context,
 //! ): Result<void, Error> => {
 //!     log('info', `closed {closed.code} after {state.seen} messages`);
 //!     return ok();
@@ -52,17 +52,17 @@
 //! constant counter = WebSocketHandler.create(onTextMessage = answer, onClose = goodbye);
 //!
 //! constant handleSocket = (
-//!     context: Context,
 //!     request: Request,
 //!     response: Response,
+//!     context: Context,
 //! ): Result<Response, Error> => response.upgrade(request, counter, context, Count({ seen: 0 }));
 //!
 //! constant pages = Routes.create(Context).add('GET', '/socket', handleSocket);
 //!
-//! constant respond = (context: Context, request: Request, response: Response): Response =>
-//!     pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+//! constant respond = (request: Request, response: Response, context: Context): Response =>
+//!     pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
 //!
-//! export constant app = Application.create(context = Context({ greeting: 'hello' }), onRequest = respond);
+//! export constant app = Application.create(onRequest = respond, context = Context({ greeting: 'hello' }));
 //! ```
 //!
 //! - **[Response.upgrade] accepts one**, and there's no
@@ -250,7 +250,9 @@ export constant CloseCode.unauthorized = 3000;
 
 /// What a connection does when something happens to it: a plain record
 /// of functions, so a library can wrap one in its own. Each is given the
-/// context, the connection and the state, and returns the next state;
+/// connection, the state, what happened (the message's text or bytes,
+/// or how it closed), and the context last, which one that doesn't need
+/// it leaves off; it returns the next state;
 /// `onClose` returns nothing, since nothing follows it. One left `null`
 /// does nothing, except that a message of a kind with no function closes
 /// the connection with 1003 (unsupported data): a text message with no
@@ -258,27 +260,27 @@ export constant CloseCode.unauthorized = 3000;
 /// warning names the function to add, and messages of the other kind had
 /// worked until then.
 export type WebSocketHandler<$Context, $State> = {
-    onOpen: ((context: $Context, socket: WebSocket, state: $State) => Result<$State, Error>)
+    onOpen: ((socket: WebSocket, state: $State, context: $Context) => Result<$State, Error>)
         | null = null,
     onTextMessage: ((
-        context: $Context,
         socket: WebSocket,
         state: $State,
         text: string,
+        context: $Context,
     ) => Result<$State, Error>)
         | null = null,
     onBinaryMessage: ((
-        context: $Context,
         socket: WebSocket,
         state: $State,
         data: bytes,
+        context: $Context,
     ) => Result<$State, Error>)
         | null = null,
     onClose: ((
-        context: $Context,
         socket: WebSocket,
         state: $State,
         closed: Closed,
+        context: $Context,
     ) => Result<void, Error>)
         | null = null,
 };
@@ -308,27 +310,27 @@ export type WebSocketHandler<$Context, $State> = {
 /// the other way round), and a state that isn't the handler's is one at
 /// [Response.upgrade].
 export constant WebSocketHandler.create = (
-    onOpen: ((context: $Context, socket: WebSocket, state: $State) => Result<$State, Error>)
+    onOpen: ((socket: WebSocket, state: $State, context: $Context) => Result<$State, Error>)
         | null = null,
     onTextMessage: ((
-        context: $Context,
         socket: WebSocket,
         state: $State,
         text: string,
+        context: $Context,
     ) => Result<$State, Error>)
         | null = null,
     onBinaryMessage: ((
-        context: $Context,
         socket: WebSocket,
         state: $State,
         data: bytes,
+        context: $Context,
     ) => Result<$State, Error>)
         | null = null,
     onClose: ((
-        context: $Context,
         socket: WebSocket,
         state: $State,
         closed: Closed,
+        context: $Context,
     ) => Result<void, Error>)
         | null = null,
 ): WebSocketHandler<$Context, $State> =>

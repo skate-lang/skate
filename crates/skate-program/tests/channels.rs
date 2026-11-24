@@ -59,9 +59,9 @@ constant cache = Redis.configure('redis://127.0.0.1:1') ?? panic('configured');
 
 type Nothing = { unused: boolean };
 
-constant heard = (context: Nothing, message: ChannelMessage): Result<void, Error> => ok();
+constant heard = (message: ChannelMessage, context: Nothing): Result<void, Error> => ok();
 
-constant missed = (context: Nothing, channel: string): Result<void, Error> => ok();
+constant missed = (channel: string, context: Nothing): Result<void, Error> => ok();
 
 constant named = (name: string): Channel => Channel.configure(cache, name) ?? panic('configured');
 ";
@@ -143,9 +143,9 @@ constant cache = Redis.configure('redis://127.0.0.1:1') ?? panic('configured');
 
 type Held = { guard: Lock };
 
-constant heard = (context: Held, message: ChannelMessage): Result<void, Error> => ok();
+constant heard = (message: ChannelMessage, context: Held): Result<void, Error> => ok();
 
-constant missed = (context: Held, channel: string): Result<void, Error> => ok();
+constant missed = (channel: string, context: Held): Result<void, Error> => ok();
 
 export constant main = (): string => {
     interceptChannels();

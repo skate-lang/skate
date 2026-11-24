@@ -6,11 +6,11 @@ import @skate.http [EventStream, EventStreamHandler, Request, Response];
 
 type Rule = { apply: (n: integer) => integer };
 
-constant start = (context: {}, stream: EventStream, state: Rule): Result<Rule, Error> => ok(state);
+constant start = (stream: EventStream, state: Rule, context: {}): Result<Rule, Error> => ok(state);
 
 constant double = (n: integer): integer => n * 2;
 
-export constant respond = (context: {}, request: Request, response: Response): Response =>
+export constant respond = (request: Request, response: Response, context: {}): Response =>
     response.setEventStream(
         request,
         EventStreamHandler.create(onOpen = start),

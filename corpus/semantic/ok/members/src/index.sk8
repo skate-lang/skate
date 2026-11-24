@@ -46,11 +46,11 @@ constant next = (self: Timestamp): Timestamp => Timestamp({ tick: self.tick + 1 
 
 constant ticked = (): integer => Timestamp.first().next().tick;
 
-constant respond = (context: {}, request: Request, response: Response): Response => {
+constant respond = (request: Request, response: Response, context: {}): Response => {
     constant c = Circle({ name: 'c', radius: 2.0 });
     constant s = Square({ name: 's', side: 2.0 });
     constant sum = total([c, s], c);
     return response;
 };
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});

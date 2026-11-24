@@ -293,12 +293,12 @@ constant pause = (span: Duration): void => {
     while (Timestamp.now() < until) {}
 };
 
-constant heard = (context: Context, message: ChannelMessage): Result<void, Error> => {
+constant heard = (message: ChannelMessage, context: Context): Result<void, Error> => {
     log('info', `heard {message.text} on {message.channel} by {context.label}`);
     return ok();
 };
 
-constant missed = (context: Context, channel: string): Result<void, Error> => {
+constant missed = (channel: string, context: Context): Result<void, Error> => {
     log('info', `missed {channel} by {context.label}`);
     return ok();
 };
@@ -318,7 +318,7 @@ constant said = (result: Result<void, Error>): string => match (result) {
     void => 'published',
 };
 
-constant inTransaction = (context: Context, request: Request): Result<void, Error> => {
+constant inTransaction = (request: Request, context: Context): Result<void, Error> => {
     constant channel = configured(context, param(request, 'name'));
     try context.db.beginTransaction();
     defer context.db.rollback();
@@ -333,7 +333,7 @@ constant inTransaction = (context: Context, request: Request): Result<void, Erro
     return ok();
 };
 
-constant respond = (context: Context, request: Request, response: Response): Response => {
+constant respond = (request: Request, response: Response, context: Context): Response => {
     constant path = request.url.path;
     if (path == '/slow') {
         pause(Duration.fromSeconds(integer.parse(param(request, 's')) ?? panic('a number')));
@@ -344,7 +344,7 @@ constant respond = (context: Context, request: Request, response: Response): Res
         return response.setText(`{one}`);
     }
     if (path == '/transaction') {
-        constant result = inTransaction(context, request);
+        constant result = inTransaction(request, context);
         log('info', 'ended');
         return response.setText(said(result));
     }
@@ -362,8 +362,8 @@ constant respond = (context: Context, request: Request, response: Response): Res
 };
 
 export constant app = Application.create(
-    context = Context({ label: 'LABEL', db }),
     onRequest = respond,
+    context = Context({ label: 'LABEL', db }),
     onStart = prepare,
 );
 "

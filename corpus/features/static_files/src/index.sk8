@@ -31,7 +31,7 @@ constant send = (
     constant asked = Request.create(method, path);
     constant request = (holding == null) ? asked : asked.setHeader('if-none-match', holding);
     constant response = createResponse();
-    return pages.dispatch({ site: 'test' }, request, response).catch((error) =>
+    return pages.dispatch(request, response, { site: 'test' }).catch((error) =>
         ok(response.answer(error, 'text')));
 };
 

@@ -30,7 +30,7 @@ constant asking = (method: Method, path: string, cookie: string, body: string = 
     );
 
 constant ask = (method: Method, path: string, cookie: string, body: string = ''): Response =>
-    app.onRequest(app.context, asking(method, path, cookie, body), createResponse());
+    app.onRequest(asking(method, path, cookie, body), createResponse(), app.context);
 
 // Signs `name` in: the `name=value` of the session's cookie.
 constant signIn = (name: string): string => {

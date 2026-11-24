@@ -449,7 +449,7 @@ const SLOW: &str = "import @skate.http [Application, Request, Response];
 import @skate.http.websocket [WebSocket, WebSocketHandler];
 import @skate.timestamp [Duration, Timestamp];
 
-constant answer = (context: {}, socket: WebSocket, state: {}, text: string): Result<{}, Error> => {
+constant answer = (socket: WebSocket, state: {}, text: string, context: {}): Result<{}, Error> => {
     if (text == 'wait') {
         constant until = Timestamp.now() + Duration.fromMilliseconds(1500);
         while (Timestamp.now() < until) {}
@@ -458,12 +458,12 @@ constant answer = (context: {}, socket: WebSocket, state: {}, text: string): Res
     return ok(state);
 };
 
-constant respond = (context: {}, request: Request, response: Response): Response =>
+constant respond = (request: Request, response: Response, context: {}): Response =>
     response
         .upgrade(request, WebSocketHandler.create(onTextMessage = answer), context)
         .catch((error) => ok(response.answer(error)));
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 ";
 
 /// Two connections' events run side by side, and one connection's in
@@ -551,13 +551,13 @@ constant timers = Timers.create();
 
 constant remind = (context: {{}}): Result<void, Error> => ok();
 
-constant opened = (context: {{}}, socket: WebSocket, state: {{}}): Result<{{}}, Error> => {{
+constant opened = (socket: WebSocket, state: {{}}, context: {{}}): Result<{{}}, Error> => {{
     log('info', 'opened on the {code} code');
     try socket.sendText('welcome');
     return ok(state);
 }};
 
-constant answer = (context: {{}}, socket: WebSocket, state: {{}}, text: string): Result<{{}}, Error> => {{
+constant answer = (socket: WebSocket, state: {{}}, text: string, context: {{}}): Result<{{}}, Error> => {{
     if (text == 'wait') {{
         constant until = Timestamp.now() + Duration.fromSeconds(3);
         while (Timestamp.now() < until) {{}}
@@ -566,7 +566,7 @@ constant answer = (context: {{}}, socket: WebSocket, state: {{}}, text: string):
     return ok(state);
 }};
 
-constant goodbye = (context: {{}}, socket: WebSocket, state: {{}}, closed: Closed): Result<void, Error> => {{
+constant goodbye = (socket: WebSocket, state: {{}}, closed: Closed, context: {{}}): Result<void, Error> => {{
     log('info', `goodbye {{closed.code}} from the {code} code`);
     return ok();
 }};
@@ -578,10 +578,10 @@ constant prepare = (context: {{}}): Result<void, Error> => {{
     return ok();
 }};
 
-constant respond = (context: {{}}, request: Request, response: Response): Response =>
+constant respond = (request: Request, response: Response, context: {{}}): Response =>
     response.upgrade(request, handler, context).catch((error) => ok(response.answer(error)));
 
-export constant app = Application.create(context = {{}}, onRequest = respond, onStart = prepare);
+export constant app = Application.create(onRequest = respond, context = {{}}, onStart = prepare);
 "
     )
 }

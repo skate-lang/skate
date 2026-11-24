@@ -14,22 +14,22 @@ type Context = { name: string };
 constant pages = Routes.create(Context).add(
     'GET',
     '/',
-    (context, request, response) => ok(response.setText(context.name)),
+    (request, response, context) => ok(response.setText(context.name)),
 );
 
 // A handler declared on its own is a top-level function, whose
 // parameters and result are always written out: one E0318 for all four,
 // and none where `about` passes it to `add`.
-constant handleAbout = (context, request, response) => ok(response.setText('about'));
+constant handleAbout = (request, response, context) => ok(response.setText('about'));
 
 constant about = Routes.create(Context).add('GET', '/about', handleAbout);
 
-constant respond = (context: {}, request: Request, response: Response): Response =>
-    pages.dispatch({ name: 'home' }, request, response).catch((error) =>
+constant respond = (request: Request, response: Response, context: {}): Response =>
+    pages.dispatch(request, response, { name: 'home' }).catch((error) =>
         ok(response.answer(error, 'text')));
 
 export constant serveAbout = (request: Request, response: Response): Response =>
-    about.dispatch({ name: 'about' }, request, response).catch((error) =>
+    about.dispatch(request, response, { name: 'about' }).catch((error) =>
         ok(response.answer(error, 'text')));
 
 // A type variable nothing gives a default: the lambda has to say, and
@@ -38,4 +38,4 @@ constant apply = (handle: (value: $Input) => integer): integer => 0;
 
 constant run = (): integer => apply((value) => 1);
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});

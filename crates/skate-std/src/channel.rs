@@ -679,7 +679,7 @@ fn run_here(
         ),
         None => (handlers.on_missed.thaw(), Value::str(name), "onMissed"),
     };
-    match crate::stopping_writers(|| vm.call_value_as_run(&function, vec![context, argument])) {
+    match crate::stopping_writers(|| vm.call_value_as_run(&function, vec![argument, context])) {
         Ok(value) => {
             if let Some(failure) = vm.failure(&value) {
                 let said = failure.message.unwrap_or(failure.rendered);

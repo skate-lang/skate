@@ -68,15 +68,15 @@ import @skate.test [connectWebSocket];
 
 type Kept = { kept: string };
 
-constant keep = (context: {}, socket: WebSocket, state: Kept, text: string): Result<Kept, Error> =>
+constant keep = (socket: WebSocket, state: Kept, text: string, context: {}): Result<Kept, Error> =>
     ok(Kept({ kept: text }));
 
-constant respond = (context: {}, request: Request, response: Response): Response =>
+constant respond = (request: Request, response: Response, context: {}): Response =>
     response
         .upgrade(request, WebSocketHandler.create(onTextMessage = keep), context, Kept({ kept: '' }))
         .catch((error) => ok(response.answer(error)));
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 
 // The state the message below leaves.
 export constant sample = (): Kept => Kept({ kept: 'ten bytes!' });
@@ -137,17 +137,17 @@ import @skate.http.websocket [WebSocket, WebSocketHandler];
 import @skate.test [connectWebSocket, readLog];
 
 // Closes with 41 `€` (three bytes each, 123 in all), or 42 when told.
-constant closing = (context: {}, socket: WebSocket, state: {}, text: string): Result<{}, Error> => {
+constant closing = (socket: WebSocket, state: {}, text: string, context: {}): Result<{}, Error> => {
     socket.close(4000, ''.padEnd((text == '42') ? 42 : 41, '€'));
     return ok(state);
 };
 
-constant respond = (context: {}, request: Request, response: Response): Response =>
+constant respond = (request: Request, response: Response, context: {}): Response =>
     response
         .upgrade(request, WebSocketHandler.create(onTextMessage = closing), context)
         .catch((error) => ok(response.answer(error)));
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 
 constant closedWith = (signs: string): string => {
     constant client = connectWebSocket(app, Request.create('GET', '/'));
@@ -195,7 +195,7 @@ import @skate.test [connectWebSocket];
 
 // Answers `flood` with ten messages of ten bytes, anything else with
 // itself.
-constant answer = (context: {}, socket: WebSocket, state: {}, text: string): Result<{}, Error> => {
+constant answer = (socket: WebSocket, state: {}, text: string, context: {}): Result<{}, Error> => {
     if (text == 'flood') {
         for (constant i in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
             try socket.sendText('0123456789');
@@ -206,12 +206,12 @@ constant answer = (context: {}, socket: WebSocket, state: {}, text: string): Res
     return ok(state);
 };
 
-constant respond = (context: {}, request: Request, response: Response): Response =>
+constant respond = (request: Request, response: Response, context: {}): Response =>
     response
         .upgrade(request, WebSocketHandler.create(onTextMessage = answer), context)
         .catch((error) => ok(response.answer(error)));
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 
 // How a connection given `text` ended, and how many messages came back.
 constant after = (text: string): string => {
@@ -248,10 +248,10 @@ import @skate.timestamp [Duration];
 
 type Holding = { name: string, guard: Lock };
 
-constant echo = (context: Holding, socket: WebSocket, state: {}, text: string): Result<{}, Error> =>
+constant echo = (socket: WebSocket, state: {}, text: string, context: Holding): Result<{}, Error> =>
     ok(state);
 
-constant respond = (context: {}, request: Request, response: Response): Response => {
+constant respond = (request: Request, response: Response, context: {}): Response => {
     constant guard = Lock.acquire('room', Duration.fromSeconds(1)) ?? panic('free');
     constant holding = Holding({ name: 'room', guard });
     return response
@@ -259,7 +259,7 @@ constant respond = (context: {}, request: Request, response: Response): Response
         .catch((error) => ok(response.answer(error)));
 };
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 
 export constant main = (): integer => connectWebSocket(app, Request.create('GET', '/')).response.status;
 ";

@@ -10,30 +10,30 @@ type Context = { site: string };
 type UserContext extends Context = { user: User };
 
 constant requireUser = (
-    context: Context,
     request: Request,
     response: Response,
     next: Handler<UserContext>,
+    context: Context,
 ): Result<Response, Error> => {
     constant name = request.headers.get('x-user') ??
         return ok(response.setStatus(401).setText('sign in'));
-    return next(UserContext({ ...context, user: User({ name }) }), request, response);
+    return next(request, response, UserContext({ ...context, user: User({ name }) }));
 };
 
 constant logged = (
-    context: Context,
     request: Request,
     response: Response,
     next: Handler<Context>,
+    context: Context,
 ): Result<Response, Error> => {
     log('info', request.url.path);
-    return next(context, request, response);
+    return next(request, response, context);
 };
 
 constant handleAccount = (
-    context: UserContext,
     request: Request,
     response: Response,
+    context: UserContext,
 ): Result<Response, Error> => ok(response.setText(`account of {context.user.name}`));
 
 constant pages = Routes.create(Context)

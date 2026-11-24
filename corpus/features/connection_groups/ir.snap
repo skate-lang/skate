@@ -27,8 +27,8 @@ fn index.note(context%0: Context, line%1: string): void {
     call @skate.process.Shared.set(context%0.notes#2, lines%2)
 }
 
-fn index.obey(context%0: Context, socket%1: WebSocket, state%2: {}, text%3: string): Result<{}, Error> {
-    let parts%4: string[] = call @skate.string.string.split(text%3, "|", coerce(3: integer to integer | null))
+fn index.obey(socket%0: WebSocket, state%1: {}, text%2: string, context%3: Context): Result<{}, Error> {
+    let parts%4: string[] = call @skate.string.string.split(text%2, "|", coerce(3: integer to integer | null))
     let verb%6: string = or_else({
         let entry%5: Result<string, IndexOutOfRange> = get(parts%4, 0: integer)
         if(is_failure(entry%5), coerce(null to string | null), coerce(unwrap_ok(entry%5) to string | null))
@@ -38,58 +38,58 @@ fn index.obey(context%0: Context, socket%1: WebSocket, state%2: {}, text%3: stri
         if(is_failure(entry%7), coerce(null to string | null), coerce(unwrap_ok(entry%7) to string | null))
     }, "")
     if equal(verb%6, "join") {
-        call @skate.http.groups.ConnectionGroups.add(context%0.groups#0, coerce(socket%1 to EventStream | WebSocket), group%8)
+        call @skate.http.groups.ConnectionGroups.add(context%3.groups#0, coerce(socket%0 to EventStream | WebSocket), group%8)
     } else {
         if equal(verb%6, "leave") {
-            call @skate.http.groups.ConnectionGroups.remove(context%0.groups#0, coerce(socket%1 to EventStream | WebSocket), group%8)
+            call @skate.http.groups.ConnectionGroups.remove(context%3.groups#0, coerce(socket%0 to EventStream | WebSocket), group%8)
         } else {
             if equal(verb%6, "say") {
-                call @skate.http.groups.ConnectionGroups.sendText(context%0.groups#0, group%8, or_else({
+                call @skate.http.groups.ConnectionGroups.sendText(context%3.groups#0, group%8, or_else({
                     let entry%9: Result<string, IndexOutOfRange> = get(parts%4, 2: integer)
                     if(is_failure(entry%9), coerce(null to string | null), coerce(unwrap_ok(entry%9) to string | null))
                 }, ""))
             } else {
                 if equal(verb%6, "elsewhere") {
-                    call @skate.http.groups.ConnectionGroups.add(context%0.others#1, coerce(socket%1 to EventStream | WebSocket), group%8)
+                    call @skate.http.groups.ConnectionGroups.add(context%3.others#1, coerce(socket%0 to EventStream | WebSocket), group%8)
                 } else {
                     if equal(verb%6, "lobby") {
-                        call @skate.http.groups.ConnectionGroups.add(context%0.groups#0, coerce(socket%1 to EventStream | WebSocket), "lobby")
+                        call @skate.http.groups.ConnectionGroups.add(context%3.groups#0, coerce(socket%0 to EventStream | WebSocket), "lobby")
                     }
                 }
             }
         }
     }
-    return ok(state%2)
+    return ok(state%1)
 }
 
-fn index.goodbye(context%0: Context, socket%1: WebSocket, state%2: {}, closed%3: Closed): Result<void, Error> {
-    let name%4: string = or_else(call @skate.http.Query.get(call @skate.http.websocket.WebSocket.request(socket%1).url#3.query#5, "name"), "")
-    call index.note(context%0, add(add(add(add(add(name%4, " closed "), to_text(closed%3.code#0)), " ("), closed%3.reason#1), ")"))
+fn index.goodbye(socket%0: WebSocket, state%1: {}, closed%2: Closed, context%3: Context): Result<void, Error> {
+    let name%4: string = or_else(call @skate.http.Query.get(call @skate.http.websocket.WebSocket.request(socket%0).url#3.query#5, "name"), "")
+    call index.note(context%3, add(add(add(add(add(name%4, " closed "), to_text(closed%2.code#0)), " ("), closed%2.reason#1), ")"))
     return ok(null)
 }
 
-fn index.open(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
+fn index.open(request%0: Request, response%1: Response, context%2: Context): Result<Response, Error> {
     return coerce({
-        let arg0%3: Response = response%2
-        let arg1%4: Request = request%1
+        let arg0%3: Response = response%1
+        let arg1%4: Request = request%0
         let arg2%5: WebSocketHandler<Context, {}> = g16
-        let arg3%6: Context = context%0
+        let arg3%6: Context = context%2
         let arg4%7: {} = call @skate.http.websocket.upgrade#default.state(arg0%3, arg1%4, arg2%5, arg3%6)
         let arg5%8: string[] = call @skate.http.websocket.upgrade#default.protocols(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7)
         call @skate.http.websocket.Response.upgrade(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, arg5%8)
     } to Result<Response, Error>)
 }
 
-fn index.announce(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
-    let group%3: string = or_else(call @skate.http.Query.get(request%1.url#3.query#5, "group"), "")
-    call @skate.http.groups.ConnectionGroups.sendText(context%0.groups#0, group%3, or_else(call @skate.http.Query.get(request%1.url#3.query#5, "text"), ""))
-    return ok(call @skate.http.$M extends Message.setText(response%2, "sent"))
+fn index.announce(request%0: Request, response%1: Response, context%2: Context): Result<Response, Error> {
+    let group%3: string = or_else(call @skate.http.Query.get(request%0.url#3.query#5, "group"), "")
+    call @skate.http.groups.ConnectionGroups.sendText(context%2.groups#0, group%3, or_else(call @skate.http.Query.get(request%0.url#3.query#5, "text"), ""))
+    return ok(call @skate.http.$M extends Message.setText(response%1, "sent"))
 }
 
-fn index.respond(context%0: Context, request%1: Request, response%2: Response): Response {
+fn index.respond(request%0: Request, response%1: Response, context%2: Context): Response {
     return {
-        let result%3: Result<Response, Error> = call @skate.http.Routes.dispatch(g17, context%0, request%1, response%2)
-        if(is_failure(result%3), call_value closure index.respond#1 [response%2](unwrap_failure(result%3)), unwrap_ok(result%3))
+        let result%3: Result<Response, Error> = call @skate.http.Routes.dispatch(g17, request%0, response%1, context%2)
+        if(is_failure(result%3), call_value closure index.respond#1 [response%1](unwrap_failure(result%3)), unwrap_ok(result%3))
     }
 }
 
@@ -238,7 +238,7 @@ fn index.slow(): string {
 fn index.announced(): string {
     let rae%0: WebSocketClient = call index.connect("rae")
     call @skate.test.WebSocketClient.sendText(rae%0, "join|news")
-    let response%8: Response = call_value g21.onRequest#1(g21.context#0, {
+    let response%8: Response = call_value g21.onRequest#1({
         let arg0%1: Method = coerce("POST" to Method)
         let arg1%2: string = "/announce?group=news&text=hello"
         let arg2%3: Query = call @skate.http.Request.create#default.query(arg0%1, arg1%2)
@@ -247,7 +247,7 @@ fn index.announced(): string {
         let arg5%6: {} = call @skate.http.Request.create#default.params(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5)
         let arg6%7: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6)
         call @skate.http.Request.create(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6, arg6%7, type {})
-    }, call @skate.test.createResponse())
+    }, call @skate.test.createResponse(), g21.context#0)
     return add(add(to_text(response%8.status#2), " "), call index.seen(rae%0))
 }
 
@@ -319,10 +319,10 @@ fn index.empty(): string[] {
 
 fn index.member(): WebSocketHandler<Context, {}> {
     return {
-        let arg1%0: ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null = coerce(index.obey to ((context: Context, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null)
-        let arg3%1: ((context: Context, socket: WebSocket, state: {}, closed: Closed) => Result<void, Error>) | null = coerce(index.goodbye to ((context: Context, socket: WebSocket, state: {}, closed: Closed) => Result<void, Error>) | null)
-        let arg0%2: ((context: Context, socket: WebSocket, state: {}) => Result<{}, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onOpen()
-        let arg2%3: ((context: Context, socket: WebSocket, state: {}, data: bytes) => Result<{}, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onBinaryMessage(arg0%2, arg1%0)
+        let arg1%0: ((socket: WebSocket, state: {}, text: string, context: Context) => Result<{}, Error>) | null = coerce(index.obey to ((socket: WebSocket, state: {}, text: string, context: Context) => Result<{}, Error>) | null)
+        let arg3%1: ((socket: WebSocket, state: {}, closed: Closed, context: Context) => Result<void, Error>) | null = coerce(index.goodbye to ((socket: WebSocket, state: {}, closed: Closed, context: Context) => Result<void, Error>) | null)
+        let arg0%2: ((socket: WebSocket, state: {}, context: Context) => Result<{}, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onOpen()
+        let arg2%3: ((socket: WebSocket, state: {}, data: bytes, context: Context) => Result<{}, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onBinaryMessage(arg0%2, arg1%0)
         call @skate.http.websocket.WebSocketHandler.create(arg0%2, arg1%0, arg2%3, arg3%1)
     }
 }
@@ -358,8 +358,8 @@ fn index.notes(): Shared<string[]> {
 
 fn index.app(): Application<Context> {
     return {
-        let arg0%0: Context = Context { g18, g19, g20 }
-        let arg1%1: (context: Context, request: Request, response: Response) => Response = index.respond
+        let arg0%0: (request: Request, response: Response, context: Context) => Response = index.respond
+        let arg1%1: Context = Context { g18, g19, g20 }
         let arg2%2: (context: Context) => Result<void, Error> = call @skate.http.Application.create#default.onStart(arg0%0, arg1%1)
         call @skate.http.Application.create(arg0%0, arg1%1, arg2%2)
     }

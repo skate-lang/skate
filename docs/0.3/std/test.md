@@ -40,7 +40,7 @@ command that runs them is [`skate test`](../tools/test.md).
 #### Calling the app {#calling-the-app}
 
 A test calls the app's functions the way the server does, with a
-context of its own: `app.onRequest(mine, request, createResponse())`
+context of its own: `app.onRequest(request, createResponse(), mine)`
 and `app.onStart(mine)`. It builds its request with
 [`@skate.http.Request.create`](http.md#Request.create), as a program builds one to send:
 `Request.create('GET', '/users?page=2')` takes the path apart as the
@@ -52,13 +52,11 @@ server does (a `query`, headers and a body are optional parameters).
 import @skate.http [Application, Request, Response];
 
 constant app = Application.create(
-    context = {},
-    onRequest = (context: {}, request: Request, response: Response): Response =>
-        response.setText('hello'),
+    onRequest = (request: Request, response: Response): Response => response.setText('hello'),
 );
 
 test('says hello', () => {
-    assertEqual(app.onRequest(app.context, Request.create('GET', '/'), createResponse()).status, 200);
+    assertEqual(app.onRequest(Request.create('GET', '/'), createResponse(), app.context).status, 200);
 });
 ```
 

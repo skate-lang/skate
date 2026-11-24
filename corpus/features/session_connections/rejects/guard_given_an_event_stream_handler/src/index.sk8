@@ -9,6 +9,6 @@ type Visitor = { name: string };
 
 constant sessions = SessionStore.create(Visitor) ?? panic('created');
 
-constant greet = (context: {}, stream: EventStream, state: {}): Result<{}, Error> => ok(state);
+constant greet = (stream: EventStream, state: {}, context: {}): Result<{}, Error> => ok(state);
 
 export constant feed = sessions.guard(EventStreamHandler.create(onOpen = greet));

@@ -36,16 +36,16 @@ import @skate.timestamp [Duration, Timestamp];
 
 type Context = { groups: ConnectionGroups };
 
-constant join = (context: Context, socket: WebSocket, state: {}): Result<{}, Error> => {
+constant join = (socket: WebSocket, state: {}, context: Context): Result<{}, Error> => {
     context.groups.add(socket, 'all');
     try socket.sendText('ready');
     return ok(state);
 };
 
-constant open = (context: Context, request: Request, response: Response): Result<Response, Error> =>
+constant open = (request: Request, response: Response, context: Context): Result<Response, Error> =>
     response.upgrade(request, WebSocketHandler.create(onOpen = join), context);
 
-constant fresh = (context: Context, request: Request, response: Response): Result<Response, Error> =>
+constant fresh = (request: Request, response: Response, context: Context): Result<Response, Error> =>
     response.upgrade(
         request,
         WebSocketHandler.create(onOpen = join),
@@ -53,9 +53,9 @@ constant fresh = (context: Context, request: Request, response: Response): Resul
     );
 
 constant announce = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => {
     context.groups.sendText('all', request.url.query.get('text') ?? '');
     constant counted = context.groups.count('all');
@@ -66,7 +66,7 @@ constant announce = (
     return ok(response.setText(`{counted}`));
 };
 
-constant flood = (context: Context, request: Request, response: Response): Result<Response, Error> => {
+constant flood = (request: Request, response: Response, context: Context): Result<Response, Error> => {
     constant n = request.url.query.get('n') ?? '';
     context.groups.sendText('all', `{n} {''.padEnd(61440, 'x')}`);
     return ok(response.setText(`{context.groups.count('all')}`));
@@ -78,12 +78,12 @@ constant pages = Routes.create(Context)
     .add('POST', '/announce', announce)
     .add('POST', '/flood', flood);
 
-constant respond = (context: Context, request: Request, response: Response): Response =>
-    pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+constant respond = (request: Request, response: Response, context: Context): Response =>
+    pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
 
 export constant app = Application.create(
-    context = Context({ groups: ConnectionGroups.create() }),
     onRequest = respond,
+    context = Context({ groups: ConnectionGroups.create() }),
 );
 ";
 

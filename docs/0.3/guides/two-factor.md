@@ -44,17 +44,17 @@ constant pages = Routes.create(Context)
     .add('GET', '/two-factor', handleSetup)
     .add('POST', '/two-factor', handleConfirm);
 
-constant respond = (context: Context, request: Request, response: Response): Response =>
-    pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+constant respond = (request: Request, response: Response, context: Context): Response =>
+    pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
 
-export constant app = Application.create(context = Context({ sessions }), onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = Context({ sessions }));
 
 // `GET /two-factor`: a new secret each time the page is shown, so a
 // reload starts again rather than showing an old one.
 constant handleSetup = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => {
     constant totp = Totp.generate();
     constant secret = totp.toBase32().reveal();
@@ -72,9 +72,9 @@ constant handleSetup = (
 // `POST /two-factor`: the code from the app, checked against the
 // secret the session holds.
 constant handleConfirm = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => {
     constant form = try request.decodeForm(Confirmation);
     constant pending = try context.sessions.read(request) ??

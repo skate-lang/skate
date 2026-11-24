@@ -1,9 +1,9 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "an event stream's `onOpen` is given the context, the stream and the state, in that order: one that leaves out the stream doesn't fit"
+description: "an event stream's `onOpen` is given the stream, the state and the context, in that order: one that leaves out the stream doesn't fit, and the message names what's in its first parameter's place"
 ---
 SOURCE_FILE
-  COMMENT "// feature: an event stream's `onOpen` is given the context, the stream and the state, in that order: one that leaves out the stream doesn't fit"
+  COMMENT "// feature: an event stream's `onOpen` is given the stream, the state and the context, in that order: one that leaves out the stream doesn't fit, and the message names what's in its first parameter's place"
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.http.sk8\""
   WHITESPACE "\n"
@@ -66,18 +66,6 @@ SOURCE_FILE
         PARAM
           IDENT_PAT
             NAME
-              IDENT "context"
-          TYPE_ANNOTATION
-            COLON ":"
-            WHITESPACE " "
-            RECORD_TYPE
-              L_CURLY "{"
-              R_CURLY "}"
-        COMMA ","
-        WHITESPACE " "
-        PARAM
-          IDENT_PAT
-            NAME
               IDENT "state"
           TYPE_ANNOTATION
             COLON ":"
@@ -105,7 +93,7 @@ SOURCE_FILE
             GT ">"
       WHITESPACE " "
       FAT_ARROW "=>"
-      WHITESPACE "\n    "
+      WHITESPACE " "
       CALL_EXPR
         NAME_REF
           IDENT "ok"

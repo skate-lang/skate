@@ -41,10 +41,10 @@ type Context = { greeting: string };
 type Count = { seen: integer };
 
 constant answer = (
-    context: Context,
     socket: WebSocket,
     state: Count,
     text: string,
+    context: Context,
 ): Result<Count, Error> => {
     constant seen = state.seen + 1;
     try socket.sendText(`{context.greeting}, message {seen}: {text}`);
@@ -52,10 +52,10 @@ constant answer = (
 };
 
 constant goodbye = (
-    context: Context,
     socket: WebSocket,
     state: Count,
     closed: Closed,
+    context: Context,
 ): Result<void, Error> => {
     log('info', `closed {closed.code} after {state.seen} messages`);
     return ok();
@@ -64,17 +64,17 @@ constant goodbye = (
 constant counter = WebSocketHandler.create(onTextMessage = answer, onClose = goodbye);
 
 constant handleSocket = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => response.upgrade(request, counter, context, Count({ seen: 0 }));
 
 constant pages = Routes.create(Context).add('GET', '/socket', handleSocket);
 
-constant respond = (context: Context, request: Request, response: Response): Response =>
-    pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+constant respond = (request: Request, response: Response, context: Context): Response =>
+    pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
 
-export constant app = Application.create(context = Context({ greeting: 'hello' }), onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = Context({ greeting: 'hello' }));
 ```
 
 - **[`Response.upgrade`](#Response.upgrade) accepts one**, and there's no
@@ -357,16 +357,18 @@ The session that opened the connection ended.
 
 ```sk8
 type WebSocketHandler<$Context, $State> = {
-    onOpen: ((context: $Context, socket: WebSocket, state: $State) => Result<$State, Error>) | null = null,
-    onTextMessage: ((context: $Context, socket: WebSocket, state: $State, text: string) => Result<$State, Error>) | null = null,
-    onBinaryMessage: ((context: $Context, socket: WebSocket, state: $State, data: bytes) => Result<$State, Error>) | null = null,
-    onClose: ((context: $Context, socket: WebSocket, state: $State, closed: Closed) => Result<void, Error>) | null = null,
+    onOpen: ((socket: WebSocket, state: $State, context: $Context) => Result<$State, Error>) | null = null,
+    onTextMessage: ((socket: WebSocket, state: $State, text: string, context: $Context) => Result<$State, Error>) | null = null,
+    onBinaryMessage: ((socket: WebSocket, state: $State, data: bytes, context: $Context) => Result<$State, Error>) | null = null,
+    onClose: ((socket: WebSocket, state: $State, closed: Closed, context: $Context) => Result<void, Error>) | null = null,
 }
 ```
 
 What a connection does when something happens to it: a plain record
 of functions, so a library can wrap one in its own. Each is given the
-context, the connection and the state, and returns the next state;
+connection, the state, what happened (the message's text or bytes,
+or how it closed), and the context last, which one that doesn't need
+it leaves off; it returns the next state;
 `onClose` returns nothing, since nothing follows it. One left `null`
 does nothing, except that a message of a kind with no function closes
 the connection with 1003 (unsupported data): a text message with no
@@ -377,7 +379,7 @@ worked until then.
 #### WebSocketHandler.create {#WebSocketHandler.create}
 
 ```sk8
-constant WebSocketHandler.create = (onOpen: ((context: $Context, socket: WebSocket, state: $State) => Result<$State, Error>) | null = null, onTextMessage: ((context: $Context, socket: WebSocket, state: $State, text: string) => Result<$State, Error>) | null = null, onBinaryMessage: ((context: $Context, socket: WebSocket, state: $State, data: bytes) => Result<$State, Error>) | null = null, onClose: ((context: $Context, socket: WebSocket, state: $State, closed: Closed) => Result<void, Error>) | null = null): WebSocketHandler<$Context, $State>
+constant WebSocketHandler.create = (onOpen: ((socket: WebSocket, state: $State, context: $Context) => Result<$State, Error>) | null = null, onTextMessage: ((socket: WebSocket, state: $State, text: string, context: $Context) => Result<$State, Error>) | null = null, onBinaryMessage: ((socket: WebSocket, state: $State, data: bytes, context: $Context) => Result<$State, Error>) | null = null, onClose: ((socket: WebSocket, state: $State, closed: Closed, context: $Context) => Result<void, Error>) | null = null): WebSocketHandler<$Context, $State>
 ```
 
 A handler from the functions it has. Each is optional, so a

@@ -17,11 +17,7 @@ type Greeting = { greeting: string, name: string };
 
 // `GET /?name=Ada`: a page. A hole in an `html` template is escaped, so
 // a name can't add markup to it.
-constant handleHome = (
-    context: Context,
-    request: Request,
-    response: Response,
-): Result<Response, Error> => {
+constant handleHome = (request: Request, response: Response): Result<Response, Error> => {
     constant name = request.url.query.get('name') ?? 'world';
     constant body = html`<h1>Hello, {name}!</h1>`;
     return ok(response.setHtml(Page.create().finish({ title: 'Hello', body })));
@@ -30,7 +26,6 @@ constant handleHome = (
 // `GET /greetings/Ada`: JSON. `:name` is read into the type the request
 // states.
 constant handleGreeting = (
-    context: Context,
     request: Request<{ name: string }>,
     response: Response,
 ): Result<Response, Error> =>
@@ -42,10 +37,10 @@ constant routes = Routes.create(Context)
 
 // What the server serves. It calls `respond` once for each request; no
 // route for the path is a 404.
-export constant app = Application.create(context = Context({}), onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = Context({}));
 
-constant respond = (context: Context, request: Request, response: Response): Response =>
-    routes.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+constant respond = (request: Request, response: Response, context: Context): Response =>
+    routes.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
 ```
 
 [`skate serve`](tools/serve.md) serves it. Each request is handled on its own, and when it's done, everything its code opened is closed, so the next request starts with nothing left over ([*How Skate code runs*](learn/how-skate-code-runs.md)).
@@ -60,7 +55,7 @@ import index [app, Context];
 
 test('the greeting is JSON', () => {
     constant request = Request.create('GET', '/greetings/Ada');
-    constant sent = app.onRequest(Context({}), request, createResponse());
+    constant sent = app.onRequest(request, createResponse(), Context({}));
     assertEqual(string(sent.body) ?? panic('text'), '{"greeting":"Hello","name":"Ada"}');
 });
 ```

@@ -38,7 +38,7 @@ type Context = { groups: ConnectionGroups };
 type Watching = { order: integer };
 
 // Puts the page's connection in its order's group as it opens.
-constant follow = (context: Context, socket: WebSocket, state: Watching): Result<Watching, Error> => {
+constant follow = (socket: WebSocket, state: Watching, context: Context): Result<Watching, Error> => {
     context.groups.add(socket, `order:{state.order}`);
     return ok(state);
 };
@@ -46,18 +46,18 @@ constant follow = (context: Context, socket: WebSocket, state: Watching): Result
 constant watcher = WebSocketHandler.create(onOpen = follow);
 
 constant watch = (
-    context: Context,
     request: Request<{ id: integer }>,
     response: Response,
+    context: Context,
 ): Result<Response, Error> =>
     response.upgrade(request, watcher, context, Watching({ order: request.params.id }));
 
 // An ordinary request, with no connection of its own: every page
 // watching the order hears that it shipped.
 constant ship = (
-    context: Context,
     request: Request<{ id: integer }>,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => {
     context.groups.sendJson(`order:{request.params.id}`, type { status: string }, { status: 'shipped' });
     return ok(response.setText('shipped'));
@@ -67,8 +67,8 @@ constant pages = Routes.create(Context)
     .add('GET', '/orders/:id/watch', watch)
     .add('POST', '/orders/:id/ship', ship);
 
-constant respond = (context: Context, request: Request, response: Response): Response =>
-    pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+constant respond = (request: Request, response: Response, context: Context): Response =>
+    pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
 
 export constant app = Application.create(
     context = Context({ groups: ConnectionGroups.create() }),

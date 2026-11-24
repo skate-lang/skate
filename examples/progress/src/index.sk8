@@ -59,9 +59,9 @@ constant readProgress = (context: Context, importId: integer): Result<Progress |
 // (a figure reached in between may come twice, or just before the one
 // read, so the page keeps the larger).
 constant watch = (
-    context: Context,
     stream: EventStream,
     importId: integer,
+    context: Context,
 ): Result<integer, Error> => {
     context.watchers.add(stream, watching(importId));
     constant progress = try readProgress(context, importId) ?? return ok(importId);
@@ -75,9 +75,9 @@ constant progressFeed = EventStreamHandler.create(onOpen = watch);
 // ordinary request that returns. The server keeps the stream, and no
 // worker waits on it.
 constant handleProgress = (
-    context: Context,
     request: Request<{ id: integer }>,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => {
     try readProgress(context, request.params.id) ??
         fail NotFound({ reason: `no import {request.params.id}` });
@@ -90,9 +90,9 @@ constant page = Page.create();
 // the script that moves it. The browser reconnects by itself when a
 // stream ends, and is sent the figure again.
 constant handlePage = (
-    context: Context,
     request: Request<{ id: integer }>,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => {
     constant importId = request.params.id;
     constant progress = try readProgress(context, importId) ??
@@ -123,9 +123,9 @@ type NewImport = { total: integer };
 // they look; if this process stops in between, the minute's sweep finds
 // them.
 constant handleImport = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => {
     constant wanted = try request.decodeJson(NewImport);
     try context.db.beginTransaction();
@@ -193,10 +193,10 @@ export constant sweep = (context: Context): Result<void, Error> => {
     return ok();
 };
 
-constant onBatchQueued = (context: Context, message: ChannelMessage): Result<void, Error> =>
+constant onBatchQueued = (message: ChannelMessage, context: Context): Result<void, Error> =>
     sweep(context);
 
-constant onBatchesMissed = (context: Context, channel: string): Result<void, Error> =>
+constant onBatchesMissed = (channel: string, context: Context): Result<void, Error> =>
     sweep(context);
 
 // Listens for batches, then works whatever was queued while nobody was
@@ -212,8 +212,8 @@ constant pages = Routes.create(Context)
     .add('GET', '/imports/:id', handlePage)
     .add('GET', '/imports/:id/progress', handleProgress);
 
-constant respond = (context: Context, request: Request, response: Response): Response =>
-    pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+constant respond = (request: Request, response: Response, context: Context): Response =>
+    pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
 
 export constant app = Application.create(
     context = Context({

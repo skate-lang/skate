@@ -1,0 +1,195 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "every function the server calls is given the context last, so one that doesn't need it leaves it off: an `onRequest`, a handler, a step that answers without calling `next`, a WebSocket's `onTextMessage` and an event stream's `onOpen` each run without one, through `dispatch` and the test clients, while one that takes it gets the app's"
+---
+global g15 echoes: WebSocketHandler<Context, {}> = index.echoes
+global g16 greets: EventStreamHandler<Context, {}> = index.greets
+global g17 pages: Routes<Context, Context> = index.pages
+global g18 app: Application<Context> = index.app
+global g19 bare: Application<{}> = index.bare
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, UpgradeRequired => @skate.http.UpgradeRequired.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, StartError => @skate.command.StartError.message, ExitError => @skate.command.ExitError.message, StopError => @skate.command.StopError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, EventStreamClosed => @skate.http.EventStreamClosed.message, WebSocketClosed => @skate.http.websocket.WebSocketClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, ReadError => @skate.io.ReadError.message, OpenError => @skate.io.OpenError.message, RemoveError => @skate.io.RemoveError.message, LockBusy => @skate.lock.LockBusy.message, InvalidAddress => @skate.network.InvalidAddress.message, QrTooLong => @skate.qr.QrTooLong.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message, InvalidToml => @skate.toml.InvalidToml.message
+dispatch r3 Writer.write: Stdout => @skate.io.Stdout.write, Stderr => @skate.io.Stderr.write, FileWriter => @skate.io.FileWriter.write
+dispatch r4 Reader.read: FileReader => @skate.io.FileReader.read
+dispatch r5 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r6 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r7 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r8 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r9 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+fn index.handleHome(request%0: Request, response%1: Response): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, add("home ", request%0.url#3.path#3)))
+}
+
+fn index.handleSite(request%0: Request, response%1: Response, context%2: Context): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, add(add(add("site ", context%2.site#0), " "), request%0.url#3.path#3)))
+}
+
+fn index.closeAll(request%0: Request, response%1: Response, next%2: Handler<Context>): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(call @skate.http.Response.setStatus(response%1, 503: integer), "closed"))
+}
+
+fn index.echo(socket%0: WebSocket, state%1: {}, text%2: string): Result<{}, Error> {
+    {
+        let result%3: Result<void, WebSocketClosed> = call @skate.http.websocket.WebSocket.sendText(socket%0, add("seen: ", text%2))
+        if is_failure(result%3) {
+            return propagate(result%3) @1715
+        }
+        unwrap_ok(result%3)
+    }
+    return ok(state%1)
+}
+
+fn index.greet(stream%0: EventStream, state%1: {}): Result<{}, Error> {
+    {
+        let result%2: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%0, add("opened ", call @skate.http.EventStream.request(stream%0).url#3.path#3))
+        if is_failure(result%2) {
+            return propagate(result%2) @1856
+        }
+        unwrap_ok(result%2)
+    }
+    return ok(state%1)
+}
+
+fn index.get(path%0: string): string {
+    let sent%8: Response = call_value g18.onRequest#1({
+        let arg0%1: Method = coerce("GET" to Method)
+        let arg1%2: string = path%0
+        let arg2%3: Query = call @skate.http.Request.create#default.query(arg0%1, arg1%2)
+        let arg3%4: Headers = call @skate.http.Request.create#default.headers(arg0%1, arg1%2, arg2%3)
+        let arg4%5: bytes = call @skate.http.Request.create#default.body(arg0%1, arg1%2, arg2%3, arg3%4)
+        let arg5%6: {} = call @skate.http.Request.create#default.params(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5)
+        let arg6%7: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6)
+        call @skate.http.Request.create(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6, arg6%7, type {})
+    }, call @skate.test.createResponse(), g18.context#0)
+    return add(add(to_text(sent%8.status#2), " "), {
+        let result%9: Result<string, InvalidUtf8> = text_from_bytes(sent%8.body#1)
+        if(is_failure(result%9), panic("text", cause: result%9), unwrap_ok(result%9))
+    })
+}
+
+fn index.main(): { bare: string, closed: string, home: string, site: string, socket: string, stream: string } {
+    let socket%7: WebSocketClient = call @skate.test.connectWebSocket(g18, {
+        let arg0%0: Method = coerce("GET" to Method)
+        let arg1%1: string = "/socket"
+        let arg2%2: Query = call @skate.http.Request.create#default.query(arg0%0, arg1%1)
+        let arg3%3: Headers = call @skate.http.Request.create#default.headers(arg0%0, arg1%1, arg2%2)
+        let arg4%4: bytes = call @skate.http.Request.create#default.body(arg0%0, arg1%1, arg2%2, arg3%3)
+        let arg5%5: {} = call @skate.http.Request.create#default.params(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4)
+        let arg6%6: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4, arg5%5)
+        call @skate.http.Request.create(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4, arg5%5, arg6%6, type {})
+    })
+    call @skate.test.WebSocketClient.sendText(socket%7, "hi")
+    let answered%15: Response = call_value g19.onRequest#1({
+        let arg0%8: Method = coerce("GET" to Method)
+        let arg1%9: string = "/bare"
+        let arg2%10: Query = call @skate.http.Request.create#default.query(arg0%8, arg1%9)
+        let arg3%11: Headers = call @skate.http.Request.create#default.headers(arg0%8, arg1%9, arg2%10)
+        let arg4%12: bytes = call @skate.http.Request.create#default.body(arg0%8, arg1%9, arg2%10, arg3%11)
+        let arg5%13: {} = call @skate.http.Request.create#default.params(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12)
+        let arg6%14: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12, arg5%13)
+        call @skate.http.Request.create(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12, arg5%13, arg6%14, type {})
+    }, call @skate.test.createResponse(), g19.context#0)
+    return record { {
+        let result%16: Result<string, InvalidUtf8> = text_from_bytes(answered%15.body#1)
+        if(is_failure(result%16), panic("text", cause: result%16), unwrap_ok(result%16))
+    }, call index.get("/closed"), call index.get("/"), call index.get("/site"), add(add("[", call @skate.array.string[].join(call @skate.test.WebSocketClient.received(socket%7), " | ")), "]"), add(add("[", call @skate.array.string[].join(call @skate.test.EventStreamClient.received(call @skate.test.connectEventStream(g18, {
+        let arg0%17: Method = coerce("GET" to Method)
+        let arg1%18: string = "/events"
+        let arg2%19: Query = call @skate.http.Request.create#default.query(arg0%17, arg1%18)
+        let arg3%20: Headers = call @skate.http.Request.create#default.headers(arg0%17, arg1%18, arg2%19)
+        let arg4%21: bytes = call @skate.http.Request.create#default.body(arg0%17, arg1%18, arg2%19, arg3%20)
+        let arg5%22: {} = call @skate.http.Request.create#default.params(arg0%17, arg1%18, arg2%19, arg3%20, arg4%21)
+        let arg6%23: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%17, arg1%18, arg2%19, arg3%20, arg4%21, arg5%22)
+        call @skate.http.Request.create(arg0%17, arg1%18, arg2%19, arg3%20, arg4%21, arg5%22, arg6%23, type {})
+    })), " | ")), "]") }
+}
+
+fn index.echoes(): WebSocketHandler<Context, {}> {
+    return {
+        let arg1%0: ((socket: WebSocket, state: {}, text: string, context: $Context) => Result<{}, Error>) | null = coerce(index.echo to ((socket: WebSocket, state: {}, text: string, context: $Context) => Result<{}, Error>) | null)
+        let arg0%1: ((socket: WebSocket, state: {}, context: Context) => Result<{}, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onOpen()
+        let arg2%2: ((socket: WebSocket, state: {}, data: bytes, context: Context) => Result<{}, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onBinaryMessage(arg0%1, arg1%0)
+        let arg3%3: ((socket: WebSocket, state: {}, closed: Closed, context: Context) => Result<void, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onClose(arg0%1, arg1%0, arg2%2)
+        call @skate.http.websocket.WebSocketHandler.create(arg0%1, arg1%0, arg2%2, arg3%3)
+    }
+}
+
+fn index.greets(): EventStreamHandler<Context, {}> {
+    return {
+        let arg0%0: ((stream: EventStream, state: {}, context: $Context) => Result<{}, Error>) | null = coerce(index.greet to ((stream: EventStream, state: {}, context: $Context) => Result<{}, Error>) | null)
+        let arg1%1: ((stream: EventStream, state: {}, context: Context) => Result<void, Error>) | null = call @skate.http.EventStreamHandler.create#default.onClose(arg0%0)
+        call @skate.http.EventStreamHandler.create(arg0%0, arg1%1)
+    }
+}
+
+fn index.pages#1(request%0: Request, response%1: Response, context%2: Context): Result<Response, Error> {
+    return coerce({
+        let arg0%3: Response = response%1
+        let arg1%4: Request = request%0
+        let arg2%5: WebSocketHandler<Context, {}> = g15
+        let arg3%6: Context = context%2
+        let arg4%7: {} = call @skate.http.websocket.upgrade#default.state(arg0%3, arg1%4, arg2%5, arg3%6)
+        let arg5%8: string[] = call @skate.http.websocket.upgrade#default.protocols(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7)
+        call @skate.http.websocket.Response.upgrade(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, arg5%8)
+    } to Result<Response, Error>)
+}
+
+fn index.pages#2(request%0: Request, response%1: Response, context%2: Context): Result<Response, Error> {
+    return ok({
+        let arg0%3: Response = response%1
+        let arg1%4: Request = request%0
+        let arg2%5: EventStreamHandler<Context, {}> = g16
+        let arg3%6: Context = context%2
+        let arg4%7: {} = call @skate.http.setEventStream#default.state(arg0%3, arg1%4, arg2%5, arg3%6)
+        call @skate.http.Response.setEventStream(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, type {})
+    })
+}
+
+fn index.pages(): Routes<Context, Context> {
+    return call @skate.http.Routes.add(call @skate.http.Routes.addStep(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add({
+        let arg0%0: Context = type Context
+        let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
+        call @skate.http.Routes.create(arg0%0, arg1%1)
+    }, coerce("GET" to Method), "/", coerce(index.handleHome to Handler<Context>), type {}), coerce("GET" to Method), "/site", index.handleSite, type {}), coerce("GET" to Method), "/socket", closure index.pages#1 [], type {}), coerce("GET" to Method), "/events", closure index.pages#2 [], type {}), coerce(index.closeAll to (request: Request, response: Response, next: Handler<Context>, context: Context) => Result<Response, Error>)), coerce("GET" to Method), "/closed", coerce(index.handleHome to Handler<Context>), type {})
+}
+
+fn index.app#1#1(error%0: Error): Response captures [response%1: Response] {
+    return {
+        let arg0%2: Response = response%1
+        let arg1%3: Error = error%0
+        let arg2%4: 'json' | 'text' = call @skate.http.answer#default.format(arg0%2, arg1%3)
+        call @skate.http.Response.answer(arg0%2, arg1%3, arg2%4)
+    }
+}
+
+fn index.app#1(request%0: Request, response%1: Response, context%2: Context): Response {
+    return {
+        let result%3: Result<Response, Error> = call @skate.http.Routes.dispatch(g17, request%0, response%1, context%2)
+        if(is_failure(result%3), call_value closure index.app#1#1 [response%1](unwrap_failure(result%3)), unwrap_ok(result%3))
+    }
+}
+
+fn index.app(): Application<Context> {
+    return {
+        let arg0%0: (request: Request, response: Response, context: Context) => Response = closure index.app#1 []
+        let arg1%1: Context = Context { "ours" }
+        let arg2%2: (context: Context) => Result<void, Error> = call @skate.http.Application.create#default.onStart(arg0%0, arg1%1)
+        call @skate.http.Application.create(arg0%0, arg1%1, arg2%2)
+    }
+}
+
+fn index.bare#1(request%0: Request, response%1: Response): Response {
+    return call @skate.http.$M extends Message.setText(response%1, add("hello ", request%0.url#3.path#3))
+}
+
+fn index.bare(): Application<{}> {
+    return {
+        let arg0%0: (request: Request, response: Response, context: {}) => Response = coerce(closure index.bare#1 [] to (request: Request, response: Response, context: {}) => Response)
+        let arg1%1: {} = call @skate.http.Application.create#default.context(arg0%0)
+        let arg2%2: (context: {}) => Result<void, Error> = call @skate.http.Application.create#default.onStart(arg0%0, arg1%1)
+        call @skate.http.Application.create(arg0%0, arg1%1, arg2%2)
+    }
+}

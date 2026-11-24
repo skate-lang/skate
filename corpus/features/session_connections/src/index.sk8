@@ -139,7 +139,7 @@ constant note = (context: Context, line: string): void => {
 
 constant tagOf = (socket: WebSocket): string => socket.request.url.query.get('tag') ?? '';
 
-constant opened = (context: Context, socket: WebSocket, state: {}): Result<{}, Error> => {
+constant opened = (socket: WebSocket, state: {}, context: Context): Result<{}, Error> => {
     note(context, `open {tagOf(socket)}`);
     return ok(state);
 };
@@ -162,10 +162,10 @@ constant outcome = (result: Result<void, Error>): string => {
 // and says how that went; `insist:N` changes it and fails the event if
 // it can't.
 constant said = (
-    context: Context,
     socket: WebSocket,
     state: {},
     text: string,
+    context: Context,
 ): Result<{}, Error> => {
     constant parts = text.split(':', 2);
     constant verb = parts[0] ?? '';
@@ -187,10 +187,10 @@ constant said = (
 };
 
 constant gone = (
-    context: Context,
     socket: WebSocket,
     state: {},
     closed: Closed,
+    context: Context,
 ): Result<void, Error> => {
     note(context, `close {tagOf(socket)} {closed.code} {closed.reason}`);
     return ok();
@@ -198,17 +198,17 @@ constant gone = (
 
 constant chat = WebSocketHandler.create(onOpen = opened, onTextMessage = said, onClose = gone);
 
-constant join = (context: Context, request: Request, response: Response): Result<Response, Error> =>
+constant join = (request: Request, response: Response, context: Context): Result<Response, Error> =>
     response.upgrade(request, context.sessions.guard(chat), context);
 
 // A stream says whose session it opened with, and notes its end.
-constant streamOpened = (context: Context, stream: EventStream, state: {}): Result<{}, Error> => {
+constant streamOpened = (stream: EventStream, state: {}, context: Context): Result<{}, Error> => {
     constant visitor = try context.sessions.read(stream.request);
     try stream.sendText(visitor?.name ?? 'nobody');
     return ok(state);
 };
 
-constant streamEnded = (context: Context, stream: EventStream, state: {}): Result<void, Error> => {
+constant streamEnded = (stream: EventStream, state: {}, context: Context): Result<void, Error> => {
     note(context, `end {stream.request.url.query.get('tag') ?? ''}`);
     return ok();
 };
@@ -216,17 +216,17 @@ constant streamEnded = (context: Context, stream: EventStream, state: {}): Resul
 constant feed = EventStreamHandler.create(onOpen = streamOpened, onClose = streamEnded);
 
 constant follow = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> =>
     ok(response.setEventStream(request, context.sessions.guardStream(feed), context));
 
 // Signs in as `name`, under a new identifier.
 constant signingIn = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => {
     constant session = try context.sessions.lock(request);
     return session.save(
@@ -237,18 +237,18 @@ constant signingIn = (
 };
 
 constant signingOut = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => {
     constant session = try context.sessions.lock(request);
     return session.remove(response.setText('out'));
 };
 
 constant renaming = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => {
     constant name = request.url.query.get('name') ?? '';
     return context.sessions.update(
@@ -259,9 +259,9 @@ constant renaming = (
 };
 
 constant answering = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => {
     constant visitor = try context.sessions.read(request);
     return ok(response.setText(visitor?.name ?? 'nobody'));
@@ -275,14 +275,14 @@ constant pages = Routes.create(Context)
     .add('GET', '/whoami', answering)
     .add('GET', '/feed', follow);
 
-constant respond = (context: Context, request: Request, response: Response): Response =>
-    pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+constant respond = (request: Request, response: Response, context: Context): Response =>
+    pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
 
 constant notes = Shared.create(empty);
 
 export constant app = Application.create(
-    context = Context({ sessions, notes }),
     onRequest = respond,
+    context = Context({ sessions, notes }),
 );
 
 // ---- driving it ----
@@ -294,7 +294,7 @@ constant asking = (method: Method, path: string, cookie: string): Request =>
         : Request.create(method, path, headers = Headers({ cookie }));
 
 constant ask = (method: Method, path: string, cookie: string): Response =>
-    app.onRequest(app.context, asking(method, path, cookie), createResponse());
+    app.onRequest(asking(method, path, cookie), createResponse(), app.context);
 
 // The `name=value` a response's cookie sets.
 constant cookieOf = (response: Response): string =>

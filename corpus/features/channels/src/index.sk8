@@ -38,15 +38,15 @@ constant note = (into: Seen, what: string): Result<void, Error> => {
 };
 
 // Writes the message's text.
-constant text = (into: Seen, message: ChannelMessage): Result<void, Error> =>
+constant text = (message: ChannelMessage, into: Seen): Result<void, Error> =>
     note(into, message.text);
 
 // Writes the channel it came on.
-constant which = (into: Seen, message: ChannelMessage): Result<void, Error> =>
+constant which = (message: ChannelMessage, into: Seen): Result<void, Error> =>
     note(into, message.channel);
 
 // Writes that messages were missed, and on which channel.
-constant missed = (into: Seen, channel: string): Result<void, Error> =>
+constant missed = (channel: string, into: Seen): Result<void, Error> =>
     note(into, `missed {channel}`);
 
 constant shown = (table: Shared<string[]>): string => `[{table.get().join(',')}]`;
@@ -110,12 +110,12 @@ constant replaced = (): string => {
     constant twice = named('twice');
     twice.subscribe(
         writer(table, 'first'),
-        (into: Seen, message: ChannelMessage) => note(into, ''),
+        (message: ChannelMessage, into: Seen) => note(into, ''),
         missed,
     );
     twice.subscribe(
         writer(table, 'second'),
-        (into: Seen, message: ChannelMessage) => note(into, ''),
+        (message: ChannelMessage, into: Seen) => note(into, ''),
         missed,
     );
     twice.publish('x') ?? panic('published');
@@ -134,7 +134,7 @@ constant unsubscribed = (): string => {
 };
 
 // Writes the text, then fails on `bad`.
-constant fussy = (into: Seen, message: ChannelMessage): Result<void, Error> => {
+constant fussy = (message: ChannelMessage, into: Seen): Result<void, Error> => {
     try note(into, message.text);
     if (message.text == 'bad') {
         fail SimpleError({ reason: 'bad news' });
@@ -186,7 +186,7 @@ constant lost = (): string => {
     constant m = named('m');
     m.subscribe(
         writer(table),
-        (into: Seen, message: ChannelMessage) => note(into, `{message.text.byteLength}`),
+        (message: ChannelMessage, into: Seen) => note(into, `{message.text.byteLength}`),
         missed,
     );
     m.publish(''.padEnd(1024, 'x')) ?? panic('published');

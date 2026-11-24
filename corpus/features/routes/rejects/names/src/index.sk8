@@ -5,9 +5,9 @@
 import @skate.http [Request, Response, Routes];
 
 constant handleTags = (
-    context: {},
     request: Request<{ tag: string }>,
     response: Response,
+    context: {},
 ): Result<Response, Error> => ok(response.setText(request.params.tag));
 
 constant pages = Routes.create(type {}).add('GET', '/tags/:tag+', handleTags);

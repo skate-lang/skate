@@ -11,6 +11,28 @@ do for you.
 
 ### Needs doing by hand
 
+- **The context comes last in every function the server calls**, so
+  one that doesn't use it leaves it off: a handler is `(request,
+  response, context)` (`Handler<$Context>`), a step `(request,
+  response, next, context)`, `onRequest` `(request, response,
+  context)`, a WebSocket's functions `(socket, state, …, context)`, an
+  event stream's `(stream, state, context)`, and a channel's
+  `onMessage` and `onMissed` `(message, context)` and `(channel,
+  context)`; `onStart(context)` and a timer's `run(context)` are
+  unchanged. Calls follow: `routes.dispatch(request, response,
+  context)`, `next(request, response, context)`,
+  `app.onRequest(request, createResponse(), context)`.
+  `Application.create` takes `onRequest` first, then `context`, which
+  can be left out, then `onStart`. Code in the old order is E0772,
+  whose fix moves the context last in the function and in the direct
+  calls to it, or in a call that passes it first; `skate check
+  --write` doesn't apply it, since a reorder is safe only when every
+  call moves with it, so read each one. A function in the old order
+  that nothing hands the server isn't found: reorder it with its
+  callers. Since `onRequest` now comes before `context`, a record
+  written out as the context takes the type `onRequest`'s function
+  names, and no longer needs `Context({ … })` around it.
+
 - **A decoded key whose field can be `null` is no longer optional.**
   Every decoder (JSON, `readAs`, forms, queries, the environment,
   profile parameters, Redis maps) used to read an absent key as `null`
@@ -43,19 +65,17 @@ do for you.
 - **A web program exports `app`, an `Application`, instead of
   `main`** (E0725). The server serves the entrypoint's exported
   constant named `app`, built with `@skate.http`'s
-  `Application.create(context, onRequest, onStart)`: the context is
-  built once, as the program loads, and handed first to `onRequest`,
+  `Application.create(onRequest, context, onStart)`: the context is
+  built once, as the program loads, and handed last to `onRequest`,
   called for each request, which returns the `Response` to send. An
   exported `main(request, response)` is refused with the line that
   serves it as it is, `export constant app =
-  Application.create(context = {}, onRequest = (context, request,
-  response) => main(request, response));`; there's no automatic
+  Application.create(onRequest = main);`; there's no automatic
   rewrite. Most programs already have the function `onRequest` wants,
-  `respond(context, request, response)`, and serve it directly:
-  `Application.create(context = Context({ db, log }), onRequest =
-  respond)`, then delete `main`. A record written out as the context is
-  a record of its own type, so name the type, `Context({ … })`. A test
-  calls `app.onRequest(context, request, createResponse())`. An `app`
+  `respond(request, response, context)`, and serve it directly:
+  `Application.create(onRequest = respond, context = Context({ db, log
+  }))`, then delete `main`. A test calls `app.onRequest(request,
+  createResponse(), context)`. An `app`
   that isn't an `Application`, or an `onRequest` that returns a
   `Result`, is E0710; an `Application` under another name, or not
   exported, E0726.
@@ -257,7 +277,7 @@ do for you.
   in the place of another.
 - **`Application.create`'s `context` can be left out**, for an app
   that shares nothing between requests: it's then `{}`, and
-  `Application.create(onRequest = (context, request, response) =>
+  `Application.create(onRequest = (request, response) =>
   response.setText('Hello, world!'))` is a whole app. Behind it, a
   left-out parameter's default now decides a type variable before a
   lambda's unannotated parameters take their types, where it used to
@@ -513,8 +533,8 @@ do for you.
   the server watches the pattern, not the file it last matched, so a
   new build's file is picked up with no restart, and so is a message
   catalog added beside the others for `addMessages`.
-- **Steps and route groups.** A step is a handler with a fourth
-  parameter, `next: Handler<UserContext>`: it can answer without
+- **Steps and route groups.** A step is a handler with a `next:
+  Handler<UserContext>` before its context: it can answer without
   calling `next`, run code after it, `.catch` what it returned, and
   call it with a context the app declares (`type UserContext extends
   Context = { user: User }`). `routes.addStep(requireUser)` runs it
@@ -669,10 +689,10 @@ do for you.
   Redis channel runs a function in every process subscribed to it.
   `Channel.configure(cache, 'prices_changed')` describes one (no I/O;
   `pattern = true` for a Redis glob); `channel.subscribe(context,
-  onMessage, onMissed)` runs `onMessage(context, message)` for each
+  onMessage, onMissed)` runs `onMessage(message, context)` for each
   message, a `ChannelMessage { channel, text }`, one at a time in the
   order they arrived, each as a short run of its own, and
-  `onMissed(context, channel)` whenever messages may have been lost (a
+  `onMissed(channel, context)` whenever messages may have been lost (a
   dropped connection, falling more than `subscriptions.buffer` behind,
   a message too large or not text, Redis unreachable as `subscribe`
   was called). `onMissed` is required. `unsubscribe()`, `subscribed`
@@ -728,8 +748,8 @@ do for you.
   picks a subprotocol from `protocols`. The handler is a plain record
   built by `WebSocketHandler.create(onOpen, onTextMessage,
   onBinaryMessage, onClose)`, each optional; each runs as a short run of
-  its own, one at a time per connection, given the context, the
-  `WebSocket` and the state the last one returned, which is any `Data`
+  its own, one at a time per connection, given the `WebSocket`, the
+  state the last one returned and the context, the state any `Data`
   and capped by `websockets.state`. `onTextMessage` is given a `string`
   and `onBinaryMessage` the message's `bytes`, and one connection can
   carry both, in order. A failure, or a state over the cap, is logged
@@ -763,8 +783,8 @@ do for you.
   context, state = {})`, a `text/event-stream` response the server
   keeps open on its own threads with no worker waiting on it, for a
   browser's `EventSource`. `EventStreamHandler.create(onOpen, onClose)`,
-  both optional, run as short runs of their own with the context, the
-  `EventStream` and the state (held to `websockets.state`);
+  both optional, run as short runs of their own with the
+  `EventStream`, the state (held to `websockets.state`) and the context;
   `stream.sendText(text)` and `stream.sendJson(value)` write one event
   each (a `data:` line per line of the text), `stream.close()` ends it,
   and `stream.request` and `stream.id` are the stream's own. The server

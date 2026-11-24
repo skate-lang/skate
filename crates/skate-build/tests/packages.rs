@@ -46,7 +46,7 @@ fn a_package_embeds_from_its_own_folder() {
         "import @acme.ui [badge];\nimport @skate.http [Application];\n\n\
          export constant app = Application.create(\n    \
          context = {},\n    \
-         onRequest = (context, request, response) => response.setBody(badge().contents, 'image/svg+xml'),\n\
+         onRequest = (request, response, context) => response.setBody(badge().contents, 'image/svg+xml'),\n\
          );\n",
     )
     .unwrap();
@@ -141,7 +141,7 @@ fn a_built_program_records_its_packages() {
         "import @acme.billing [total];\nimport @skate.http [Application];\n\n\
          export constant app = Application.create(\n    \
          context = {},\n    \
-         onRequest = (context, request, response) => response.setText(`{total(21)}`),\n\
+         onRequest = (request, response, context) => response.setText(`{total(21)}`),\n\
          );\n",
     )
     .unwrap();
@@ -254,7 +254,7 @@ fn only_the_package_files_the_project_reaches_are_built() {
         "import @acme.billing [total];\nimport @skate.http [Application];\n\n\
          export constant app = Application.create(\n    \
          context = {},\n    \
-         onRequest = (context, request, response) => response.setText(`{total(21)}`),\n\
+         onRequest = (request, response, context) => response.setText(`{total(21)}`),\n\
          );\n",
     )
     .unwrap();

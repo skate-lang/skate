@@ -55,7 +55,7 @@ constant queueQuietly = (): integer => {
 };
 
 constant get = (path: string): Response =>
-    app.onRequest(app.context, Request.create('GET', path), createResponse());
+    app.onRequest(Request.create('GET', path), createResponse(), app.context);
 
 // The page's `EventSource`.
 constant watch = (importId: integer): EventStreamClient =>
@@ -84,7 +84,6 @@ describe('the progress bar', () => {
     test('works an import as soon as it is posted, and a page opened later starts there', () => {
         start();
         constant posted = app.onRequest(
-            app.context,
             Request.create(
                 'POST',
                 '/imports',
@@ -92,6 +91,7 @@ describe('the progress bar', () => {
                 body = bytes('{"total":12}'),
             ),
             createResponse(),
+            app.context,
         );
         assertEqual(posted.status, 201);
         assertEqual(readText(posted), '{"id":1}');

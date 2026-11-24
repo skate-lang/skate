@@ -1778,6 +1778,9 @@ impl Checker<'_> {
             ));
             return self.error_expr(node);
         }
+        if self.context_first_call(&callee.text().to_string(), &function.params[offset..], args) {
+            return self.error_expr(node);
+        }
         let mut values: Vec<Expr> = receiver.into_iter().collect();
         for (arg, param) in args.iter().zip(function.params.iter().skip(offset)) {
             let value = self.check(arg, param.ty);

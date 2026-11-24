@@ -23,24 +23,24 @@ constant named = (address: IpAddress | null): string => {
 };
 
 constant showEntry = (
-    context: Context,
     request: Request<{ id: integer }>,
     response: Response,
+    context: Context,
 ): Result<Response, Error> =>
     ok(response.setText(`/entries/{request.params.id} from {named(request.clientAddress)}`));
 
 constant pages = Routes.create(Context).add('GET', '/entries/:id', showEntry);
 
-constant opened = (context: {}, socket: WebSocket, state: {}): Result<{}, Error> => {
+constant opened = (socket: WebSocket, state: {}, context: {}): Result<{}, Error> => {
     try socket.sendText(named(socket.request.clientAddress));
     return ok(state);
 };
 
-constant respond = (context: {}, request: Request, response: Response): Response =>
+constant respond = (request: Request, response: Response, context: {}): Response =>
     response.upgrade(request, WebSocketHandler.create(onOpen = opened), context).catch((error) =>
         ok(response.answer(error)));
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 
 constant parsed = (text: string): IpAddress => IpAddress.parse(text) ?? panic('an address');
 
@@ -63,9 +63,9 @@ export constant main = (): {
     );
     constant response = createResponse();
     constant routed = pages.dispatch(
-        {},
         Request.create('GET', '/entries/7', clientAddress = parsed('2001:db8::17')),
         response,
+        {},
     ).catch((error) => ok(response.answer(error)));
     constant socket = connectWebSocket(
         app,

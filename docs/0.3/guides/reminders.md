@@ -60,9 +60,9 @@ constant prepare = (context: Context): Result<void, Error> => {
 // `POST /reminders`: the row first, then the sweep's key set to now, so
 // one due already goes at once rather than at the next look.
 constant handleAdd = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => {
     constant reminder = try request.decodeJson(NewReminder);
     try context.db.execute(
@@ -74,12 +74,12 @@ constant handleAdd = (
 
 constant pages = Routes.create(Context).add('POST', '/reminders', handleAdd);
 
-constant respond = (context: Context, request: Request, response: Response): Response =>
-    pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+constant respond = (request: Request, response: Response, context: Context): Response =>
+    pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
 
 export constant app = Application.create(
-    context = Context({ db, log }),
     onRequest = respond,
+    context = Context({ db, log }),
     onStart = prepare,
 );
 ```

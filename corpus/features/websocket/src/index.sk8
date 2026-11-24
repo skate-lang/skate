@@ -41,7 +41,7 @@ type Said = { seen: integer, text: string };
 type Heard extends Said = { secret: string };
 
 // Says it's ready and writes down that it opened.
-constant countOpen = (context: Context, socket: WebSocket, state: Count): Result<Count, Error> => {
+constant countOpen = (socket: WebSocket, state: Count, context: Context): Result<Count, Error> => {
     try socket.sendText('ready');
     note(context, 'open');
     return ok(state);
@@ -49,10 +49,10 @@ constant countOpen = (context: Context, socket: WebSocket, state: Count): Result
 
 // Answers each message with how many have come, counting in the state.
 constant count = (
-    context: Context,
     socket: WebSocket,
     state: Count,
     text: string,
+    context: Context,
 ): Result<Count, Error> => {
     constant seen = state.seen + 1;
     try socket.sendText(`{text} {seen}`);
@@ -61,10 +61,10 @@ constant count = (
 
 // Writes down how it closed, and the count it closed with.
 constant countClose = (
-    context: Context,
     socket: WebSocket,
     state: Count,
     closed: Closed,
+    context: Context,
 ): Result<void, Error> => {
     note(context, `close {closed.code} ({closed.reason}) after {state.seen}`);
     return ok();
@@ -78,10 +78,10 @@ constant counter = WebSocketHandler.create(
 
 // Two messages for each one.
 constant pair = (
-    context: Context,
     socket: WebSocket,
     state: {},
     text: string,
+    context: Context,
 ): Result<{}, Error> => {
     try socket.sendText('a');
     try socket.sendText('b');
@@ -90,10 +90,10 @@ constant pair = (
 
 // Counts, but fails on `fail`.
 constant failing = (
-    context: Context,
     socket: WebSocket,
     state: Count,
     text: string,
+    context: Context,
 ): Result<Count, Error> => {
     if (text == 'fail') {
         fail SimpleError({ reason: 'the disk is full' });
@@ -105,34 +105,34 @@ type Kept = { kept: string };
 
 // Keeps the last message whole.
 constant keep = (
-    context: Context,
     socket: WebSocket,
     state: Kept,
     text: string,
+    context: Context,
 ): Result<Kept, Error> => ok(Kept({ kept: text }));
 
 constant keepClose = (
-    context: Context,
     socket: WebSocket,
     state: Kept,
     closed: Closed,
+    context: Context,
 ): Result<void, Error> => {
     note(context, `close {closed.code} keeping {state.kept.length}`);
     return ok();
 };
 
 // Only pushes: there's nothing to say to it.
-constant welcome = (context: Context, socket: WebSocket, state: {}): Result<{}, Error> => {
+constant welcome = (socket: WebSocket, state: {}, context: Context): Result<{}, Error> => {
     try socket.sendText('welcome');
     return ok(state);
 };
 
 // Closes with a reason of 41 `€`s, 123 bytes, and then tries to send.
 constant closing = (
-    context: Context,
     socket: WebSocket,
     state: {},
     text: string,
+    context: Context,
 ): Result<{}, Error> => {
     socket.close(4000, ''.padEnd(41, '€'));
     constant sent = socket.sendText('after');
@@ -152,10 +152,10 @@ constant closing = (
 
 // Sends back the bytes it was given, as they came.
 constant echoBytes = (
-    context: Context,
     socket: WebSocket,
     state: {},
     data: bytes,
+    context: Context,
 ): Result<{}, Error> => {
     try socket.sendBytes(data);
     return ok(state);
@@ -164,10 +164,10 @@ constant echoBytes = (
 // Says which function each message reached, with the count the state
 // carries across both kinds; bytes are also sent back.
 constant tellText = (
-    context: Context,
     socket: WebSocket,
     state: Count,
     text: string,
+    context: Context,
 ): Result<Count, Error> => {
     constant seen = state.seen + 1;
     try socket.sendText(`text {text} {seen}`);
@@ -175,10 +175,10 @@ constant tellText = (
 };
 
 constant tellBytes = (
-    context: Context,
     socket: WebSocket,
     state: Count,
     data: bytes,
+    context: Context,
 ): Result<Count, Error> => {
     constant seen = state.seen + 1;
     try socket.sendText(`bytes {data.toHex()} {seen}`);
@@ -189,10 +189,10 @@ constant tellBytes = (
 // Answers bytes with how many there were, the length kept as a check
 // that the whole message arrived.
 constant measure = (
-    context: Context,
     socket: WebSocket,
     state: {},
     data: bytes,
+    context: Context,
 ): Result<{}, Error> => {
     try socket.sendText(`{data.length}`);
     try socket.sendBytes(data);
@@ -200,17 +200,17 @@ constant measure = (
 };
 
 // Says which subprotocol it was opened with.
-constant sayProtocol = (context: Context, socket: WebSocket, state: {}): Result<{}, Error> => {
+constant sayProtocol = (socket: WebSocket, state: {}, context: Context): Result<{}, Error> => {
     try socket.sendText(socket.protocol ?? 'none');
     return ok(state);
 };
 
 // Says what its handshake asked, then which connection this is.
 constant whoAsks = (
-    context: Context,
     socket: WebSocket,
     state: {},
     text: string,
+    context: Context,
 ): Result<{}, Error> => {
     constant asked = socket.request;
     constant name = asked.url.query.get('name') ?? '';
@@ -220,20 +220,20 @@ constant whoAsks = (
 };
 
 constant whoCloses = (
-    context: Context,
     socket: WebSocket,
     state: {},
     closed: Closed,
+    context: Context,
 ): Result<void, Error> => {
     note(context, `{socket.request.url.query.get('name') ?? ''} closed`);
     return ok();
 };
 
 constant echoJson = (
-    context: Context,
     socket: WebSocket,
     state: {},
     text: string,
+    context: Context,
 ): Result<{}, Error> => {
     try socket.sendJson(Said, Heard({ seen: 1, text, secret: 'SECRET' }));
     return ok(state);
@@ -243,12 +243,12 @@ constant echoJson = (
 // the one it wraps does when it opens.
 constant greeted = (inner: WebSocketHandler<Context, Count>): WebSocketHandler<Context, Count> => {
     constant open = inner.onOpen;
-    constant greet = (context: Context, socket: WebSocket, state: Count): Result<Count, Error> => {
+    constant greet = (socket: WebSocket, state: Count, context: Context): Result<Count, Error> => {
         try socket.sendText('hello');
         if (open is null) {
             return ok(state);
         }
-        return open(context, socket, state);
+        return open(socket, state, context);
     };
     return WebSocketHandler.create(
         onOpen = greet,
@@ -260,10 +260,10 @@ constant greeted = (inner: WebSocketHandler<Context, Count>): WebSocketHandler<C
 
 // Sends back the bytes it was given, less the first.
 constant dropFirst = (
-    context: Context,
     socket: WebSocket,
     state: Count,
     data: bytes,
+    context: Context,
 ): Result<Count, Error> => {
     try socket.sendBytes(data.slice(1));
     return ok(state);
@@ -273,13 +273,13 @@ constant upgraded = (
     handler: WebSocketHandler<Context, $State extends Data>,
     state: $State,
 ): (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ) => Result<
     Response,
     Error,
-> => (context: Context, request: Request, response: Response): Result<Response, Error> =>
+> => (request: Request, response: Response, context: Context): Result<Response, Error> =>
     response.upgrade(request, handler, context, state);
 
 constant pages = Routes.create(Context)
@@ -309,13 +309,13 @@ constant pages = Routes.create(Context)
     .add(
         'GET',
         '/late',
-        (context: Context, request: Request, response: Response): Result<Response, Error> =>
+        (request: Request, response: Response, context: Context): Result<Response, Error> =>
             response.upgrade(request, WebSocketHandler.create(onTextMessage = closing), context),
     )
     .add(
         'GET',
         '/protocols',
-        (context: Context, request: Request, response: Response): Result<Response, Error> =>
+        (request: Request, response: Response, context: Context): Result<Response, Error> =>
             response.upgrade(
                 request,
                 WebSocketHandler.create(onOpen = sayProtocol),
@@ -355,12 +355,12 @@ constant pages = Routes.create(Context)
     )
     .add('GET', '/measure', upgraded(WebSocketHandler.create(onBinaryMessage = measure), {}));
 
-constant respond = (context: Context, request: Request, response: Response): Response =>
-    pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+constant respond = (request: Request, response: Response, context: Context): Response =>
+    pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
 
 constant notes = Shared.create(empty);
 
-export constant app = Application.create(context = Context({ notes }), onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = Context({ notes }));
 
 constant connect = (path: string, headers: Headers = Headers({})): WebSocketClient =>
     connectWebSocket(app, Request.create('GET', path, headers = headers));

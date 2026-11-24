@@ -377,7 +377,7 @@ fn a_handler_without_types_is_one_mistake() {
             ("E0405", "`request` needs a type in this call to `add`"),
             (
                 "E0318",
-                "`handleAbout` needs types for its parameters `context`, `request` and `response`, and a return type"
+                "`handleAbout` needs types for its parameters `request`, `response` and `context`, and a return type"
             ),
             ("E0405", "`value` needs a type in this call to `apply`"),
         ]
@@ -405,17 +405,17 @@ fn a_handler_without_types_is_one_mistake() {
     let (message, fixed) = fix(("E0405", "`request` needs a type in this call to `add`"));
     assert_eq!(message, "annotate it: `request: Request`");
     assert!(
-        fixed.contains("(context, request: Request, response) => ok("),
+        fixed.contains("(request: Request, response, context) => ok("),
         "{fixed}"
     );
     // Every gap in the one fix, the return type after the list.
     let (message, fixed) = fix((
         "E0318",
-        "`handleAbout` needs types for its parameters `context`, `request` and `response`, and a return type",
+        "`handleAbout` needs types for its parameters `request`, `response` and `context`, and a return type",
     ));
     assert_eq!(message, "add the types");
     assert!(
-        fixed.contains("constant handleAbout = (context: …, request: …, response: …): … => ok("),
+        fixed.contains("constant handleAbout = (request: …, response: …, context: …): … => ok("),
         "{fixed}"
     );
     // With no default to offer, there's no one annotation to write.

@@ -11,5 +11,5 @@ error[E0401]: `subscribe` needs `onMissed`, the function that runs when messages
    ╰ note: The one thing a subscriber can't work out for itself is that it missed messages: a connection dropped, or it fell behind. So `onMissed` is never left out, and one that truly loses nothing says so where a reader can see it. A cache would drop what it holds instead, and a page would reload from the source.
 help: say nothing is lost, or write what puts this subscriber right
    ╭╴
-14 │     changed.subscribe(prices, forget, (context, channel) => ok());
-   ╰╴                                    ++++++++++++++++++++++++++++
+14 │     changed.subscribe(prices, forget, () => ok());
+   ╰╴                                    ++++++++++++

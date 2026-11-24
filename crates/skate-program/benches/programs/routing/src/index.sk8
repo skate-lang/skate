@@ -9,14 +9,14 @@ import @skate.test [createResponse];
 type Context = {};
 
 constant handleList = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => ok(response);
 constant handleItem = (
-    context: Context,
     request: Request<{ id: integer }>,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => ok(response);
 
 constant table = (count: integer): Routes<Context> => {
@@ -40,7 +40,7 @@ constant thousand = table(1000);
 // The status the table answers `GET path` with.
 constant status = (routes: Routes<Context>, path: string): integer => {
     constant response = createResponse();
-    return match (routes.dispatch({}, Request.create('GET', path), response)) {
+    return match (routes.dispatch(Request.create('GET', path), response, {})) {
         failed: Error => response.answer(failed).status,
         sent: Response => sent.status,
     };

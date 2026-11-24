@@ -8,9 +8,9 @@ import @skate.test [createResponse, readLog];
 type Context = {};
 
 constant handleEntries = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => ok(response.setText('done'));
 
 constant pages = Routes.create(Context)
@@ -29,7 +29,7 @@ constant sent = (
 
 constant status = (table: Routes<Context>, request: Request): string => {
     constant response = createResponse();
-    constant answered = table.dispatch({}, request, response).catch((error) =>
+    constant answered = table.dispatch(request, response, {}).catch((error) =>
         ok(response.answer(error)));
     return `{answered.status}`;
 };
@@ -64,7 +64,7 @@ export constant main = (): {
     );
     constant entries = readLog();
     constant response = createResponse();
-    constant refused = pages.dispatch({}, sent('POST', evil), response).catch((error) =>
+    constant refused = pages.dispatch(sent('POST', evil), response, {}).catch((error) =>
         ok(response.answer(error, 'json')));
     return {
         allowedElsewhere,

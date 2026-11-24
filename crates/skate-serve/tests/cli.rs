@@ -43,12 +43,12 @@ fn with_version(config: &str) -> String {
 const INDEX: &str = "import @skate.http [Application, Request, Response];
 
 constant respond = (
-    context: {},
     request: Request,
     response: Response,
+    context: {},
 ): Response => response.setJson(string, request.url.path);
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 ";
 
 struct Server {
@@ -378,7 +378,7 @@ fn a_file_nothing_imports_doesnt_stop_the_server() {
     project(
         dir.path(),
         "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
-        "import @skate.http [Application];\nimport lib.first [greeting];\n\nexport constant app = Application.create(\n    context = {},\n    onRequest = (context, request, response) => response.setJson(string, greeting),\n);\n",
+        "import @skate.http [Application];\nimport lib.first [greeting];\n\nexport constant app = Application.create(\n    context = {},\n    onRequest = (request, response, context) => response.setJson(string, greeting),\n);\n",
     );
     std::fs::create_dir_all(dir.path().join("src/lib")).unwrap();
     std::fs::write(
@@ -433,7 +433,7 @@ import @skate.html [html];
 
 type User = { id: integer, name: string, balance: decimal };
 
-constant respond = (context: {}, request: Request, response: Response): Response => {
+constant respond = (request: Request, response: Response, context: {}): Response => {
     match (request.url.path) {
         '/' => {
             return response.setHtml(html`<h1>Hello {request.url.query.get('name') ?? 'you'}</h1>`);
@@ -453,7 +453,7 @@ constant respond = (context: {}, request: Request, response: Response): Response
     }
 };
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 ";
 
 #[test]
@@ -533,7 +533,7 @@ export constant respond = (request: Request, response: Response): Response =>
         "{stderr}"
     );
     assert!(
-        stderr.contains("add `export constant app = Application.create(context = {}, onRequest = (context, request, response) => respond(request, response));` to src/index.sk8, importing `Application` from `@skate.http`"),
+        stderr.contains("add `export constant app = Application.create(onRequest = respond);` to src/index.sk8, importing `Application` from `@skate.http`"),
         "{stderr}"
     );
     assert!(
@@ -598,12 +598,12 @@ fn refuses_an_on_request_that_returns_a_result() {
 import @skate.errors [SimpleError];
 
 constant respond = (
-    context: {},
     request: Request,
     response: Response,
+    context: {},
 ): Result<Response, SimpleError> => ok(response);
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 ",
     );
     assert!(stderr.contains("E0710"), "{stderr}");
@@ -625,7 +625,7 @@ constant load = (id: string): Result<string, SimpleError> => {
     return ok(user);
 };
 
-constant respond = (context: {}, request: Request, response: Response): Response => {
+constant respond = (request: Request, response: Response, context: {}): Response => {
     match (request.url.path) {
         '/panic' => {
             panic('the handler broke');
@@ -656,7 +656,7 @@ constant respond = (context: {}, request: Request, response: Response): Response
 
 type Named = { name: string };
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 ";
 
 /// The `(ref …)` in a response body: twelve hex digits.
@@ -829,13 +829,13 @@ fn development_errors_show_the_details() {
 const LOGGING: &str = "import @skate.http [Application, Request, Response];
 import @skate.log [log];
 
-constant respond = (context: {}, request: Request, response: Response): Response => {
+constant respond = (request: Request, response: Response, context: {}): Response => {
     log('debug', 'only in development');
     log('info', `read {request.url.path.length} entries`);
     return response.setText('ok');
 };
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 ";
 
 #[test]
@@ -1007,11 +1007,11 @@ type Parameters = { payments: 'sandbox' | 'live' };
 
 constant parameters = try ProfileParameters.decode(Parameters, ProfileParameters.read());
 
-constant respond = (context: {}, request: Request, response: Response): Response => response.setText(
+constant respond = (request: Request, response: Response, context: {}): Response => response.setText(
     `{parameters.payments}/{ProfileParameters.read()['payments']?.readAs(string) ?? 'none'}`,
 );
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 ",
     );
     let server = start(dir.path());
@@ -1121,7 +1121,7 @@ fn a_busy_servers_refusals_are_logged() {
         "[profiles.production.server]\naddress = '127.0.0.1:0'\nworkers = 1\nqueue = { capacity = 1, wait = '100ms' }\n",
         "import @skate.http [Application, Request, Response];
 
-constant respond = (context: {}, request: Request, response: Response): Response => {
+constant respond = (request: Request, response: Response, context: {}): Response => {
     // About 4 seconds in a debug build: the worker stays busy while the
     // other two requests arrive.
     mutable count = 0;
@@ -1131,7 +1131,7 @@ constant respond = (context: {}, request: Request, response: Response): Response
     return response.setText(`{count}`);
 };
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 ",
     );
     let server = Arc::new(start(dir.path()));
@@ -1283,12 +1283,12 @@ import @skate.sql [Database, sql];
 
 constant db = Database.configure('sqlite:data.sqlite') ?? panic('a SQLite URL');
 
-constant respond = (context: {}, request: Request, response: Response): Response => {
+constant respond = (request: Request, response: Response, context: {}): Response => {
     db.execute(sql`CREATE TABLE IF NOT EXISTS visits (id INTEGER)`) ?? panic('not a database');
     return response.setJson(string, 'opened');
 };
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 ";
 
 /// A built program's relative paths start from the folder holding the
@@ -1421,10 +1421,10 @@ constant find = (): Result<Response, Error> => {
     fail SimpleError({ reason: 'the disk is full' });
 };
 
-constant respond = (context: {}, request: Request, response: Response): Response =>
+constant respond = (request: Request, response: Response, context: {}): Response =>
     find().catch((error) => ok(response.answer(error)));
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 ",
     );
     let server = start(dir.path());
@@ -1451,12 +1451,12 @@ fn answers_head_without_a_body() {
         dir.path(),
         "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
         "import @skate.http [Application, Request, Response, Routes];\n\
-         constant handleHome = (context: {}, request: Request, response: Response): Result<Response, Error> =>\n    \
+         constant handleHome = (request: Request, response: Response, context: {}): Result<Response, Error> =>\n    \
          ok(response.setText('the page'));\n\
          constant pages = Routes.create(type {}).add('GET', '/', handleHome);\n\
-         constant respond = (context: {}, request: Request, response: Response): Response =>\n    \
-         pages.dispatch({}, request, response).catch((error) => ok(response.answer(error)));\n\
-         export constant app = Application.create(context = {}, onRequest = respond);\n",
+         constant respond = (request: Request, response: Response, context: {}): Response =>\n    \
+         pages.dispatch(request, response, {}).catch((error) => ok(response.answer(error)));\n\
+         export constant app = Application.create(onRequest = respond, context = {});\n",
     );
     let server = start(dir.path());
     assert_eq!(server.get("/"), (200, "the page".to_string()));
@@ -1480,7 +1480,7 @@ fn every_response_says_not_to_sniff() {
         dir.path(),
         "[profiles.production.server]\naddress = '127.0.0.1:0'\n[profiles.production.limits]\nbody = '16B'\n",
         "import @skate.http [Application, Request, Response];\n\
-         constant respond = (context: {}, request: Request, response: Response): Response => {\n    \
+         constant respond = (request: Request, response: Response, context: {}): Response => {\n    \
          match (request.url.path) {\n        \
          '/removed' => {\n            \
          return response.removeHeader('x-content-type-options').setText('guess');\n        \
@@ -1493,7 +1493,7 @@ fn every_response_says_not_to_sniff() {
          },\n    \
          }\n\
          };\n\
-         export constant app = Application.create(context = {}, onRequest = respond);\n",
+         export constant app = Application.create(onRequest = respond, context = {});\n",
     );
     let server = start(dir.path());
     let nosniff = |response: &str| {
@@ -1531,9 +1531,9 @@ fn serves_an_embedded_file() {
         "import @skate.embed [embedFile];\n\
          import @skate.http [Application, Request, Response, Routes];\n\
          constant pages = Routes.create(type {}).addFile('/site.css', embedFile('assets/site.css'));\n\
-         constant respond = (context: {}, request: Request, response: Response): Response =>\n    \
-         pages.dispatch({}, request, response).catch((error) => ok(response.answer(error)));\n\
-         export constant app = Application.create(context = {}, onRequest = respond);\n",
+         constant respond = (request: Request, response: Response, context: {}): Response =>\n    \
+         pages.dispatch(request, response, {}).catch((error) => ok(response.answer(error)));\n\
+         export constant app = Application.create(onRequest = respond, context = {});\n",
     );
     std::fs::create_dir(dir.path().join("assets")).unwrap();
     std::fs::write(dir.path().join("assets/site.css"), "body { margin: 0; }\n").unwrap();
@@ -1598,12 +1598,12 @@ fn a_served_route_table_refuses_a_cross_origin_post() {
         "[http]\ntrustedOrigins = ['https://admin.example.com']\n\n\
          [profiles.production.server]\naddress = '127.0.0.1:0'\n",
         "import @skate.http [Application, Request, Response, Routes];\n\
-         constant handleSign = (context: {}, request: Request, response: Response): Result<Response, Error> =>\n    \
+         constant handleSign = (request: Request, response: Response, context: {}): Result<Response, Error> =>\n    \
          ok(response.setText('signed'));\n\
          constant pages = Routes.create(type {}).add('POST', '/sign', handleSign);\n\
-         constant respond = (context: {}, request: Request, response: Response): Response =>\n    \
-         pages.dispatch({}, request, response).catch((error) => ok(response.answer(error)));\n\
-         export constant app = Application.create(context = {}, onRequest = respond);\n",
+         constant respond = (request: Request, response: Response, context: {}): Response =>\n    \
+         pages.dispatch(request, response, {}).catch((error) => ok(response.answer(error)));\n\
+         export constant app = Application.create(onRequest = respond, context = {});\n",
     );
     let server = start(dir.path());
     assert_eq!(
@@ -1679,7 +1679,7 @@ type Visitor = { name: string };
 constant sessions = try SessionStore.create(Visitor);
 constant file = try Database.configure('sqlite:sessions.sqlite');
 
-constant respond = (context: {}, request: Request, response: Response): Response => {
+constant respond = (request: Request, response: Response, context: {}): Response => {
     if (request.url.path == '/count') {
         constant count = file.fetchOne(integer, sql`SELECT count(*) FROM skate_sessions`) ??
             panic('the count failed');
@@ -1689,7 +1689,7 @@ constant respond = (context: {}, request: Request, response: Response): Response
         Visitor({ name: 'Ada' })) ?? panic('the session store failed');
 };
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 ";
 
 /// Making a session store does no I/O, so loading the program creates
@@ -1764,10 +1764,10 @@ const BANNER: &str = "import @skate.http [Application, Request, Response];
 
 constant banner = ''.padEnd(300_000, '=');
 
-constant respond = (context: {}, request: Request, response: Response): Response =>
+constant respond = (request: Request, response: Response, context: {}): Response =>
     response.setText(banner);
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 ";
 
 /// The startup log says what the workers will keep between requests,
@@ -2031,7 +2031,7 @@ constant upload = (request: Request, response: Response): Response => match (
     else => response.setStatus(Status.badRequest),
 };
 
-constant respond = (context: {}, request: Request, response: Response): Response => {
+constant respond = (request: Request, response: Response, context: {}): Response => {
     if (request.method == 'POST') {
         return upload(request, response);
     }
@@ -2042,7 +2042,7 @@ constant respond = (context: {}, request: Request, response: Response): Response
     };
 };
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 ";
 
 /// A one-pixel PNG.

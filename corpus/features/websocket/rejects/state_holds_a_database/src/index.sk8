@@ -8,14 +8,14 @@ import @skate.sql [Database];
 
 type Held = { db: Database };
 
-constant step = (context: {}, socket: WebSocket, state: Held, text: string): Result<Held, Error> =>
+constant step = (socket: WebSocket, state: Held, text: string, context: {}): Result<Held, Error> =>
     ok(state);
 
 constant db = Database.configure('sqlite::memory:') ?? panic('settings');
 
 export constant respond = (
-    context: {},
     request: Request,
     response: Response,
+    context: {},
 ): Result<Response, Error> =>
     response.upgrade(request, WebSocketHandler.create(onTextMessage = step), context, Held({ db }));

@@ -19,45 +19,45 @@ dispatch r7 SessionBackend.removeExpired: DatabaseBackend => @skate.session.Data
 dispatch r8 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
 dispatch r9 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
 
-fn index.handleHome(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, "home"))
+fn index.handleHome(request%0: Request, response%1: Response, context%2: Context): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, "home"))
 }
 
-fn index.handleForm(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, "new form"))
+fn index.handleForm(request%0: Request, response%1: Response, context%2: Context): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, "new form"))
 }
 
-fn index.handleSigning(context%0: Context, request%1: Request<{ id: integer }>, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, add("signed ", to_text(request%1.params#4.id#0))))
+fn index.handleSigning(request%0: Request<{ id: integer }>, response%1: Response, context%2: Context): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, add("signed ", to_text(request%0.params#4.id#0))))
 }
 
-fn index.handleEntry(context%0: Context, request%1: Request<{ id: integer }>, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, add("entry ", to_text(add(request%1.params#4.id#0, 1: integer)))))
+fn index.handleEntry(request%0: Request<{ id: integer }>, response%1: Response, context%2: Context): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, add("entry ", to_text(add(request%0.params#4.id#0, 1: integer)))))
 }
 
-fn index.handleName(context%0: Context, request%1: Request<{ name: string }>, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, add("entry ", request%1.params#4.name#0)))
+fn index.handleName(request%0: Request<{ name: string }>, response%1: Response, context%2: Context): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, add("entry ", request%0.params#4.name#0)))
 }
 
-fn index.handleComments(context%0: Context, request%1: Request<{ id: string }>, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, add("comments on ", request%1.params#4.id#0)))
+fn index.handleComments(request%0: Request<{ id: string }>, response%1: Response, context%2: Context): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, add("comments on ", request%0.params#4.id#0)))
 }
 
-fn index.handleTags(context%0: Context, request%1: Request<{ tag: string[] }>, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, add("tags ", call @skate.array.string[].join(request%1.params#4.tag#0, "+"))))
+fn index.handleTags(request%0: Request<{ tag: string[] }>, response%1: Response, context%2: Context): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, add("tags ", call @skate.array.string[].join(request%0.params#4.tag#0, "+"))))
 }
 
-fn index.handleYear(context%0: Context, request%1: Request<{ year: integer }>, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, add("year ", to_text(request%1.params#4.year#0))))
+fn index.handleYear(request%0: Request<{ year: integer }>, response%1: Response, context%2: Context): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, add("year ", to_text(request%0.params#4.year#0))))
 }
 
-fn index.handleFileId(context%0: Context, request%1: Request<{ id: integer }>, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, add("file number ", to_text(request%1.params#4.id#0))))
+fn index.handleFileId(request%0: Request<{ id: integer }>, response%1: Response, context%2: Context): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, add("file number ", to_text(request%0.params#4.id#0))))
 }
 
-fn index.handleFile(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, add("file ", {
-        let arg0%3: string = request%1.url#3.path#3
+fn index.handleFile(request%0: Request, response%1: Response, context%2: Context): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, add("file ", {
+        let arg0%3: string = request%0.url#3.path#3
         let arg1%4: string = "/files/"
         let arg2%5: string = ""
         let arg3%6: integer | null = call @skate.string.replace#default.limit(arg0%3, arg1%4, arg2%5)
@@ -65,42 +65,42 @@ fn index.handleFile(context%0: Context, request%1: Request, response%2: Response
     })))
 }
 
-fn index.handleDocPage(context%0: Context, request%1: Request<{ page: integer }>, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, add("docs page ", to_text(request%1.params#4.page#0))))
+fn index.handleDocPage(request%0: Request<{ page: integer }>, response%1: Response, context%2: Context): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, add("docs page ", to_text(request%0.params#4.page#0))))
 }
 
-fn index.handleDocPath(context%0: Context, request%1: Request<{ path: string[] }>, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, add("docs ", call @skate.array.string[].join(request%1.params#4.path#0, "/"))))
+fn index.handleDocPath(request%0: Request<{ path: string[] }>, response%1: Response, context%2: Context): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, add("docs ", call @skate.array.string[].join(request%0.params#4.path#0, "/"))))
 }
 
-fn index.handleShopItem(context%0: Context, request%1: Request<{ category: string, id: integer }>, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, add(add(add("item ", to_text(request%1.params#4.id#1)), " in "), request%1.params#4.category#0)))
+fn index.handleShopItem(request%0: Request<{ category: string, id: integer }>, response%1: Response, context%2: Context): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, add(add(add("item ", to_text(request%0.params#4.id#1)), " in "), request%0.params#4.category#0)))
 }
 
-fn index.handleShop(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, add("shop ", request%1.url#3.path#3)))
+fn index.handleShop(request%0: Request, response%1: Response, context%2: Context): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, add("shop ", request%0.url#3.path#3)))
 }
 
-fn index.handlePost(context%0: Context, request%1: Request<{ slug: string | null }>, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, add("post ", or_else(request%1.params#4.slug#0, "index"))))
+fn index.handlePost(request%0: Request<{ slug: string | null }>, response%1: Response, context%2: Context): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, add("post ", or_else(request%0.params#4.slug#0, "index"))))
 }
 
-fn index.handleFeed(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, "feed"))
+fn index.handleFeed(request%0: Request, response%1: Response, context%2: Context): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, "feed"))
 }
 
-fn index.handleGuide(context%0: Context, request%1: Request<{ version: string }>, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, add("guide ", request%1.params#4.version#0)))
+fn index.handleGuide(request%0: Request<{ version: string }>, response%1: Response, context%2: Context): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, add("guide ", request%0.params#4.version#0)))
 }
 
-fn index.handleAnyGuide(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, "any guide"))
+fn index.handleAnyGuide(request%0: Request, response%1: Response, context%2: Context): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, "any guide"))
 }
 
 fn index.run(table%0: Routes<Context, Context>, method%1: 'GET' | 'HEAD' | 'POST' | 'DELETE', path%2: string, format%3: 'json' | 'text'): string {
     let response%4: Response = call @skate.test.createResponse()
     let sent%13: Response = {
-        let result%12: Result<Response, Error> = call @skate.http.Routes.dispatch(table%0, Context { "test" }, {
+        let result%12: Result<Response, Error> = call @skate.http.Routes.dispatch(table%0, {
             let arg0%5: Method = coerce(method%1 to Method)
             let arg1%6: string = path%2
             let arg2%7: Query = call @skate.http.Request.create#default.query(arg0%5, arg1%6)
@@ -109,7 +109,7 @@ fn index.run(table%0: Routes<Context, Context>, method%1: 'GET' | 'HEAD' | 'POST
             let arg5%10: {} = call @skate.http.Request.create#default.params(arg0%5, arg1%6, arg2%7, arg3%8, arg4%9)
             let arg6%11: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%5, arg1%6, arg2%7, arg3%8, arg4%9, arg5%10)
             call @skate.http.Request.create(arg0%5, arg1%6, arg2%7, arg3%8, arg4%9, arg5%10, arg6%11, type {})
-        }, response%4)
+        }, response%4, Context { "test" })
         if(is_failure(result%12), call_value closure index.run#1 [response%4, format%3](unwrap_failure(result%12)), unwrap_ok(result%12))
     }
     let body%15: string = {

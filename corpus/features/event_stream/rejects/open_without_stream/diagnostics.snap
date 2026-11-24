@@ -1,12 +1,12 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "an event stream's `onOpen` is given the context, the stream and the state, in that order: one that leaves out the stream doesn't fit"
+description: "an event stream's `onOpen` is given the stream, the state and the context, in that order: one that leaves out the stream doesn't fit, and the message names what's in its first parameter's place"
 ---
-error[E0304]: expected `((context: $Context, stream: EventStream, state: $State) => Result<$State, Error>) | null`, found `(context: {}, state: Count) => Result<Count, Error>`
-   ╭▸ src/index.sk8:12:62
+error[E0304]: expected `((stream: EventStream, state: $State, context: $Context) => Result<$State, Error>) | null`, found `(state: Count) => Result<Count, Error>`
+   ╭▸ src/index.sk8:11:62
    │
-12 │ export constant handler = EventStreamHandler.create(onOpen = start);
-   │                                                              ━━━━━ this is `(context: {}, state: Count) => Result<Count, Error>`
+11 │ export constant handler = EventStreamHandler.create(onOpen = start);
+   │                                                              ━━━━━ this is `(state: Count) => Result<Count, Error>`
    │
-   ├ note: It takes 2 of the 3 parameters it's passed, which come in order: a function may leave off the last ones, but its `state: Count` is where `stream: EventStream` is passed.
-   ╰ help: pass a value of `((context: $Context, stream: EventStream, state: $State) => Result<$State, Error>) | null` here
+   ├ note: It takes 1 of the 3 parameters it's passed, which come in order: a function may leave off the last ones, but its `state: Count` is where `stream: EventStream` is passed.
+   ╰ help: pass a value of `((stream: EventStream, state: $State, context: $Context) => Result<$State, Error>) | null` here

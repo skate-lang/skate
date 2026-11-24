@@ -7,7 +7,7 @@ import @skate.test [describe, test, assert, assertEqual, createResponse];
 import index [app, Context];
 
 constant get = (path: string): Response =>
-    app.onRequest(Context({ log }), Request.create('GET', path), createResponse());
+    app.onRequest(Request.create('GET', path), createResponse(), Context({ log }));
 
 // A body is `bytes`; these are text the handler wrote.
 constant readText = (sent: Response): string => string(sent.body) ?? panic('the body is text');

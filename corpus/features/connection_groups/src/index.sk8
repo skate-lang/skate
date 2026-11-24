@@ -39,10 +39,10 @@ constant note = (context: Context, line: string): void => {
 // or `lobby` for the group every page shows: the client asks, and the
 // handler decides.
 constant obey = (
-    context: Context,
     socket: WebSocket,
     state: {},
     text: string,
+    context: Context,
 ): Result<{}, Error> => {
     constant parts = text.split('|', 3);
     constant verb = parts[0] ?? '';
@@ -64,10 +64,10 @@ constant obey = (
 
 // Writes down who closed, with what.
 constant goodbye = (
-    context: Context,
     socket: WebSocket,
     state: {},
     closed: Closed,
+    context: Context,
 ): Result<void, Error> => {
     constant name = socket.request.url.query.get('name') ?? '';
     note(context, `{name} closed {closed.code} ({closed.reason})`);
@@ -76,14 +76,14 @@ constant goodbye = (
 
 constant member = WebSocketHandler.create(onTextMessage = obey, onClose = goodbye);
 
-constant open = (context: Context, request: Request, response: Response): Result<Response, Error> =>
+constant open = (request: Request, response: Response, context: Context): Result<Response, Error> =>
     response.upgrade(request, member, context);
 
 // An ordinary request, with no connection of its own, sending to one.
 constant announce = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => {
     constant group = request.url.query.get('group') ?? '';
     context.groups.sendText(group, request.url.query.get('text') ?? '');
@@ -94,16 +94,16 @@ constant pages = Routes.create(Context)
     .add('GET', '/socket', open)
     .add('POST', '/announce', announce);
 
-constant respond = (context: Context, request: Request, response: Response): Response =>
-    pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+constant respond = (request: Request, response: Response, context: Context): Response =>
+    pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
 
 constant groups = ConnectionGroups.create();
 constant others = ConnectionGroups.create();
 constant notes = Shared.create(empty);
 
 export constant app = Application.create(
-    context = Context({ groups, others, notes }),
     onRequest = respond,
+    context = Context({ groups, others, notes }),
 );
 
 constant connect = (name: string): WebSocketClient =>
@@ -245,9 +245,9 @@ constant announced = (): string => {
     constant rae = connect('rae');
     rae.sendText('join|news');
     constant response = app.onRequest(
-        app.context,
         Request.create('POST', '/announce?group=news&text=hello'),
         createResponse(),
+        app.context,
     );
     return `{response.status} {seen(rae)}`;
 };

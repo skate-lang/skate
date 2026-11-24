@@ -1,0 +1,21 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a handler that takes the context first, as code written before the context came last does, is E0772, whose fix moves it last in the handler and in each direct call to it"
+---
+error[E0772]: the context comes last now, but `handleHome` takes it first
+   ╭▸ src/index.sk8:15:64
+   │
+15 │ export constant pages = Routes.create(Context).add('GET', '/', handleHome);
+   │                                                                ━━━━━━━━━━ `handleHome` takes `context: Context` first
+   │
+   ╰ note: A function the server calls is given the context last, so one that doesn't use it can leave it off.
+help: take the context last, `(request, response, context)`, and pass it last where `handleHome` is called
+   ╭╴
+10 ±     request: Request,
+11 ±     response: Response,
+12 ±     context: Context,
+13 │ ): Result<Response, Error> => ok(response.setText(context.site));
+ …
+17 │ export constant direct = (request: Request, response: Response): Result<Response, Error> =>
+18 ±     handleHome(request, response, Context({ site: 'ours' }));
+   ╰╴

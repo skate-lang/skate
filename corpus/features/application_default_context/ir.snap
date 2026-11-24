@@ -17,7 +17,7 @@ dispatch r9 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBacke
 
 fn index.main(): { body: string, context: string } {
     let shared%0: {} = g15.context#0
-    let response%8: Response = call_value g15.onRequest#1(shared%0, {
+    let response%8: Response = call_value g15.onRequest#1({
         let arg0%1: Method = coerce("GET" to Method)
         let arg1%2: string = "/hello"
         let arg2%3: Query = call @skate.http.Request.create#default.query(arg0%1, arg1%2)
@@ -26,22 +26,22 @@ fn index.main(): { body: string, context: string } {
         let arg5%6: {} = call @skate.http.Request.create#default.params(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5)
         let arg6%7: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6)
         call @skate.http.Request.create(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6, arg6%7, type {})
-    }, call @skate.test.createResponse())
+    }, call @skate.test.createResponse(), shared%0)
     return record { {
         let result%9: Result<string, InvalidUtf8> = text_from_bytes(response%8.body#1)
         if(is_failure(result%9), panic("text", cause: result%9), unwrap_ok(result%9))
     }, if(equal(shared%0, record {  }), "no fields", "fields") }
 }
 
-fn index.app#1(context%0: {}, request%1: Request, response%2: Response): Response {
-    return call @skate.http.$M extends Message.setText(response%2, add(add(add("Hello, world! ", to_text(request%1.method#2)), " "), request%1.url#3.path#3))
+fn index.app#1(request%0: Request, response%1: Response, context%2: {}): Response {
+    return call @skate.http.$M extends Message.setText(response%1, add(add(add("Hello, world! ", to_text(request%0.method#2)), " "), request%0.url#3.path#3))
 }
 
 fn index.app(): Application<{}> {
     return {
-        let arg1%0: (context: {}, request: Request, response: Response) => Response = closure index.app#1 []
-        let arg0%1: {} = call @skate.http.Application.create#default.context()
-        let arg2%2: (context: {}) => Result<void, Error> = call @skate.http.Application.create#default.onStart(arg0%1, arg1%0)
-        call @skate.http.Application.create(arg0%1, arg1%0, arg2%2)
+        let arg0%0: (request: Request, response: Response, context: {}) => Response = closure index.app#1 []
+        let arg1%1: {} = call @skate.http.Application.create#default.context(arg0%0)
+        let arg2%2: (context: {}) => Result<void, Error> = call @skate.http.Application.create#default.onStart(arg0%0, arg1%1)
+        call @skate.http.Application.create(arg0%0, arg1%1, arg2%2)
     }
 }

@@ -76,7 +76,7 @@ fn moves_imports_of_names_that_moved_file() {
 
 type Count = { seen: integer };
 
-constant answer = (context: {}, socket: WebSocket, state: Count, text: string): Result<Count, Error> => {
+constant answer = (socket: WebSocket, state: Count, text: string, context: {}): Result<Count, Error> => {
     try socket.sendText(text);
     return ok(Count({ seen: state.seen + 1 }));
 };
@@ -131,7 +131,7 @@ import @skate.http.websocket [ConnectionGroups as Groups, WebSocket, WebSocketHa
 
 type Context = { groups: Groups };
 
-constant join = (context: Context, socket: WebSocket, state: {}): Result<{}, Error> => {
+constant join = (socket: WebSocket, state: {}, context: Context): Result<{}, Error> => {
     context.groups.add(socket, 'room');
     return ok(state);
 };
@@ -355,5 +355,141 @@ fn removes_unused_imports() {
     assert_eq!(
         std::fs::read_to_string(&index).unwrap(),
         "import @skate.http [Request];\n\nexport constant path = (request: Request): string => request.url.path;\n"
+    );
+}
+
+/// The edits of every E0772 `skate check` reports in `src`, applied as
+/// a reader who accepts them would: `--write` never does.
+fn apply_context_fixes(root: &std::path::Path) -> usize {
+    let output = Command::new(env!("CARGO_BIN_EXE_skate-check"))
+        .args(["--no-lint", "--no-format", "--format", "json"])
+        .arg(root.join("src"))
+        .current_dir(root)
+        .output()
+        .unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let mut edits: Vec<(String, usize, usize, String)> = json["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|d| d["code"] == "E0772")
+        .flat_map(|d| d["help"].as_array().cloned().unwrap_or_default())
+        .flat_map(|h| h["edits"].as_array().cloned().unwrap_or_default())
+        .map(|e| {
+            let span = &e["span"];
+            (
+                span["file"].as_str().unwrap().to_string(),
+                span["start"].as_u64().unwrap() as usize,
+                span["end"].as_u64().unwrap() as usize,
+                e["replacement"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect();
+    edits.sort();
+    edits.dedup();
+    let count = edits.len();
+    for (file, start, end, replacement) in edits.into_iter().rev() {
+        let path = root.join(&file);
+        let mut text = std::fs::read_to_string(&path).unwrap();
+        text.replace_range(start..end, &replacement);
+        std::fs::write(&path, text).unwrap();
+    }
+    count
+}
+
+/// Code written with the context first (E0772): `--write` leaves it, as
+/// a reorder needs a reader, and each fix applied by hand moves the
+/// context last, in the function and in the calls to it in another file,
+/// until the project checks. The nearest wrong answers: the fix applied
+/// by `--write`, a call left in the old order, or the arguments rotated
+/// the wrong way.
+#[test]
+fn moves_the_context_last_when_its_fixes_are_applied() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::write(
+        root.join("skate.toml"),
+        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+    )
+    .unwrap();
+    let index = "import @skate.http [Application, Request, Response, Routes];
+
+export type Context = { site: string };
+
+constant handleHome = (context: Context, request: Request, response: Response): Result<Response, Error> =>
+    ok(response.setText(`{context.site} {request.url.path}`));
+
+constant pages = Routes.create(Context).add('GET', '/', handleHome);
+
+export constant app = Application.create(onRequest = respond, context = Context({ site: 'ours' }));
+
+export constant respond = (context: Context, request: Request, response: Response): Response =>
+    pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+";
+    let test = "import @skate.http [Request];
+import @skate.test [assertEqual, createResponse, test];
+import index [app, Context, respond];
+
+test('home', () => {
+    constant sent = respond(Context({ site: 'mine' }), Request.create('GET', '/'), createResponse());
+    assertEqual(string(sent.body) ?? panic('text'), 'mine /');
+    assertEqual(app.onRequest(app.context, Request.create('GET', '/'), createResponse()).status, 200);
+});
+";
+    std::fs::write(root.join("src/index.sk8"), index).unwrap();
+    std::fs::write(root.join("src/index.test.sk8"), test).unwrap();
+    fix(&[root.join("src").as_os_str()]);
+    assert_eq!(
+        std::fs::read_to_string(root.join("src/index.sk8")).unwrap(),
+        index
+    );
+
+    let mut rounds = 0;
+    while apply_context_fixes(root) > 0 {
+        rounds += 1;
+        assert!(rounds < 5, "the fixes don't settle");
+    }
+    assert_eq!(
+        std::fs::read_to_string(root.join("src/index.sk8")).unwrap(),
+        "import @skate.http [Application, Request, Response, Routes];
+
+export type Context = { site: string };
+
+constant handleHome = (request: Request, response: Response, context: Context): Result<Response, Error> =>
+    ok(response.setText(`{context.site} {request.url.path}`));
+
+constant pages = Routes.create(Context).add('GET', '/', handleHome);
+
+export constant app = Application.create(onRequest = respond, context = Context({ site: 'ours' }));
+
+export constant respond = (request: Request, response: Response, context: Context): Response =>
+    pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
+"
+    );
+    assert_eq!(
+        std::fs::read_to_string(root.join("src/index.test.sk8")).unwrap(),
+        "import @skate.http [Request];
+import @skate.test [assertEqual, createResponse, test];
+import index [app, Context, respond];
+
+test('home', () => {
+    constant sent = respond(Request.create('GET', '/'), createResponse(), Context({ site: 'mine' }));
+    assertEqual(string(sent.body) ?? panic('text'), 'mine /');
+    assertEqual(app.onRequest(Request.create('GET', '/'), createResponse(), app.context).status, 200);
+});
+"
+    );
+    let output = Command::new(env!("CARGO_BIN_EXE_skate-check"))
+        .args(["--no-lint", "--no-format"])
+        .arg(root.join("src"))
+        .current_dir(root)
+        .env("NO_COLOR", "1")
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
     );
 }

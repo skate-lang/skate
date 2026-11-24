@@ -4,6 +4,6 @@ import index [app, Context];
 
 test('the greeting is JSON', () => {
     constant request = Request.create('GET', '/greetings/Ada');
-    constant sent = app.onRequest(Context({}), request, createResponse());
+    constant sent = app.onRequest(request, createResponse(), Context({}));
     assertEqual(string(sent.body) ?? panic('text'), '{"greeting":"Hello","name":"Ada"}');
 });

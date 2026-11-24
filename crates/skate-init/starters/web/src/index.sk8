@@ -32,9 +32,9 @@ constant renderHome = (name: string): Html => page.finish({
 
 // `GET /`, or `GET /?name=Ada`.
 constant handleHome = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => {
     constant name = request.url.query.get('name') ?? 'world';
     context.log('debug', `greeting {name}`);
@@ -44,7 +44,6 @@ constant handleHome = (
 // `GET /greetings/Ada`: the same as JSON. `:name` is read into the
 // type the request states.
 constant handleGreeting = (
-    context: Context,
     request: Request<{ name: string }>,
     response: Response,
 ): Result<Response, Error> =>
@@ -61,10 +60,10 @@ constant routes = Routes.create(Context)
 // What the server serves: the entrypoint's exported `app`. Its context
 // is built once, as the program loads; the server calls `respond` with
 // it once per request and sends what it returns.
-export constant app = Application.create(context = Context({ log }), onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = Context({ log }));
 
 // The response to `request`. A failure becomes a response here: no
 // route for the path is a 404, and anything unexpected a 500, logged.
-constant respond = (context: Context, request: Request, response: Response): Response =>
-    routes.dispatch(context, request, response).catch((error) =>
+constant respond = (request: Request, response: Response, context: Context): Response =>
+    routes.dispatch(request, response, context).catch((error) =>
         ok(response.answer(error, 'text')));

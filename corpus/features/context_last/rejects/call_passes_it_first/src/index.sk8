@@ -1,0 +1,12 @@
+// feature: a call that passes the context first to a function taking it last, `dispatch` here, is E0772, whose fix moves the argument last
+// describes: "@skate.http.sk8"
+// expect: error E0772
+
+import @skate.http [Request, Response, Routes];
+
+type Context = { site: string };
+
+constant pages = Routes.create(Context);
+
+export constant respond = (request: Request, response: Response, context: Context): Response =>
+    pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));

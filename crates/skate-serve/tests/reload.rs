@@ -30,14 +30,14 @@ constant pause = (span: Duration): void => {{
     while (Timestamp.now() < until) {{}}
 }};
 
-constant respond = (context: {{}}, request: Request, response: Response): Response => {{
+constant respond = (request: Request, response: Response, context: {{}}): Response => {{
     if (request.url.path == '/slow') {{
         pause(Duration.fromSeconds(3));
     }}
     return response.setText('{answer}');
 }};
 
-export constant app = Application.create(context = {{}}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {{}});
 "
     )
 }
@@ -550,10 +550,10 @@ type Parameters = { greeting: string };
 
 constant parameters = try ProfileParameters.decode(Parameters, ProfileParameters.read());
 
-constant respond = (context: {}, request: Request, response: Response): Response =>
+constant respond = (request: Request, response: Response, context: {}): Response =>
     response.setText(parameters.greeting);
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 ",
     );
     let output = project.reload();
@@ -654,12 +654,12 @@ type Parameters = { greeting: string };
 
 constant parameters = try ProfileParameters.decode(Parameters, ProfileParameters.read());
 
-constant respond = (context: {}, request: Request, response: Response): Response => {
+constant respond = (request: Request, response: Response, context: {}): Response => {
     log('debug', `greeting {parameters.greeting}`);
     return response.setText(parameters.greeting);
 };
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 ";
     let project = Project::new(
         "[profiles.production.parameters]\ngreeting = 'hello'\n",
@@ -718,14 +718,14 @@ import @skate.sql [sql, Database];
 
 constant db = Database.configure('sqlite:{file}') ?? panic('settings');
 
-constant respond = (context: {{}}, request: Request, response: Response): Response => {{
+constant respond = (request: Request, response: Response, context: {{}}): Response => {{
     constant mode = db.fetchOne(string, sql`PRAGMA journal_mode = WAL`) ?? panic('wal');
     constant made = db.execute(sql`CREATE TABLE IF NOT EXISTS hits (n INTEGER)`) ?? panic('table');
     constant added = db.execute(sql`INSERT INTO hits VALUES (1)`) ?? panic('insert');
     return response.setText(`{{mode}} {{made.affectedRows}} {{added.affectedRows}} {file}`);
 }};
 
-export constant app = Application.create(context = {{}}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {{}});
 "
         )
     };
@@ -778,12 +778,12 @@ constant prepare = (context: Context): Result<void, Error> => {{
     return ok();
 }};
 
-constant respond = (context: Context, request: Request, response: Response): Response => {{
+constant respond = (request: Request, response: Response, context: Context): Response => {{
     constant count = context.db.fetchOne(integer, sql`SELECT count(*) FROM starts`) ?? panic('count');
     return response.setText(`{{count}}`);
 }};
 
-export constant app = Application.create(context = Context({{ db }}), onRequest = respond, onStart = prepare);
+export constant app = Application.create(onRequest = respond, context = Context({{ db }}), onStart = prepare);
 "
     )
 }

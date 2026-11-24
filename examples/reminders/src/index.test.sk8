@@ -19,10 +19,9 @@ constant createContext = (): Context =>
     contextOf(Database.configure('sqlite::memory:') ?? panic('settings'));
 
 // `POST /reminders`, as the server would send it: the status.
-constant add = (context: Context, message: string, due: Timestamp): integer => {
+constant add = (message: string, due: Timestamp, context: Context): integer => {
     constant body = Json.encode(type { due: Timestamp, message: string }, { message, due });
     constant response = app.onRequest(
-        context,
         Request.create(
             'POST',
             '/reminders',
@@ -30,6 +29,7 @@ constant add = (context: Context, message: string, due: Timestamp): integer => {
             body = bytes(body),
         ),
         createResponse(),
+        context,
     );
     return response.status;
 };
@@ -46,7 +46,7 @@ describe('reminders', () => {
         constant context = createContext();
         advanceTime(minutes(0));
         app.onStart(context) ?? panic('start');
-        assertEqual(add(context, 'call Ada', Timestamp.now()), 201);
+        assertEqual(add('call Ada', Timestamp.now(), context), 201);
         assertEqual(sent(), []);
         // The request set the sweep to now.
         advanceTime(minutes(0));
@@ -60,7 +60,7 @@ describe('reminders', () => {
         constant context = createContext();
         advanceTime(minutes(0));
         app.onStart(context) ?? panic('start');
-        add(context, 'stand up', Timestamp.now() + Duration.fromSeconds(90));
+        add('stand up', Timestamp.now() + Duration.fromSeconds(90), context);
         advanceTime(minutes(1));
         assertEqual(sent(), []);
         advanceTime(minutes(1));

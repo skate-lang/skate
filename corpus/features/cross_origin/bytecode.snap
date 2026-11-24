@@ -6,8 +6,8 @@ global g15 pages = index.pages
 global g16 api = index.api
 
 fn index.handleEntries (src/index.sk8) params=3 captures=0 frame=7
-    ; r0=context r1=request r2=response
-    0  Move r5, r2                          ; 14:34
+    ; r0=request r1=response r2=context
+    0  Move r5, r1                          ; 14:34
     1  LoadConst r6, "done"                 ; 14:51
     2  Call r5, @skate.http.$M extends Message.setText ; 14:34
     3  Move r4, r5
@@ -63,9 +63,9 @@ fn index.status (src/index.sk8) params=2 captures=0 frame=15
     0  Call r5, @skate.test.createResponse  ; 31:25
     1  Move r2, r5
     2  Move r5, r0                          ; 32:25
-    3  MakeRecord r6, Context, r9           ; 32:40
-    4  Move r7, r1                          ; 32:44
-    5  Copy r8, r2                          ; 32:53
+    3  Move r6, r1                          ; 32:40
+    4  Copy r7, r2                          ; 32:49
+    5  MakeRecord r8, Context, r9           ; 32:59
     6  Call r5, @skate.http.Routes.dispatch ; 32:25
     7  Move r3, r5
     8  IsFailure r10, r3
@@ -144,19 +144,19 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=185
    57  Call r51, @skate.test.createResponse ; 66:25
    58  Move r12, r51
    59  LoadGlobal r51, g15 pages            ; 67:24
-   60  MakeRecord r52, Context, r55         ; 67:39
-   61  LoadConst r13, "POST"                ; 67:48
-   62  Copy r14, r0                         ; 67:56
-   63  Copy r56, r13                        ; 67:48
-   64  Copy r57, r14                        ; 67:56
-   65  Call r56, index.sent#default.path    ; 67:43
-   66  Move r15, r56
-   67  Move r58, r13                        ; 67:48
-   68  Move r59, r14                        ; 67:56
-   69  Move r60, r15                        ; 67:43
-   70  Call r58, index.sent
-   71  Move r53, r58
-   72  Copy r54, r12                        ; 67:63
+   60  LoadConst r13, "POST"                ; 67:44
+   61  Copy r14, r0                         ; 67:52
+   62  Copy r55, r13                        ; 67:44
+   63  Copy r56, r14                        ; 67:52
+   64  Call r55, index.sent#default.path    ; 67:39
+   65  Move r15, r55
+   66  Move r57, r13                        ; 67:44
+   67  Move r58, r14                        ; 67:52
+   68  Move r59, r15                        ; 67:39
+   69  Call r57, index.sent
+   70  Move r52, r57
+   71  Copy r53, r12                        ; 67:59
+   72  MakeRecord r54, Context, r60         ; 67:69
    73  Call r51, @skate.http.Routes.dispatch ; 67:24
    74  Move r16, r51
    75  IsFailure r61, r16

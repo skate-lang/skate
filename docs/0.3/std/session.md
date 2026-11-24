@@ -144,7 +144,7 @@ import @skate.http.websocket [WebSocket, WebSocketHandler];
 type Visitor = { name: string };
 type Context = { sessions: SessionStore<Visitor> };
 
-constant say = (context: Context, socket: WebSocket, state: {}, text: string): Result<{}, Error> => {
+constant say = (socket: WebSocket, state: {}, text: string, context: Context): Result<{}, Error> => {
     constant visitor = try context.sessions.read(socket.request);
     try socket.sendText(`{visitor?.name ?? 'someone'}: {text}`);
     return ok(state);
@@ -152,7 +152,7 @@ constant say = (context: Context, socket: WebSocket, state: {}, text: string): R
 
 constant chat = WebSocketHandler.create(onTextMessage = say);
 
-constant join = (context: Context, request: Request, response: Response): Result<Response, Error> => {
+constant join = (request: Request, response: Response, context: Context): Result<Response, Error> => {
     // Strangers are refused here; a handshake with no session cookie isn't watched.
     try context.sessions.read(request) ?? fail Forbidden({ reason: 'sign in first' });
     return response.upgrade(request, context.sessions.guard(chat), context);

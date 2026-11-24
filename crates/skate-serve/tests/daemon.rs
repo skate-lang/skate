@@ -18,12 +18,12 @@ use client::{Client, Stream, address, socket_in};
 const INDEX: &str = "import @skate.http [Application, Request, Response];
 
 constant respond = (
-    context: {},
     request: Request,
     response: Response,
+    context: {},
 ): Response => response.setJson(string, request.url.path);
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 ";
 
 /// The `[daemon]` table the tests run with: files beside `skate.toml`.
@@ -485,7 +485,7 @@ constant timers = Timers.create();
 
 constant remind = (context: {}): Result<void, Error> => ok();
 
-constant join = (context: Context, socket: WebSocket, state: {}): Result<{}, Error> => {
+constant join = (socket: WebSocket, state: {}, context: Context): Result<{}, Error> => {
     context.groups.add(socket, 'room');
     try socket.sendText('joined');
     return ok(state);
@@ -493,7 +493,7 @@ constant join = (context: Context, socket: WebSocket, state: {}): Result<{}, Err
 
 constant handler = WebSocketHandler.create(onOpen = join);
 
-constant watch = (context: Context, stream: EventStream, state: {}): Result<{}, Error> => {
+constant watch = (stream: EventStream, state: {}, context: Context): Result<{}, Error> => {
     context.groups.add(stream, 'room');
     try stream.sendText('joined');
     return ok(state);
@@ -506,14 +506,14 @@ constant prepare = (context: Context): Result<void, Error> => {
     return ok();
 };
 
-constant respond = (context: Context, request: Request, response: Response): Response =>
+constant respond = (request: Request, response: Response, context: Context): Response =>
     (request.url.path == '/events')
         ? response.setEventStream(request, watcher, context)
         : response.upgrade(request, handler, context).catch((error) => ok(response.answer(error)));
 
 export constant app = Application.create(
-    context = Context({ groups: ConnectionGroups.create() }),
     onRequest = respond,
+    context = Context({ groups: ConnectionGroups.create() }),
     onStart = prepare,
 );
 ";
@@ -768,12 +768,12 @@ constant warm = (): integer => {
 export constant warmed = warm();
 
 constant respond = (
-    context: {},
     request: Request,
     response: Response,
+    context: {},
 ): Response => response.setJson(string, request.url.path);
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 ";
 
 /// Connects to the socket until it accepts, with no pause between

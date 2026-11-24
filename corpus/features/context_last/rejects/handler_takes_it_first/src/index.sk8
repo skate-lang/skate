@@ -1,0 +1,18 @@
+// feature: a handler that takes the context first, as code written before the context came last does, is E0772, whose fix moves it last in the handler and in each direct call to it
+// describes: "@skate.http.sk8"
+// expect: error E0772
+
+import @skate.http [Request, Response, Routes];
+
+type Context = { site: string };
+
+constant handleHome = (
+    context: Context,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => ok(response.setText(context.site));
+
+export constant pages = Routes.create(Context).add('GET', '/', handleHome);
+
+export constant direct = (request: Request, response: Response): Result<Response, Error> =>
+    handleHome(Context({ site: 'ours' }), request, response);

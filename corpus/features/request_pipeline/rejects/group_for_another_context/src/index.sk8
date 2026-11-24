@@ -9,20 +9,20 @@ type Context = { site: string };
 type UserContext extends Context = { user: User };
 
 constant requireUser = (
-    context: Context,
     request: Request,
     response: Response,
     next: Handler<UserContext>,
+    context: Context,
 ): Result<Response, Error> => {
     constant name = request.headers.get('x-user') ??
         return ok(response.setStatus(401).setText('sign in'));
-    return next(UserContext({ ...context, user: User({ name }) }), request, response);
+    return next(request, response, UserContext({ ...context, user: User({ name }) }));
 };
 
 constant handleHelp = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => ok(response.setText('help'));
 
 constant help = Routes.create(Context).add('GET', '/help', handleHelp);

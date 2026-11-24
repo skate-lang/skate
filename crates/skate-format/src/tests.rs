@@ -248,10 +248,10 @@ fn rewrites() {
 /// block (`match`, a template over several lines) stays on the `=>` line.
 #[test]
 fn an_expression_body_breaks_after_the_arrow_first() {
-    let short_parameters = "constant respond = (context: Context, request: Request, response: Response): Response => pages.dispatch(context, request, response);\n";
+    let short_parameters = "constant respond = (request: Request, response: Response, context: Context): Response => pages.dispatch(request, response, context);\n";
     assert_eq!(
         fmt(short_parameters),
-        "constant respond = (context: Context, request: Request, response: Response): Response =>\n    pages.dispatch(context, request, response);\n"
+        "constant respond = (request: Request, response: Response, context: Context): Response =>\n    pages.dispatch(request, response, context);\n"
     );
     let fits = "constant short = (a: integer): integer => a + 1;\n";
     assert_eq!(fmt(fits), fits);
@@ -330,9 +330,9 @@ fn a_long_method_chain_puts_each_call_on_its_own_line() {
 fn a_long_record_body_keeps_the_type_header_on_one_line() {
     assert_eq!(
         fmt(
-            "type Routes<$Context> = { methods: string[], handlers: ((context: $Context, request: string) => string)[] };\n"
+            "type Routes<$Context> = { methods: string[], handlers: ((request: string, context: $Context) => string)[] };\n"
         ),
-        "type Routes<$Context> = {\n    methods: string[],\n    handlers: ((context: $Context, request: string) => string)[],\n};\n"
+        "type Routes<$Context> = {\n    methods: string[],\n    handlers: ((request: string, context: $Context) => string)[],\n};\n"
     );
     let header = "type Table<$FirstVeryLongParameterName, $SecondVeryLongParameterName, $ThirdVeryLongParameterName> = { a: integer };\n";
     assert_eq!(
@@ -349,9 +349,9 @@ fn a_long_record_body_keeps_the_type_header_on_one_line() {
 fn a_long_alias_function_type_keeps_the_type_header_on_one_line() {
     assert_eq!(
         fmt(
-            "type Handler<$Context> = (context: $Context, request: Request, response: Response) => Result<Response, Error>;\n"
+            "type Handler<$Context> = (request: Request, response: Response, context: $Context) => Result<Response, Error>;\n"
         ),
-        "type Handler<$Context> = (\n    context: $Context,\n    request: Request,\n    response: Response,\n) => Result<Response, Error>;\n"
+        "type Handler<$Context> = (\n    request: Request,\n    response: Response,\n    context: $Context,\n) => Result<Response, Error>;\n"
     );
 }
 

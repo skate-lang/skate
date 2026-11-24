@@ -24,11 +24,10 @@ constant cookieOf = (sent: Response): string =>
     (sent.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
 
 constant showSetup = (context: Context): Response =>
-    app.onRequest(context, Request.create('GET', '/two-factor'), createResponse());
+    app.onRequest(Request.create('GET', '/two-factor'), createResponse(), context);
 
 constant confirm = (context: Context, cookie: string, code: string): Response =>
     app.onRequest(
-        context,
         Request.create(
             'POST',
             '/two-factor',
@@ -36,6 +35,7 @@ constant confirm = (context: Context, cookie: string, code: string): Response =>
             body = bytes(`code={code}`),
         ),
         createResponse(),
+        context,
     );
 
 // The key the page shows for typing in by hand, between its `<code>`

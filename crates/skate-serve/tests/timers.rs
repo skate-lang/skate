@@ -78,7 +78,7 @@ constant prepare = (context: Context): Result<void, Error> => {{
     return ok();
 }};
 
-constant respond = (context: Context, request: Request, response: Response): Response => {{
+constant respond = (request: Request, response: Response, context: Context): Response => {{
     constant key = request.url.query.get('key') ?? '';
     if (request.url.path == '/set') {{
         setTimer(context, key, number(request, 'ms'));
@@ -112,7 +112,7 @@ constant respond = (context: Context, request: Request, response: Response): Res
     return response.setText(context.label);
 }};
 
-export constant app = Application.create(context = Context({{ label: '{label}' }}), onRequest = respond, onStart = prepare);
+export constant app = Application.create(onRequest = respond, context = Context({{ label: '{label}' }}), onStart = prepare);
 "
     )
 }

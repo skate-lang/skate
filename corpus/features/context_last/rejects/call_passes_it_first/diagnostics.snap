@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a call that passes the context first to a function taking it last, `dispatch` here, is E0772, whose fix moves the argument last"
+---
+error[E0772]: the context comes last now, but this call to `dispatch` passes it first
+   ╭▸ src/index.sk8:12:20
+   │
+12 │     pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+   │                    ━━━━━━━ the context, where the `request: Request` goes
+   │
+   ╰ note: A function the server calls is given the context last, so one that doesn't use it can leave it off.
+help: pass the context last: `dispatch(request, response, context)`
+   ╭╴
+12 -     pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+12 +     pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
+   ╰╴

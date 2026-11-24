@@ -67,11 +67,11 @@ fn index.ticked(): integer {
     return call index.Timestamp.next(call index.Timestamp.first()).tick#0
 }
 
-fn index.respond(context%0: {}, request%1: Request, response%2: Response): Response {
+fn index.respond(request%0: Request, response%1: Response, context%2: {}): Response {
     let c%3: Circle = Circle { "c", 2.0: float }
     let s%4: Square = Square { "s", 2.0: float }
     let sum%5: float = call index.total([coerce(c%3 to Shape), coerce(s%4 to Shape)]: Shape[], coerce(c%3 to Shape))
-    return response%2
+    return response%1
 }
 
 fn lib.shapes.Circle.area(self%0: Circle): float {
@@ -116,8 +116,8 @@ fn index.local#2(self%0: Row): integer {
 
 fn index.app(): Application<{}> {
     return {
-        let arg0%0: {} = record {  }
-        let arg1%1: (context: {}, request: Request, response: Response) => Response = index.respond
+        let arg0%0: (request: Request, response: Response, context: {}) => Response = index.respond
+        let arg1%1: {} = record {  }
         let arg2%2: (context: {}) => Result<void, Error> = call @skate.http.Application.create#default.onStart(arg0%0, arg1%1)
         call @skate.http.Application.create(arg0%0, arg1%1, arg2%2)
     }

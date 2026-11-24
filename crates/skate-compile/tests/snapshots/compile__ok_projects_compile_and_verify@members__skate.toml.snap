@@ -104,7 +104,7 @@ fn index.ticked (src/index.sk8) params=0 captures=0 frame=4
     5  Return r0
 
 fn index.respond (src/index.sk8) params=3 captures=0 frame=10
-    ; r0=context r1=request r2=response r3=c r4=s r5=sum
+    ; r0=request r1=response r2=context r3=c r4=s r5=sum
     0  LoadConst r6, "c"                    ; 50:33
     1  LoadConst r7, 2.0                    ; 50:46
     2  MakeRecord r3, Circle, r6            ; 50:25
@@ -117,7 +117,7 @@ fn index.respond (src/index.sk8) params=3 captures=0 frame=10
     9  Move r7, r3                          ; 52:34
    10  Call r6, index.total                 ; 52:20
    11  Move r5, r6
-   12  Move r6, r2                          ; 53:12
+   12  Move r6, r1                          ; 53:12
    13  Return r6
 
 fn lib.shapes.Circle.area (src/lib/shapes.sk8) params=1 captures=0 frame=6
@@ -183,14 +183,14 @@ fn index.local#2 (src/index.sk8) params=1 captures=0 frame=4
 
 fn index.app (src/index.sk8) params=0 captures=0 frame=10
     ; r0=arg0 r1=arg1 r2=arg2
-    0  MakeRecord r0, {}, r4                ; 56:52
-    1  MakeClosure r1, index.respond        ; 56:68
-    2  Copy r5, r0                          ; 56:52
-    3  Copy r6, r1                          ; 56:68
+    0  MakeClosure r0, index.respond        ; 56:54
+    1  MakeRecord r1, {}, r4                ; 56:73
+    2  Copy r5, r0                          ; 56:54
+    3  Copy r6, r1                          ; 56:73
     4  Call r5, @skate.http.Application.create#default.onStart ; 56:23
     5  Move r2, r5
-    6  Move r7, r0                          ; 56:52
-    7  Move r8, r1                          ; 56:68
+    6  Move r7, r0                          ; 56:54
+    7  Move r8, r1                          ; 56:73
     8  Move r9, r2                          ; 56:23
     9  Call r7, @skate.http.Application.create
    10  Move r3, r7

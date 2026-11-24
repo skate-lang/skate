@@ -18,28 +18,28 @@ type AdminContext extends UserContext = {};
 // Refuses a stranger before the handler runs; anyone else's handler is
 // given a context with the `user`.
 constant requireUser = (
-    context: Context,
     request: Request,
     response: Response,
     next: Handler<UserContext>,
+    context: Context,
 ): Result<Response, Error> => {
     constant name = request.headers.get('x-user') ??
         return ok(response.setStatus(401).setText('sign in'));
     constant user = User({ name, admin: name == 'ada' });
-    return next(UserContext({ ...context, user }), request, response);
+    return next(request, response, UserContext({ ...context, user }));
 };
 
 // A check that adds no field and still changes the type.
 constant requireAdmin = (
-    context: UserContext,
     request: Request,
     response: Response,
     next: Handler<AdminContext>,
+    context: UserContext,
 ): Result<Response, Error> => {
     if (context.user.admin == false) {
         fail NotFound({ reason: 'no such page' });
     }
-    return next(AdminContext({ ...context }), request, response);
+    return next(request, response, AdminContext({ ...context }));
 };
 
 // A step that keeps whatever context it's given, marking the way in on
@@ -53,31 +53,31 @@ constant marked = (
     next: Handler<$Context>,
 ): Result<Response, Error> => {
     constant going = response.setHeader('x-in', `{response.headers.get('x-in') ?? ''}{name}>`);
-    constant answered = try next(context, request, going);
+    constant answered = try next(request, going, context);
     return ok(answered.setHeader('x-out', `{answered.headers.get('x-out') ?? ''}<{name}`));
 };
 constant outer = (
-    context: $Context,
     request: Request,
     response: Response,
     next: Handler<$Context>,
+    context: $Context,
 ): Result<Response, Error> => marked('outer', context, request, response, next);
 constant inner = (
-    context: $Context,
     request: Request,
     response: Response,
     next: Handler<$Context>,
+    context: $Context,
 ): Result<Response, Error> => marked('inner', context, request, response, next);
 
 // Code after the handler: it reads the status the handler set.
 constant timed = (
-    context: Context,
     request: Request,
     response: Response,
     next: Handler<Context>,
+    context: Context,
 ): Result<Response, Error> => {
     constant started = Timestamp.now();
-    constant answered = try next(context, request, response);
+    constant answered = try next(request, response, context);
     constant took = (Timestamp.now() - started).toMilliseconds();
     constant shown = (took >= 0) ? 'timed' : 'out of order';
     return ok(answered.setHeader('x-timed', `{shown} {answered.status}`));
@@ -86,105 +86,105 @@ constant timed = (
 // Catching the handler's failure: these routes answer every error as
 // JSON.
 constant answeredAsJson = (
-    context: Context,
     request: Request,
     response: Response,
     next: Handler<Context>,
+    context: Context,
 ): Result<Response, Error> =>
-    ok(next(context, request, response).catch((error) => ok(response.answer(error, 'json'))));
+    ok(next(request, response, context).catch((error) => ok(response.answer(error, 'json'))));
 
 // Turns every failure into a 200, so a request it ran for can't be a
 // 404.
 constant catchAll = (
-    context: Context,
     request: Request,
     response: Response,
     next: Handler<Context>,
+    context: Context,
 ): Result<Response, Error> =>
-    ok(next(context, request, response).catch((error) => ok(response.setText('caught'))));
+    ok(next(request, response, context).catch((error) => ok(response.setText('caught'))));
 
 // Hands on a request of its own, for another path.
 constant rewritten = (
-    context: Context,
     request: Request,
     response: Response,
     next: Handler<Context>,
-): Result<Response, Error> => next(context, Request.create('GET', '/elsewhere'), response);
+    context: Context,
+): Result<Response, Error> => next(Request.create('GET', '/elsewhere'), response, context);
 
 constant handleHome = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => ok(response.setText('home'));
 constant handleTrail = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => ok(response.setText('trail'));
 constant handlePosted = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => ok(response.setText('posted'));
 constant handleAccount = (
-    context: UserContext,
     request: Request,
     response: Response,
+    context: UserContext,
 ): Result<Response, Error> => ok(response.setText(`account of {context.user.name}`));
 constant handleSettings = (
-    context: UserContext,
     request: Request,
     response: Response,
+    context: UserContext,
 ): Result<Response, Error> => ok(response.setText(`settings of {context.user.name}`));
 constant handleAdminHome = (
-    context: AdminContext,
     request: Request,
     response: Response,
+    context: AdminContext,
 ): Result<Response, Error> => ok(response.setText('admin home'));
 constant handleUsers = (
-    context: AdminContext,
     request: Request,
     response: Response,
+    context: AdminContext,
 ): Result<Response, Error> => ok(response.setText(`users for {context.user.name}`));
 constant handleDaily = (
-    context: AdminContext,
     request: Request,
     response: Response,
+    context: AdminContext,
 ): Result<Response, Error> => ok(response.setText(`daily report for {context.user.name}`));
 constant handleSection = (
-    context: UserContext,
     request: Request<{ section: string }>,
     response: Response,
+    context: UserContext,
 ): Result<Response, Error> => ok(response.setText(`section {request.params.section}`));
 constant handleCreated = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => ok(response.setStatus(201));
 constant handleBroken = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => fail NotFound({ reason: 'no order 7' });
 constant handleOrder = (
-    context: Context,
     request: Request<{ id: integer }>,
     response: Response,
+    context: Context,
 ): Result<Response, Error> =>
     ok(response.setText(`order {request.params.id} at {request.url.path}`));
 constant greeted = (
-    context: UserContext,
     socket: WebSocket,
     state: {},
     text: string,
+    context: UserContext,
 ): Result<{}, Error> => {
     try socket.sendText(`{context.user.name}: {text}`);
     return ok(state);
 };
 constant handleChat = (
-    context: UserContext,
     request: Request,
     response: Response,
+    context: UserContext,
 ): Result<Response, Error> =>
     response.upgrade(request, WebSocketHandler.create(onTextMessage = greeted), context, {});
 
@@ -234,10 +234,10 @@ constant api = Routes.create(Context)
 
 constant guarded = Routes.create(Context).addStep(catchAll).add('GET', '/here', handleBroken);
 
-constant respond = (context: Context, request: Request, response: Response): Response =>
-    pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+constant respond = (request: Request, response: Response, context: Context): Response =>
+    pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
 
-export constant app = Application.create(context = Context({ site: 'test' }), onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = Context({ site: 'test' }));
 
 // A WebSocket route is a `GET` route: its steps run around the
 // handshake, and each message is given the context they made.
@@ -270,9 +270,9 @@ constant run = (
         sent.set('x-user', user);
     }
     constant answered = table.dispatch(
-        { site: 'test' },
         Request.create(method, path, headers = Headers(sent)),
         response,
+        { site: 'test' },
     ).catch((error) => ok(response.answer(error)));
     constant body = string(answered.body) ?? panic('the body is text');
     constant going = answered.headers.get('x-in');

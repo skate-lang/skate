@@ -43,14 +43,14 @@ constant channelOf = (desk: Desk, user: integer): Result<Channel, Error> =>
 constant groupOf = (user: integer): string => `user:{user}`;
 
 // One run per notification, in each process holding the user.
-constant deliver = (inbox: Inbox, message: ChannelMessage): Result<void, Error> => {
+constant deliver = (message: ChannelMessage, inbox: Inbox): Result<void, Error> => {
     inbox.desk.mine.sendText(groupOf(inbox.user), message.text);
     return ok();
 };
 
 // Notifications for this user may have been lost: their pages reconnect
 // and read the list again.
-constant catchUp = (inbox: Inbox, channel: string): Result<void, Error> => {
+constant catchUp = (channel: string, inbox: Inbox): Result<void, Error> => {
     inbox.desk.mine.close(groupOf(inbox.user), CloseCode.tryAgainLater, 'missed notifications');
     return ok();
 };
@@ -68,7 +68,7 @@ constant beat = (beating: Beat): Result<void, Error> => {
 constant turnOf = (user: integer): Result<Lock, Error> =>
     Lock.acquire(`inbox/{user}`, Duration.fromSeconds(2));
 
-constant arrive = (desk: Desk, socket: WebSocket, user: integer): Result<integer, Error> => {
+constant arrive = (socket: WebSocket, user: integer, desk: Desk): Result<integer, Error> => {
     constant turn = try turnOf(user);
     defer turn.release();
     desk.mine.add(socket, groupOf(user));
@@ -81,10 +81,10 @@ constant arrive = (desk: Desk, socket: WebSocket, user: integer): Result<integer
 };
 
 constant depart = (
-    desk: Desk,
     socket: WebSocket,
     user: integer,
     closed: Closed,
+    desk: Desk,
 ): Result<void, Error> => {
     constant turn = try turnOf(user);
     defer turn.release();
@@ -103,9 +103,9 @@ constant inboxHandler = WebSocketHandler.create(onOpen = arrive, onClose = depar
 // the app's own sign-in's to decide; this example takes the user from
 // the path, to stay about channels.
 constant handleInbox = (
-    desk: Desk,
     request: Request<{ user: integer }>,
     response: Response,
+    desk: Desk,
 ): Result<Response, Error> => response.upgrade(request, inboxHandler, desk, request.params.user);
 
 type Notice = { text: string };
@@ -113,9 +113,9 @@ type Notice = { text: string };
 // `POST /notify/:user`, from any server: one publish, heard by the
 // processes that hold the user and no other.
 constant handleNotify = (
-    desk: Desk,
     request: Request<{ user: integer }>,
     response: Response,
+    desk: Desk,
 ): Result<Response, Error> => {
     constant notice = try request.decodeJson(Notice);
     try (try channelOf(desk, request.params.user)).publish(notice.text);
@@ -125,9 +125,9 @@ constant handleNotify = (
 // `GET /online/:user`: whether any server has renewed the user's key in
 // the last minute.
 constant handleOnline = (
-    desk: Desk,
     request: Request<{ user: integer }>,
     response: Response,
+    desk: Desk,
 ): Result<Response, Error> => {
     constant found = try desk.cache.call(integer, redis`EXISTS online:{request.params.user}`);
     return ok(response.setText((found == 1) ? 'online' : 'offline'));
@@ -138,10 +138,10 @@ constant pages = Routes.create(Desk)
     .add('POST', '/notify/:user', handleNotify)
     .add('GET', '/online/:user', handleOnline);
 
-constant respond = (desk: Desk, request: Request, response: Response): Response =>
-    pages.dispatch(desk, request, response).catch((error) => ok(response.answer(error)));
+constant respond = (request: Request, response: Response, desk: Desk): Response =>
+    pages.dispatch(request, response, desk).catch((error) => ok(response.answer(error)));
 
 export constant app = Application.create(
-    context = Desk({ cache, mine: ConnectionGroups.create(), timers: Timers.create() }),
     onRequest = respond,
+    context = Desk({ cache, mine: ConnectionGroups.create(), timers: Timers.create() }),
 );

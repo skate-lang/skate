@@ -62,7 +62,7 @@ constant note = (context: Context, line: string): void => {
 };
 
 // The broadcast a connection's request names in `via`.
-constant chosen = (context: Context, request: Request): Broadcast => {
+constant chosen = (request: Request, context: Context): Broadcast => {
     constant via = request.url.query.get('via') ?? '';
     if (via == 'local') {
         return context.local;
@@ -78,14 +78,14 @@ constant nameOf = (request: Request): string => request.url.query.get('name') ??
 // Does what the client asks, written `join|group` or `leave|group`: the
 // client asks, and the handler decides.
 constant obey = (
-    context: Context,
     socket: WebSocket,
     state: {},
     text: string,
+    context: Context,
 ): Result<{}, Error> => {
     constant parts = text.split('|', 2);
     constant group = parts[1] ?? '';
-    constant broadcast = chosen(context, socket.request);
+    constant broadcast = chosen(socket.request, context);
     if (parts[0] == 'join') {
         broadcast.add(socket, group);
     } else if (parts[0] == 'leave') {
@@ -95,10 +95,10 @@ constant obey = (
 };
 
 constant goodbye = (
-    context: Context,
     socket: WebSocket,
     state: {},
     closed: Closed,
+    context: Context,
 ): Result<void, Error> => {
     note(context, `{nameOf(socket.request)} closed {closed.code} ({closed.reason})`);
     return ok();
@@ -107,12 +107,12 @@ constant goodbye = (
 constant member = WebSocketHandler.create(onTextMessage = obey, onClose = goodbye);
 
 // A stream joins the group its request names as it opens.
-constant follow = (context: Context, stream: EventStream, state: {}): Result<{}, Error> => {
-    chosen(context, stream.request).add(stream, stream.request.url.query.get('group') ?? '');
+constant follow = (stream: EventStream, state: {}, context: Context): Result<{}, Error> => {
+    chosen(stream.request, context).add(stream, stream.request.url.query.get('group') ?? '');
     return ok(state);
 };
 
-constant ended = (context: Context, stream: EventStream, state: {}): Result<void, Error> => {
+constant ended = (stream: EventStream, state: {}, context: Context): Result<void, Error> => {
     note(context, `{nameOf(stream.request)} ended`);
     return ok();
 };
@@ -123,18 +123,18 @@ constant pages = Routes.create(Context)
     .add(
         'GET',
         '/socket',
-        (context: Context, request: Request, response: Response): Result<Response, Error> =>
+        (request: Request, response: Response, context: Context): Result<Response, Error> =>
             response.upgrade(request, member, context),
     )
     .add(
         'GET',
         '/events',
-        (context: Context, request: Request, response: Response): Result<Response, Error> =>
+        (request: Request, response: Response, context: Context): Result<Response, Error> =>
             ok(response.setEventStream(request, follower, context, {})),
     );
 
-constant respond = (context: Context, request: Request, response: Response): Response =>
-    pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+constant respond = (request: Request, response: Response, context: Context): Response =>
+    pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
 
 constant local = Broadcast.create();
 constant shared = Broadcast.create(lines);
@@ -143,8 +143,8 @@ constant onPostgres = Broadcast.create(big);
 constant notes = Shared.create(empty);
 
 export constant app = Application.create(
-    context = Context({ local, shared, unheard, onPostgres, notes }),
     onRequest = respond,
+    context = Context({ local, shared, unheard, onPostgres, notes }),
 );
 
 // A WebSocket that joins `group` on the broadcast `via` names.

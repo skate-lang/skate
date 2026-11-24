@@ -9,9 +9,9 @@ type Context = { site: string };
 type UserContext extends Context = { user: User };
 
 constant handleAccount = (
-    context: UserContext,
     request: Request,
     response: Response,
+    context: UserContext,
 ): Result<Response, Error> => ok(response.setText(`account on {context.site}`));
 
 constant pages = Routes.create(Context).add('GET', '/account', handleAccount);

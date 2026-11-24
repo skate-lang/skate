@@ -23,6 +23,7 @@ use skate_syntax::{Parse, SyntaxNode, SyntaxToken, trimmed_range};
 use crate::check_errors as errors;
 use crate::hooks::Hooks;
 
+mod context_order;
 mod conversions;
 pub(crate) mod defaults;
 mod embed;
@@ -2250,6 +2251,10 @@ impl Checker<'_> {
             self.analysis.diagnostics.push(diagnostic);
             return;
         }
+        if let Some(diagnostic) = self.context_order_mismatch(node, found, expected) {
+            self.analysis.diagnostics.push(diagnostic);
+            return;
+        }
         if let Some(diagnostic) = self.hook_mismatch(node, found, expected) {
             self.analysis.diagnostics.push(diagnostic);
             return;
@@ -2378,7 +2383,8 @@ impl Checker<'_> {
         let TypeKind::Function(given) = self.sig.types.kind(found).clone() else {
             return None;
         };
-        if wanted.params.len() != given.params.len() || wanted.params.is_empty() {
+        // A function may leave off the context, or more.
+        if given.params.len() > wanted.params.len() || wanted.params.is_empty() {
             return None;
         }
         let file = self.file();
@@ -2390,12 +2396,18 @@ impl Checker<'_> {
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.');
         let function = named.then_some(text.as_str());
-        // The first parameter is the context, which `$Context` is fixed to
+        // The last parameter is the context, which `$Context` is fixed to
         // by the `context` argument.
-        let (context, takes) = (wanted.params[0].ty, given.params[0].ty);
-        let rest_fit = (1..wanted.params.len())
+        let last = wanted.params.len() - 1;
+        let rest_fit = (0..last.min(given.params.len()))
             .all(|i| self.sig.types.fits(wanted.params[i].ty, given.params[i].ty));
-        if !self.sig.types.fits(context, takes) {
+        if given.params.len() == wanted.params.len()
+            && !self
+                .sig
+                .types
+                .fits(wanted.params[last].ty, given.params[last].ty)
+        {
+            let (context, takes) = (wanted.params[last].ty, given.params[last].ty);
             if !rest_fit {
                 return None;
             }
@@ -2431,10 +2443,10 @@ impl Checker<'_> {
             && self.sig.types.fits(value, wanted.ret)
         {
             let names: Vec<String> = given.params.iter().map(|p| p.name.clone()).collect();
-            let names = if names.len() == 3 && names.iter().all(|n| !n.is_empty()) {
+            let names = if names.len() >= 2 && names.iter().all(|n| !n.is_empty()) {
                 names
             } else {
-                vec!["context".into(), "request".into(), "response".into()]
+                vec!["request".into(), "response".into()]
             };
             let returns = self.sig.types.display(returns);
             return Some(errors::on_request_result(
@@ -2480,9 +2492,12 @@ impl Checker<'_> {
         let TypeKind::Function(given) = self.sig.types.kind(found).clone() else {
             return None;
         };
+        // The context comes last, and a function may leave it off.
         if wanted.params.len() != 2
             || given.params.is_empty()
-            || !self.sig.types.fits(wanted.params[0].ty, given.params[0].ty)
+            || given.params.len() > 2
+            || (given.params.len() == 2
+                && !self.sig.types.fits(wanted.params[1].ty, given.params[1].ty))
             || !self.sig.types.fits(given.ret, wanted.ret)
         {
             return None;
@@ -2500,8 +2515,8 @@ impl Checker<'_> {
         let at = trimmed_range(node);
         let context = self.unused_name(&["context", "given", "held"]);
         match (param.as_str(), given.params.len()) {
-            ("onMessage", 2) => {
-                let takes = given.params[1].ty;
+            ("onMessage", count) => {
+                let takes = given.params[0].ty;
                 let (string, bytes) = (self.sig.types.string, self.sig.types.bytes);
                 let shape = if takes == string {
                     errors::Received::Text
@@ -2511,11 +2526,12 @@ impl Checker<'_> {
                     return None;
                 };
                 let message = self.unused_name(&["message", "arrived", "received"]);
+                let context = (count == 2).then_some(context.as_str());
                 Some(errors::subscriber_message(
-                    file, at, function, shape, &context, &message,
+                    file, at, function, shape, context, &message,
                 ))
             }
-            ("onMissed", 1) => {
+            ("onMissed", 1) if self.sig.types.fits(wanted.params[1].ty, given.params[0].ty) => {
                 let channel = self.unused_name(&["channel", "lost", "silent"]);
                 Some(errors::subscriber_missed(
                     file, at, function, &context, &channel,
@@ -2598,11 +2614,16 @@ impl Checker<'_> {
                 } else {
                     (string, bytes)
                 };
+                // The message comes third, before the context, which a
+                // function may leave off.
                 if wanted.params.len() != 4
-                    || given.params.len() != 4
-                    || wanted.params[3].ty != is
-                    || given.params[3].ty != takes
-                    || !(0..3).all(|i| self.sig.types.fits(wanted.params[i].ty, given.params[i].ty))
+                    || !(3..=4).contains(&given.params.len())
+                    || wanted.params[2].ty != is
+                    || given.params[2].ty != takes
+                    || !(0..given.params.len()).filter(|&i| i != 2).all(|i| {
+                        !self.sig.types.params_in(wanted.params[i].ty).is_empty()
+                            || self.sig.types.fits(wanted.params[i].ty, given.params[i].ty)
+                    })
                     || !self.sig.types.fits(given.ret, wanted.ret)
                 {
                     return None;
@@ -4301,6 +4322,11 @@ impl Checker<'_> {
             .last()
             .map(|f| f.vars.clone())
             .unwrap_or_default();
+        // Written in the old order, the context first: reported, and its
+        // parameters typed as the new order would have them.
+        let reordered = expected_fn
+            .as_ref()
+            .and_then(|f| self.context_first_lambda(node, f));
         let mut params = Vec::new();
         if let Some(list) = node.children().find(|c| c.kind() == PARAM_LIST) {
             for (i, param) in list.children().filter(|c| c.kind() == PARAM).enumerate() {
@@ -4309,10 +4335,13 @@ impl Checker<'_> {
                     .find(|c| c.kind() == TYPE_ANNOTATION)
                     .and_then(|a| a.children().find(|c| c.kind().is_type()))
                     .map(|t| self.lower_type(&t));
-                let from_context = expected_fn
-                    .as_ref()
-                    .and_then(|f| f.params.get(i))
-                    .map(|p| p.ty);
+                let from_context = match &reordered {
+                    Some(types) => types.get(i).copied(),
+                    None => expected_fn
+                        .as_ref()
+                        .and_then(|f| f.params.get(i))
+                        .map(|p| p.ty),
+                };
                 let ty = match (annotated, from_context) {
                     (Some(ty), _) => ty,
                     (None, Some(ty)) => ty,
@@ -4449,10 +4478,14 @@ impl Checker<'_> {
             native: false,
             poisoned,
         });
-        let ty = self
-            .sig
-            .types
-            .intern(TypeKind::Function(FnType { params, ret }));
+        // Reported already: its type would be a second mistake.
+        let ty = if reordered.is_some() {
+            self.sig.types.error
+        } else {
+            self.sig
+                .types
+                .intern(TypeKind::Function(FnType { params, ret }))
+        };
         if poisoned {
             self.poison();
         }
@@ -5682,15 +5715,11 @@ impl Checker<'_> {
                 .and_then(|list| list.last_token())
                 .filter(|token| token.text() == ")")
                 .map(|token| usize::from(token.text_range().start()));
-            let context = self.unused_name(&["context", "given", "held"]);
-            let channel = self.unused_name(&["channel", "lost", "silent"]);
             self.analysis.diagnostics.push(errors::no_on_missed(
                 file,
                 trimmed_range(node),
                 close,
                 !args.is_empty(),
-                &context,
-                &channel,
             ));
             ok = false;
         } else if !missing.is_empty() {
@@ -5738,6 +5767,19 @@ impl Checker<'_> {
             let wanted = self.sig.types.substitute(param_ty, &bound);
             values[0] = Some(self.coerce(value, wanted, &receiver_node));
             mutating = place;
+        }
+        // Arguments in the old order, the context first.
+        if !self.program.info(file).is_std {
+            let params: Vec<FnParam> = function.params[offset..]
+                .iter()
+                .map(|p| FnParam {
+                    ty: self.sig.types.substitute(p.ty, &bound),
+                    ..p.clone()
+                })
+                .collect();
+            if self.context_first_call(&name, &params, args) {
+                return self.error_expr(node);
+            }
         }
         for phase in [false, true] {
             if phase {
@@ -6403,7 +6445,7 @@ impl Checker<'_> {
 
     /// The lambda parameter whose annotation would have said what `var`
     /// is, when the lambda leaves it out: `request` in `add('GET', '/',
-    /// (context, request, response) => …)`, whose `Request<$Params>`
+    /// (request, response, context) => …)`, whose `Request<$Params>`
     /// is the only place `$Params` appears. With the annotation to
     /// suggest when the variable has a default there (`Request`, for
     /// `Request<$Params = {}>`), so the fix is code that checks.
@@ -6456,7 +6498,7 @@ impl Checker<'_> {
     /// checked (`before_lambdas`) a variable is left to any lambda or bare
     /// generic function that can fix it: one whose annotated parameter or
     /// result mentions it. A lambda whose parameters say nothing about it
-    /// (`Application.create(onRequest = (context, request, response) =>
+    /// (`Application.create(onRequest = (request, response) =>
     /// …)`) takes it from the default instead.
     fn bind_omitted_defaults(
         &mut self,
@@ -6710,6 +6752,13 @@ impl Checker<'_> {
             })
             .collect();
         if !unfixed.is_empty() {
+            // Written in the old order, the context first.
+            if let Some(wanted) = wanted
+                && let Some(diagnostic) = self.context_first_generic(node, signature.ty, wanted)
+            {
+                self.analysis.diagnostics.push(diagnostic);
+                return self.error_expr(node);
+            }
             let shown = self.sig.types.display(signature.ty);
             self.analysis
                 .diagnostics
@@ -6759,8 +6808,20 @@ impl Checker<'_> {
             self.sig.types.kind(actual).clone(),
         );
         match (pk, ak) {
+            // The first binding wins, except that a variable still open
+            // where the function goes (`$Next` of `addStep`) gives way to
+            // a type: a step's `next` comes before its context.
             (TypeKind::Param(p), _) => {
-                bound.entry(p).or_insert(actual);
+                let open = |ty: TypeId| matches!(self.sig.types.kind(ty), TypeKind::Param(_));
+                match bound.get(&p) {
+                    Some(&held) if open(held) && !open(actual) => {
+                        bound.insert(p, actual);
+                    }
+                    Some(_) => {}
+                    None => {
+                        bound.insert(p, actual);
+                    }
+                }
             }
             (TypeKind::Array(p), TypeKind::Array(a))
             | (TypeKind::Set(p), TypeKind::Set(a))
@@ -6791,15 +6852,18 @@ impl Checker<'_> {
             // each the type's at its place; one that takes more doesn't
             // fit, and pairing its parameters by place would bind the
             // variables to what the mismatch shifted into them. So would
-            // one that takes fewer but left off the wrong one, which a
-            // parameter of a fixed type that doesn't fit gives away.
+            // one that left off the wrong one, which a parameter of a
+            // fixed type that doesn't fit gives away, and one whose first
+            // parameter is the `context` the type passes last, written in
+            // the old order (E0772).
             (TypeKind::Function(pf), TypeKind::Function(af))
-                if af.params.len() == pf.params.len()
+                if (af.params.len() == pf.params.len()
                     || (af.params.len() < pf.params.len()
                         && pf.params.iter().zip(&af.params).all(|(p, a)| {
                             !self.sig.types.params_in(p.ty).is_empty()
                                 || self.sig.types.fits(p.ty, a.ty)
-                        })) =>
+                        })))
+                    && !context_order::takes_context_first(&af, &pf) =>
             {
                 for (p, a) in pf.params.iter().zip(&af.params) {
                     self.bind(p.ty, a.ty, bound);

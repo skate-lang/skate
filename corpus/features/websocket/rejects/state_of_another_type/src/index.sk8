@@ -8,15 +8,15 @@ import @skate.http.websocket [WebSocket, WebSocketHandler];
 type Count = { seen: integer };
 
 constant count = (
-    context: {},
     socket: WebSocket,
     state: Count,
     text: string,
+    context: {},
 ): Result<Count, Error> => ok(Count({ seen: state.seen + 1 }));
 
 export constant respond = (
-    context: {},
     request: Request,
     response: Response,
+    context: {},
 ): Result<Response, Error> =>
     response.upgrade(request, WebSocketHandler.create(onTextMessage = count), context, 'none yet');

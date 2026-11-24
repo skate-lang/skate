@@ -5,11 +5,10 @@ description: "an application's functions all take its context first, so an `onSt
 error[E0304]: the application's `onStart` takes a `Services`, but its context is a `Context`
    ╭▸ src/index.sk8:18:15
    │
-16 │     context = Context({ greeting: 'hello' }),
+17 │     context = Context({ greeting: 'hello' }),
    │               ────────────────────────────── the context is a `Context`
-17 │     onRequest = respond,
 18 │     onStart = prepare,
-   │               ━━━━━━━ `prepare` takes a `Services` first: the context it's given
+   │               ━━━━━━━ `prepare` takes a `Services` as the context it's given
    │
-   ├ note: The server calls `onStart` with the application's context, so every function it holds takes the context's type first.
+   ├ note: The server calls `onStart` with the application's context, so every function it holds takes the context's type last, if it takes the context at all.
    ╰ help: pass a `Services` as `context`, or have `prepare` take a `Context`

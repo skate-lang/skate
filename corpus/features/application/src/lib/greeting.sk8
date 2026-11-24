@@ -10,7 +10,7 @@ type EmptyGreeting extends Error = {
     getter message: string = (self) => 'the greeting is empty',
 };
 
-export constant respond = (context: Context, request: Request, response: Response): Response =>
+export constant respond = (request: Request, response: Response, context: Context): Response =>
     response.setText(`{context.greeting} {request.url.path}`);
 
 // Refuses a context with nothing to say: what a failed start looks like.
@@ -21,5 +21,7 @@ export constant prepare = (context: Context): Result<void, Error> => {
     return ok();
 };
 
-// Its context would fail `prepare`, so `ok` says the default ran.
-export constant bare = Application.create(context = Context({ greeting: '' }), onRequest = respond);
+// Its context would fail `prepare`, so `ok` says the default ran. The
+// record written out is a `Context`: `onRequest` comes first, and
+// `respond` decides `$Context` before the record is checked.
+export constant bare = Application.create(onRequest = respond, context = { greeting: '' });

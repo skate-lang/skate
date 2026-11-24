@@ -5,7 +5,7 @@ import @skate.http [Application, Request, Response];
 import @skate.http.status [Status];
 import @skate.io [FileReader, FileWriter, OpenError, ReadError, WriteError];
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 
 // Saves `data` as the avatar, replacing any there was.
 constant save = (data: bytes): Result<void, OpenError | WriteError> => {
@@ -23,9 +23,9 @@ constant load = (): Result<bytes, OpenError | ReadError> => {
 };
 
 constant respond = (
-    context: {},
     request: Request,
     response: Response,
+    context: {},
 ): Response => match (`{request.method} {request.url.path}`) {
     'POST /avatar' => match (save(request.body)) {
         void => response.setStatus(Status.noContent),

@@ -537,7 +537,7 @@ fn index_of(vm: &Vm<'_>, routes: &Value) -> Result<Rc<Index>, Trap> {
     Ok(index)
 }
 
-/// `routes.dispatch(context, request, response)` (`routeRequest`): the
+/// `routes.dispatch(request, response, context)` (`routeRequest`): the
 /// handler of the most specific route that takes the request, found in
 /// the table's tree; one whose values don't fit is passed over, so a
 /// less specific route may take the path. Once a route has, the
@@ -553,9 +553,9 @@ fn index_of(vm: &Vm<'_>, routes: &Value) -> Result<Rc<Index>, Trap> {
 /// innermost step (`readMatched`) to give the handler.
 fn dispatch(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let routes = vm.arg(args, 0).clone();
-    let context = vm.arg(args, 1).clone();
-    let request = vm.arg(args, 2).clone();
-    let response = vm.arg(args, 3).clone();
+    let request = vm.arg(args, 1).clone();
+    let response = vm.arg(args, 2).clone();
+    let context = vm.arg(args, 3).clone();
     let check = vm.arg(args, 4).clone();
     let index = index_of(vm, &routes)?;
     let asked = vm.field(&request, "method").as_str().to_string();
@@ -586,7 +586,7 @@ fn dispatch(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
                 _ => return Err(wrong("a `Routes` without its handlers")),
             };
             let _running = Running::start(params);
-            return vm.call_value(&handler, vec![context, request, response]);
+            return vm.call_value(&handler, vec![request, response, context]);
         }
         Found::Allowed(allowed) => allowed,
     };

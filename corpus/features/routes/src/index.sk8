@@ -8,55 +8,55 @@ import @skate.test [createResponse];
 type Context = { site: string };
 
 constant handleHome = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => ok(response.setText('home'));
 constant handleForm = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => ok(response.setText('new form'));
 constant handleSigning = (
-    context: Context,
     request: Request<{ id: integer }>,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => ok(response.setText(`signed {request.params.id}`));
 // `:id` is an `integer` because the handler says so.
 constant handleEntry = (
-    context: Context,
     request: Request<{ id: integer }>,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => ok(response.setText(`entry {request.params.id + 1}`));
 constant handleName = (
-    context: Context,
     request: Request<{ name: string }>,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => ok(response.setText(`entry {request.params.name}`));
 constant handleComments = (
-    context: Context,
     request: Request<{ id: string }>,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => ok(response.setText(`comments on {request.params.id}`));
 constant handleTags = (
-    context: Context,
     request: Request<{ tag: string[] }>,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => ok(response.setText(`tags {request.params.tag.join('+')}`));
 constant handleYear = (
-    context: Context,
     request: Request<{ year: integer }>,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => ok(response.setText(`year {request.params.year}`));
 constant handleFileId = (
-    context: Context,
     request: Request<{ id: integer }>,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => ok(response.setText(`file number {request.params.id}`));
 constant handleFile = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> =>
     ok(response.setText(`file {request.url.path.replace('/files/', '')}`));
 
@@ -84,45 +84,45 @@ constant pages = Routes.create(Context)
     .add('GET', '/files/*', handleFile);
 
 constant handleDocPage = (
-    context: Context,
     request: Request<{ page: integer }>,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => ok(response.setText(`docs page {request.params.page}`));
 constant handleDocPath = (
-    context: Context,
     request: Request<{ path: string[] }>,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => ok(response.setText(`docs {request.params.path.join('/')}`));
 constant handleShopItem = (
-    context: Context,
     request: Request<{ category: string, id: integer }>,
     response: Response,
+    context: Context,
 ): Result<Response, Error> =>
     ok(response.setText(`item {request.params.id} in {request.params.category}`));
 constant handleShop = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => ok(response.setText(`shop {request.url.path}`));
 constant handlePost = (
-    context: Context,
     request: Request<{ slug: string | null = null }>,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => ok(response.setText(`post {request.params.slug ?? 'index'}`));
 constant handleFeed = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => ok(response.setText('feed'));
 constant handleGuide = (
-    context: Context,
     request: Request<{ version: string }>,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => ok(response.setText(`guide {request.params.version}`));
 constant handleAnyGuide = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => ok(response.setText('any guide'));
 
 // `:page` and `:id` are integers, so a segment that isn't one passes
@@ -150,9 +150,9 @@ constant run = (
 ): string => {
     constant response = createResponse();
     constant sent = table.dispatch(
-        { site: 'test' },
         Request.create(method, path),
         response,
+        { site: 'test' },
     ).catch((error) => ok(response.answer(error, format)));
     constant body = string(sent.body) ?? panic('the body is text');
     return `405 {sent.headers.get('allow') ?? 'no allow header'}` if (sent.status == 405 &&

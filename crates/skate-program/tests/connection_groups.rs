@@ -56,19 +56,19 @@ import @skate.test [connectWebSocket, WebSocketClient];
 type Context = { groups: ConnectionGroups };
 
 // Joins the group the message names.
-constant join = (context: Context, socket: WebSocket, state: {}, text: string): Result<{}, Error> => {
+constant join = (socket: WebSocket, state: {}, text: string, context: Context): Result<{}, Error> => {
     context.groups.add(socket, text);
     return ok(state);
 };
 
-constant respond = (context: Context, request: Request, response: Response): Response =>
+constant respond = (request: Request, response: Response, context: Context): Response =>
     response
         .upgrade(request, WebSocketHandler.create(onTextMessage = join), context)
         .catch((error) => ok(response.answer(error)));
 
 export constant app = Application.create(
-    context = Context({ groups: ConnectionGroups.create() }),
     onRequest = respond,
+    context = Context({ groups: ConnectionGroups.create() }),
 );
 
 constant joined = (name: string): WebSocketClient => {

@@ -181,7 +181,7 @@ export constant count = (self: Broadcast, group: string): integer => self.groups
 
 /// A message arrived on the channel: one run in this process, however
 /// many connections are in its group.
-constant forward = (broadcast: Broadcast, message: ChannelMessage): Result<void, Error> => {
+constant forward = (message: ChannelMessage, broadcast: Broadcast): Result<void, Error> => {
     constant carried = try Json.decode(Carried, message.text);
     broadcast.groups.sendText(carried.group, carried.text);
     return ok();
@@ -190,7 +190,7 @@ constant forward = (broadcast: Broadcast, message: ChannelMessage): Result<void,
 /// Messages may have been lost. Every connection here is closed with
 /// "try again later", so each client reconnects and reads where things
 /// stand.
-constant resynchronise = (broadcast: Broadcast, channel: string): Result<void, Error> => {
+constant resynchronise = (channel: string, broadcast: Broadcast): Result<void, Error> => {
     broadcast.groups.closeAll(CloseCode.tryAgainLater, 'missed messages');
     return ok();
 };

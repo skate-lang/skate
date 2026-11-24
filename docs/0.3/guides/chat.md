@@ -44,7 +44,7 @@ constant limit = 1000;
 
 constant inRoom = (room: string): string => `room:{room}`;
 
-constant join = (context: Context, socket: WebSocket, seat: Seat): Result<Seat, Error> => {
+constant join = (socket: WebSocket, seat: Seat, context: Context): Result<Seat, Error> => {
     context.members.add(socket, inRoom(seat.room));
     return ok(seat);
 };
@@ -52,10 +52,10 @@ constant join = (context: Context, socket: WebSocket, seat: Seat): Result<Seat, 
 // Once per message, each a run of its own. What it returns is the state
 // the next message sees.
 constant say = (
-    context: Context,
     socket: WebSocket,
     seat: Seat,
     text: string,
+    context: Context,
 ): Result<Seat, Error> => {
     if (seat.said >= limit) {
         socket.close(CloseCode.policyViolation, 'too many lines');
@@ -82,14 +82,14 @@ type VisitorContext extends Context = { visitor: Visitor };
 // A step: refuses a visitor with no session before the route's handler
 // runs, and hands the rest on with who they are.
 constant requireVisitor = (
-    context: Context,
     request: Request,
     response: Response,
     next: Handler<VisitorContext>,
+    context: Context,
 ): Result<Response, Error> => {
     constant visitor = try context.sessions.read(request) ??
         fail Forbidden({ reason: 'say who you are first' });
-    return next(VisitorContext({ ...context, visitor }), request, response);
+    return next(request, response, VisitorContext({ ...context, visitor }));
 };
 
 // `GET /chat/:room`, sent by `new WebSocket(…)`: an ordinary route,
@@ -101,9 +101,9 @@ constant requireVisitor = (
 // reads the visitor's name afresh for each line, rather than the one
 // the step read at the handshake.
 constant handleChat = (
-    context: VisitorContext,
     request: Request<{ room: string }>,
     response: Response,
+    context: VisitorContext,
 ): Result<Response, Error> => {
     constant seat = Seat({ room: request.params.room, said: 0 });
     return response.upgrade(request, context.sessions.guard(chat), context, seat);
@@ -114,9 +114,9 @@ type SignIn = { name: string };
 // `POST /signin`, with the name: a session of its own, under a new
 // identifier.
 constant handleSignIn = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => {
     constant form = try request.decodeJson(SignIn);
     constant session = try context.sessions.lock(request);
@@ -126,9 +126,9 @@ constant handleSignIn = (
 // `POST /signout`: the session ends, and with it every connection it
 // opened, on every server.
 constant handleSignOut = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => {
     constant session = try context.sessions.lock(request);
     return session.remove(response.setText('signed out'));
@@ -141,8 +141,8 @@ constant pages = Routes.create(Context)
     .addStep(requireVisitor)
     .add('GET', '/chat/:room', handleChat);
 
-constant respond = (context: Context, request: Request, response: Response): Response =>
-    pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
+constant respond = (request: Request, response: Response, context: Context): Response =>
+    pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
 
 export constant app = Application.create(
     context = Context({

@@ -21,12 +21,12 @@ dispatch r7 SessionBackend.removeExpired: DatabaseBackend => @skate.session.Data
 dispatch r8 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
 dispatch r9 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
 
-fn index.respond(context%0: {}, request%1: Request, response%2: Response): Response {
-    let user%3: User = or_else(call lib.users.findUser(request%1.url#3.path#3), {
-        return call @skate.http.Response.setStatus(response%2, g5)
+fn index.respond(request%0: Request, response%1: Response, context%2: {}): Response {
+    let user%3: User = or_else(call lib.users.findUser(request%0.url#3.path#3), {
+        return call @skate.http.Response.setStatus(response%1, g5)
         null
     })
-    return call @skate.http.Response.setStatus(response%2, call index.page(user%3))
+    return call @skate.http.Response.setStatus(response%1, call index.page(user%3))
 }
 
 fn index.home(request%0: Request): integer {
@@ -120,8 +120,8 @@ fn index.title(): Html {
 
 fn index.app(): Application<{}> {
     return {
-        let arg0%0: {} = record {  }
-        let arg1%1: (context: {}, request: Request, response: Response) => Response = index.respond
+        let arg0%0: (request: Request, response: Response, context: {}) => Response = index.respond
+        let arg1%1: {} = record {  }
         let arg2%2: (context: {}) => Result<void, Error> = call @skate.http.Application.create#default.onStart(arg0%0, arg1%1)
         call @skate.http.Application.create(arg0%0, arg1%1, arg2%2)
     }

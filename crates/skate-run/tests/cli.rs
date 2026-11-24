@@ -423,7 +423,7 @@ import @skate.sql [sql, Database];
 
 export type Context = { db: Database };
 
-constant respond = (context: Context, request: Request, response: Response): Response =>
+constant respond = (request: Request, response: Response, context: Context): Response =>
     response.setText('served');
 
 // Starting the app would stop here: a script must never start it.
@@ -432,8 +432,8 @@ constant start = (context: Context): Result<void, Error> => {
 };
 
 export constant app = Application.create(
-    context = Context({ db: try Database.configure('sqlite:app.sqlite') }),
     onRequest = respond,
+    context = Context({ db: try Database.configure('sqlite:app.sqlite') }),
     onStart = start,
 );
 ";

@@ -13,14 +13,14 @@ constant empty: string[] = [];
 // What a subscriber here is given: the table it writes the text to.
 type Seen = { table: Shared<string[]> };
 
-constant write = (into: Seen, message: ChannelMessage): Result<void, Error> => {
+constant write = (message: ChannelMessage, into: Seen): Result<void, Error> => {
     mutable texts = into.table.get();
     texts.push(`{message.channel}:{message.text}`);
     into.table.set(texts);
     return ok();
 };
 
-constant missed = (into: Seen, channel: string): Result<void, Error> => {
+constant missed = (channel: string, into: Seen): Result<void, Error> => {
     mutable texts = into.table.get();
     texts.push(`missed {channel}`);
     into.table.set(texts);

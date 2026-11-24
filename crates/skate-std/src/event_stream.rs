@@ -284,8 +284,8 @@ impl Happened {
     }
 }
 
-/// Runs `happened` on a stream: the handler's function for it, with the
-/// context, an `EventStream` sending to `outbound`, and the state.
+/// Runs `happened` on a stream: the handler's function for it, with an
+/// `EventStream` sending to `outbound`, the state, and the context.
 /// `separate` runs it as a run of its own inside the one running (a
 /// test's); otherwise it's the whole run (a worker's). Returns what the
 /// stream keeps for its next event.
@@ -312,7 +312,7 @@ pub fn event(
         id: id.to_string(),
         request: kept.request.thaw(),
     });
-    let args = vec![kept.context.thaw(), stream, kept.state.thaw()];
+    let args = vec![stream, kept.state.thaw(), kept.context.thaw()];
     let called = if separate {
         vm.call_value_as_run(&callee, args)
     } else {
@@ -390,7 +390,7 @@ fn connect(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let on_request = vm.field(&app, "onRequest");
     let context = vm.field(&app, "context");
     let seed = crate::http::seed(vm);
-    let response = vm.call_value_as_run(&on_request, vec![context, request, seed])?;
+    let response = vm.call_value_as_run(&on_request, vec![request, seed, context])?;
     let kept = take_stream(vm, &response);
     let mut reader = Reader::new();
     if kept.is_some() {

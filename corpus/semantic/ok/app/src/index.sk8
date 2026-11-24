@@ -7,7 +7,7 @@ import lib.users [User, findUser as lookUp];
 // dependency, so this isn't a cycle.
 constant routes = [home, about];
 
-constant respond = (context: {}, request: Request, response: Response): Response => {
+constant respond = (request: Request, response: Response, context: {}): Response => {
     constant user = lookUp(request.url.path) ?? return response.setStatus(Status.notFound);
     return response.setStatus(page(user));
 };
@@ -45,4 +45,4 @@ constant items: { hidden: boolean }[] = [];
 type Admin extends User = { name: string };
 type Guest extends User = { visits: integer };
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});

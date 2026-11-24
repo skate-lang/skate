@@ -37,12 +37,12 @@ constant describe = (request: Request): string => {
     return `{client} {url.scheme} {url.port}`;
 };
 
-constant opened = (context: {}, socket: WebSocket, state: {}): Result<{}, Error> => {
+constant opened = (socket: WebSocket, state: {}, context: {}): Result<{}, Error> => {
     try socket.sendText(describe(socket.request));
     return ok(state);
 };
 
-constant respond = (context: {}, request: Request, response: Response): Response => {
+constant respond = (request: Request, response: Response, context: {}): Response => {
     if (request.url.path == '/ws') {
         return response
             .upgrade(request, WebSocketHandler.create(onOpen = opened), context)
@@ -51,7 +51,7 @@ constant respond = (context: {}, request: Request, response: Response): Response
     return response.setText(describe(request));
 };
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});
 ";
 
 /// How long to wait for a line the server writes.

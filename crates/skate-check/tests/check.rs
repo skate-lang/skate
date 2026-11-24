@@ -299,7 +299,7 @@ fn a_compiled_file_is_described_as_json() {
 fn a_compiled_file_reports_what_it_may_open_and_reach() {
     let dir = project(
         "[files]\nread = ['templates/']\nwrite = ['guestbook.sqlite']\n\n[network]\ndestinations = ['https://api.stripe.com']\n\n[profiles.production.daemon]\npidFile = '/run/guestbook/guestbook.pid'\nlogFile = 'guestbook.log'\nrotateLog = '6h'\nkeepLogs = 28\n\n[profiles.development.files]\nwrite = ['scratch/']\n\n[profiles.development.network]\ndestinations = ['http://localhost:4010']\n\n[profiles.development.websockets]\nmaximum = 50\nping = '10s'\n",
-        "import @skate.http [Application, Request, Response];\n\nexport constant app = Application.create(context = {}, onRequest = respond);\n\nconstant respond = (context: {}, request: Request, response: Response): Response =>\n    response.setText('hi');\n",
+        "import @skate.http [Application, Request, Response];\n\nexport constant app = Application.create(onRequest = respond, context = {});\n\nconstant respond = (request: Request, response: Response, context: {}): Response =>\n    response.setText('hi');\n",
     );
     let built = Command::new(env!("CARGO_BIN_EXE_skate-check"))
         .arg(dir.path())
@@ -398,7 +398,7 @@ Profiles       production (the default)
 fn a_file_nothing_imports_is_checked_but_not_built() {
     let dir = project(
         "",
-        "import @skate.http [Application];\nimport lib.used [greeting];\n\nexport constant app = Application.create(\n    context = {},\n    onRequest = (context, request, response) => response.setText(greeting),\n);\n",
+        "import @skate.http [Application];\nimport lib.used [greeting];\n\nexport constant app = Application.create(\n    context = {},\n    onRequest = (request, response, context) => response.setText(greeting),\n);\n",
     );
     std::fs::create_dir(dir.path().join("src/lib")).unwrap();
     std::fs::write(
@@ -442,7 +442,7 @@ fn a_file_nothing_imports_is_checked_but_not_built() {
 fn declared_scripts_are_checked_and_listed() {
     let dir = project(
         "[scripts.prune]\nentrypoint = 'src/scripts/prune.sk8'\n\n[scripts.tidy]\nentrypoint = 'scripts/tidy.sk8'\n",
-        "import @skate.http [Application];\n\nexport constant app = Application.create(\n    context = {},\n    onRequest = (context, request, response) => response.setText('hi'),\n);\n",
+        "import @skate.http [Application];\n\nexport constant app = Application.create(\n    context = {},\n    onRequest = (request, response, context) => response.setText('hi'),\n);\n",
     );
     std::fs::create_dir(dir.path().join("src/scripts")).unwrap();
     std::fs::write(

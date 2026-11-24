@@ -22,36 +22,36 @@ dispatch r7 SessionBackend.removeExpired: DatabaseBackend => @skate.session.Data
 dispatch r8 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
 dispatch r9 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
 
-fn index.requireUser(context%0: Context, request%1: Request, response%2: Response, next%3: Handler<UserContext>): Result<Response, Error> {
-    let name%4: string = or_else(call @skate.http.Headers.get(request%1.headers#0, "x-user"), {
-        return ok(call @skate.http.$M extends Message.setText(call @skate.http.Response.setStatus(response%2, 401: integer), "sign in"))
+fn index.requireUser(request%0: Request, response%1: Response, next%2: Handler<UserContext>, context%3: Context): Result<Response, Error> {
+    let name%4: string = or_else(call @skate.http.Headers.get(request%0.headers#0, "x-user"), {
+        return ok(call @skate.http.$M extends Message.setText(call @skate.http.Response.setStatus(response%1, 401: integer), "sign in"))
         null
     })
     let user%5: User = User { name%4, equal(name%4, "ada") }
-    return call_value next%3({
-        let spread%6: Context = context%0
+    return call_value next%2(request%0, response%1, {
+        let spread%6: Context = context%3
         let user%7: User = user%5
         UserContext { spread%6.site#0, user%7 }
-    }, request%1, response%2)
+    })
 }
 
-fn index.requireAdmin(context%0: UserContext, request%1: Request, response%2: Response, next%3: Handler<AdminContext>): Result<Response, Error> {
-    if equal(context%0.user#1.admin#1, false) {
+fn index.requireAdmin(request%0: Request, response%1: Response, next%2: Handler<AdminContext>, context%3: UserContext): Result<Response, Error> {
+    if equal(context%3.user#1.admin#1, false) {
         {
             return failure(coerce(NotFound { "no such page" } to Error)) @3106
             null
         }
     }
-    return call_value next%3({
-        let spread%4: UserContext = context%0
+    return call_value next%2(request%0, response%1, {
+        let spread%4: UserContext = context%3
         AdminContext { spread%4.site#0, spread%4.user#1 }
-    }, request%1, response%2)
+    })
 }
 
 fn index.marked(name%0: string, context%1: $Context, request%2: Request, response%3: Response, next%4: Handler<$Context>): Result<Response, Error> {
     let going%5: Response = call @skate.http.$M extends Message.setHeader(response%3, "x-in", add(add(or_else(call @skate.http.Headers.get(response%3.headers#0, "x-in"), ""), name%0), ">"))
     let answered%7: Response = {
-        let result%6: Result<Response, Error> = call_value next%4(context%1, request%2, going%5)
+        let result%6: Result<Response, Error> = call_value next%4(request%2, going%5, context%1)
         if is_failure(result%6) {
             return propagate(result%6) @3702
         }
@@ -60,18 +60,18 @@ fn index.marked(name%0: string, context%1: $Context, request%2: Request, respons
     return ok(call @skate.http.$M extends Message.setHeader(answered%7, "x-out", add(add(or_else(call @skate.http.Headers.get(answered%7.headers#0, "x-out"), ""), "<"), name%0)))
 }
 
-fn index.outer(context%0: $Context, request%1: Request, response%2: Response, next%3: Handler<$Context>): Result<Response, Error> {
-    return call index.marked("outer", context%0, request%1, response%2, next%3)
+fn index.outer(request%0: Request, response%1: Response, next%2: Handler<$Context>, context%3: $Context): Result<Response, Error> {
+    return call index.marked("outer", context%3, request%0, response%1, next%2)
 }
 
-fn index.inner(context%0: $Context, request%1: Request, response%2: Response, next%3: Handler<$Context>): Result<Response, Error> {
-    return call index.marked("inner", context%0, request%1, response%2, next%3)
+fn index.inner(request%0: Request, response%1: Response, next%2: Handler<$Context>, context%3: $Context): Result<Response, Error> {
+    return call index.marked("inner", context%3, request%0, response%1, next%2)
 }
 
-fn index.timed(context%0: Context, request%1: Request, response%2: Response, next%3: Handler<Context>): Result<Response, Error> {
+fn index.timed(request%0: Request, response%1: Response, next%2: Handler<Context>, context%3: Context): Result<Response, Error> {
     let started%4: Timestamp = call @skate.timestamp.Timestamp.now()
     let answered%6: Response = {
-        let result%5: Result<Response, Error> = call_value next%3(context%0, request%1, response%2)
+        let result%5: Result<Response, Error> = call_value next%2(request%0, response%1, context%3)
         if is_failure(result%5) {
             return propagate(result%5) @4504
         }
@@ -82,22 +82,22 @@ fn index.timed(context%0: Context, request%1: Request, response%2: Response, nex
     return ok(call @skate.http.$M extends Message.setHeader(answered%6, "x-timed", add(add(shown%8, " "), to_text(answered%6.status#2))))
 }
 
-fn index.answeredAsJson(context%0: Context, request%1: Request, response%2: Response, next%3: Handler<Context>): Result<Response, Error> {
+fn index.answeredAsJson(request%0: Request, response%1: Response, next%2: Handler<Context>, context%3: Context): Result<Response, Error> {
     return ok({
-        let result%4: Result<Response, Error> = call_value next%3(context%0, request%1, response%2)
-        if(is_failure(result%4), call_value closure index.answeredAsJson#1 [response%2](unwrap_failure(result%4)), unwrap_ok(result%4))
+        let result%4: Result<Response, Error> = call_value next%2(request%0, response%1, context%3)
+        if(is_failure(result%4), call_value closure index.answeredAsJson#1 [response%1](unwrap_failure(result%4)), unwrap_ok(result%4))
     })
 }
 
-fn index.catchAll(context%0: Context, request%1: Request, response%2: Response, next%3: Handler<Context>): Result<Response, Error> {
+fn index.catchAll(request%0: Request, response%1: Response, next%2: Handler<Context>, context%3: Context): Result<Response, Error> {
     return ok({
-        let result%4: Result<Response, Error> = call_value next%3(context%0, request%1, response%2)
-        if(is_failure(result%4), call_value closure index.catchAll#1 [response%2](unwrap_failure(result%4)), unwrap_ok(result%4))
+        let result%4: Result<Response, Error> = call_value next%2(request%0, response%1, context%3)
+        if(is_failure(result%4), call_value closure index.catchAll#1 [response%1](unwrap_failure(result%4)), unwrap_ok(result%4))
     })
 }
 
-fn index.rewritten(context%0: Context, request%1: Request, response%2: Response, next%3: Handler<Context>): Result<Response, Error> {
-    return call_value next%3(context%0, {
+fn index.rewritten(request%0: Request, response%1: Response, next%2: Handler<Context>, context%3: Context): Result<Response, Error> {
+    return call_value next%2({
         let arg0%4: Method = coerce("GET" to Method)
         let arg1%5: string = "/elsewhere"
         let arg2%6: Query = call @skate.http.Request.create#default.query(arg0%4, arg1%5)
@@ -106,93 +106,93 @@ fn index.rewritten(context%0: Context, request%1: Request, response%2: Response,
         let arg5%9: {} = call @skate.http.Request.create#default.params(arg0%4, arg1%5, arg2%6, arg3%7, arg4%8)
         let arg6%10: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%4, arg1%5, arg2%6, arg3%7, arg4%8, arg5%9)
         call @skate.http.Request.create(arg0%4, arg1%5, arg2%6, arg3%7, arg4%8, arg5%9, arg6%10, type {})
-    }, response%2)
+    }, response%1, context%3)
 }
 
-fn index.handleHome(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, "home"))
+fn index.handleHome(request%0: Request, response%1: Response, context%2: Context): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, "home"))
 }
 
-fn index.handleTrail(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, "trail"))
+fn index.handleTrail(request%0: Request, response%1: Response, context%2: Context): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, "trail"))
 }
 
-fn index.handlePosted(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, "posted"))
+fn index.handlePosted(request%0: Request, response%1: Response, context%2: Context): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, "posted"))
 }
 
-fn index.handleAccount(context%0: UserContext, request%1: Request, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, add("account of ", context%0.user#1.name#0)))
+fn index.handleAccount(request%0: Request, response%1: Response, context%2: UserContext): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, add("account of ", context%2.user#1.name#0)))
 }
 
-fn index.handleSettings(context%0: UserContext, request%1: Request, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, add("settings of ", context%0.user#1.name#0)))
+fn index.handleSettings(request%0: Request, response%1: Response, context%2: UserContext): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, add("settings of ", context%2.user#1.name#0)))
 }
 
-fn index.handleAdminHome(context%0: AdminContext, request%1: Request, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, "admin home"))
+fn index.handleAdminHome(request%0: Request, response%1: Response, context%2: AdminContext): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, "admin home"))
 }
 
-fn index.handleUsers(context%0: AdminContext, request%1: Request, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, add("users for ", context%0.user#1.name#0)))
+fn index.handleUsers(request%0: Request, response%1: Response, context%2: AdminContext): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, add("users for ", context%2.user#1.name#0)))
 }
 
-fn index.handleDaily(context%0: AdminContext, request%1: Request, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, add("daily report for ", context%0.user#1.name#0)))
+fn index.handleDaily(request%0: Request, response%1: Response, context%2: AdminContext): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, add("daily report for ", context%2.user#1.name#0)))
 }
 
-fn index.handleSection(context%0: UserContext, request%1: Request<{ section: string }>, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, add("section ", request%1.params#4.section#0)))
+fn index.handleSection(request%0: Request<{ section: string }>, response%1: Response, context%2: UserContext): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, add("section ", request%0.params#4.section#0)))
 }
 
-fn index.handleCreated(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.Response.setStatus(response%2, 201: integer))
+fn index.handleCreated(request%0: Request, response%1: Response, context%2: Context): Result<Response, Error> {
+    return ok(call @skate.http.Response.setStatus(response%1, 201: integer))
 }
 
-fn index.handleBroken(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
+fn index.handleBroken(request%0: Request, response%1: Response, context%2: Context): Result<Response, Error> {
     return coerce({
         return failure(coerce(NotFound { "no order 7" } to Error)) @7520
         null
     } to Result<Response, Error>)
 }
 
-fn index.handleOrder(context%0: Context, request%1: Request<{ id: integer }>, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, add(add(add("order ", to_text(request%1.params#4.id#0)), " at "), request%1.url#3.path#3)))
+fn index.handleOrder(request%0: Request<{ id: integer }>, response%1: Response, context%2: Context): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, add(add(add("order ", to_text(request%0.params#4.id#0)), " at "), request%0.url#3.path#3)))
 }
 
-fn index.greeted(context%0: UserContext, socket%1: WebSocket, state%2: {}, text%3: string): Result<{}, Error> {
+fn index.greeted(socket%0: WebSocket, state%1: {}, text%2: string, context%3: UserContext): Result<{}, Error> {
     {
-        let result%4: Result<void, WebSocketClosed> = call @skate.http.websocket.WebSocket.sendText(socket%1, add(add(context%0.user#1.name#0, ": "), text%3))
+        let result%4: Result<void, WebSocketClosed> = call @skate.http.websocket.WebSocket.sendText(socket%0, add(add(context%3.user#1.name#0, ": "), text%2))
         if is_failure(result%4) {
             return propagate(result%4) @7911
         }
         unwrap_ok(result%4)
     }
-    return ok(state%2)
+    return ok(state%1)
 }
 
-fn index.handleChat(context%0: UserContext, request%1: Request, response%2: Response): Result<Response, Error> {
+fn index.handleChat(request%0: Request, response%1: Response, context%2: UserContext): Result<Response, Error> {
     return coerce({
-        let arg0%7: Response = response%2
-        let arg1%8: Request = request%1
+        let arg0%7: Response = response%1
+        let arg1%8: Request = request%0
         let arg2%9: WebSocketHandler<UserContext, {}> = {
-            let arg1%3: ((context: UserContext, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null = coerce(index.greeted to ((context: UserContext, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null)
-            let arg0%4: ((context: UserContext, socket: WebSocket, state: {}) => Result<{}, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onOpen()
-            let arg2%5: ((context: UserContext, socket: WebSocket, state: {}, data: bytes) => Result<{}, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onBinaryMessage(arg0%4, arg1%3)
-            let arg3%6: ((context: UserContext, socket: WebSocket, state: {}, closed: Closed) => Result<void, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onClose(arg0%4, arg1%3, arg2%5)
+            let arg1%3: ((socket: WebSocket, state: {}, text: string, context: UserContext) => Result<{}, Error>) | null = coerce(index.greeted to ((socket: WebSocket, state: {}, text: string, context: UserContext) => Result<{}, Error>) | null)
+            let arg0%4: ((socket: WebSocket, state: {}, context: UserContext) => Result<{}, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onOpen()
+            let arg2%5: ((socket: WebSocket, state: {}, data: bytes, context: UserContext) => Result<{}, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onBinaryMessage(arg0%4, arg1%3)
+            let arg3%6: ((socket: WebSocket, state: {}, closed: Closed, context: UserContext) => Result<void, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onClose(arg0%4, arg1%3, arg2%5)
             call @skate.http.websocket.WebSocketHandler.create(arg0%4, arg1%3, arg2%5, arg3%6)
         }
-        let arg3%10: UserContext = context%0
+        let arg3%10: UserContext = context%2
         let arg4%11: {} = record {  }
         let arg5%12: string[] = call @skate.http.websocket.upgrade#default.protocols(arg0%7, arg1%8, arg2%9, arg3%10, arg4%11)
         call @skate.http.websocket.Response.upgrade(arg0%7, arg1%8, arg2%9, arg3%10, arg4%11, arg5%12)
     } to Result<Response, Error>)
 }
 
-fn index.respond(context%0: Context, request%1: Request, response%2: Response): Response {
+fn index.respond(request%0: Request, response%1: Response, context%2: Context): Response {
     return {
-        let result%3: Result<Response, Error> = call @skate.http.Routes.dispatch(g19, context%0, request%1, response%2)
-        if(is_failure(result%3), call_value closure index.respond#1 [response%2](unwrap_failure(result%3)), unwrap_ok(result%3))
+        let result%3: Result<Response, Error> = call @skate.http.Routes.dispatch(g19, request%0, response%1, context%2)
+        if(is_failure(result%3), call_value closure index.respond#1 [response%1](unwrap_failure(result%3)), unwrap_ok(result%3))
     }
 }
 
@@ -225,7 +225,7 @@ fn index.run(table%0: Routes<Context, $Inner>, path%1: string, user%2: string | 
         call_mutating @skate.map.Map.set(sent%6, "x-user", downcast(user%2 to string)) into sent%6
     }
     let answered%15: Response = {
-        let result%14: Result<Response, Error> = call @skate.http.Routes.dispatch(table%0, Context { "test" }, {
+        let result%14: Result<Response, Error> = call @skate.http.Routes.dispatch(table%0, {
             let arg0%7: Method = method%3
             let arg1%8: string = path%1
             let arg3%9: Headers = call @skate.http.Headers.from(sent%6)
@@ -234,7 +234,7 @@ fn index.run(table%0: Routes<Context, $Inner>, path%1: string, user%2: string | 
             let arg5%12: {} = call @skate.http.Request.create#default.params(arg0%7, arg1%8, arg2%10, arg3%9, arg4%11)
             let arg6%13: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%7, arg1%8, arg2%10, arg3%9, arg4%11, arg5%12)
             call @skate.http.Request.create(arg0%7, arg1%8, arg2%10, arg3%9, arg4%11, arg5%12, arg6%13, type {})
-        }, response%5)
+        }, response%5, Context { "test" })
         if(is_failure(result%14), call_value closure index.run#1 [response%5](unwrap_failure(result%14)), unwrap_ok(result%14))
     }
     let body%17: string = {
@@ -514,8 +514,8 @@ fn index.respond#1(error%0: Error): Response captures [response%1: Response] {
 
 fn index.app(): Application<Context> {
     return {
-        let arg0%0: Context = Context { "test" }
-        let arg1%1: (context: Context, request: Request, response: Response) => Response = index.respond
+        let arg0%0: (request: Request, response: Response, context: Context) => Response = index.respond
+        let arg1%1: Context = Context { "test" }
         let arg2%2: (context: Context) => Result<void, Error> = call @skate.http.Application.create#default.onStart(arg0%0, arg1%1)
         call @skate.http.Application.create(arg0%0, arg1%1, arg2%2)
     }

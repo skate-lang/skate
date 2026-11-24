@@ -22,7 +22,7 @@ enum Added {
 }
 
 /// A step in scope that makes one context from another: a top-level
-/// function `(context: In, request, response, next: Handler<Out>)`.
+/// function `(request, response, next: Handler<Out>, context: In)`.
 #[derive(Clone)]
 struct Maker {
     name: String,
@@ -75,17 +75,28 @@ impl Checker<'_> {
                 let TypeKind::Function(has) = self.sig.types.kind(found).clone() else {
                     return None;
                 };
+                // One that leaves off the context can't take the wrong one.
                 if wanted.params.len() != has.params.len() || wanted.params.is_empty() {
                     return None;
                 }
-                // Only the context is wrong: anything else is E0304's.
-                let rest_fit = (1..wanted.params.len())
-                    .all(|i| self.sig.types.fits(wanted.params[i].ty, has.params[i].ty))
-                    && self.sig.types.fits(has.ret, wanted.ret);
-                if !rest_fit || self.sig.types.fits(wanted.params[0].ty, has.params[0].ty) {
+                // Only the context, last, is wrong: anything else is
+                // E0304's.
+                let last = wanted.params.len() - 1;
+                // A variable still open (a route's `$Params`) is bound
+                // from the argument itself.
+                let rest_fit = (0..last).all(|i| {
+                    !self.sig.types.params_in(wanted.params[i].ty).is_empty()
+                        || self.sig.types.fits(wanted.params[i].ty, has.params[i].ty)
+                }) && self.sig.types.fits(has.ret, wanted.ret);
+                if !rest_fit
+                    || self
+                        .sig
+                        .types
+                        .fits(wanted.params[last].ty, has.params[last].ty)
+                {
                     return None;
                 }
-                (wanted.params[0].ty, has.params[0].ty)
+                (wanted.params[last].ty, has.params[last].ty)
             }
         };
         if self.sig.types.involves_error(given) || self.sig.types.involves_error(needs) {
@@ -203,7 +214,7 @@ impl Checker<'_> {
                     a_value(&given_text)
                 ))
                 .help(format!(
-                    "make `{step_name}` hand on the context it's given, whatever its type: `(context: $Context, request: Request, response: Response, next: Handler<$Context>)`"
+                    "make `{step_name}` hand on the context it's given, whatever its type: `(request: Request, response: Response, next: Handler<$Context>, context: $Context)`"
                 ));
         }
         let path = self.steps_between(given, needs, added == Added::Group);
@@ -394,7 +405,7 @@ impl Checker<'_> {
         let TypeKind::Function(step) = self.sig.types.kind(signature.ty) else {
             return None;
         };
-        let [context, _, _, next] = step.params.as_slice() else {
+        let [_, _, next, context] = step.params.as_slice() else {
             return None;
         };
         let TypeKind::Function(next) = self.sig.types.kind(next.ty) else {
@@ -403,7 +414,7 @@ impl Checker<'_> {
         if next.params.len() != 3 {
             return None;
         }
-        Some((context.ty, next.params[0].ty))
+        Some((context.ty, next.params[2].ty))
     }
 
     /// The context a step written by name hands on, when it's the one

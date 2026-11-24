@@ -4,9 +4,10 @@ import @skate.html [html];
 import @skate.http [Application, Request, Response];
 import @skate.http.status [Status];
 
-constant respond = (context: {}, request: Request, response: Response): Response =>
+constant respond = (request: Request, response: Response, context: {}): Response =>
     response.setJson({ id: 1 }, Status.created);
 
-constant page = (response: Response): Response => response.setHtml(html`<p>gone</p>`, Status.notFound);
+constant page = (response: Response): Response =>
+    response.setHtml(html`<p>gone</p>`, Status.notFound);
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond, context = {});

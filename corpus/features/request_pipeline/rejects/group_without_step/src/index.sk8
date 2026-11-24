@@ -10,36 +10,36 @@ type UserContext extends Context = { user: User };
 type AdminContext extends UserContext = {};
 
 constant requireUser = (
-    context: Context,
     request: Request,
     response: Response,
     next: Handler<UserContext>,
+    context: Context,
 ): Result<Response, Error> => {
     constant name = request.headers.get('x-user') ??
         return ok(response.setStatus(401).setText('sign in'));
     return next(
-        UserContext({ ...context, user: User({ name, admin: name == 'ada' }) }),
         request,
         response,
+        UserContext({ ...context, user: User({ name, admin: name == 'ada' }) }),
     );
 };
 
 constant requireAdmin = (
-    context: UserContext,
     request: Request,
     response: Response,
     next: Handler<AdminContext>,
+    context: UserContext,
 ): Result<Response, Error> => {
     if (context.user.admin == false) {
         fail NotFound({ reason: 'no such page' });
     }
-    return next(AdminContext({ ...context }), request, response);
+    return next(request, response, AdminContext({ ...context }));
 };
 
 constant handleUsers = (
-    context: AdminContext,
     request: Request,
     response: Response,
+    context: AdminContext,
 ): Result<Response, Error> => ok(response.setText(`users for {context.user.name}`));
 
 constant adminPages = Routes.create(AdminContext).add('GET', '/users', handleUsers);

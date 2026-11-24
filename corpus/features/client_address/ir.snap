@@ -23,39 +23,39 @@ fn index.named(address%0: IpAddress | null): string {
     return call @skate.network.@toString(downcast(address%0 to IpAddress))
 }
 
-fn index.showEntry(context%0: Context, request%1: Request<{ id: integer }>, response%2: Response): Result<Response, Error> {
-    return ok(call @skate.http.$M extends Message.setText(response%2, add(add(add("/entries/", to_text(request%1.params#4.id#0)), " from "), call index.named(request%1.clientAddress#5))))
+fn index.showEntry(request%0: Request<{ id: integer }>, response%1: Response, context%2: Context): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, add(add(add("/entries/", to_text(request%0.params#4.id#0)), " from "), call index.named(request%0.clientAddress#5))))
 }
 
-fn index.opened(context%0: {}, socket%1: WebSocket, state%2: {}): Result<{}, Error> {
+fn index.opened(socket%0: WebSocket, state%1: {}, context%2: {}): Result<{}, Error> {
     {
-        let result%3: Result<void, WebSocketClosed> = call @skate.http.websocket.WebSocket.sendText(socket%1, call index.named(call @skate.http.websocket.WebSocket.request(socket%1).clientAddress#5))
+        let result%3: Result<void, WebSocketClosed> = call @skate.http.websocket.WebSocket.sendText(socket%0, call index.named(call @skate.http.websocket.WebSocket.request(socket%0).clientAddress#5))
         if is_failure(result%3) {
             return propagate(result%3) @1526
         }
         unwrap_ok(result%3)
     }
-    return ok(state%2)
+    return ok(state%1)
 }
 
-fn index.respond(context%0: {}, request%1: Request, response%2: Response): Response {
+fn index.respond(request%0: Request, response%1: Response, context%2: {}): Response {
     return {
         let result%13: Result<Response, Forbidden | UpgradeRequired> = {
-            let arg0%7: Response = response%2
-            let arg1%8: Request = request%1
+            let arg0%7: Response = response%1
+            let arg1%8: Request = request%0
             let arg2%9: WebSocketHandler<{}, {}> = {
-                let arg0%3: ((context: {}, socket: WebSocket, state: {}) => Result<{}, Error>) | null = coerce(index.opened to ((context: {}, socket: WebSocket, state: {}) => Result<{}, Error>) | null)
-                let arg1%4: ((context: {}, socket: WebSocket, state: {}, text: string) => Result<{}, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onTextMessage(arg0%3)
-                let arg2%5: ((context: {}, socket: WebSocket, state: {}, data: bytes) => Result<{}, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onBinaryMessage(arg0%3, arg1%4)
-                let arg3%6: ((context: {}, socket: WebSocket, state: {}, closed: Closed) => Result<void, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onClose(arg0%3, arg1%4, arg2%5)
+                let arg0%3: ((socket: WebSocket, state: {}, context: {}) => Result<{}, Error>) | null = coerce(index.opened to ((socket: WebSocket, state: {}, context: {}) => Result<{}, Error>) | null)
+                let arg1%4: ((socket: WebSocket, state: {}, text: string, context: {}) => Result<{}, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onTextMessage(arg0%3)
+                let arg2%5: ((socket: WebSocket, state: {}, data: bytes, context: {}) => Result<{}, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onBinaryMessage(arg0%3, arg1%4)
+                let arg3%6: ((socket: WebSocket, state: {}, closed: Closed, context: {}) => Result<void, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onClose(arg0%3, arg1%4, arg2%5)
                 call @skate.http.websocket.WebSocketHandler.create(arg0%3, arg1%4, arg2%5, arg3%6)
             }
-            let arg3%10: {} = context%0
+            let arg3%10: {} = context%2
             let arg4%11: {} = call @skate.http.websocket.upgrade#default.state(arg0%7, arg1%8, arg2%9, arg3%10)
             let arg5%12: string[] = call @skate.http.websocket.upgrade#default.protocols(arg0%7, arg1%8, arg2%9, arg3%10, arg4%11)
             call @skate.http.websocket.Response.upgrade(arg0%7, arg1%8, arg2%9, arg3%10, arg4%11, arg5%12)
         }
-        if(is_failure(result%13), call_value closure index.respond#1 [response%2](unwrap_failure(result%13)), unwrap_ok(result%13))
+        if(is_failure(result%13), call_value closure index.respond#1 [response%1](unwrap_failure(result%13)), unwrap_ok(result%13))
     }
 }
 
@@ -90,7 +90,7 @@ fn index.main(): { given: string, none: string, routed: string, socket: string, 
     }
     let response%17: Response = call @skate.test.createResponse()
     let routed%26: Response = {
-        let result%25: Result<Response, Error> = call @skate.http.Routes.dispatch(g15, Context {  }, {
+        let result%25: Result<Response, Error> = call @skate.http.Routes.dispatch(g15, {
             let arg0%18: Method = coerce("GET" to Method)
             let arg1%19: string = "/entries/7"
             let arg6%20: IpAddress | null = coerce(call index.parsed("2001:db8::17") to IpAddress | null)
@@ -99,7 +99,7 @@ fn index.main(): { given: string, none: string, routed: string, socket: string, 
             let arg4%23: bytes = call @skate.http.Request.create#default.body(arg0%18, arg1%19, arg2%21, arg3%22)
             let arg5%24: {} = call @skate.http.Request.create#default.params(arg0%18, arg1%19, arg2%21, arg3%22, arg4%23)
             call @skate.http.Request.create(arg0%18, arg1%19, arg2%21, arg3%22, arg4%23, arg5%24, arg6%20, type {})
-        }, response%17)
+        }, response%17, Context {  })
         if(is_failure(result%25), call_value closure index.main#1 [response%17](unwrap_failure(result%25)), unwrap_ok(result%25))
     }
     let socket%34: WebSocketClient = call @skate.test.connectWebSocket(g16, {
@@ -153,8 +153,8 @@ fn index.respond#1(error%0: Forbidden | UpgradeRequired): Response captures [res
 
 fn index.app(): Application<{}> {
     return {
-        let arg0%0: {} = record {  }
-        let arg1%1: (context: {}, request: Request, response: Response) => Response = index.respond
+        let arg0%0: (request: Request, response: Response, context: {}) => Response = index.respond
+        let arg1%1: {} = record {  }
         let arg2%2: (context: {}) => Result<void, Error> = call @skate.http.Application.create#default.onStart(arg0%0, arg1%1)
         call @skate.http.Application.create(arg0%0, arg1%1, arg2%2)
     }

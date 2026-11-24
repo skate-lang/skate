@@ -28,26 +28,26 @@ fn index.note (src/index.sk8) params=2 captures=0 frame=7
    15  Return r3
 
 fn index.text (src/index.sk8) params=2 captures=0 frame=5
-    ; r0=into r1=message
-    0  Move r3, r0                          ; 42:10
-    1  GetField r4, r1, .text, #1           ; 42:16
+    ; r0=message r1=into
+    0  Move r3, r1                          ; 42:10
+    1  GetField r4, r0, .text, #1           ; 42:16
     2  Call r3, index.note                  ; 42:5
     3  Move r2, r3
     4  Return r2
 
 fn index.which (src/index.sk8) params=2 captures=0 frame=5
-    ; r0=into r1=message
-    0  Move r3, r0                          ; 46:10
-    1  GetField r4, r1, .channel, #0        ; 46:16
+    ; r0=message r1=into
+    0  Move r3, r1                          ; 46:10
+    1  GetField r4, r0, .channel, #0        ; 46:16
     2  Call r3, index.note                  ; 46:5
     3  Move r2, r3
     4  Return r2
 
 fn index.missed (src/index.sk8) params=2 captures=0 frame=6
-    ; r0=into r1=channel
-    0  Move r3, r0                          ; 50:10
+    ; r0=channel r1=into
+    0  Move r3, r1                          ; 50:10
     1  LoadConst r5, "missed "              ; 50:16
-    2  ConcatStr r4, r5, r1
+    2  ConcatStr r4, r5, r0
     3  Call r3, index.note                  ; 50:5
     4  Move r2, r3
     5  Return r2
@@ -446,9 +446,9 @@ fn index.unsubscribed (src/index.sk8) params=0 captures=0 frame=18
    50  Return r6
 
 fn index.fussy (src/index.sk8) params=2 captures=0 frame=10
-    ; r0=into r1=message r2=result
-    0  Move r4, r0                          ; 138:14
-    1  GetField r5, r1, .text, #1           ; 138:20
+    ; r0=message r1=into r2=result
+    0  Move r4, r1                          ; 138:14
+    1  GetField r5, r0, .text, #1           ; 138:20
     2  Call r4, index.note                  ; 138:9
     3  Move r2, r4
     4  IsFailure r6, r2                     ; 138:5
@@ -458,7 +458,7 @@ fn index.fussy (src/index.sk8) params=2 captures=0 frame=10
     8  Return r8
     9  Return r7
    10  UnwrapOk r3, r2
-   11  GetField r4, r1, .text, #1           ; 139:9
+   11  GetField r4, r0, .text, #1           ; 139:9
    12  LoadConst r5, "bad"                  ; 139:25
    13  Eq r3, r4, r5                        ; 139:9
    14  JumpIfFalse r3, -> 20
@@ -1215,16 +1215,16 @@ fn index.writer#default.prefix (src/index.sk8) params=1 captures=0 frame=2
     1  Return r1
 
 fn index.replaced#1 (src/index.sk8) params=2 captures=0 frame=5
-    ; r0=into r1=message
-    0  Move r3, r0                          ; 113:55
+    ; r0=message r1=into
+    0  Move r3, r1                          ; 113:55
     1  LoadConst r4, ""                     ; 113:61
     2  Call r3, index.note                  ; 113:50
     3  Move r2, r3
     4  Return r2
 
 fn index.replaced#2 (src/index.sk8) params=2 captures=0 frame=5
-    ; r0=into r1=message
-    0  Move r3, r0                          ; 118:55
+    ; r0=message r1=into
+    0  Move r3, r1                          ; 118:55
     1  LoadConst r4, ""                     ; 118:61
     2  Call r3, index.note                  ; 118:50
     3  Move r2, r3
@@ -1238,9 +1238,9 @@ fn index.failed#1 (src/index.sk8) params=1 captures=0 frame=4
     3  Return r1
 
 fn index.lost#1 (src/index.sk8) params=2 captures=0 frame=7
-    ; r0=into r1=message
-    0  Move r3, r0                          ; 189:55
-    1  GetField r6, r1, .text, #1           ; 189:63
+    ; r0=message r1=into
+    0  Move r3, r1                          ; 189:55
+    1  GetField r6, r0, .text, #1           ; 189:63
     2  Call r6, @skate.string.string.byteLength
     3  Move r5, r6
     4  ToText r4, r5, s64                   ; 189:61

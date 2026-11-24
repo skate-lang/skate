@@ -99,9 +99,9 @@ fn index.local(count%0: integer): integer {
     return row%1.id#0
 }
 
-fn index.respond(context%0: {}, request%1: Request, response%2: Response): Response {
+fn index.respond(request%0: Request, response%1: Response, context%2: {}): Response {
     let user%3: User = call index.drafts()
-    return response%2
+    return response%1
 }
 
 fn lib.shapes.distance(a%0: Point, b%1: Point): float {
@@ -156,8 +156,8 @@ fn lib.shapes.origin(): Point {
 
 fn index.app(): Application<{}> {
     return {
-        let arg0%0: {} = record {  }
-        let arg1%1: (context: {}, request: Request, response: Response) => Response = index.respond
+        let arg0%0: (request: Request, response: Response, context: {}) => Response = index.respond
+        let arg1%1: {} = record {  }
         let arg2%2: (context: {}) => Result<void, Error> = call @skate.http.Application.create#default.onStart(arg0%0, arg1%1)
         call @skate.http.Application.create(arg0%0, arg1%1, arg2%2)
     }

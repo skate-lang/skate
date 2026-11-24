@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "an application, the entrypoint's exported `app`: `Application.create` holds a context built once and the functions the server calls, each given a context first; a test calls them with a context of its own, and one built without `onStart` gets one that returns `ok`"
+description: "an application, the entrypoint's exported `app`: `Application.create` holds a context built once and the functions the server calls, each given the context last; a test calls them with a context of its own, one built without `onStart` gets one that returns `ok`, and a record written out as the context takes the type `onRequest` names"
 ---
 global g15 app: Application<Context> = index.app
 global g16 bare: Application<Context> = lib.greeting.bare
@@ -17,7 +17,7 @@ dispatch r8 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBac
 dispatch r9 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
 
 fn index.answer(context%0: Context, path%1: string): string {
-    let sent%9: Response = call_value g15.onRequest#1(context%0, {
+    let sent%9: Response = call_value g15.onRequest#1({
         let arg0%2: Method = coerce("GET" to Method)
         let arg1%3: string = path%1
         let arg2%4: Query = call @skate.http.Request.create#default.query(arg0%2, arg1%3)
@@ -26,7 +26,7 @@ fn index.answer(context%0: Context, path%1: string): string {
         let arg5%7: {} = call @skate.http.Request.create#default.params(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6)
         let arg6%8: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7)
         call @skate.http.Request.create(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7, arg6%8, type {})
-    }, call @skate.test.createResponse())
+    }, call @skate.test.createResponse(), context%0)
     return add(add(to_text(sent%9.status#2), " "), {
         let result%10: Result<string, InvalidUtf8> = text_from_bytes(sent%9.body#1)
         if(is_failure(result%10), panic("text", cause: result%10), unwrap_ok(result%10))
@@ -58,8 +58,8 @@ fn lib.greeting.EmptyGreeting.message(self%0: EmptyGreeting): string {
     return "the greeting is empty"
 }
 
-fn lib.greeting.respond(context%0: Context, request%1: Request, response%2: Response): Response {
-    return call @skate.http.$M extends Message.setText(response%2, add(add(context%0.greeting#0, " "), request%1.url#3.path#3))
+fn lib.greeting.respond(request%0: Request, response%1: Response, context%2: Context): Response {
+    return call @skate.http.$M extends Message.setText(response%1, add(add(context%2.greeting#0, " "), request%0.url#3.path#3))
 }
 
 fn lib.greeting.prepare(context%0: Context): Result<void, Error> {
@@ -73,13 +73,13 @@ fn lib.greeting.prepare(context%0: Context): Result<void, Error> {
 }
 
 fn index.app(): Application<Context> {
-    return call @skate.http.Application.create(Context { "hello from the app" }, lib.greeting.respond, lib.greeting.prepare)
+    return call @skate.http.Application.create(lib.greeting.respond, Context { "hello from the app" }, lib.greeting.prepare)
 }
 
 fn lib.greeting.bare(): Application<Context> {
     return {
-        let arg0%0: Context = Context { "" }
-        let arg1%1: (context: Context, request: Request, response: Response) => Response = lib.greeting.respond
+        let arg0%0: (request: Request, response: Response, context: Context) => Response = lib.greeting.respond
+        let arg1%1: Context = Context { "" }
         let arg2%2: (context: Context) => Result<void, Error> = call @skate.http.Application.create#default.onStart(arg0%0, arg1%1)
         call @skate.http.Application.create(arg0%0, arg1%1, arg2%2)
     }

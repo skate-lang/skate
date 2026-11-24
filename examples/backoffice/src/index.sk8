@@ -103,16 +103,16 @@ export constant sweep = (context: Context): Result<void, Error> => {
 // On every notification, and whenever one may have been missed (the
 // connection dropped; this process fell behind), read the flags again,
 // or work the queue.
-constant onFlagsChanged = (context: Context, message: ChannelMessage): Result<void, Error> =>
+constant onFlagsChanged = (message: ChannelMessage, context: Context): Result<void, Error> =>
     loadFlags(context);
 
-constant onFlagsMissed = (context: Context, channel: string): Result<void, Error> =>
+constant onFlagsMissed = (channel: string, context: Context): Result<void, Error> =>
     loadFlags(context);
 
-constant onJobQueued = (context: Context, message: ChannelMessage): Result<void, Error> =>
+constant onJobQueued = (message: ChannelMessage, context: Context): Result<void, Error> =>
     sweep(context);
 
-constant onJobsMissed = (context: Context, channel: string): Result<void, Error> => sweep(context);
+constant onJobsMissed = (channel: string, context: Context): Result<void, Error> => sweep(context);
 
 // Subscribes first, then reads: a change made in between is a message
 // waiting for `onStart` to return, never one missed.
@@ -130,9 +130,9 @@ type NewOrder = { item: string };
 // notification in one transaction: Postgres sends the notification when
 // the transaction commits, and not at all if it rolls back.
 constant placeOrder = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => {
     constant order = try request.decodeJson(NewOrder);
     constant checkout = (context.flags.get().newCheckout) ? 'new' : 'classic';
@@ -149,19 +149,19 @@ constant placeOrder = (
 };
 
 constant respond = (
-    context: Context,
     request: Request,
     response: Response,
+    context: Context,
 ): Result<Response, Error> => {
     if (request.url.path == '/orders') {
-        return placeOrder(context, request, response);
+        return placeOrder(request, response, context);
     }
     return ok(response.setJson(Flags, context.flags.get()));
 };
 
 export constant app = Application.create(
     context = contextOn(db),
-    onRequest = (context: Context, request: Request, response: Response) =>
-        respond(context, request, response) ?? panic('the request failed'),
+    onRequest = (request: Request, response: Response, context: Context) =>
+        respond(request, response, context) ?? panic('the request failed'),
     onStart = start,
 );

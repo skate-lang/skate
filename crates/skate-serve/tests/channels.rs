@@ -260,7 +260,7 @@ constant pause = (span: Duration): void => {
     while (Timestamp.now() < until) {}
 };
 
-constant heard = (context: Context, message: ChannelMessage): Result<void, Error> => {
+constant heard = (message: ChannelMessage, context: Context): Result<void, Error> => {
     if (message.text == 'quiet') {
         return ok();
     }
@@ -275,7 +275,7 @@ constant heard = (context: Context, message: ChannelMessage): Result<void, Error
     return ok();
 };
 
-constant missed = (context: Context, channel: string): Result<void, Error> => {
+constant missed = (channel: string, context: Context): Result<void, Error> => {
     log('info', `missed {channel} by {context.label}`);
     return ok();
 };
@@ -290,7 +290,7 @@ ON_START
 
 constant param = (request: Request, name: string): string => request.url.query.get(name) ?? '';
 
-constant respond = (context: Context, request: Request, response: Response): Response => {
+constant respond = (request: Request, response: Response, context: Context): Response => {
     if (request.url.path == '/slow') {
         pause(Duration.fromSeconds(integer.parse(param(request, 's')) ?? panic('a number')));
         return response.setText(context.label);
@@ -315,8 +315,8 @@ constant respond = (context: Context, request: Request, response: Response): Res
 };
 
 export constant app = Application.create(
-    context = Context({ label: 'LABEL', cache }),
     onRequest = respond,
+    context = Context({ label: 'LABEL', cache }),
     onStart = prepare,
 );
 "
@@ -1263,14 +1263,14 @@ constant cache = Redis.configure('URL') ?? panic('configured');
 
 constant param = (request: Request, name: string): string => request.url.query.get(name) ?? '';
 
-constant join = (context: Context, socket: WebSocket, state: {}): Result<{}, Error> => {
+constant join = (socket: WebSocket, state: {}, context: Context): Result<{}, Error> => {
     context.members.add(socket, param(socket.request, 'group'));
     return ok(state);
 };
 
 constant member = WebSocketHandler.create(onOpen = join);
 
-constant respond = (context: Context, request: Request, response: Response): Response => {
+constant respond = (request: Request, response: Response, context: Context): Response => {
     if (request.url.path == '/socket') {
         constant upgraded = response.upgrade(request, member, context) ??
             return response.setText('refused');

@@ -18,7 +18,7 @@ use std::path::Path;
 /// The files that show a web `main` on purpose, with how many each
 /// holds.
 const ON_PURPOSE: &[(&str, usize, &str)] = &[
-    ("CHANGELOG.md", 2, "the release note says what is refused"),
+    ("CHANGELOG.md", 1, "the release note says what is refused"),
     (
         "corpus/features/application/rejects/old_main/src/index.sk8",
         2,
@@ -26,7 +26,7 @@ const ON_PURPOSE: &[(&str, usize, &str)] = &[
     ),
     (
         "corpus/features/application/rejects/old_main/diagnostics.snap",
-        3,
+        2,
         "E0725's feature case",
     ),
     (
@@ -51,12 +51,12 @@ const ON_PURPOSE: &[(&str, usize, &str)] = &[
     ),
     (
         "crates/skate-diagnostics/codes/E0725.md",
-        3,
+        2,
         "E0725's catalogue page",
     ),
     (
         "crates/skate-semantics/src/entrypoint.rs",
-        5,
+        4,
         "E0725's tests, and a `main` beside an `app`",
     ),
     (
@@ -173,8 +173,8 @@ fn nothing_serves_a_web_main() {
     assert!(
         wrong.is_empty(),
         "a `main` taking a request, which the server no longer calls:\n  {}\n\
-         Serve an `app` instead (`export constant app = Application.create(context = …, \
-         onRequest = respond);`), or, for a file that shows one on purpose, give its \
+         Serve an `app` instead (`export constant app = Application.create(onRequest = \
+         respond, context = …);`), or, for a file that shows one on purpose, give its \
          count and why in `ON_PURPOSE`.",
         wrong.join("\n  ")
     );

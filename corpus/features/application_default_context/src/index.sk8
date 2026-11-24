@@ -10,14 +10,14 @@ import @skate.http [Application, Request];
 import @skate.test [createResponse];
 
 export constant app = Application.create(
-    onRequest = (context, request, response) =>
+    onRequest = (request, response, context) =>
         response.setText(`Hello, world! {request.method} {request.url.path}`),
 );
 
 export constant main = (): { body: string, context: string } => {
     // Its type is `Application<{}>`: a context left out is `{}`.
     constant shared: {} = app.context;
-    constant response = app.onRequest(shared, Request.create('GET', '/hello'), createResponse());
+    constant response = app.onRequest(Request.create('GET', '/hello'), createResponse(), shared);
     return {
         body: string(response.body) ?? panic('text'),
         // allow L0021: `{}` is the whole value, with no field at all

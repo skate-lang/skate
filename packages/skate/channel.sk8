@@ -4,7 +4,7 @@
 //!
 //! The runtime keeps the connection that listens, **and each message
 //! starts a short, ordinary run**, as a request does, calling the
-//! function the program subscribed with, the context first. A
+//! function the program subscribed with, the context last. A
 //! subscription is made once, usually in the app's `onStart`, and from
 //! then on the runtime calls `onMessage` for each message, as it calls
 //! `onRequest` for each request. Nothing waits for a message: there is
@@ -29,10 +29,10 @@
 //!     return ok();
 //! };
 //!
-//! constant changed = (prices: Prices, message: ChannelMessage): Result<void, Error> => reload(prices);
+//! constant changed = (message: ChannelMessage, prices: Prices): Result<void, Error> => reload(prices);
 //!
 //! // Some changes may not have reached this process: read from the source.
-//! constant missed = (prices: Prices, channel: string): Result<void, Error> => reload(prices);
+//! constant missed = (channel: string, prices: Prices): Result<void, Error> => reload(prices);
 //!
 //! // In the app's `onStart`: listen, then fill the list.
 //! constant listen = (prices: Prices): Result<void, Error> => {
@@ -255,12 +255,13 @@ export constant Channel.configure = (
     pattern: boolean = false,
 ): Result<Channel, ConfigurationError> => native;
 
-/// From now on, in this process, `onMessage(context, message)` runs once
+/// From now on, in this process, `onMessage(message, context)` runs once
 /// per message on the channel, **one at a time, in the order they
 /// arrived**, each as a run of its own; messages on other channels run
-/// side by side. Both functions return `Result<void, Error>`.
+/// side by side. Both functions return `Result<void, Error>`, and take
+/// the context last, so one that doesn't need it leaves it off.
 ///
-/// **`onMissed(context, channel)` is required.** It runs whenever
+/// **`onMissed(channel, context)` is required.** It runs whenever
 /// messages may have been lost, and means "anything before now may not
 /// have reached you: put yourself right from the source": a cache
 /// reloads, a page is told to fetch again. It runs when the connection
@@ -268,8 +269,9 @@ export constant Channel.configure = (
 /// ([The connection underneath](#connection)), when a message was too
 /// large or not UTF-8 text, and when a subscription that wasn't live as
 /// `subscribe` returned becomes live. A subscriber that truly loses
-/// nothing says so where a reader can see it: `(context, channel) => ok()`.
-/// Leaving it out is E0401, with that line as the fix.
+/// nothing says so where a reader can see it: `() => ok()`, which takes
+/// neither, since a function may leave off the parameters it doesn't
+/// use. Leaving it out is E0401, with that line as the fix.
 ///
 /// `context` is kept as it is now, as a timer's is, and one holding a
 /// `Lock` the subscribing request holds panics, naming where it is.
@@ -283,8 +285,8 @@ export constant Channel.configure = (
 export constant subscribe = (
     self: Channel,
     context: $Context,
-    onMessage: (context: $Context, message: ChannelMessage) => Result<void, Error>,
-    onMissed: (context: $Context, channel: string) => Result<void, Error>,
+    onMessage: (message: ChannelMessage, context: $Context) => Result<void, Error>,
+    onMissed: (channel: string, context: $Context) => Result<void, Error>,
 ): void => native;
 
 /// Stops this version's subscription: no message that arrives from now
