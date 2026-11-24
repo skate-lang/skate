@@ -35,3 +35,15 @@ if [ -n "$sk8_files" ]; then
                 "Fix them (\`skate check --write\` formats and makes the safe fixes), stage the changes and commit again."
     done
 fi
+
+# A standard-library file with a `//!` comment has its page written by
+# `skate doc`, and the committed page must be what it writes now. The
+# check reads the working tree, as the rest of this hook does.
+std_files=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMD -- 'packages/skate/')
+if [ -n "$std_files" ]; then
+    if ! output=$(cargo test --quiet -p skate-conformance --test std_pages 2>&1); then
+        printf '%s\n' "$output" >&2
+        fail "a standard-library page isn't what \`skate doc\` writes from its file (above)." \
+            "Run \`make docs\`, stage the pages it writes and commit again."
+    fi
+fi
