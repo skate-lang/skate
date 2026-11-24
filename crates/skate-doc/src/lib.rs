@@ -25,7 +25,8 @@
 //! setter or union alternative is shown in its type's signature, so a
 //! link to one goes to its type. A `[Name]` link is written as a link to
 //! the page and heading that name has: `#Redis.call` on the same page,
-//! `http.md#Response.setHeader` on another file's.
+//! `http.md#Response.setHeader` on another file's, or `http.md` while
+//! that file has no `//!` and its page is written by hand.
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -725,9 +726,24 @@ impl<'a> PageWriter<'a> {
         };
         if module == self.docs.module {
             Ok(format!("#{anchor}"))
-        } else {
+        } else if self.is_written(module) {
             Ok(format!("{page}#{anchor}"))
+        } else {
+            Ok(page)
         }
+    }
+
+    /// Whether `skate doc` writes the page of the std file `module`: it
+    /// does for a file with a `//!` comment. A page written by hand
+    /// doesn't have an item's heading ids, so a link to its item goes to
+    /// the page, and to the heading once the file has its `//!` and its
+    /// page is written again.
+    fn is_written(&self, module: &str) -> bool {
+        self.analysis
+            .docs
+            .files
+            .iter()
+            .any(|file| file.module == module && file.doc.is_some())
     }
 
     /// E0770: a heading in a doc comment written without an id.

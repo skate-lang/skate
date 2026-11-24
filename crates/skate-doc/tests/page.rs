@@ -7,7 +7,9 @@
 //! heading below that, a union with a documented alternative, a record
 //! type with a documented field and a private one, an associated and a
 //! `self` function, a constant, an error type, and `[Name]` links to
-//! items of its own, to a member, and to another file's type.
+//! items of its own, to a member, and to two other files' items: one
+//! whose page `skate doc` writes, linked at its heading, and one whose
+//! page is written by hand, linked at the page.
 
 use skate_doc::{Refusal, render_page};
 
@@ -92,7 +94,8 @@ type Badge = {
 }
 ```
 
-A label: its text and its colour, shown for a [`Duration`](timestamp.md#Duration).
+A label: its text and its colour, shown for a [`Duration`](timestamp.md) and read
+with [`Toml.decode`](toml.md#Toml.decode).
 
 - `text: string`: What it says, at most [`maximumLength`](#maximumLength) characters.
 
@@ -198,7 +201,8 @@ type Badge = {
 }
 ```
 
-A label: its text and its colour, shown for a [`Duration`](timestamp.md#Duration).
+A label: its text and its colour, shown for a [`Duration`](timestamp.md) and read
+with [`Toml.decode`](toml.md#Toml.decode).
 
 - `text: string`: What it says, at most [`maximumLength`](#maximumLength) characters.
 
@@ -294,9 +298,9 @@ fn a_file_with_errors_has_no_page() {
     assert_eq!(
         refuse("drawn: 0 }", "drawn: '0' }"),
         r#"error[E0304]: expected `integer`, found `string`
-   ╭▸ tests/fixtures/badges.sk8:37:44
+   ╭▸ tests/fixtures/badges.sk8:39:44
    │
-37 │     return ok(Badge({ text, colour, drawn: '0' }));
+39 │     return ok(Badge({ text, colour, drawn: '0' }));
    │                                            ━━━ this is `string`
    │
    ├ note: Skate never converts values implicitly: a value is used where its type fits.
@@ -311,9 +315,9 @@ fn a_file_that_does_not_parse_has_no_page() {
     assert_eq!(
         refuse("export constant draw", "export constant draw draw"),
         r#"error[E0100]: expected `=` and a value, found the name `draw`
-   ╭▸ tests/fixtures/badges.sk8:41:22
+   ╭▸ tests/fixtures/badges.sk8:43:22
    │
-41 │ export constant draw draw = (self: Badge): string => `[{self.text}]`;
+43 │ export constant draw draw = (self: Badge): string => `[{self.text}]`;
    │                      ━━━━ expected `=` and a value
    │
    ├ note: A declaration gives its name a value with `=`.
@@ -436,7 +440,7 @@ fn a_heading_cannot_have_an_items_id() {
 14 │ //! ## In colour {#Badge}
    │     ━━━━━━━━━━━━━━━━━━━━━ a second heading with this id
    ‡
-27 │ export type Badge = {
+29 │ export type Badge = {
    │             ───── this item's heading has it
    │
    ╰ help: give the heading in the doc comment another id: an item's heading has the item's name as its id

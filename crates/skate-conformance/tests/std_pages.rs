@@ -97,12 +97,12 @@ fn a_stale_or_missing_page_says_to_run_make_docs() {
         compare_page(&generated, &source, Some(&edited)),
         Err(format!(
             "docs/{0}/std/qr.md isn't what `skate doc` writes from packages/skate/qr.sk8: it \
-             differs from line 70. Run `make docs` to write it again, and commit the page with \
+             differs from line 71. Run `make docs` to write it again, and commit the page with \
              the file. (A change made to the page by hand belongs in the file's doc comments.)",
             read_docs_version()
         ))
     );
-    assert_eq!(page.lines().nth(69), Some("The badge as text, `[new]`."));
+    assert_eq!(page.lines().nth(70), Some("The badge as text, `[new]`."));
 
     assert_eq!(
         compare_page(&generated, &source, None),
