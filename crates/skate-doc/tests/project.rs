@@ -306,6 +306,32 @@ fn a_project_that_does_not_check_has_no_page() {
     );
 }
 
+/// An error in the project's settings stops the page as one in its code
+/// does, shown in `skate.toml` as `skate check` shows it.
+#[test]
+fn a_project_whose_settings_have_errors_has_no_page() {
+    let folder = copy_shelf("broken-settings");
+    write(
+        &folder,
+        "skate.toml",
+        "[project]\nskate = '0.3'\n\n[files]\nread = 3\n",
+    );
+    let refusal = render_page(&folder.join("src/index.sk8"), 1).unwrap_err();
+    assert_eq!(
+        describe(refusal),
+        r#"error[E0702]: `read` is a list of files and folders, such as `['guestbook.sqlite', 'uploads/']`
+  ╭▸ skate.toml:5:8
+  │
+5 │ read = 3
+  │        ━ this is a whole number
+  │
+  ├ note: A page is written only when its whole project has no errors, so this stops `index`'s page too.
+  ╰ help: `skate explain config` shows every setting with its default
+
+"#
+    );
+}
+
 /// A link to another file's item that file doesn't export names nothing
 /// the linking file can see, as `skate check` says (L0012), and here
 /// it's an error.
