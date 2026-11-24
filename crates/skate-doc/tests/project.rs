@@ -69,14 +69,14 @@ fn copy_shelf(name: &str) -> PathBuf {
 const INDEX: &str = r#"# index
 
 ```sk8
-import index [Shelf, lendFrom];
+import index [Shelf, lendFrom, returnTo];
 ```
 
 A shelf of books, some of them lent out with [`lib.books.lend`](lib/books.md#lend).
 
 **On this page:** [Types](#types) · [Functions and constants](#functions-and-constants)
 
-**All names:** [`Shelf`](#Shelf) · [`lendFrom`](#lendFrom)
+**All names:** [`Shelf`](#Shelf) · [`lendFrom`](#lendFrom) · [`returnTo`](#returnTo)
 
 ## Types {#types}
 
@@ -100,6 +100,14 @@ constant lendFrom = (shelf: Shelf, book: Book): Shelf
 ```
 
 The [`Shelf`](#Shelf) with `book` lent out for a [`Loan.length`](lib/books.md#Loan).
+
+### returnTo {#returnTo}
+
+```sk8
+constant returnTo = (shelf: Shelf, book: Book): Shelf
+```
+
+The [`Shelf`](#Shelf) with `book` back on it.
 
 Source: `src/index.sk8`
 "#;
@@ -285,9 +293,9 @@ fn a_project_that_does_not_check_has_no_page() {
     assert_eq!(
         describe(refusal),
         r#"error[E0304]: expected `Book[]`, found `Loan[]`
-   ╭▸ src/index.sk8:10:20
+   ╭▸ src/index.sk8:11:20
    │
-10 │     Shelf({ books: shelf.loans, loans: [...shelf.loans, lend(book)] });
+11 │     Shelf({ books: shelf.loans, loans: [...shelf.loans, lend(book)] });
    │                    ━━━━━━━━━━━ this is `Loan[]`
    │
    ├ note: Skate never converts values implicitly: a value is used where its type fits.
