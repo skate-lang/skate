@@ -1,4 +1,4 @@
-//! `@skate.http`'s WebSockets (decisions: *WebSockets and pub/sub*, 1 to
+//! `@skate.http.websocket`'s WebSockets (decisions: *WebSockets and pub/sub*, 1 to
 //! 6, 11 to 15, and the `on*` names): `upgrade`, which accepts one, the
 //! `WebSocket` a handler's function is given, and the runs a connection's
 //! events are; and `@skate.test`'s `connectWebSocket`, which drives them
@@ -36,15 +36,15 @@ use crate::timers::{Held, held_by_run};
 use crate::{Natives, panic, wrong};
 
 pub(crate) const NATIVES: Natives = &[
-    ("@skate.http.checkHandshake", check_handshake),
-    ("@skate.http.accept", accept),
-    ("@skate.http.WebSocket.sendText", send_text),
-    ("@skate.http.WebSocket.sendJson", send_json),
-    ("@skate.http.WebSocket.sendBytes", send_bytes),
-    ("@skate.http.WebSocket.close", close),
-    ("@skate.http.WebSocket.protocol", protocol),
-    ("@skate.http.WebSocket.request", request),
-    ("@skate.http.WebSocket.id", id),
+    ("@skate.http.websocket.checkHandshake", check_handshake),
+    ("@skate.http.websocket.accept", accept),
+    ("@skate.http.websocket.WebSocket.sendText", send_text),
+    ("@skate.http.websocket.WebSocket.sendJson", send_json),
+    ("@skate.http.websocket.WebSocket.sendBytes", send_bytes),
+    ("@skate.http.websocket.WebSocket.close", close),
+    ("@skate.http.websocket.WebSocket.protocol", protocol),
+    ("@skate.http.websocket.WebSocket.request", request),
+    ("@skate.http.websocket.WebSocket.id", id),
     ("@skate.test.connectWebSocket", connect),
     ("@skate.test.WebSocketClient.response", client_response),
     ("@skate.test.WebSocketClient.sendText", client_send_text),

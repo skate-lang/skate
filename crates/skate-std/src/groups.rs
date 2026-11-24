@@ -1,4 +1,4 @@
-//! `@skate.http`'s `ConnectionGroups`: named groups of this process's
+//! `@skate.http.websocket`'s `ConnectionGroups`: named groups of this process's
 //! open connections, for sending one message to many with no run per
 //! recipient (decisions: *WebSockets and pub/sub*, 13 and 29).
 //!
@@ -28,14 +28,14 @@ use crate::websocket::{closing, outbound_of};
 use crate::{Natives, panic, wrong};
 
 pub(crate) const NATIVES: Natives = &[
-    ("@skate.http.ConnectionGroups.create", create),
-    ("@skate.http.ConnectionGroups.add", add),
-    ("@skate.http.ConnectionGroups.remove", remove),
-    ("@skate.http.ConnectionGroups.sendText", send_text),
-    ("@skate.http.ConnectionGroups.sendJson", send_json),
-    ("@skate.http.ConnectionGroups.close", close),
-    ("@skate.http.ConnectionGroups.closeAll", close_all),
-    ("@skate.http.ConnectionGroups.count", count),
+    ("@skate.http.websocket.ConnectionGroups.create", create),
+    ("@skate.http.websocket.ConnectionGroups.add", add),
+    ("@skate.http.websocket.ConnectionGroups.remove", remove),
+    ("@skate.http.websocket.ConnectionGroups.sendText", send_text),
+    ("@skate.http.websocket.ConnectionGroups.sendJson", send_json),
+    ("@skate.http.websocket.ConnectionGroups.close", close),
+    ("@skate.http.websocket.ConnectionGroups.closeAll", close_all),
+    ("@skate.http.websocket.ConnectionGroups.count", count),
 ];
 
 /// The longest a group's name may be, in bytes of UTF-8.

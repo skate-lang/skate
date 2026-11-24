@@ -26,8 +26,8 @@ import @skate.http [
     Request,
     Response,
     Routes,
-    Status,
 ];
+import @skate.http.status [Status];
 import @skate.process [Environment, Timers];
 import @skate.sql [sql, Database];
 import @skate.timestamp [Duration, Timestamp];

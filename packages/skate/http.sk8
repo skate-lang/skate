@@ -1,9 +1,12 @@
 //! Requests and responses for web mode: the app the server serves, the
-//! routes that answer its requests, WebSockets and event streams that
-//! stay open after the request that opened them, and requests to other
-//! services. `import @skate.http [Application, Routes];`
+//! routes that answer its requests, event streams that stay open after
+//! the request that opened them, and requests to other services.
+//! `import @skate.http [Application, Routes];`
 //!
-//! Requests share nothing, and web mode is fully synchronous.
+//! Requests share nothing, and web mode is fully synchronous. WebSockets,
+//! and the groups that send one message to many connections, are in
+//! [@skate.http.websocket.sk8]; status codes by name are in
+//! [@skate.http.status.sk8].
 //!
 //! ## An app {#app}
 //!
@@ -150,7 +153,8 @@
 //!   `no entry {id}` })``. Extending one keeps its status and its message
 //!   (`type MissingEntry extends NotFound = { id: integer }`); an error
 //!   with a message of its own extends [HttpError].
-//! - **Status codes have names** as associated constants on [Status]:
+//! - **Status codes have names** as associated constants on [Status],
+//!   from [@skate.http.status.sk8]:
 //!   `response.setStatus(Status.notImplemented)`; they're plain
 //!   `integer`s (every standard code, named after its RFC 9110 reason
 //!   phrase).
@@ -288,224 +292,6 @@
 //! the percent-encoding they use. A session, kept on the server under a
 //! cookie, is [@skate.session.SessionStore]'s.
 //!
-//! ## WebSockets {#websockets}
-//!
-//! **A WebSocket (RFC 6455) is accepted by an ordinary `GET` handler,
-//! and then held by the server on its own threads, with no worker
-//! waiting on it.** Each thing that happens to the connection (it opened,
-//! a message arrived, it closed) is a short, ordinary run of its own,
-//! under the request limits, calling one of its handler's functions with
-//! the context and the state the connection keeps. The state a function
-//! returns is the one the next is given.
-//!
-//! ```sk8
-//! import @skate.log [log];
-//!
-//! type Context = { greeting: string };
-//!
-//! // What this connection remembers between its messages.
-//! type Count = { seen: integer };
-//!
-//! constant answer = (
-//!     context: Context,
-//!     socket: WebSocket,
-//!     state: Count,
-//!     text: string,
-//! ): Result<Count, Error> => {
-//!     constant seen = state.seen + 1;
-//!     try socket.sendText(`{context.greeting}, message {seen}: {text}`);
-//!     return ok(Count({ seen }));
-//! };
-//!
-//! constant goodbye = (
-//!     context: Context,
-//!     socket: WebSocket,
-//!     state: Count,
-//!     closed: Closed,
-//! ): Result<void, Error> => {
-//!     log('info', `closed {closed.code} after {state.seen} messages`);
-//!     return ok();
-//! };
-//!
-//! constant counter = WebSocketHandler.create(onTextMessage = answer, onClose = goodbye);
-//!
-//! constant handleSocket = (
-//!     context: Context,
-//!     request: Request,
-//!     response: Response,
-//! ): Result<Response, Error> => response.upgrade(request, counter, context, Count({ seen: 0 }));
-//!
-//! constant pages = Routes.create(Context).add('GET', '/socket', handleSocket);
-//!
-//! constant respond = (context: Context, request: Request, response: Response): Response =>
-//!     pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
-//!
-//! export constant app = Application.create(context = Context({ greeting: 'hello' }), onRequest = respond);
-//! ```
-//!
-//! - **[Response.upgrade] accepts one**, and there's no
-//!   `Routes.addWebSocket`: the route is an ordinary `GET`. Its handler is
-//!   a [WebSocketHandler], a plain record of functions.
-//! - **One connection's runs happen one at a time, in order**: `onOpen`,
-//!   each message as it arrived, then `onClose`. Different connections'
-//!   run side by side, on any worker.
-//! - **The state is the connection's own memory**: which room it's in, a
-//!   counter, how far a protocol has got. It's any `Data` (a function or a
-//!   `Database` is refused, E0416; handles belong in the context), `{}`
-//!   when `upgrade` is given none, frozen between runs, and gone when the
-//!   connection ends. It's never the visitor, which is the session, read
-//!   live in any run with `context.sessions.read(socket.request)`. **A
-//!   state over `websockets.state`** (16KB by default, counted as a
-//!   `Shared` value's copy is) fails the run that returned it.
-//! - **`context`, `state` and the request are kept with the connection,
-//!   frozen**, as a timer's context is: a context holding something only
-//!   the accepting run can use, such as a `Lock` it holds, panics in
-//!   `upgrade`, naming where it is (`context.guard`).
-//! - **Sending queues a message and returns at once**
-//!   ([WebSocket.sendText], [WebSocket.sendJson], [WebSocket.sendBytes]):
-//!   sending never waits for the client, and messages of both kinds arrive
-//!   in the order they were sent. **One verb per kind**, as `setText` and
-//!   `setBody` are, since a function can't take `string | bytes`: there's
-//!   no bare `send`, and `bytes` given to `sendText` (or text to
-//!   `sendBytes`) is a type error that suggests the other. There's no
-//!   `bufferedAmount`, and no `binaryType`: Skate has one `bytes`.
-//!   **`websockets.message` applies to binary messages as to text** (over
-//!   it: 1009, checked as the pieces arrive), and a message of either kind
-//!   counts against its run's `[limits] memory`, as a value the run made
-//!   would. A group sends text only ([ConnectionGroups.sendText],
-//!   [ConnectionGroups.sendJson]): a binary message goes to one socket.
-//! - **A connection that lasts as long as its session** is the handler
-//!   wrapped by [@skate.session.SessionStore.guard], where the connection
-//!   is accepted: ending the session closes it with 3000
-//!   (`CloseCode.unauthorized`), and while it's open the session doesn't
-//!   go idle. An event changes the session with
-//!   [@skate.session.SessionStore.updateExisting], given `socket.request`.
-//! - **A function that fails** (returns an error, panics, runs out of time
-//!   or memory) or returns a state over `websockets.state` is logged at
-//!   `error` with its trace, under the handshake's reference, and the
-//!   connection is closed with 1011 (internal error); `onClose` still
-//!   runs, with the last state that was returned. The server logs each
-//!   close it chose itself, with the reason: `GET /socket closed 1011
-//!   after 4s: an event's run failed`.
-//! - **A reload closes the old version's connections with 1012, a
-//!   shutdown every connection with 1001**, each after its run in flight,
-//!   and `onClose` runs either way, on the version that accepted the
-//!   connection (see [*Reloading*](../tools/reloading.md)): a client
-//!   reconnects on either, to the version serving then. Nothing moves a
-//!   connection to the new version. A connection's log lines all carry
-//!   its handshake's reference (see [*The log*](../tools/log.md)).
-//! - **Testing one:** `connectWebSocket(app, request)` from `@skate.test`
-//!   sends `request` to the app as a handshake, adding the handshake's
-//!   headers (give it `origin` and `host` to test the check), and returns
-//!   a `WebSocketClient`: `client.response` is what the app answered (the
-//!   101, or the refusal), and if it upgraded, the connection is open and
-//!   `onOpen` has run. `client.sendText(text)` runs `onTextMessage` there
-//!   and then, as a run of its own, so `client.received`, every text
-//!   message the server sent so far, has its answer on the next line;
-//!   `client.sendBytes(data)` runs `onBinaryMessage` the same way, and
-//!   `client.receivedBytes` is every binary message, as `bytes` (two
-//!   lists, since one of text and bytes together can't be typed);
-//!   `client.close(code, reason)` closes from the client's side, running
-//!   `onClose`; `client.closed` is how it ended, by either side, or
-//!   `null`. There's no network, no server and no waiting. The profile's
-//!   `[websockets]` limits apply with the server's codes (1009 for a
-//!   message over `message`, 1011 for a state over `state`, 1013 past
-//!   `buffer`), and a failure is logged as the server logs it, for
-//!   `readLog()` to read. A handler's functions are also just functions,
-//!   which a test can call with a context of its own.
-//!
-//! ## Groups of connections {#connection-groups}
-//!
-//! **[ConnectionGroups] sends one message to many connections, with no
-//! run per connection.** A group is a name and the open connections in
-//! it: a group per user (`user:{id}`) is how one user's tabs are reached,
-//! a group per page how everyone watching it is. Sending to a group
-//! appends the message to each member's queue on the sending run's
-//! thread, and the server's own threads write it, so sending to ten
-//! thousand connections is ten thousand appends, not ten thousand runs.
-//!
-//! ```sk8
-//! type Context = { groups: ConnectionGroups };
-//!
-//! // Which order a page is watching.
-//! type Watching = { order: integer };
-//!
-//! // Puts the page's connection in its order's group as it opens.
-//! constant follow = (context: Context, socket: WebSocket, state: Watching): Result<Watching, Error> => {
-//!     context.groups.add(socket, `order:{state.order}`);
-//!     return ok(state);
-//! };
-//!
-//! constant watcher = WebSocketHandler.create(onOpen = follow);
-//!
-//! constant watch = (
-//!     context: Context,
-//!     request: Request<{ id: integer }>,
-//!     response: Response,
-//! ): Result<Response, Error> =>
-//!     response.upgrade(request, watcher, context, Watching({ order: request.params.id }));
-//!
-//! // An ordinary request, with no connection of its own: every page
-//! // watching the order hears that it shipped.
-//! constant ship = (
-//!     context: Context,
-//!     request: Request<{ id: integer }>,
-//!     response: Response,
-//! ): Result<Response, Error> => {
-//!     context.groups.sendJson(`order:{request.params.id}`, type { status: string }, { status: 'shipped' });
-//!     return ok(response.setText('shipped'));
-//! };
-//!
-//! constant pages = Routes.create(Context)
-//!     .add('GET', '/orders/:id/watch', watch)
-//!     .add('POST', '/orders/:id/ship', ship);
-//!
-//! constant respond = (context: Context, request: Request, response: Response): Response =>
-//!     pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));
-//!
-//! export constant app = Application.create(
-//!     context = Context({ groups: ConnectionGroups.create() }),
-//!     onRequest = respond,
-//! );
-//! ```
-//!
-//! - **Groups are kept in this process's memory**: no I/O, so nothing
-//!   here can fail or returns a `Result`, and nothing is shared with
-//!   another process (the browsers connected to other processes are
-//!   reached through a channel, by a
-//!   [@skate.broadcast.Broadcast]). **Make them at the top
-//!   level and pass them in the context**, so a request's handler, a
-//!   timer and a connection's own functions all reach the same groups;
-//!   ones made while a request, a timer or a connection's event runs go
-//!   when it's done, and using them after panics. Two `ConnectionGroups` share no names, so two
-//!   libraries can't collide on one and a test's are its own. **Each
-//!   version of the program has its own**, as it has its own top-level
-//!   values: after a reload, the new version's code sends to the new
-//!   version's groups, and the connections the old version accepted stay
-//!   in the old one's.
-//! - **Only the server's code adds a connection to a group**: a client
-//!   can't name a group and listen; it asks, and a handler decides.
-//! - **Every member sees one order**, and a sender that's a member gets
-//!   its own message. A handler that adds its connection, then reads the
-//!   current state and sends it, may send an update the state already
-//!   holds, but can't miss one.
-//! - **A connection leaves every group it's in when it closes**, however
-//!   it closed, so a group holds only open connections and a send after a
-//!   member closed reaches the others. A count across processes is the
-//!   program's to keep, in a store.
-//! - **An event stream is a member like a WebSocket**
-//!   ([Event streams](#event-streams)): `add` and `remove` take either,
-//!   one group may hold both, a send reaches both with no run, and `close`
-//!   and `closeAll` end a stream (a stream has no code, so the code and
-//!   reason are a WebSocket's only).
-//! - **Testing:** a `WebSocketClient` reads what was sent to it, by its
-//!   own connection's functions or by a group, when the test next uses it
-//!   (`received`, `closed`, `sendText`, `close`), and a close a group sent
-//!   closes it then, running `onClose`. So a client the test doesn't use
-//!   isn't reading, and falls behind as a slow one would. The test's own
-//!   code can send to a group, and call `app.onRequest(…)` to send from a
-//!   request.
-//!
 //! ## Event streams {#event-streams}
 //!
 //! **An event stream (server-sent events) is a WebSocket with nothing
@@ -515,9 +301,13 @@
 //! and nothing else, reconnecting by itself when the stream ends, so it's
 //! the simplest way to push to a page: a progress bar, a feed, a count.
 //! Its handler hears that it opened and that it closed, each a short run
-//! of its own, and a group feeds it as it feeds a WebSocket.
+//! of its own, and a group
+//! ([@skate.http.websocket.ConnectionGroups]) feeds it as it feeds a
+//! WebSocket.
 //!
 //! ```sk8
+//! import @skate.http.websocket [ConnectionGroups];
+//!
 //! type Context = { groups: ConnectionGroups };
 //!
 //! type Progress = { done: integer, total: integer };
@@ -644,7 +434,7 @@
 //!   for a whole table, for an API called with a token rather than
 //!   cookies. There is no switch per route: a caller that isn't a browser
 //!   already passes.
-//! - A WebSocket's handshake is a `GET`, so [Response.upgrade] checks its
+//! - A WebSocket's handshake is a `GET`, so [@skate.http.websocket.Response.upgrade] checks its
 //!   `Origin` itself.
 //!
 //! ## The client's address {#client-address}
@@ -772,6 +562,7 @@
 import @skate.embed [EmbeddedFile];
 import @skate.errors [ConfigurationError, ConnectError, DecodeError, Validator];
 import @skate.html [Html];
+import @skate.http.status [Status];
 import @skate.json [InvalidJson];
 import @skate.log [log];
 import @skate.network [IpAddress];
@@ -1014,60 +805,6 @@ export type Response extends Message = { status: integer = 200 };
 /// answers any `HttpError` with both, whatever its type.
 export type HttpError extends Error = { getter status: integer };
 
-/// Status codes by name: `response.setStatus(Status.notImplemented)`. They're
-/// plain `integer`s, so any other code works too. The standard codes
-/// (RFC 9110, and 429 from RFC 6585), named after their reason phrases.
-export type Status = integer;
-// Informational.
-export constant Status.continue = 100;
-export constant Status.switchingProtocols = 101;
-// Success.
-export constant Status.ok = 200;
-export constant Status.created = 201;
-export constant Status.accepted = 202;
-export constant Status.nonAuthoritativeInformation = 203;
-export constant Status.noContent = 204;
-export constant Status.resetContent = 205;
-export constant Status.partialContent = 206;
-// Redirection.
-export constant Status.multipleChoices = 300;
-export constant Status.movedPermanently = 301;
-export constant Status.found = 302;
-export constant Status.seeOther = 303;
-export constant Status.notModified = 304;
-export constant Status.temporaryRedirect = 307;
-export constant Status.permanentRedirect = 308;
-// Client errors.
-export constant Status.badRequest = 400;
-export constant Status.unauthorized = 401;
-export constant Status.paymentRequired = 402;
-export constant Status.forbidden = 403;
-export constant Status.notFound = 404;
-export constant Status.methodNotAllowed = 405;
-export constant Status.notAcceptable = 406;
-export constant Status.proxyAuthenticationRequired = 407;
-export constant Status.requestTimeout = 408;
-export constant Status.conflict = 409;
-export constant Status.gone = 410;
-export constant Status.lengthRequired = 411;
-export constant Status.preconditionFailed = 412;
-export constant Status.contentTooLarge = 413;
-export constant Status.uriTooLong = 414;
-export constant Status.unsupportedMediaType = 415;
-export constant Status.rangeNotSatisfiable = 416;
-export constant Status.expectationFailed = 417;
-export constant Status.misdirectedRequest = 421;
-export constant Status.unprocessableContent = 422;
-export constant Status.upgradeRequired = 426;
-export constant Status.tooManyRequests = 429;
-// Server errors.
-export constant Status.internalServerError = 500;
-export constant Status.notImplemented = 501;
-export constant Status.badGateway = 502;
-export constant Status.serviceUnavailable = 503;
-export constant Status.gatewayTimeout = 504;
-export constant Status.httpVersionNotSupported = 505;
-
 /// The request's body isn't the kind of content asked for: `contentType`
 /// is what the request said it is (`null` if it didn't say), and
 /// `contentEncoding` how it was compressed, when it was: a reader takes
@@ -1163,6 +900,16 @@ export type MethodNotAllowed extends HttpError = {
     allowed: Method[],
     getter message: string = (self) => `this page answers {self.allowed.join(', ')}`,
     getter status: integer = (self) => Status.methodNotAllowed,
+};
+
+/// A request [@skate.http.websocket.Response.upgrade] can't accept: not a WebSocket handshake,
+/// or one offering only subprotocols the server doesn't speak. `answer`
+/// sends it as a 426, with the `upgrade` and `sec-websocket-version`
+/// headers a handshake needs.
+export type UpgradeRequired extends HttpError = {
+    reason: string,
+    getter message: string = (self) => self.reason,
+    getter status: integer = (self) => Status.upgradeRequired,
 };
 
 /// A request's body that isn't JSON at all: an `InvalidJson` that's the
@@ -1998,268 +1745,6 @@ export constant decodeJson = (
     maxIssues: integer | null = 100,
 ): Result<$Body, InvalidJson | DecodeError> => native;
 
-// WebSockets (RFC 6455): a connection a `GET` handler accepts with
-// `response.upgrade(…)`, which the server then holds on its own threads,
-// with no worker waiting on it. Each thing that happens to it (it
-// opened, a message arrived, it closed) is a short run of its own,
-// calling one of its handler's functions with the context and the state
-// the connection keeps; the state that function returns is the one the
-// next is given. One connection's runs happen one at a time, in order;
-// different connections' run side by side.
-
-/// An open WebSocket connection, as a handler's function is given it
-/// ([WebSockets](#websockets)).
-export type WebSocket = native;
-
-/// Queues `text` as one message and returns at once: it never waits for
-/// the client, and messages of both kinds arrive in the order they were
-/// sent. Fails only when the connection is closed or closing (in
-/// `onClose` too). A client that falls more than `websockets.buffer`
-/// behind is closed with 1013 (try again later) rather than sent less.
-export constant sendText = (self: WebSocket, text: string): Result<void, WebSocketClosed> => native;
-
-/// `value` written as JSON, as `setJson` writes a body, and sent as text.
-export constant sendJson = (
-    self: WebSocket,
-    $Value: type extends Data,
-    value: $Value,
-): Result<void, WebSocketClosed> => native;
-
-/// Queues `data` as one binary message, byte for byte, and returns at
-/// once, as `sendText` does with text and under the same
-/// `websockets.buffer`. A connection can send both kinds, in any order.
-export constant sendBytes = (self: WebSocket, data: bytes): Result<void, WebSocketClosed> => native;
-
-/// Closes the connection with `code` and `reason` once the messages
-/// already sent have gone, and its handler's `onClose` runs then. A
-/// second call does nothing. It returns `void`, so it can be deferred,
-/// and the client has 5 seconds to answer it. A code that can't be sent
-/// (1004, 1005, 1006, 1015, 1016 to 2999, or outside 1000 to 4999) or a
-/// reason over 123 bytes of UTF-8, the most a close frame holds, is a
-/// mistake in the program: an error when it's written in the code (E0433,
-/// E0434), and a panic when it's built while the program runs.
-export constant close = (
-    self: WebSocket,
-    code: integer = CloseCode.normal,
-    reason: string = '',
-): void => native;
-
-/// The subprotocol [Response.upgrade] chose from the client's offer, or
-/// `null` when none was.
-export property protocol = (self: WebSocket): string | null => native;
-
-/// The request that opened the connection, as the `GET` handler saw it:
-/// its method, URL, headers and cookies. What a session is read from:
-/// `context.sessions.read(socket.request)`.
-export property request = (self: WebSocket): Request => native;
-
-/// Text unique among this process's open connections, the same in every
-/// run of one: what a timer or a presence record is keyed by. It means
-/// nothing to a client.
-export property id = (self: WebSocket): string => native;
-
-/// How a connection ended, as `onClose` is told: the code and reason the
-/// client sent, or the server's when it closed first. 1005 is a close
-/// that carried no code, and 1006 a connection that dropped without one.
-export type Closed = {
-    /// The close code, one of [CloseCode]'s or a program's own.
-    code: integer,
-    /// The reason sent with it, often empty.
-    reason: string,
-};
-
-/// Sending on a connection that is closed or closing.
-export type WebSocketClosed extends Error = {
-    getter message: string = (self) => 'the WebSocket connection is closed',
-};
-
-/// A request [Response.upgrade] can't accept: not a WebSocket handshake,
-/// or one offering only subprotocols the server doesn't speak. `answer`
-/// sends it as a 426, with the `upgrade` and `sec-websocket-version`
-/// headers a handshake needs.
-export type UpgradeRequired extends HttpError = {
-    reason: string,
-    getter message: string = (self) => self.reason,
-    getter status: integer = (self) => Status.upgradeRequired,
-};
-
-/// The codes a WebSocket closes with: plain `integer`s with names, as
-/// [Status] gives HTTP's. A program's own go from 4000 to 4999.
-/// `noStatus` (1005) and `abnormal` (1006) are read in `onClose`, and
-/// nothing sends them.
-export type CloseCode = integer;
-
-/// The connection did what it was for: what [WebSocket.close] sends by
-/// default.
-export constant CloseCode.normal = 1000;
-/// The server is shutting down, or the page is going away.
-export constant CloseCode.goingAway = 1001;
-/// A message of a kind the handler has no function for.
-export constant CloseCode.unsupportedData = 1003;
-/// Only ever read in `onClose`: the client's close carried no code.
-export constant CloseCode.noStatus = 1005;
-/// Only ever read in `onClose`: the connection dropped without a close.
-export constant CloseCode.abnormal = 1006;
-/// A message broke the program's rules: what [ConnectionGroups.close]
-/// sends by default.
-export constant CloseCode.policyViolation = 1008;
-/// A message over `websockets.message`.
-export constant CloseCode.messageTooBig = 1009;
-/// One of the handler's functions failed.
-export constant CloseCode.internalError = 1011;
-/// A reload: the client reconnects to the version serving then.
-export constant CloseCode.serviceRestart = 1012;
-/// The client fell too far behind, or sessions are being checked again:
-/// reconnect.
-export constant CloseCode.tryAgainLater = 1013;
-/// The session that opened the connection ended.
-export constant CloseCode.unauthorized = 3000;
-
-/// What a connection does when something happens to it: a plain record
-/// of functions, so a library can wrap one in its own. Each is given the
-/// context, the connection and the state, and returns the next state;
-/// `onClose` returns nothing, since nothing follows it. One left `null`
-/// does nothing, except that a message of a kind with no function closes
-/// the connection with 1003 (unsupported data): a text message with no
-/// `onTextMessage`, a binary message with no `onBinaryMessage`. The
-/// warning names the function to add, and messages of the other kind had
-/// worked until then.
-export type WebSocketHandler<$Context, $State> = {
-    onOpen: ((context: $Context, socket: WebSocket, state: $State) => Result<$State, Error>)
-        | null = null,
-    onTextMessage: ((
-        context: $Context,
-        socket: WebSocket,
-        state: $State,
-        text: string,
-    ) => Result<$State, Error>)
-        | null = null,
-    onBinaryMessage: ((
-        context: $Context,
-        socket: WebSocket,
-        state: $State,
-        data: bytes,
-    ) => Result<$State, Error>)
-        | null = null,
-    onClose: ((
-        context: $Context,
-        socket: WebSocket,
-        state: $State,
-        closed: Closed,
-    ) => Result<void, Error>)
-        | null = null,
-};
-
-/// A handler from the functions it has. Each is optional, so a
-/// connection the server only pushes to needs only `onOpen`.
-///
-/// `onOpen` runs once the client has its 101, before the first message.
-/// `onTextMessage` runs for each text message, given its text, already
-/// checked to be UTF-8 (text that isn't closes the connection with 1007).
-/// `onBinaryMessage` runs for each binary message, given its bytes as
-/// they came, joined into one if they came in pieces, and never checked
-/// as text. A connection isn't all text or all binary: a protocol can mix
-/// them (a text control channel beside binary media), each message going
-/// to its own kind's function, in the order they arrived, with the state
-/// passed from one to the next.
-/// `onClose` runs once for every connection whose `onOpen` ran, however
-/// it ended, with the last state a function returned; it doesn't run if
-/// the process is killed, so what it tidies must also expire on its own.
-///
-/// A function that fails (an error, a panic, the time or memory limit),
-/// or returns a state over `websockets.state`, is logged, and the
-/// connection is closed with 1011 (internal error); `onClose` still runs.
-///
-/// A function of the wrong shape is a type error here (one taking a
-/// `string` given as `onBinaryMessage` is pointed to `onTextMessage`, and
-/// the other way round), and a state that isn't the handler's is one at
-/// [Response.upgrade].
-export constant WebSocketHandler.create = (
-    onOpen: ((context: $Context, socket: WebSocket, state: $State) => Result<$State, Error>)
-        | null = null,
-    onTextMessage: ((
-        context: $Context,
-        socket: WebSocket,
-        state: $State,
-        text: string,
-    ) => Result<$State, Error>)
-        | null = null,
-    onBinaryMessage: ((
-        context: $Context,
-        socket: WebSocket,
-        state: $State,
-        data: bytes,
-    ) => Result<$State, Error>)
-        | null = null,
-    onClose: ((
-        context: $Context,
-        socket: WebSocket,
-        state: $State,
-        closed: Closed,
-    ) => Result<void, Error>)
-        | null = null,
-): WebSocketHandler<$Context, $State> =>
-    WebSocketHandler({ onOpen, onTextMessage, onBinaryMessage, onClose });
-
-/// Accepts a WebSocket: a 101 response that hands the connection to
-/// `handler` once it's sent, with `context` and the first `state` (the
-/// empty record when there's nothing to keep). It's returned from a `GET`
-/// handler like any response, so authentication, the route's values and
-/// the first state come from the request, and refusing a connection is
-/// that handler failing (`fail Forbidden(…)`). There's no
-/// `Routes.addWebSocket`: the route is an ordinary `GET`.
-///
-/// It fails with `UpgradeRequired` (426) when `request` isn't a WebSocket
-/// handshake, and with `Forbidden` (403) when another site's page sent it:
-/// a handshake carries the visitor's cookies, so its `Origin` is always
-/// checked (`checkOrigin` passes every `GET`). An `Origin` in `[http]
-/// trustedOrigins` passes; otherwise its host must be the request's
-/// `host` (without case); a request with no `Origin` isn't from a
-/// browser, and passes. A refusal is logged as a warning: `refused a
-/// cross-origin WebSocket: GET /socket (origin:
-/// https://elsewhere.example)`.
-///
-/// `protocols` are the subprotocols the server speaks, best first: the
-/// first of them the client offered is chosen and named in the 101, and
-/// `socket.protocol` says which. A client that offered only others is
-/// refused with
-/// `UpgradeRequired`.
-///
-/// `context`, `state` and `request` are kept with the connection, frozen,
-/// for every run of it. A context holding something only this run can
-/// use (a `Lock` it holds) panics, naming where it is (`context.guard`).
-/// The state is any `Data` (a function or a `Database` is refused, E0416),
-/// held to `websockets.state`.
-export constant upgrade = (
-    self: Response,
-    request: Request<$Params>,
-    handler: WebSocketHandler<$Context, $State extends Data>,
-    context: $Context,
-    state: $State = {},
-    protocols: string[] = [],
-): Result<Response, UpgradeRequired | Forbidden> => {
-    try checkHandshake(request);
-    constant origin = request.headers.get('origin');
-    if (origin != null && isOwnOrigin(request, origin) == false) {
-        try crossOrigin(request, 'WebSocket', `origin: {origin}`);
-    }
-    return accept(self, request, handler, context, state, protocols);
-};
-
-// `UpgradeRequired`, saying what's missing, unless `request` is a
-// WebSocket handshake.
-constant checkHandshake = (request: Request<$Params>): Result<void, UpgradeRequired> => native;
-
-// The 101, once the handshake and its origin have passed.
-constant accept = (
-    response: Response,
-    request: Request<$Params>,
-    handler: WebSocketHandler<$Context, $State>,
-    context: $Context,
-    state: $State,
-    protocols: string[],
-): Result<Response, UpgradeRequired> => native;
-
 // Event streams (server-sent events, what a browser's `EventSource`
 // reads): a `text/event-stream` response a `GET` handler answers with
 // `response.setEventStream(…)`, which the server then keeps open on its
@@ -2367,88 +1852,6 @@ export constant setEventStream = (
     context: $Context,
     state: $State = {},
 ): Response => native;
-
-/// Named groups of this process's open connections, for sending one
-/// message to many: a group per user (`user:{id}`), per page, per
-/// import. They're memory, with no I/O, so nothing here can fail, and
-/// nothing is shared with another process. Make them at the top level
-/// and pass them in the context: a request's handler, a timer and a
-/// connection's own functions all send to the same ones. Each version of
-/// the program has its own, as it has its own top-level values.
-///
-/// A group's name is any text up to 255 bytes of UTF-8 (a longer one
-/// panics). A connection leaves every group it's in when it closes, so a
-/// group holds only open connections, and an empty group is no group.
-/// Only the server's code puts a connection in a group: a client can ask,
-/// and a handler decides.
-export type ConnectionGroups = native;
-
-/// A new set of groups, with no one in it, sharing no names with any
-/// other: make it at the top level and pass it in the context.
-export constant ConnectionGroups.create = (): ConnectionGroups => native;
-
-/// Puts `connection`, a WebSocket or an event stream, in the group `name`
-/// until it closes or is removed. Adding it again does nothing: it gets
-/// each message once. One group may hold both kinds.
-export constant add = (
-    self: ConnectionGroups,
-    connection: WebSocket | EventStream,
-    name: string,
-): void => native;
-
-/// Takes `connection` out of the group `name`, if it's in it.
-export constant remove = (
-    self: ConnectionGroups,
-    connection: WebSocket | EventStream,
-    name: string,
-): void => native;
-
-/// Queues `text` as one message for every connection in the group `name`
-/// and returns at once, running no code for any of them: each gets it
-/// as if `sendText(text)` had been called on it, in one order for every
-/// member. A sender in the group gets its own message. A member more
-/// than its buffer behind (`websockets.buffer`, `eventStreams.buffer`)
-/// is closed, a WebSocket with 1013 (try again later), and the others
-/// still get the message. Sending to a group with no one in it does
-/// nothing.
-export constant sendText = (self: ConnectionGroups, name: string, text: string): void => native;
-
-/// `value` written once as JSON, as `setJson` writes a body, and sent to
-/// every connection in the group `name` as `sendText` sends.
-export constant sendJson = (
-    self: ConnectionGroups,
-    name: string,
-    $Value: type extends Data,
-    value: $Value,
-): void => native;
-
-/// Closes every connection in the group `name` with `code` and `reason`,
-/// after what was already sent to it, as `socket.close` does (an event
-/// stream, which has no code, is ended); each connection's `onClose`
-/// runs then. A code that can't be sent or a reason over 123 bytes is a
-/// mistake, as it is for [WebSocket.close] (E0433, E0434; a panic when
-/// built while the program runs).
-export constant close = (
-    self: ConnectionGroups,
-    name: string,
-    code: integer = CloseCode.policyViolation,
-    reason: string = '',
-): void => native;
-
-/// Closes every connection in any of these groups, as `close` closes one
-/// group's: for a program that's being told to stop serving them.
-export constant closeAll = (
-    self: ConnectionGroups,
-    code: integer,
-    reason: string = '',
-): void => native;
-
-/// How many of this process's open connections are in the group `name`:
-/// each once, however often it was added. A number across processes is
-/// the program's to keep, in a store. With it a library listens for
-/// something only while someone's there, or sees that a group has
-/// emptied.
-export constant count = (self: ConnectionGroups, name: string): integer => native;
 
 /// What `skate serve` serves: the entrypoint's exported constant named
 /// `app`, built with `Application.create`. It holds the context every

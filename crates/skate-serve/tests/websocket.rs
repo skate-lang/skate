@@ -445,8 +445,8 @@ fn a_large_binary_message_arrives_and_goes_back_whole() {
 
 /// Waits in its handler on `wait` messages: a run that holds its worker,
 /// as a slow database call does.
-const SLOW: &str =
-    "import @skate.http [Application, Request, Response, WebSocket, WebSocketHandler];
+const SLOW: &str = "import @skate.http [Application, Request, Response];
+import @skate.http.websocket [WebSocket, WebSocketHandler];
 import @skate.timestamp [Duration, Timestamp];
 
 constant answer = (context: {}, socket: WebSocket, state: {}, text: string): Result<{}, Error> => {
@@ -541,7 +541,8 @@ fn events_per_second_through_eight_workers() {
 /// hour away, named for the code, which a released version drops.
 fn chat(code: &str) -> String {
     format!(
-        "import @skate.http [Application, Closed, Request, Response, WebSocket, WebSocketHandler];
+        "import @skate.http [Application, Request, Response];
+import @skate.http.websocket [Closed, WebSocket, WebSocketHandler];
 import @skate.log [log];
 import @skate.process [Timers];
 import @skate.timestamp [Duration, Timestamp];

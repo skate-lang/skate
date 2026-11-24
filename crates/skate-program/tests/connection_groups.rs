@@ -48,14 +48,8 @@ fn run(index: &str, function: &str) -> Result<String, String> {
 /// The groups are made inside the app's context, not as a constant of
 /// their own: kept with it, as every top-level handle is, so each
 /// connection's runs reach the same ones.
-const GROUPS: &str = "import @skate.http [
-    Application,
-    ConnectionGroups,
-    Request,
-    Response,
-    WebSocket,
-    WebSocketHandler,
-];
+const GROUPS: &str = "import @skate.http [Application, Request, Response];
+import @skate.http.websocket [ConnectionGroups, WebSocket, WebSocketHandler];
 import @skate.test [connectWebSocket, WebSocketClient];
 
 type Context = { groups: ConnectionGroups };

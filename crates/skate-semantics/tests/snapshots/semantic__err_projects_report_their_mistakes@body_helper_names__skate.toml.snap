@@ -4,36 +4,36 @@ expression: "render_human(&analysis.diagnostics, &program.files, false)"
 input_file: corpus/semantic/err/body_helper_names/skate.toml
 ---
 error[E0325]: `Response` has no `json`: it's `setJson`
-  ╭▸ src/index.sk8:7:94
+  ╭▸ src/index.sk8:8:94
   │
-7 │ constant respond = (context: {}, request: Request, response: Response): Response => response.json({ id: 1 });
+8 │ constant respond = (context: {}, request: Request, response: Response): Response => response.json({ id: 1 });
   │                                                                                              ━━━━ use `setJson`
   │
   ╰ note: The helpers that give a response its body start with `set`, as `setStatus` and `setHeader` do: each gives back a copy with that part replaced.
 help: write `response.setJson(type { id: integer }, { id: 1 })` (`skate check --write` can apply this)
   ╭╴
-7 - constant respond = (context: {}, request: Request, response: Response): Response => response.json({ id: 1 });
-7 + constant respond = (context: {}, request: Request, response: Response): Response => response.setJson(type { id: integer }, { id: 1 });
+8 - constant respond = (context: {}, request: Request, response: Response): Response => response.json({ id: 1 });
+8 + constant respond = (context: {}, request: Request, response: Response): Response => response.setJson(type { id: integer }, { id: 1 });
   ╰╴
 
 error[E0325]: `Response` has no `html`: it's `setHtml`
-  ╭▸ src/index.sk8:9:60
-  │
-9 │ constant page = (response: Response): Response => response.html(html`<p>gone</p>`, Status.notFound);
-  │                                                            ━━━━ use `setHtml`
-  │
-  ├ note: The helpers that give a response its body start with `set`, as `setStatus` and `setHeader` do: each gives back a copy with that part replaced.
-  ╰ help: set the status first: `response.setStatus(Status.notFound).setHtml(html`<p>gone</p>`)`
+   ╭▸ src/index.sk8:10:60
+   │
+10 │ constant page = (response: Response): Response => response.html(html`<p>gone</p>`, Status.notFound);
+   │                                                            ━━━━ use `setHtml`
+   │
+   ├ note: The helpers that give a response its body start with `set`, as `setStatus` and `setHeader` do: each gives back a copy with that part replaced.
+   ╰ help: set the status first: `response.setStatus(Status.notFound).setHtml(html`<p>gone</p>`)`
 
 error[E0325]: `Response` has no `text`: it's `setText`
-   ╭▸ src/index.sk8:11:60
+   ╭▸ src/index.sk8:12:60
    │
-11 │ constant note = (response: Response): Response => response.text('hi');
+12 │ constant note = (response: Response): Response => response.text('hi');
    │                                                            ━━━━ use `setText`
    │
    ╰ note: The helpers that give a response its body start with `set`, as `setStatus` and `setHeader` do: each gives back a copy with that part replaced.
 help: write `response.setText('hi')` (`skate check --write` can apply this)
    ╭╴
-11 - constant note = (response: Response): Response => response.text('hi');
-11 + constant note = (response: Response): Response => response.setText('hi');
+12 - constant note = (response: Response): Response => response.text('hi');
+12 + constant note = (response: Response): Response => response.setText('hi');
    ╰╴

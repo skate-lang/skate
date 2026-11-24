@@ -138,7 +138,8 @@ that session from going idle while it's open. It's used where the
 connection is accepted:
 
 ```sk8
-import @skate.http [Forbidden, Request, Response, WebSocket, WebSocketHandler];
+import @skate.http [Forbidden, Request, Response];
+import @skate.http.websocket [WebSocket, WebSocketHandler];
 
 type Visitor = { name: string };
 type Context = { sessions: SessionStore<Visitor> };

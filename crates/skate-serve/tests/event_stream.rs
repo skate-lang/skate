@@ -33,17 +33,8 @@ use client::{Client, Stream, address, ask, opening, socket_in};
 ///   are in it; with `hold`, it then holds its worker for three seconds.
 fn app(code: &str) -> String {
     format!(
-        "import @skate.http [
-    Application,
-    ConnectionGroups,
-    EventStream,
-    EventStreamHandler,
-    Request,
-    Response,
-    Routes,
-    WebSocket,
-    WebSocketHandler,
-];
+        "import @skate.http [Application, EventStream, EventStreamHandler, Request, Response, Routes];
+import @skate.http.websocket [ConnectionGroups, WebSocket, WebSocketHandler];
 import @skate.log [log];
 import @skate.timestamp [Duration, Timestamp];
 

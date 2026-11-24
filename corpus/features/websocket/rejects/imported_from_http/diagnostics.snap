@@ -1,0 +1,45 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`WebSocket` and `Status` moved out of `@skate.http`: importing them from there is E0202, whose fix imports each from its own file"
+---
+error[E0202]: `@skate.http` has no `Status` to import
+  ╭▸ src/index.sk8:5:30
+  │
+5 │ import @skate.http [Request, Status, WebSocket, WebSocketHandler];
+  │                              ━━━━━━ moved to `@skate.http.status`
+  │
+  ╰ note: `Status` is in `@skate.http.status` now, so `@skate.http` stays small and a program that doesn't use it can leave it out.
+help: import `Status` from `@skate.http.status` (`skate check --write` can apply this)
+  ╭╴
+5 + import @skate.http [Request];
+6 + import @skate.http.status [Status];
+7 + import @skate.http.websocket [WebSocket, WebSocketHandler];
+  ╰╴
+
+error[E0202]: `@skate.http` has no `WebSocket` to import
+  ╭▸ src/index.sk8:5:38
+  │
+5 │ import @skate.http [Request, Status, WebSocket, WebSocketHandler];
+  │                                      ━━━━━━━━━ moved to `@skate.http.websocket`
+  │
+  ╰ note: `WebSocket` is in `@skate.http.websocket` now, so `@skate.http` stays small and a program that doesn't use it can leave it out.
+help: import `WebSocket` from `@skate.http.websocket` (`skate check --write` can apply this)
+  ╭╴
+5 + import @skate.http [Request];
+6 + import @skate.http.status [Status];
+7 + import @skate.http.websocket [WebSocket, WebSocketHandler];
+  ╰╴
+
+error[E0202]: `@skate.http` has no `WebSocketHandler` to import
+  ╭▸ src/index.sk8:5:49
+  │
+5 │ import @skate.http [Request, Status, WebSocket, WebSocketHandler];
+  │                                                 ━━━━━━━━━━━━━━━━ moved to `@skate.http.websocket`
+  │
+  ╰ note: `WebSocketHandler` is in `@skate.http.websocket` now, so `@skate.http` stays small and a program that doesn't use it can leave it out.
+help: import `WebSocketHandler` from `@skate.http.websocket` (`skate check --write` can apply this)
+  ╭╴
+5 + import @skate.http [Request];
+6 + import @skate.http.status [Status];
+7 + import @skate.http.websocket [WebSocket, WebSocketHandler];
+  ╰╴

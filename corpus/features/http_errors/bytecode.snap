@@ -4,81 +4,81 @@ description: "an `HttpError` is an `Error`, so one `match` arm answers any of th
 ---
 fn index.NoEntry.message (src/index.sk8) params=1 captures=0 frame=5
     ; r0=self
-    0  LoadConst r2, "no entry "            ; 14:40
-    1  GetField r4, r0, .id, #0             ; 14:51
+    0  LoadConst r2, "no entry "            ; 15:40
+    1  GetField r4, r0, .id, #0             ; 15:51
     2  ToText r3, r4, s64
-    3  ConcatStr r1, r2, r3                 ; 14:40
+    3  ConcatStr r1, r2, r3                 ; 15:40
     4  Return r1
 
 fn index.NoEntry.status (src/index.sk8) params=1 captures=0 frame=2
     ; r0=self
-    0  LoadGlobal r1, g5 Status.notFound    ; 15:40
+    0  LoadGlobal r1, g5 Status.notFound    ; 16:40
     1  Return r1
 
 fn index.find (src/index.sk8) params=1 captures=0 frame=7
     ; r0=id
-    0  LoadInt r2, 7                        ; 21:36
-    1  Eq r1, r0, r2                        ; 21:30
+    0  LoadInt r2, 7                        ; 22:36
+    1  Eq r1, r0, r2                        ; 22:30
     2  JumpIfFalse r1, -> 8
-    3  Move r6, r0                          ; 21:20
-    4  MakeRecord r5, NoEntry, r6           ; 21:18
-    5  MakeFailure r4, r5, site 21:5        ; 21:5
+    3  Move r6, r0                          ; 22:20
+    4  MakeRecord r5, NoEntry, r6           ; 22:18
+    5  MakeFailure r4, r5, site 22:5        ; 22:5
     6  Return r4
     7  LoadNull r3
-    8  LoadInt r2, 0                        ; 22:64
-    9  Eq r1, r0, r2                        ; 22:58
+    8  LoadInt r2, 0                        ; 23:64
+    9  Eq r1, r0, r2                        ; 23:58
    10  JumpIfFalse r1, -> 16
-   11  LoadConst r6, "the disk is full"     ; 22:32
-   12  MakeRecord r5, SimpleError, r6       ; 22:22
-   13  MakeFailure r4, r5, site 22:5        ; 22:5
+   11  LoadConst r6, "the disk is full"     ; 23:32
+   12  MakeRecord r5, SimpleError, r6       ; 23:22
+   13  MakeFailure r4, r5, site 23:5        ; 23:5
    14  Return r4
    15  LoadNull r3
-   16  LoadConst r3, "found "               ; 23:15
-   17  ToText r4, r0, s64                   ; 23:23
-   18  ConcatStr r2, r3, r4                 ; 23:15
-   19  MakeOk r1, r2                        ; 23:12
+   16  LoadConst r3, "found "               ; 24:15
+   17  ToText r4, r0, s64                   ; 24:23
+   18  ConcatStr r2, r3, r4                 ; 24:15
+   19  MakeOk r1, r2                        ; 24:12
    20  Return r1
 
 fn index.parse (src/index.sk8) params=1 captures=0 frame=22
     ; r0=text r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=result
-    0  LoadConst r8, type Json              ; 28:20
-    1  LoadConst r1, type Json              ; 28:42
-    2  Move r2, r0                          ; 28:48
-    3  Copy r10, r1                         ; 28:42
-    4  Copy r11, r2                         ; 28:48
-    5  Call r10, @skate.json.Json.decode#default.maxIssues ; 28:30
+    0  LoadConst r8, type Json              ; 29:20
+    1  LoadConst r1, type Json              ; 29:42
+    2  Move r2, r0                          ; 29:48
+    3  Copy r10, r1                         ; 29:42
+    4  Copy r11, r2                         ; 29:48
+    5  Call r10, @skate.json.Json.decode#default.maxIssues ; 29:30
     6  Move r3, r10
-    7  Copy r12, r1                         ; 28:42
-    8  Copy r13, r2                         ; 28:48
-    9  Copy r14, r3                         ; 28:30
+    7  Copy r12, r1                         ; 29:42
+    8  Copy r13, r2                         ; 29:48
+    9  Copy r14, r3                         ; 29:30
    10  Call r12, @skate.json.Json.decode#default.rules
    11  Move r4, r12
-   12  Move r15, r1                         ; 28:42
-   13  Move r16, r2                         ; 28:48
-   14  Move r17, r3                         ; 28:30
+   12  Move r15, r1                         ; 29:42
+   13  Move r16, r2                         ; 29:48
+   14  Move r17, r3                         ; 29:30
    15  Move r18, r4
    16  Call r15, @skate.json.Json.decode
    17  Move r5, r15
-   18  IsFailure r19, r5                    ; 28:26
+   18  IsFailure r19, r5                    ; 29:26
    19  JumpIfFalse r19, -> 24
    20  Move r21, r5
-   21  AppendTrace r21, site 28:26
+   21  AppendTrace r21, site 29:26
    22  Return r21
    23  Return r20
    24  UnwrapOk r9, r5
-   25  Call r8, @skate.json.Json.encode     ; 28:8
+   25  Call r8, @skate.json.Json.encode     ; 29:8
    26  Move r7, r8
-   27  MakeOk r6, r7                        ; 28:5
+   27  MakeOk r6, r7                        ; 29:5
    28  Return r6
 
 fn index.answer (src/index.sk8) params=1 captures=0 frame=7
     ; r0=handled r1=result
-    0  Move r1, r0                          ; 34:5
+    0  Move r1, r0                          ; 35:5
     1  IsFailure r3, r1
     2  JumpIfFalse r3, -> 9
-    3  MakeClosure r5, index.answer#1       ; 34:19
+    3  MakeClosure r5, index.answer#1       ; 35:19
     4  Move r4, r5
-    5  UnwrapFailure r6, r1                 ; 34:5
+    5  UnwrapFailure r6, r1                 ; 35:5
     6  CallClosure r4, r6, 1
     7  Move r2, r6
     8  Jump -> 10
@@ -87,53 +87,53 @@ fn index.answer (src/index.sk8) params=1 captures=0 frame=7
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=17
     ; r0=written r1=written r2=written r3=written
-    0  LoadInt r6, 3                        ; 48:28
-    1  Call r6, index.find                  ; 48:23
+    0  LoadInt r6, 3                        ; 49:28
+    1  Call r6, index.find                  ; 49:23
     2  Move r5, r6
-    3  Call r5, index.answer                ; 48:16
+    3  Call r5, index.answer                ; 49:16
     4  Move r0, r5
-    5  LoadInt r8, 7                        ; 49:26
-    6  Call r8, index.find                  ; 49:21
+    5  LoadInt r8, 7                        ; 50:26
+    6  Call r8, index.find                  ; 50:21
     7  Move r7, r8
-    8  Call r7, index.answer                ; 49:14
+    8  Call r7, index.answer                ; 50:14
     9  Move r1, r7
-   10  LoadConst r10, ""                    ; 53:27
-   11  Call r10, index.parse                ; 53:21
+   10  LoadConst r10, ""                    ; 54:27
+   11  Call r10, index.parse                ; 54:21
    12  Move r9, r10
-   13  Call r9, index.answer                ; 53:14
+   13  Call r9, index.answer                ; 54:14
    14  Move r2, r9
-   15  LoadInt r12, 0                       ; 54:24
-   16  Call r12, index.find                 ; 54:19
+   15  LoadInt r12, 0                       ; 55:24
+   16  Call r12, index.find                 ; 55:19
    17  Move r11, r12
-   18  Call r11, index.answer               ; 54:12
+   18  Call r11, index.answer               ; 55:12
    19  Move r3, r11
-   20  Move r13, r1                         ; 49:14
-   21  Move r14, r2                         ; 53:14
-   22  Move r15, r3                         ; 54:12
-   23  Move r16, r0                         ; 48:16
-   24  MakeRecord r4, { missing: string, notJson: string, other: string, succeeded: string }, r13 ; 47:7
+   20  Move r13, r1                         ; 50:14
+   21  Move r14, r2                         ; 54:14
+   22  Move r15, r3                         ; 55:12
+   23  Move r16, r0                         ; 49:16
+   24  MakeRecord r4, { missing: string, notJson: string, other: string, succeeded: string }, r13 ; 48:7
    25  Return r4
 
 fn index.answer#1 (src/index.sk8) params=1 captures=0 frame=13
     ; r0=error r1=matched r2=e
-    0  Move r1, r0                          ; 36:20
-    1  IsTag r4, r1, HttpError              ; 36:13
+    0  Move r1, r0                          ; 37:20
+    1  IsTag r4, r1, HttpError              ; 37:13
     2  JumpIfFalse r4, -> 15
     3  Move r2, r1
-    4  Copy r8, r2                          ; 37:35
+    4  Copy r8, r2                          ; 38:35
     5  CallRequired r8, required status, 1
     6  Move r7, r8
     7  ToText r6, r7, s64
-    8  LoadConst r9, " "                    ; 37:33
+    8  LoadConst r9, " "                    ; 38:33
     9  ConcatStr r5, r6, r9
-   10  Move r11, r2                         ; 37:46
+   10  Move r11, r2                         ; 38:46
    11  CallRequired r11, required message, 1
    12  Move r10, r11
-   13  ConcatStr r3, r5, r10                ; 37:33
-   14  Jump -> 20                           ; 36:13
+   13  ConcatStr r3, r5, r10                ; 38:33
+   14  Jump -> 20                           ; 37:13
    15  LoadBool r12, true
    16  JumpIfFalse r12, -> 19
-   17  LoadConst r3, "500"                  ; 38:25
-   18  Jump -> 20                           ; 36:13
+   17  LoadConst r3, "500"                  ; 39:25
+   18  Jump -> 20                           ; 37:13
    19  Unreachable
    20  Return r3

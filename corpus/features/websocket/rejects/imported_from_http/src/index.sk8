@@ -1,0 +1,14 @@
+// feature: `WebSocket` and `Status` moved out of `@skate.http`: importing them from there is E0202, whose fix imports each from its own file
+// describes: "@skate.http.websocket.sk8" "@skate.http.status.sk8"
+// expect: error E0202
+
+import @skate.http [Request, Status, WebSocket, WebSocketHandler];
+
+constant echo = (context: {}, socket: WebSocket, state: {}, text: string): Result<{}, Error> => {
+    try socket.sendText(text);
+    return ok(state);
+};
+
+export constant handler = WebSocketHandler.create(onTextMessage = echo);
+
+export constant status = (request: Request): integer => Status.ok;

@@ -193,35 +193,36 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.http.Url.destination",
     "@skate.http.Url.encodeComponent",
     "@skate.http.Url.parse",
-    // A connection the server accepted and holds: sending to it reaches
-    // only the client that opened it, as a response does.
-    "@skate.http.accept",
-    "@skate.http.checkHandshake",
-    "@skate.http.WebSocket.close",
-    "@skate.http.WebSocket.id",
-    "@skate.http.WebSocket.protocol",
-    "@skate.http.WebSocket.request",
-    "@skate.http.WebSocket.sendBytes",
-    "@skate.http.WebSocket.sendJson",
-    "@skate.http.WebSocket.sendText",
-    // An event stream the server holds: the same, with nothing coming in.
+    // An event stream the server holds: sending to it reaches only the
+    // client that opened it, as a response does.
     "@skate.http.EventStream.close",
     "@skate.http.EventStream.id",
     "@skate.http.EventStream.request",
     "@skate.http.EventStream.sendJson",
     "@skate.http.EventStream.sendText",
     "@skate.http.Response.setEventStream",
+    // @skate.http.websocket: a connection the server accepted and holds,
+    // the same, with messages coming in too.
+    "@skate.http.websocket.accept",
+    "@skate.http.websocket.checkHandshake",
+    "@skate.http.websocket.WebSocket.close",
+    "@skate.http.websocket.WebSocket.id",
+    "@skate.http.websocket.WebSocket.protocol",
+    "@skate.http.websocket.WebSocket.request",
+    "@skate.http.websocket.WebSocket.sendBytes",
+    "@skate.http.websocket.WebSocket.sendJson",
+    "@skate.http.websocket.WebSocket.sendText",
     // Groups of those connections: memory of this one process, holding
     // only connections the server accepted. Sending to a group reaches
     // the clients the program put in it, as sending to each would.
-    "@skate.http.ConnectionGroups.add",
-    "@skate.http.ConnectionGroups.close",
-    "@skate.http.ConnectionGroups.closeAll",
-    "@skate.http.ConnectionGroups.count",
-    "@skate.http.ConnectionGroups.create",
-    "@skate.http.ConnectionGroups.remove",
-    "@skate.http.ConnectionGroups.sendJson",
-    "@skate.http.ConnectionGroups.sendText",
+    "@skate.http.websocket.ConnectionGroups.add",
+    "@skate.http.websocket.ConnectionGroups.close",
+    "@skate.http.websocket.ConnectionGroups.closeAll",
+    "@skate.http.websocket.ConnectionGroups.count",
+    "@skate.http.websocket.ConnectionGroups.create",
+    "@skate.http.websocket.ConnectionGroups.remove",
+    "@skate.http.websocket.ConnectionGroups.sendJson",
+    "@skate.http.websocket.ConnectionGroups.sendText",
     // @skate.image
     "@skate.image.Image.parse",
     "@skate.image.Image.resize",

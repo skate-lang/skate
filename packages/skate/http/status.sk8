@@ -1,0 +1,62 @@
+//! HTTP status codes by name, as associated constants on [Status]:
+//! `response.setStatus(Status.notImplemented)`. They're plain
+//! `integer`s, so any other code works too. The standard codes (RFC
+//! 9110, and 429 from RFC 6585) are named after their reason phrases.
+//! `import @skate.http.status [Status];`
+//!
+//! A refusal from [@skate.http.sk8] carries its own status (a
+//! `NotFound` is a 404, and `response.answer(failed)` sends it), so a
+//! handler names a code only to answer with one that no error gives.
+
+/// A status code, as `response.setStatus` takes one: a plain `integer`,
+/// with the standard codes as its associated constants.
+export type Status = integer;
+// Informational.
+export constant Status.continue = 100;
+export constant Status.switchingProtocols = 101;
+// Success.
+export constant Status.ok = 200;
+export constant Status.created = 201;
+export constant Status.accepted = 202;
+export constant Status.nonAuthoritativeInformation = 203;
+export constant Status.noContent = 204;
+export constant Status.resetContent = 205;
+export constant Status.partialContent = 206;
+// Redirection.
+export constant Status.multipleChoices = 300;
+export constant Status.movedPermanently = 301;
+export constant Status.found = 302;
+export constant Status.seeOther = 303;
+export constant Status.notModified = 304;
+export constant Status.temporaryRedirect = 307;
+export constant Status.permanentRedirect = 308;
+// Client errors.
+export constant Status.badRequest = 400;
+export constant Status.unauthorized = 401;
+export constant Status.paymentRequired = 402;
+export constant Status.forbidden = 403;
+export constant Status.notFound = 404;
+export constant Status.methodNotAllowed = 405;
+export constant Status.notAcceptable = 406;
+export constant Status.proxyAuthenticationRequired = 407;
+export constant Status.requestTimeout = 408;
+export constant Status.conflict = 409;
+export constant Status.gone = 410;
+export constant Status.lengthRequired = 411;
+export constant Status.preconditionFailed = 412;
+export constant Status.contentTooLarge = 413;
+export constant Status.uriTooLong = 414;
+export constant Status.unsupportedMediaType = 415;
+export constant Status.rangeNotSatisfiable = 416;
+export constant Status.expectationFailed = 417;
+export constant Status.misdirectedRequest = 421;
+export constant Status.unprocessableContent = 422;
+export constant Status.upgradeRequired = 426;
+export constant Status.tooManyRequests = 429;
+// Server errors.
+export constant Status.internalServerError = 500;
+export constant Status.notImplemented = 501;
+export constant Status.badGateway = 502;
+export constant Status.serviceUnavailable = 503;
+export constant Status.gatewayTimeout = 504;
+export constant Status.httpVersionNotSupported = 505;

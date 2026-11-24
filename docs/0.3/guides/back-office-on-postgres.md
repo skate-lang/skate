@@ -15,7 +15,8 @@ A back office on Postgres, served by every process: feature flags each process k
 // `postgres_channels.rs` serves it, two processes at once.
 
 import @skate.channel [Channel, ChannelMessage];
-import @skate.http [Application, Request, Response, Status];
+import @skate.http [Application, Request, Response];
+import @skate.http.status [Status];
 import @skate.log [log];
 import @skate.process [Environment, Shared, Timers];
 import @skate.sql [sql, Database];

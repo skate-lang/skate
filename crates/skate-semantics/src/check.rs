@@ -5981,7 +5981,7 @@ impl Checker<'_> {
             &callee_def.kind,
             self.program.info(callee_def.file).module.as_str(),
         ) {
-            ("close", DefKind::SelfFunction { type_name, .. }, "@skate.http")
+            ("close", DefKind::SelfFunction { type_name, .. }, "@skate.http.websocket")
                 if type_name == "WebSocket" =>
             {
                 Some(1)
@@ -5991,12 +5991,12 @@ impl Checker<'_> {
             {
                 Some(1)
             }
-            ("close", DefKind::SelfFunction { type_name, .. }, "@skate.http")
+            ("close", DefKind::SelfFunction { type_name, .. }, "@skate.http.websocket")
                 if type_name == "ConnectionGroups" =>
             {
                 Some(2)
             }
-            ("closeAll", DefKind::SelfFunction { type_name, .. }, "@skate.http")
+            ("closeAll", DefKind::SelfFunction { type_name, .. }, "@skate.http.websocket")
                 if type_name == "ConnectionGroups" =>
             {
                 Some(1)

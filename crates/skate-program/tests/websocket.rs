@@ -62,7 +62,8 @@ fn run(config: &str, index: &str) -> Result<String, String> {
     })
 }
 
-const KEEPS: &str = "import @skate.http [Application, Request, Response, WebSocket, WebSocketHandler];
+const KEEPS: &str = "import @skate.http [Application, Request, Response];
+import @skate.http.websocket [WebSocket, WebSocketHandler];
 import @skate.test [connectWebSocket];
 
 type Kept = { kept: string };
@@ -131,8 +132,8 @@ fn a_state_over_the_limit_is_logged_naming_the_setting() {
     );
 }
 
-const REASONS: &str =
-    "import @skate.http [Application, Request, Response, WebSocket, WebSocketHandler];
+const REASONS: &str = "import @skate.http [Application, Request, Response];
+import @skate.http.websocket [WebSocket, WebSocketHandler];
 import @skate.test [connectWebSocket, readLog];
 
 // Closes with 41 `€` (three bytes each, 123 in all), or 42 when told.
@@ -188,8 +189,8 @@ fn a_reason_over_123_bytes_panics_counting_bytes() {
     );
 }
 
-const LIMITS: &str =
-    "import @skate.http [Application, Request, Response, WebSocket, WebSocketHandler];
+const LIMITS: &str = "import @skate.http [Application, Request, Response];
+import @skate.http.websocket [WebSocket, WebSocketHandler];
 import @skate.test [connectWebSocket];
 
 // Answers `flood` with ten messages of ten bytes, anything else with
@@ -239,7 +240,8 @@ fn the_test_client_holds_a_connection_to_the_profiles_limits() {
     assert_eq!(run(roomy, LIMITS), Ok("'0/1 1009/0 0/10'".to_string()));
 }
 
-const HOLDING: &str = "import @skate.http [Application, Request, Response, WebSocket, WebSocketHandler];
+const HOLDING: &str = "import @skate.http [Application, Request, Response];
+import @skate.http.websocket [WebSocket, WebSocketHandler];
 import @skate.lock [Lock];
 import @skate.test [connectWebSocket];
 import @skate.timestamp [Duration];

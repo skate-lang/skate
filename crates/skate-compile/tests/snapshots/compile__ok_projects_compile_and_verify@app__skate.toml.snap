@@ -12,117 +12,117 @@ global g20 internal = lib.users.internal
 
 fn index.respond (src/index.sk8) params=3 captures=0 frame=10
     ; r0=context r1=request r2=response r3=user
-    0  GetField r5, r1, .url, #3            ; 10:28
+    0  GetField r5, r1, .url, #3            ; 11:28
     1  GetField r4, r5, .path, #3
-    2  Call r4, lib.users.findUser          ; 10:21
+    2  Call r4, lib.users.findUser          ; 11:21
     3  Move r3, r4
     4  IsNull r6, r3
     5  JumpIfFalse r6, -> 12
-    6  Move r8, r2                          ; 10:56
-    7  LoadGlobal r9, g5 Status.notFound    ; 10:75
-    8  Call r8, @skate.http.Response.setStatus ; 10:56
+    6  Move r8, r2                          ; 11:56
+    7  LoadGlobal r9, g5 Status.notFound    ; 11:75
+    8  Call r8, @skate.http.Response.setStatus ; 11:56
     9  Move r7, r8
-   10  Return r7                            ; 10:49
+   10  Return r7                            ; 11:49
    11  LoadNull r3
-   12  Move r5, r2                          ; 11:12
-   13  Move r7, r3                          ; 11:36
-   14  Call r7, index.page                  ; 11:31
+   12  Move r5, r2                          ; 12:12
+   13  Move r7, r3                          ; 12:36
+   14  Call r7, index.page                  ; 12:31
    15  Move r6, r7
-   16  Call r5, @skate.http.Response.setStatus ; 11:12
+   16  Call r5, @skate.http.Response.setStatus ; 12:12
    17  Move r4, r5
    18  Return r4
 
 fn index.home (src/index.sk8) params=1 captures=0 frame=3
     ; r0=request
-    0  LoadGlobal r2, g15 routes            ; 14:48
+    0  LoadGlobal r2, g15 routes            ; 15:48
     1  Call r2, @skate.array.$Item[].length
     2  Move r1, r2
     3  Return r1
 
 fn index.about (src/index.sk8) params=1 captures=0 frame=3
     ; r0=request
-    0  Move r2, r0                          ; 16:54
-    1  Call r2, index.home                  ; 16:49
+    0  Move r2, r0                          ; 17:54
+    1  Call r2, index.home                  ; 17:49
     2  Move r1, r2
     3  Return r1
 
 fn index.page (src/index.sk8) params=1 captures=0 frame=17
     ; r0=user r1=tested r2=admin r3=tested r4=guest r5=items r6=index r7=item r8=value r9=id r10=address r11=matched r12=admin r13=label
-    0  Copy r1, r0                          ; 19:9
+    0  Copy r1, r0                          ; 20:9
     1  IsTag r14, r1, Admin
     2  JumpIfFalse r14, -> 5
     3  Move r2, r1
     4  LoadBool r14, true
     5  JumpIfFalse r14, -> 11
-    6  GetField r16, r2, .name, #2          ; 20:16
+    6  GetField r16, r2, .name, #2          ; 21:16
     7  Call r16, @skate.string.string.length
     8  Move r15, r16
     9  Return r15
    10  Jump -> 19
-   11  Copy r3, r0                          ; 21:16
+   11  Copy r3, r0                          ; 22:16
    12  IsTag r15, r3, Guest
    13  JumpIfFalse r15, -> 16
    14  Move r4, r3
    15  LoadBool r15, true
    16  JumpIfFalse r15, -> 19
-   17  GetField r16, r4, .visits, #2        ; 22:16
+   17  GetField r16, r4, .visits, #2        ; 23:16
    18  Return r16
-   19  LoadGlobal r5, g16 items             ; 24:27
-   20  LoadInt r6, 0                        ; 24:5
+   19  LoadGlobal r5, g16 items             ; 25:27
+   20  LoadInt r6, 0                        ; 25:5
    21  ArrayLen r15, r5
    22  CmpS64 r14, r6, r15, >=
    23  JumpIfTrue r14, -> 31
    24  ArrayElement r7, r5, r6
    25  LoadInt r14, 1
    26  AddS64 r6, r6, r14
-   27  GetField r14, r7, .hidden, #0        ; 25:22
+   27  GetField r14, r7, .hidden, #0        ; 26:22
    28  JumpIfFalse r14, -> 30
    29  Jump -> 21
    30  Jump -> 21
-   31  Copy r8, r0                          ; 27:41
+   31  Copy r8, r0                          ; 28:41
    32  GetField r9, r8, .id, #0
    33  GetField r10, r8, .email, #1
-   34  Move r11, r0                         ; 28:29
-   35  IsTag r14, r11, Admin                ; 28:22
+   34  Move r11, r0                         ; 29:29
+   35  IsTag r14, r11, Admin                ; 29:22
    36  JumpIfFalse r14, -> 40
    37  Move r12, r11
-   38  GetField r13, r12, .name, #2         ; 29:25
-   39  Jump -> 49                           ; 28:22
+   38  GetField r13, r12, .name, #2         ; 30:25
+   39  Jump -> 49                           ; 29:22
    40  IsTag r15, r11, Guest
    41  JumpIfFalse r15, -> 44
-   42  LoadConst r13, "guest"               ; 30:18
-   43  Jump -> 49                           ; 28:22
+   42  LoadConst r13, "guest"               ; 31:18
+   43  Jump -> 49                           ; 29:22
    44  LoadBool r16, true
    45  JumpIfFalse r16, -> 48
-   46  Move r13, r10                        ; 31:17
-   47  Jump -> 49                           ; 28:22
+   46  Move r13, r10                        ; 32:17
+   47  Jump -> 49                           ; 29:22
    48  Unreachable
-   49  Move r14, r9                         ; 33:12
+   49  Move r14, r9                         ; 34:12
    50  Return r14
 
 fn index.isEven (src/index.sk8) params=1 captures=0 frame=6
     ; r0=n
-    0  LoadInt r3, 0                        ; 39:50
-    1  Eq r2, r0, r3                        ; 39:45
-    2  JumpIfFalse r2, -> 5                 ; 39:44
-    3  LoadBool r1, true                    ; 39:55
-    4  Jump -> 9                            ; 39:44
-    5  LoadInt r5, 1                        ; 39:72
-    6  SubS64 r4, r0, r5                    ; 39:68
-    7  Call r4, index.isOdd                 ; 39:62
+    0  LoadInt r3, 0                        ; 40:50
+    1  Eq r2, r0, r3                        ; 40:45
+    2  JumpIfFalse r2, -> 5                 ; 40:44
+    3  LoadBool r1, true                    ; 40:55
+    4  Jump -> 9                            ; 40:44
+    5  LoadInt r5, 1                        ; 40:72
+    6  SubS64 r4, r0, r5                    ; 40:68
+    7  Call r4, index.isOdd                 ; 40:62
     8  Move r1, r4
     9  Return r1
 
 fn index.isOdd (src/index.sk8) params=1 captures=0 frame=6
     ; r0=n
-    0  LoadInt r3, 0                        ; 40:49
-    1  Eq r2, r0, r3                        ; 40:44
-    2  JumpIfFalse r2, -> 5                 ; 40:43
-    3  LoadBool r1, false                   ; 40:54
-    4  Jump -> 9                            ; 40:43
-    5  LoadInt r5, 1                        ; 40:73
-    6  SubS64 r4, r0, r5                    ; 40:69
-    7  Call r4, index.isEven                ; 40:62
+    0  LoadInt r3, 0                        ; 41:49
+    1  Eq r2, r0, r3                        ; 41:44
+    2  JumpIfFalse r2, -> 5                 ; 41:43
+    3  LoadBool r1, false                   ; 41:54
+    4  Jump -> 9                            ; 41:43
+    5  LoadInt r5, 1                        ; 41:73
+    6  SubS64 r4, r0, r5                    ; 41:69
+    7  Call r4, index.isEven                ; 41:62
     8  Move r1, r4
     9  Return r1
 
@@ -143,39 +143,39 @@ fn lib.users.User.anonymous (src/lib/users.sk8) params=0 captures=0 frame=3
     3  Return r0
 
 fn index.routes (src/index.sk8) params=0 captures=0 frame=3
-    0  MakeClosure r1, index.home           ; 7:20
-    1  MakeClosure r2, index.about          ; 7:26
-    2  MakeArray r0, r1, 2                  ; 7:19
+    0  MakeClosure r1, index.home           ; 8:20
+    1  MakeClosure r2, index.about          ; 8:26
+    2  MakeArray r0, r1, 2                  ; 8:19
     3  Return r0
 
 fn index.items (src/index.sk8) params=0 captures=0 frame=2
-    0  MakeArray r0, r1, 0                  ; 42:41
+    0  MakeArray r0, r1, 0                  ; 43:41
     1  Return r0
 
 fn index.greeting (src/index.sk8) params=0 captures=0 frame=1
-    0  LoadConst r0, "Hello"                ; 37:21
+    0  LoadConst r0, "Hello"                ; 38:21
     1  Return r0
 
 fn index.title (src/index.sk8) params=0 captures=0 frame=6
-    0  LoadConst r2, "<h1>"                 ; 36:18
-    1  LoadGlobal r4, g17 greeting          ; 36:28
+    0  LoadConst r2, "<h1>"                 ; 37:18
+    1  LoadGlobal r4, g17 greeting          ; 37:28
     2  Escape r3, r4, Text
-    3  ConcatStr r1, r2, r3                 ; 36:18
+    3  ConcatStr r1, r2, r3                 ; 37:18
     4  LoadConst r5, "</h1>"
     5  ConcatStr r0, r1, r5
     6  Return r0
 
 fn index.app (src/index.sk8) params=0 captures=0 frame=10
     ; r0=arg0 r1=arg1 r2=arg2
-    0  MakeRecord r0, {}, r4                ; 47:52
-    1  MakeClosure r1, index.respond        ; 47:68
-    2  Copy r5, r0                          ; 47:52
-    3  Copy r6, r1                          ; 47:68
-    4  Call r5, @skate.http.Application.create#default.onStart ; 47:23
+    0  MakeRecord r0, {}, r4                ; 48:52
+    1  MakeClosure r1, index.respond        ; 48:68
+    2  Copy r5, r0                          ; 48:52
+    3  Copy r6, r1                          ; 48:68
+    4  Call r5, @skate.http.Application.create#default.onStart ; 48:23
     5  Move r2, r5
-    6  Move r7, r0                          ; 47:52
-    7  Move r8, r1                          ; 47:68
-    8  Move r9, r2                          ; 47:23
+    6  Move r7, r0                          ; 48:52
+    7  Move r8, r1                          ; 48:68
+    8  Move r9, r2                          ; 48:23
     9  Call r7, @skate.http.Application.create
    10  Move r3, r7
    11  Return r3

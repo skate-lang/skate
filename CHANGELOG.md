@@ -231,6 +231,19 @@ do for you.
   item `admin` exported by `lib/users.sk8` no longer share
   `lib.users.admin`. A link written the old way (`[lib.money]`) is
   L0012, whose fix adds the `.sk8`. A link to an item is unchanged.
+- **`Status` and WebSockets have files of their own**, so
+  `@skate.http` stays small and a program that doesn't use WebSockets
+  can leave them out. `Status` is imported from `@skate.http.status`;
+  `WebSocket`, `WebSocketHandler`, `Closed`, `CloseCode`,
+  `WebSocketClosed` and `ConnectionGroups` from
+  `@skate.http.websocket`. An import of one from `@skate.http` is
+  E0202, whose fix splits the import: `import @skate.http [Request,
+  Status];` becomes `import @skate.http [Request];` and `import
+  @skate.http.status [Status];`. `response.upgrade(…)` needs no
+  import, as before. Event streams (`EventStream`,
+  `EventStreamHandler`, `setEventStream`) and `UpgradeRequired` stay
+  in `@skate.http`; a group that feeds event streams is a
+  `ConnectionGroups`, from `@skate.http.websocket`.
 
 ### Other changes
 
@@ -244,6 +257,9 @@ do for you.
   and a reference to one is a link. `docs/0.3/index.md` introduces
   Skate, with a first look at an app, its test and a script
   (`examples/hello`).
+- **The standard library has files in folders**, as a package does:
+  `packages/skate/http/status.sk8` is `@skate.http.status`, and its
+  page is `std/http/status`.
 - **`skate doc` prints a standard-library file's page** from its doc
   comments, as Markdown: `skate doc packages/skate/toml.sk8 --name
   @skate.toml`. `make docs` writes every such page into the version's

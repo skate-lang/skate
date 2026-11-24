@@ -427,7 +427,8 @@ fn refuses_to_start_with_errors_in_the_settings() {
     assert!(stderr.contains("did you mean `address`?"), "{stderr}");
 }
 
-const ROUTES: &str = "import @skate.http [Application, Request, Response, Status];
+const ROUTES: &str = "import @skate.http [Application, Request, Response];
+import @skate.http.status [Status];
 import @skate.html [html];
 
 type User = { id: integer, name: string, balance: decimal };
@@ -612,7 +613,8 @@ export constant app = Application.create(context = {}, onRequest = respond);
     );
 }
 
-const ERRORS: &str = "import @skate.http [Application, Request, Response, Status];
+const ERRORS: &str = "import @skate.http [Application, Request, Response];
+import @skate.http.status [Status];
 import @skate.html [html];
 import @skate.errors [SimpleError];
 
@@ -682,8 +684,8 @@ fn production_errors_show_only_a_reference() {
     // panic, its cause and the trace, each line an `error` of its own.
     let log = server.log_with(&[
         "GET /failure 500 ",
-        "  failed at find (src/index.sk8:6:5)",
-        "  passed on at load (src/index.sk8:8:21)",
+        "  failed at find (src/index.sk8:7:5)",
+        "  passed on at load (src/index.sk8:9:21)",
     ]);
     let story = request_lines(&log, reference(&body));
     assert!(story.iter().all(|line| line.level == "error"), "{log}");
@@ -693,11 +695,11 @@ fn production_errors_show_only_a_reference() {
         "{log}"
     );
     assert!(
-        messages.contains(&"  failed at find (src/index.sk8:6:5)".to_string()),
+        messages.contains(&"  failed at find (src/index.sk8:7:5)".to_string()),
         "{log}"
     );
     assert!(
-        messages.contains(&"  passed on at load (src/index.sk8:8:21)".to_string()),
+        messages.contains(&"  passed on at load (src/index.sk8:9:21)".to_string()),
         "{log}"
     );
 
@@ -739,7 +741,7 @@ fn production_errors_show_only_a_reference() {
         .unwrap_or_else(|| panic!("no warning:\n{log}"));
     assert_eq!(
         warning.message,
-        "blocked a URL in `href` at src/index.sk8:33:52 (in `respond`): \"javascript:alert(1)\""
+        "blocked a URL in `href` at src/index.sk8:34:52 (in `respond`): \"javascript:alert(1)\""
     );
     assert_ne!(warning.reference, "-", "{log}");
     // What isn't written is looked for once the server has written
@@ -799,10 +801,10 @@ fn development_errors_show_the_details() {
     assert!(page.contains("no user &lt;7&gt;"), "{page}");
     assert!(page.contains("<h3>Error return trace</h3>"), "{page}");
     assert!(
-        page.contains("<li><code>load</code> src/index.sk8:8:21</li>"),
+        page.contains("<li><code>load</code> src/index.sk8:9:21</li>"),
         "{page}"
     );
-    assert!(page.contains("<span class=\"here\">  18 │"), "{page}");
+    assert!(page.contains("<span class=\"here\">  19 │"), "{page}");
 
     // Anything else gets JSON, in the shape `skate test` uses.
     let (status, body) = server.get("/panic");
@@ -1988,7 +1990,8 @@ fn later_skate() -> skate_config::SkateVersion {
 }
 
 /// Saves an upload under a name it makes and serves it back.
-const UPLOADS: &str = "import @skate.http [Application, FormFile, Request, Response, Status];
+const UPLOADS: &str = "import @skate.http [Application, FormFile, Request, Response];
+import @skate.http.status [Status];
 import @skate.image [Image];
 import @skate.io [FileReader, FileWriter, OpenError, ReadError, WriteError];
 

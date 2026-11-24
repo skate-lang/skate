@@ -1168,7 +1168,40 @@ fn resolve_import(
                 .poisoned
                 .insert(local_name.clone());
         };
-        let Some(id) = found.or(hook) else {
+        // A standard-library name that moved to another file: imported
+        // from there instead, and reported with the fix that moves it.
+        let moved = if found.or(hook).is_none() && program.info(target).is_std {
+            builtins::moved(&module, &name).and_then(|to| {
+                let owner = *tables.module_files.get(to)?;
+                tables.scopes[&owner]
+                    .names
+                    .get(&name)
+                    .map(|(id, _)| *id)
+                    .filter(|id| analysis.def(*id).file == owner)
+                    .map(|id| (to, id))
+            })
+        } else {
+            None
+        };
+        if let Some((to, _)) = moved {
+            let at = name_range(&name_ref);
+            analysis.diagnostics.push(
+                Diagnostic::error("E0202", format!("`{module}` has no `{name}` to import"))
+                    .primary(span(file, at), format!("moved to `{to}`"))
+                    .note(format!(
+                        "`{name}` is in `{to}` now, so `{module}` stays small and a program that doesn't use it can leave it out."
+                    ))
+                    .suggest(
+                        format!("import `{name}` from `{to}`"),
+                        [Edit::replace(
+                            span(file, trimmed_range(item)),
+                            split_moved_import(item, &module),
+                        )],
+                        Applicability::Mechanical,
+                    ),
+            );
+        }
+        let Some(id) = found.or(hook).or(moved.map(|(_, id)| id)) else {
             let is_std = program.info(target).is_std;
             let at = name_range(&name_ref);
             let mut diagnostic =
@@ -1344,6 +1377,40 @@ fn source_dir(program: &Program, file: FileId) -> Option<String> {
     let root = shown.strip_suffix(&own)?.trim_end_matches('/');
     let name = root.rsplit('/').next()?;
     (!name.is_empty()).then(|| name.to_string())
+}
+
+/// An import from `module` with its moved names imported from the files
+/// that have them now: `import @skate.http [Request, Status];` becomes
+/// `import @skate.http [Request];` and `import @skate.http.status
+/// [Status];`, each name written as it was (`Status as Code`). Every
+/// moved name in one import gets this same edit, so applying one applies
+/// them all.
+fn split_moved_import(item: &SyntaxNode, module: &str) -> String {
+    let mut kept: Vec<String> = Vec::new();
+    let mut moved: Vec<(&'static str, Vec<String>)> = Vec::new();
+    for import in item.descendants().filter(|c| c.kind() == IMPORT_ITEM) {
+        let written = import.text().to_string().trim().to_string();
+        let name = import
+            .children()
+            .find(|c| c.kind() == NAME_REF)
+            .map(|n| name_text(&n))
+            .unwrap_or_default();
+        match builtins::moved(module, &name) {
+            Some(to) => match moved.iter_mut().find(|(file, _)| *file == to) {
+                Some((_, names)) => names.push(written),
+                None => moved.push((to, vec![written])),
+            },
+            None => kept.push(written),
+        }
+    }
+    let mut lines = Vec::new();
+    if !kept.is_empty() {
+        lines.push(format!("import {module} [{}];", kept.join(", ")));
+    }
+    for (to, names) in moved {
+        lines.push(format!("import {to} [{}];", names.join(", ")));
+    }
+    lines.join("\n")
 }
 
 /// What deleting one imported name removes: the name and a comma next

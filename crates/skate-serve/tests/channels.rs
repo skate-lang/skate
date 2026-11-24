@@ -1253,7 +1253,8 @@ fn measure_one_lane() {
 fn broadcasting(redis: &Path) -> String {
     "import @skate.broadcast [Broadcast];
 import @skate.channel [Channel];
-import @skate.http [Application, Request, Response, WebSocket, WebSocketHandler];
+import @skate.http [Application, Request, Response];
+import @skate.http.websocket [WebSocket, WebSocketHandler];
 import @skate.redis [Redis];
 
 type Context = { members: Broadcast };

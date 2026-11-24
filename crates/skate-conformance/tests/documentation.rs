@@ -41,7 +41,8 @@ use skate_syntax::SyntaxNode;
 const PREAMBLE: &str = "\
 import @skate.sql [sql, Sql, Database, DatabaseError];
 import @skate.html [html, Html];
-import @skate.http [Request, Response, Status, HttpError];
+import @skate.http [Request, Response, HttpError];
+import @skate.http.status [Status];
 import @skate.errors [DecodeError];
 ";
 

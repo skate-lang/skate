@@ -148,7 +148,7 @@ impl Checker<'_> {
             "CloseCode.abnormal" => 1006,
             _ => return None,
         };
-        (self.program.info(def.file).module == "@skate.http")
+        (self.program.info(def.file).module == "@skate.http.websocket")
             .then(|| (value, format!("`{}` ({value})", def.name)))
     }
 }

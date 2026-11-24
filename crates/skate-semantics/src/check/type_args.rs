@@ -408,6 +408,8 @@ impl Checker<'_> {
                 Boundary::Form
             }
             "@skate.http" => Boundary::Json,
+            // A WebSocket's and a group's `sendJson` write JSON.
+            "@skate.http.websocket" => Boundary::Json,
             // A profile's parameters arrive typed and nested, as JSON
             // does; environment variables are flat text.
             "@skate.process" if def.name.starts_with("ProfileParameters.") => Boundary::Json,

@@ -253,7 +253,8 @@ rm -rf "$2"
 ///   with the session's name, read then, and its close is logged as
 ///   `closed T CODE REASON`.
 const APP: &str = "import @skate.channel [Channel];
-import @skate.http [Application, Closed, Request, Response, Routes, WebSocket, WebSocketHandler];
+import @skate.http [Application, Request, Response, Routes];
+import @skate.http.websocket [Closed, WebSocket, WebSocketHandler];
 import @skate.lock [Lock];
 import @skate.log [log];
 import @skate.process [Shared];

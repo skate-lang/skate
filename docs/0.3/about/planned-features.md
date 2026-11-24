@@ -72,7 +72,8 @@ language as currently designed; this file lists what comes after it.
 - **Long-lived connections and background jobs.** Jobs run by a worker
   from a database-backed queue, beside WebSockets (with binary
   messages), event streams and their groups, which are built
-  ([`@skate.http`](../std/http.md)).
+  ([`@skate.http.websocket`](../std/http/websocket.md),
+  [`@skate.http`](../std/http.md#event-streams)).
 - **Worked examples** of what isn't the language's job: a test database
   (tests build their own `Database.configure('sqlite::memory:')` and
   context).

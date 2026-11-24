@@ -29,15 +29,8 @@ use client::{address, socket_in, wait_up_to};
 /// - `POST /flood?n=7` sends `7` and 60KB of `x` to `all`.
 /// - `GET /fresh` opens a connection whose context holds groups the
 ///   `GET`'s own run made, which went when it ended.
-const APP: &str = "import @skate.http [
-    Application,
-    ConnectionGroups,
-    Request,
-    Response,
-    Routes,
-    WebSocket,
-    WebSocketHandler,
-];
+const APP: &str = "import @skate.http [Application, Request, Response, Routes];
+import @skate.http.websocket [ConnectionGroups, WebSocket, WebSocketHandler];
 import @skate.timestamp [Duration, Timestamp];
 
 type Context = { groups: ConnectionGroups };

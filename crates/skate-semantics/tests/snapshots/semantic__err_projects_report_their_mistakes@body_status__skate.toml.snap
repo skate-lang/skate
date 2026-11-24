@@ -4,19 +4,19 @@ expression: "render_human(&analysis.diagnostics, &program.files, false)"
 input_file: corpus/semantic/err/body_status/skate.toml
 ---
 error[E0401]: `setJson` takes the body only, not a status
-  ╭▸ src/index.sk8:7:33
+  ╭▸ src/index.sk8:8:33
   │
-7 │     response.setJson({ id: 1 }, Status.created);
+8 │     response.setJson({ id: 1 }, Status.created);
   │                                 ━━━━━━━━━━━━━━ a status here
   │
   ├ note: A response's status is set with `setStatus`, the same way whatever its body is; `setHtml`, `setJson` and `setText` keep the status the response already has.
   ╰ help: set the status first: `response.setStatus(Status.created).setJson(type { id: integer }, { id: 1 })`
 
 error[E0401]: `setHtml` takes the body only, not a status
-  ╭▸ src/index.sk8:9:87
-  │
-9 │ constant page = (response: Response): Response => response.setHtml(html`<p>gone</p>`, Status.notFound);
-  │                                                                                       ━━━━━━━━━━━━━━━ a status here
-  │
-  ├ note: A response's status is set with `setStatus`, the same way whatever its body is; `setHtml`, `setJson` and `setText` keep the status the response already has.
-  ╰ help: set the status first: `response.setStatus(Status.notFound).setHtml(html`<p>gone</p>`)`
+   ╭▸ src/index.sk8:10:87
+   │
+10 │ constant page = (response: Response): Response => response.setHtml(html`<p>gone</p>`, Status.notFound);
+   │                                                                                       ━━━━━━━━━━━━━━━ a status here
+   │
+   ├ note: A response's status is set with `setStatus`, the same way whatever its body is; `setHtml`, `setJson` and `setText` keep the status the response already has.
+   ╰ help: set the status first: `response.setStatus(Status.notFound).setHtml(html`<p>gone</p>`)`

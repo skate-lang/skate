@@ -472,16 +472,9 @@ fn status_says_whether_the_server_is_running() {
 
 /// Puts every WebSocket in the group `room` as it opens, and says
 /// `joined`; `onStart` sets a timer an hour away.
-const ROOM: &str = "import @skate.http [
-    Application,
-    ConnectionGroups,
-    EventStream,
-    EventStreamHandler,
-    Request,
-    Response,
-    WebSocket,
-    WebSocketHandler,
-];
+const ROOM: &str =
+    "import @skate.http [Application, EventStream, EventStreamHandler, Request, Response];
+import @skate.http.websocket [ConnectionGroups, WebSocket, WebSocketHandler];
 import @skate.process [Timers];
 import @skate.timestamp [Duration, Timestamp];
 

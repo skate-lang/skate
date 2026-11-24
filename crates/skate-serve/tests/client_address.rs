@@ -25,8 +25,8 @@ use client::Client;
 /// Answers with who sent the request and how, `203.0.113.9 https 443`,
 /// or `none http 80` when there's no address; `/ws` opens a WebSocket
 /// that sends the same of its `request`.
-const APP: &str =
-    "import @skate.http [Application, Request, Response, WebSocket, WebSocketHandler];
+const APP: &str = "import @skate.http [Application, Request, Response];
+import @skate.http.websocket [WebSocket, WebSocketHandler];
 
 constant describe = (request: Request): string => {
     constant client = request.clientAddress;

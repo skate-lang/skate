@@ -54,6 +54,59 @@ fn moves_renamed_standard_library_names() {
     );
 }
 
+/// A name that moved to another standard-library file is imported from
+/// there: the import is split, each name kept as written (`as` too), and
+/// the project then checks. The nearest wrong answers: the moved names
+/// dropped and not imported again, one import line per name, or
+/// `Request` taken along with them.
+#[test]
+fn moves_imports_of_names_that_moved_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::write(
+        root.join("skate.toml"),
+        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+    )
+    .unwrap();
+    let index = root.join("src/index.sk8");
+    std::fs::write(
+        &index,
+        "import @skate.http [Request, Response, Status as Code, WebSocket, WebSocketHandler];
+
+type Count = { seen: integer };
+
+constant answer = (context: {}, socket: WebSocket, state: Count, text: string): Result<Count, Error> => {
+    try socket.sendText(text);
+    return ok(Count({ seen: state.seen + 1 }));
+};
+
+constant counter = WebSocketHandler.create(onTextMessage = answer);
+
+export constant handle = (request: Request, response: Response): Result<Response, Error> =>
+    response.setStatus(Code.ok).upgrade(request, counter, {}, Count({ seen: 0 }));
+",
+    )
+    .unwrap();
+    let output = fix(&[index.as_os_str()]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let text = std::fs::read_to_string(&index).unwrap();
+    assert!(
+        text.starts_with(
+            "import @skate.http [Request, Response];
+import @skate.http.status [Status as Code];
+import @skate.http.websocket [WebSocket, WebSocketHandler];
+
+type Count"
+        ),
+        "{text}"
+    );
+}
+
 #[test]
 fn adds_missing_semicolons() {
     assert_eq!(
@@ -213,7 +266,7 @@ fn removes_unused_imports() {
     let index = root.join("src/index.sk8");
     std::fs::write(
         &index,
-        "import @skate.http [Request, Status];\nimport @skate.errors [MissingKey];\n\nexport constant path = (request: Request): string => request.url.path;\n",
+        "import @skate.http [Request, Response];\nimport @skate.errors [MissingKey];\n\nexport constant path = (request: Request): string => request.url.path;\n",
     )
     .unwrap();
     let output = fix(&[index.as_os_str()]);

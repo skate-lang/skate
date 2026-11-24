@@ -374,6 +374,28 @@ const RENAMED: &[(&str, &str, &str)] = &[
     ("Redis", "pipeline", "sendPipeline"),
 ];
 
+/// Standard-library names that moved to another file: the file they
+/// were imported from, the name, and the file that has it now. An
+/// import from the old file is E0202, whose fix imports the name from
+/// the new one, so `skate check --write` moves the import for you.
+const MOVED: &[(&str, &str, &str)] = &[
+    ("@skate.http", "Status", "@skate.http.status"),
+    ("@skate.http", "WebSocket", "@skate.http.websocket"),
+    ("@skate.http", "WebSocketHandler", "@skate.http.websocket"),
+    ("@skate.http", "Closed", "@skate.http.websocket"),
+    ("@skate.http", "CloseCode", "@skate.http.websocket"),
+    ("@skate.http", "WebSocketClosed", "@skate.http.websocket"),
+    ("@skate.http", "ConnectionGroups", "@skate.http.websocket"),
+];
+
+/// The file that has `name` now, when it moved there from `module`.
+pub fn moved(module: &str, name: &str) -> Option<&'static str> {
+    MOVED
+        .iter()
+        .find(|(from, moved, _)| *from == module && *moved == name)
+        .map(|(_, _, to)| *to)
+}
+
 /// What `old` is called now on `owner` (a type, or a standard-library
 /// file for a top-level function), when it was renamed.
 pub fn renamed(owner: &str, old: &str) -> Option<&'static str> {
@@ -401,8 +423,26 @@ pub fn renamed_note(old: &str, new: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::RENAMED;
+    use super::{MOVED, RENAMED};
     use crate::{DefKind, Program, analyze};
+
+    /// Each moved name is exported by the file the table says it moved
+    /// to, and is gone from the one it left: a fix that imported it from
+    /// a file that doesn't have it would be wrong.
+    #[test]
+    fn every_moved_name_is_where_the_table_says() {
+        let program = Program::new();
+        let analysis = analyze(&program);
+        let exports = |module: &str, name: &str| {
+            analysis
+                .defs_named(name)
+                .any(|(_, def)| def.exported && program.info(def.file).module == module)
+        };
+        for (from, name, to) in MOVED {
+            assert!(exports(to, name), "`{to}` doesn't export `{name}`");
+            assert!(!exports(from, name), "`{from}` still exports `{name}`");
+        }
+    }
 
     /// Each rename's new name is declared where the table says, and its
     /// old one is gone from there: a fix that offered a name the library

@@ -10,7 +10,8 @@
 // first, and one timer sweeps the table, set by `onStart`, so a restart
 // or a reload finds every reminder still to send.
 
-import @skate.http [Application, Request, Response, Routes, Status];
+import @skate.http [Application, Request, Response, Routes];
+import @skate.http.status [Status];
 import @skate.log [log, Log];
 import @skate.process [Timers];
 import @skate.sql [sql, Database];

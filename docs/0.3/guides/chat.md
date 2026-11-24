@@ -17,17 +17,8 @@ A chat, two-way and for signed-in visitors only, over WebSockets on Redis: a ste
 
 import @skate.broadcast [Broadcast];
 import @skate.channel [Channel];
-import @skate.http [
-    Application,
-    CloseCode,
-    Forbidden,
-    Handler,
-    Request,
-    Response,
-    Routes,
-    WebSocket,
-    WebSocketHandler,
-];
+import @skate.http [Application, Forbidden, Handler, Request, Response, Routes];
+import @skate.http.websocket [CloseCode, WebSocket, WebSocketHandler];
 import @skate.process [Environment];
 import @skate.redis [Redis];
 import @skate.session [SessionStore];
