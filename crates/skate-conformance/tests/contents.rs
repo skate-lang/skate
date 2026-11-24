@@ -93,7 +93,10 @@ fn every_standard_library_file_has_one_page() {
         .flat_map(|group| group.pages.iter().map(String::as_str))
         .collect();
     for (file, _) in STD_FILES {
-        let page = format!("std/{}", file.trim_start_matches("@skate."));
+        let page = format!(
+            "std/{}",
+            skate_semantics::locate_std_file(file).expect("a std file is under `@skate`")
+        );
         let count = listed.iter().filter(|listed| **listed == page).count();
         assert_eq!(
             count, 1,
@@ -102,7 +105,10 @@ fn every_standard_library_file_has_one_page() {
         );
     }
     for page in listed {
-        let file = format!("@skate.{}", page.trim_start_matches("std/"));
+        let file = format!(
+            "@skate.{}",
+            page.trim_start_matches("std/").replace('/', ".")
+        );
         assert!(
             STD_FILES.iter().any(|(name, _)| *name == file),
             "contents.toml's standard library lists `{page}`, but there's no `{file}`."

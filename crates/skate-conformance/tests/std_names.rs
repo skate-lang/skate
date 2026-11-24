@@ -168,15 +168,26 @@ const EXCEPTIONS: &[(&str, &str)] = &[
 fn exported_functions() -> Vec<(String, String)> {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../packages/skate");
     let mut found = Vec::new();
-    let mut files: Vec<_> = std::fs::read_dir(&dir)
-        .expect("the standard library's files")
-        .map(|entry| entry.expect("a file").path())
-        .filter(|path| path.extension().is_some_and(|e| e == "sk8"))
-        .collect();
+    let mut files = Vec::new();
+    let mut folders = vec![dir.clone()];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder).expect("the standard library's files") {
+            let path = entry.expect("a file").path();
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.extension().is_some_and(|e| e == "sk8") {
+                files.push(path);
+            }
+        }
+    }
     files.sort();
     for path in files {
         let text = std::fs::read_to_string(&path).expect("a readable file");
-        let file = path.file_name().unwrap().to_string_lossy().to_string();
+        let file = path
+            .strip_prefix(&dir)
+            .expect("under packages/skate")
+            .to_string_lossy()
+            .replace('\\', "/");
         for (at, _) in text.match_indices("\nexport constant ") {
             let rest = &text[at + "\nexport constant ".len()..];
             let name: String = rest

@@ -29,7 +29,8 @@ constant listFiles = (minor: string): Result<string[], Error> => {
 };
 
 // `skate`, which runs `skate doc` from beside itself. It starts in the
-// standard library's folder, so a file is named as it is there.
+// standard library's folder, so a file is named as it is there:
+// `http/status.sk8`, imported as `@skate.http.status`.
 constant skate = Command.configure('skate', directory = 'packages/skate') ?? panic('skate');
 
 // Whether a standard-library file's text has a `//!` comment: a file
@@ -40,7 +41,7 @@ constant hasFileDoc = (text: string): boolean =>
 
 // The page `skate doc` writes for `file`, or its problems written out.
 constant writePage = (file: string): Result<string, RunError> => {
-    constant ran = skate.run(['doc', `{file}.sk8`, '--name', `@skate.{file}`]);
+    constant ran = skate.run(['doc', `{file}.sk8`, '--name', `@skate.{file.replace('/', '.')}`]);
     return match (ran) {
         written: CommandOutput => ok(string(written.output) ?? panic('a page is text')),
         failed: ExitError => {
@@ -53,7 +54,7 @@ constant writePage = (file: string): Result<string, RunError> => {
 
 /// Writes the standard library's pages that `skate doc` writes:
 /// `docs/<minor>/std/<file>.md` for each file of `packages/skate/` that
-/// has a `//!` comment. `make docs` runs it with the workspace's minor.
+/// has a `//!` comment, `std/http/status.md` for `http/status.sk8`. `make docs` runs it with the workspace's minor.
 export constant main = (minor: string): Result<void, Error> => {
     mutable written = 0;
     for (constant file in try listFiles(minor)) {
