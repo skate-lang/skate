@@ -72,10 +72,10 @@ language as currently designed; this file lists what comes after it.
 - **Worked examples** of what isn't the language's job: a test database
   (tests build their own `Database.configure('sqlite::memory:')` and
   context).
-- **Doc comments.** `///` documents the declaration, record member or
-  union alternative after it, and `//!` the file; Markdown without raw
-  HTML, `[Name]` links resolved by the checker, and ```` ```sk8 ````
-  examples checked by `skate check`.
+- **More from doc comments.** `skate doc` writes a standard-library
+  file's page; next, pages for a project's own files, the documentation
+  as JSON, ```` ```sk8 ```` examples run as tests, and pages rendered as
+  HTML, with raw HTML in a comment shown as text.
 - **The minimum Skate version against the code and the packages.** From
   1.0, a use of standard-library API newer than `[project] skate` is an
   error, and a project naming an older minimum than one of its packages

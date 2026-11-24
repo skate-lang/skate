@@ -227,6 +227,12 @@ do for you.
   `about/`. `docs/0.3/contents.toml` lists them in reading order. A
   heading has an id (`{#field-defaults}`) instead of a section number,
   and a reference to one is a link.
+- **`skate doc` prints a standard-library file's page** from its doc
+  comments, as Markdown: `skate doc packages/skate/toml.sk8 --name
+  @skate.toml`. `make docs` writes every such page into the version's
+  folder, and a test checks the committed pages are current. Each
+  heading in a doc comment now needs an id, `## Reading {#reading}`
+  (E0770).
 - **A program can read TOML.** `import @skate.toml [Toml];`, then
   `Toml.decode(Contents, text)` reads a hand-written file by
   `Json.decode`'s rules: tables into records or a `Map<string, …>`,
