@@ -54,12 +54,14 @@ export constant intercept = (
 ): void => native;
 
 // Answers `command`'s runs with `handler` for the rest of this test,
-// instead of a program: the handler gets what `run` was given, after the
-// checks a run makes first (an argument holding a NUL, a `directory`
-// `[files]` doesn't grant), and returns what `run` returns, so a test
-// can answer with an `ExitError` as well as a `CommandOutput`. Under
-// `skate test` a command that isn't intercepted refuses to run, so a
-// test never starts a program by accident.
+// instead of a program: the handler gets the arguments the program would
+// (the command's `fixedArguments`, then the run's), its input, and the
+// folder it would start in, after the checks a run makes first (an
+// argument holding a NUL, a `directory` `[files]` doesn't grant), and
+// returns what `run` returns, so a test can answer with an `ExitError`
+// as well as a `CommandOutput`. Under `skate test` a command that isn't
+// intercepted refuses to run, so a test never starts a program by
+// accident.
 export constant interceptCommand = (
     command: Command,
     handler: (

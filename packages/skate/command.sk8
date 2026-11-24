@@ -13,6 +13,13 @@
 // `--` before values from outside, and check a URL's scheme before
 // handing one over.
 //
+// A `Command` runs its program with any arguments, and for many programs
+// an argument can name another program to run (git's
+// `-c core.sshCommand=…`). So hand a package a function that runs the
+// one thing it needs, or a `Command` whose `fixedArguments` end in `--`
+// and whose `directory` is fixed, never the whole `Command`: a package
+// given one runs the program as it likes.
+//
 // It gets no environment variable but those given here, and starts in an
 // empty folder it can't write to unless `directory` names one `[files]`
 // grants. It never outlives the run that started it: when the run ends,
@@ -31,8 +38,14 @@ export type Command = native;
 // starts, or an absolute path. Otherwise it's a `ConfigurationError`
 // naming the line to add. The program gets exactly `environment`, and
 // nothing of this process's own: give it `HOME` or `LANG` if it needs
-// them. Each run may take `timeout`, cut short by the run's own deadline,
-// and write `maxOutputBytes` to its standard output and error together.
+// them. A variable starting with `LD_` or `DYLD_` is refused, since it
+// makes the program load a library of the setter's choosing. Every run's
+// arguments start with `fixedArguments`, and `run`'s follow: end them
+// with `--`, and whoever runs it gives only values. With a `directory`,
+// a folder `[files]` grants, every run starts there or in a folder
+// inside it. Each run may take `timeout`, cut short by the run's own
+// deadline, and write `maxOutputBytes` to its standard output and error
+// together.
 export constant Command.configure = (
     program: string,
     environment: Map<string, string> = Map(),
@@ -45,8 +58,9 @@ export constant Command.configure = (
 // Runs the program with `arguments`, writes `input` to its standard input
 // and closes it, and waits for it to end. `directory` is where it starts:
 // a folder `[files]` grants, relative to the working directory as every
-// path is. A status of 0 is the `CommandOutput`; any other is an
-// `ExitError`, holding what it wrote.
+// path is, and inside the command's own `directory`, which a run that
+// names none starts in. A status of 0 is the `CommandOutput`; any other
+// is an `ExitError`, holding what it wrote.
 export constant run = (
     self: Command,
     arguments: string[],
@@ -62,8 +76,8 @@ export type CommandOutput = { output: bytes, errorOutput: bytes, duration: Durat
 export type RunError = StartError | ExitError | StopError;
 
 // It never ran: the program is gone, an argument holds a NUL, the
-// directory isn't granted, or `[profiles.<name>.commands] maximum` are
-// running already.
+// directory isn't granted or isn't inside the command's own, or
+// `[profiles.<name>.commands] maximum` are running already.
 export type StartError extends Error = {
     program: string,
     reason: string,

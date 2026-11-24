@@ -5,9 +5,11 @@
 import @skate.command [Command, RunError, CommandOutput, ExitError, StartError, StopError];
 import @skate.test [readLog];
 
-// The git recipe of "Running programs": what every fetch is, fixed
-// where the command is configured, so whoever runs it gives only a
-// remote and a mirror.
+// From here to `fetchMirror`'s end is the git recipe of "Running
+// programs", as `docs/language.md` shows it.
+
+// No prompt, no configuration but the repository's own, HTTPS only,
+// and every option fixed here.
 constant git = Command.configure(
     'git',
     environment = Map({
@@ -27,8 +29,8 @@ type NotHttps extends Error = {
 };
 
 // Runs `git fetch --no-tags --prune -- <remote>` in `mirrors/<name>`,
-// and nothing else.
-constant fetchMirror = (
+// and nothing else: hand a package this, not `git`.
+export constant fetchMirror = (
     name: string,
     remote: string,
 ): Result<CommandOutput, RunError | NotHttps> => {

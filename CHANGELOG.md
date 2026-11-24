@@ -217,11 +217,16 @@ do for you.
   given and starts in an empty folder it can't write to unless
   `directory` names one `[files]` lists; it's stopped, with what it
   started, at its `timeout`, the run's deadline or `maxOutputBytes`. A
-  status other than 0 is an `ExitError`. A program, once started, is
-  outside every check Skate makes, and listing one grants whatever it
-  does with any arguments. `skate check` refuses a program written in
-  the code that isn't listed (E0769), and `skate check app.sk8r` lists
-  the programs. Under `skate test` no program starts: a test answers a
+  status other than 0 is an `ExitError`. `configure` can narrow a
+  command: `fixedArguments` start every run's arguments (end them with
+  `--` and whoever runs it gives only values), and a `directory` fixes
+  the folder every run starts in or inside. An `environment` variable
+  starting with `LD_` or `DYLD_` is refused. A program, once started,
+  is outside every check Skate makes, and listing one grants whatever
+  it does with any arguments, so hand a package a function that runs
+  one thing, or a narrowed command, not the whole one. `skate check`
+  refuses a program written in the code that isn't listed (E0769), and
+  `skate check app.sk8r` lists the programs. Under `skate test` no program starts: a test answers a
   command's runs with `interceptCommand(command, handler)` from
   `@skate.test`. A package that names one needs the `commands`
   capability, which replaces the unused `process`.
