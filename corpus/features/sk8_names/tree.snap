@@ -1,0 +1,135 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`sk8` can name a local, a private constant or a field, but not an export: an export's documentation id would be its file's"
+---
+SOURCE_FILE
+  COMMENT "// feature: `sk8` can name a local, a private constant or a field, but not an export: an export's documentation id would be its file's"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"language/doc-comments\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { field: 3, local: 11 }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        IDENT "lib"
+      DOT "."
+      NAME
+        IDENT "version"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "sk8Version"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE " "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "field"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+          COMMA ","
+          WHITESPACE " "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "local"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+          WHITESPACE " "
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "sk8"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            INT_NUMBER "8"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE " "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "field"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "sk8Version"
+                  DOT "."
+                  NAME_REF
+                    IDENT "sk8"
+              COMMA ","
+              WHITESPACE " "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "local"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  NAME_REF
+                    IDENT "sk8"
+                  WHITESPACE " "
+                  PLUS "+"
+                  WHITESPACE " "
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "sk8Version"
+                    DOT "."
+                    NAME_REF
+                      IDENT "sk8"
+              WHITESPACE " "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

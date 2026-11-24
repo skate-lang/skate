@@ -1,0 +1,10 @@
+// feature: `sk8` can name a local, a private constant or a field, but not an export: an export's documentation id would be its file's
+// describes: "language/doc-comments"
+// expect: { field: 3, local: 11 }
+
+import lib.version [sk8Version];
+
+export constant main = (): { field: integer, local: integer } => {
+    constant sk8 = 8;
+    return { field: sk8Version.sk8, local: sk8 + sk8Version.sk8 };
+};

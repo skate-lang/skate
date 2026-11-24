@@ -7,7 +7,8 @@
 //! item's path inside the file, joined with dots. A file's own id is its
 //! import path then `.sk8`, so it can't be an item's: `lib/users/admin.sk8`
 //! is `lib.users.admin.sk8`, and an item `admin` that `lib/users.sk8`
-//! exports is `lib.users.admin`.
+//! exports is `lib.users.admin`. An export can't be named `sk8` (E0234)
+//! for the same reason.
 //!
 //! | item | id |
 //! |---|---|
