@@ -1,0 +1,51 @@
+//! Badges: short labels for a page, drawn as text. [Badge.create]
+//! makes one.
+//!
+//! A badge is made once and drawn wherever it's wanted, and drawing
+//! one is cheap: see [Badge.draw].
+//!
+//! # Draw a badge {#draw-a-badge}
+//!
+//! ```sk8
+//! constant badge = Badge.create('new') ?? panic('a badge');
+//! constant drawn = badge.draw();
+//! ```
+//!
+//! ## In colour {#in-colour}
+//!
+//! Give [Badge.create] a [Colour].
+
+import @skate.timestamp [Duration];
+
+/// How a badge is coloured.
+export type Colour =
+    /// The page's own colour.
+    'plain'
+    | 'loud';
+
+/// A label: its text and its colour, shown for a [Duration].
+export type Badge = {
+    /// What it says, at most [maximumLength] characters.
+    text: string,
+    colour: Colour,
+    private drawn: integer,
+};
+
+/// A badge saying `text`, or a [TooLong].
+export constant Badge.create = (text: string, colour: Colour = 'plain'): Result<Badge, TooLong> => {
+    fail TooLong({ length: text.length }) if (text.length > maximumLength);
+    return ok(Badge({ text, colour, drawn: 0 }));
+};
+
+/// The badge as text, `[new]`.
+export constant draw = (self: Badge): string => `[{self.text}]`;
+
+/// The longest text a badge holds.
+export constant maximumLength = 12;
+
+/// A badge's text was longer than [maximumLength].
+export type TooLong extends Error = {
+    length: integer,
+    getter message: string = (self) =>
+        `a badge holds {maximumLength} characters, not {self.length}`,
+};

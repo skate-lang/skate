@@ -259,6 +259,20 @@ fn served_codes(example: &str) -> Vec<String> {
     codes
 }
 
+/// The diagnostic codes `skate doc` reports for a standard-library file
+/// with this text, read in place of `@skate.qr`, which no other file of
+/// the standard library imports.
+fn doc_codes(example: &str) -> Vec<String> {
+    let text = format!("{}\n", example.trim_end());
+    match skate_doc::render_page("@skate.qr", "packages/skate/qr.sk8", &text, 1) {
+        Ok(_) => Vec::new(),
+        Err(skate_doc::Refusal::Problems { diagnostics, .. }) => {
+            diagnostics.into_iter().map(|d| d.code).collect()
+        }
+        Err(skate_doc::Refusal::UnknownName(message)) => panic!("{message}"),
+    }
+}
+
 /// The diagnostic codes a `.mf2` message file with this text produces.
 fn message_file_codes(example: &str) -> Vec<String> {
     let text = format!("{}\n", example.trim_end());
@@ -547,8 +561,12 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
         let init = matches!(&code[..], "E0730" | "E0731" | "E0732" | "E0733" | "E0734");
         // A message file's own, from its text alone.
         let message_file = matches!(&code[..], "E0740" | "E0741" | "E0742" | "E0743" | "E0744");
+        // `skate doc`'s, from a standard-library file's doc comments.
+        let doc = matches!(&code[..], "E0770" | "E0771");
         let codes_for = |example: &str, semantic: bool| {
-            if message_file {
+            if doc {
+                doc_codes(example)
+            } else if message_file {
                 message_file_codes(example)
             } else if init {
                 init_codes(example)
