@@ -142,6 +142,20 @@ fn git_inheriting(dir: &Path, args: &[&str], date: &str, inherited: &[(&str, &Pa
     assert!(status.success(), "git {args:?}");
 }
 
+/// The commit `revision` names in `repo`.
+fn rev_parse(repo: &Path, revision: &str) -> String {
+    let output = Command::new("git")
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .arg("-C")
+        .arg(repo)
+        .args(["rev-parse", &format!("{revision}^{{commit}}")])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "git rev-parse {revision}");
+    String::from_utf8(output.stdout).unwrap().trim().to_string()
+}
+
 fn stderr(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
 }
@@ -178,9 +192,36 @@ fn a_pure_package_is_added_and_locked() {
     assert!(world.manifest().contains(&format!(
         "'@acme.math' = {{ git = '{url}', version = '1.0.0' }}"
     )));
-    let lock = world.lock();
-    assert!(lock.contains("name = \"@acme.math\""), "{lock}");
-    assert!(lock.contains("capabilities = []"), "{lock}");
+    let repo = world.repos.join("acme.math");
+    let commit = rev_parse(&repo, "v1.0.0");
+    let cached = world.home.join("packages/acme.math").join(&commit);
+    let hash = skate_lock::tree_hash(&cached).unwrap();
+    let skate = skate_config::toolchain();
+    let expected = format!(
+        r#"{{
+  "version": 2,
+  "packages": [
+    {{
+      "name": "@acme.math",
+      "version": "1.0.0",
+      "skate": "{skate}",
+      "git": "{url}",
+      "commit": "{commit}",
+      "hash": "{hash}",
+      "published": "{OLD}",
+      "capabilities": [],
+      "dependencies": []
+    }}
+  ]
+}}
+"#
+    );
+    assert_eq!(world.lock(), expected);
+    // Fetching again from the same manifest and lock writes the same
+    // bytes.
+    let output = world.run(&["fetch"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(world.lock(), expected);
     // The project now checks with the package: `skate check` reads it from
     // the cache through the lock.
     std::fs::write(
@@ -510,7 +551,7 @@ fn young_versions_are_refused_unless_skipped() {
         stderr(&output)
     );
     assert!(
-        world.lock().contains("skipReleaseAge = true"),
+        world.lock().contains("\n      \"skipReleaseAge\": true,\n"),
         "{}",
         world.lock()
     );
@@ -600,6 +641,35 @@ fn upgrade_reports_then_writes_with_loud_capability_changes() {
             .manifest()
             .contains("version = '1.1.0', allow = ['files', 'network']")
     );
+}
+
+/// A TOML lock, as Skate 0.2 wrote, is refused, and deleting it and
+/// fetching writes the lock again: what the changelog tells a 0.2
+/// project to do.
+#[test]
+fn a_toml_lock_is_replaced_by_fetching_without_it() {
+    let world = World::new();
+    let url = world.publish("@acme.math", "1.0.0", OLD, &[("index.sk8", PURE)], "");
+    let output = world.run(&["add", "@acme.math", &url, "1.0.0"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let written = world.lock();
+    let toml = format!(
+        "version = 1\n\n[[package]]\nname = \"@acme.math\"\nversion = \"1.0.0\"\ngit = \"{url}\"\n"
+    );
+    std::fs::write(world.project.join("skate.lock"), toml).unwrap();
+    let output = world.run(&["fetch"]);
+    assert!(!output.status.success());
+    assert!(
+        stderr(&output).contains(
+            "skate.lock is damaged: it isn't valid JSON; delete it and run `skate package fetch` to write it again"
+        ),
+        "{}",
+        stderr(&output)
+    );
+    std::fs::remove_file(world.project.join("skate.lock")).unwrap();
+    let output = world.run(&["fetch"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(world.lock(), written);
 }
 
 #[test]

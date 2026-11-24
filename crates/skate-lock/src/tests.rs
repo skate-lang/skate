@@ -30,21 +30,21 @@ fn the_tree_hash_matches_its_vectors() {
     );
 }
 
-/// A lock written and read back is the same lock, packages in name
-/// order, and the format version is checked.
-#[test]
-fn a_lock_round_trips() {
-    let lock = Lock {
+/// Two packages, given out of name order: `@acme.tax` with every
+/// optional field but `skate` and `api`, `@acme.billing` with those two.
+/// Its git URL holds a quote and a backslash, which JSON escapes.
+fn sample() -> Lock {
+    Lock {
         packages: vec![
             Locked {
                 name: "@acme.tax".into(),
                 version: Version::parse("0.4.1").unwrap(),
-                git: "https://example.com/acme/tax.git".into(),
+                git: "https://example.com/acme/\"tax\\\".git".into(),
                 commit: "0123456789abcdef0123456789abcdef01234567".into(),
                 hash: "sha512:00".into(),
                 published: "2026-10-30T12:00:00Z".into(),
                 skip_release_age: true,
-                capabilities: vec!["network".into()],
+                capabilities: vec!["network".into(), "files".into()],
                 dependencies: vec![],
                 api: String::new(),
                 skate: String::new(),
@@ -60,11 +60,67 @@ fn a_lock_round_trips() {
                 capabilities: vec![],
                 dependencies: vec!["@acme.tax".into()],
                 api: "sha512:22".into(),
-                skate: skate_config::toolchain().to_string(),
+                skate: "0.3".into(),
             },
         ],
-    };
+    }
+}
+
+/// The JSON layout in `docs/packages.md`: packages in name order, each
+/// field on its own line in the spec's order, lists sorted, two-space
+/// indents and a trailing newline.
+#[test]
+fn a_lock_is_written_as_json() {
+    let expected = r#"{
+  "version": 2,
+  "packages": [
+    {
+      "name": "@acme.billing",
+      "version": "1.4.0",
+      "skate": "0.3",
+      "git": "https://example.com/acme/billing.git",
+      "commit": "89abcdef0123456789abcdef0123456789abcdef",
+      "hash": "sha512:11",
+      "published": "2026-10-01T00:00:00Z",
+      "capabilities": [],
+      "dependencies": [
+        "@acme.tax"
+      ],
+      "api": "sha512:22"
+    },
+    {
+      "name": "@acme.tax",
+      "version": "0.4.1",
+      "git": "https://example.com/acme/\"tax\\\".git",
+      "commit": "0123456789abcdef0123456789abcdef01234567",
+      "hash": "sha512:00",
+      "published": "2026-10-30T12:00:00Z",
+      "skipReleaseAge": true,
+      "capabilities": [
+        "files",
+        "network"
+      ],
+      "dependencies": []
+    }
+  ]
+}
+"#;
+    assert_eq!(sample().render(), expected);
+    assert_eq!(
+        Lock::default().render(),
+        "{\n  \"version\": 2,\n  \"packages\": []\n}\n"
+    );
+}
+
+/// A lock written and read back is the same lock, and writing what was
+/// read gives the same bytes. Lists come back sorted, as written.
+#[test]
+fn a_lock_round_trips() {
+    let mut lock = sample();
     let text = lock.render();
+    for p in &mut lock.packages {
+        p.capabilities.sort();
+    }
     let read = Lock::parse(&text).unwrap();
     assert_eq!(
         read.packages
@@ -75,9 +131,81 @@ fn a_lock_round_trips() {
     );
     assert_eq!(read.get("@acme.tax"), lock.get("@acme.tax"));
     assert_eq!(read.get("@acme.billing"), lock.get("@acme.billing"));
-    assert!(
-        Lock::parse("version = 2\n")
-            .unwrap_err()
-            .contains("format 2")
+    assert_eq!(read.render(), text);
+
+    let dir = tempfile::tempdir().unwrap();
+    lock.write(dir.path()).unwrap();
+    let first = std::fs::read(dir.path().join(FILE_NAME)).unwrap();
+    lock.write(dir.path()).unwrap();
+    let second = std::fs::read(dir.path().join(FILE_NAME)).unwrap();
+    assert_eq!(first, second);
+    assert_eq!(first, text.as_bytes());
+}
+
+/// Moving one package to a new version changes only its own `version`,
+/// `commit`, `hash` and `published` lines.
+#[test]
+fn a_one_package_change_is_a_small_diff() {
+    let before = sample();
+    let mut after = sample();
+    let tax = after
+        .packages
+        .iter_mut()
+        .find(|p| p.name == "@acme.tax")
+        .unwrap();
+    tax.version = Version::parse("0.4.2").unwrap();
+    tax.commit = "fedcba9876543210fedcba9876543210fedcba98".into();
+    tax.hash = "sha512:33".into();
+    tax.published = "2026-11-02T09:30:00Z".into();
+    let before = before.render();
+    let after = after.render();
+    let old: Vec<&str> = before.lines().collect();
+    let new: Vec<&str> = after.lines().collect();
+    assert_eq!(old.len(), new.len());
+    let changed: Vec<(&str, &str)> = old
+        .iter()
+        .zip(&new)
+        .filter(|(a, b)| a != b)
+        .map(|(a, b)| (*a, *b))
+        .collect();
+    assert_eq!(
+        changed,
+        [
+            (
+                r#"      "version": "0.4.1","#,
+                r#"      "version": "0.4.2","#
+            ),
+            (
+                r#"      "commit": "0123456789abcdef0123456789abcdef01234567","#,
+                r#"      "commit": "fedcba9876543210fedcba9876543210fedcba98","#
+            ),
+            (
+                r#"      "hash": "sha512:00","#,
+                r#"      "hash": "sha512:33","#
+            ),
+            (
+                r#"      "published": "2026-10-30T12:00:00Z","#,
+                r#"      "published": "2026-11-02T09:30:00Z","#
+            ),
+        ]
+    );
+}
+
+/// A lock this Skate can't read: another format version, or not JSON,
+/// which is how a TOML lock written by Skate 0.2 reads.
+#[test]
+fn a_lock_it_cant_read_is_refused() {
+    assert_eq!(
+        Lock::parse("{\"version\": 3, \"packages\": []}").unwrap_err(),
+        "skate.lock is format 3, which this Skate can't read: update Skate"
+    );
+    let toml = "version = 1\n\n[[package]]\nname = \"@acme.tax\"\n";
+    assert_eq!(
+        Lock::parse(toml).unwrap_err(),
+        "skate.lock is damaged: it isn't valid JSON; delete it and run `skate package fetch` to write it again"
+    );
+    assert_eq!(
+        Lock::parse("{\"packages\": []}").unwrap_err(),
+        "skate.lock is damaged: it has no `version`; delete it and run `skate package fetch` to write it again"
     );
 }

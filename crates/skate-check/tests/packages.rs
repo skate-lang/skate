@@ -81,7 +81,7 @@ fn a_locked_package_in_the_cache_is_checked_with_the_project() {
     assert!(output.status.success(), "{}", stderr(&output));
 }
 
-/// The nearest wrong answers: no lock, a hash that doesn't match the
+/// The nearest wrong answers: no lock, a lock that isn't JSON, a hash that doesn't match the
 /// cached files (changed after fetching), and a package missing from the
 /// cache. Each names `skate package fetch`, and none fetches.
 #[test]
@@ -94,6 +94,20 @@ fn a_missing_or_changed_package_is_refused() {
     assert!(!output.status.success());
     assert!(
         stderr(&output).contains("skate.lock is missing: run `skate package fetch`"),
+        "{}",
+        stderr(&output)
+    );
+
+    // A TOML lock, as Skate 0.2 wrote, isn't JSON.
+    std::fs::write(
+        project.path().join("skate.lock"),
+        format!("version = 1\n\n[[package]]\nname = '@acme.billing'\nhash = '{hash}'\n"),
+    )
+    .unwrap();
+    let output = check(home.path(), project.path());
+    assert!(!output.status.success());
+    assert!(
+        stderr(&output).contains("skate.lock is damaged: it isn't valid JSON; delete it and run `skate package fetch` to write it again"),
         "{}",
         stderr(&output)
     );

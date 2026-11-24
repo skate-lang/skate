@@ -12,6 +12,10 @@ use skate_config::{CAPABILITIES, Version};
 /// The lock file's name, beside `skate.toml`.
 pub const FILE_NAME: &str = "skate.lock";
 
+/// The lock format's version, its top-level `version`: 2 is the JSON
+/// lock, and 1 was the same fields in TOML.
+pub const VERSION: i64 = 2;
+
 /// The lock: one entry per package in the program, sorted by name.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Lock {
@@ -60,11 +64,17 @@ impl Lock {
 
     pub fn parse(text: &str) -> Result<Lock, String> {
         let damaged = |why: &str| {
-            format!("{FILE_NAME} is damaged: {why}; run `skate package fetch` to rewrite it")
+            format!(
+                "{FILE_NAME} is damaged: {why}; delete it and run `skate package fetch` to write it again"
+            )
         };
-        let table: toml::Table = text.parse().map_err(|_| damaged("it isn't valid TOML"))?;
-        match table.get("version").and_then(|v| v.as_integer()) {
-            Some(1) => {}
+        let value: serde_json::Value =
+            serde_json::from_str(text).map_err(|_| damaged("it isn't valid JSON"))?;
+        let table = value
+            .as_object()
+            .ok_or_else(|| damaged("it isn't a JSON object"))?;
+        match table.get("version").and_then(|v| v.as_i64()) {
+            Some(VERSION) => {}
             Some(other) => {
                 return Err(format!(
                     "{FILE_NAME} is format {other}, which this Skate can't read: update Skate"
@@ -72,16 +82,16 @@ impl Lock {
             }
             None => return Err(damaged("it has no `version`")),
         }
-        let mut packages = Vec::new();
-        let entries = match table.get("package") {
-            Some(toml::Value::Array(entries)) => entries.clone(),
-            None => Vec::new(),
-            Some(_) => return Err(damaged("`package` isn't a list of tables")),
+        let entries = match table.get("packages") {
+            Some(serde_json::Value::Array(entries)) => entries.as_slice(),
+            None => &[],
+            Some(_) => return Err(damaged("`packages` isn't a list of objects")),
         };
+        let mut packages = Vec::new();
         for entry in entries {
             let entry = entry
-                .as_table()
-                .ok_or_else(|| damaged("a package isn't a table"))?;
+                .as_object()
+                .ok_or_else(|| damaged("a package isn't an object"))?;
             let text = |key: &str| -> Result<String, String> {
                 entry
                     .get(key)
@@ -132,35 +142,19 @@ impl Lock {
         Ok(Lock { packages })
     }
 
-    /// The lock as TOML, in a fixed order so a change shows as a small
-    /// diff.
+    /// The lock as JSON, in a fixed order with one value per line, so
+    /// the same lock is always the same bytes and a change shows as a
+    /// small diff.
     pub fn render(&self) -> String {
-        let mut out = String::from(
-            "# Written by `skate package`; don't edit it. It records exactly which\n# code this project's dependencies are.\nversion = 1\n",
-        );
         let mut packages = self.packages.clone();
         packages.sort_by(|a, b| a.name.cmp(&b.name));
-        for p in &packages {
-            out.push_str("\n[[package]]\n");
-            out.push_str(&format!("name = {}\n", quote(&p.name)));
-            out.push_str(&format!("version = {}\n", quote(&p.version.to_string())));
-            if !p.skate.is_empty() {
-                out.push_str(&format!("skate = {}\n", quote(&p.skate)));
-            }
-            out.push_str(&format!("git = {}\n", quote(&p.git)));
-            out.push_str(&format!("commit = {}\n", quote(&p.commit)));
-            out.push_str(&format!("hash = {}\n", quote(&p.hash)));
-            out.push_str(&format!("published = {}\n", quote(&p.published)));
-            if p.skip_release_age {
-                out.push_str("skipReleaseAge = true\n");
-            }
-            out.push_str(&format!("capabilities = {}\n", list(&p.capabilities)));
-            out.push_str(&format!("dependencies = {}\n", list(&p.dependencies)));
-            if !p.api.is_empty() {
-                out.push_str(&format!("api = {}\n", quote(&p.api)));
-            }
-        }
-        out
+        let rendered: Vec<String> = packages.iter().map(render_package).collect();
+        let list = if rendered.is_empty() {
+            "[]".to_string()
+        } else {
+            format!("[\n{}\n  ]", rendered.join(",\n"))
+        };
+        format!("{{\n  \"version\": {VERSION},\n  \"packages\": {list}\n}}\n")
     }
 
     pub fn write(&self, root: &Path) -> Result<(), String> {
@@ -170,31 +164,54 @@ impl Lock {
     }
 }
 
-fn quote(text: &str) -> String {
-    let mut out = String::from("\"");
-    for c in text.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            c => out.push(c),
-        }
+/// One package as a JSON object, indented to sit in the lock's
+/// `packages`: its fields in the order `docs/packages.md` lists them,
+/// the optional ones left out when they're empty.
+fn render_package(p: &Locked) -> String {
+    let mut fields = vec![
+        ("name", quote(&p.name)),
+        ("version", quote(&p.version.to_string())),
+    ];
+    if !p.skate.is_empty() {
+        fields.push(("skate", quote(&p.skate)));
     }
-    out.push('"');
-    out
+    fields.push(("git", quote(&p.git)));
+    fields.push(("commit", quote(&p.commit)));
+    fields.push(("hash", quote(&p.hash)));
+    fields.push(("published", quote(&p.published)));
+    if p.skip_release_age {
+        fields.push(("skipReleaseAge", "true".to_string()));
+    }
+    fields.push(("capabilities", list(&p.capabilities)));
+    fields.push(("dependencies", list(&p.dependencies)));
+    if !p.api.is_empty() {
+        fields.push(("api", quote(&p.api)));
+    }
+    let lines: Vec<String> = fields
+        .iter()
+        .map(|(key, value)| format!("      {}: {value}", quote(key)))
+        .collect();
+    format!("    {{\n{}\n    }}", lines.join(",\n"))
 }
 
+/// A JSON string.
+fn quote(text: &str) -> String {
+    serde_json::to_string(text).expect("a string always encodes")
+}
+
+/// A JSON list of strings, sorted, one per line at a package field's
+/// depth.
 fn list(items: &[String]) -> String {
+    if items.is_empty() {
+        return "[]".to_string();
+    }
     let mut sorted: Vec<&String> = items.iter().collect();
     sorted.sort();
-    format!(
-        "[{}]",
-        sorted
-            .iter()
-            .map(|i| quote(i))
-            .collect::<Vec<_>>()
-            .join(", ")
-    )
+    let lines: Vec<String> = sorted
+        .iter()
+        .map(|i| format!("        {}", quote(i)))
+        .collect();
+    format!("[\n{}\n      ]", lines.join(",\n"))
 }
 
 /// The tree hash of the files under `dir` (`docs/packages.md`).
