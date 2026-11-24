@@ -77,11 +77,8 @@ describe('every page', () => {
         assertEqual(stylesheet.headers.get('content-type'), 'text/css; charset=utf-8');
     });
     test('has a header linking home', () => {
-        assert(
-            readText(
-                get(createContext(), '/hello/Ada'),
-            ).contains('<header><a href="/">Hello</a></header>'),
-        );
+        constant page = readText(get(createContext(), '/hello/Ada'));
+        assert(page.contains('<header><a href="/">Hello</a></header>'));
     });
 });
 
