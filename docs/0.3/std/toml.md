@@ -46,9 +46,9 @@ with, so a type, its defaults and its issues mean the same in both:
   string.
 
 The text is TOML 1.1. Text that isn't TOML is an [`InvalidToml`](#InvalidToml);
-a value that doesn't fit is a [`DecodeError`](errors.md) with every issue, each at
+a value that doesn't fit is a [`DecodeError`](errors.md#DecodeError) with every issue, each at
 a JSON Pointer into the document (`/pages/1/title`), as JSON's
-issues are, so a [`Validator`](errors.md)'s paths work for either format. A
+issues are, so a [`Validator`](errors.md#Validator)'s paths work for either format. A
 `Json` field isn't read from TOML, which has dates and times JSON
 can't hold.
 
@@ -111,7 +111,7 @@ the keys of the same names, arrays from arrays, and an offset
 date-time into a `Timestamp` (the file's own documentation has every
 rule).
 
-A value that doesn't fit is a [`DecodeError`](errors.md) with every issue, up to
+A value that doesn't fit is a [`DecodeError`](errors.md#DecodeError) with every issue, up to
 `maxIssues` (`null` for every one). Given `rules`, a value that fits
 is then checked against them, and every broken rule is an issue.
 

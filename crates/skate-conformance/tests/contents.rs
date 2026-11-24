@@ -25,7 +25,6 @@ const NOT_YET_GENERATED: &[&str] = &[
     "std/compression",
     "std/crypto",
     "std/embed",
-    "std/errors",
     "std/html",
     "std/http",
     "std/i18n",
