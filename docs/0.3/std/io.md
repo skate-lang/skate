@@ -1,43 +1,469 @@
 # @skate.io
 
-## Standard output and error {#print}
-
-**`@skate.io`** has the process's standard output and standard error, as **`stdout`** and **`stderr`**, and **`print`**: `import @skate.io [print, stdout, stderr];`.
-
-- **`print(text)` writes `text` and a newline to standard output**, with nothing to check: it returns `void`, and takes a `string` only, so `print(count)` is an error whose fix is `` print(`{count}`) ``.
-- **`stdout` and `stderr` are `Writer`s:** `write(data: bytes)`, `writeLine(text)` and `flush()`, each returning a `Result<void, WriteError>` that says how the write went. **`Writer` is a requirement** ([Requirements and abstract types](../language/records.md#requirements)) a program's own type can meet by providing `write` and `flush`; `writeLine` comes with it. A function that takes a `Writer` writes to standard output, standard error or a type of the program's own alike.
-- **Standard output is line-buffered and standard error isn't buffered**, everywhere, with no look at whether either is a terminal: a write appears once its line is whole (or on `flush`, or as the run ends), in the order it was written. A line written to either is never split by a log entry, which is written a whole entry at a time under the same lock.
-- **A reader that has gone** (`skate run export | head`) **stops the run quietly**, with no report, and the process ends as by SIGPIPE, as command-line tools do: through `print` or `stdout.write`, it's never a failure the script has to handle. Any other failed write (a full disk behind a redirect) is a `WriteError`, and from `print`, a panic.
-- **In the server** they work too, beside the log rather than in it: `print` is for debugging, and `log` is what an operator reads.
-- `stdin`, an in-memory buffer and the adapters over a reader or writer are **(later)**; files are below.
-
-## Files {#files}
-
-**`@skate.io`** opens, reads, writes and removes files: `import @skate.io [FileReader, FileWriter, File];`. Saving an upload under a name the app makes, and reading it back:
-
-<!-- fragment: `picture` comes from the surrounding handler, and the function returns a `Result` -->
 ```sk8
-// Never the name the visitor's browser sent: a random one, which
-// `'create'` refuses to write over.
-constant id = bytes.generateRandom(16).toHex();
-constant file = try FileWriter.open(`uploads/{id}`, 'create');
-defer file.close();
-try file.write(picture);
-try file.flush();
-
-constant stored = try (try FileReader.open(`uploads/{id}`)).readAll();
+import @skate.io [
+    WriteError,
+    Writer,
+    Stdout,
+    Stderr,
+    stdout,
+    stderr,
+    print,
+    ReadError,
+    Reader,
+    LineReader,
+    OpenError,
+    WriteMode,
+    FileReader,
+    FileWriter,
+    RemoveError,
+    File,
+];
 ```
 
-- **`FileWriter.open(path, mode)` says what happens to a file that's already there**, and has no default. Each mode is safe when runs (two requests, a request and a script) race for one file:
-  - **`'create'`** refuses it: the `OpenError` says it already exists. The check and the making are one step for the operating system (`O_EXCL`), so of two runs making one name exactly one wins, and the other can choose another name.
-  - **`'replace'`** writes a hidden file beside it and **renames that over it when the writer is closed**, or when the run ends. The rename is atomic, so a reader sees the old file or the whole new one, never part; of two runs replacing one file, the file ends as exactly one's; and **a run that panics leaves the old file, and no hidden file**. Until the writer is closed, reading the path gives the old file, in the same run too. (`'truncate'` was its old name, and the fix says so.)
-  - **`'append'`** writes after what it holds, **handing each `write` to the operating system whole**, at once and held back across none, so a `writeLine` stays a whole line when runs append to one log; the order between runs is the scheduler's.
+Standard output and standard error, files, and `Writer` and `Reader`,
+the requirements anything written to or read from meets.
+`import @skate.io [print, stdout, stderr];`
+`import @skate.io [FileReader, FileWriter, File];`
 
-  Each makes the file when there's none, readable and writable by its owner only; the folder it goes in must exist.
-- **Files are bytes**, as a body is: `write(data: bytes)`, and a `FileWriter` is a **`Writer`**, so `writeLine(text)` works too. A writer holds back up to 8 KiB, except under `'append'`; **`flush()`** writes it out and says whether that worked, as a `WriteError`.
-- **A `FileReader` is a `LineReader`**, a requirement that extends **`Reader`**. `read(limit)` gives up to `limit` bytes, or `null` at the end (a `limit` below 1 panics); **`readAll()`**, which every `Reader` has, gives everything left as `bytes`; **`readLine()`** gives the next line as text without its `\n` or `\r\n`, or `null` at the end, and the last line needs no ending. A line that isn't UTF-8 is a `ReadError` naming the byte it's at (`it isn't UTF-8 at byte 1024`), and the next call goes on after it; a line over 1 MiB is a `ReadError` too.
-- **`close()` releases a file and can't fail**, so it's deferred: `defer file.close();`, and `try file.flush();` reports the last write's failure (one met by `close` anyway is logged, and a `'replace'` it couldn't finish leaves the old file). Closing again does nothing; reading or writing after `close` panics, naming where it was closed. A file left open is closed when the run (the request, the test, the script) ends, and what its writer held back is written and a `'replace'` put in place, unless the run panicked.
-- **A file belongs to the run that opened it**, so a top-level constant can't hold one; `file.path` is the path as the program wrote it.
-- **`File.remove(path)`** removes a file, and is a `RemoveError` for one that isn't there or for a folder. A symbolic link is removed itself, never what it points at.
-- **Opening a file, or removing one, needs the `files` capability** in a package ([Packages](../tools/packages.md)); reading or writing one the app opened needs nothing.
-- Making folders, listing them, renaming, permissions other than the owner's, and reading a whole file in one call are **(later)**.
+**On this page:** [Recipes](#recipes) · [Types](#types) · [Functions and constants](#functions-and-constants) · [Errors](#errors)
+
+**All names:** [`File`](#File) · [`File.remove`](#File.remove) · [`FileReader`](#FileReader) · [`FileReader.open`](#FileReader.open) · [`FileWriter`](#FileWriter) · [`FileWriter.open`](#FileWriter.open) · [`LineReader`](#LineReader) · [`OpenError`](#OpenError) · [`ReadError`](#ReadError) · [`Reader`](#Reader) · [`RemoveError`](#RemoveError) · [`Stderr`](#Stderr) · [`Stdout`](#Stdout) · [`WriteError`](#WriteError) · [`WriteMode`](#WriteMode) · [`Writer`](#Writer) · [`close` (FileReader)](#FileReader.close) · [`close` (FileWriter)](#FileWriter.close) · [`flush` (FileWriter)](#FileWriter.flush) · [`flush` (Stderr)](#Stderr.flush) · [`flush` (Stdout)](#Stdout.flush) · [`print`](#print) · [`read`](#FileReader.read) · [`readAll`](#Reader.readAll) · [`readLine`](#FileReader.readLine) · [`stderr`](#stderr) · [`stdout`](#stdout) · [`write` (FileWriter)](#FileWriter.write) · [`write` (Stderr)](#Stderr.write) · [`write` (Stdout)](#Stdout.write) · [`writeLine`](#Writer.writeLine)
+
+## Recipes {#recipes}
+
+#### Standard output and error {#standard-output}
+
+[`print`](#print) says something: a line on standard output, with nothing to
+check. [`stdout`](#stdout) and [`stderr`](#stderr) are [`Writer`](#Writer)s: `stdout.writeLine(text)`
+writes to a stream and says how it went, and is what code taking any
+`Writer` calls.
+
+- **`Writer` is a requirement**
+  ([Requirements and abstract types](../language/records.md#requirements))
+  a program's own type can meet by providing `write` and `flush`;
+  [`Writer.writeLine`](#Writer.writeLine) comes with it. A function that takes a `Writer` writes
+  to standard output, standard error or a type of the program's own
+  alike.
+- **Standard output is line-buffered and standard error isn't
+  buffered**, everywhere, with no look at whether either is a
+  terminal: a write appears once its line is whole (or on `flush`, or
+  when the request, script or test is done), in the order it was
+  written, in a terminal, a pipe or a file alike. A line written to
+  either is never split by a log entry, which is written to standard
+  error a whole entry at a time under the same lock.
+- **A reader that has gone** (`skate run export | head`) **stops the
+  script quietly**, with no report, and the process ends as by
+  SIGPIPE, as command-line tools do: through `print` or
+  `stdout.write`, it's never a failure the script has to handle. Any
+  other failed write (a full disk behind a redirect) is a
+  [`WriteError`](#WriteError), and from `print`, a panic.
+- **In the server** they work too, beside the log rather than in it:
+  `print` is for debugging, and `log` is what an operator reads.
+- `stdin`, an in-memory buffer and the adapters over a reader or
+  writer are **(later)**.
+
+#### Files {#files}
+
+Saving an upload under a name the app makes, and reading it back:
+
+```sk8
+constant save = (picture: bytes): Result<bytes, Error> => {
+    // Never the name the visitor's browser sent: a random one, which
+    // `'create'` refuses to write over.
+    constant id = bytes.generateRandom(16).toHex();
+    constant file = try FileWriter.open(`uploads/{id}`, 'create');
+    defer file.close();
+    try file.write(picture);
+    try file.flush();
+
+    return (try FileReader.open(`uploads/{id}`)).readAll();
+};
+```
+
+- **[`FileWriter.open`](#FileWriter.open) says what happens to a file that's already
+  there**, with a [`WriteMode`](#WriteMode) that has no default, and each mode is
+  safe when two requests, or a request and a script, race for one
+  file.
+- **Files are bytes**, as a body is: `write(data: bytes)`, and a
+  [`FileWriter`](#FileWriter) is a [`Writer`](#Writer), so `writeLine(text)` works too. A
+  [`FileReader`](#FileReader) is a [`LineReader`](#LineReader), a requirement that extends
+  [`Reader`](#Reader), so it has `read`, [`Reader.readAll`](#Reader.readAll) and `readLine`.
+- **`close()` releases a file and can't fail**, so it's deferred:
+  `defer file.close();`, and `try file.flush();` reports the last
+  write's failure. A file left open is closed when the request, the
+  test or the script is done, and what its writer held back is
+  written and a `'replace'` put in place, unless it panicked.
+- **A file belongs to the request, test or script that opened it**,
+  so a top-level constant can't hold one.
+- **[`File.remove`](#File.remove)** removes a file by its path.
+- **Opening a file, or removing one, needs the `files` capability**
+  in a package ([Packages](../tools/packages.md)), and the path in
+  `skate.toml`'s `[files]`; reading or writing one the app opened
+  needs nothing.
+- Making folders, listing them, renaming, permissions other than the
+  owner's, and reading a whole file in one call are **(later)**.
+
+## Types {#types}
+
+### Writer {#Writer}
+
+```sk8
+type Writer = {
+    write: (self: Self, data: bytes) => Result<void, WriteError>,
+    flush: (self: Self) => Result<void, WriteError>,
+}
+```
+
+Somewhere bytes can be written. `write` takes all of `data` or fails;
+`flush` sends on anything held back.
+
+#### writeLine {#Writer.writeLine}
+
+```sk8
+constant writeLine = (self: Writer, text: string): Result<void, WriteError>
+```
+
+`text` and a newline, written to any `Writer`.
+
+### Stdout {#Stdout}
+
+```sk8
+type Stdout extends Writer = { … }
+```
+
+The process's standard output, [`stdout`](#stdout). Line-buffered: a write
+shows once it ends a line, or when `flush` is called, or when the
+request, script or test is done.
+
+#### write {#Stdout.write}
+
+```sk8
+constant write = (self: Stdout, data: bytes): Result<void, WriteError>
+```
+
+Writes all of `data` to standard output, shown once its line is
+whole.
+
+#### flush {#Stdout.flush}
+
+```sk8
+constant flush = (self: Stdout): Result<void, WriteError>
+```
+
+Shows what's held back of a line not yet ended.
+
+### Stderr {#Stderr}
+
+```sk8
+type Stderr extends Writer = { … }
+```
+
+The process's standard error, [`stderr`](#stderr), where the log goes too. Not
+buffered: each write is written at once.
+
+#### write {#Stderr.write}
+
+```sk8
+constant write = (self: Stderr, data: bytes): Result<void, WriteError>
+```
+
+Writes all of `data` to standard error, at once.
+
+#### flush {#Stderr.flush}
+
+```sk8
+constant flush = (self: Stderr): Result<void, WriteError>
+```
+
+Standard error holds nothing back, so there is nothing to send on;
+`flush` is there so a `Stderr` is a [`Writer`](#Writer).
+
+### Reader {#Reader}
+
+```sk8
+type Reader = {
+    read: (self: Self, limit: integer) => Result<bytes | null, ReadError>,
+}
+```
+
+Somewhere bytes are read from, in order, once.
+
+- `read: (self: Self, limit: integer) => Result<bytes | null, ReadError>`: Up to `limit` bytes, or `null` once there are none left. A
+  `limit` below 1 panics.
+
+#### readAll {#Reader.readAll}
+
+```sk8
+constant readAll = (self: Reader): Result<bytes, ReadError>
+```
+
+Everything left to read, as bytes: `try file.readAll()`. Every
+[`Reader`](#Reader) has it. It can't end early, so there's no `null`; it's
+bounded only by the memory of the request or script reading.
+
+### LineReader {#LineReader}
+
+```sk8
+type LineReader extends Reader = {
+    readLine: (self: Self) => Result<string | null, ReadError>,
+}
+```
+
+A `Reader` that also gives lines.
+
+- `readLine: (self: Self) => Result<string | null, ReadError>`: The next line as text, without its ending (`'\n'` or `'\r\n'`),
+  or `null` once there are none left. The last line needs no
+  ending. A line that isn't UTF-8 is a `ReadError` naming the byte,
+  and is read past, so the next call gives the line after it.
+
+### WriteMode {#WriteMode}
+
+```sk8
+type WriteMode = 'create' | 'replace' | 'append'
+```
+
+What [`FileWriter.open`](#FileWriter.open) does with a file that's already there. It has
+no default, and each mode is safe when two requests, or a request
+and a script, race for one file:
+
+- **`'create'`** refuses it: the [`OpenError`](#OpenError) says it already exists.
+  The check and the making are one step for the operating system
+  (`O_EXCL`), so of two making one name exactly one wins, and the
+  other can choose another name.
+- **`'replace'`** writes a hidden file beside it and **renames that
+  over it when the writer is closed**, or when the request, script or
+  test is done. The rename is atomic, so a reader sees the old file
+  or the whole new one, never part; of two replacing one file, the
+  file ends as exactly one's; and **one that panics leaves the old
+  file, and no hidden file**. Until the writer is closed, reading the
+  path gives the old file, in the same request too. (`'truncate'` was
+  its old name, and the fix says so.)
+- **`'append'`** writes after what it holds, **handing each `write`
+  to the operating system whole**, at once and held back across
+  none, so a `writeLine` stays a whole line when several append to
+  one log; the order between them is the scheduler's.
+
+Each makes the file when there's none, readable and writable by its
+owner only; the folder it goes in must exist.
+
+### FileReader {#FileReader}
+
+```sk8
+type FileReader extends LineReader = {
+    getter path: string,
+    …
+}
+```
+
+A file open for reading, from [`FileReader.open`](#FileReader.open). `defer
+file.close();` releases it; it's closed anyway when the request,
+script or test is done.
+
+- `getter path: string`: The path as the program wrote it.
+
+#### FileReader.open {#FileReader.open}
+
+```sk8
+constant FileReader.open = (path: string): Result<FileReader, OpenError>
+```
+
+Opens the file at `path` for reading. A relative path starts at the
+profile's `workingDirectory` (under `skate test`, the test's own
+folder), and it must be in `skate.toml`'s `[files] read` or `write`.
+
+#### read {#FileReader.read}
+
+```sk8
+constant read = (self: FileReader, limit: integer): Result<bytes | null, ReadError>
+```
+
+Up to `limit` bytes, or `null` at the end. A `limit` below 1 panics.
+
+#### readLine {#FileReader.readLine}
+
+```sk8
+constant readLine = (self: FileReader): Result<string | null, ReadError>
+```
+
+The next line as text without its `\n` or `\r\n`, or `null` at the
+end; the last line needs no ending. A line that isn't UTF-8 is a
+[`ReadError`](#ReadError) naming the byte it's at, and the next call goes on after
+it; a line over 1 MiB is a `ReadError` too.
+
+#### close {#FileReader.close}
+
+```sk8
+constant close = (self: FileReader): void
+```
+
+Releases the file now rather than when the request, script or test
+is done. Reading
+afterwards panics, naming where it was closed; closing it again does
+nothing. It can't fail, so it can be deferred.
+
+### FileWriter {#FileWriter}
+
+```sk8
+type FileWriter extends Writer = {
+    getter path: string,
+    …
+}
+```
+
+A file open for writing, from [`FileWriter.open`](#FileWriter.open). Writes are held back
+and written 8 KiB at a time, except under `'append'`, which writes
+each at once: `try file.flush();` writes what's held and says whether
+that worked, and `defer file.close();` releases it.
+
+- `getter path: string`: The path as the program wrote it.
+
+#### FileWriter.open {#FileWriter.open}
+
+```sk8
+constant FileWriter.open = (path: string, mode: WriteMode): Result<FileWriter, OpenError>
+```
+
+Opens the file at `path` for writing, saying with `mode` what happens
+to what it already holds. A relative path starts at the profile's
+`workingDirectory` (under `skate test`, the test's own folder), and it
+must be in `skate.toml`'s `[files] write`. The folder it's in must
+already exist.
+
+#### write {#FileWriter.write}
+
+```sk8
+constant write = (self: FileWriter, data: bytes): Result<void, WriteError>
+```
+
+Writes all of `data`, held back with what's waiting unless the mode
+is `'append'`.
+
+#### flush {#FileWriter.flush}
+
+```sk8
+constant flush = (self: FileWriter): Result<void, WriteError>
+```
+
+Writes out what's held back, and says whether that worked.
+
+#### close {#FileWriter.close}
+
+```sk8
+constant close = (self: FileWriter): void
+```
+
+Writes what's held back, puts a `'replace'` in place, and releases
+the file. Writing afterwards panics, naming where it was closed;
+closing it again does nothing. A failure to write what was held back
+is `flush`'s to report, so this can be deferred: `defer file.close();`,
+then `try file.flush();`. One that happens here anyway is logged, and
+a `'replace'` that couldn't be finished leaves the old file.
+
+### File {#File}
+
+```sk8
+type File = native
+```
+
+What's done to a file by its path, rather than through an open one.
+
+#### File.remove {#File.remove}
+
+```sk8
+constant File.remove = (path: string): Result<void, RemoveError>
+```
+
+Removes the file at `path`, which must be in `skate.toml`'s `[files]
+write`. A file that isn't there is a [`RemoveError`](#RemoveError), as is a folder. A
+symbolic link is removed itself, never what it points at.
+
+## Functions and constants {#functions-and-constants}
+
+### stdout {#stdout}
+
+```sk8
+constant stdout
+```
+
+The process's standard output: `stdout.writeLine(text)`.
+
+### stderr {#stderr}
+
+```sk8
+constant stderr
+```
+
+The process's standard error: `stderr.writeLine(text)`.
+
+### print {#print}
+
+```sk8
+constant print = (text: string): void
+```
+
+Writes `text` and a newline to standard output, with nothing to check:
+it returns `void`, and takes a `string` only, so `print(count)` is an
+error whose fix is `` print(`{count}`) ``.
+
+If whoever reads the output has gone (`skate run export | head`), the
+script stops quietly, as command-line tools do; any other failure (a
+full disk behind a redirect) stops it as a panic does. In a server it
+writes to the process's standard output, beside the log rather than
+in it: for debugging, where `log` is what the operator reads.
+
+## Errors {#errors}
+
+### WriteError {#WriteError}
+
+```sk8
+type WriteError extends Error = {
+    target: string,
+    reason: string,
+    getter message: string,
+}
+```
+
+Writing failed: `target` is where the bytes were going (`'standard
+output'`), `reason` what the operating system said.
+
+### ReadError {#ReadError}
+
+```sk8
+type ReadError extends Error = {
+    target: string,
+    reason: string,
+    getter message: string,
+}
+```
+
+Reading failed: `target` is what was being read (a file's path),
+`reason` what went wrong, which for text that isn't UTF-8 names the
+byte it starts at (`it isn't UTF-8 at byte 1024`).
+
+### OpenError {#OpenError}
+
+```sk8
+type OpenError extends Error = {
+    path: string,
+    reason: string,
+    getter message: string,
+}
+```
+
+Opening a file failed: `path` as the program wrote it, `reason` why,
+which for a path `skate.toml` doesn't list is the line to add.
+
+### RemoveError {#RemoveError}
+
+```sk8
+type RemoveError extends Error = {
+    path: string,
+    reason: string,
+    getter message: string,
+}
+```
+
+Removing a file failed: `path` as the program wrote it, `reason` why.
+
+Source: `packages/skate/io.sk8`
