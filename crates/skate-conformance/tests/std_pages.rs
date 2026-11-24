@@ -16,7 +16,7 @@ fn every_generated_page_is_current() {
     for generated in list_generated_pages() {
         let source = std::fs::read_to_string(root().join(&generated.source))
             .unwrap_or_else(|error| panic!("{}: {error}", generated.source));
-        let committed = std::fs::read_to_string(page_path(&generated)).ok();
+        let committed = std::fs::read_to_string(root().join(page_path(&generated))).ok();
         if let Err(message) = compare_page(&generated, &source, committed.as_deref()) {
             panic!("{message}");
         }
