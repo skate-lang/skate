@@ -8,9 +8,9 @@ tests. Native compilation comes later.
 It is at an early stage: `skate init` starts a web app or a library,
 `skate serve` runs web apps, from source or from a file `skate build`
 compiled, with SQLite, HTML and SQL templates and JSON, `skate run`
-runs scripts, and `skate test` runs their tests. `skate check`,
-`lint`, `fmt`, `fix` and `explain`, a language server, and extensions for
-Zed and VS Code help write it. [`examples/guestbook`](examples/guestbook)
+runs scripts, and `skate test` runs their tests. `skate check` (which
+also lints, fixes and formats), `skate explain`, a language server, and
+extensions for Zed and VS Code help write it. [`examples/guestbook`](examples/guestbook)
 is a larger app to learn from.
 
 ```sh

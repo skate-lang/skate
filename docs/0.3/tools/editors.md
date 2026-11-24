@@ -88,7 +88,7 @@ Settings (`Preferences: Open User Settings (JSON)`):
 }
 ```
 
-- `editor.formatOnSave` formats with `skate lsp` (the same as `skate fmt`)
+- `editor.formatOnSave` formats with `skate lsp` (the same formatter as `skate check --write`)
   on save. It's off by default, as for every language in VS Code.
 - `skate.path` is optional: by default the extension runs `skate lsp` from
   your `PATH`. VS Code started from the Dock or a launcher reads `PATH`
