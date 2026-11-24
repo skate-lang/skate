@@ -1,75 +1,151 @@
-// Points in time and spans of it: `Timestamp`, an instant on the UTC
-// timeline, and `Duration`, a length of time.
-// `import @skate.timestamp [Duration, Timestamp];`
-//
-// What it holds is hidden -- microseconds since the Unix epoch in an
-// `s64`, which is Postgres's precision, so a `timestamptz` column round
-// trips exactly, and ±292,000 years of range. Because it is hidden, the
-// number is not a `Timestamp` and a `Timestamp` is not the number: they
-// can't be mixed up, and the only ways to make one are the functions
-// below.
-//
-// There are no time zones and no calendar arithmetic yet (adding a
-// month, showing a local time), and no `format`: those come together,
-// because formatting a date without a zone is half a feature.
+//! Points in time and spans of it: [Timestamp], an instant on the UTC
+//! timeline, and [Duration], a length of time.
+//! `import @skate.timestamp [Duration, Timestamp];`
+//!
+//! What a `Timestamp` holds is hidden: microseconds since the Unix
+//! epoch in an `s64`, which is Postgres's precision, so a `timestamptz`
+//! column round trips exactly, and ±292,000 years of range. Because it
+//! is hidden, the number is not a `Timestamp` and a `Timestamp` is not
+//! the number: they can't be mixed up with a count of anything, and the
+//! only ways to make one are the functions below. A `Duration` holds
+//! microseconds too, so `later - earlier` is exact.
+//!
+//! There are no time zones, no calendar arithmetic (adding a month,
+//! showing a local time) and no `format(pattern)` yet: those come
+//! together, since formatting a date without a zone is half a feature.
+//!
+//! ## Instants and spans together {#arithmetic}
+//!
+//! `instant + span` and `instant - span` give a `Timestamp`, and
+//! `later - earlier` gives a `Duration`; spans add, subtract, negate
+//! (`-span`), multiply by an `integer` and compare, and instants compare
+//! with `<` and `>`. Overflow panics, as for any integer.
+//!
+//! ```sk8
+//! import @skate.test [assert];
+//!
+//! constant start = Timestamp.parse('2026-10-29T14:03:00Z') ?? panic('an instant');
+//! constant end = start + Duration.fromMinutes(90);
+//! assert(end - start == Duration.fromHours(1) + Duration.fromMinutes(30));
+//! assert(start < end);
+//! ```
+//!
+//! **On a JSON wire both are RFC 3339 and ISO 8601 text**, not the
+//! number they hold: `Json.encode(order)` writes
+//! `"2026-11-02T01:39:35.664102Z"` for a `Timestamp` field, and `{t}` in
+//! a template writes `toIso()`, as `{span}` does for a `Duration`.
+//!
+//! ## A span as text {#duration-text}
+//!
+//! **A span as text is read in exactly two forms, and nothing else**:
+//! by [Duration.parse], by a `Duration` field in JSON, and by a
+//! `Duration` in `skate.toml` (a profile parameter, or a setting such as
+//! a timeout).
+//!
+//! 1. **The short form:** an optional `-`, then one or more parts, each
+//!    a whole number followed by a unit, with nothing between: `14d`,
+//!    `36h`, `1h30m`, `250ms`, `-5m`, `0s`. The units are `d` (24
+//!    hours), `h`, `m` (minutes), `s` and `ms`; they go from largest to
+//!    smallest and each appears at most once. A number has no leading
+//!    zeros (`0` alone is fine), no fraction and no sign of its own.
+//! 2. **ISO 8601, exact units only:** an optional `-`, then `P`, then
+//!    days (`nD`) and/or `T` followed by hours, minutes and seconds
+//!    (`nH`, `nM`, `nS`, in that order, each at most once); seconds may
+//!    have one to six digits after a `.`: `P14D`, `PT36H`, `PT1H30M`,
+//!    `PT0.25S`, `P1DT1H`.
+//!
+//! **Refused:** a fraction outside ISO seconds (`1.5h`: write `1h30m`),
+//! a leading zero (`01h`), units out of order or repeated (`1m30h`),
+//! years, months and weeks (`P1Y`, `P1M`, `P1W`: their length isn't
+//! fixed; write days), a `,` as the decimal point, spaces (`3 weeks`), a
+//! `+`, a unit that isn't one (`30sec`), a number with no unit (`14`),
+//! and a span too long for the range. The error ([InvalidDuration],
+//! which carries no HTTP status) lists both forms.
+//!
+//! **Written out, a span is ISO 8601 with days as hours** (`PT336H` for
+//! 14 days, `PT1H30M`, `PT0.25S`, `-PT5M`, `PT0S`), so any reader gets
+//! it back exactly; that's what [Duration.toIso] and JSON give.
+//!
+//! **A `Duration` in a database column is (later)**, and refused today
+//! (E0416): SQL has no portable type for a span, so store a count
+//! (`toSeconds()`) and read it back with [Duration.fromSeconds].
 
 import @skate.errors [InvalidDuration, InvalidTimestamp];
 import @skate.typing [opaque];
 
+/// A point on the UTC timeline. What it holds is hidden, so it can't be
+/// mixed up with a count of anything: it's made by [Timestamp.now], a
+/// count since the Unix epoch or [Timestamp.parse].
 export type Timestamp = opaque(s64);
 
-// The instant now, read from the clock on each call.
+/// The instant now, read from the clock on each call.
 export constant Timestamp.now = (): Timestamp => native;
 
-// From a count since the Unix epoch (1970-01-01T00:00:00Z). All three
-// are exact; a count too large for the range panics.
+/// The instant `seconds` after the Unix epoch (1970-01-01T00:00:00Z).
+/// Exact; a count too large for the range panics.
 export constant Timestamp.fromSeconds = (seconds: s64): Timestamp => native;
+/// The instant `milliseconds` after the Unix epoch, as for
+/// [Timestamp.fromSeconds].
 export constant Timestamp.fromMilliseconds = (milliseconds: s64): Timestamp => native;
+/// The instant `microseconds` after the Unix epoch, as for
+/// [Timestamp.fromSeconds].
 export constant Timestamp.fromMicroseconds = (microseconds: s64): Timestamp => native;
 
-// The instant written in RFC 3339, the strict profile of ISO 8601:
-// `'2026-10-29T14:03:00Z'`, or `'2026-10-29T14:03:00+02:00'`.
-//
-// An offset is required. Text without one doesn't say where it was
-// local to, so it isn't an instant; the error says so, and suggests `Z`
-// if it was meant as UTC. The offset is applied and the instant kept as
-// UTC, so `'…T16:03:00+02:00'` and `'…T14:03:00Z'` are the same value.
+/// The instant written in RFC 3339, the strict profile of ISO 8601:
+/// `'2026-10-29T14:03:00Z'`, or `'2026-10-29T14:03:00+02:00'`.
+///
+/// **An offset is required** (`Z` or `+02:00`). Text without one doesn't
+/// say whose clock it is, so it isn't an instant: it's an
+/// [InvalidTimestamp], which suggests `Z` if it was meant as UTC. The
+/// offset is applied and the instant kept as UTC, so
+/// `'…T16:03:00+02:00'` and `'…T14:03:00Z'` are the same value.
 export constant Timestamp.parse = (text: string): Result<Timestamp, InvalidTimestamp> => native;
 
-// The count since the epoch, rounded **toward the past** -- so an
-// instant in 1969 gives a smaller number rather than a larger one, and
-// truncation never moves an instant forward.
+/// The count of seconds since the epoch, rounded **toward the past**:
+/// an instant in 1969 gives a smaller number rather than a larger one,
+/// so truncating never moves an instant forward.
 export constant toSeconds = (self: Timestamp): s64 => native;
+/// The count of milliseconds since the epoch, rounded toward the past,
+/// as for [Timestamp.toSeconds].
 export constant toMilliseconds = (self: Timestamp): s64 => native;
+/// The count of microseconds since the epoch: exact, since that's what
+/// a `Timestamp` holds.
 export constant toMicroseconds = (self: Timestamp): s64 => native;
 
-// RFC 3339 with `Z`, the fraction written only when it isn't zero and
-// without trailing zeros: `'2026-10-29T14:03:00Z'`,
-// `'2026-10-29T14:03:00.25Z'`. This is what a text template shows, and
-// what JSON holds.
+/// RFC 3339 with `Z`, the fraction written only when it isn't zero and
+/// without trailing zeros: `'2026-10-29T14:03:00Z'`,
+/// `'2026-10-29T14:03:00.25Z'`. This is what a text template shows, and
+/// what JSON holds.
 export constant toIso = (self: Timestamp): string => native;
 
-// Ordering comes from a hook, which is how an opaque type gets any
-// operator: the `s64` inside keeps its own `<` to itself.
+/// Instants are ordered, earlier first: `<` and `>` compare them. A
+/// hook is how an opaque type gets any operator, since the `s64` inside
+/// keeps its own `<` to itself.
 export constant @compare = (left: Timestamp, right: Timestamp): Ordering => native;
 
+/// `{t}` in a template writes [Timestamp.toIso].
 export constant @toString = (self: Timestamp): string => native;
 
-// A span of time: microseconds, like a `Timestamp`, so `later - earlier`
-// is exact; signed, since a span can run backwards; about ±292,000
-// years. A day is exactly 24 hours: there is no calendar here, so no
-// months or years, whose length depends on which.
+/// A span of time: microseconds, like a [Timestamp], so `later -
+/// earlier` is exact; signed, since a span can run backwards; about
+/// ±292,000 years. A day is exactly 24 hours: there is no calendar
+/// here, so no months or years, whose length depends on which.
 export type Duration = opaque(s64);
 
-// A span from a count of each unit. Exact; a count too large for the
-// range panics, as integer overflow does.
+/// A span of `milliseconds`. Exact; a count too large for the range
+/// panics, as integer overflow does.
 export constant Duration.fromMilliseconds = (milliseconds: integer): Duration =>
     Duration(milliseconds * 1_000);
+/// A span of `seconds`, as for [Duration.fromMilliseconds].
 export constant Duration.fromSeconds = (seconds: integer): Duration =>
     Duration(seconds * 1_000_000);
+/// A span of `minutes`, as for [Duration.fromMilliseconds].
 export constant Duration.fromMinutes = (minutes: integer): Duration =>
     Duration(minutes * 60_000_000);
+/// A span of `hours`, as for [Duration.fromMilliseconds].
 export constant Duration.fromHours = (hours: integer): Duration => Duration(hours * 3_600_000_000);
+/// A span of `days`, each exactly 24 hours, as for
+/// [Duration.fromMilliseconds].
 export constant Duration.fromDays = (days: integer): Duration => Duration(days * 86_400_000_000);
 
 // The `s64`s these hold. In this file the conversion is allowed, and
@@ -78,51 +154,64 @@ export constant Duration.fromDays = (days: integer): Duration => Duration(days *
 constant spanOf = (value: Duration): s64 => value;
 constant instantOf = (value: Timestamp): s64 => value;
 
-// The span in each unit, rounded toward zero: `Duration.fromMinutes(90)
-// .toHours()` is `1`.
+/// The span in whole milliseconds, rounded toward zero.
 export constant toMilliseconds = (self: Duration): integer => spanOf(self).divideWhole(1_000);
+/// The span in whole seconds, rounded toward zero.
 export constant toSeconds = (self: Duration): integer => spanOf(self).divideWhole(1_000_000);
+/// The span in whole minutes, rounded toward zero.
 export constant toMinutes = (self: Duration): integer => spanOf(self).divideWhole(60_000_000);
+/// The span in whole hours, rounded toward zero:
+/// `Duration.fromMinutes(90).toHours()` is `1`.
 export constant toHours = (self: Duration): integer => spanOf(self).divideWhole(3_600_000_000);
+/// The span in whole days of 24 hours, rounded toward zero.
 export constant toDays = (self: Duration): integer => spanOf(self).divideWhole(86_400_000_000);
 
-// A span written as text, in exactly one of two forms (anything else
-// fails, the error listing both):
-//
-// - the short form: an optional `-`, then parts of a whole number and a
-//   unit, units largest first and each once, nothing between: `14d`,
-//   `36h`, `1h30m`, `250ms`, `-5m`, `0s`. Units: `d` (24 hours), `h`,
-//   `m` (minutes), `s`, `ms`. No leading zeros, fractions or spaces.
-// - ISO 8601 with exact units: an optional `-`, `P`, days (`nD`) and/or
-//   `T` with hours, minutes and seconds (`nH`, `nM`, `nS`, in order),
-//   seconds with up to six digits after a `.`: `P14D`, `PT36H`,
-//   `PT1H30M`, `PT0.25S`. Years, months and weeks are refused.
-//
-// A `Duration` field read from JSON or from `skate.toml` follows the
-// same rules.
+/// A span written as text, in exactly one of two forms, anything else
+/// failing with an error that lists both:
+///
+/// - the short form: an optional `-`, then parts of a whole number and
+///   a unit, units largest first and each once, nothing between: `14d`,
+///   `36h`, `1h30m`, `250ms`, `-5m`, `0s`. Units: `d` (24 hours), `h`,
+///   `m` (minutes), `s`, `ms`. No leading zeros, fractions or spaces.
+/// - ISO 8601 with exact units: an optional `-`, `P`, days (`nD`) and/or
+///   `T` with hours, minutes and seconds (`nH`, `nM`, `nS`, in order),
+///   seconds with up to six digits after a `.`: `P14D`, `PT36H`,
+///   `PT1H30M`, `PT0.25S`. Years, months and weeks are refused.
+///
+/// A `Duration` field read from JSON or from `skate.toml` follows the
+/// same rules (the file's own documentation has every one).
 export constant Duration.parse = (text: string): Result<Duration, InvalidDuration> => native;
 
-// ISO 8601, days written as hours so any reader gets it back exactly:
-// `'PT336H'` for 14 days, `'PT1H30M'`, `'PT0.25S'`, `'-PT5M'`, `'PT0S'`.
-// What a text template shows, and what JSON holds.
+/// ISO 8601, days written as hours so any reader gets it back exactly:
+/// `'PT336H'` for 14 days, `'PT1H30M'`, `'PT0.25S'`, `'-PT5M'`, `'PT0S'`.
+/// What a text template shows, and what JSON holds.
 export constant toIso = (self: Duration): string => native;
 
+/// `{span}` in a template writes [Duration.toIso].
 export constant @toString = (self: Duration): string => self.toIso();
 
-// Arithmetic between instants and spans, on the `s64`s they hold;
-// overflow panics, as for any integer.
+/// `instant + span`: the instant `span` later (earlier, for a negative
+/// span). Overflow panics, as for any integer.
 export constant @add = (left: Timestamp, right: Duration): Timestamp =>
     Timestamp(instantOf(left) + spanOf(right));
+/// `span + span`: the two spans together.
 export constant @add = (left: Duration, right: Duration): Duration =>
     Duration(spanOf(left) + spanOf(right));
+/// `instant - span`: the instant `span` earlier.
 export constant @subtract = (left: Timestamp, right: Duration): Timestamp =>
     Timestamp(instantOf(left) - spanOf(right));
+/// `later - earlier`: the span between two instants, exact, and
+/// negative when `left` is the earlier one.
 export constant @subtract = (left: Timestamp, right: Timestamp): Duration =>
     Duration(instantOf(left) - instantOf(right));
+/// `span - span`: the difference between two spans.
 export constant @subtract = (left: Duration, right: Duration): Duration =>
     Duration(spanOf(left) - spanOf(right));
+/// `span * count`: the span `count` times over.
 export constant @multiply = (left: Duration, right: integer): Duration =>
     Duration(spanOf(left) * right);
+/// `-span`: the span running the other way.
 export constant @negate = (value: Duration): Duration => Duration(-spanOf(value));
+/// Spans are ordered, shortest (most negative) first.
 export constant @compare = (left: Duration, right: Duration): Ordering =>
     spanOf(left).compare(spanOf(right));
