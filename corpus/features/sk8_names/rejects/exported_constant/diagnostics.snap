@@ -2,13 +2,13 @@
 source: crates/skate-conformance/tests/features.rs
 description: "an exported constant can't be named `sk8`: its documentation id would be its own file's"
 ---
-error[E0234]: `sk8` can't be an exported name: a file's documentation id ends in `.sk8`, so it would name the file
+error[E0234]: `sk8` can't be a top-level name: a file's documentation id ends in `.sk8`, so it would name the file
   ╭▸ src/index.sk8:5:17
   │
 5 │ export constant sk8 = 8;
-  │                 ━━━ exported as `sk8`
+  │                 ━━━ declared at the top level as `sk8`
   │
-  ╰ note: Every exported name has an id that a link and a page find it by: the file's import path then the name. A file's own id is its import path then `.sk8`, so an export named `sk8` would have the same id as its file.
+  ╰ note: A top-level name is one declared outside every function, exported or not, and each has an id that a link and a page find it by: the file's import path then the name. A file's own id is its import path then `.sk8`, so a top-level `sk8` would have the same id as its file.
 help: rename it, such as to `sk8Version`, and its uses with it
   ╭╴
 5 │ export constant sk8Version = 8;

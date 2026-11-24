@@ -162,9 +162,7 @@ pub(crate) fn collect(
                         continue;
                     };
                     let exported = has_token(&item, EXPORT_KW);
-                    if exported {
-                        reject_file_segment(analysis, *file, &name_text(&name), name_range(&name));
-                    }
+                    reject_file_segment(analysis, *file, &name);
                     let id = analysis.add_def(Def {
                         name: name_text(&name),
                         kind: DefKind::Type,
@@ -421,22 +419,31 @@ pub(crate) fn shadows_builtin(file: FileId, name: &str, range: Range<usize>) -> 
 
 pub(crate) const SHADOWING_NOTE: &str = "Each name means one thing wherever it's visible, so a name can't be declared again inside its scope, including as a lambda parameter.";
 
-/// E0234: an export named `sk8`. A file's documentation id is its import
-/// path then `.sk8`, so the export's id would be its own file's.
-fn reject_file_segment(analysis: &mut Analysis, file: FileId, name: &str, at: Range<usize>) {
-    if name != crate::docs::FILE_SEGMENT {
+/// E0234: a top-level declaration named `sk8`, exported or not. A file's
+/// documentation id is its import path then `.sk8`, so the name's id
+/// would be its own file's. `name` is the declared name's node: a
+/// `NAME`, or the `NAME_REF` of a shorthand record pattern (`{ sk8 }`),
+/// which is renamed with `as` so that it still reads the field `sk8`.
+fn reject_file_segment(analysis: &mut Analysis, file: FileId, name: &SyntaxNode) {
+    if name_text(name) != crate::docs::FILE_SEGMENT {
         return;
     }
+    let at = name_range(name);
+    let renamed = if name.kind() == NAME_REF {
+        "sk8 as sk8Version"
+    } else {
+        "sk8Version"
+    };
     analysis.diagnostics.push(
         Diagnostic::error(
             "E0234",
-            "`sk8` can't be an exported name: a file's documentation id ends in `.sk8`, so it would name the file",
+            "`sk8` can't be a top-level name: a file's documentation id ends in `.sk8`, so it would name the file",
         )
-        .primary(span(file, at.clone()), "exported as `sk8`")
-        .note("Every exported name has an id that a link and a page find it by: the file's import path then the name. A file's own id is its import path then `.sk8`, so an export named `sk8` would have the same id as its file.")
+        .primary(span(file, at.clone()), "declared at the top level as `sk8`")
+        .note("A top-level name is one declared outside every function, exported or not, and each has an id that a link and a page find it by: the file's import path then the name. A file's own id is its import path then `.sk8`, so a top-level `sk8` would have the same id as its file.")
         .suggest(
             "rename it, such as to `sk8Version`, and its uses with it",
-            [Edit::replace(span(file, at), "sk8Version")],
+            [Edit::replace(span(file, at), renamed)],
             Applicability::NeedsReview,
         ),
     );
@@ -493,8 +500,8 @@ fn collect_binding(
             let name = name_text(&name_node);
             let property = is_property(item);
             let self_function = value.as_ref().and_then(self_type);
-            if exported && self_function.is_none() {
-                reject_file_segment(analysis, file, &name, name_range(&name_node));
+            if self_function.is_none() {
+                reject_file_segment(analysis, file, &name_node);
             }
             if property && (self_function.is_none() || name.starts_with('@')) {
                 analysis.diagnostics.push(not_a_property(
@@ -581,14 +588,7 @@ fn collect_binding(
         _ => {
             // Destructuring: every bound name is a value.
             for name_node in pattern_names(&pattern) {
-                if exported {
-                    reject_file_segment(
-                        analysis,
-                        file,
-                        &name_text(&name_node),
-                        name_range(&name_node),
-                    );
-                }
+                reject_file_segment(analysis, file, &name_node);
                 let id = analysis.add_def(Def {
                     name: name_text(&name_node),
                     kind: DefKind::Value,

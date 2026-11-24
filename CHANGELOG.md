@@ -170,10 +170,10 @@ do for you.
   and `removeCookie` used to take any HTTP token character, `!` and `~`
   among them, though the documentation gave this rule; a name with any
   other character now panics, naming the rule. Rename such a cookie.
-- **An export can't be named `sk8`** (E0234): a file's documentation
-  id is its import path then `.sk8`, so the export's id would be its
-  own file's. Rename it (`sk8Version`); a local, a constant the file
-  doesn't export, or a field may still be called `sk8`.
+- **A top-level name can't be `sk8`, exported or not** (E0234): a
+  file's documentation id is its import path then `.sk8`, so the
+  name's id would be its own file's. Rename it (`sk8Version`); a
+  local, a parameter or a field may still be called `sk8`.
 
 ### Moved for you by `skate check --write`
 

@@ -1,10 +1,13 @@
-// feature: `sk8` can name a local, a private constant or a field, but not an export: an export's documentation id would be its file's
+// feature: `sk8` can name a local, a parameter or a field, but nothing at the top level of a file, exported or not: its documentation id would be its file's
 // describes: "language/doc-comments"
-// expect: { field: 3, local: 11 }
+// expect: { field: 3, local: 11, parameter: 41 }
 
 import lib.version [sk8Version];
 
-export constant main = (): { field: integer, local: integer } => {
+// A parameter belongs to its function, as a local does.
+constant addPatch = (sk8: integer): integer => sk8 + sk8Version.patch;
+
+export constant main = (): { field: integer, local: integer, parameter: integer } => {
     constant sk8 = 8;
-    return { field: sk8Version.sk8, local: sk8 + sk8Version.sk8 };
+    return { field: sk8Version.sk8, local: sk8 + sk8Version.sk8, parameter: addPatch(40) };
 };

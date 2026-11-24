@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`sk8` can name a local, a private constant or a field, but not an export: an export's documentation id would be its file's"
+description: "`sk8` can name a local, a parameter or a field, but nothing at the top level of a file, exported or not: its documentation id would be its file's"
 ---
 SOURCE_FILE
-  COMMENT "// feature: `sk8` can name a local, a private constant or a field, but not an export: an export's documentation id would be its file's"
+  COMMENT "// feature: `sk8` can name a local, a parameter or a field, but nothing at the top level of a file, exported or not: its documentation id would be its file's"
   WHITESPACE "\n"
   COMMENT "// describes: \"language/doc-comments\""
   WHITESPACE "\n"
-  COMMENT "// expect: { field: 3, local: 11 }"
+  COMMENT "// expect: { field: 3, local: 11, parameter: 41 }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -25,6 +25,54 @@ SOURCE_FILE
         NAME_REF
           IDENT "sk8Version"
       R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A parameter belongs to its function, as a local does."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "addPatch"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "sk8"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "integer"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BIN_EXPR
+        NAME_REF
+          IDENT "sk8"
+        WHITESPACE " "
+        PLUS "+"
+        WHITESPACE " "
+        FIELD_EXPR
+          NAME_REF
+            IDENT "sk8Version"
+          DOT "."
+          NAME_REF
+            IDENT "patch"
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
@@ -62,6 +110,17 @@ SOURCE_FILE
           RECORD_TYPE_FIELD
             NAME
               IDENT "local"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+          COMMA ","
+          WHITESPACE " "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "parameter"
             TYPE_ANNOTATION
               COLON ":"
               WHITESPACE " "
@@ -126,6 +185,21 @@ SOURCE_FILE
                     DOT "."
                     NAME_REF
                       IDENT "sk8"
+              COMMA ","
+              WHITESPACE " "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "parameter"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "addPatch"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      INT_NUMBER "40"
+                    R_PAREN ")"
               WHITESPACE " "
               R_CURLY "}"
           SEMICOLON ";"
