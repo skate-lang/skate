@@ -226,10 +226,11 @@ do for you.
   it does with any arguments, so hand a package a function that runs
   one thing, or a narrowed command, not the whole one. `skate check`
   refuses a program written in the code that isn't listed (E0769), and
-  `skate check app.sk8r` lists the programs. Under `skate test` no program starts: a test answers a
-  command's runs with `interceptCommand(command, handler)` from
-  `@skate.test`. A package that names one needs the `commands`
-  capability, which replaces the unused `process`.
+  `skate check app.sk8r` lists the programs. Under `skate test` no
+  program starts: a test answers a command's runs with
+  `interceptCommand(command, handler)` from `@skate.test`. A package
+  that names one needs the `commands` capability, which replaces the
+  unused `process`.
 - **`==` or `!=` on a record type written in braces warns** (L0021):
   it compares every field the values hold, which can be more than the
   type lists. Compare the fields you mean, `user.name == 'ann'`, or
