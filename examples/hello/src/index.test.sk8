@@ -1,9 +1,9 @@
 import @skate.http [Request];
 import @skate.test [assertEqual, createResponse, test];
-import index [app, Context];
+import index [app];
 
 test('the greeting is JSON', () => {
     constant request = Request.create('GET', '/greetings/Ada');
-    constant sent = app.onRequest(request, createResponse(), Context({}));
+    constant sent = app.onRequest(request, createResponse(), app.context);
     assertEqual(string(sent.body) ?? panic('text'), '{"greeting":"Hello","name":"Ada"}');
 });

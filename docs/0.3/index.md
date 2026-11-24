@@ -11,8 +11,6 @@ A web app with one HTML page and one JSON endpoint, in `src/index.sk8`:
 import @skate.html [html, Page];
 import @skate.http [Application, Request, Response, Routes];
 
-export type Context = {};
-
 type Greeting = { greeting: string, name: string };
 
 // `GET /?name=Ada`: a page. A hole in an `html` template is escaped, so
@@ -31,16 +29,18 @@ constant handleGreeting = (
 ): Result<Response, Error> =>
     ok(response.setJson(Greeting, Greeting({ greeting: 'Hello', name: request.params.name })));
 
-constant routes = Routes.create(Context)
+// The routes: a method, a pattern and a handler each. The handlers
+// need nothing from the app, so their context is `{}`, the empty record.
+constant routes = Routes.create(type {})
     .add('GET', '/', handleHome)
     .add('GET', '/greetings/:name', handleGreeting);
 
 // What the server serves. It calls `respond` once for each request; no
 // route for the path is a 404.
-export constant app = Application.create(onRequest = respond, context = Context({}));
+export constant app = Application.create(onRequest = respond);
 
-constant respond = (request: Request, response: Response, context: Context): Response =>
-    routes.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
+constant respond = (request: Request, response: Response): Response =>
+    routes.dispatch(request, response, {}).catch((error) => ok(response.answer(error)));
 ```
 
 [`skate serve`](tools/serve.md) serves it. Each request is handled on its own, and when it's done, everything its code opened is closed, so the next request starts with nothing left over ([*How Skate code runs*](learn/how-skate-code-runs.md)).
@@ -51,11 +51,11 @@ A test calls the app directly, with no server or network, in `src/index.test.sk8
 ```sk8
 import @skate.http [Request];
 import @skate.test [assertEqual, createResponse, test];
-import index [app, Context];
+import index [app];
 
 test('the greeting is JSON', () => {
     constant request = Request.create('GET', '/greetings/Ada');
-    constant sent = app.onRequest(request, createResponse(), Context({}));
+    constant sent = app.onRequest(request, createResponse(), app.context);
     assertEqual(string(sent.body) ?? panic('text'), '{"greeting":"Hello","name":"Ada"}');
 });
 ```
