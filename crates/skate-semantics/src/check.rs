@@ -5907,6 +5907,9 @@ impl Checker<'_> {
         {
             self.bind(ret_generic, expected, &mut bound);
         }
+        // Last, a variable nothing in the call decided, from the default
+        // its place in the result's type has.
+        self.bind_result_defaults(&function, &vars, &mut bound);
         for &var in &vars {
             let param_ty = self.sig.types.intern(TypeKind::Param(var));
             // A variable only the return type mentions is reported where
@@ -6547,6 +6550,51 @@ impl Checker<'_> {
                         bound.insert(v, ty);
                     }
                 }
+            }
+        }
+    }
+
+    /// A variable that nothing in the call decided (no argument, no
+    /// left-out parameter's default, not the type the result is expected
+    /// to have), standing for a type variable with a default in the
+    /// function's result type, takes that default:
+    /// `WebSocketHandler.create(onTextMessage = echo)`, where `echo`
+    /// leaves off the context, makes `$Context` the `{}` that
+    /// `WebSocketHandler<$Context = {}, …>` gives it. One bound to itself
+    /// by a lambda's unannotated parameter isn't open: that parameter
+    /// still needs its type written.
+    fn bind_result_defaults(
+        &mut self,
+        function: &FnType,
+        vars: &[TypeParamId],
+        bound: &mut HashMap<TypeParamId, TypeId>,
+    ) {
+        let TypeKind::Named(decl, args) = self.sig.types.kind(function.ret).clone() else {
+            return;
+        };
+        let declared = self.sig.types.decl(decl);
+        let (params, defaults) = (declared.params.clone(), declared.defaults.clone());
+        for (at, &arg) in args.iter().enumerate() {
+            let TypeKind::Param(var) = *self.sig.types.kind(arg) else {
+                continue;
+            };
+            if !vars.contains(&var) || bound.contains_key(&var) {
+                continue;
+            }
+            let Some(Some(default)) = defaults.get(at).copied() else {
+                continue;
+            };
+            // A default names the type's own earlier variables
+            // (`Routes<$Given, $Inner = $Given>`): each is what the call
+            // has for it.
+            let map: HashMap<TypeParamId, TypeId> = params
+                .iter()
+                .zip(&args)
+                .map(|(&param, &arg)| (param, self.sig.types.substitute(arg, bound)))
+                .collect();
+            let ty = self.sig.types.substitute(default, &map);
+            if self.sig.types.param_inside(ty).is_none() {
+                bound.insert(var, ty);
             }
         }
     }

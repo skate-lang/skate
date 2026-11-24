@@ -356,7 +356,7 @@ The session that opened the connection ended.
 ### WebSocketHandler {#WebSocketHandler}
 
 ```sk8
-type WebSocketHandler<$Context, $State> = {
+type WebSocketHandler<$Context = {}, $State = {}> = {
     onOpen: ((socket: WebSocket, state: $State, context: $Context) => Result<$State, Error>) | null = null,
     onTextMessage: ((socket: WebSocket, state: $State, text: string, context: $Context) => Result<$State, Error>) | null = null,
     onBinaryMessage: ((socket: WebSocket, state: $State, data: bytes, context: $Context) => Result<$State, Error>) | null = null,
@@ -376,6 +376,12 @@ the connection with 1003 (unsupported data): a text message with no
 warning names the function to add, and messages of the other kind had
 worked until then.
 
+Both type arguments default to `{}`, the empty record: a
+`WebSocketHandler` has no context and no state, and a
+`WebSocketHandler<Context>` has no state. [`WebSocketHandler.create`](#WebSocketHandler.create)
+takes them from its functions, and a handler none of whose functions
+takes the context has `{}` for it, which any context fits.
+
 #### WebSocketHandler.create {#WebSocketHandler.create}
 
 ```sk8
@@ -383,7 +389,10 @@ constant WebSocketHandler.create = (onOpen: ((socket: WebSocket, state: $State, 
 ```
 
 A handler from the functions it has. Each is optional, so a
-connection the server only pushes to needs only `onOpen`.
+connection the server only pushes to needs only `onOpen`. The
+context's type is the one the functions that take it name; when none
+does, it's `{}`, so a handler that never reads the context needs no
+type written: `WebSocketHandler.create(onTextMessage = echo)`.
 
 `onOpen` runs once the client has its 101, before the first message.
 `onTextMessage` runs for each text message, given its text, already

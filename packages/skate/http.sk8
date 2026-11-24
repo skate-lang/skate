@@ -1400,6 +1400,9 @@ export constant add = (
 /// the context the routes above it receive, and calls `next` with the one
 /// those below it do. It can answer without calling `next`, run code
 /// after it, or `.catch` what it returned. [Steps](#steps) has the rules.
+/// A step that leaves off `next` as well answers every request below it,
+/// and the routes after it are given what `dispatch` is, since that's
+/// what `Routes<$Given>` means.
 export constant addStep = (
     self: Routes<$Given, $Inner>,
     step: (
@@ -1806,16 +1809,19 @@ export type EventStreamClosed extends Error = {
 /// functions, so a library can wrap one in its own. `onOpen` is given the
 /// stream, the state and the context, and returns the state to keep;
 /// `onClose` returns nothing, since nothing follows it. One left `null`
-/// does nothing.
-export type EventStreamHandler<$Context, $State> = {
+/// does nothing. Both type arguments default to `{}`, the empty record:
+/// an `EventStreamHandler` has no context and no state.
+export type EventStreamHandler<$Context = {}, $State = {}> = {
     onOpen: ((stream: EventStream, state: $State, context: $Context) => Result<$State, Error>)
         | null = null,
     onClose: ((stream: EventStream, state: $State, context: $Context) => Result<void, Error>)
         | null = null,
 };
 
-/// A handler from the functions it has; both are optional. A
-/// `WebSocketHandler` is another type, refused at
+/// A handler from the functions it has; both are optional. The
+/// context's type is the one the functions that take it name, and `{}`
+/// when neither does, so a handler that never reads the context needs no
+/// type written. A `WebSocketHandler` is another type, refused at
 /// [Response.setEventStream].
 ///
 /// `onOpen` runs once the client has the response's head: what it sends

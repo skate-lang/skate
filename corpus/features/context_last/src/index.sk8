@@ -46,10 +46,10 @@ constant greet = (stream: EventStream, state: {}): Result<{}, Error> => {
     return ok(state);
 };
 
-// Functions that leave off the context say nothing of its type, so the
-// handler's type is written where it's kept.
-constant echoes: WebSocketHandler<Context, {}> = WebSocketHandler.create(onTextMessage = echo);
-constant greets: EventStreamHandler<Context, {}> = EventStreamHandler.create(onOpen = greet);
+// Functions that leave off the context say nothing of its type, so it's
+// the handler type's default, `{}`, and the app's context fits it.
+constant echoes = WebSocketHandler.create(onTextMessage = echo);
+constant greets = EventStreamHandler.create(onOpen = greet);
 
 constant pages = Routes.create(Context)
     .add('GET', '/', handleHome)

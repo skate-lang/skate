@@ -259,7 +259,13 @@ export constant CloseCode.unauthorized = 3000;
 /// `onTextMessage`, a binary message with no `onBinaryMessage`. The
 /// warning names the function to add, and messages of the other kind had
 /// worked until then.
-export type WebSocketHandler<$Context, $State> = {
+///
+/// Both type arguments default to `{}`, the empty record: a
+/// `WebSocketHandler` has no context and no state, and a
+/// `WebSocketHandler<Context>` has no state. [WebSocketHandler.create]
+/// takes them from its functions, and a handler none of whose functions
+/// takes the context has `{}` for it, which any context fits.
+export type WebSocketHandler<$Context = {}, $State = {}> = {
     onOpen: ((socket: WebSocket, state: $State, context: $Context) => Result<$State, Error>)
         | null = null,
     onTextMessage: ((
@@ -286,7 +292,10 @@ export type WebSocketHandler<$Context, $State> = {
 };
 
 /// A handler from the functions it has. Each is optional, so a
-/// connection the server only pushes to needs only `onOpen`.
+/// connection the server only pushes to needs only `onOpen`. The
+/// context's type is the one the functions that take it name; when none
+/// does, it's `{}`, so a handler that never reads the context needs no
+/// type written: `WebSocketHandler.create(onTextMessage = echo)`.
 ///
 /// `onOpen` runs once the client has its 101, before the first message.
 /// `onTextMessage` runs for each text message, given its text, already

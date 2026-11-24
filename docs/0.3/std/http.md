@@ -1343,6 +1343,9 @@ order they were added. `step` is a handler with a `next`: it is given
 the context the routes above it receive, and calls `next` with the one
 those below it do. It can answer without calling `next`, run code
 after it, or `.catch` what it returned. [Steps](#steps) has the rules.
+A step that leaves off `next` as well answers every request below it,
+and the routes after it are given what `dispatch` is, since that's
+what `Routes<$Given>` means.
 
 #### addRoutes {#Routes.addRoutes}
 
@@ -1536,7 +1539,7 @@ means nothing to a client.
 ### EventStreamHandler {#EventStreamHandler}
 
 ```sk8
-type EventStreamHandler<$Context, $State> = {
+type EventStreamHandler<$Context = {}, $State = {}> = {
     onOpen: ((stream: EventStream, state: $State, context: $Context) => Result<$State, Error>) | null = null,
     onClose: ((stream: EventStream, state: $State, context: $Context) => Result<void, Error>) | null = null,
 }
@@ -1546,7 +1549,8 @@ What a stream does when it opens and when it ends: a plain record of
 functions, so a library can wrap one in its own. `onOpen` is given the
 stream, the state and the context, and returns the state to keep;
 `onClose` returns nothing, since nothing follows it. One left `null`
-does nothing.
+does nothing. Both type arguments default to `{}`, the empty record:
+an `EventStreamHandler` has no context and no state.
 
 #### EventStreamHandler.create {#EventStreamHandler.create}
 
@@ -1554,8 +1558,10 @@ does nothing.
 constant EventStreamHandler.create = (onOpen: ((stream: EventStream, state: $State, context: $Context) => Result<$State, Error>) | null = null, onClose: ((stream: EventStream, state: $State, context: $Context) => Result<void, Error>) | null = null): EventStreamHandler<$Context, $State>
 ```
 
-A handler from the functions it has; both are optional. A
-`WebSocketHandler` is another type, refused at
+A handler from the functions it has; both are optional. The
+context's type is the one the functions that take it name, and `{}`
+when neither does, so a handler that never reads the context needs no
+type written. A `WebSocketHandler` is another type, refused at
 [`Response.setEventStream`](#Response.setEventStream).
 
 `onOpen` runs once the client has the response's head: what it sends

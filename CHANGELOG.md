@@ -275,6 +275,19 @@ do for you.
   the type passes still doesn't fit, even when the extra ones have
   defaults, and E0304 says which it is: too many parameters, or one
   in the place of another.
+- **A WebSocket or event-stream handler that never reads the context
+  needs no type written.** `WebSocketHandler` and `EventStreamHandler`
+  default both type arguments to `{}` (`WebSocketHandler<Context>` has
+  no state, `WebSocketHandler` neither), and a handler none of whose
+  functions takes the context has `{}` for it, which any context fits:
+  `constant echoes = WebSocketHandler.create(onTextMessage = echo)`
+  was E0405 ("can't tell what `$Context` is"). Behind it, a type
+  variable nothing in a call decides takes the default its place in
+  the function's result type has, after the arguments, the left-out
+  parameters' defaults and the type the result is expected to have.
+  So a step that leaves off `next` too (one that answers every request
+  below it) no longer needs it written: the routes after it are given
+  what `dispatch` is.
 - **`Application.create`'s `context` can be left out**, for an app
   that shares nothing between requests: it's then `{}`, and
   `Application.create(onRequest = (request, response) =>

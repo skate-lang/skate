@@ -3,8 +3,8 @@ source: crates/skate-conformance/tests/features.rs
 description: "Event streams: a `GET` handler answers with `response.setEventStream`, a `text/event-stream` response with `cache-control: no-store` and `x-accel-buffering: no`; the handler's `onOpen` and `onClose` run as runs of their own, `onClose` once with the state `onOpen` returned; each message arrives as one event, its line breaks kept, an empty last line too; `sendJson` writes JSON; `onOpen`'s snapshot arrives before what a group sends after it; a stream joins `ConnectionGroups` beside WebSockets, and one send reaches both with no run per member; a group's `close` ends it; `stream.close` ends it after what was sent, and a send after it is an `EventStreamClosed`; a failure or a state over `websockets.state` ends it and is logged; a stream past `eventStreams.buffer` is ended while the other gets the message; `stream.request` and `stream.id` are each stream's own; a response that isn't a stream opens none, all driven by `connectEventStream` with no server"
 ---
 global g15 empty: string[] = index.empty
-global g16 member: EventStreamHandler<Context, {}> = index.member
-global g17 silent: EventStreamHandler<Context, {}> = index.silent
+global g16 member: EventStreamHandler<Context> = index.member
+global g17 silent: EventStreamHandler<Context> = index.silent
 global g18 pages: Routes<Context, Context> = index.pages
 global g19 groups: ConnectionGroups = index.groups
 global g20 notes: Shared<string[]> = index.notes
@@ -403,7 +403,7 @@ fn index.empty(): string[] {
     return []: string[]
 }
 
-fn index.member(): EventStreamHandler<Context, {}> {
+fn index.member(): EventStreamHandler<Context> {
     return {
         let arg0%0: ((stream: EventStream, state: {}, context: Context) => Result<{}, Error>) | null = coerce(index.join to ((stream: EventStream, state: {}, context: Context) => Result<{}, Error>) | null)
         let arg1%1: ((stream: EventStream, state: {}, context: Context) => Result<void, Error>) | null = call @skate.http.EventStreamHandler.create#default.onClose(arg0%0)
@@ -411,7 +411,7 @@ fn index.member(): EventStreamHandler<Context, {}> {
     }
 }
 
-fn index.silent(): EventStreamHandler<Context, {}> {
+fn index.silent(): EventStreamHandler<Context> {
     return {
         let arg0%0: ((stream: EventStream, state: {}, context: Context) => Result<{}, Error>) | null = call @skate.http.EventStreamHandler.create#default.onOpen()
         let arg1%1: ((stream: EventStream, state: {}, context: Context) => Result<void, Error>) | null = call @skate.http.EventStreamHandler.create#default.onClose(arg0%0)
@@ -427,7 +427,7 @@ fn index.pages#1(request%0: Request, response%1: Response, context%2: Context): 
     return coerce({
         let arg0%7: Response = response%1
         let arg1%8: Request = request%0
-        let arg2%9: WebSocketHandler<Context, {}> = {
+        let arg2%9: WebSocketHandler<Context> = {
             let arg0%3: ((socket: WebSocket, state: {}, context: Context) => Result<{}, Error>) | null = coerce(index.joinSocket to ((socket: WebSocket, state: {}, context: Context) => Result<{}, Error>) | null)
             let arg1%4: ((socket: WebSocket, state: {}, text: string, context: Context) => Result<{}, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onTextMessage(arg0%3)
             let arg2%5: ((socket: WebSocket, state: {}, data: bytes, context: Context) => Result<{}, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onBinaryMessage(arg0%3, arg1%4)

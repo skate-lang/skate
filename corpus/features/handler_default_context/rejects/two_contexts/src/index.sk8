@@ -1,0 +1,26 @@
+// feature: a handler whose functions take contexts of two types is refused, the default being only for a context none of them takes
+// describes: "@skate.http.websocket.sk8"
+// expect: error E0304
+
+import @skate.http.websocket [WebSocket, WebSocketHandler];
+
+type Context = { site: string };
+type Other = { region: string };
+
+export constant handler = WebSocketHandler.create(
+    onOpen = (socket: WebSocket, state: {}, context: Context): Result<{}, Error> => {
+        try socket.sendText(context.site);
+        return ok(state);
+    },
+    onTextMessage = (
+        socket: WebSocket,
+        state: {},
+        text: string,
+        context: Other,
+    ): Result<{}, Error> => {
+        try socket.sendText(context.region);
+        return ok(state);
+    },
+);
+
+export constant main = (): integer => 0;

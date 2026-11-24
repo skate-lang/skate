@@ -1,7 +1,22 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a type variable may have a default, used where the type is written without that argument"
+description: "a type variable may have a default, used where the type is written without that argument, and by a call that decides nothing else for the variable it stands for in the function's result type, though a type the call's result is expected to have comes first"
 ---
+global g15 plain: Shown<integer> = index.plain
+global g16 labelled: Shown<integer, { label: string }> = index.labelled
+global g17 expected: Shown<integer, { label: string }> = index.expected
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, UpgradeRequired => @skate.http.UpgradeRequired.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, StartError => @skate.command.StartError.message, ExitError => @skate.command.ExitError.message, StopError => @skate.command.StopError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, EventStreamClosed => @skate.http.EventStreamClosed.message, WebSocketClosed => @skate.http.websocket.WebSocketClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, ReadError => @skate.io.ReadError.message, OpenError => @skate.io.OpenError.message, RemoveError => @skate.io.RemoveError.message, LockBusy => @skate.lock.LockBusy.message, InvalidAddress => @skate.network.InvalidAddress.message, QrTooLong => @skate.qr.QrTooLong.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message, InvalidToml => @skate.toml.InvalidToml.message
+dispatch r3 Writer.write: Stdout => @skate.io.Stdout.write, Stderr => @skate.io.Stderr.write, FileWriter => @skate.io.FileWriter.write
+dispatch r4 Reader.read: FileReader => @skate.io.FileReader.read
+dispatch r5 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r6 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r7 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r8 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r9 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
 fn index.count(page%0: Page<integer>): integer {
     return call @skate.array.$Item[].length(page%0.items#0)
 }
@@ -18,13 +33,45 @@ fn index.tagged(page%0: Page<integer, { tag: string }>): string {
     return page%0.meta#1.tag#0
 }
 
-fn index.main(): { both: string, counted: integer, explicit: integer, meta: string } {
+fn index.createShown(show%0: (item: $Item, meta: $Meta) => string): Shown<$Item, $Meta> {
+    return Shown { show%0 }
+}
+
+fn index.main(): { both: string, counted: integer, expected: string, explicit: integer, labelled: string, meta: string, plain: string } {
     let page%0: Page<integer> = Page { [1: integer, 2: integer]: integer[], record {  } }
+    let kept%1: Shown<integer> = g15
     return {
-        let written%1: integer = call index.count(page%0)
-        let written%2: string = call index.both(Pair { "a", "b" })
-        let written%3: integer = call index.full(Page { [4: integer, 5: integer, 6: integer]: integer[], record {  } })
-        let written%4: string = call index.tagged(Page { []: integer[], record { "none" } })
-        record { written%2, written%1, written%3, written%4 }
+        let written%2: string = call_value kept%1.show#0(3: integer, record {  })
+        let written%3: string = call_value g16.show#0(4: integer, record { "top" })
+        let written%4: string = call_value g17.show#0(5: integer, record { "ignored" })
+        let written%5: integer = call index.count(page%0)
+        let written%6: string = call index.both(Pair { "a", "b" })
+        let written%7: integer = call index.full(Page { [4: integer, 5: integer, 6: integer]: integer[], record {  } })
+        let written%8: string = call index.tagged(Page { []: integer[], record { "none" } })
+        record { written%6, written%5, written%4, written%7, written%3, written%8, written%2 }
     }
+}
+
+fn index.plain#1(item%0: integer): string {
+    return add("item ", to_text(item%0))
+}
+
+fn index.plain(): Shown<integer> {
+    return call index.createShown(coerce(closure index.plain#1 [] to (item: integer, meta: $Meta) => string))
+}
+
+fn index.labelled#1(item%0: integer, meta%1: { label: string }): string {
+    return add(add(meta%1.label#0, " "), to_text(item%0))
+}
+
+fn index.labelled(): Shown<integer, { label: string }> {
+    return call index.createShown(closure index.labelled#1 [])
+}
+
+fn index.expected#1(item%0: integer): string {
+    return add("top ", to_text(item%0))
+}
+
+fn index.expected(): Shown<integer, { label: string }> {
+    return call index.createShown(coerce(closure index.expected#1 [] to (item: integer, meta: $Meta) => string))
 }

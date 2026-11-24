@@ -1,7 +1,11 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a type variable may have a default, used where the type is written without that argument"
+description: "a type variable may have a default, used where the type is written without that argument, and by a call that decides nothing else for the variable it stands for in the function's result type, though a type the call's result is expected to have comes first"
 ---
+global g15 plain = index.plain
+global g16 labelled = index.labelled
+global g17 expected = index.expected
+
 fn index.count (src/index.sk8) params=1 captures=0 frame=3
     ; r0=page
     0  GetField r2, r0, .items, #0          ; 10:52
@@ -29,38 +33,111 @@ fn index.tagged (src/index.sk8) params=1 captures=0 frame=3
     1  GetField r1, r2, .tag, #0
     2  Return r1
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=26
-    ; r0=page r1=written r2=written r3=written r4=written
-    0  LoadInt r7, 1                        ; 18:51
-    1  LoadInt r8, 2                        ; 18:54
-    2  MakeArray r5, r7, 2                  ; 18:50
-    3  MakeRecord r6, {}, r9                ; 18:64
-    4  MakeRecord r0, Page, r5              ; 18:41
-    5  Move r6, r0                          ; 20:24
-    6  Call r6, index.count                 ; 20:18
-    7  Move r1, r6
-    8  LoadConst r8, "a"                    ; 21:32
-    9  LoadConst r9, "b"                    ; 21:44
-   10  MakeRecord r7, Pair, r8              ; 21:25
-   11  Call r7, index.both                  ; 21:15
-   12  Move r2, r7
-   13  LoadInt r13, 4                       ; 22:39
-   14  LoadInt r14, 5                       ; 22:42
-   15  LoadInt r15, 6                       ; 22:45
-   16  MakeArray r11, r13, 3                ; 22:38
-   17  MakeRecord r12, {}, r16              ; 22:55
-   18  MakeRecord r10, Page, r11            ; 22:29
-   19  Call r10, index.full                 ; 22:19
-   20  Move r3, r10
-   21  MakeArray r18, r20, 0                ; 23:36
-   22  LoadConst r21, "none"                ; 23:53
-   23  MakeRecord r19, { tag: string }, r21 ; 23:46
-   24  MakeRecord r17, Page, r18            ; 23:27
-   25  Call r17, index.tagged               ; 23:15
-   26  Move r4, r17
-   27  Move r22, r2                         ; 21:15
-   28  Move r23, r1                         ; 20:18
-   29  Move r24, r3                         ; 22:19
-   30  Move r25, r4                         ; 23:15
-   31  MakeRecord r5, { both: string, counted: integer, explicit: integer, meta: string }, r22 ; 19:12
-   32  Return r5
+fn index.createShown (src/index.sk8) params=1 captures=0 frame=3
+    ; r0=show
+    0  Move r2, r0                          ; 25:13
+    1  MakeRecord r1, Shown, r2             ; 25:11
+    2  Return r1
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=47
+    ; r0=page r1=kept r2=written r3=written r4=written r5=written r6=written r7=written r8=written
+    0  LoadInt r11, 1                       ; 40:51
+    1  LoadInt r12, 2                       ; 40:54
+    2  MakeArray r9, r11, 2                 ; 40:50
+    3  MakeRecord r10, {}, r13              ; 40:64
+    4  MakeRecord r0, Page, r9              ; 40:41
+    5  LoadGlobal r1, g15 plain             ; 41:37
+    6  GetField r10, r1, .show, #0          ; 43:16
+    7  LoadInt r11, 3                       ; 43:26
+    8  MakeRecord r12, {}, r13              ; 43:29
+    9  CallClosure r10, r11, 2              ; 43:16
+   10  Move r2, r11
+   11  LoadGlobal r15, g16 labelled         ; 44:19
+   12  GetField r14, r15, .show, #0
+   13  LoadInt r16, 4                       ; 44:33
+   14  LoadConst r18, "top"                 ; 44:45
+   15  MakeRecord r17, { label: string }, r18 ; 44:36
+   16  CallClosure r14, r16, 2              ; 44:19
+   17  Move r3, r16
+   18  LoadGlobal r20, g17 expected         ; 45:19
+   19  GetField r19, r20, .show, #0
+   20  LoadInt r21, 5                       ; 45:33
+   21  LoadConst r23, "ignored"             ; 45:45
+   22  MakeRecord r22, { label: string }, r23 ; 45:36
+   23  CallClosure r19, r21, 2              ; 45:19
+   24  Move r4, r21
+   25  Move r24, r0                         ; 46:24
+   26  Call r24, index.count                ; 46:18
+   27  Move r5, r24
+   28  LoadConst r26, "a"                   ; 47:32
+   29  LoadConst r27, "b"                   ; 47:44
+   30  MakeRecord r25, Pair, r26            ; 47:25
+   31  Call r25, index.both                 ; 47:15
+   32  Move r6, r25
+   33  LoadInt r31, 4                       ; 48:39
+   34  LoadInt r32, 5                       ; 48:42
+   35  LoadInt r33, 6                       ; 48:45
+   36  MakeArray r29, r31, 3                ; 48:38
+   37  MakeRecord r30, {}, r34              ; 48:55
+   38  MakeRecord r28, Page, r29            ; 48:29
+   39  Call r28, index.full                 ; 48:19
+   40  Move r7, r28
+   41  MakeArray r36, r38, 0                ; 49:36
+   42  LoadConst r39, "none"                ; 49:53
+   43  MakeRecord r37, { tag: string }, r39 ; 49:46
+   44  MakeRecord r35, Page, r36            ; 49:27
+   45  Call r35, index.tagged               ; 49:15
+   46  Move r8, r35
+   47  Move r40, r6                         ; 47:15
+   48  Move r41, r5                         ; 46:18
+   49  Move r42, r4                         ; 45:19
+   50  Move r43, r7                         ; 48:19
+   51  Move r44, r3                         ; 44:19
+   52  Move r45, r8                         ; 49:15
+   53  Move r46, r2                         ; 43:16
+   54  MakeRecord r9, { both: string, counted: integer, expected: string, explicit: integer, labelled: string, meta: string, plain: string }, r40 ; 42:12
+   55  Return r9
+
+fn index.plain#1 (src/index.sk8) params=1 captures=0 frame=4
+    ; r0=item
+    0  LoadConst r2, "item "                ; 27:49
+    1  ToText r3, r0, s64                   ; 27:56
+    2  ConcatStr r1, r2, r3                 ; 27:49
+    3  Return r1
+
+fn index.plain (src/index.sk8) params=0 captures=0 frame=3
+    0  MakeClosure r2, index.plain#1        ; 27:30
+    1  Move r1, r2
+    2  Call r1, index.createShown           ; 27:18
+    3  Move r0, r1
+    4  Return r0
+
+fn index.labelled#1 (src/index.sk8) params=2 captures=0 frame=7
+    ; r0=item r1=meta
+    0  GetField r4, r1, .label, #0          ; 28:79
+    1  LoadConst r5, " "                    ; 28:77
+    2  ConcatStr r3, r4, r5
+    3  ToText r6, r0, s64                   ; 28:92
+    4  ConcatStr r2, r3, r6                 ; 28:77
+    5  Return r2
+
+fn index.labelled (src/index.sk8) params=0 captures=0 frame=3
+    0  MakeClosure r2, index.labelled#1     ; 28:33
+    1  Move r1, r2
+    2  Call r1, index.createShown           ; 28:21
+    3  Move r0, r1
+    4  Return r0
+
+fn index.expected#1 (src/index.sk8) params=1 captures=0 frame=4
+    ; r0=item
+    0  LoadConst r2, "top "                 ; 29:87
+    1  ToText r3, r0, s64                   ; 29:93
+    2  ConcatStr r1, r2, r3                 ; 29:87
+    3  Return r1
+
+fn index.expected (src/index.sk8) params=0 captures=0 frame=3
+    0  MakeClosure r2, index.expected#1     ; 29:68
+    1  Move r1, r2
+    2  Call r1, index.createShown           ; 29:56
+    3  Move r0, r1
+    4  Return r0

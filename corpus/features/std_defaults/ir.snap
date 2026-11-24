@@ -30,14 +30,14 @@ fn index.main(): { application: string, decodeError: string, handlers: string, r
         let default%11: integer = call @skate.http.Response#default.status()
         Response { default%9, default%10, default%11 }
     }
-    let socket%17: WebSocketHandler<Context, {}> = {
+    let socket%17: WebSocketHandler<Context> = {
         let default%13: ((socket: WebSocket, state: {}, context: Context) => Result<{}, Error>) | null = call @skate.http.websocket.WebSocketHandler#default.onOpen()
         let default%14: ((socket: WebSocket, state: {}, text: string, context: Context) => Result<{}, Error>) | null = call @skate.http.websocket.WebSocketHandler#default.onTextMessage()
         let default%15: ((socket: WebSocket, state: {}, data: bytes, context: Context) => Result<{}, Error>) | null = call @skate.http.websocket.WebSocketHandler#default.onBinaryMessage()
         let default%16: ((socket: WebSocket, state: {}, closed: Closed, context: Context) => Result<void, Error>) | null = call @skate.http.websocket.WebSocketHandler#default.onClose()
         WebSocketHandler { default%13, default%14, default%15, default%16 }
     }
-    let stream%20: EventStreamHandler<Context, {}> = {
+    let stream%20: EventStreamHandler<Context> = {
         let default%18: ((stream: EventStream, state: {}, context: Context) => Result<{}, Error>) | null = call @skate.http.EventStreamHandler#default.onOpen()
         let default%19: ((stream: EventStream, state: {}, context: Context) => Result<void, Error>) | null = call @skate.http.EventStreamHandler#default.onClose()
         EventStreamHandler { default%18, default%19 }

@@ -8,8 +8,8 @@ global g17 pg: Database = index.pg
 global g18 lines: Channel = index.lines
 global g19 quiet: Channel = index.quiet
 global g20 big: Channel = index.big
-global g21 member: WebSocketHandler<Context, {}> = index.member
-global g22 follower: EventStreamHandler<Context, {}> = index.follower
+global g21 member: WebSocketHandler<Context> = index.member
+global g22 follower: EventStreamHandler<Context> = index.follower
 global g23 pages: Routes<Context, Context> = index.pages
 global g24 local: Broadcast = index.local
 global g25 shared: Broadcast = index.shared
@@ -446,7 +446,7 @@ fn index.big(): Channel {
     }
 }
 
-fn index.member(): WebSocketHandler<Context, {}> {
+fn index.member(): WebSocketHandler<Context> {
     return {
         let arg1%0: ((socket: WebSocket, state: {}, text: string, context: Context) => Result<{}, Error>) | null = coerce(index.obey to ((socket: WebSocket, state: {}, text: string, context: Context) => Result<{}, Error>) | null)
         let arg3%1: ((socket: WebSocket, state: {}, closed: Closed, context: Context) => Result<void, Error>) | null = coerce(index.goodbye to ((socket: WebSocket, state: {}, closed: Closed, context: Context) => Result<void, Error>) | null)
@@ -456,7 +456,7 @@ fn index.member(): WebSocketHandler<Context, {}> {
     }
 }
 
-fn index.follower(): EventStreamHandler<Context, {}> {
+fn index.follower(): EventStreamHandler<Context> {
     return call @skate.http.EventStreamHandler.create(coerce(index.follow to ((stream: EventStream, state: {}, context: Context) => Result<{}, Error>) | null), coerce(index.ended to ((stream: EventStream, state: {}, context: Context) => Result<void, Error>) | null))
 }
 
@@ -464,7 +464,7 @@ fn index.pages#1(request%0: Request, response%1: Response, context%2: Context): 
     return coerce({
         let arg0%3: Response = response%1
         let arg1%4: Request = request%0
-        let arg2%5: WebSocketHandler<Context, {}> = g21
+        let arg2%5: WebSocketHandler<Context> = g21
         let arg3%6: Context = context%2
         let arg4%7: {} = call @skate.http.websocket.upgrade#default.state(arg0%3, arg1%4, arg2%5, arg3%6)
         let arg5%8: string[] = call @skate.http.websocket.upgrade#default.protocols(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7)

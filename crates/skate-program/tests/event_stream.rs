@@ -120,7 +120,7 @@ import @skate.timestamp [Duration];
 
 type Holding = { guard: Lock };
 
-constant nothing: EventStreamHandler<Holding, {}> = EventStreamHandler.create();
+constant nothing: EventStreamHandler<Holding> = EventStreamHandler.create();
 
 constant respond = (request: Request, response: Response, context: {}): Response => {
     constant guard = Lock.acquire('stream', Duration.fromSeconds(1)) ?? panic('free');
@@ -148,7 +148,7 @@ const REPLACED: &str = "import @skate.http [Application, EventStreamHandler, Req
 import @skate.test [connectEventStream];
 
 // Answers with a stream, then sets the body again: an ordinary response.
-constant nothing: EventStreamHandler<{}, {}> = EventStreamHandler.create();
+constant nothing = EventStreamHandler.create();
 
 constant respond = (request: Request, response: Response, context: {}): Response =>
     response.setEventStream(request, nothing, context).setText('not a stream');

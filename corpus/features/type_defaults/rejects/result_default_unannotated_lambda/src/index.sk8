@@ -1,0 +1,12 @@
+// feature: a lambda that takes a parameter whose type only a result type's default would decide still needs that parameter's type written, since the default is for what the call leaves out
+// describes: "language/generics"
+// expect: error E0405
+
+type Shown<$Item, $Meta = {}> = { show: (item: $Item, meta: $Meta) => string };
+
+constant createShown = (show: (item: $Item, meta: $Meta) => string): Shown<$Item, $Meta> =>
+    Shown({ show });
+
+export constant shown = createShown((item: integer, meta) => `item {item}`);
+
+export constant main = (): integer => 0;

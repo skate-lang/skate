@@ -3,7 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`ConnectionGroups` put connections in named groups and send to each group with no run per member: a send reaches exactly the group's members, the sender included, once however often it was added, in order; `remove` and closing take a connection out, and `count` counts open connections, not calls; two `ConnectionGroups` keep the same name apart; a name is any text, spaces and newlines included, up to 255 bytes; `sendJson` writes JSON; a member past `websockets.buffer` is closed 1013 while the other gets the message; a request handler with no connection sends too; `close` closes one group's members with its code and reason, running their `onClose`, and `closeAll` the rest; sending to an empty group does nothing"
 ---
 global g15 empty: string[] = index.empty
-global g16 member: WebSocketHandler<Context, {}> = index.member
+global g16 member: WebSocketHandler<Context> = index.member
 global g17 pages: Routes<Context, Context> = index.pages
 global g18 groups: ConnectionGroups = index.groups
 global g19 others: ConnectionGroups = index.others
@@ -72,7 +72,7 @@ fn index.open(request%0: Request, response%1: Response, context%2: Context): Res
     return coerce({
         let arg0%3: Response = response%1
         let arg1%4: Request = request%0
-        let arg2%5: WebSocketHandler<Context, {}> = g16
+        let arg2%5: WebSocketHandler<Context> = g16
         let arg3%6: Context = context%2
         let arg4%7: {} = call @skate.http.websocket.upgrade#default.state(arg0%3, arg1%4, arg2%5, arg3%6)
         let arg5%8: string[] = call @skate.http.websocket.upgrade#default.protocols(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7)
@@ -317,7 +317,7 @@ fn index.empty(): string[] {
     return []: string[]
 }
 
-fn index.member(): WebSocketHandler<Context, {}> {
+fn index.member(): WebSocketHandler<Context> {
     return {
         let arg1%0: ((socket: WebSocket, state: {}, text: string, context: Context) => Result<{}, Error>) | null = coerce(index.obey to ((socket: WebSocket, state: {}, text: string, context: Context) => Result<{}, Error>) | null)
         let arg3%1: ((socket: WebSocket, state: {}, closed: Closed, context: Context) => Result<void, Error>) | null = coerce(index.goodbye to ((socket: WebSocket, state: {}, closed: Closed, context: Context) => Result<void, Error>) | null)

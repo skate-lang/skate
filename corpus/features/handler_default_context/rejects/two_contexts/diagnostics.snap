@@ -1,0 +1,19 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a handler whose functions take contexts of two types is refused, the default being only for a context none of them takes"
+---
+error[E0304]: expected `((socket: WebSocket, state: {}, text: string, context: Context) => Result<{}, Error>) | null`, found `(socket: WebSocket, state: {}, text: string, context: Other) => Result<{}, Error>`
+   ╭▸ src/index.sk8:15:21
+   │
+15 │       onTextMessage = (
+   │ ┏━━━━━━━━━━━━━━━━━━━━━┛
+16 │ ┃         socket: WebSocket,
+17 │ ┃         state: {},
+18 │ ┃         text: string,
+   ‡ ┃
+22 │ ┃         return ok(state);
+23 │ ┃     },
+   │ ┗━━━━━┛ this is `(socket: WebSocket, state: {}, text: string, context: Other) => Result<{}, Error>`
+   │
+   ├ note: Skate never converts values implicitly: a value is used where its type fits.
+   ╰ help: pass a value of `((socket: WebSocket, state: {}, text: string, context: Context) => Result<{}, Error>) | null` here

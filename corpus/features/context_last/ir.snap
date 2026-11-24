@@ -2,8 +2,8 @@
 source: crates/skate-conformance/tests/features.rs
 description: "every function the server calls is given the context last, so one that doesn't need it leaves it off: an `onRequest`, a handler, a step that answers without calling `next`, a WebSocket's `onTextMessage` and an event stream's `onOpen` each run without one, through `dispatch` and the test clients, while one that takes it gets the app's"
 ---
-global g15 echoes: WebSocketHandler<Context, {}> = index.echoes
-global g16 greets: EventStreamHandler<Context, {}> = index.greets
+global g15 echoes: WebSocketHandler = index.echoes
+global g16 greets: EventStreamHandler = index.greets
 global g17 pages: Routes<Context, Context> = index.pages
 global g18 app: Application<Context> = index.app
 global g19 bare: Application<{}> = index.bare
@@ -107,20 +107,20 @@ fn index.main(): { bare: string, closed: string, home: string, site: string, soc
     })), " | ")), "]") }
 }
 
-fn index.echoes(): WebSocketHandler<Context, {}> {
+fn index.echoes(): WebSocketHandler {
     return {
         let arg1%0: ((socket: WebSocket, state: {}, text: string, context: $Context) => Result<{}, Error>) | null = coerce(index.echo to ((socket: WebSocket, state: {}, text: string, context: $Context) => Result<{}, Error>) | null)
-        let arg0%1: ((socket: WebSocket, state: {}, context: Context) => Result<{}, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onOpen()
-        let arg2%2: ((socket: WebSocket, state: {}, data: bytes, context: Context) => Result<{}, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onBinaryMessage(arg0%1, arg1%0)
-        let arg3%3: ((socket: WebSocket, state: {}, closed: Closed, context: Context) => Result<void, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onClose(arg0%1, arg1%0, arg2%2)
+        let arg0%1: ((socket: WebSocket, state: {}, context: {}) => Result<{}, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onOpen()
+        let arg2%2: ((socket: WebSocket, state: {}, data: bytes, context: {}) => Result<{}, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onBinaryMessage(arg0%1, arg1%0)
+        let arg3%3: ((socket: WebSocket, state: {}, closed: Closed, context: {}) => Result<void, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onClose(arg0%1, arg1%0, arg2%2)
         call @skate.http.websocket.WebSocketHandler.create(arg0%1, arg1%0, arg2%2, arg3%3)
     }
 }
 
-fn index.greets(): EventStreamHandler<Context, {}> {
+fn index.greets(): EventStreamHandler {
     return {
         let arg0%0: ((stream: EventStream, state: {}, context: $Context) => Result<{}, Error>) | null = coerce(index.greet to ((stream: EventStream, state: {}, context: $Context) => Result<{}, Error>) | null)
-        let arg1%1: ((stream: EventStream, state: {}, context: Context) => Result<void, Error>) | null = call @skate.http.EventStreamHandler.create#default.onClose(arg0%0)
+        let arg1%1: ((stream: EventStream, state: {}, context: {}) => Result<void, Error>) | null = call @skate.http.EventStreamHandler.create#default.onClose(arg0%0)
         call @skate.http.EventStreamHandler.create(arg0%0, arg1%1)
     }
 }
@@ -129,8 +129,8 @@ fn index.pages#1(request%0: Request, response%1: Response, context%2: Context): 
     return coerce({
         let arg0%3: Response = response%1
         let arg1%4: Request = request%0
-        let arg2%5: WebSocketHandler<Context, {}> = g15
-        let arg3%6: Context = context%2
+        let arg2%5: WebSocketHandler = g15
+        let arg3%6: {} = coerce(context%2 to {})
         let arg4%7: {} = call @skate.http.websocket.upgrade#default.state(arg0%3, arg1%4, arg2%5, arg3%6)
         let arg5%8: string[] = call @skate.http.websocket.upgrade#default.protocols(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7)
         call @skate.http.websocket.Response.upgrade(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, arg5%8)
@@ -141,8 +141,8 @@ fn index.pages#2(request%0: Request, response%1: Response, context%2: Context): 
     return ok({
         let arg0%3: Response = response%1
         let arg1%4: Request = request%0
-        let arg2%5: EventStreamHandler<Context, {}> = g16
-        let arg3%6: Context = context%2
+        let arg2%5: EventStreamHandler = g16
+        let arg3%6: {} = coerce(context%2 to {})
         let arg4%7: {} = call @skate.http.setEventStream#default.state(arg0%3, arg1%4, arg2%5, arg3%6)
         call @skate.http.Response.setEventStream(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, type {})
     })

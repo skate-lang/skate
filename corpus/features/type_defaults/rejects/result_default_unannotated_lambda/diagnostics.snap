@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a lambda that takes a parameter whose type only a result type's default would decide still needs that parameter's type written, since the default is for what the call leaves out"
+---
+error[E0405]: `meta` needs a type in this call to `createShown`
+   ╭▸ src/index.sk8:10:53
+   │
+10 │ export constant shown = createShown((item: integer, meta) => `item {item}`);
+   │                                                     ━━━━ say what `meta` is here
+   │
+   ├ note: A lambda's parameters take their types from `createShown`, but `createShown` works part of its own out from this one's, so the lambda has to write it.
+   ╰ help: annotate `meta` with the type it takes

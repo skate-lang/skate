@@ -1,0 +1,241 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a lambda that takes a parameter whose type only a result type's default would decide still needs that parameter's type written, since the default is for what the call leaves out"
+---
+SOURCE_FILE
+  COMMENT "// feature: a lambda that takes a parameter whose type only a result type's default would decide still needs that parameter's type written, since the default is for what the call leaves out"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"language/generics\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0405"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Shown"
+    GENERIC_PARAM_LIST
+      LT "<"
+      GENERIC_PARAM
+        TYPE_VAR "$Item"
+      COMMA ","
+      WHITESPACE " "
+      GENERIC_PARAM
+        TYPE_VAR "$Meta"
+        WHITESPACE " "
+        EQ "="
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          R_CURLY "}"
+      GT ">"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "show"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          FUNCTION_TYPE
+            PARAM_LIST
+              L_PAREN "("
+              PARAM
+                IDENT_PAT
+                  NAME
+                    IDENT "item"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  TYPE_VAR_TYPE
+                    TYPE_VAR "$Item"
+              COMMA ","
+              WHITESPACE " "
+              PARAM
+                IDENT_PAT
+                  NAME
+                    IDENT "meta"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  TYPE_VAR_TYPE
+                    TYPE_VAR "$Meta"
+              R_PAREN ")"
+            WHITESPACE " "
+            FAT_ARROW "=>"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "createShown"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "show"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            FUNCTION_TYPE
+              PARAM_LIST
+                L_PAREN "("
+                PARAM
+                  IDENT_PAT
+                    NAME
+                      IDENT "item"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    TYPE_VAR_TYPE
+                      TYPE_VAR "$Item"
+                COMMA ","
+                WHITESPACE " "
+                PARAM
+                  IDENT_PAT
+                    NAME
+                      IDENT "meta"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    TYPE_VAR_TYPE
+                      TYPE_VAR "$Meta"
+                R_PAREN ")"
+              WHITESPACE " "
+              FAT_ARROW "=>"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Shown"
+          GENERIC_ARG_LIST
+            LT "<"
+            TYPE_VAR_TYPE
+              TYPE_VAR "$Item"
+            COMMA ","
+            WHITESPACE " "
+            TYPE_VAR_TYPE
+              TYPE_VAR "$Meta"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      CALL_EXPR
+        NAME_REF
+          IDENT "Shown"
+        ARG_LIST
+          L_PAREN "("
+          OBJECT_EXPR
+            L_CURLY "{"
+            WHITESPACE " "
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "show"
+            WHITESPACE " "
+            R_CURLY "}"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "shown"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      NAME_REF
+        IDENT "createShown"
+      ARG_LIST
+        L_PAREN "("
+        LAMBDA_EXPR
+          PARAM_LIST
+            L_PAREN "("
+            PARAM
+              IDENT_PAT
+                NAME
+                  IDENT "item"
+              TYPE_ANNOTATION
+                COLON ":"
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "integer"
+            COMMA ","
+            WHITESPACE " "
+            PARAM
+              IDENT_PAT
+                NAME
+                  IDENT "meta"
+            R_PAREN ")"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "item "
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              NAME_REF
+                IDENT "item"
+              HOLE_END "}"
+            TEMPLATE_END "`"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      LITERAL
+        INT_NUMBER "0"
+    SEMICOLON ";"
+  WHITESPACE "\n"

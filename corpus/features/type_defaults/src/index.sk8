@@ -1,6 +1,6 @@
-// feature: a type variable may have a default, used where the type is written without that argument
+// feature: a type variable may have a default, used where the type is written without that argument, and by a call that decides nothing else for the variable it stands for in the function's result type, though a type the call's result is expected to have comes first
 // describes: "language/generics"
-// expect: { both: 'ab', counted: 2, explicit: 3, meta: 'none' }
+// expect: { both: 'ab', counted: 2, expected: 'top 5', explicit: 3, labelled: 'top 4', meta: 'none', plain: 'item 3' }
 
 // `Page<integer>` is `Page<integer, {}>`; a default may name an earlier
 // variable, so `Pair<string>` is `Pair<string, string>`.
@@ -14,9 +14,35 @@ constant both = (pair: Pair<string>): string => `{pair.key}{pair.value}`;
 constant full = (page: Page<integer, {}>): integer => count(page);
 constant tagged = (page: Page<integer, { tag: string }>): string => page.meta.tag;
 
-export constant main = (): { both: string, counted: integer, explicit: integer, meta: string } => {
+// Nothing in `createShown((item: integer) => …)` says what `$Meta` is,
+// since the function leaves off `meta`: the result's type gives it its
+// default, so `plain` is a `Shown<integer>`, which takes `{}`. One that
+// takes `meta` decides it, and so does the type the result is expected
+// to have.
+type Shown<$Item, $Meta = {}> = { show: (item: $Item, meta: $Meta) => string };
+
+constant createShown = (show: (item: $Item, meta: $Meta) => string): Shown<$Item, $Meta> =>
+    Shown({ show });
+
+constant plain = createShown((item: integer) => `item {item}`);
+constant labelled = createShown((item: integer, meta: { label: string }) => `{meta.label} {item}`);
+constant expected: Shown<integer, { label: string }> = createShown((item: integer) => `top {item}`);
+
+export constant main = (): {
+    both: string,
+    counted: integer,
+    expected: string,
+    explicit: integer,
+    labelled: string,
+    meta: string,
+    plain: string,
+} => {
     constant page: Page<integer> = Page({ items: [1, 2], meta: {} });
+    constant kept: Shown<integer> = plain;
     return {
+        plain: kept.show(3, {}),
+        labelled: labelled.show(4, { label: 'top' }),
+        expected: expected.show(5, { label: 'ignored' }),
         counted: count(page),
         both: both(Pair({ key: 'a', value: 'b' })),
         explicit: full(Page({ items: [4, 5, 6], meta: {} })),

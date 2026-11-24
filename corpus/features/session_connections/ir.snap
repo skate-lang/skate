@@ -10,8 +10,8 @@ global g19 cache: Redis = index.cache
 global g20 ended: Channel = index.ended
 global g21 sessions: SessionStore<Visitor> = index.sessions
 global g22 empty: string[] = index.empty
-global g23 chat: WebSocketHandler<Context, {}> = index.chat
-global g24 feed: EventStreamHandler<Context, {}> = index.feed
+global g23 chat: WebSocketHandler<Context> = index.chat
+global g24 feed: EventStreamHandler<Context> = index.feed
 global g25 pages: Routes<Context, Context> = index.pages
 global g26 notes: Shared<string[]> = index.notes
 global g27 app: Application<Context> = index.app
@@ -206,7 +206,7 @@ fn index.join(request%0: Request, response%1: Response, context%2: Context): Res
     return coerce({
         let arg0%3: Response = response%1
         let arg1%4: Request = request%0
-        let arg2%5: WebSocketHandler<Context, {}> = call @skate.session.SessionStore.guard(context%2.sessions#0, g23, type Visitor)
+        let arg2%5: WebSocketHandler<Context> = call @skate.session.SessionStore.guard(context%2.sessions#0, g23, type Visitor)
         let arg3%6: Context = context%2
         let arg4%7: {} = call @skate.http.websocket.upgrade#default.state(arg0%3, arg1%4, arg2%5, arg3%6)
         let arg5%8: string[] = call @skate.http.websocket.upgrade#default.protocols(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7)
@@ -249,7 +249,7 @@ fn index.follow(request%0: Request, response%1: Response, context%2: Context): R
     return ok({
         let arg0%3: Response = response%1
         let arg1%4: Request = request%0
-        let arg2%5: EventStreamHandler<Context, {}> = call @skate.session.SessionStore.guardStream(context%2.sessions#0, g24, type Visitor)
+        let arg2%5: EventStreamHandler<Context> = call @skate.session.SessionStore.guardStream(context%2.sessions#0, g24, type Visitor)
         let arg3%6: Context = context%2
         let arg4%7: {} = call @skate.http.setEventStream#default.state(arg0%3, arg1%4, arg2%5, arg3%6)
         call @skate.http.Response.setEventStream(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, type {})
@@ -870,7 +870,7 @@ fn index.said#2(visitor%0: Visitor): Visitor captures [name%1: string] {
     return Visitor { name%1 }
 }
 
-fn index.chat(): WebSocketHandler<Context, {}> {
+fn index.chat(): WebSocketHandler<Context> {
     return {
         let arg0%0: ((socket: WebSocket, state: {}, context: Context) => Result<{}, Error>) | null = coerce(index.opened to ((socket: WebSocket, state: {}, context: Context) => Result<{}, Error>) | null)
         let arg1%1: ((socket: WebSocket, state: {}, text: string, context: Context) => Result<{}, Error>) | null = coerce(index.said to ((socket: WebSocket, state: {}, text: string, context: Context) => Result<{}, Error>) | null)
@@ -880,7 +880,7 @@ fn index.chat(): WebSocketHandler<Context, {}> {
     }
 }
 
-fn index.feed(): EventStreamHandler<Context, {}> {
+fn index.feed(): EventStreamHandler<Context> {
     return call @skate.http.EventStreamHandler.create(coerce(index.streamOpened to ((stream: EventStream, state: {}, context: Context) => Result<{}, Error>) | null), coerce(index.streamEnded to ((stream: EventStream, state: {}, context: Context) => Result<void, Error>) | null))
 }
 

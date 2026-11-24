@@ -1,0 +1,129 @@
+// feature: a WebSocket or event-stream handler whose functions all leave off the context has `{}` for it, its type's default, so it needs no annotation and any context fits it; one function that takes the context decides it for the whole handler; and a step that leaves off `next` gives the routes below it what `dispatch` is given, as `Routes<$Given>` does
+// describes: "@skate.http.sk8"
+// describes: "@skate.http.websocket.sk8"
+// expect: { closed: '503 closed', plainSocket: '[seen: hi]', plainStream: '[opened]', siteSocket: '[welcome | ours: hi]', siteStream: '[ours]' }
+
+import @skate.http [Application, EventStream, EventStreamHandler, Request, Response, Routes];
+import @skate.http.websocket [WebSocket, WebSocketHandler];
+import @skate.test [connectEventStream, connectWebSocket, createResponse];
+
+type Context = { site: string };
+
+// No function takes the context, so each handler is a plain
+// `WebSocketHandler` (`WebSocketHandler<{}, {}>`) and the app's
+// `Context` is given to it.
+constant plainSocket = WebSocketHandler.create(
+    onTextMessage = (socket: WebSocket, state: {}, text: string): Result<{}, Error> => {
+        try socket.sendText(`seen: {text}`);
+        return ok(state);
+    },
+);
+constant plainStream = EventStreamHandler.create(
+    onOpen = (stream: EventStream, state: {}): Result<{}, Error> => {
+        try stream.sendText('opened');
+        return ok(state);
+    },
+);
+
+// `onOpen` leaves it off and `onTextMessage` takes it, which makes the
+// handler's context a `Context`.
+constant siteSocket = WebSocketHandler.create(
+    onOpen = (socket: WebSocket, state: {}): Result<{}, Error> => {
+        try socket.sendText('welcome');
+        return ok(state);
+    },
+    onTextMessage = (
+        socket: WebSocket,
+        state: {},
+        text: string,
+        context: Context,
+    ): Result<{}, Error> => {
+        try socket.sendText(`{context.site}: {text}`);
+        return ok(state);
+    },
+);
+constant siteStream = EventStreamHandler.create(
+    onOpen = (stream: EventStream, state: {}, context: Context): Result<{}, Error> => {
+        try stream.sendText(context.site);
+        return ok(state);
+    },
+);
+
+// The written types say what each handler was given.
+constant kept: {
+    plainSocket: WebSocketHandler,
+    plainStream: EventStreamHandler,
+    siteSocket: WebSocketHandler<Context>,
+    siteStream: EventStreamHandler<Context>,
+} = { plainSocket, plainStream, siteSocket, siteStream };
+
+constant handleClosed = (
+    request: Request,
+    response: Response,
+    context: Context,
+): Result<Response, Error> => ok(response.setText(`open on {context.site}`));
+
+// The step leaves off `next` as well as the context, so the routes below
+// it are given what `dispatch` is, a `Context`: `handleClosed` takes one.
+constant pages = Routes.create(Context)
+    .add(
+        'GET',
+        '/plain-socket',
+        (request: Request, response: Response, context: Context): Result<Response, Error> =>
+            response.upgrade(request, kept.plainSocket, context),
+    )
+    .add(
+        'GET',
+        '/plain-stream',
+        (request: Request, response: Response, context: Context): Result<Response, Error> =>
+            ok(response.setEventStream(request, kept.plainStream, context)),
+    )
+    .add(
+        'GET',
+        '/site-socket',
+        (request: Request, response: Response, context: Context): Result<Response, Error> =>
+            response.upgrade(request, kept.siteSocket, context),
+    )
+    .add(
+        'GET',
+        '/site-stream',
+        (request: Request, response: Response, context: Context): Result<Response, Error> =>
+            ok(response.setEventStream(request, kept.siteStream, context)),
+    )
+    .addStep((request: Request, response: Response): Result<Response, Error> =>
+        ok(response.setStatus(503).setText('closed')))
+    .add('GET', '/closed', handleClosed);
+
+export constant app = Application.create(
+    onRequest = (request, response, context) =>
+        pages.dispatch(request, response, context).catch((error) => ok(response.answer(error))),
+    context = Context({ site: 'ours' }),
+);
+
+constant readSocket = (path: string, message: string | null = null): string => {
+    constant socket = connectWebSocket(app, Request.create('GET', path));
+    if (message is string) {
+        socket.sendText(message);
+    }
+    return `[{socket.received.join(' | ')}]`;
+};
+
+constant readStream = (path: string): string =>
+    `[{connectEventStream(app, Request.create('GET', path)).received.join(' | ')}]`;
+
+export constant main = (): {
+    closed: string,
+    plainSocket: string,
+    plainStream: string,
+    siteSocket: string,
+    siteStream: string,
+} => {
+    constant sent = app.onRequest(Request.create('GET', '/closed'), createResponse(), app.context);
+    return {
+        closed: `{sent.status} {string(sent.body) ?? panic('text')}`,
+        plainSocket: readSocket('/plain-socket', 'hi'),
+        plainStream: readStream('/plain-stream'),
+        siteSocket: readSocket('/site-socket', 'hi'),
+        siteStream: readStream('/site-stream'),
+    };
+};
