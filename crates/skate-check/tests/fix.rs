@@ -107,6 +107,83 @@ type Count"
     );
 }
 
+/// `ConnectionGroups` moved twice, from `@skate.http` to
+/// `@skate.http.websocket` and then to `@skate.http.groups`: an import
+/// from either old file goes straight to the new one, and the project
+/// then checks. The nearest wrong answers: an import from
+/// `@skate.http.websocket` left alone or sent back to `@skate.http`,
+/// `as Groups` dropped, or the names that didn't move taken along.
+#[test]
+fn moves_imports_of_connection_groups_from_either_old_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::write(
+        root.join("skate.toml"),
+        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+    )
+    .unwrap();
+    let index = root.join("src/index.sk8");
+    std::fs::write(
+        &index,
+        "import @skate.http [Request, Response];
+import @skate.http.websocket [ConnectionGroups as Groups, WebSocket, WebSocketHandler];
+
+type Context = { groups: Groups };
+
+constant join = (context: Context, socket: WebSocket, state: {}): Result<{}, Error> => {
+    context.groups.add(socket, 'room');
+    return ok(state);
+};
+
+constant room = WebSocketHandler.create(onOpen = join);
+
+export constant groups = Groups.create();
+
+export constant handle = (request: Request, response: Response): Result<Response, Error> =>
+    response.upgrade(request, room, Context({ groups }), {});
+",
+    )
+    .unwrap();
+    let feed = root.join("src/feed.sk8");
+    std::fs::write(
+        &feed,
+        "import @skate.http [ConnectionGroups, EventStream];
+
+export constant follow = (groups: ConnectionGroups, stream: EventStream): void =>
+    groups.add(stream, 'feed');
+",
+    )
+    .unwrap();
+    let output = fix(&[index.as_os_str(), feed.as_os_str()]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let text = std::fs::read_to_string(&index).unwrap();
+    assert!(
+        text.starts_with(
+            "import @skate.http [Request, Response];
+import @skate.http.websocket [WebSocket, WebSocketHandler];
+import @skate.http.groups [ConnectionGroups as Groups];
+
+type Context"
+        ),
+        "{text}"
+    );
+    let text = std::fs::read_to_string(&feed).unwrap();
+    assert!(
+        text.starts_with(
+            "import @skate.http [EventStream];
+import @skate.http.groups [ConnectionGroups];
+
+export constant follow"
+        ),
+        "{text}"
+    );
+}
+
 #[test]
 fn adds_missing_semicolons() {
     assert_eq!(

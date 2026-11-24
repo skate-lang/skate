@@ -1171,26 +1171,24 @@ fn resolve_import(
         // A standard-library name that moved to another file: imported
         // from there instead, and reported with the fix that moves it.
         let moved = if found.or(hook).is_none() && program.info(target).is_std {
-            builtins::moved(&module, &name).and_then(|to| {
+            builtins::moved(&module, &name).and_then(|(to, why)| {
                 let owner = *tables.module_files.get(to)?;
                 tables.scopes[&owner]
                     .names
                     .get(&name)
                     .map(|(id, _)| *id)
                     .filter(|id| analysis.def(*id).file == owner)
-                    .map(|id| (to, id))
+                    .map(|id| (to, why, id))
             })
         } else {
             None
         };
-        if let Some((to, _)) = moved {
+        if let Some((to, why, _)) = moved {
             let at = name_range(&name_ref);
             analysis.diagnostics.push(
                 Diagnostic::error("E0202", format!("`{module}` has no `{name}` to import"))
                     .primary(span(file, at), format!("moved to `{to}`"))
-                    .note(format!(
-                        "`{name}` is in `{to}` now, so `{module}` stays small and a program that doesn't use it can leave it out."
-                    ))
+                    .note(format!("`{name}` is in `{to}` now, {why}."))
                     .suggest(
                         format!("import `{name}` from `{to}`"),
                         [Edit::replace(
@@ -1201,7 +1199,7 @@ fn resolve_import(
                     ),
             );
         }
-        let Some(id) = found.or(hook).or(moved.map(|(_, id)| id)) else {
+        let Some(id) = found.or(hook).or(moved.map(|(_, _, id)| id)) else {
             let is_std = program.info(target).is_std;
             let at = name_range(&name_ref);
             let mut diagnostic =
@@ -1396,7 +1394,7 @@ fn split_moved_import(item: &SyntaxNode, module: &str) -> String {
             .map(|n| name_text(&n))
             .unwrap_or_default();
         match builtins::moved(module, &name) {
-            Some(to) => match moved.iter_mut().find(|(file, _)| *file == to) {
+            Some((to, _)) => match moved.iter_mut().find(|(file, _)| *file == to) {
                 Some((_, names)) => names.push(written),
                 None => moved.push((to, vec![written])),
             },

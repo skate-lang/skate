@@ -5991,12 +5991,12 @@ impl Checker<'_> {
             {
                 Some(1)
             }
-            ("close", DefKind::SelfFunction { type_name, .. }, "@skate.http.websocket")
+            ("close", DefKind::SelfFunction { type_name, .. }, "@skate.http.groups")
                 if type_name == "ConnectionGroups" =>
             {
                 Some(2)
             }
-            ("closeAll", DefKind::SelfFunction { type_name, .. }, "@skate.http.websocket")
+            ("closeAll", DefKind::SelfFunction { type_name, .. }, "@skate.http.groups")
                 if type_name == "ConnectionGroups" =>
             {
                 Some(1)

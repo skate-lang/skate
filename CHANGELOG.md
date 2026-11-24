@@ -231,19 +231,19 @@ do for you.
   item `admin` exported by `lib/users.sk8` no longer share
   `lib.users.admin`. A link written the old way (`[lib.money]`) is
   L0012, whose fix adds the `.sk8`. A link to an item is unchanged.
-- **`Status` and WebSockets have files of their own**, so
-  `@skate.http` stays small and a program that doesn't use WebSockets
-  can leave them out. `Status` is imported from `@skate.http.status`;
-  `WebSocket`, `WebSocketHandler`, `Closed`, `CloseCode`,
-  `WebSocketClosed` and `ConnectionGroups` from
-  `@skate.http.websocket`. An import of one from `@skate.http` is
+- **`Status`, WebSockets and connection groups have files of their
+  own**, so `@skate.http` stays small and a program that doesn't use
+  WebSockets can leave them out. `Status` is imported from
+  `@skate.http.status`; `WebSocket`, `WebSocketHandler`, `Closed`,
+  `CloseCode` and `WebSocketClosed` from `@skate.http.websocket`; and
+  `ConnectionGroups`, which holds event streams as well as WebSockets,
+  from `@skate.http.groups`. An import of one from `@skate.http` is
   E0202, whose fix splits the import: `import @skate.http [Request,
   Status];` becomes `import @skate.http [Request];` and `import
   @skate.http.status [Status];`. `response.upgrade(…)` needs no
   import, as before. Event streams (`EventStream`,
   `EventStreamHandler`, `setEventStream`) and `UpgradeRequired` stay
-  in `@skate.http`; a group that feeds event streams is a
-  `ConnectionGroups`, from `@skate.http.websocket`.
+  in `@skate.http`.
 
 ### Other changes
 

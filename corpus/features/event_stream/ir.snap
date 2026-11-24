@@ -30,7 +30,7 @@ fn index.note(context%0: Context, line%1: string): void {
 fn index.join(context%0: Context, stream%1: EventStream, state%2: {}): Result<{}, Error> {
     let group%3: string | null = call @skate.http.Query.get(call @skate.http.EventStream.request(stream%1).url#3.query#5, "group")
     if not_equal(group%3, null) {
-        call @skate.http.websocket.ConnectionGroups.add(context%0.groups#0, coerce(stream%1 to EventStream | WebSocket), downcast(group%3 to string))
+        call @skate.http.groups.ConnectionGroups.add(context%0.groups#0, coerce(stream%1 to EventStream | WebSocket), downcast(group%3 to string))
     }
     return ok(state%2)
 }
@@ -44,21 +44,21 @@ fn index.sendLines(context%0: Context, stream%1: EventStream, state%2: {}): Resu
     {
         let result%3: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, "a\nb")
         if is_failure(result%3) {
-            return propagate(result%3) @4244
+            return propagate(result%3) @4297
         }
         unwrap_ok(result%3)
     }
     {
         let result%4: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, "a\n")
         if is_failure(result%4) {
-            return propagate(result%4) @4277
+            return propagate(result%4) @4330
         }
         unwrap_ok(result%4)
     }
     {
         let result%5: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, "")
         if is_failure(result%5) {
-            return propagate(result%5) @4309
+            return propagate(result%5) @4362
         }
         unwrap_ok(result%5)
     }
@@ -69,11 +69,11 @@ fn index.snapshot(context%0: Context, stream%1: EventStream, state%2: {}): Resul
     {
         let result%3: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, "at 0")
         if is_failure(result%3) {
-            return propagate(result%3) @4532
+            return propagate(result%3) @4585
         }
         unwrap_ok(result%3)
     }
-    call @skate.http.websocket.ConnectionGroups.add(context%0.groups#0, coerce(stream%1 to EventStream | WebSocket), "feed")
+    call @skate.http.groups.ConnectionGroups.add(context%0.groups#0, coerce(stream%1 to EventStream | WebSocket), "feed")
     return ok(state%2)
 }
 
@@ -82,7 +82,7 @@ fn index.countOpen(context%0: Context, stream%1: EventStream, state%2: Count): R
 }
 
 fn index.joinCounting(context%0: Context, stream%1: EventStream, state%2: Count): Result<Count, Error> {
-    call @skate.http.websocket.ConnectionGroups.add(context%0.groups#0, coerce(stream%1 to EventStream | WebSocket), "mixed")
+    call @skate.http.groups.ConnectionGroups.add(context%0.groups#0, coerce(stream%1 to EventStream | WebSocket), "mixed")
     return ok(state%2)
 }
 
@@ -90,7 +90,7 @@ fn index.leave(context%0: Context, stream%1: EventStream, state%2: Count): Resul
     {
         let result%3: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, "bye")
         if is_failure(result%3) {
-            return propagate(result%3) @5276
+            return propagate(result%3) @5329
         }
         unwrap_ok(result%3)
     }
@@ -106,7 +106,7 @@ fn index.leave(context%0: Context, stream%1: EventStream, state%2: Count): Resul
 
 fn index.failing(context%0: Context, stream%1: EventStream, state%2: Count): Result<Count, Error> {
     return coerce({
-        return failure(coerce(SimpleError { "the disk is full" } to Error)) @5645
+        return failure(coerce(SimpleError { "the disk is full" } to Error)) @5698
         null
     } to Result<Count, Error>)
 }
@@ -124,7 +124,7 @@ fn index.json(context%0: Context, stream%1: EventStream, state%2: {}): Result<{}
     {
         let result%3: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendJson(stream%1, type Done, coerce(Finished { 3: integer, "SECRET" } to Done))
         if is_failure(result%3) {
-            return propagate(result%3) @6266
+            return propagate(result%3) @6319
         }
         unwrap_ok(result%3)
     }
@@ -137,14 +137,14 @@ fn index.whoAsks(context%0: Context, stream%1: EventStream, state%2: {}): Result
     {
         let result%5: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, add(add(add(add(asked%3.url#3.path#3, " "), name%4), " "), or_else(call @skate.http.Headers.get(asked%3.headers#0, "x-name"), "")))
         if is_failure(result%5) {
-            return propagate(result%5) @6609
+            return propagate(result%5) @6662
         }
         unwrap_ok(result%5)
     }
     {
         let result%6: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%1, call @skate.http.EventStream.id(stream%1))
         if is_failure(result%6) {
-            return propagate(result%6) @6697
+            return propagate(result%6) @6750
         }
         unwrap_ok(result%6)
     }
@@ -156,13 +156,13 @@ fn index.streamed(handler%0: EventStreamHandler<Context, $State>, state%1: $Stat
 }
 
 fn index.joinSocket(context%0: Context, socket%1: WebSocket, state%2: {}): Result<{}, Error> {
-    call @skate.http.websocket.ConnectionGroups.add(context%0.groups#0, coerce(socket%1 to EventStream | WebSocket), or_else(call @skate.http.Query.get(call @skate.http.websocket.WebSocket.request(socket%1).url#3.query#5, "group"), ""))
+    call @skate.http.groups.ConnectionGroups.add(context%0.groups#0, coerce(socket%1 to EventStream | WebSocket), or_else(call @skate.http.Query.get(call @skate.http.websocket.WebSocket.request(socket%1).url#3.query#5, "group"), ""))
     return ok(state%2)
 }
 
 fn index.announce(context%0: Context, request%1: Request, response%2: Response): Result<Response, Error> {
     let group%3: string = or_else(call @skate.http.Query.get(request%1.url#3.query#5, "group"), "")
-    call @skate.http.websocket.ConnectionGroups.sendText(context%0.groups#0, group%3, or_else(call @skate.http.Query.get(request%1.url#3.query#5, "text"), ""))
+    call @skate.http.groups.ConnectionGroups.sendText(context%0.groups#0, group%3, or_else(call @skate.http.Query.get(request%1.url#3.query#5, "text"), ""))
     return ok(call @skate.http.$M extends Message.setText(response%2, "sent"))
 }
 
@@ -257,7 +257,7 @@ fn index.grouped(): string {
         let arg1%4: Headers = call index.connect#default.headers(arg0%3)
         call index.connect(arg0%3, arg1%4)
     }
-    call @skate.http.websocket.ConnectionGroups.sendText(g19, "a", "to a")
+    call @skate.http.groups.ConnectionGroups.sendText(g19, "a", "to a")
     let apart%6: string = add(add(call index.seen(a%2), " "), call index.seen(b%5))
     let socket%14: WebSocketClient = call @skate.test.connectWebSocket(g21, {
         let arg0%7: Method = coerce("GET" to Method)
@@ -274,14 +274,14 @@ fn index.grouped(): string {
         let arg1%16: Headers = call index.connect#default.headers(arg0%15)
         call index.connect(arg0%15, arg1%16)
     }
-    call @skate.http.websocket.ConnectionGroups.sendText(g19, "mixed", "both")
+    call @skate.http.groups.ConnectionGroups.sendText(g19, "mixed", "both")
     let both%18: string = add(add(add("[", call @skate.array.string[].join(call @skate.test.WebSocketClient.received(socket%14), " | ")), "] "), call index.seen(stream%17))
     {
         let arg0%19: ConnectionGroups = g19
         let arg1%20: string = "mixed"
-        let arg2%21: integer = call @skate.http.websocket.close#default.code(arg0%19, arg1%20)
-        let arg3%22: string = call @skate.http.websocket.close#default.reason(arg0%19, arg1%20, arg2%21)
-        call @skate.http.websocket.ConnectionGroups.close(arg0%19, arg1%20, arg2%21, arg3%22)
+        let arg2%21: integer = call @skate.http.groups.close#default.code(arg0%19, arg1%20)
+        let arg3%22: string = call @skate.http.groups.close#default.reason(arg0%19, arg1%20, arg2%21)
+        call @skate.http.groups.ConnectionGroups.close(arg0%19, arg1%20, arg2%21, arg3%22)
     }
     return add(add(add(add(add(add(add(add(apart%6, " | "), both%18), " | "), to_text(call @skate.test.EventStreamClient.closed(stream%17))), " "), to_text(call @skate.test.EventStreamClient.closed(b%5))), " | "), call index.written())
 }
@@ -365,9 +365,9 @@ fn index.slow(): string {
         let arg1%4: Headers = call index.connect#default.headers(arg0%3)
         call index.connect(arg0%3, arg1%4)
     }
-    call @skate.http.websocket.ConnectionGroups.sendText(g19, "s", call @skate.string.string.padEnd("", 30: integer, "a"))
+    call @skate.http.groups.ConnectionGroups.sendText(g19, "s", call @skate.string.string.padEnd("", 30: integer, "a"))
     call @skate.test.EventStreamClient.received(quickly%5)
-    call @skate.http.websocket.ConnectionGroups.sendText(g19, "s", call @skate.string.string.padEnd("", 30: integer, "b"))
+    call @skate.http.groups.ConnectionGroups.sendText(g19, "s", call @skate.string.string.padEnd("", 30: integer, "b"))
     let ended%6: boolean = call @skate.test.EventStreamClient.closed(slowly%2)
     let warned%7: LogEntry = or_else(call @skate.array.$Item[].find(call @skate.test.readLog(), coerce(closure index.slow#1 [] to (item: LogEntry) => boolean)), panic("logged"))
     return add(add(add(add(add(add(add(add(to_text(ended%6), " "), call index.seen(slowly%2)), " "), call index.seen(quickly%5)), " | "), to_text(warned%7.level#0)), ": "), warned%7.message#1)
@@ -475,7 +475,7 @@ fn index.respond#1(error%0: Error): Response captures [response%1: Response] {
 }
 
 fn index.groups(): ConnectionGroups {
-    return call @skate.http.websocket.ConnectionGroups.create()
+    return call @skate.http.groups.ConnectionGroups.create()
 }
 
 fn index.notes(): Shared<string[]> {

@@ -34,7 +34,8 @@ use client::{Client, Stream, address, ask, opening, socket_in};
 fn app(code: &str) -> String {
     format!(
         "import @skate.http [Application, EventStream, EventStreamHandler, Request, Response, Routes];
-import @skate.http.websocket [ConnectionGroups, WebSocket, WebSocketHandler];
+import @skate.http.groups [ConnectionGroups];
+import @skate.http.websocket [WebSocket, WebSocketHandler];
 import @skate.log [log];
 import @skate.timestamp [Duration, Timestamp];
 

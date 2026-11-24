@@ -32,7 +32,7 @@ constant watchers = Broadcast.create(Channel.configure(cache, 'progress') ?? pan
   however many connections are in the group.
 
 This file is plain Skate, with no `native` in it (a test keeps it so):
-everything it does uses `ConnectionGroups` from [`@skate.http.websocket`](http/websocket.md) and
+everything it does uses `ConnectionGroups` from [`@skate.http.groups`](http/groups.md) and
 `Channel` from [`@skate.channel`](channel.md), which any program can call, and its
 source is short enough to read whole.
 
@@ -47,7 +47,7 @@ and the reason `missed messages`, a stream ended. A browser's
 `EventSource` reconnects by itself, a page's WebSocket code reconnects
 when it's closed with 1013, and each reads where things stand. So **a
 connection's `onOpen` adds it, then reads the current state, then
-sends it** ([Groups of connections](http/websocket.md#connection-groups)), and
+sends it** ([Groups of connections](http/groups.md#connection-groups)), and
 nothing sent while it was away is needed.
 
 #### One machine {#one-machine}

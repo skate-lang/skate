@@ -1,0 +1,12 @@
+// feature: `ConnectionGroups` moved to `@skate.http.groups`, since a group holds event streams as well as WebSockets: importing it from `@skate.http.websocket` or from `@skate.http` is E0202, whose fix imports it from `@skate.http.groups` and keeps the names that didn't move where they are
+// describes: "@skate.http.groups.sk8"
+// expect: error E0202
+
+import @skate.http [ConnectionGroups as StreamGroups, EventStream];
+import @skate.http.websocket [ConnectionGroups, WebSocket];
+
+export constant join = (groups: ConnectionGroups, socket: WebSocket): void =>
+    groups.add(socket, 'room');
+
+export constant follow = (groups: StreamGroups, stream: EventStream): void =>
+    groups.add(stream, 'feed');

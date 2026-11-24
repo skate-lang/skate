@@ -375,25 +375,62 @@ const RENAMED: &[(&str, &str, &str)] = &[
 ];
 
 /// Standard-library names that moved to another file: the file they
-/// were imported from, the name, and the file that has it now. An
-/// import from the old file is E0202, whose fix imports the name from
-/// the new one, so `skate check --write` moves the import for you.
-const MOVED: &[(&str, &str, &str)] = &[
-    ("@skate.http", "Status", "@skate.http.status"),
-    ("@skate.http", "WebSocket", "@skate.http.websocket"),
-    ("@skate.http", "WebSocketHandler", "@skate.http.websocket"),
-    ("@skate.http", "Closed", "@skate.http.websocket"),
-    ("@skate.http", "CloseCode", "@skate.http.websocket"),
-    ("@skate.http", "WebSocketClosed", "@skate.http.websocket"),
-    ("@skate.http", "ConnectionGroups", "@skate.http.websocket"),
+/// were imported from, the name, the file that has it now, and why it
+/// moved, which ends E0202's note after a comma. An import from the old
+/// file is E0202, whose fix imports the name from the new one, so
+/// `skate check --write` moves the import for you.
+const MOVED: &[(&str, &str, &str, &str)] = &[
+    ("@skate.http", "Status", "@skate.http.status", SMALL_HTTP),
+    (
+        "@skate.http",
+        "WebSocket",
+        "@skate.http.websocket",
+        SMALL_HTTP,
+    ),
+    (
+        "@skate.http",
+        "WebSocketHandler",
+        "@skate.http.websocket",
+        SMALL_HTTP,
+    ),
+    ("@skate.http", "Closed", "@skate.http.websocket", SMALL_HTTP),
+    (
+        "@skate.http",
+        "CloseCode",
+        "@skate.http.websocket",
+        SMALL_HTTP,
+    ),
+    (
+        "@skate.http",
+        "WebSocketClosed",
+        "@skate.http.websocket",
+        SMALL_HTTP,
+    ),
+    (
+        "@skate.http",
+        "ConnectionGroups",
+        "@skate.http.groups",
+        SMALL_HTTP,
+    ),
+    (
+        "@skate.http.websocket",
+        "ConnectionGroups",
+        "@skate.http.groups",
+        "since a group holds event streams as well as WebSockets",
+    ),
 ];
 
-/// The file that has `name` now, when it moved there from `module`.
-pub fn moved(module: &str, name: &str) -> Option<&'static str> {
+/// Why a name left `@skate.http`.
+const SMALL_HTTP: &str =
+    "so `@skate.http` stays small and a program that doesn't use it can leave it out";
+
+/// The file that has `name` now, when it moved there from `module`, and
+/// why it moved.
+pub fn moved(module: &str, name: &str) -> Option<(&'static str, &'static str)> {
     MOVED
         .iter()
-        .find(|(from, moved, _)| *from == module && *moved == name)
-        .map(|(_, _, to)| *to)
+        .find(|(from, moved, _, _)| *from == module && *moved == name)
+        .map(|(_, _, to, why)| (*to, *why))
 }
 
 /// What `old` is called now on `owner` (a type, or a standard-library
@@ -438,7 +475,7 @@ mod tests {
                 .defs_named(name)
                 .any(|(_, def)| def.exported && program.info(def.file).module == module)
         };
-        for (from, name, to) in MOVED {
+        for (from, name, to, _) in MOVED {
             assert!(exports(to, name), "`{to}` doesn't export `{name}`");
             assert!(!exports(from, name), "`{from}` still exports `{name}`");
         }

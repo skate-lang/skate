@@ -22,7 +22,7 @@
 //!   however many connections are in the group.
 //!
 //! This file is plain Skate, with no `native` in it (a test keeps it so):
-//! everything it does uses `ConnectionGroups` from [@skate.http.websocket.sk8] and
+//! everything it does uses `ConnectionGroups` from [@skate.http.groups.sk8] and
 //! `Channel` from [@skate.channel.sk8], which any program can call, and its
 //! source is short enough to read whole.
 //!
@@ -35,7 +35,7 @@
 //! `EventSource` reconnects by itself, a page's WebSocket code reconnects
 //! when it's closed with 1013, and each reads where things stand. So **a
 //! connection's `onOpen` adds it, then reads the current state, then
-//! sends it** ([Groups of connections](http/websocket.md#connection-groups)), and
+//! sends it** ([Groups of connections](http/groups.md#connection-groups)), and
 //! nothing sent while it was away is needed.
 //!
 //! ## One machine {#one-machine}
@@ -87,7 +87,8 @@
 
 import @skate.channel [Channel, ChannelMessage, PublishError];
 import @skate.http [EventStream];
-import @skate.http.websocket [CloseCode, ConnectionGroups, WebSocket];
+import @skate.http.groups [ConnectionGroups];
+import @skate.http.websocket [CloseCode, WebSocket];
 import @skate.json [Json];
 
 /// Groups of this process's open connections, joined to every other

@@ -3,14 +3,14 @@ source: crates/skate-conformance/tests/features.rs
 description: "closing a group closes each member as `socket.close` would, so `CloseCode.abnormal`, which only `onClose` reads, can't be sent to them either"
 ---
 error[E0433]: `CloseCode.abnormal` (1006) can't be sent as a close code
-  ╭▸ src/index.sk8:9:60
-  │
-9 │ export constant hangUp = (): void => groups.close('lobby', CloseCode.abnormal);
-  │                                                            ━━━━━━━━━━━━━━━━━━ 1006 means the connection dropped without a close, so it's only ever read in `onClose`
-  │
-  ╰ note: A close code tells the other side why the connection ended: 1000 to 2999 are the protocol's, each with its meaning, and 4000 to 4999 are a program's own. `CloseCode` names the ones a server sends.
+   ╭▸ src/index.sk8:10:60
+   │
+10 │ export constant hangUp = (): void => groups.close('lobby', CloseCode.abnormal);
+   │                                                            ━━━━━━━━━━━━━━━━━━ 1006 means the connection dropped without a close, so it's only ever read in `onClose`
+   │
+   ╰ note: A close code tells the other side why the connection ended: 1000 to 2999 are the protocol's, each with its meaning, and 4000 to 4999 are a program's own. `CloseCode` names the ones a server sends.
 help: close normally, with 1000 (`CloseCode.normal`)
-  ╭╴
-9 - export constant hangUp = (): void => groups.close('lobby', CloseCode.abnormal);
-9 + export constant hangUp = (): void => groups.close('lobby', CloseCode.normal);
-  ╰╴
+   ╭╴
+10 - export constant hangUp = (): void => groups.close('lobby', CloseCode.abnormal);
+10 + export constant hangUp = (): void => groups.close('lobby', CloseCode.normal);
+   ╰╴

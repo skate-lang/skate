@@ -1,0 +1,29 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`ConnectionGroups` moved to `@skate.http.groups`, since a group holds event streams as well as WebSockets: importing it from `@skate.http.websocket` or from `@skate.http` is E0202, whose fix imports it from `@skate.http.groups` and keeps the names that didn't move where they are"
+---
+error[E0202]: `@skate.http` has no `ConnectionGroups` to import
+  ╭▸ src/index.sk8:5:21
+  │
+5 │ import @skate.http [ConnectionGroups as StreamGroups, EventStream];
+  │                     ━━━━━━━━━━━━━━━━ moved to `@skate.http.groups`
+  │
+  ╰ note: `ConnectionGroups` is in `@skate.http.groups` now, so `@skate.http` stays small and a program that doesn't use it can leave it out.
+help: import `ConnectionGroups` from `@skate.http.groups` (`skate check --write` can apply this)
+  ╭╴
+5 + import @skate.http [EventStream];
+6 + import @skate.http.groups [ConnectionGroups as StreamGroups];
+  ╰╴
+
+error[E0202]: `@skate.http.websocket` has no `ConnectionGroups` to import
+  ╭▸ src/index.sk8:6:31
+  │
+6 │ import @skate.http.websocket [ConnectionGroups, WebSocket];
+  │                               ━━━━━━━━━━━━━━━━ moved to `@skate.http.groups`
+  │
+  ╰ note: `ConnectionGroups` is in `@skate.http.groups` now, since a group holds event streams as well as WebSockets.
+help: import `ConnectionGroups` from `@skate.http.groups` (`skate check --write` can apply this)
+  ╭╴
+6 + import @skate.http.websocket [WebSocket];
+7 + import @skate.http.groups [ConnectionGroups];
+  ╰╴

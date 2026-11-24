@@ -5,10 +5,31 @@ description: "closing a group closes each member as `socket.close` would, so `Cl
 SOURCE_FILE
   COMMENT "// feature: closing a group closes each member as `socket.close` would, so `CloseCode.abnormal`, which only `onClose` reads, can't be sent to them either"
   WHITESPACE "\n"
-  COMMENT "// describes: \"@skate.http.websocket.sk8\""
+  COMMENT "// describes: \"@skate.http.groups.sk8\""
   WHITESPACE "\n"
   COMMENT "// expect: error E0433"
   WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "http"
+      DOT "."
+      NAME
+        IDENT "groups"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "ConnectionGroups"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
   IMPORT_DECL
     IMPORT_KW "import"
     WHITESPACE " "
@@ -27,11 +48,6 @@ SOURCE_FILE
       IMPORT_ITEM
         NAME_REF
           IDENT "CloseCode"
-      COMMA ","
-      WHITESPACE " "
-      IMPORT_ITEM
-        NAME_REF
-          IDENT "ConnectionGroups"
       R_BRACK "]"
     SEMICOLON ";"
   WHITESPACE "\n\n"

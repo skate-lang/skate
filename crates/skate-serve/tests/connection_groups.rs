@@ -30,7 +30,8 @@ use client::{address, socket_in, wait_up_to};
 /// - `GET /fresh` opens a connection whose context holds groups the
 ///   `GET`'s own run made, which went when it ended.
 const APP: &str = "import @skate.http [Application, Request, Response, Routes];
-import @skate.http.websocket [ConnectionGroups, WebSocket, WebSocketHandler];
+import @skate.http.groups [ConnectionGroups];
+import @skate.http.websocket [WebSocket, WebSocketHandler];
 import @skate.timestamp [Duration, Timestamp];
 
 type Context = { groups: ConnectionGroups };

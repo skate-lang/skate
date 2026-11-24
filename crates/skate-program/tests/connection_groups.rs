@@ -49,7 +49,8 @@ fn run(index: &str, function: &str) -> Result<String, String> {
 /// their own: kept with it, as every top-level handle is, so each
 /// connection's runs reach the same ones.
 const GROUPS: &str = "import @skate.http [Application, Request, Response];
-import @skate.http.websocket [ConnectionGroups, WebSocket, WebSocketHandler];
+import @skate.http.groups [ConnectionGroups];
+import @skate.http.websocket [WebSocket, WebSocketHandler];
 import @skate.test [connectWebSocket, WebSocketClient];
 
 type Context = { groups: ConnectionGroups };

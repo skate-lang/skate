@@ -212,17 +212,18 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.http.websocket.WebSocket.sendBytes",
     "@skate.http.websocket.WebSocket.sendJson",
     "@skate.http.websocket.WebSocket.sendText",
-    // Groups of those connections: memory of this one process, holding
+    // @skate.http.groups: groups of those connections, WebSockets and
+    // event streams alike: memory of this one process, holding
     // only connections the server accepted. Sending to a group reaches
     // the clients the program put in it, as sending to each would.
-    "@skate.http.websocket.ConnectionGroups.add",
-    "@skate.http.websocket.ConnectionGroups.close",
-    "@skate.http.websocket.ConnectionGroups.closeAll",
-    "@skate.http.websocket.ConnectionGroups.count",
-    "@skate.http.websocket.ConnectionGroups.create",
-    "@skate.http.websocket.ConnectionGroups.remove",
-    "@skate.http.websocket.ConnectionGroups.sendJson",
-    "@skate.http.websocket.ConnectionGroups.sendText",
+    "@skate.http.groups.ConnectionGroups.add",
+    "@skate.http.groups.ConnectionGroups.close",
+    "@skate.http.groups.ConnectionGroups.closeAll",
+    "@skate.http.groups.ConnectionGroups.count",
+    "@skate.http.groups.ConnectionGroups.create",
+    "@skate.http.groups.ConnectionGroups.remove",
+    "@skate.http.groups.ConnectionGroups.sendJson",
+    "@skate.http.groups.ConnectionGroups.sendText",
     // @skate.image
     "@skate.image.Image.parse",
     "@skate.image.Image.resize",
