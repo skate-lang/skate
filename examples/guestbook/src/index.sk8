@@ -107,8 +107,8 @@ constant pages = Routes.create(Context)
 constant entryRoute = Route.create('/entries/:id', type { id: integer });
 
 // What the server serves: the entrypoint's exported `app`. Its context
-// is built once, as the program loads, and handed first to every
-// function the server calls. The server calls `prepare` once, when this
+// is built once, as the program loads, and handed last to every
+// function the server calls, which may leave it off. The server calls `prepare` once, when this
 // version of the program begins serving, and `respond` once per request,
 // handing it the request and a seed response that carries the project's
 // defaults, and sends back whatever it returns. Exactly one response per
