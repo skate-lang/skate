@@ -3433,7 +3433,7 @@ pub(crate) fn default_doesnt_fit(
     )
     .primary(span(file, at), format!("`{param}` left out, so its default `{have}` is used"))
     .note(format!("`{param}`'s type is generic: when it's left out, its default decides it, unless the other arguments already did. Here they made it `{want}`."))
-    .help(format!("give `{param}` here: `{param} = …`, a `{want}`"))
+    .help(format!("give `{param}` here: `{param} = …`, {}", a_value(want)))
 }
 
 /// E0339: a member read through a union whose alternatives give types
