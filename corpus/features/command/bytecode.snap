@@ -64,236 +64,281 @@ fn index.show (src/index.sk8) params=1 captures=0 frame=35
    57  Unreachable
    58  Return r7
 
-fn index.run (src/index.sk8) params=0 captures=0 frame=61
-    ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=result r5=printf r6=arg0 r7=arg1 r8=arg2 r9=arg3 r10=result r11=cat r12=arg0 r13=arg1 r14=arg2 r15=arg3 r16=printed r17=result r18=arg0 r19=arg1 r20=arg2 r21=arg3 r22=result r23=echoed r24=arg0 r25=arg1 r26=arg2 r27=arg3 r28=exited r29=arg0 r30=arg1 r31=arg2 r32=arg3 r33=nul r34=name r35=arg0 r36=arg1 r37=arg2 r38=arg3 r39=matched r40=failed r41=unlisted r42=logged r43=arguments
+fn index.run (src/index.sk8) params=0 captures=0 frame=78
+    ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=arg4 r5=arg5 r6=result r7=printf r8=arg0 r9=arg1 r10=arg2 r11=arg3 r12=arg4 r13=arg5 r14=result r15=cat r16=arg0 r17=arg1 r18=arg2 r19=arg3 r20=printed r21=result r22=arg0 r23=arg1 r24=arg2 r25=arg3 r26=result r27=echoed r28=arg0 r29=arg1 r30=arg2 r31=arg3 r32=exited r33=arg0 r34=arg1 r35=arg2 r36=arg3 r37=nul r38=name r39=arg0 r40=arg1 r41=arg2 r42=arg3 r43=arg4 r44=arg5 r45=matched r46=failed r47=unlisted r48=logged r49=arguments
     0  LoadConst r0, "printf"               ; 27:45
-    1  Copy r44, r0
-    2  Call r44, @skate.command.Command.configure#default.environment ; 27:27
-    3  Move r1, r44
-    4  Copy r45, r0                         ; 27:45
-    5  Copy r46, r1                         ; 27:27
-    6  Call r45, @skate.command.Command.configure#default.timeout
-    7  Move r2, r45
-    8  Copy r47, r0                         ; 27:45
-    9  Copy r48, r1                         ; 27:27
-   10  Copy r49, r2
-   11  Call r47, @skate.command.Command.configure#default.maxOutputBytes
-   12  Move r3, r47
-   13  Move r50, r0                         ; 27:45
-   14  Move r51, r1                         ; 27:27
-   15  Move r52, r2
-   16  Move r53, r3
-   17  Call r50, @skate.command.Command.configure
-   18  Move r4, r50
-   19  IsFailure r54, r4                    ; 27:23
-   20  JumpIfFalse r54, -> 25
-   21  Move r56, r4
-   22  AppendTrace r56, site 27:23
-   23  Return r56
-   24  Return r55
-   25  UnwrapOk r5, r4
-   26  LoadConst r6, "cat"                  ; 28:42
-   27  Copy r44, r6
-   28  Call r44, @skate.command.Command.configure#default.environment ; 28:24
-   29  Move r7, r44
-   30  Copy r45, r6                         ; 28:42
-   31  Copy r46, r7                         ; 28:24
-   32  Call r45, @skate.command.Command.configure#default.timeout
-   33  Move r8, r45
-   34  Copy r47, r6                         ; 28:42
-   35  Copy r48, r7                         ; 28:24
-   36  Copy r49, r8
-   37  Call r47, @skate.command.Command.configure#default.maxOutputBytes
-   38  Move r9, r47
-   39  Move r50, r6                         ; 28:42
-   40  Move r51, r7                         ; 28:24
-   41  Move r52, r8
-   42  Move r53, r9
-   43  Call r50, @skate.command.Command.configure
-   44  Move r10, r50
-   45  IsFailure r54, r10                   ; 28:20
-   46  JumpIfFalse r54, -> 51
-   47  Move r56, r10
-   48  AppendTrace r56, site 28:20
-   49  Return r56
-   50  Return r55
-   51  UnwrapOk r11, r10
-   52  Copy r12, r5                         ; 31:29
-   53  LoadConst r45, "[%s] [%s] [%s]"      ; 31:41
-   54  LoadConst r46, "a b"                 ; 31:59
-   55  LoadConst r47, "$HOME;"              ; 31:66
-   56  LoadConst r48, "*"                   ; 31:76
-   57  MakeArray r13, r45, 4                ; 31:40
-   58  Copy r49, r12                        ; 31:29
-   59  Copy r50, r13                        ; 31:40
-   60  Call r49, @skate.command.run#default.input ; 31:29
-   61  Move r14, r49
-   62  Copy r51, r12
-   63  Copy r52, r13                        ; 31:40
-   64  Copy r53, r14                        ; 31:29
-   65  Call r51, @skate.command.run#default.directory
-   66  Move r15, r51
-   67  Move r54, r12
-   68  Move r55, r13                        ; 31:40
-   69  Move r56, r14                        ; 31:29
-   70  Move r57, r15
-   71  Call r54, @skate.command.Command.run
-   72  Move r44, r54
-   73  Call r44, index.show                 ; 31:24
-   74  Move r16, r44
-   75  Copy r18, r11                        ; 33:27
-   76  MakeArray r19, r44, 0                ; 33:35
-   77  LoadConst r45, "00ff0a41"            ; 33:65
-   78  Call r45, @skate.bytes.bytes.fromHex ; 33:51
-   79  Move r17, r45
-   80  IsFailure r46, r17                   ; 33:47
-   81  JumpIfFalse r46, -> 86
-   82  Move r48, r17
-   83  AppendTrace r48, site 33:47
-   84  Return r48
-   85  Return r47
-   86  UnwrapOk r20, r17
-   87  Copy r47, r18                        ; 33:27
-   88  Copy r48, r19                        ; 33:35
-   89  Copy r49, r20                        ; 33:47
-   90  Call r47, @skate.command.run#default.directory ; 33:27
-   91  Move r21, r47
-   92  Move r50, r18
-   93  Move r51, r19                        ; 33:35
-   94  Move r52, r20                        ; 33:47
-   95  Move r53, r21                        ; 33:27
-   96  Call r50, @skate.command.Command.run
-   97  Move r22, r50
-   98  IsFailure r54, r22                   ; 33:23
-   99  JumpIfFalse r54, -> 104
-  100  Move r56, r22
-  101  AppendTrace r56, site 33:23
-  102  Return r56
-  103  Return r55
-  104  UnwrapOk r23, r22
-  105  Move r24, r11                        ; 35:28
-  106  LoadConst r45, "no-such-file"        ; 35:37
-  107  MakeArray r25, r45, 1                ; 35:36
-  108  Copy r46, r24                        ; 35:28
-  109  Copy r47, r25                        ; 35:36
-  110  Call r46, @skate.command.run#default.input ; 35:28
-  111  Move r26, r46
-  112  Copy r48, r24
-  113  Copy r49, r25                        ; 35:36
-  114  Copy r50, r26                        ; 35:28
-  115  Call r48, @skate.command.run#default.directory
-  116  Move r27, r48
-  117  Move r51, r24
-  118  Move r52, r25                        ; 35:36
-  119  Move r53, r26                        ; 35:28
-  120  Move r54, r27
-  121  Call r51, @skate.command.Command.run
-  122  Move r44, r51
-  123  Call r44, index.show                 ; 35:23
-  124  Move r28, r44
-  125  Move r29, r5                         ; 36:25
-  126  LoadConst r45, "%s"                  ; 36:37
-  127  LoadConst r48, "a"                   ; 36:43
-  128  LoadConst r49, "\0"                  ; 36:46
-  129  ConcatStr r47, r48, r49              ; 36:43
-  130  LoadConst r50, "b"
-  131  ConcatStr r46, r47, r50
-  132  MakeArray r30, r45, 2                ; 36:36
-  133  Copy r51, r29                        ; 36:25
-  134  Copy r52, r30                        ; 36:36
-  135  Call r51, @skate.command.run#default.input ; 36:25
-  136  Move r31, r51
-  137  Copy r53, r29
-  138  Copy r54, r30                        ; 36:36
-  139  Copy r55, r31                        ; 36:25
-  140  Call r53, @skate.command.run#default.directory
-  141  Move r32, r53
-  142  Move r56, r29
-  143  Move r57, r30                        ; 36:36
-  144  Move r58, r31                        ; 36:25
-  145  Move r59, r32
-  146  Call r56, @skate.command.Command.run
-  147  Move r44, r56
-  148  Call r44, index.show                 ; 36:20
-  149  Move r33, r44
-  150  LoadConst r34, "ls"                  ; 39:21
-  151  Move r35, r34                        ; 40:50
-  152  Copy r44, r35
-  153  Call r44, @skate.command.Command.configure#default.environment ; 40:32
-  154  Move r36, r44
-  155  Copy r45, r35                        ; 40:50
-  156  Copy r46, r36                        ; 40:32
-  157  Call r45, @skate.command.Command.configure#default.timeout
-  158  Move r37, r45
-  159  Copy r47, r35                        ; 40:50
-  160  Copy r48, r36                        ; 40:32
-  161  Copy r49, r37
-  162  Call r47, @skate.command.Command.configure#default.maxOutputBytes
-  163  Move r38, r47
-  164  Move r50, r35                        ; 40:50
-  165  Move r51, r36                        ; 40:32
-  166  Move r52, r37
-  167  Move r53, r38
-  168  Call r50, @skate.command.Command.configure
-  169  Move r39, r50
-  170  IsFailure r55, r39                   ; 40:25
-  171  LoadBool r54, false
-  172  JumpIfFalse r55, -> 175
-  173  UnwrapFailure r56, r39
-  174  IsTag r54, r56, Error
-  175  JumpIfFalse r54, -> 181
-  176  UnwrapFailure r40, r39
-  177  Move r57, r40                        ; 41:26
-  178  CallRequired r57, required message, 1
-  179  Move r41, r57
-  180  Jump -> 190                          ; 40:25
-  181  IsFailure r59, r39
-  182  LoadBool r58, false
-  183  JumpIfTrue r59, -> 186
-  184  UnwrapOk r60, r39
-  185  IsTag r58, r60, Command
-  186  JumpIfFalse r58, -> 189
-  187  LoadConst r41, "configured"          ; 42:20
-  188  Jump -> 190                          ; 40:25
-  189  Unreachable
-  190  Call r50, @skate.test.readLog        ; 46:23
-  191  Move r48, r50
-  192  MakeClosure r51, index.run#1         ; 47:17
-  193  Move r49, r51
-  194  Call r48, @skate.array.$Item[].filter ; 46:23
-  195  Move r46, r48
-  196  MakeClosure r52, index.run#2         ; 48:14
-  197  Move r47, r52
-  198  Call r46, @skate.array.$Item[].map   ; 46:23
-  199  Move r44, r46
-  200  LoadConst r45, ", "                  ; 49:15
-  201  Call r44, @skate.array.string[].join ; 46:23
-  202  Move r42, r44
-  203  Call r50, @skate.test.readLog        ; 50:26
-  204  Move r48, r50
-  205  MakeClosure r51, index.run#3         ; 51:17
-  206  Move r49, r51
-  207  Call r48, @skate.array.$Item[].filter ; 50:26
-  208  Move r46, r48
-  209  MakeClosure r52, index.run#4         ; 52:14
-  210  Move r47, r52
-  211  Call r46, @skate.array.$Item[].map   ; 50:26
-  212  Move r44, r46
-  213  LoadConst r45, ", "                  ; 53:15
-  214  Call r44, @skate.array.string[].join ; 50:26
-  215  Move r43, r44
-  216  Move r46, r43                        ; 55:16
-  217  GetField r53, r23, .output, #0       ; 55:35
-  218  Call r53, @skate.bytes.bytes.toHex
-  219  Move r47, r53
-  220  Move r48, r28                        ; 55:58
-  221  Move r49, r42                        ; 55:66
-  222  Move r50, r33                        ; 55:74
-  223  Move r51, r16                        ; 55:79
-  224  Move r52, r41                        ; 55:88
-  225  MakeRecord r45, Seen, r46            ; 55:14
-  226  MakeOk r44, r45                      ; 54:12
-  227  Return r44
+    1  Copy r50, r0
+    2  Call r50, @skate.command.Command.configure#default.environment ; 27:27
+    3  Move r1, r50
+    4  Copy r51, r0                         ; 27:45
+    5  Copy r52, r1                         ; 27:27
+    6  Call r51, @skate.command.Command.configure#default.fixedArguments
+    7  Move r2, r51
+    8  Copy r53, r0                         ; 27:45
+    9  Copy r54, r1                         ; 27:27
+   10  Copy r55, r2
+   11  Call r53, @skate.command.Command.configure#default.directory
+   12  Move r3, r53
+   13  Copy r56, r0                         ; 27:45
+   14  Copy r57, r1                         ; 27:27
+   15  Copy r58, r2
+   16  Copy r59, r3
+   17  Call r56, @skate.command.Command.configure#default.timeout
+   18  Move r4, r56
+   19  Copy r60, r0                         ; 27:45
+   20  Copy r61, r1                         ; 27:27
+   21  Copy r62, r2
+   22  Copy r63, r3
+   23  Copy r64, r4
+   24  Call r60, @skate.command.Command.configure#default.maxOutputBytes
+   25  Move r5, r60
+   26  Move r65, r0                         ; 27:45
+   27  Move r66, r1                         ; 27:27
+   28  Move r67, r2
+   29  Move r68, r3
+   30  Move r69, r4
+   31  Move r70, r5
+   32  Call r65, @skate.command.Command.configure
+   33  Move r6, r65
+   34  IsFailure r71, r6                    ; 27:23
+   35  JumpIfFalse r71, -> 40
+   36  Move r73, r6
+   37  AppendTrace r73, site 27:23
+   38  Return r73
+   39  Return r72
+   40  UnwrapOk r7, r6
+   41  LoadConst r8, "cat"                  ; 28:42
+   42  Copy r50, r8
+   43  Call r50, @skate.command.Command.configure#default.environment ; 28:24
+   44  Move r9, r50
+   45  Copy r51, r8                         ; 28:42
+   46  Copy r52, r9                         ; 28:24
+   47  Call r51, @skate.command.Command.configure#default.fixedArguments
+   48  Move r10, r51
+   49  Copy r53, r8                         ; 28:42
+   50  Copy r54, r9                         ; 28:24
+   51  Copy r55, r10
+   52  Call r53, @skate.command.Command.configure#default.directory
+   53  Move r11, r53
+   54  Copy r56, r8                         ; 28:42
+   55  Copy r57, r9                         ; 28:24
+   56  Copy r58, r10
+   57  Copy r59, r11
+   58  Call r56, @skate.command.Command.configure#default.timeout
+   59  Move r12, r56
+   60  Copy r60, r8                         ; 28:42
+   61  Copy r61, r9                         ; 28:24
+   62  Copy r62, r10
+   63  Copy r63, r11
+   64  Copy r64, r12
+   65  Call r60, @skate.command.Command.configure#default.maxOutputBytes
+   66  Move r13, r60
+   67  Move r65, r8                         ; 28:42
+   68  Move r66, r9                         ; 28:24
+   69  Move r67, r10
+   70  Move r68, r11
+   71  Move r69, r12
+   72  Move r70, r13
+   73  Call r65, @skate.command.Command.configure
+   74  Move r14, r65
+   75  IsFailure r71, r14                   ; 28:20
+   76  JumpIfFalse r71, -> 81
+   77  Move r73, r14
+   78  AppendTrace r73, site 28:20
+   79  Return r73
+   80  Return r72
+   81  UnwrapOk r15, r14
+   82  Copy r16, r7                         ; 31:29
+   83  LoadConst r51, "[%s] [%s] [%s]"      ; 31:41
+   84  LoadConst r52, "a b"                 ; 31:59
+   85  LoadConst r53, "$HOME;"              ; 31:66
+   86  LoadConst r54, "*"                   ; 31:76
+   87  MakeArray r17, r51, 4                ; 31:40
+   88  Copy r55, r16                        ; 31:29
+   89  Copy r56, r17                        ; 31:40
+   90  Call r55, @skate.command.run#default.input ; 31:29
+   91  Move r18, r55
+   92  Copy r57, r16
+   93  Copy r58, r17                        ; 31:40
+   94  Copy r59, r18                        ; 31:29
+   95  Call r57, @skate.command.run#default.directory
+   96  Move r19, r57
+   97  Move r60, r16
+   98  Move r61, r17                        ; 31:40
+   99  Move r62, r18                        ; 31:29
+  100  Move r63, r19
+  101  Call r60, @skate.command.Command.run
+  102  Move r50, r60
+  103  Call r50, index.show                 ; 31:24
+  104  Move r20, r50
+  105  Copy r22, r15                        ; 33:27
+  106  MakeArray r23, r50, 0                ; 33:35
+  107  LoadConst r51, "00ff0a41"            ; 33:65
+  108  Call r51, @skate.bytes.bytes.fromHex ; 33:51
+  109  Move r21, r51
+  110  IsFailure r52, r21                   ; 33:47
+  111  JumpIfFalse r52, -> 116
+  112  Move r54, r21
+  113  AppendTrace r54, site 33:47
+  114  Return r54
+  115  Return r53
+  116  UnwrapOk r24, r21
+  117  Copy r53, r22                        ; 33:27
+  118  Copy r54, r23                        ; 33:35
+  119  Copy r55, r24                        ; 33:47
+  120  Call r53, @skate.command.run#default.directory ; 33:27
+  121  Move r25, r53
+  122  Move r56, r22
+  123  Move r57, r23                        ; 33:35
+  124  Move r58, r24                        ; 33:47
+  125  Move r59, r25                        ; 33:27
+  126  Call r56, @skate.command.Command.run
+  127  Move r26, r56
+  128  IsFailure r60, r26                   ; 33:23
+  129  JumpIfFalse r60, -> 134
+  130  Move r62, r26
+  131  AppendTrace r62, site 33:23
+  132  Return r62
+  133  Return r61
+  134  UnwrapOk r27, r26
+  135  Move r28, r15                        ; 35:28
+  136  LoadConst r51, "no-such-file"        ; 35:37
+  137  MakeArray r29, r51, 1                ; 35:36
+  138  Copy r52, r28                        ; 35:28
+  139  Copy r53, r29                        ; 35:36
+  140  Call r52, @skate.command.run#default.input ; 35:28
+  141  Move r30, r52
+  142  Copy r54, r28
+  143  Copy r55, r29                        ; 35:36
+  144  Copy r56, r30                        ; 35:28
+  145  Call r54, @skate.command.run#default.directory
+  146  Move r31, r54
+  147  Move r57, r28
+  148  Move r58, r29                        ; 35:36
+  149  Move r59, r30                        ; 35:28
+  150  Move r60, r31
+  151  Call r57, @skate.command.Command.run
+  152  Move r50, r57
+  153  Call r50, index.show                 ; 35:23
+  154  Move r32, r50
+  155  Move r33, r7                         ; 36:25
+  156  LoadConst r51, "%s"                  ; 36:37
+  157  LoadConst r54, "a"                   ; 36:43
+  158  LoadConst r55, "\0"                  ; 36:46
+  159  ConcatStr r53, r54, r55              ; 36:43
+  160  LoadConst r56, "b"
+  161  ConcatStr r52, r53, r56
+  162  MakeArray r34, r51, 2                ; 36:36
+  163  Copy r57, r33                        ; 36:25
+  164  Copy r58, r34                        ; 36:36
+  165  Call r57, @skate.command.run#default.input ; 36:25
+  166  Move r35, r57
+  167  Copy r59, r33
+  168  Copy r60, r34                        ; 36:36
+  169  Copy r61, r35                        ; 36:25
+  170  Call r59, @skate.command.run#default.directory
+  171  Move r36, r59
+  172  Move r62, r33
+  173  Move r63, r34                        ; 36:36
+  174  Move r64, r35                        ; 36:25
+  175  Move r65, r36
+  176  Call r62, @skate.command.Command.run
+  177  Move r50, r62
+  178  Call r50, index.show                 ; 36:20
+  179  Move r37, r50
+  180  LoadConst r38, "ls"                  ; 39:21
+  181  Move r39, r38                        ; 40:50
+  182  Copy r50, r39
+  183  Call r50, @skate.command.Command.configure#default.environment ; 40:32
+  184  Move r40, r50
+  185  Copy r51, r39                        ; 40:50
+  186  Copy r52, r40                        ; 40:32
+  187  Call r51, @skate.command.Command.configure#default.fixedArguments
+  188  Move r41, r51
+  189  Copy r53, r39                        ; 40:50
+  190  Copy r54, r40                        ; 40:32
+  191  Copy r55, r41
+  192  Call r53, @skate.command.Command.configure#default.directory
+  193  Move r42, r53
+  194  Copy r56, r39                        ; 40:50
+  195  Copy r57, r40                        ; 40:32
+  196  Copy r58, r41
+  197  Copy r59, r42
+  198  Call r56, @skate.command.Command.configure#default.timeout
+  199  Move r43, r56
+  200  Copy r60, r39                        ; 40:50
+  201  Copy r61, r40                        ; 40:32
+  202  Copy r62, r41
+  203  Copy r63, r42
+  204  Copy r64, r43
+  205  Call r60, @skate.command.Command.configure#default.maxOutputBytes
+  206  Move r44, r60
+  207  Move r65, r39                        ; 40:50
+  208  Move r66, r40                        ; 40:32
+  209  Move r67, r41
+  210  Move r68, r42
+  211  Move r69, r43
+  212  Move r70, r44
+  213  Call r65, @skate.command.Command.configure
+  214  Move r45, r65
+  215  IsFailure r72, r45                   ; 40:25
+  216  LoadBool r71, false
+  217  JumpIfFalse r72, -> 220
+  218  UnwrapFailure r73, r45
+  219  IsTag r71, r73, Error
+  220  JumpIfFalse r71, -> 226
+  221  UnwrapFailure r46, r45
+  222  Move r74, r46                        ; 41:26
+  223  CallRequired r74, required message, 1
+  224  Move r47, r74
+  225  Jump -> 235                          ; 40:25
+  226  IsFailure r76, r45
+  227  LoadBool r75, false
+  228  JumpIfTrue r76, -> 231
+  229  UnwrapOk r77, r45
+  230  IsTag r75, r77, Command
+  231  JumpIfFalse r75, -> 234
+  232  LoadConst r47, "configured"          ; 42:20
+  233  Jump -> 235                          ; 40:25
+  234  Unreachable
+  235  Call r56, @skate.test.readLog        ; 46:23
+  236  Move r54, r56
+  237  MakeClosure r57, index.run#1         ; 47:17
+  238  Move r55, r57
+  239  Call r54, @skate.array.$Item[].filter ; 46:23
+  240  Move r52, r54
+  241  MakeClosure r58, index.run#2         ; 48:14
+  242  Move r53, r58
+  243  Call r52, @skate.array.$Item[].map   ; 46:23
+  244  Move r50, r52
+  245  LoadConst r51, ", "                  ; 49:15
+  246  Call r50, @skate.array.string[].join ; 46:23
+  247  Move r48, r50
+  248  Call r56, @skate.test.readLog        ; 50:26
+  249  Move r54, r56
+  250  MakeClosure r57, index.run#3         ; 51:17
+  251  Move r55, r57
+  252  Call r54, @skate.array.$Item[].filter ; 50:26
+  253  Move r52, r54
+  254  MakeClosure r58, index.run#4         ; 52:14
+  255  Move r53, r58
+  256  Call r52, @skate.array.$Item[].map   ; 50:26
+  257  Move r50, r52
+  258  LoadConst r51, ", "                  ; 53:15
+  259  Call r50, @skate.array.string[].join ; 50:26
+  260  Move r49, r50
+  261  Move r52, r49                        ; 55:16
+  262  GetField r59, r27, .output, #0       ; 55:35
+  263  Call r59, @skate.bytes.bytes.toHex
+  264  Move r53, r59
+  265  Move r54, r32                        ; 55:58
+  266  Move r55, r48                        ; 55:66
+  267  Move r56, r37                        ; 55:74
+  268  Move r57, r20                        ; 55:79
+  269  Move r58, r47                        ; 55:88
+  270  MakeRecord r51, Seen, r52            ; 55:14
+  271  MakeOk r50, r51                      ; 54:12
+  272  Return r50
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=5
     ; r0=result

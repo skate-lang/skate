@@ -1,0 +1,1876 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Command.configure`'s `fixedArguments` start every run's arguments and `run`'s follow, the log and a NUL's `StartError` counting the whole list; its `directory` is where a run that names none starts, and a run's own must be it or a folder inside it, compared a part at a time; a `directory` `[files]` doesn't grant, a fixed argument holding a NUL and an `LD_` or `DYLD_` environment variable are each a `ConfigurationError` at `configure`; the docs' git recipe refuses a remote that isn't `https://`, and a mirror that isn't there, before git starts"
+---
+SOURCE_FILE
+  COMMENT "// feature: `Command.configure`'s `fixedArguments` start every run's arguments and `run`'s follow, the log and a NUL's `StartError` counting the whole list; its `directory` is where a run that names none starts, and a run's own must be it or a folder inside it, compared a part at a time; a `directory` `[files]` doesn't grant, a fixed argument holding a NUL and an `LD_` or `DYLD_` environment variable are each a `ConfigurationError` at `configure`; the docs' git recipe refuses a remote that isn't `https://`, and a mirror that isn't there, before git starts"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"Running programs\""
+  WHITESPACE "\n"
+  COMMENT "// expect: Seen { arguments: 'debug printf arguments [\"%s|\", \"fixed\", \"run\"]', dyld: '`DYLD_INSERT_LIBRARIES` can\\'t be in a command\\'s `environment`: if the program really needs it, list a wrapper script in `[commands] run` that sets it and then runs the program (a variable starting with `DYLD_` makes a program load a library of the setter\\'s choosing before its own code)', fixed: 'fixed|run|', fixedNul: 'fixed argument 2 holds a NUL, which no program can be given', inside: 'in mirrors/app', ld: '`LD_PRELOAD` can\\'t be in a command\\'s `environment`: if the program really needs it, list a wrapper script in `[commands] run` that sets it and then runs the program (a variable starting with `LD_` makes a program load a library of the setter\\'s choosing before its own code)', ldLike: 'configured', missingMirror: 'StartError `mirrors/missing` isn\\'t a folder that exists', nearMiss: 'StartError `mirrors2` isn\\'t `mirrors` or a folder inside it, where this command was configured to start: name a folder inside `mirrors`, or leave `directory` out to start in it', notHttps: 'ext::sh -c touch% ran isn\\'t an https:// URL', nul: 'StartError argument 4 holds a NUL, which no program can be given', started: 'in mirrors', ungranted: '`secrets` isn\\'t a folder `skate.toml`\\'s `[files]` lists, so a program may not start in it: add `\\'secrets/\\'` to `[files] read`, or to `write` if the program writes there' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "command"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Command"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "RunError"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "CommandOutput"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "ExitError"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "StartError"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "StopError"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "test"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "readLog"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// The git recipe of \"Running programs\": what every fetch is, fixed"
+    WHITESPACE "\n"
+    COMMENT "// where the command is configured, so whoever runs it gives only a"
+    WHITESPACE "\n"
+    COMMENT "// remote and a mirror."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "git"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    BIN_EXPR
+      CALL_EXPR
+        FIELD_EXPR
+          NAME_REF
+            IDENT "Command"
+          DOT "."
+          NAME_REF
+            IDENT "configure"
+        ARG_LIST
+          L_PAREN "("
+          WHITESPACE "\n    "
+          LITERAL
+            STRING "'git'"
+          COMMA ","
+          WHITESPACE "\n    "
+          NAMED_ARG
+            NAME_REF
+              IDENT "environment"
+            WHITESPACE " "
+            EQ "="
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "Map"
+              ARG_LIST
+                L_PAREN "("
+                OBJECT_EXPR
+                  L_CURLY "{"
+                  WHITESPACE "\n        "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "GIT_TERMINAL_PROMPT"
+                    COLON ":"
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'0'"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "GIT_CONFIG_NOSYSTEM"
+                    COLON ":"
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'1'"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "GIT_CONFIG_GLOBAL"
+                    COLON ":"
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'/dev/null'"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "GIT_ALLOW_PROTOCOL"
+                    COLON ":"
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'https'"
+                  COMMA ","
+                  WHITESPACE "\n    "
+                  R_CURLY "}"
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          NAMED_ARG
+            NAME_REF
+              IDENT "fixedArguments"
+            WHITESPACE " "
+            EQ "="
+            WHITESPACE " "
+            ARRAY_EXPR
+              L_BRACK "["
+              LITERAL
+                STRING "'fetch'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'--no-tags'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'--prune'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'--'"
+              R_BRACK "]"
+          COMMA ","
+          WHITESPACE "\n    "
+          NAMED_ARG
+            NAME_REF
+              IDENT "directory"
+            WHITESPACE " "
+            EQ "="
+            WHITESPACE " "
+            LITERAL
+              STRING "'mirrors'"
+          COMMA ","
+          WHITESPACE "\n"
+          R_PAREN ")"
+      WHITESPACE " "
+      QUESTION2 "??"
+      WHITESPACE "\n    "
+      CALL_EXPR
+        NAME_REF
+          IDENT "panic"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            STRING "'git'"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "NotHttps"
+    WHITESPACE " "
+    EXTENDS_CLAUSE
+      EXTENDS_KW "extends"
+      WHITESPACE " "
+      PATH_TYPE
+        NAME_REF
+          IDENT "Error"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "remote"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_GETTER
+        IDENT "getter"
+        WHITESPACE " "
+        NAME
+          IDENT "message"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+        WHITESPACE " "
+        EQ "="
+        WHITESPACE " "
+        LAMBDA_EXPR
+          PARAM_LIST
+            L_PAREN "("
+            PARAM
+              IDENT_PAT
+                NAME
+                  IDENT "self"
+            R_PAREN ")"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "self"
+                DOT "."
+                NAME_REF
+                  IDENT "remote"
+              HOLE_END "}"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT " isn't an https:// URL"
+            TEMPLATE_END "`"
+      COMMA ","
+      WHITESPACE "\n"
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Runs `git fetch --no-tags --prune -- <remote>` in `mirrors/<name>`,"
+    WHITESPACE "\n"
+    COMMENT "// and nothing else."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "fetchMirror"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "name"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "remote"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        COMMA ","
+        WHITESPACE "\n"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "CommandOutput"
+            COMMA ","
+            WHITESPACE " "
+            UNION_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "RunError"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "NotHttps"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          FAIL_EXPR
+            FAIL_KW "fail"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "NotHttps"
+              ARG_LIST
+                L_PAREN "("
+                OBJECT_EXPR
+                  L_CURLY "{"
+                  WHITESPACE " "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "remote"
+                  WHITESPACE " "
+                  R_CURLY "}"
+                R_PAREN ")"
+          WHITESPACE " "
+          POSTFIX_IF
+            IF_KW "if"
+            WHITESPACE " "
+            CONDITION
+              L_PAREN "("
+              BIN_EXPR
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "remote"
+                    DOT "."
+                    NAME_REF
+                      IDENT "startsWith"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'https://'"
+                    R_PAREN ")"
+                WHITESPACE " "
+                EQ2 "=="
+                WHITESPACE " "
+                LITERAL
+                  FALSE_KW "false"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "ok"
+              ARG_LIST
+                L_PAREN "("
+                PREFIX_EXPR
+                  TRY_KW "try"
+                  WHITESPACE " "
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "git"
+                      DOT "."
+                      NAME_REF
+                        IDENT "run"
+                    ARG_LIST
+                      L_PAREN "("
+                      ARRAY_EXPR
+                        L_BRACK "["
+                        NAME_REF
+                          IDENT "remote"
+                        R_BRACK "]"
+                      COMMA ","
+                      WHITESPACE " "
+                      NAMED_ARG
+                        NAME_REF
+                          IDENT "directory"
+                        WHITESPACE " "
+                        EQ "="
+                        WHITESPACE " "
+                        TEMPLATE_LITERAL
+                          TEMPLATE_START "`"
+                          TEMPLATE_FRAGMENT
+                            TEMPLATE_TEXT "mirrors/"
+                          TEMPLATE_HOLE
+                            HOLE_START "{"
+                            NAME_REF
+                              IDENT "name"
+                            HOLE_END "}"
+                          TEMPLATE_END "`"
+                      R_PAREN ")"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Seen"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "arguments"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "dyld"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "fixed"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "fixedNul"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "inside"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "ld"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "ldLike"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "missingMirror"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "nearMiss"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "notHttps"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "nul"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "started"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE "\n    "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "ungranted"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      COMMA ","
+      WHITESPACE "\n"
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// How a run ended, as one line."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "show"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "ran"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Result"
+              GENERIC_ARG_LIST
+                LT "<"
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "CommandOutput"
+                COMMA ","
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "RunError"
+                GT ">"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        NAME_REF
+          IDENT "ran"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "failed"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "ExitError"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "ExitError "
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "failed"
+                DOT "."
+                NAME_REF
+                  IDENT "status"
+              HOLE_END "}"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT " "
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "failed"
+                DOT "."
+                NAME_REF
+                  IDENT "program"
+              HOLE_END "}"
+            TEMPLATE_END "`"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "failed"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "StartError"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "StartError "
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "failed"
+                DOT "."
+                NAME_REF
+                  IDENT "reason"
+              HOLE_END "}"
+            TEMPLATE_END "`"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "failed"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "StopError"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "StopError "
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "failed"
+                DOT "."
+                NAME_REF
+                  IDENT "reason"
+              HOLE_END "}"
+            TEMPLATE_END "`"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "done"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "CommandOutput"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              NAME_REF
+                IDENT "string"
+              ARG_LIST
+                L_PAREN "("
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "done"
+                  DOT "."
+                  NAME_REF
+                    IDENT "output"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'text'"
+                R_PAREN ")"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Why `configure` refused, or `'configured'`."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "refusal"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "configured"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Result"
+              GENERIC_ARG_LIST
+                LT "<"
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Command"
+                COMMA ","
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Error"
+                GT ">"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        NAME_REF
+          IDENT "configured"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "failed"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "failed"
+            DOT "."
+            NAME_REF
+              IDENT "message"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          TYPE_PAT
+            PATH_TYPE
+              NAME_REF
+                IDENT "Command"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          LITERAL
+            STRING "'configured'"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "run"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "Seen"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// Two fixed arguments, so the NUL in the run's second is the"
+          WHITESPACE "\n    "
+          COMMENT "// fourth of the whole list."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "printf"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          PREFIX_EXPR
+            TRY_KW "try"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Command"
+                DOT "."
+                NAME_REF
+                  IDENT "configure"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'printf'"
+                COMMA ","
+                WHITESPACE " "
+                NAMED_ARG
+                  NAME_REF
+                    IDENT "fixedArguments"
+                  WHITESPACE " "
+                  EQ "="
+                  WHITESPACE " "
+                  ARRAY_EXPR
+                    L_BRACK "["
+                    LITERAL
+                      STRING "'%s|'"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'fixed'"
+                    R_BRACK "]"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "fixed"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "show"
+            ARG_LIST
+              L_PAREN "("
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "printf"
+                  DOT "."
+                  NAME_REF
+                    IDENT "run"
+                ARG_LIST
+                  L_PAREN "("
+                  ARRAY_EXPR
+                    L_BRACK "["
+                    LITERAL
+                      STRING "'run'"
+                    R_BRACK "]"
+                  R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "nul"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "show"
+            ARG_LIST
+              L_PAREN "("
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "printf"
+                  DOT "."
+                  NAME_REF
+                    IDENT "run"
+                ARG_LIST
+                  L_PAREN "("
+                  ARRAY_EXPR
+                    L_BRACK "["
+                    LITERAL
+                      STRING "'a'"
+                    COMMA ","
+                    WHITESPACE " "
+                    TEMPLATE_LITERAL
+                      TEMPLATE_START "`"
+                      TEMPLATE_FRAGMENT
+                        TEMPLATE_TEXT "b"
+                      TEMPLATE_HOLE
+                        HOLE_START "{"
+                        LITERAL
+                          STRING "'\\u{0}'"
+                        HOLE_END "}"
+                      TEMPLATE_FRAGMENT
+                        TEMPLATE_TEXT "c"
+                      TEMPLATE_END "`"
+                    R_BRACK "]"
+                  R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "arguments"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              CALL_EXPR
+                FIELD_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "readLog"
+                        ARG_LIST
+                          L_PAREN "("
+                          R_PAREN ")"
+                      WHITESPACE "\n        "
+                      DOT "."
+                      NAME_REF
+                        IDENT "filter"
+                    ARG_LIST
+                      L_PAREN "("
+                      LAMBDA_EXPR
+                        PARAM_LIST
+                          L_PAREN "("
+                          PARAM
+                            IDENT_PAT
+                              NAME
+                                IDENT "entry"
+                          R_PAREN ")"
+                        WHITESPACE " "
+                        FAT_ARROW "=>"
+                        WHITESPACE " "
+                        CALL_EXPR
+                          FIELD_EXPR
+                            FIELD_EXPR
+                              NAME_REF
+                                IDENT "entry"
+                              DOT "."
+                              NAME_REF
+                                IDENT "message"
+                            DOT "."
+                            NAME_REF
+                              IDENT "startsWith"
+                          ARG_LIST
+                            L_PAREN "("
+                            LITERAL
+                              STRING "'printf arguments'"
+                            R_PAREN ")"
+                      R_PAREN ")"
+                  WHITESPACE "\n        "
+                  DOT "."
+                  NAME_REF
+                    IDENT "map"
+                ARG_LIST
+                  L_PAREN "("
+                  LAMBDA_EXPR
+                    PARAM_LIST
+                      L_PAREN "("
+                      PARAM
+                        IDENT_PAT
+                          NAME
+                            IDENT "entry"
+                      R_PAREN ")"
+                    WHITESPACE " "
+                    FAT_ARROW "=>"
+                    WHITESPACE " "
+                    TEMPLATE_LITERAL
+                      TEMPLATE_START "`"
+                      TEMPLATE_HOLE
+                        HOLE_START "{"
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "entry"
+                          DOT "."
+                          NAME_REF
+                            IDENT "level"
+                        HOLE_END "}"
+                      TEMPLATE_FRAGMENT
+                        TEMPLATE_TEXT " "
+                      TEMPLATE_HOLE
+                        HOLE_START "{"
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "entry"
+                          DOT "."
+                          NAME_REF
+                            IDENT "message"
+                        HOLE_END "}"
+                      TEMPLATE_END "`"
+                  R_PAREN ")"
+              WHITESPACE "\n        "
+              DOT "."
+              NAME_REF
+                IDENT "join"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "', '"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// Each folder's `note.txt` says which folder it's in."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "cat"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          PREFIX_EXPR
+            TRY_KW "try"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Command"
+                DOT "."
+                NAME_REF
+                  IDENT "configure"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'cat'"
+                COMMA ","
+                WHITESPACE " "
+                NAMED_ARG
+                  NAME_REF
+                    IDENT "directory"
+                  WHITESPACE " "
+                  EQ "="
+                  WHITESPACE " "
+                  LITERAL
+                    STRING "'mirrors'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "started"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "show"
+            ARG_LIST
+              L_PAREN "("
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "cat"
+                  DOT "."
+                  NAME_REF
+                    IDENT "run"
+                ARG_LIST
+                  L_PAREN "("
+                  ARRAY_EXPR
+                    L_BRACK "["
+                    LITERAL
+                      STRING "'note.txt'"
+                    R_BRACK "]"
+                  R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "inside"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "show"
+            ARG_LIST
+              L_PAREN "("
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "cat"
+                  DOT "."
+                  NAME_REF
+                    IDENT "run"
+                ARG_LIST
+                  L_PAREN "("
+                  ARRAY_EXPR
+                    L_BRACK "["
+                    LITERAL
+                      STRING "'note.txt'"
+                    R_BRACK "]"
+                  COMMA ","
+                  WHITESPACE " "
+                  NAMED_ARG
+                    NAME_REF
+                      IDENT "directory"
+                    WHITESPACE " "
+                    EQ "="
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'mirrors/app'"
+                  R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// A string prefix of `mirrors2`, and granted, but not inside it."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "nearMiss"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "show"
+            ARG_LIST
+              L_PAREN "("
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "cat"
+                  DOT "."
+                  NAME_REF
+                    IDENT "run"
+                ARG_LIST
+                  L_PAREN "("
+                  ARRAY_EXPR
+                    L_BRACK "["
+                    LITERAL
+                      STRING "'note.txt'"
+                    R_BRACK "]"
+                  COMMA ","
+                  WHITESPACE " "
+                  NAMED_ARG
+                    NAME_REF
+                      IDENT "directory"
+                    WHITESPACE " "
+                    EQ "="
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'mirrors2'"
+                  R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "ungranted"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "refusal"
+            ARG_LIST
+              L_PAREN "("
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "Command"
+                  DOT "."
+                  NAME_REF
+                    IDENT "configure"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'cat'"
+                  COMMA ","
+                  WHITESPACE " "
+                  NAMED_ARG
+                    NAME_REF
+                      IDENT "directory"
+                    WHITESPACE " "
+                    EQ "="
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'secrets'"
+                  R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "fixedNul"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "refusal"
+            ARG_LIST
+              L_PAREN "("
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "Command"
+                  DOT "."
+                  NAME_REF
+                    IDENT "configure"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'printf'"
+                  COMMA ","
+                  WHITESPACE " "
+                  NAMED_ARG
+                    NAME_REF
+                      IDENT "fixedArguments"
+                    WHITESPACE " "
+                    EQ "="
+                    WHITESPACE " "
+                    ARRAY_EXPR
+                      L_BRACK "["
+                      LITERAL
+                        STRING "'%s'"
+                      COMMA ","
+                      WHITESPACE " "
+                      TEMPLATE_LITERAL
+                        TEMPLATE_START "`"
+                        TEMPLATE_FRAGMENT
+                          TEMPLATE_TEXT "a"
+                        TEMPLATE_HOLE
+                          HOLE_START "{"
+                          LITERAL
+                            STRING "'\\u{0}'"
+                          HOLE_END "}"
+                        TEMPLATE_END "`"
+                      R_BRACK "]"
+                  R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "ld"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "refusal"
+            ARG_LIST
+              L_PAREN "("
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "Command"
+                  DOT "."
+                  NAME_REF
+                    IDENT "configure"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'printf'"
+                  COMMA ","
+                  WHITESPACE " "
+                  NAMED_ARG
+                    NAME_REF
+                      IDENT "environment"
+                    WHITESPACE " "
+                    EQ "="
+                    WHITESPACE " "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "Map"
+                      ARG_LIST
+                        L_PAREN "("
+                        OBJECT_EXPR
+                          L_CURLY "{"
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "LD_PRELOAD"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'own.so'"
+                          WHITESPACE " "
+                          R_CURLY "}"
+                        R_PAREN ")"
+                  R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "dyld"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "refusal"
+            ARG_LIST
+              L_PAREN "("
+              WHITESPACE "\n        "
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "Command"
+                  DOT "."
+                  NAME_REF
+                    IDENT "configure"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'printf'"
+                  COMMA ","
+                  WHITESPACE " "
+                  NAMED_ARG
+                    NAME_REF
+                      IDENT "environment"
+                    WHITESPACE " "
+                    EQ "="
+                    WHITESPACE " "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "Map"
+                      ARG_LIST
+                        L_PAREN "("
+                        OBJECT_EXPR
+                          L_CURLY "{"
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "DYLD_INSERT_LIBRARIES"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'own.dylib'"
+                          WHITESPACE " "
+                          R_CURLY "}"
+                        R_PAREN ")"
+                  R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// Neither starts with `LD_`, exactly."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "ldLike"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "refusal"
+            ARG_LIST
+              L_PAREN "("
+              WHITESPACE "\n        "
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "Command"
+                  DOT "."
+                  NAME_REF
+                    IDENT "configure"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'printf'"
+                  COMMA ","
+                  WHITESPACE " "
+                  NAMED_ARG
+                    NAME_REF
+                      IDENT "environment"
+                    WHITESPACE " "
+                    EQ "="
+                    WHITESPACE " "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "Map"
+                      ARG_LIST
+                        L_PAREN "("
+                        OBJECT_EXPR
+                          L_CURLY "{"
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "LDFLAGS"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'-L.'"
+                          COMMA ","
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "ld_preload"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'own.so'"
+                          WHITESPACE " "
+                          R_CURLY "}"
+                        R_PAREN ")"
+                  R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "notHttps"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          MATCH_EXPR
+            MATCH_KW "match"
+            WHITESPACE " "
+            L_PAREN "("
+            CALL_EXPR
+              NAME_REF
+                IDENT "fetchMirror"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'app'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'ext::sh -c touch% ran'"
+                R_PAREN ")"
+            R_PAREN ")"
+            WHITESPACE " "
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            MATCH_ARM
+              BINDING_PAT
+                NAME
+                  IDENT "failed"
+                COLON ":"
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Error"
+              WHITESPACE " "
+              FAT_ARROW "=>"
+              WHITESPACE " "
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "failed"
+                DOT "."
+                NAME_REF
+                  IDENT "message"
+            COMMA ","
+            WHITESPACE "\n        "
+            MATCH_ARM
+              TYPE_PAT
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "CommandOutput"
+              WHITESPACE " "
+              FAT_ARROW "=>"
+              WHITESPACE " "
+              LITERAL
+                STRING "'fetched'"
+            COMMA ","
+            WHITESPACE "\n    "
+            R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "missingMirror"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          MATCH_EXPR
+            MATCH_KW "match"
+            WHITESPACE " "
+            L_PAREN "("
+            CALL_EXPR
+              NAME_REF
+                IDENT "fetchMirror"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'missing'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'https://example.com/app.git'"
+                R_PAREN ")"
+            R_PAREN ")"
+            WHITESPACE " "
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            MATCH_ARM
+              BINDING_PAT
+                NAME
+                  IDENT "failed"
+                COLON ":"
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "StartError"
+              WHITESPACE " "
+              FAT_ARROW "=>"
+              WHITESPACE " "
+              TEMPLATE_LITERAL
+                TEMPLATE_START "`"
+                TEMPLATE_FRAGMENT
+                  TEMPLATE_TEXT "StartError "
+                TEMPLATE_HOLE
+                  HOLE_START "{"
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "failed"
+                    DOT "."
+                    NAME_REF
+                      IDENT "reason"
+                  HOLE_END "}"
+                TEMPLATE_END "`"
+            COMMA ","
+            WHITESPACE "\n        "
+            MATCH_ARM
+              BINDING_PAT
+                NAME
+                  IDENT "failed"
+                COLON ":"
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Error"
+              WHITESPACE " "
+              FAT_ARROW "=>"
+              WHITESPACE " "
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "failed"
+                DOT "."
+                NAME_REF
+                  IDENT "message"
+            COMMA ","
+            WHITESPACE "\n        "
+            MATCH_ARM
+              TYPE_PAT
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "CommandOutput"
+              WHITESPACE " "
+              FAT_ARROW "=>"
+              WHITESPACE " "
+              LITERAL
+                STRING "'fetched'"
+            COMMA ","
+            WHITESPACE "\n    "
+            R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "ok"
+              ARG_LIST
+                L_PAREN "("
+                WHITESPACE "\n        "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "Seen"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE "\n            "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "arguments"
+                      COMMA ","
+                      WHITESPACE "\n            "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "dyld"
+                      COMMA ","
+                      WHITESPACE "\n            "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "fixed"
+                      COMMA ","
+                      WHITESPACE "\n            "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "fixedNul"
+                      COMMA ","
+                      WHITESPACE "\n            "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "inside"
+                      COMMA ","
+                      WHITESPACE "\n            "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "ld"
+                      COMMA ","
+                      WHITESPACE "\n            "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "ldLike"
+                      COMMA ","
+                      WHITESPACE "\n            "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "missingMirror"
+                      COMMA ","
+                      WHITESPACE "\n            "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "nearMiss"
+                      COMMA ","
+                      WHITESPACE "\n            "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "notHttps"
+                      COMMA ","
+                      WHITESPACE "\n            "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "nul"
+                      COMMA ","
+                      WHITESPACE "\n            "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "started"
+                      COMMA ","
+                      WHITESPACE "\n            "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "ungranted"
+                      COMMA ","
+                      WHITESPACE "\n        "
+                      R_CURLY "}"
+                    R_PAREN ")"
+                COMMA ","
+                WHITESPACE "\n    "
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Seen"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BIN_EXPR
+        CALL_EXPR
+          NAME_REF
+            IDENT "run"
+          ARG_LIST
+            L_PAREN "("
+            R_PAREN ")"
+        WHITESPACE " "
+        QUESTION2 "??"
+        WHITESPACE " "
+        CALL_EXPR
+          NAME_REF
+            IDENT "panic"
+          ARG_LIST
+            L_PAREN "("
+            LITERAL
+              STRING "'the narrowed command case failed'"
+            R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"

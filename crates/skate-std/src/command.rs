@@ -177,6 +177,10 @@ struct Settings {
     /// `skate test`.
     file: Option<PathBuf>,
     environment: Vec<(String, String)>,
+    /// What every run's arguments start with.
+    fixed_arguments: Vec<String>,
+    /// The folder every run starts in or inside, as written.
+    directory: Option<String>,
     timeout: Duration,
     max_output: u64,
     /// The host's `maximum`, when it was configured.
@@ -284,7 +288,8 @@ fn configuration_error(vm: &Vm<'_>, reason: String) -> Value {
     Value::failure(error, Vec::new())
 }
 
-/// `Command.configure(program, environment, timeout, maxOutputBytes)`.
+/// `Command.configure(program, environment, fixedArguments, directory,
+/// timeout, maxOutputBytes)`.
 fn configure(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let program = vm.arg(args, 0).as_str().to_string();
     let commands = commands();
@@ -304,6 +309,14 @@ fn configure(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
                     ),
                 ));
             }
+            if let Some(prefix) = ["LD_", "DYLD_"].iter().find(|p| name.starts_with(**p)) {
+                return Ok(configuration_error(
+                    vm,
+                    format!(
+                        "`{name}` can't be in a command's `environment`: if the program really needs it, list a wrapper script in `[commands] run` that sets it and then runs the program (a variable starting with `{prefix}` makes a program load a library of the setter's choosing before its own code)"
+                    ),
+                ));
+            }
             if value.contains('\0') {
                 return Ok(configuration_error(
                     vm,
@@ -315,13 +328,41 @@ fn configure(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             environment.push((name, value));
         }
     }
-    let Some(timeout) = u64::try_from(vm.arg(args, 2).as_int())
+    let fixed_arguments: Vec<String> = match vm.arg(args, 2) {
+        Value::Array(items) => items.iter().map(|a| a.as_str().to_string()).collect(),
+        _ => return Err(wrong("a command's fixed arguments that aren't an array")),
+    };
+    if let Some(at) = fixed_arguments.iter().position(|a| a.contains('\0')) {
+        return Ok(configuration_error(
+            vm,
+            format!(
+                "fixed argument {} holds a NUL, which no program can be given",
+                at + 1
+            ),
+        ));
+    }
+    // Checked against the grants as written, not against the disk: a
+    // server configures its commands as it starts, perhaps before the
+    // folder is made, and under `skate test` every test has a new one.
+    // That it exists, and that no link leads out of it, is checked at
+    // each run, as a run's own `directory` is.
+    let directory = match vm.arg(args, 3) {
+        Value::Null => None,
+        other => {
+            let text = other.as_str().to_string();
+            if let Err(reason) = crate::files::check_folder(&text) {
+                return Ok(configuration_error(vm, reason));
+            }
+            Some(text)
+        }
+    };
+    let Some(timeout) = u64::try_from(vm.arg(args, 4).as_int())
         .ok()
         .filter(|micros| *micros > 0)
     else {
         return Err(panic("a command's `timeout` must be more than zero"));
     };
-    let Ok(max_output) = u64::try_from(vm.arg(args, 3).as_int()) else {
+    let Ok(max_output) = u64::try_from(vm.arg(args, 5).as_int()) else {
         return Err(panic("a command's `maxOutputBytes` can't be negative"));
     };
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
@@ -331,6 +372,8 @@ fn configure(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             program: program.clone(),
             file: file.clone(),
             environment,
+            fixed_arguments,
+            directory,
             timeout: Duration::from_micros(timeout),
             max_output,
             maximum: commands.maximum,
@@ -425,16 +468,25 @@ fn run(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let Value::Array(items) = vm.arg(args, 1) else {
         return Err(wrong("a command's arguments that aren't an array"));
     };
-    let arguments: Vec<String> = items.iter().map(|a| a.as_str().to_string()).collect();
+    // The command's own first, then the run's: everything below sees
+    // the whole list.
+    let arguments: Vec<String> = command
+        .fixed_arguments
+        .iter()
+        .cloned()
+        .chain(items.iter().map(|a| a.as_str().to_string()))
+        .collect();
     let input = match vm.arg(args, 2) {
         Value::Bytes(input) => input.to_vec(),
         _ => Vec::new(),
     };
-    let directory = match vm.arg(args, 3) {
+    let asked = match vm.arg(args, 3) {
         Value::Null => None,
         other => Some(other.as_str().to_string()),
     };
     let program = command.program.as_str();
+    // A run names a folder inside the command's, or starts in it.
+    let directory = asked.or_else(|| command.directory.clone());
     let Value::Resource(resource) = vm.arg(args, 0) else {
         return Err(wrong("a command that isn't a `Command`"));
     };
@@ -463,7 +515,7 @@ fn run(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     // that's empty and that it can't write to.
     let empty;
     let folder = match &directory {
-        Some(text) => match crate::files::folder(text) {
+        Some(text) => match start_folder(text, command.directory.as_deref()) {
             Ok(folder) => folder,
             Err(reason) => return Ok(start_error(vm, program, reason)),
         },
@@ -487,9 +539,9 @@ fn run(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     if let Some(handler) = intercepted {
         vm.log(Level::Debug, &format!("{program} arguments {arguments:?}"));
         let given = vec![
-            vm.arg(args, 1).clone(),
+            Value::array(arguments.into_iter().map(Value::str).collect()),
             vm.arg(args, 2).clone(),
-            vm.arg(args, 3).clone(),
+            directory.map_or(Value::Null, Value::str),
         ];
         return vm.call_value(&handler, given);
     }
@@ -570,6 +622,31 @@ fn run(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             stop_error(vm, program, why)
         }
     })
+}
+
+/// The folder `text` names for a run to start in, checked as
+/// [`crate::files::folder`] checks it, and inside `within`, the
+/// command's own, when it has one. Compared a part at a time, so
+/// `mirrors2` isn't inside `mirrors`; and again once links are followed,
+/// so none inside the command's folder leads out of it.
+fn start_folder(text: &str, within: Option<&str>) -> Result<PathBuf, String> {
+    let Some(within) = within else {
+        return crate::files::folder(text);
+    };
+    if !crate::files::check_folder(text)?.starts_with(crate::files::check_folder(within)?) {
+        return Err(format!(
+            "`{text}` isn't `{within}` or a folder inside it, where this command was configured to start: name a folder inside `{within}`, or leave `directory` out to start in it"
+        ));
+    }
+    let folder = crate::files::folder(text)?;
+    let own = crate::files::folder(within)?;
+    if !folder.starts_with(&own) {
+        return Err(format!(
+            "`{text}` is inside `{within}`, where this command was configured to start, but a symbolic link leads out of it to `{}`: remove the link",
+            folder.display()
+        ));
+    }
+    Ok(folder)
 }
 
 fn stop_error(vm: &Vm<'_>, program: &str, why: Stopped) -> Value {

@@ -1,0 +1,123 @@
+// feature: `Command.configure`'s `fixedArguments` start every run's arguments and `run`'s follow, the log and a NUL's `StartError` counting the whole list; its `directory` is where a run that names none starts, and a run's own must be it or a folder inside it, compared a part at a time; a `directory` `[files]` doesn't grant, a fixed argument holding a NUL and an `LD_` or `DYLD_` environment variable are each a `ConfigurationError` at `configure`; the docs' git recipe refuses a remote that isn't `https://`, and a mirror that isn't there, before git starts
+// describes: "Running programs"
+// expect: Seen { arguments: 'debug printf arguments ["%s|", "fixed", "run"]', dyld: '`DYLD_INSERT_LIBRARIES` can\'t be in a command\'s `environment`: if the program really needs it, list a wrapper script in `[commands] run` that sets it and then runs the program (a variable starting with `DYLD_` makes a program load a library of the setter\'s choosing before its own code)', fixed: 'fixed|run|', fixedNul: 'fixed argument 2 holds a NUL, which no program can be given', inside: 'in mirrors/app', ld: '`LD_PRELOAD` can\'t be in a command\'s `environment`: if the program really needs it, list a wrapper script in `[commands] run` that sets it and then runs the program (a variable starting with `LD_` makes a program load a library of the setter\'s choosing before its own code)', ldLike: 'configured', missingMirror: 'StartError `mirrors/missing` isn\'t a folder that exists', nearMiss: 'StartError `mirrors2` isn\'t `mirrors` or a folder inside it, where this command was configured to start: name a folder inside `mirrors`, or leave `directory` out to start in it', notHttps: 'ext::sh -c touch% ran isn\'t an https:// URL', nul: 'StartError argument 4 holds a NUL, which no program can be given', started: 'in mirrors', ungranted: '`secrets` isn\'t a folder `skate.toml`\'s `[files]` lists, so a program may not start in it: add `\'secrets/\'` to `[files] read`, or to `write` if the program writes there' }
+
+import @skate.command [Command, RunError, CommandOutput, ExitError, StartError, StopError];
+import @skate.test [readLog];
+
+// The git recipe of "Running programs": what every fetch is, fixed
+// where the command is configured, so whoever runs it gives only a
+// remote and a mirror.
+constant git = Command.configure(
+    'git',
+    environment = Map({
+        GIT_TERMINAL_PROMPT: '0',
+        GIT_CONFIG_NOSYSTEM: '1',
+        GIT_CONFIG_GLOBAL: '/dev/null',
+        GIT_ALLOW_PROTOCOL: 'https',
+    }),
+    fixedArguments = ['fetch', '--no-tags', '--prune', '--'],
+    directory = 'mirrors',
+) ??
+    panic('git');
+
+type NotHttps extends Error = {
+    remote: string,
+    getter message: string = (self) => `{self.remote} isn't an https:// URL`,
+};
+
+// Runs `git fetch --no-tags --prune -- <remote>` in `mirrors/<name>`,
+// and nothing else.
+constant fetchMirror = (
+    name: string,
+    remote: string,
+): Result<CommandOutput, RunError | NotHttps> => {
+    fail NotHttps({ remote }) if (remote.startsWith('https://') == false);
+    return ok(try git.run([remote], directory = `mirrors/{name}`));
+};
+
+type Seen = {
+    arguments: string,
+    dyld: string,
+    fixed: string,
+    fixedNul: string,
+    inside: string,
+    ld: string,
+    ldLike: string,
+    missingMirror: string,
+    nearMiss: string,
+    notHttps: string,
+    nul: string,
+    started: string,
+    ungranted: string,
+};
+
+// How a run ended, as one line.
+constant show = (ran: Result<CommandOutput, RunError>): string => match (ran) {
+    failed: ExitError => `ExitError {failed.status} {failed.program}`,
+    failed: StartError => `StartError {failed.reason}`,
+    failed: StopError => `StopError {failed.reason}`,
+    done: CommandOutput => string(done.output) ?? panic('text'),
+};
+
+// Why `configure` refused, or `'configured'`.
+constant refusal = (configured: Result<Command, Error>): string => match (configured) {
+    failed: Error => failed.message,
+    Command => 'configured',
+};
+
+constant run = (): Result<Seen, Error> => {
+    // Two fixed arguments, so the NUL in the run's second is the
+    // fourth of the whole list.
+    constant printf = try Command.configure('printf', fixedArguments = ['%s|', 'fixed']);
+    constant fixed = show(printf.run(['run']));
+    constant nul = show(printf.run(['a', `b{'\u{0}'}c`]));
+    constant arguments = readLog()
+        .filter((entry) => entry.message.startsWith('printf arguments'))
+        .map((entry) => `{entry.level} {entry.message}`)
+        .join(', ');
+    // Each folder's `note.txt` says which folder it's in.
+    constant cat = try Command.configure('cat', directory = 'mirrors');
+    constant started = show(cat.run(['note.txt']));
+    constant inside = show(cat.run(['note.txt'], directory = 'mirrors/app'));
+    // A string prefix of `mirrors2`, and granted, but not inside it.
+    constant nearMiss = show(cat.run(['note.txt'], directory = 'mirrors2'));
+    constant ungranted = refusal(Command.configure('cat', directory = 'secrets'));
+    constant fixedNul = refusal(Command.configure('printf', fixedArguments = ['%s', `a{'\u{0}'}`]));
+    constant ld = refusal(Command.configure('printf', environment = Map({ LD_PRELOAD: 'own.so' })));
+    constant dyld = refusal(
+        Command.configure('printf', environment = Map({ DYLD_INSERT_LIBRARIES: 'own.dylib' })),
+    );
+    // Neither starts with `LD_`, exactly.
+    constant ldLike = refusal(
+        Command.configure('printf', environment = Map({ LDFLAGS: '-L.', ld_preload: 'own.so' })),
+    );
+    constant notHttps = match (fetchMirror('app', 'ext::sh -c touch% ran')) {
+        failed: Error => failed.message,
+        CommandOutput => 'fetched',
+    };
+    constant missingMirror = match (fetchMirror('missing', 'https://example.com/app.git')) {
+        failed: StartError => `StartError {failed.reason}`,
+        failed: Error => failed.message,
+        CommandOutput => 'fetched',
+    };
+    return ok(
+        Seen({
+            arguments,
+            dyld,
+            fixed,
+            fixedNul,
+            inside,
+            ld,
+            ldLike,
+            missingMirror,
+            nearMiss,
+            notHttps,
+            nul,
+            started,
+            ungranted,
+        }),
+    );
+};
+
+export constant main = (): Seen => run() ?? panic('the narrowed command case failed');

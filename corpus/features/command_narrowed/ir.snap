@@ -1,0 +1,236 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Command.configure`'s `fixedArguments` start every run's arguments and `run`'s follow, the log and a NUL's `StartError` counting the whole list; its `directory` is where a run that names none starts, and a run's own must be it or a folder inside it, compared a part at a time; a `directory` `[files]` doesn't grant, a fixed argument holding a NUL and an `LD_` or `DYLD_` environment variable are each a `ConfigurationError` at `configure`; the docs' git recipe refuses a remote that isn't `https://`, and a mirror that isn't there, before git starts"
+---
+global g15 git: Command = index.git
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, UpgradeRequired => @skate.http.UpgradeRequired.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, UpgradeRequired => @skate.http.UpgradeRequired.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, StartError => @skate.command.StartError.message, ExitError => @skate.command.ExitError.message, StopError => @skate.command.StopError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, WebSocketClosed => @skate.http.WebSocketClosed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, EventStreamClosed => @skate.http.EventStreamClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, ReadError => @skate.io.ReadError.message, OpenError => @skate.io.OpenError.message, RemoveError => @skate.io.RemoveError.message, LockBusy => @skate.lock.LockBusy.message, InvalidAddress => @skate.network.InvalidAddress.message, QrTooLong => @skate.qr.QrTooLong.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message, NotHttps => index.NotHttps.message
+dispatch r3 Writer.write: Stdout => @skate.io.Stdout.write, Stderr => @skate.io.Stderr.write, FileWriter => @skate.io.FileWriter.write
+dispatch r4 Reader.read: FileReader => @skate.io.FileReader.read
+dispatch r5 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r6 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r7 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r8 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r9 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+fn index.NotHttps.message(self%0: NotHttps): string {
+    return add(self%0.remote#0, " isn't an https:// URL")
+}
+
+fn index.fetchMirror(name%0: string, remote%1: string): Result<CommandOutput, StartError | ExitError | StopError | NotHttps> {
+    if equal(call @skate.string.string.startsWith(remote%1, "https://"), false) {
+        {
+            return failure(coerce(NotHttps { remote%1 } to StartError | ExitError | StopError | NotHttps)) @2970
+            null
+        }
+    }
+    return ok({
+        let result%6: Result<CommandOutput, RunError> = {
+            let arg0%2: Command = g15
+            let arg1%3: string[] = [remote%1]: string[]
+            let arg3%4: string | null = coerce(add("mirrors/", name%0) to string | null)
+            let arg2%5: bytes = call @skate.command.run#default.input(arg0%2, arg1%3)
+            call @skate.command.Command.run(arg0%2, arg1%3, arg2%5, arg3%4)
+        }
+        if is_failure(result%6) {
+            return propagate(result%6) @3055
+        }
+        unwrap_ok(result%6)
+    })
+}
+
+fn index.show(ran%0: Result<CommandOutput, RunError>): string {
+    return {
+        let matched%1: Result<CommandOutput, RunError> = ran%0
+        if(test(matched%1 is ExitError), {
+            let failed%2: ExitError = downcast(matched%1 to ExitError)
+            add(add(add("ExitError ", to_text(failed%2.status#1)), " "), failed%2.program#0)
+        }, if(test(matched%1 is StartError), {
+            let failed%3: StartError = downcast(matched%1 to StartError)
+            add("StartError ", failed%3.reason#1)
+        }, if(test(matched%1 is StopError), {
+            let failed%4: StopError = downcast(matched%1 to StopError)
+            add("StopError ", to_text(failed%4.reason#1))
+        }, if(test(matched%1 is CommandOutput), {
+            let done%5: CommandOutput = downcast(matched%1 to CommandOutput)
+            {
+                let result%6: Result<string, InvalidUtf8> = text_from_bytes(done%5.output#0)
+                if(is_failure(result%6), panic("text", cause: result%6), unwrap_ok(result%6))
+            }
+        }, unreachable))))
+    }
+}
+
+fn index.refusal(configured%0: Result<Command, Error>): string {
+    return {
+        let matched%1: Result<Command, Error> = configured%0
+        if(test(matched%1 is Error), {
+            let failed%2: Error = downcast(matched%1 to Error)
+            call_required r2(failed%2)
+        }, if(test(matched%1 is Command), "configured", unreachable))
+    }
+}
+
+fn index.run(): Result<Seen, Error> {
+    let printf%7: Command = {
+        let result%6: Result<Command, ConfigurationError> = {
+            let arg0%0: string = "printf"
+            let arg2%1: string[] = ["%s|", "fixed"]: string[]
+            let arg1%2: Map<string, string> = call @skate.command.Command.configure#default.environment(arg0%0)
+            let arg3%3: string | null = call @skate.command.Command.configure#default.directory(arg0%0, arg1%2, arg2%1)
+            let arg4%4: Duration = call @skate.command.Command.configure#default.timeout(arg0%0, arg1%2, arg2%1, arg3%3)
+            let arg5%5: integer = call @skate.command.Command.configure#default.maxOutputBytes(arg0%0, arg1%2, arg2%1, arg3%3, arg4%4)
+            call @skate.command.Command.configure(arg0%0, arg1%2, arg2%1, arg3%3, arg4%4, arg5%5)
+        }
+        if is_failure(result%6) {
+            return propagate(result%6) @4134
+        }
+        unwrap_ok(result%6)
+    }
+    let fixed%12: string = call index.show({
+        let arg0%8: Command = printf%7
+        let arg1%9: string[] = ["run"]: string[]
+        let arg2%10: bytes = call @skate.command.run#default.input(arg0%8, arg1%9)
+        let arg3%11: string | null = call @skate.command.run#default.directory(arg0%8, arg1%9, arg2%10)
+        call @skate.command.Command.run(arg0%8, arg1%9, arg2%10, arg3%11)
+    })
+    let nul%17: string = call index.show({
+        let arg0%13: Command = printf%7
+        let arg1%14: string[] = ["a", add(add("b", "\0"), "c")]: string[]
+        let arg2%15: bytes = call @skate.command.run#default.input(arg0%13, arg1%14)
+        let arg3%16: string | null = call @skate.command.run#default.directory(arg0%13, arg1%14, arg2%15)
+        call @skate.command.Command.run(arg0%13, arg1%14, arg2%15, arg3%16)
+    })
+    let arguments%18: string = call @skate.array.string[].join(call @skate.array.$Item[].map(call @skate.array.$Item[].filter(call @skate.test.readLog(), coerce(closure index.run#1 [] to (item: LogEntry) => boolean)), coerce(closure index.run#2 [] to (item: LogEntry) => string)), ", ")
+    let cat%26: Command = {
+        let result%25: Result<Command, ConfigurationError> = {
+            let arg0%19: string = "cat"
+            let arg3%20: string | null = coerce("mirrors" to string | null)
+            let arg1%21: Map<string, string> = call @skate.command.Command.configure#default.environment(arg0%19)
+            let arg2%22: string[] = call @skate.command.Command.configure#default.fixedArguments(arg0%19, arg1%21)
+            let arg4%23: Duration = call @skate.command.Command.configure#default.timeout(arg0%19, arg1%21, arg2%22, arg3%20)
+            let arg5%24: integer = call @skate.command.Command.configure#default.maxOutputBytes(arg0%19, arg1%21, arg2%22, arg3%20, arg4%23)
+            call @skate.command.Command.configure(arg0%19, arg1%21, arg2%22, arg3%20, arg4%23, arg5%24)
+        }
+        if is_failure(result%25) {
+            return propagate(result%25) @4573
+        }
+        unwrap_ok(result%25)
+    }
+    let started%31: string = call index.show({
+        let arg0%27: Command = cat%26
+        let arg1%28: string[] = ["note.txt"]: string[]
+        let arg2%29: bytes = call @skate.command.run#default.input(arg0%27, arg1%28)
+        let arg3%30: string | null = call @skate.command.run#default.directory(arg0%27, arg1%28, arg2%29)
+        call @skate.command.Command.run(arg0%27, arg1%28, arg2%29, arg3%30)
+    })
+    let inside%36: string = call index.show({
+        let arg0%32: Command = cat%26
+        let arg1%33: string[] = ["note.txt"]: string[]
+        let arg3%34: string | null = coerce("mirrors/app" to string | null)
+        let arg2%35: bytes = call @skate.command.run#default.input(arg0%32, arg1%33)
+        call @skate.command.Command.run(arg0%32, arg1%33, arg2%35, arg3%34)
+    })
+    let nearMiss%41: string = call index.show({
+        let arg0%37: Command = cat%26
+        let arg1%38: string[] = ["note.txt"]: string[]
+        let arg3%39: string | null = coerce("mirrors2" to string | null)
+        let arg2%40: bytes = call @skate.command.run#default.input(arg0%37, arg1%38)
+        call @skate.command.Command.run(arg0%37, arg1%38, arg2%40, arg3%39)
+    })
+    let ungranted%48: string = call index.refusal(coerce({
+        let arg0%42: string = "cat"
+        let arg3%43: string | null = coerce("secrets" to string | null)
+        let arg1%44: Map<string, string> = call @skate.command.Command.configure#default.environment(arg0%42)
+        let arg2%45: string[] = call @skate.command.Command.configure#default.fixedArguments(arg0%42, arg1%44)
+        let arg4%46: Duration = call @skate.command.Command.configure#default.timeout(arg0%42, arg1%44, arg2%45, arg3%43)
+        let arg5%47: integer = call @skate.command.Command.configure#default.maxOutputBytes(arg0%42, arg1%44, arg2%45, arg3%43, arg4%46)
+        call @skate.command.Command.configure(arg0%42, arg1%44, arg2%45, arg3%43, arg4%46, arg5%47)
+    } to Result<Command, Error>))
+    let fixedNul%55: string = call index.refusal(coerce({
+        let arg0%49: string = "printf"
+        let arg2%50: string[] = ["%s", add("a", "\0")]: string[]
+        let arg1%51: Map<string, string> = call @skate.command.Command.configure#default.environment(arg0%49)
+        let arg3%52: string | null = call @skate.command.Command.configure#default.directory(arg0%49, arg1%51, arg2%50)
+        let arg4%53: Duration = call @skate.command.Command.configure#default.timeout(arg0%49, arg1%51, arg2%50, arg3%52)
+        let arg5%54: integer = call @skate.command.Command.configure#default.maxOutputBytes(arg0%49, arg1%51, arg2%50, arg3%52, arg4%53)
+        call @skate.command.Command.configure(arg0%49, arg1%51, arg2%50, arg3%52, arg4%53, arg5%54)
+    } to Result<Command, Error>))
+    let ld%62: string = call index.refusal(coerce({
+        let arg0%56: string = "printf"
+        let arg1%57: Map<string, string> = map_from_record(record { "own.so" }, type { LD_PRELOAD: string })
+        let arg2%58: string[] = call @skate.command.Command.configure#default.fixedArguments(arg0%56, arg1%57)
+        let arg3%59: string | null = call @skate.command.Command.configure#default.directory(arg0%56, arg1%57, arg2%58)
+        let arg4%60: Duration = call @skate.command.Command.configure#default.timeout(arg0%56, arg1%57, arg2%58, arg3%59)
+        let arg5%61: integer = call @skate.command.Command.configure#default.maxOutputBytes(arg0%56, arg1%57, arg2%58, arg3%59, arg4%60)
+        call @skate.command.Command.configure(arg0%56, arg1%57, arg2%58, arg3%59, arg4%60, arg5%61)
+    } to Result<Command, Error>))
+    let dyld%69: string = call index.refusal(coerce({
+        let arg0%63: string = "printf"
+        let arg1%64: Map<string, string> = map_from_record(record { "own.dylib" }, type { DYLD_INSERT_LIBRARIES: string })
+        let arg2%65: string[] = call @skate.command.Command.configure#default.fixedArguments(arg0%63, arg1%64)
+        let arg3%66: string | null = call @skate.command.Command.configure#default.directory(arg0%63, arg1%64, arg2%65)
+        let arg4%67: Duration = call @skate.command.Command.configure#default.timeout(arg0%63, arg1%64, arg2%65, arg3%66)
+        let arg5%68: integer = call @skate.command.Command.configure#default.maxOutputBytes(arg0%63, arg1%64, arg2%65, arg3%66, arg4%67)
+        call @skate.command.Command.configure(arg0%63, arg1%64, arg2%65, arg3%66, arg4%67, arg5%68)
+    } to Result<Command, Error>))
+    let ldLike%76: string = call index.refusal(coerce({
+        let arg0%70: string = "printf"
+        let arg1%71: Map<string, string> = map_from_record(record { "-L.", "own.so" }, type { LDFLAGS: string, ld_preload: string })
+        let arg2%72: string[] = call @skate.command.Command.configure#default.fixedArguments(arg0%70, arg1%71)
+        let arg3%73: string | null = call @skate.command.Command.configure#default.directory(arg0%70, arg1%71, arg2%72)
+        let arg4%74: Duration = call @skate.command.Command.configure#default.timeout(arg0%70, arg1%71, arg2%72, arg3%73)
+        let arg5%75: integer = call @skate.command.Command.configure#default.maxOutputBytes(arg0%70, arg1%71, arg2%72, arg3%73, arg4%74)
+        call @skate.command.Command.configure(arg0%70, arg1%71, arg2%72, arg3%73, arg4%74, arg5%75)
+    } to Result<Command, Error>))
+    let notHttps%79: string = {
+        let matched%77: Result<CommandOutput, StartError | ExitError | StopError | NotHttps> = call index.fetchMirror("app", "ext::sh -c touch% ran")
+        if(test(matched%77 is Error), {
+            let failed%78: Error = downcast(matched%77 to Error)
+            call_required r2(failed%78)
+        }, if(test(matched%77 is CommandOutput), "fetched", unreachable))
+    }
+    let missingMirror%83: string = {
+        let matched%80: Result<CommandOutput, StartError | ExitError | StopError | NotHttps> = call index.fetchMirror("missing", "https://example.com/app.git")
+        if(test(matched%80 is StartError), {
+            let failed%81: StartError = downcast(matched%80 to StartError)
+            add("StartError ", failed%81.reason#1)
+        }, if(test(matched%80 is Error), {
+            let failed%82: Error = downcast(matched%80 to Error)
+            call_required r2(failed%82)
+        }, if(test(matched%80 is CommandOutput), "fetched", unreachable)))
+    }
+    return ok(Seen { arguments%18, dyld%69, fixed%12, fixedNul%55, inside%36, ld%62, ldLike%76, missingMirror%83, nearMiss%41, notHttps%79, nul%17, started%31, ungranted%48 })
+}
+
+fn index.main(): Seen {
+    return {
+        let result%0: Result<Seen, Error> = call index.run()
+        if(is_failure(result%0), panic("the narrowed command case failed", cause: result%0), unwrap_ok(result%0))
+    }
+}
+
+fn index.git(): Command {
+    return {
+        let result%6: Result<Command, ConfigurationError> = {
+            let arg0%0: string = "git"
+            let arg1%1: Map<string, string> = map_from_record(record { "https", "/dev/null", "1", "0" }, type { GIT_ALLOW_PROTOCOL: string, GIT_CONFIG_GLOBAL: string, GIT_CONFIG_NOSYSTEM: string, GIT_TERMINAL_PROMPT: string })
+            let arg2%2: string[] = ["fetch", "--no-tags", "--prune", "--"]: string[]
+            let arg3%3: string | null = coerce("mirrors" to string | null)
+            let arg4%4: Duration = call @skate.command.Command.configure#default.timeout(arg0%0, arg1%1, arg2%2, arg3%3)
+            let arg5%5: integer = call @skate.command.Command.configure#default.maxOutputBytes(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4)
+            call @skate.command.Command.configure(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4, arg5%5)
+        }
+        if(is_failure(result%6), panic("git", cause: result%6), unwrap_ok(result%6))
+    }
+}
+
+fn index.run#1(entry%0: LogEntry): boolean {
+    return call @skate.string.string.startsWith(entry%0.message#1, "printf arguments")
+}
+
+fn index.run#2(entry%0: LogEntry): string {
+    return add(add(to_text(entry%0.level#0), " "), entry%0.message#1)
+}

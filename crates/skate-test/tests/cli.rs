@@ -501,8 +501,10 @@ test('a listed program never starts', () => {{
 /// `interceptCommand` answers a command's runs in a test: the handler
 /// gets what `run` was given and returns what `run` returns, a failure
 /// included, after the checks a run makes before it starts anything.
-/// The program never starts, and the handler lasts only the test that
-/// set it.
+/// For a command with `fixedArguments` and a `directory`, it gets the
+/// whole list and the folder the run starts in, the command's own when
+/// the run names none. The program never starts, and the handler lasts
+/// only the test that set it.
 #[test]
 fn a_test_answers_a_command_with_its_handler() {
     let dir = tempfile::tempdir().expect("a directory");
@@ -527,7 +529,12 @@ fn a_test_answers_a_command_with_its_handler() {
 import @skate.test [assertEqual, interceptCommand, test];
 import @skate.timestamp [Duration];
 
-constant marker = Command.configure('{}') ?? panic('configured');
+constant marker = Command.configure('{0}') ?? panic('configured');
+constant fetch = Command.configure(
+    '{0}',
+    fixedArguments = ['fetch', '--'],
+    directory = 'repository',
+) ?? panic('configured');
 
 constant show = (ran: Result<CommandOutput, RunError>): string => match (ran) {{
     failed: ExitError => `ExitError {{failed.status}} {{string(failed.errorOutput) ?? panic('text')}}`,
@@ -546,6 +553,19 @@ test('the handler gets what run was given', () => {{
     assertEqual(
         show(marker.run(['cat-file'], input = bytes('ref'), directory = 'repository')),
         'cat-file / ref / repository',
+    );
+}});
+
+test('the handler gets the whole list and the folder the run starts in', () => {{
+    interceptCommand(fetch, (arguments, input, directory) => ok(CommandOutput({{
+        output: bytes(`{{arguments.join('|')}} / {{directory ?? 'none'}}`),
+        errorOutput: bytes(''),
+        duration: Duration.fromSeconds(0),
+    }})));
+    assertEqual(show(fetch.run(['--upload-pack=x', 'origin'])), 'fetch|--|--upload-pack=x|origin / repository');
+    assertEqual(
+        show(fetch.run(['origin', `b{{'\\u{{0}}'}}c`])),
+        'StartError argument 4 holds a NUL, which no program can be given',
     );
 }});
 
@@ -584,7 +604,7 @@ test('a handler lasts only its own test', () => {{
     let report = String::from_utf8(output.stdout).expect("UTF-8");
     assert_eq!(output.status.code(), Some(1), "{report}");
     assert!(
-        report.contains("3 passed") && report.contains("1 failed"),
+        report.contains("4 passed") && report.contains("1 failed"),
         "{report}"
     );
     assert!(

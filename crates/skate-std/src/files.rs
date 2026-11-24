@@ -376,6 +376,31 @@ pub fn path(text: &str, wanted: Access) -> Result<(PathBuf, Access), Refused> {
 /// link in it, or why not. A program can open whatever its user can, so
 /// this governs where it starts, not what it reaches.
 pub(crate) fn folder(text: &str) -> Result<PathBuf, String> {
+    let asked = check_folder(text)?;
+    let files = files();
+    let listed = |entry: &Granted, at: &Path, path: &Path| entry.folder && path.starts_with(at);
+    let resolved = resolve(&asked);
+    if !files
+        .entries
+        .iter()
+        .any(|entry| listed(entry, &entry.resolved, &resolved))
+    {
+        return Err(format!(
+            "`{text}` is in a folder `[files]` lists, but a symbolic link leads out of it to `{}`: remove the link, or list that folder",
+            resolved.display()
+        ));
+    }
+    if !resolved.is_dir() {
+        return Err(format!("`{text}` isn't a folder that exists"));
+    }
+    Ok(resolved)
+}
+
+/// The folder `text` names, for a program to start in, checked against
+/// the grants as written, without touching the disk: the path it names,
+/// joined onto the working directory, or why it's refused. [`folder`]
+/// then checks it against the disk.
+pub(crate) fn check_folder(text: &str) -> Result<PathBuf, String> {
     let files = files();
     if Path::new(text)
         .components()
@@ -403,21 +428,7 @@ pub(crate) fn folder(text: &str) -> Result<PathBuf, String> {
             )
         });
     }
-    let resolved = resolve(&asked);
-    if !files
-        .entries
-        .iter()
-        .any(|entry| listed(entry, &entry.resolved, &resolved))
-    {
-        return Err(format!(
-            "`{text}` is in a folder `[files]` lists, but a symbolic link leads out of it to `{}`: remove the link, or list that folder",
-            resolved.display()
-        ));
-    }
-    if !resolved.is_dir() {
-        return Err(format!("`{text}` isn't a folder that exists"));
-    }
-    Ok(resolved)
+    Ok(asked)
 }
 
 /// Opens the SQLite database at `path`, which [`path`] returned: the one

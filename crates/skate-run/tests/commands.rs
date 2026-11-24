@@ -284,6 +284,139 @@ export constant main = (bin: string): void => {{
     assert!(!Path::new(empty).exists(), "{empty} was left behind");
 }
 
+/// A command's `fixedArguments` reach the program first and the run's
+/// follow, so with `--` last among them a run's `--upload-pack=…`
+/// arrives after it, where git reads a repository, not an option. A NUL
+/// is numbered by its place in the whole list: the run's second
+/// argument is the fifth, not the second.
+#[test]
+fn fixed_arguments_come_before_a_runs_own() {
+    let script = format!(
+        "{IMPORTS}
+{SHOW}
+export constant main = (bin: string): void => {{
+    constant fetch = Command.configure(
+        `{{bin}}/args`,
+        fixedArguments = ['fetch', '--no-tags', '--'],
+    ) ?? panic('args');
+    print(show(fetch.run(['--upload-pack=touch ran', 'origin'])));
+    print(show(fetch.run(['origin', `a{{'\\u{{0}}'}}`])));
+}};
+"
+    );
+    let dir = project(
+        "[commands]\nrun = ['{bin}/args']\n",
+        &script,
+        &[("args", ARGS)],
+    );
+    let output = run(dir.path());
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "ok [fetch]\n[--no-tags]\n[--]\n[--upload-pack=touch ran]\n[origin]\ncount 5\n\n\
+         StartError argument 5 holds a NUL, which no program can be given\n"
+    );
+}
+
+/// Prints the folder it starts in, and leaves a file there.
+const HERE: &str = "#!/bin/sh\npwd\n: > ran-here\n";
+
+/// A command configured with a `directory` starts there when a run
+/// names none, and a run may name that folder or one inside it. The
+/// folders are compared a part at a time: `mirrors2`, which `[files]`
+/// grants and whose name starts with `mirrors`, is refused, and so is a
+/// link inside `mirrors` that leads to it; the program doesn't run in
+/// it. A folder `[files]` doesn't grant is refused at `configure`, with
+/// the line to add; one that doesn't exist yet is configured, and
+/// refused by the run.
+#[test]
+fn a_command_with_a_directory_runs_only_there_or_inside_it() {
+    let script = format!(
+        "{IMPORTS}
+{SHOW}
+export constant main = (bin: string): void => {{
+    constant here = Command.configure(`{{bin}}/here`, directory = 'mirrors') ?? panic('here');
+    print(show(here.run([])));
+    print(show(here.run([], directory = 'mirrors')));
+    print(show(here.run([], directory = 'mirrors/app')));
+    print(show(here.run([], directory = 'mirrors2')));
+    print(show(here.run([], directory = 'mirrors/out')));
+    for (constant folder in ['secrets', 'mirrors/later']) {{
+        constant shown = match (Command.configure(`{{bin}}/here`, directory = folder)) {{
+            failed: Error => failed.message,
+            command: Command => show(command.run([])),
+        }};
+        print(shown);
+    }}
+}};
+"
+    );
+    let dir = project(
+        "[files]\nread = ['mirrors/', 'mirrors2/']\n\n[commands]\nrun = ['{bin}/here']\n",
+        &script,
+        &[("here", HERE)],
+    );
+    let root = dir.path().canonicalize().unwrap();
+    std::fs::create_dir_all(root.join("mirrors/app")).unwrap();
+    std::fs::create_dir(root.join("mirrors2")).unwrap();
+    std::os::unix::fs::symlink("../mirrors2", root.join("mirrors/out")).unwrap();
+    let output = run(dir.path());
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let root = root.display();
+    assert_eq!(
+        stdout(&output),
+        format!(
+            "ok {root}/mirrors\n\n\
+             ok {root}/mirrors\n\n\
+             ok {root}/mirrors/app\n\n\
+             StartError `mirrors2` isn't `mirrors` or a folder inside it, where this command was configured to start: name a folder inside `mirrors`, or leave `directory` out to start in it\n\
+             StartError `mirrors/out` is inside `mirrors`, where this command was configured to start, but a symbolic link leads out of it to `{root}/mirrors2`: remove the link\n\
+             `secrets` isn't a folder `skate.toml`'s `[files]` lists, so a program may not start in it: add `'secrets/'` to `[files] read`, or to `write` if the program writes there\n\
+             StartError `mirrors/later` isn't a folder that exists\n"
+        )
+    );
+    assert!(dir.path().join("mirrors/app/ran-here").exists());
+    assert!(
+        !dir.path().join("mirrors2/ran-here").exists(),
+        "the program ran outside its command's folder"
+    );
+}
+
+/// An environment variable starting with `LD_` or `DYLD_` is refused at
+/// `configure`, saying why and what to do instead. The prefixes are
+/// exact: `LDFLAGS`, `ld_preload` and `XLD_PRELOAD` reach the program.
+#[test]
+fn a_loader_variable_is_refused_in_an_environment() {
+    let script = format!(
+        "{IMPORTS}
+{SHOW}
+export constant main = (bin: string): void => {{
+    constant environments = [
+        Map({{ LD_PRELOAD: 'own.so' }}),
+        Map({{ DYLD_INSERT_LIBRARIES: 'own.dylib' }}),
+        Map({{ LDFLAGS: '-L.', ld_preload: 'own.so', XLD_PRELOAD: 'own.so' }}),
+    ];
+    for (constant environment in environments) {{
+        constant shown = match (Command.configure('/usr/bin/env', environment = environment)) {{
+            failed: Error => failed.message,
+            command: Command => show(command.run([])),
+        }};
+        print(shown);
+    }}
+}};
+"
+    );
+    let dir = project("[commands]\nrun = ['/usr/bin/env']\n", &script, &[]);
+    let output = run(dir.path());
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "`LD_PRELOAD` can't be in a command's `environment`: if the program really needs it, list a wrapper script in `[commands] run` that sets it and then runs the program (a variable starting with `LD_` makes a program load a library of the setter's choosing before its own code)\n\
+         `DYLD_INSERT_LIBRARIES` can't be in a command's `environment`: if the program really needs it, list a wrapper script in `[commands] run` that sets it and then runs the program (a variable starting with `DYLD_` makes a program load a library of the setter's choosing before its own code)\n\
+         ok LDFLAGS=-L.\nXLD_PRELOAD=own.so\nld_preload=own.so\n\n"
+    );
+}
+
 /// Leaves a file behind if it ever runs.
 const MARKER: &str = "#!/bin/sh\n: > \"$(dirname \"$0\")/../ran\"\n";
 
