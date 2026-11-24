@@ -12,6 +12,10 @@ language as currently designed; this file lists what comes after it.
 
 ## Planned {#planned}
 
+- **Prebuilt programs and packages.** Skate is installed from source
+  today ([Install](../learn/install.md)); a CI that builds each release
+  will publish its programs, ready to run, and packages for package
+  managers.
 - **A package registry.** Packages come from git today
   ([Packages](../tools/packages.md)); a registry gives each release a publish time
   it vouches for, which `minimumReleaseAge` can trust as it can't trust a
