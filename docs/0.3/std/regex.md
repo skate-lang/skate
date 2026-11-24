@@ -1,4 +1,274 @@
 # @skate.regex
 
-- **Matching:** `matchWhole(text)` gives a `Match` when the whole text fits, and `matchFirst(text)` the first one anywhere, or `null`; `matchAll(text, limit = null)` gives every one, and `matches(text)` says whether the whole text fits, which is what a rule wants (`matchFirst(text) != null` asks whether it occurs anywhere). A `Match` is `{ text, start, groups }`, `start` in characters. `replace(text, to, limit = null)` replaces each match with `to`, text whose `{$name}` placeholders are the groups (`` isoDate.replace(text, `{$day}/{$month}/{$year}`) ``, or `'-'`): nothing else in it is special, so `$` and `\` are themselves, and a group that didn't take part writes nothing. `split(text, limit = null)` gives the parts between matches. `string`'s own functions are unchanged.
-- **Common patterns** are associated constants on `Regex`, each matching what its standard says: `Regex.email` (what a browser's `<input type="email">` accepts, not RFC 5322), `hostname` (RFC 1123; the 253-character total is checked with `length`), `ipv4` (dotted decimal, no leading zeros), `ipv6` (every RFC 4291 text form, `::` and an embedded IPv4 included; no zone), `ipv4Cidr` and `ipv6Cidr` (an address and a prefix length; the shape only: the bits after the prefix aren't checked, so `10.0.0.1/8` matches; telling one address from another, or a private one, needs a parser, **(later)**), `uuid` (RFC 9562's shape, any version; a UUID parser reads the version **(later)**), `e164` (a phone number as stored, `+15555550123`, not as typed), `slug`, `hexColor` (CSS Color 4) and `semanticVersion` (semver.org's own pattern, with `major`, `minor`, `patch`, `prerelease` and `build` groups). URLs, dates, card and postal numbers aren't offered: a pattern can't tell (`Url.parse` is **(later)**).
+```sk8
+import @skate.regex [Regex, regex, Match];
+```
+
+Regular expressions: regex`[a-z0-9]+(-[a-z0-9]+)*`, checked when the
+program is checked. `import @skate.regex [regex, Regex];`
+
+**On this page:** [Recipes](#recipes) · [Types](#types) · [Functions and constants](#functions-and-constants)
+
+**All names:** [`Match`](#Match) · [`Regex`](#Regex) · [`Regex.e164`](#Regex.e164) · [`Regex.email`](#Regex.email) · [`Regex.hexColor`](#Regex.hexColor) · [`Regex.hostname`](#Regex.hostname) · [`Regex.ipv4`](#Regex.ipv4) · [`Regex.ipv4Cidr`](#Regex.ipv4Cidr) · [`Regex.ipv6`](#Regex.ipv6) · [`Regex.ipv6Cidr`](#Regex.ipv6Cidr) · [`Regex.semanticVersion`](#Regex.semanticVersion) · [`Regex.slug`](#Regex.slug) · [`Regex.uuid`](#Regex.uuid) · [`matchAll`](#Regex.matchAll) · [`matchFirst`](#Regex.matchFirst) · [`matchWhole`](#Regex.matchWhole) · [`matches`](#Regex.matches) · [`regex`](#regex) · [`replace`](#Regex.replace) · [`split`](#Regex.split)
+
+A pattern runs in time proportional to the text it reads, whatever the
+pattern, so no input can make one hang. That rules out lookaround and
+backreferences, which say what to write instead. `\d` is `[0-9]`; a
+digit in any script is `\p\{Nd}`. A counted repeat is written
+`\d\{4}`, since `{` starts a hole in a template. A hole holding a
+`string` matches that text exactly, never as pattern syntax; a hole
+holding a `Regex` splices it in, groups and all.
+
+## Recipes {#recipes}
+
+#### Matching {#matching}
+
+[`Regex.matchWhole`](#Regex.matchWhole) gives a [`Match`](#Match) when the whole text fits, and
+[`Regex.matchFirst`](#Regex.matchFirst) the first one anywhere, or `null`; [`Regex.matchAll`](#Regex.matchAll) gives
+every one, and [`Regex.matches`](#Regex.matches) says whether the whole text fits, which is
+what a rule wants (`matchFirst(text) != null` asks whether it occurs
+anywhere). A `Match` is `{ text, start, groups }`, `start` in
+characters. [`Regex.replace`](#Regex.replace) replaces each match with text whose
+`{$name}` placeholders are the groups, and [`Regex.split`](#Regex.split) gives the parts
+between matches:
+
+```sk8
+constant isoDate = regex`(?<year>\d\{4})-(?<month>\d\{2})-(?<day>\d\{2})`;
+constant written = isoDate.replace('due 2026-11-24', `{$day}/{$month}/{$year}`);
+constant parts = regex`,\s*`.split('a, b,c');
+```
+
+`string`'s own functions are unchanged: a `string` is never read as
+a pattern.
+
+#### Common patterns {#patterns}
+
+Patterns for common formats are associated constants on [`Regex`](#Regex),
+each following the standard it names and matching only what that
+standard says: [`Regex.email`](#Regex.email), [`Regex.hostname`](#Regex.hostname), [`Regex.ipv4`](#Regex.ipv4),
+[`Regex.ipv6`](#Regex.ipv6), [`Regex.ipv4Cidr`](#Regex.ipv4Cidr), [`Regex.ipv6Cidr`](#Regex.ipv6Cidr), [`Regex.uuid`](#Regex.uuid),
+[`Regex.e164`](#Regex.e164), [`Regex.slug`](#Regex.slug), [`Regex.hexColor`](#Regex.hexColor) and
+[`Regex.semanticVersion`](#Regex.semanticVersion). Use them with [`Regex.matches`](#Regex.matches) or [`Regex.matchWhole`](#Regex.matchWhole) to
+test a whole field, or splice one into a pattern of your own:
+`` regex`mailto:{Regex.email}` ``.
+
+URLs, dates, card and postal numbers aren't offered, because a
+pattern can't tell: those need a parser (`Url.parse` is
+**(later)**). Telling one IP address from another, or a private one,
+needs a parser too **(later)**, as does reading a UUID's version
+**(later)**.
+
+## Types {#types}
+
+### Regex {#Regex}
+
+```sk8
+type Regex<$Groups> = native
+```
+
+A pattern whose named groups (`(?<year>\d\{4})`) are the fields of
+`$Groups`: `string`, or `string | null` for a group that may not take
+part in a match.
+
+#### Regex.hostname {#Regex.hostname}
+
+```sk8
+constant Regex.hostname
+```
+
+A host name (RFC 1123): labels of 1 to 63 letters, digits and hyphens,
+joined by dots, a label not starting or ending with a hyphen.
+Accepts `localhost`, `example.com`, `xn--bcher-kva.example` (an
+internationalised name arrives as punycode) and, as the standard
+allows, `1.2.3.4`. Refuses a trailing dot, `_` and `*`. It can't check
+the 253-character limit on the whole name: compare `length` too.
+
+#### Regex.email {#Regex.email}
+
+```sk8
+constant Regex.email
+```
+
+An email address as a browser's `<input type="email">` accepts it (the
+WHATWG HTML rule, not RFC 5322, whose full grammar no pattern can
+hold): `ann+tag@example.co.uk`, and also `a@b` and `a..b@example.com`.
+Refuses quoted local parts, `Ann <ann@example.com>` and
+internationalised addresses (`josé@…`). Only sending a message shows
+that an address exists.
+
+#### Regex.ipv4 {#Regex.ipv4}
+
+```sk8
+constant Regex.ipv4
+```
+
+An IPv4 address in dotted decimal: four numbers from 0 to 255, without
+leading zeros (`01.2.3.4` is octal to some parsers) or the short forms
+(`127.1`). Says nothing about whether it's private or loopback.
+
+#### Regex.ipv6 {#Regex.ipv6}
+
+```sk8
+constant Regex.ipv6
+```
+
+An IPv6 address in any of its text forms (RFC 4291, section 2.2, as RFC 3986's
+`IPv6address` spells it): eight groups, `::` standing for one run of
+zero groups (`2001:db8::1`, `::`), and an IPv4 address in the last 32
+bits (`::ffff:192.0.2.1`), in either case. Not a zone (`fe80::1%eth0`),
+which only some contexts allow. One address has many spellings, so
+comparing two needs a parser, not this.
+
+#### Regex.ipv4Cidr {#Regex.ipv4Cidr}
+
+```sk8
+constant Regex.ipv4Cidr
+```
+
+An IPv4 network in CIDR form: an address and a prefix length from 0 to
+32, without leading zeros (`10.0.0.0/8`). The shape only: the bits
+after the prefix aren't checked, so `10.0.0.1/8` matches although its
+network is `10.0.0.0/8`.
+
+#### Regex.ipv6Cidr {#Regex.ipv6Cidr}
+
+```sk8
+constant Regex.ipv6Cidr
+```
+
+An IPv6 network in CIDR form: an address and a prefix length from 0 to
+128, without leading zeros (`2001:db8::/32`). The shape only, as for
+`ipv4Cidr`: the bits after the prefix aren't checked.
+
+#### Regex.uuid {#Regex.uuid}
+
+```sk8
+constant Regex.uuid
+```
+
+A UUID's shape (RFC 9562): 32 hexadecimal digits as 8-4-4-4-12, either
+case, any version, and the nil and max UUIDs. Refuses braces,
+`urn:uuid:` and the form without hyphens. The version and variant
+digits aren't checked: a parser of UUIDs is the way to read those.
+
+#### Regex.e164 {#Regex.e164}
+
+```sk8
+constant Regex.e164
+```
+
+A phone number as stored (ITU-T E.164): `+`, then up to 15 digits, the
+first not `0`: `+15555550123`. Not a phone number as people type it
+(`(555) 555-0123`): remove spaces and punctuation first. Says nothing
+about whether the number is in use.
+
+#### Regex.slug {#Regex.slug}
+
+```sk8
+constant Regex.slug
+```
+
+A URL slug: lowercase ASCII letters and digits, in runs joined by
+single hyphens: `hello-world`, `2026-11-11`. Refuses `Hello`, `-a`,
+`a--b` and the empty text.
+
+#### Regex.hexColor {#Regex.hexColor}
+
+```sk8
+constant Regex.hexColor
+```
+
+A colour in CSS hex notation (CSS Color 4): `#` and 3, 4, 6 or 8
+hexadecimal digits: `#fff`, `#1a2b3c80`.
+
+#### Regex.semanticVersion {#Regex.semanticVersion}
+
+```sk8
+constant Regex.semanticVersion
+```
+
+A semantic version (semver.org 2.0.0, its own pattern): `1.2.3`,
+`1.0.0-alpha.1+build.5`, with each part as a group. Refuses `v1.2.3`
+and leading zeros. Comparing versions needs code, not the pattern.
+
+#### matchWhole {#Regex.matchWhole}
+
+```sk8
+constant matchWhole = (self: Regex<$Groups>, text: string): Match<$Groups> | null
+```
+
+The match when the whole of `text` fits the pattern, or `null`.
+
+#### matchFirst {#Regex.matchFirst}
+
+```sk8
+constant matchFirst = (self: Regex<$Groups>, text: string): Match<$Groups> | null
+```
+
+The first match anywhere in `text`, or `null`.
+
+#### matchAll {#Regex.matchAll}
+
+```sk8
+constant matchAll = (self: Regex<$Groups>, text: string, limit: integer | null = null): Match<$Groups>[]
+```
+
+Every match in `text`, in order and not overlapping; with a `limit`,
+at most that many.
+
+#### matches {#Regex.matches}
+
+```sk8
+constant matches = (self: Regex<$Groups>, text: string): boolean
+```
+
+Whether the whole of `text` fits: what a rule wants. Whether it occurs
+anywhere is `matchFirst(text) != null`.
+
+#### replace {#Regex.replace}
+
+```sk8
+constant replace = (self: Regex<$Groups>, text: string, to: Text<$Groups>, limit: integer | null = null): string
+```
+
+`text` with each match replaced by `to`; with a `limit`, only the first
+that many. `to` is text whose `{$name}` placeholders are the groups:
+`` isoDate.replace(text, `{$day}/{$month}/{$year}`) ``. Nothing else in
+it is special, so `$` and `\` are themselves, and a group that
+didn't take part writes nothing.
+
+#### split {#Regex.split}
+
+```sk8
+constant split = (self: Regex<$Groups>, text: string, limit: integer | null = null): string[]
+```
+
+The parts of `text` between matches; with a `limit`, at most that many
+parts, the last holding the rest.
+
+### Match {#Match}
+
+```sk8
+type Match<$Groups> = {
+    text: string,
+    start: integer,
+    groups: $Groups,
+}
+```
+
+A match: the text it covers, where that starts (in characters), and
+its named groups.
+
+## Functions and constants {#functions-and-constants}
+
+### regex {#regex}
+
+```sk8
+constant regex
+```
+
+Writes a [`Regex`](#Regex): regex`[a-z0-9]+`, its pattern checked when the
+program is checked, each hole escaped (a `string`) or spliced in (a
+`Regex`) when the expression runs.
+
+Source: `packages/skate/regex.sk8`
