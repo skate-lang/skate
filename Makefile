@@ -7,6 +7,7 @@
 #
 # `install` only copies what `make` built, so it never runs cargo as root.
 #   make uninstall [PREFIX=...]      removes exactly those programs
+#   make docs                        writes the std pages `skate doc` writes
 #   make hooks                       runs fmt/clippy on commit, tests on push
 #   make release [DRY_RUN=1]         releases the version main carries
 #                                    (see tools/release.sh)
@@ -29,7 +30,7 @@ BINDIR := $(patsubst ~%,$(HOME)%,$(PREFIX))/bin
 # Every crate with a src/main.rs is a program to install.
 PROGRAMS := $(patsubst crates/%/src/main.rs,%,$(wildcard crates/*/src/main.rs))
 
-.PHONY: build install uninstall test bless lint hooks release grammar retired zed-dev bench bench-checker bench-vm fuzz
+.PHONY: build install uninstall test bless lint docs hooks release grammar retired zed-dev bench bench-checker bench-vm fuzz
 
 build:
 	cargo build --release
@@ -86,6 +87,19 @@ grammar:
 # near enough to the mention to be about it. See tools/retired-names.py.
 retired:
 	python3 -I tools/retired-names.py
+
+# Writes the standard library's pages that `skate doc` writes: one for
+# each file of packages/skate/ with a `//!` comment, in the current
+# version's folder, docs/<minor>/std/. It's a Skate script,
+# tools/docs/generate.sk8, run with the programs just built: `skate`
+# first on its PATH, with `skate-doc` beside it. A test checks the
+# committed pages against `skate doc` (crates/skate-conformance/tests/
+# std_pages.rs), and the pre-commit hook runs it when a std file changes.
+DOCS_MINOR := $(shell sed -n 's/^version = "\([0-9]*\.[0-9]*\)\.[0-9]*"$$/\1/p' Cargo.toml | head -n 1)
+
+docs:
+	cargo build --quiet --bin skate --bin skate-run --bin skate-doc
+	PATH="$(CURDIR)/target/debug:$$PATH" target/debug/skate-run tools/docs/generate.sk8 $(DOCS_MINOR)
 
 hooks:
 	git config core.hooksPath .githooks

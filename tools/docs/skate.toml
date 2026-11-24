@@ -1,0 +1,23 @@
+[project]
+skate = '0.3'
+source = '.'
+
+# The script `make docs` runs: `generate.sk8` writes the standard
+# library's pages with `skate doc`, from the repository root.
+#
+#   make docs
+
+[profiles.production]
+workingDirectory = '../..'
+
+# It reads the version's contents for the standard library's pages,
+# and each standard-library file, to see whether it has a `//!`
+# comment, and writes its page under the version's folder.
+[files]
+read = ['docs/', 'packages/skate/']
+write = ['docs/']
+
+# `skate doc`, through the `skate` program found on `PATH`, which the
+# Makefile starts with the binaries it built.
+[commands]
+run = ['skate']

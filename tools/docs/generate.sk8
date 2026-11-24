@@ -1,0 +1,77 @@
+#!/usr/bin/env skate-run
+import @skate.command [Command, CommandOutput, ExitError, RunError];
+import @skate.io [FileReader, FileWriter, print, stderr];
+import @skate.toml [Toml];
+
+// The parts of `docs/<minor>/contents.toml` this script reads: the
+// standard library's are its pages under `std/`, one for each file.
+type Group = { pages: string[] };
+type Part = { id: string, groups: Group[] };
+type Contents = { parts: Part[] };
+
+// Every standard-library file, by the name its page has under `std/`,
+// in the order `minor`'s contents list them.
+constant listFiles = (minor: string): Result<string[], Error> => {
+    constant reader = try FileReader.open(`docs/{minor}/contents.toml`);
+    defer reader.close();
+    constant contents = try Toml.decode(Contents, try string(try reader.readAll()));
+    mutable files: string[] = [];
+    for (constant part in contents.parts) {
+        if (part.id == 'std') {
+            for (constant group in part.groups) {
+                for (constant page in group.pages) {
+                    files.push(page.replace('std/', ''));
+                }
+            }
+        }
+    }
+    return ok(files);
+};
+
+// `skate`, which runs `skate doc` from beside itself. It starts in the
+// standard library's folder, so a file is named as it is there.
+constant skate = Command.configure('skate', directory = 'packages/skate') ?? panic('skate');
+
+// Whether a standard-library file's text has a `//!` comment: a file
+// without one keeps its hand-written page. A `//!` anywhere but at
+// the top is an error (E0171), so a line starting with one is the file's.
+constant hasFileDoc = (text: string): boolean =>
+    text.split('\n').some((line) => line.startsWith('//!'));
+
+// The page `skate doc` writes for `file`, or its problems written out.
+constant writePage = (file: string): Result<string, RunError> => {
+    constant ran = skate.run(['doc', `{file}.sk8`, '--name', `@skate.{file}`]);
+    return match (ran) {
+        written: CommandOutput => ok(string(written.output) ?? panic('a page is text')),
+        failed: ExitError => {
+            stderr.write(failed.errorOutput) ?? panic('the problems');
+            fail failed;
+        },
+        failed: RunError => failure(failed),
+    };
+};
+
+/// Writes the standard library's pages that `skate doc` writes:
+/// `docs/<minor>/std/<file>.md` for each file of `packages/skate/` that
+/// has a `//!` comment. `make docs` runs it with the workspace's minor.
+export constant main = (minor: string): Result<void, Error> => {
+    mutable written = 0;
+    for (constant file in try listFiles(minor)) {
+        constant reader = try FileReader.open(`packages/skate/{file}.sk8`);
+        defer reader.close();
+        constant text = try string(try reader.readAll());
+        if (hasFileDoc(text)) {
+            constant page = try writePage(file);
+            constant path = `docs/{minor}/std/{file}.md`;
+            constant writer = try FileWriter.open(path, 'replace');
+            defer writer.close();
+            try writer.write(bytes(page));
+            try writer.flush();
+            print(`wrote {path}`);
+            written += 1;
+        }
+    }
+    if (written == 0) {
+        print('no standard-library file has a `//!` comment yet, so there was no page to write');
+    }
+};
