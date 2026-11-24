@@ -298,7 +298,21 @@ fn list_links(page: &Page) -> Vec<(usize, String)> {
             let Some(target) = after.strip_prefix('(') else {
                 continue;
             };
-            let Some(end) = target.find(')') else {
+            // A destination may hold balanced parentheses, as CommonMark
+            // allows: a hook's id is `@add(Duration,Duration)`.
+            let mut depth = 0;
+            let Some(end) = target.find(|c| match c {
+                '(' => {
+                    depth += 1;
+                    false
+                }
+                ')' if depth > 0 => {
+                    depth -= 1;
+                    false
+                }
+                ')' => true,
+                _ => false,
+            }) else {
                 continue;
             };
             let target = &target[..end];
