@@ -37,7 +37,7 @@ struct Server {
     host: String,
     /// The throwaway server's socket; `None` for one you run.
     socket: Option<PathBuf>,
-    _supervisor: Option<Mutex<Child>>,
+    _supervisor: Option<Mutex<Stops>>,
 }
 
 /// Straight to the terminal: the test harness captures `eprintln!`, and
@@ -46,7 +46,7 @@ fn shout(text: &str) {
     let _ = std::io::stderr().write_all(text.as_bytes());
 }
 
-fn bin_dir() -> Option<PathBuf> {
+fn find_bin_dir() -> Option<PathBuf> {
     let has = |dir: &Path| dir.join("redis-server").is_file();
     if let Some(dir) = std::env::var_os("SKATE_TEST_REDIS_BIN").map(PathBuf::from) {
         return has(&dir).then_some(dir);
@@ -54,7 +54,7 @@ fn bin_dir() -> Option<PathBuf> {
     std::env::split_paths(&std::env::var_os("PATH")?).find(|dir| has(dir))
 }
 
-fn server() -> Option<&'static Server> {
+fn share_server() -> Option<&'static Server> {
     static SERVER: OnceLock<Option<Server>> = OnceLock::new();
     SERVER.get_or_init(start).as_ref()
 }
@@ -73,7 +73,7 @@ fn start() -> Option<Server> {
             _supervisor: None,
         });
     }
-    let Some(bin) = bin_dir() else {
+    let Some(bin) = find_bin_dir() else {
         let required = std::env::var("SKATE_TEST_REDIS").is_ok_and(|v| v == "required");
         let banner = "\n\n==============================================================\n  \
              REDIS TESTS SKIPPED: no `redis-server` found.\n  \
@@ -85,48 +85,64 @@ fn start() -> Option<Server> {
         shout(banner);
         return None;
     };
-    let dir = std::env::temp_dir().join(format!("skate-redis-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("a temporary directory");
-    let port = free_port();
-    let socket = dir.join("redis.sock").display().to_string();
-    let supervisor = supervised(
-        &bin,
-        &dir,
-        &[
-            "--port",
-            &port.to_string(),
-            "--bind",
-            "127.0.0.1",
-            "--unixsocket",
-            &socket,
-            "--unixsocketperm",
-            "700",
-            "--enable-debug-command",
-            "local",
-        ],
+    // A port free when it's picked can be taken before Redis binds it,
+    // by a server another test starts, and then Redis stops at once:
+    // stopping its shell removes its directory, so each try has a
+    // directory of its own, on another port.
+    let mut taken = Vec::new();
+    for attempt in 0..5 {
+        let dir =
+            std::env::temp_dir().join(format!("skate-redis-{}-{attempt}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("a temporary directory");
+        let port = pick_free_port();
+        let socket = dir.join("redis.sock").display().to_string();
+        let supervisor = Stops(start_supervised(
+            &bin,
+            &dir,
+            &[
+                "--port",
+                &port.to_string(),
+                "--bind",
+                "127.0.0.1",
+                "--unixsocket",
+                &socket,
+                "--unixsocketperm",
+                "700",
+                "--enable-debug-command",
+                "local",
+            ],
+        ));
+        match wait_for_start(&dir, "Redis") {
+            Started::Ready => {
+                shout(&format!(
+                    "redis tests: a throwaway server on 127.0.0.1:{port}, in {}\n",
+                    dir.display()
+                ));
+                return Some(Server {
+                    host: format!("127.0.0.1:{port}"),
+                    socket: Some(dir.join("redis.sock")),
+                    _supervisor: Some(Mutex::new(supervisor)),
+                });
+            }
+            Started::UnknownSetting => panic!(
+                "Redis didn't know a setting it was given:\n{}",
+                std::fs::read_to_string(dir.join("log")).unwrap_or_default()
+            ),
+            Started::PortTaken(log) => taken.push(log),
+        }
+    }
+    panic!(
+        "Redis found each port it was given taken:\n{}",
+        taken.join("\n")
     );
-    assert!(
-        started(&dir, "Redis"),
-        "Redis didn't know a setting it was given:\n{}",
-        std::fs::read_to_string(dir.join("log")).unwrap_or_default()
-    );
-    shout(&format!(
-        "redis tests: a throwaway server on 127.0.0.1:{port}, in {}\n",
-        dir.display()
-    ));
-    Some(Server {
-        host: format!("127.0.0.1:{port}"),
-        socket: Some(dir.join("redis.sock")),
-        _supervisor: Some(Mutex::new(supervisor)),
-    })
 }
 
 /// `redis-server` from `bin` with `arguments`, keeping nothing on disk
 /// but its log in `dir` (and what it prints before it opens the log), run by a shell whose stdin is this process's
 /// pipe: when this process ends, or the `Child` is dropped, `read`
 /// returns, and the server is stopped and `dir` removed.
-fn supervised(bin: &Path, dir: &Path, arguments: &[&str]) -> Child {
+fn start_supervised(bin: &Path, dir: &Path, arguments: &[&str]) -> Child {
     let script = r#"
 bin="$1"; dir="$2"; shift 2
 "$bin/redis-server" "$@" --save "" --appendonly no --dir "$dir" --logfile "$dir/log" 2>"$dir/err" &
@@ -161,7 +177,7 @@ impl Drop for Stops {
     }
 }
 
-fn free_port() -> u16 {
+fn pick_free_port() -> u16 {
     TcpListener::bind("127.0.0.1:0")
         .and_then(|listener| listener.local_addr())
         .expect("a free port")
@@ -184,7 +200,7 @@ fn copy(from: &Path, to: &Path) {
 
 /// `skate test` on `corpus/redis/client`, with `REDIS_HOST` naming
 /// `host`, from a copy whose `skate.toml` lists it.
-fn client(host: &str) -> (String, i32) {
+fn run_client_project(host: &str) -> (String, i32) {
     let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/redis/client");
     let dir = tempfile::tempdir().expect("a copy of the project");
     copy(&from, dir.path());
@@ -206,23 +222,23 @@ fn client(host: &str) -> (String, i32) {
 
 #[test]
 fn the_client_project_passes_on_a_real_server() {
-    let Some(server) = server() else { return };
+    let Some(server) = share_server() else { return };
     // Without this, a project that ignored `REDIS_HOST` would pass by
     // reaching some other server.
-    let (nowhere, code) = client("127.0.0.1:1");
+    let (nowhere, code) = run_client_project("127.0.0.1:1");
     assert_ne!(code, 0, "a server that isn't there:\n{nowhere}");
     assert!(
         nowhere.contains("nothing is listening at 127.0.0.1:1"),
         "{nowhere}"
     );
-    let (report, code) = client(&server.host);
+    let (report, code) = run_client_project(&server.host);
     assert_eq!(code, 0, "{report}");
     assert!(report.contains(" 0 failed"), "{report}");
 }
 
 /// `skate test` on `examples/<name>`, with `REDIS_URL` naming the
 /// server at `host`, from a copy whose `skate.toml` lists it.
-fn example(name: &str, host: &str) -> (String, i32) {
+fn run_example(name: &str, host: &str) -> (String, i32) {
     let from = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../examples")
         .join(name);
@@ -252,8 +268,8 @@ fn example(name: &str, host: &str) -> (String, i32) {
 /// tests all run, and pass. `skate-serve`'s `channels.rs` serves it.
 #[test]
 fn the_chat_runs_on_a_real_server() {
-    let Some(server) = server() else { return };
-    let (report, code) = example("chat", &server.host);
+    let Some(server) = share_server() else { return };
+    let (report, code) = run_example("chat", &server.host);
     assert_eq!(code, 0, "{report}");
     assert!(report.contains("4 passed"), "{report}");
 }
@@ -267,8 +283,8 @@ fn the_chat_runs_on_a_real_server() {
 /// tests all run, and pass.
 #[test]
 fn the_inbox_runs_on_a_real_server() {
-    let Some(server) = server() else { return };
-    let (report, code) = example("inbox", &server.host);
+    let Some(server) = share_server() else { return };
+    let (report, code) = run_example("inbox", &server.host);
     assert_eq!(code, 0, "{report}");
     assert!(report.contains("4 passed"), "{report}");
 }
@@ -360,7 +376,7 @@ fn grant(project: &skate_semantics::Project) {
 /// and `count` say what `GET k` gave as text and as an integer, or how
 /// it failed; `ping` and `id` must succeed; `block` waits on a list
 /// nothing pushes to.
-fn client_program(url: &str, options: &str, config: &str) -> Program {
+fn load_client_program(url: &str, options: &str, config: &str) -> Program {
     let source = format!(
         r#"import @skate.errors [ConnectError, DecodeError];
 import @skate.redis [redis, CommandError, Redis, RedisCommand, RedisError];
@@ -448,7 +464,7 @@ struct Scripted {
     heard: Arc<Mutex<Vec<(String, usize)>>>,
 }
 
-fn scripted(hello: &[u8], answer: Answer) -> Scripted {
+fn start_scripted(hello: &[u8], answer: Answer) -> Scripted {
     let listener = TcpListener::bind("127.0.0.1:0").expect("a loopback port");
     let port = listener.local_addr().expect("its address").port();
     let accepted = Arc::new(AtomicUsize::new(0));
@@ -539,10 +555,10 @@ fn serve(
 }
 
 /// A program on a scripted listener answering `GET` with `answer`.
-fn hostile(answer: Answer, options: &str) -> (Scripted, Program) {
-    let listener = scripted(HELLO, answer);
+fn serve_hostile(answer: Answer, options: &str) -> (Scripted, Program) {
+    let listener = start_scripted(HELLO, answer);
     let host = format!("127.0.0.1:{}", listener.port);
-    let program = client_program(
+    let program = load_client_program(
         &format!("redis://{host}"),
         options,
         &format!("[network]\ndestinations = ['redis://{host}']\n"),
@@ -556,7 +572,7 @@ fn hostile(answer: Answer, options: &str) -> (Scripted, Program) {
 #[test]
 fn a_reply_announcing_two_billion_bytes_is_refused_before_any_is_read() {
     for announced in [&b"$2000000000\r\n"[..], b"*2147483647\r\n"] {
-        let (listener, program) = hostile(Answer::Send(announced.to_vec()), "");
+        let (listener, program) = serve_hostile(Answer::Send(announced.to_vec()), "");
         let started = Instant::now();
         assert_eq!(
             program.text("get"),
@@ -572,7 +588,7 @@ fn a_reply_announcing_two_billion_bytes_is_refused_before_any_is_read() {
 fn a_reply_nested_past_the_limit_is_refused() {
     let mut nested = b"*1\r\n".repeat(65);
     nested.extend_from_slice(b":1\r\n");
-    let (listener, program) = hostile(Answer::Send(nested), "");
+    let (listener, program) = serve_hostile(Answer::Send(nested), "");
     // The 65th array starts 64 headers of four bytes in.
     assert_eq!(
         program.text("count"),
@@ -584,7 +600,7 @@ fn a_reply_nested_past_the_limit_is_refused() {
 
 #[test]
 fn a_reply_cut_off_is_a_failed_call() {
-    let (listener, program) = hostile(Answer::CutOff(b"$10\r\nabc".to_vec()), "");
+    let (listener, program) = serve_hostile(Answer::CutOff(b"$10\r\nabc".to_vec()), "");
     assert_eq!(
         program.text("get"),
         "null: `GET k` failed: the server closed the connection partway through its reply, so the command ran"
@@ -602,7 +618,7 @@ fn a_reply_dripping_past_the_timeout_ends_at_the_timeout() {
         b"$20\r\n01234567890123456789\r\n".to_vec(),
         Duration::from_millis(100),
     );
-    let (listener, program) = hostile(dripped, ", timeout = Duration.fromMilliseconds(500)");
+    let (listener, program) = serve_hostile(dripped, ", timeout = Duration.fromMilliseconds(500)");
     let started = Instant::now();
     assert_eq!(
         program.text("get"),
@@ -621,7 +637,7 @@ fn a_reply_dripping_past_the_timeout_ends_at_the_timeout() {
 fn a_push_before_a_reply_is_skipped() {
     let mut pushed = b">2\r\n$10\r\ninvalidate\r\n*1\r\n$1\r\nk\r\n".to_vec();
     pushed.extend_from_slice(b":42\r\n");
-    let (listener, program) = hostile(Answer::Send(pushed), "");
+    let (listener, program) = serve_hostile(Answer::Send(pushed), "");
     assert_eq!(program.text("count"), "42");
     assert_eq!(program.text("ping"), "PONG");
     // Nothing broke, so the second run had the first one's connection.
@@ -666,9 +682,9 @@ fn a_refused_handshake_says_why() {
             "the server's answer to `HELLO` isn't the map a Redis server sends: check that it's a Redis server listening there",
         ),
     ] {
-        let listener = scripted(&hello, Answer::Send(b"$1\r\nv\r\n".to_vec()));
+        let listener = start_scripted(&hello, Answer::Send(b"$1\r\nv\r\n".to_vec()));
         let host = format!("127.0.0.1:{}", listener.port);
-        let program = client_program(
+        let program = load_client_program(
             &format!("redis://{host}"),
             "",
             &format!("[network]\ndestinations = ['redis://{host}']\n"),
@@ -679,9 +695,9 @@ fn a_refused_handshake_says_why() {
         assert_eq!(listener.accepted.load(Ordering::SeqCst), 2);
     }
     // And one that answers as Redis does is used, as a control.
-    let listener = scripted(&map("standalone"), Answer::Send(b"$1\r\nv\r\n".to_vec()));
+    let listener = start_scripted(&map("standalone"), Answer::Send(b"$1\r\nv\r\n".to_vec()));
     let host = format!("127.0.0.1:{}", listener.port);
-    let program = client_program(
+    let program = load_client_program(
         &format!("redis://{host}"),
         "",
         &format!("[network]\ndestinations = ['redis://{host}']\n"),
@@ -693,7 +709,7 @@ fn a_refused_handshake_says_why() {
 /// stops with its own timeout, promptly.
 #[test]
 fn the_runs_deadline_cuts_a_call_short() {
-    let (_listener, program) = hostile(Answer::Silence, "");
+    let (_listener, program) = serve_hostile(Answer::Silence, "");
     let limits = Limits {
         time: Some(Duration::from_millis(300)),
         ..LIMITS
@@ -718,7 +734,7 @@ fn a_reply_past_the_memory_limit_is_refused() {
     let mut big = b"$4000000\r\n".to_vec();
     big.resize(big.len() + 4_000_000, b'a');
     big.extend_from_slice(b"\r\n");
-    let (_listener, program) = hostile(Answer::Send(big), "");
+    let (_listener, program) = serve_hostile(Answer::Send(big), "");
     let tight = Limits {
         memory: Some(1_000_000),
         ..LIMITS
@@ -742,7 +758,7 @@ fn a_reply_past_the_memory_limit_is_refused() {
 /// each reply before sending the next. The replies come back in order.
 #[test]
 fn a_pipeline_sends_its_commands_in_one_write() {
-    let (listener, program) = hostile(Answer::Send(b":7\r\n".to_vec()), "");
+    let (listener, program) = serve_hostile(Answer::Send(b":7\r\n".to_vec()), "");
     assert_eq!(program.text("pipe"), "7,7,7");
     let heard = listener.heard.lock().unwrap().clone();
     let gets: Vec<usize> = heard
@@ -765,7 +781,7 @@ fn a_pipeline_sends_its_commands_in_one_write() {
 /// the run stops, before connecting.
 #[test]
 fn a_pipeline_of_no_commands_panics() {
-    let (listener, program) = hostile(Answer::Send(b":7\r\n".to_vec()), "");
+    let (listener, program) = serve_hostile(Answer::Send(b":7\r\n".to_vec()), "");
     let Err(trap) = program.run("empty", LIMITS) else {
         panic!("a pipeline of nothing was sent");
     };
@@ -782,7 +798,7 @@ fn a_pipeline_of_no_commands_panics() {
 #[test]
 fn a_pipeline_timing_out_partway_drops_its_connection() {
     let dripped = Answer::Drip(b":7\r\n".to_vec(), Duration::from_millis(100));
-    let (listener, program) = hostile(dripped, ", timeout = Duration.fromMilliseconds(600)");
+    let (listener, program) = serve_hostile(dripped, ", timeout = Duration.fromMilliseconds(600)");
     let started = Instant::now();
     assert_eq!(
         program.text("pipe"),
@@ -804,7 +820,7 @@ fn a_pipelines_replies_count_against_the_memory_limit_together() {
     let mut big = b"$1500000\r\n".to_vec();
     big.resize(big.len() + 1_500_000, b'a');
     big.extend_from_slice(b"\r\n");
-    let (_listener, program) = hostile(Answer::Send(big), "");
+    let (_listener, program) = serve_hostile(Answer::Send(big), "");
     let limit = Limits {
         memory: Some(2_500_000),
         ..LIMITS
@@ -829,9 +845,9 @@ fn a_pipelines_replies_count_against_the_memory_limit_together() {
 
 /// The program `client_program` makes for the real server, at `path`
 /// after its address.
-fn on_server(server: &Server, path: &str, options: &str) -> Program {
+fn load_on_server(server: &Server, path: &str, options: &str) -> Program {
     let host = &server.host;
-    client_program(
+    load_client_program(
         &format!("redis://{host}{path}"),
         options,
         &format!("[network]\ndestinations = ['redis://{host}']\n"),
@@ -842,8 +858,8 @@ fn on_server(server: &Server, path: &str, options: &str) -> Program {
 /// run's; one that timed out is closed, and never handed out again.
 #[test]
 fn a_connection_is_reused_by_the_next_run_and_a_timed_out_one_is_not() {
-    let Some(server) = server() else { return };
-    let program = on_server(server, "/6", ", timeout = Duration.fromMilliseconds(300)");
+    let Some(server) = share_server() else { return };
+    let program = load_on_server(server, "/6", ", timeout = Duration.fromMilliseconds(300)");
     let first = program.integer("id");
     assert_eq!(program.integer("id"), first);
     let function = program.loaded.entry_function("block").expect("block");
@@ -868,7 +884,7 @@ fn a_connection_is_reused_by_the_next_run_and_a_timed_out_one_is_not() {
 /// `looseGap` run `INCR`, a `SET` of 64 KB, and `INCR` again as one
 /// pipeline, atomic or not, and give how far apart the two counts are;
 /// `bump` is one `INCR` of the same key, from another connection.
-fn isolation_program(server: &Server) -> Program {
+fn load_isolation_program(server: &Server) -> Program {
     let host = &server.host;
     let source = format!(
         r#"import @skate.redis [redis, Redis, RedisCommand];
@@ -909,7 +925,7 @@ export constant reset = (): integer => cache.call(integer, redis`DEL isolation`)
 
 /// Runs `pairs` of `name` on four threads and as many `bump`s on four
 /// more, all at once: the gaps each pair saw, and the count at the end.
-fn concurrently(program: &Program, name: &str, pairs: usize) -> (Vec<i64>, i64) {
+fn run_concurrently(program: &Program, name: &str, pairs: usize) -> (Vec<i64>, i64) {
     program.integer("reset");
     let gaps = std::thread::scope(|scope| {
         let bumping: Vec<_> = (0..4)
@@ -951,12 +967,12 @@ fn concurrently(program: &Program, name: &str, pairs: usize) -> (Vec<i64>, i64) 
 /// isolation from a server too quiet to show its absence.
 #[test]
 fn no_other_command_runs_inside_an_atomic_pipeline() {
-    let Some(server) = server() else { return };
-    let program = isolation_program(server);
+    let Some(server) = share_server() else { return };
+    let program = load_isolation_program(server);
     let pairs = 50;
     let deadline = Instant::now() + Duration::from_secs(20);
     loop {
-        let (gaps, total) = concurrently(&program, "looseGap", pairs);
+        let (gaps, total) = run_concurrently(&program, "looseGap", pairs);
         assert_eq!(total, 4 * pairs as i64 * 3);
         if gaps.iter().any(|gap| *gap > 1) {
             break;
@@ -966,7 +982,7 @@ fn no_other_command_runs_inside_an_atomic_pipeline() {
             "no `INCR` landed inside a pipeline that isn't atomic, so this test can't show that an atomic one keeps them out"
         );
     }
-    let (gaps, total) = concurrently(&program, "atomicGap", pairs);
+    let (gaps, total) = run_concurrently(&program, "atomicGap", pairs);
     assert_eq!(gaps.len(), 4 * pairs);
     assert!(gaps.iter().all(|gap| *gap == 1), "{gaps:?}");
     assert_eq!(total, 4 * pairs as i64 * 3);
@@ -975,7 +991,7 @@ fn no_other_command_runs_inside_an_atomic_pipeline() {
 /// The server's own list of connections for database `database` that
 /// Skate opened (each names itself `skate`), from a connection of the
 /// test's own.
-fn connections(server: &Server, database: u32) -> usize {
+fn count_connections(server: &Server, database: u32) -> usize {
     let mut stream = TcpStream::connect(&server.host).expect("the server");
     stream
         .write_all(b"*2\r\n$6\r\nCLIENT\r\n$4\r\nLIST\r\n")
@@ -1007,8 +1023,8 @@ fn connections(server: &Server, database: u32) -> usize {
 /// wait in the pool and the seventeenth is closed.
 #[test]
 fn seventeen_runs_at_once_leave_sixteen_connections_idle() {
-    let Some(server) = server() else { return };
-    let program = on_server(server, "/7", "");
+    let Some(server) = share_server() else { return };
+    let program = load_on_server(server, "/7", "");
     let together = Barrier::new(18);
     let id = program.loaded.entry_function("id").expect("id");
     let ids = std::thread::scope(|scope| {
@@ -1027,7 +1043,7 @@ fn seventeen_runs_at_once_leave_sixteen_connections_idle() {
             })
             .collect();
         together.wait();
-        assert_eq!(connections(server, 7), 17);
+        assert_eq!(count_connections(server, 7), 17);
         together.wait();
         runs.into_iter()
             .map(|run| run.join().expect("a run"))
@@ -1035,10 +1051,10 @@ fn seventeen_runs_at_once_leave_sixteen_connections_idle() {
     });
     assert_eq!(ids.len(), 17, "each run had a connection of its own");
     let deadline = Instant::now() + Duration::from_secs(3);
-    while connections(server, 7) != 16 && Instant::now() < deadline {
+    while count_connections(server, 7) != 16 && Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(20));
     }
-    assert_eq!(connections(server, 7), 16);
+    assert_eq!(count_connections(server, 7), 16);
 }
 
 /// A handler that configures its own `Redis` in every request, rather
@@ -1050,7 +1066,7 @@ fn seventeen_runs_at_once_leave_sixteen_connections_idle() {
 /// its own connection. `programs`' `handles.rs` has the other services.
 #[test]
 fn a_redis_configured_in_every_run_reuses_one_connection_and_leaves_nothing() {
-    let Some(server) = server() else { return };
+    let Some(server) = share_server() else { return };
     let host = &server.host;
     let source = format!(
         r#"import @skate.redis [redis, Redis];
@@ -1076,7 +1092,7 @@ export constant keptId = (): integer => kept.call(integer, redis`CLIENT ID`) ?? 
         [first].into(),
         "every request used the first's connection"
     );
-    assert_eq!(connections(server, 14), 1);
+    assert_eq!(count_connections(server, 14), 1);
     assert_eq!(
         skate_std::kept(&format!("redis://{host}/14")),
         skate_std::Kept {
@@ -1087,7 +1103,7 @@ export constant keptId = (): integer => kept.call(integer, redis`CLIENT ID`) ?? 
     let kept = program.integer("keptId");
     assert_ne!(kept, first);
     assert_eq!(program.integer("keptId"), kept);
-    assert_eq!(connections(server, 15), 1);
+    assert_eq!(count_connections(server, 15), 1);
     assert_eq!(
         skate_std::kept(&format!("redis://{host}/15")),
         skate_std::Kept {
@@ -1102,13 +1118,13 @@ export constant keptId = (): integer => kept.call(integer, redis`CLIENT ID`) ?? 
 /// refused, since it leads out of the grant.
 #[test]
 fn a_unix_socket_connects_and_a_link_out_of_its_grant_is_refused() {
-    let Some(server) = server() else { return };
+    let Some(server) = share_server() else { return };
     let Some(socket) = &server.socket else {
         shout("redis tests: no socket for a server you run; the socket test is skipped\n");
         return;
     };
     let socket = socket.display().to_string();
-    let program = client_program(
+    let program = load_client_program(
         &format!("unix://{socket}?db=2"),
         "",
         &format!("[files]\nwrite = ['{socket}']\n"),
@@ -1119,7 +1135,7 @@ fn a_unix_socket_connects_and_a_link_out_of_its_grant_is_refused() {
     let link = granted.path().join("redis.sock");
     std::os::unix::fs::symlink(&socket, &link).expect("a link");
     let link = link.display().to_string();
-    let program = client_program(
+    let program = load_client_program(
         &format!("unix://{link}"),
         "",
         &format!("[files]\nwrite = ['{}/']\n", granted.path().display()),
@@ -1136,7 +1152,7 @@ fn a_unix_socket_connects_and_a_link_out_of_its_grant_is_refused() {
 }
 
 /// `der` as PEM, for `redis-server` and `rootCertificate` to read.
-fn pem(label: &str, der: &[u8]) -> String {
+fn encode_pem(label: &str, der: &[u8]) -> String {
     const DIGITS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut text = String::new();
     for chunk in der.chunks(3) {
@@ -1163,7 +1179,7 @@ fn pem(label: &str, der: &[u8]) -> String {
 }
 
 /// A throwaway certificate authority: what signs, and its certificate.
-fn authority(name: &str) -> rcgen::CertifiedIssuer<'static, rcgen::KeyPair> {
+fn make_authority(name: &str) -> rcgen::CertifiedIssuer<'static, rcgen::KeyPair> {
     let key = rcgen::KeyPair::generate().expect("a key");
     let mut params = rcgen::CertificateParams::new(Vec::<String>::new()).expect("parameters");
     params.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
@@ -1186,11 +1202,11 @@ struct Tls {
     _server: Stops,
 }
 
-fn tls_server() -> Option<Tls> {
-    let bin = bin_dir()?;
+fn start_tls_server() -> Option<Tls> {
+    let bin = find_bin_dir()?;
     let certs = tempfile::tempdir().expect("a folder for the certificates");
-    let signer = authority("Skate test authority");
-    let other = authority("Another authority");
+    let signer = make_authority("Skate test authority");
+    let other = make_authority("Another authority");
     let server_key = rcgen::KeyPair::generate().expect("a key");
     let certified = rcgen::CertificateParams::new(vec!["localhost".to_string()])
         .expect("parameters")
@@ -1201,36 +1217,52 @@ fn tls_server() -> Option<Tls> {
         std::fs::write(&path, text).expect("a certificate file");
         path.display().to_string()
     };
-    let ca = write("ca.pem", pem("CERTIFICATE", signer.der()));
-    let other = write("other.pem", pem("CERTIFICATE", other.der()));
-    let cert = write("server.pem", pem("CERTIFICATE", certified.der()));
+    let ca = write("ca.pem", encode_pem("CERTIFICATE", signer.der()));
+    let other = write("other.pem", encode_pem("CERTIFICATE", other.der()));
+    let cert = write("server.pem", encode_pem("CERTIFICATE", certified.der()));
     let private = write(
         "server.key",
-        pem("PRIVATE KEY", &server_key.serialize_der()),
+        encode_pem("PRIVATE KEY", &server_key.serialize_der()),
     );
-    let dir = tempfile::tempdir().expect("a folder for the server");
-    let port = free_port().to_string();
-    let server = Stops(supervised(
-        &bin,
-        dir.path(),
-        &[
-            "--port",
-            "0",
-            "--bind",
-            "127.0.0.1",
-            "--tls-port",
-            &port,
-            "--tls-cert-file",
-            &cert,
-            "--tls-key-file",
-            &private,
-            "--tls-ca-cert-file",
-            &ca,
-            "--tls-auth-clients",
-            "no",
-        ],
-    ));
-    if !started(dir.path(), "Redis with TLS") {
+    // A port found taken is tried again on another, as `start` does;
+    // the shell removes the server's folder when it stops, so each try
+    // has a folder of its own.
+    let mut taken = Vec::new();
+    let (dir, port, server) = loop {
+        assert!(
+            taken.len() < 5,
+            "Redis with TLS found each port it was given taken:\n{}",
+            taken.join("\n")
+        );
+        let dir = tempfile::tempdir().expect("a folder for the server");
+        let port = pick_free_port().to_string();
+        let server = Stops(start_supervised(
+            &bin,
+            dir.path(),
+            &[
+                "--port",
+                "0",
+                "--bind",
+                "127.0.0.1",
+                "--tls-port",
+                &port,
+                "--tls-cert-file",
+                &cert,
+                "--tls-key-file",
+                &private,
+                "--tls-ca-cert-file",
+                &ca,
+                "--tls-auth-clients",
+                "no",
+            ],
+        ));
+        match wait_for_start(dir.path(), "Redis with TLS") {
+            Started::PortTaken(log) => taken.push(log),
+            started => break (dir, port, (started, server)),
+        }
+    };
+    let (started, server) = server;
+    if started != Started::Ready {
         let required = std::env::var("SKATE_TEST_REDIS").is_ok_and(|v| v == "required");
         let banner = "\n\n==============================================================\n  \
              REDIS TLS TESTS SKIPPED: this `redis-server` was built without TLS.\n  \
@@ -1250,21 +1282,36 @@ fn tls_server() -> Option<Tls> {
     })
 }
 
-/// Waits for the server in `dir` to accept connections, or to say it
-/// doesn't know a setting it was given, as a build without TLS says of
-/// `--tls-port`: `false` then.
-fn started(dir: &Path, what: &str) -> bool {
+/// How a server started.
+#[derive(Debug, PartialEq)]
+enum Started {
+    /// It accepts connections.
+    Ready,
+    /// It doesn't know a setting it was given, as a build without TLS
+    /// says of `--tls-port`.
+    UnknownSetting,
+    /// Its port was taken between picking it and binding it, and it
+    /// stopped: the log, to report if every try finds the same.
+    PortTaken(String),
+}
+
+/// Waits for the server in `dir` to accept connections, to say it
+/// doesn't know a setting it was given, or to stop for a taken port.
+fn wait_for_start(dir: &Path, what: &str) -> Started {
     let deadline = Instant::now() + Duration::from_secs(30);
     loop {
         let log = std::fs::read_to_string(dir.join("log")).unwrap_or_default();
         let err = std::fs::read_to_string(dir.join("err")).unwrap_or_default();
         if log.contains("Ready to accept connections") {
-            return true;
+            return Started::Ready;
         }
         // Redis 8 logs the settings it didn't know; older servers print
         // `Bad directive` and stop before opening the log.
         if log.contains("Unresolved Configuration") || err.contains("Bad directive") {
-            return false;
+            return Started::UnknownSetting;
+        }
+        if log.contains("Address already in use") {
+            return Started::PortTaken(log);
         }
         assert!(
             Instant::now() < deadline,
@@ -1282,12 +1329,14 @@ fn started(dir: &Path, what: &str) -> bool {
 /// TLS at all.
 #[test]
 fn rediss_is_verified_and_a_refusal_says_why() {
-    let Some(server) = server() else { return };
+    let Some(server) = share_server() else { return };
     if server.socket.is_none() {
         shout("redis tests: no `redis-server` of the tests' own; the TLS test is skipped\n");
         return;
     }
-    let Some(tls) = tls_server() else { return };
+    let Some(tls) = start_tls_server() else {
+        return;
+    };
     let (port, ca, other) = (&tls.port, &tls.ca, &tls.other);
     let at = |url: &str, root: Option<&str>| {
         let (option, files) = match root {
@@ -1297,7 +1346,7 @@ fn rediss_is_verified_and_a_refusal_says_why() {
             ),
             None => (String::new(), String::new()),
         };
-        let program = client_program(
+        let program = load_client_program(
             url,
             &option,
             &format!("[network]\ndestinations = ['{url}']\n{files}"),
@@ -1331,7 +1380,7 @@ fn rediss_is_verified_and_a_refusal_says_why() {
     // The tests' plain server, on `rediss://`: it reads the handshake's
     // first bytes as the start of a command, and waits for the rest.
     let plain = format!("rediss://{}", server.host);
-    let waiting = client_program(
+    let waiting = load_client_program(
         &plain,
         &format!(", rootCertificate = '{ca}', timeout = Duration.fromMilliseconds(300)"),
         &format!("[network]\ndestinations = ['{plain}']\n[files]\nread = ['{ca}']\n"),
@@ -1346,7 +1395,7 @@ fn rediss_is_verified_and_a_refusal_says_why() {
 
 /// `words` sent to database `database` on a connection of the test's
 /// own, and the reply.
-fn command(server: &Server, database: u32, words: &[&str]) -> Frame {
+fn send_command(server: &Server, database: u32, words: &[&str]) -> Frame {
     let mut stream = TcpStream::connect(&server.host).expect("the server");
     let mut out = Vec::new();
     skate_resp::encode(&["SELECT", &database.to_string()], &mut out);
@@ -1376,8 +1425,8 @@ fn command(server: &Server, database: u32, words: &[&str]) -> Frame {
 }
 
 /// Whether `key` is in database `database`.
-fn exists(server: &Server, database: u32, key: &str) -> bool {
-    match command(server, database, &["EXISTS", key]) {
+fn check_exists(server: &Server, database: u32, key: &str) -> bool {
+    match send_command(server, database, &["EXISTS", key]) {
         Frame::Integer(n) => n == 1,
         other => panic!("`EXISTS` answered {other:?}"),
     }
@@ -1389,7 +1438,7 @@ fn exists(server: &Server, database: u32, key: &str) -> bool {
 /// run takes the lock at once.
 #[test]
 fn a_lock_is_given_back_when_its_run_ends_however_it_ends() {
-    let Some(server) = server() else { return };
+    let Some(server) = share_server() else { return };
     let host = &server.host;
     let source = format!(
         r#"import @skate.redis [Redis];
@@ -1413,7 +1462,7 @@ export constant crash = (): string => {{
         &format!("[network]\ndestinations = ['redis://{host}']\n"),
     );
     for (name, key) in [("keep", "lock:kept"), ("crash", "lock:crashed")] {
-        command(server, 5, &["DEL", key]);
+        send_command(server, 5, &["DEL", key]);
         let function = program.loaded.entry_function(name).expect("the function");
         {
             let mut run = program.loaded.run(LIMITS);
@@ -1425,13 +1474,19 @@ export constant crash = (): string => {{
                 assert_eq!(trap.kind, TrapKind::Panic, "{trap}");
                 assert_eq!(trap.message, "the handler failed");
             }
-            assert!(exists(server, 5, key), "{name}: held while the run lasts");
+            assert!(
+                check_exists(server, 5, key),
+                "{name}: held while the run lasts"
+            );
         }
-        assert!(!exists(server, 5, key), "{name}: given back at its end");
+        assert!(
+            !check_exists(server, 5, key),
+            "{name}: given back at its end"
+        );
     }
     // Given back in this process too: taken again, at once.
     assert_eq!(program.text("keep"), "kept");
-    assert!(!exists(server, 5, "lock:kept"));
+    assert!(!check_exists(server, 5, "lock:kept"));
 }
 
 /// The program two processes share one session through, on database
@@ -1440,7 +1495,7 @@ export constant crash = (): string => {{
 /// the same with `RedisBackend`'s lock swapped for this process's own.
 /// `start` begins the session and gives its identifier; `total` reads
 /// the count.
-fn counter_program(server: &Server, database: u32) -> Program {
+fn load_counter_program(server: &Server, database: u32) -> Program {
     let host = &server.host;
     let source = format!(
         r#"import @skate.http [Headers, Request, Response];
@@ -1547,7 +1602,7 @@ const UPDATES: usize = 50;
 /// for the word to go, then runs `function` on the session `UPDATES`
 /// times, a run each, as a request each would be, and says how many
 /// failed and why.
-fn worker(job: &str) {
+fn run_worker(job: &str) {
     let mut parts = job.split(' ');
     let (Some(host), Some(function), Some(id)) = (parts.next(), parts.next(), parts.next()) else {
         panic!("a job of a host, a function and a session: {job}");
@@ -1557,7 +1612,7 @@ fn worker(job: &str) {
         socket: None,
         _supervisor: None,
     };
-    let program = counter_program(&server, 10);
+    let program = load_counter_program(&server, 10);
     println!("worker: ready");
     let mut go = String::new();
     std::io::stdin().read_line(&mut go).expect("the word to go");
@@ -1570,7 +1625,7 @@ fn worker(job: &str) {
 
 /// Two OS processes each read, increment and save one new session
 /// `UPDATES` times, at once: the count the session ends with.
-fn two_processes(server: &Server, program: &Program, function: &str) -> i64 {
+fn run_two_processes(server: &Server, program: &Program, function: &str) -> i64 {
     use std::io::BufRead;
     let id = program.text("start");
     let mut children: Vec<_> = (0..2)
@@ -1627,12 +1682,12 @@ fn two_processes(server: &Server, program: &Program, function: &str) -> i64 {
 #[test]
 fn two_processes_sharing_a_session_never_lose_an_update() {
     if let Ok(job) = std::env::var(WORKER) {
-        return worker(&job);
+        return run_worker(&job);
     }
-    let Some(server) = server() else { return };
-    let program = counter_program(server, 10);
-    let shared = two_processes(server, &program, "bumpShared");
-    let local = two_processes(server, &program, "bumpLocal");
+    let Some(server) = share_server() else { return };
+    let program = load_counter_program(server, 10);
+    let shared = run_two_processes(server, &program, "bumpShared");
+    let local = run_two_processes(server, &program, "bumpLocal");
     shout(&format!(
         "redis tests: two processes, {UPDATES} changes each to one session: {shared} kept with the server's lock, {local} with each process's own\n"
     ));
@@ -1648,7 +1703,7 @@ fn two_processes_sharing_a_session_never_lose_an_update() {
 /// results the cases declare, and keep their sessions in Redis.
 #[test]
 fn the_session_cases_give_their_results_on_redis() {
-    let Some(server) = server() else { return };
+    let Some(server) = share_server() else { return };
     let host = &server.host;
     let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/features");
     for (case, database) in [
@@ -1680,7 +1735,7 @@ fn the_session_cases_give_their_results_on_redis() {
             swap("DatabaseBackend({ db })", "RedisBackend({ redis: db })");
         }
         assert!(!source.contains("Database"), "{case}: a database is left");
-        command(server, database, &["FLUSHDB"]);
+        send_command(server, database, &["FLUSHDB"]);
         let program = Program::new(
             &source,
             &format!("[network]\ndestinations = ['redis://{host}']\n"),
@@ -1695,7 +1750,7 @@ fn the_session_cases_give_their_results_on_redis() {
             .call(main, Vec::new())
             .unwrap_or_else(|trap| panic!("{case} stopped: {trap}"));
         assert_eq!(run.render(&value), expect, "{case}");
-        match command(server, database, &["DBSIZE"]) {
+        match send_command(server, database, &["DBSIZE"]) {
             Frame::Integer(n) => assert!(n > 0, "{case}: nothing was kept in Redis"),
             other => panic!("`DBSIZE` answered {other:?}"),
         }
