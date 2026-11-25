@@ -287,6 +287,14 @@ do for you.
 
 ### Other changes
 
+- **`embedFolder('docs')` embeds every file under a folder**, in the
+  folders below too, as an `EmbeddedFile[]` ordered by path, compared
+  byte by byte (`@skate.embed`). Each file is read by `embedFile`'s
+  rules; a name starting with `.` anywhere under the folder, a path
+  naming a file (E0657) and a folder with no files (E0658) are
+  errors. The development server watches the whole folder, and
+  `skate check app.sk8r` lists its files among the embedded ones.
+
 - **A file newly embedded and saved again as its reload finished is
   rebuilt for.** The development server recorded such a file as it
   read it after the reload, so a save in between was taken as already
