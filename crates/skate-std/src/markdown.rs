@@ -15,7 +15,7 @@
 //!   and `-`, since it becomes a class;
 //! - a heading's level moves down by `topHeading - 1`, up to `<h6>`;
 //! - a heading that ends in a written `{#id}` gets that `id`, the first
-//!   time the id is used (see [`with_written_ids`]).
+//!   time the id is used (see [`add_written_ids`]).
 //!
 //! No `id` is generated: one could shadow the page's own.
 
@@ -55,7 +55,7 @@ fn options() -> Options {
 /// `text` as HTML, `#` written as `<h{top}>`.
 pub(crate) fn render(text: &str, top: usize) -> String {
     let mut events = Vec::new();
-    let mut parser = with_written_ids(text).into_iter();
+    let mut parser = add_written_ids(text).into_iter();
     // Whether each open link was written: a refused one leaves out its
     // `</a>` as well as its `<a>`.
     let mut links = Vec::new();
@@ -143,7 +143,7 @@ pub(crate) fn render(text: &str, top: usize) -> String {
 ///
 /// A repeated id stays on the first heading, and the later ones lose
 /// the braces but get no id.
-fn with_written_ids(text: &str) -> Vec<Event<'_>> {
+fn add_written_ids(text: &str) -> Vec<Event<'_>> {
     let mut written = find_written_ids(text);
     let mut used = HashSet::new();
     let mut events = Vec::new();
