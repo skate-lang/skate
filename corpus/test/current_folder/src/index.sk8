@@ -1,0 +1,8 @@
+import @skate.embed [embedFile];
+import @skate.sql [Database];
+
+// Both read from the folder holding `skate.toml`. `Database.configure`
+// opens nothing: it checks the path against `[files]`, from the
+// profile's working directory, and fails the load if it can't.
+export constant greeting = embedFile('assets/greeting.txt');
+export constant db = try Database.configure('sqlite:notes.sqlite');

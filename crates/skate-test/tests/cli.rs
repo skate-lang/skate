@@ -34,7 +34,7 @@ fn reports_passing_failing_and_stopped_files() {
     };
     insta::glob!("../../../corpus/test", "*/skate.toml", |config| {
         let (report, code) = run(config, &[]);
-        let report = without_kept_folders(&report);
+        let report = strip_kept_folders(&report);
         let name = config
             .parent()
             .and_then(|dir| dir.file_name())
@@ -52,7 +52,7 @@ fn reports_passing_failing_and_stopped_files() {
 
 /// The folders a report says it kept for failed tests, removed, and the
 /// report with each path written as `<folder>`, which is new every run.
-fn without_kept_folders(report: &str) -> String {
+fn strip_kept_folders(report: &str) -> String {
     const KEPT: &str = "its files: ";
     report
         .lines()
@@ -127,7 +127,7 @@ fn the_examples_pass() {
         if ON_A_SERVER.iter().any(|(listed, _)| *listed == name) {
             continue;
         }
-        for config in example_projects(&path) {
+        for config in list_example_projects(&path) {
             let (report, code) = run(&config, &[]);
             assert_eq!(code, 0, "{}:\n{report}", config.display());
         }
@@ -136,7 +136,7 @@ fn the_examples_pass() {
 
 /// The `skate.toml` of the example project at `path`, or, for a folder
 /// of projects such as `examples/first-app/`, each of its projects'.
-fn example_projects(path: &Path) -> Vec<std::path::PathBuf> {
+fn list_example_projects(path: &Path) -> Vec<std::path::PathBuf> {
     let config = path.join("skate.toml");
     if config.exists() {
         return vec![config];
@@ -157,8 +157,9 @@ fn example_projects(path: &Path) -> Vec<std::path::PathBuf> {
 /// one, so a step that stops passing fails it.
 #[test]
 fn the_first_app_steps_are_examples() {
-    let steps =
-        example_projects(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/first-app"));
+    let steps = list_example_projects(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/first-app"),
+    );
     assert_eq!(steps.len(), 8, "{steps:?}");
 }
 
@@ -166,10 +167,13 @@ fn the_first_app_steps_are_examples() {
 /// all) is that project: its folder is the empty path, which once made
 /// a working directory with no name ("the working directory  doesn't
 /// exist") and an `embedFile` find nothing, where `.` and the full path
-/// worked. The guestbook embeds files and opens a database.
+/// worked. `corpus/test/current_folder` does both: it embeds a file,
+/// which without the fix to the project's folder finds none (E0651),
+/// and configures a database listed under `[files]`, which without the
+/// fix to the working directory fails to load.
 #[test]
 fn a_bare_skate_toml_is_the_project_in_the_current_directory() {
-    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/guestbook");
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/test/current_folder");
     for args in [&["skate.toml"][..], &[], &["."]] {
         let output = Command::new(env!("CARGO_BIN_EXE_skate-test"))
             .args(args)
@@ -364,7 +368,7 @@ fn a_mistake_in_the_settings_stops_before_running() {
 /// A project whose one test passes only under the profile whose
 /// `payments` it expects: development's and production's differ, so the
 /// result says which profile's parameters the program read.
-fn parameters_project(expected: &str) -> tempfile::TempDir {
+fn write_parameters_project(expected: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("a directory");
     std::fs::write(
         dir.path().join("skate.toml"),
@@ -396,12 +400,12 @@ test('reads its profile', () => {{
 /// read production's parameters by leaving the flag out.
 #[test]
 fn tests_read_development_parameters_unless_told_otherwise() {
-    let (report, code) = run(parameters_project("sandbox").path(), &[]);
+    let (report, code) = run(write_parameters_project("sandbox").path(), &[]);
     assert_eq!(code, 0, "{report}");
-    let (report, code) = run(parameters_project("live").path(), &[]);
+    let (report, code) = run(write_parameters_project("live").path(), &[]);
     assert_eq!(code, 1, "not production by default:\n{report}");
     let (report, code) = run(
-        parameters_project("live").path(),
+        write_parameters_project("live").path(),
         &["--profile", "production"],
     );
     assert_eq!(code, 0, "{report}");
@@ -410,7 +414,7 @@ fn tests_read_development_parameters_unless_told_otherwise() {
 #[test]
 fn an_unknown_profile_stops_before_running() {
     let output = Command::new(env!("CARGO_BIN_EXE_skate-test"))
-        .arg(parameters_project("sandbox").path())
+        .arg(write_parameters_project("sandbox").path())
         .args(["--profile", "staging"])
         .output()
         .expect("skate-test runs");
@@ -426,7 +430,7 @@ fn an_unknown_profile_stops_before_running() {
 /// shown, and the code isn't read (its type error isn't reported).
 #[test]
 fn a_project_for_a_later_skate_runs_no_tests() {
-    let (later, running) = (later_skate(), skate_config::toolchain());
+    let (later, running) = (read_later_skate(), skate_config::toolchain());
     let dir = tempfile::tempdir().expect("a directory");
     std::fs::write(
         dir.path().join("skate.toml"),
@@ -643,7 +647,7 @@ test('a handler lasts only its own test', () => {{
 }
 
 /// A Skate later than this one: a project naming it is refused.
-fn later_skate() -> skate_config::SkateVersion {
+fn read_later_skate() -> skate_config::SkateVersion {
     let running = skate_config::toolchain();
     skate_config::SkateVersion {
         minor: running.minor + 1,
