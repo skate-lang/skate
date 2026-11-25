@@ -407,6 +407,41 @@ Profiles       production (the default)
     assert_eq!(program["profiles"][0]["websockets"]["maximum"], 1024);
 }
 
+/// A folder `embedFolder` embedded is listed file by file among a built
+/// program's embedded files, by path, from the program alone: the folder
+/// is gone when it's checked. Hashes from `shasum -a 256`.
+#[test]
+fn a_compiled_file_lists_an_embedded_folders_files() {
+    let dir = write_project(
+        "",
+        "import @skate.embed [embedFolder];\n\nconstant pages = embedFolder('pages');\n\nexport constant main = (): integer => pages.length;\n",
+    );
+    std::fs::create_dir_all(dir.path().join("pages/a")).unwrap();
+    std::fs::write(dir.path().join("pages/b.txt"), "bb\n").unwrap();
+    std::fs::write(dir.path().join("pages/a/one.txt"), "1\n").unwrap();
+    let project = skate_semantics::Project::from_config(&dir.path().join("skate.toml")).unwrap();
+    let file = dir.path().join("app.sk8r");
+    std::fs::write(&file, skate_program::compile(&project).unwrap().to_bytes()).unwrap();
+    std::fs::remove_dir_all(dir.path().join("pages")).unwrap();
+
+    let output = check(&[file.as_os_str()]);
+    assert!(output.status.success(), "{}", read_stderr(&output));
+    let text = String::from_utf8(output.stdout).unwrap();
+    let embedded: Vec<&str> = text
+        .lines()
+        .skip_while(|line| !line.starts_with("Embedded"))
+        .take_while(|line| !line.is_empty())
+        .collect();
+    assert_eq!(
+        embedded,
+        [
+            "Embedded       pages/a/one.txt   2 bytes   sha256 4355a46b19d348dc…",
+            "               pages/b.txt   3 bytes   sha256 a81c31ac62620b92…",
+        ],
+        "{text}"
+    );
+}
+
 /// `skate check` checks every file in the project, imported or not, so
 /// a type error in a file nothing imports is reported while editing;
 /// the same project still builds, and the `.sk8r` lists only the files
