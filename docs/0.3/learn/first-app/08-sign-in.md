@@ -1,21 +1,22 @@
-# Signing in
+# Accounts and signing in
 
-The last step lets a visitor sign in. The app remembers who they are between requests in a **session**: what the app knows about one visitor, kept on the server, while the visitor's browser holds only a random identifier in a cookie. Saying hello now needs a signed-in visitor, and uses their name, so the home page's form becomes a button, and the name is asked for on a sign-in page instead.
+The last step gives visitors accounts. A visitor signs up with a name and a password, and the app keeps the name and a **hash** of the password: a one-way scramble that can check a password later but can't be turned back into it, so the database never holds the password itself. Signing in looks the account up by name and checks the password against the hash.
+
+The app remembers who signed in between requests in a **session**: what the app knows about one visitor, kept on the server, while the visitor's browser holds only a random identifier in a cookie. Saying hello now needs a signed-in visitor, and uses their name, so the home page's form becomes a button, and the name comes from the visitor's account instead.
 
 A **step** checks that the visitor is signed in. It's a function that runs before the handlers of the routes added after it, and either answers itself (here, by sending the browser to sign in) or calls `next` to go on to the handler.
 
-Signing in here asks only for a name, so anyone can sign in as anyone. A real app checks a password too, with [`hashPassword`](../../std/crypto.md#hashPassword) and [`verifyPassword`](../../std/crypto.md#verifyPassword); the rest of what follows stays the same.
-
 ## The code {#code}
 
-`skate.toml` and `assets/site.css` are unchanged: the sessions are kept in the same database file as the names. `src/index.sk8` adds the sessions, the sign-in page, signing in and out, and the step:
+`skate.toml` and `assets/site.css` are unchanged: the accounts and the sessions are kept in the same database file as the names. `src/index.sk8` adds the accounts table, the sign-up and sign-in pages, signing up, in and out, the sessions, and the step:
 
 <!-- example: examples/first-app/08-sign-in/src/index.sk8 -->
 ```sk8
+import @skate.crypto [hashPassword, verifyPassword];
 import @skate.embed [embedFile];
 import @skate.errors [Validator];
 import @skate.html [html, Html, Page];
-import @skate.http [Application, Handler, Request, Response, Route, Routes];
+import @skate.http [Application, Conflict, Forbidden, Handler, Request, Response, Route, Routes];
 import @skate.session [SessionStore];
 import @skate.sql [sql, Database];
 
@@ -40,14 +41,21 @@ export type Context = { db: Database, sessions: SessionStore<Visitor> };
 // who is signed in.
 type SignedIn extends Context = { visitor: Visitor };
 
-// What the sign-in form sends: its fields, by name.
-type SignInForm = { name: string };
+// What the sign-up and sign-in forms send: their fields, by name. A
+// `Secret` can't be shown, logged or compared by accident.
+type AccountForm = { name: string, password: Secret<string> };
 
-// What a name must be beyond its type: each rule is a path into the
-// form, what must hold, and what to tell the visitor when it doesn't.
-constant signInRules = Validator.create(SignInForm)
+// What a new account must be beyond its type: each rule is a path into
+// the form, what must hold, and what to tell the visitor when it
+// doesn't. `reveal` is the one way to what a `Secret` holds.
+constant signUpRules = Validator.create(AccountForm)
     .require('/name', (form) => form.name.trim().length > 0, 'can\'t be empty')
-    .require('/name', (form) => form.name.length <= 40, 'can be 40 characters at most');
+    .require('/name', (form) => form.name.length <= 40, 'can be 40 characters at most')
+    .require(
+        '/password',
+        (form) => form.password.reveal().length >= 8,
+        'needs 8 characters or more',
+    );
 
 // The greeting's page, as a route of its own, so a link to it can be
 // built: `helloRoute.fill({ name: 'Ada' })` is `'/hello/Ada'`.
@@ -79,7 +87,8 @@ constant renderHome = (visitor: Visitor | null, names: string[]): Html =>
     <ul>{names.map(renderName)}</ul>`,
     );
 
-constant renderSignInLink = (): Html => html`<p><a href="/sign-in">Sign in</a> to say hello.</p>`;
+constant renderSignInLink = (): Html =>
+    html`<p><a href="/sign-in">Sign in</a> or <a href="/sign-up">sign up</a> to say hello.</p>`;
 
 constant renderSignedIn = (visitor: Visitor): Html => html`<p>Signed in as {visitor.name}.</p>
 <form method="post" action="/hello"><button type="submit">Say hello</button></form>
@@ -94,12 +103,14 @@ constant renderName = (name: string): Html =>
 constant renderHello = (name: string): Html =>
     renderPage(`Hello, {name}!`, html`<p><a href="/">Back</a></p>`);
 
-constant renderSignIn = (): Html =>
+// The sign-up and sign-in pages: the same form, posted to `action`.
+constant renderAccountForm = (title: string, action: string): Html =>
     renderPage(
-        'Sign in',
-        html`<form method="post" action="/sign-in">
+        title,
+        html`<form method="post" action="{action}">
         <label>Your name <input name="name" required></label>
-        <button type="submit">Sign in</button>
+        <label>Password <input name="password" type="password" required></label>
+        <button type="submit">{title}</button>
     </form>`,
     );
 
@@ -127,24 +138,65 @@ constant handleHello = (
     response: Response,
 ): Result<Response, Error> => ok(response.setHtml(renderHello(request.params.name)));
 
+// `GET /sign-up`.
+constant handleSignUpPage = (request: Request, response: Response): Result<Response, Error> =>
+    ok(response.setHtml(renderAccountForm('Sign up', '/sign-up')));
+
+// `POST /sign-up`, from the sign-up form. A form that doesn't fit
+// `AccountForm`, or breaks a rule, is answered 422. Only the password's
+// hash is kept, never the password. The table allows each name once:
+// a name already taken adds no row, and is answered 409 with the
+// reason.
+constant handleSignUp = (
+    request: Request,
+    response: Response,
+    context: Context,
+): Result<Response, Error> => {
+    constant form = try request.decodeForm(AccountForm, rules = signUpRules);
+    constant name = form.name.trim();
+    constant passwordHash = hashPassword(form.password);
+    constant added = try context.db.execute(
+        sql`INSERT INTO accounts (name, password_hash) VALUES ({name}, {passwordHash})
+            ON CONFLICT (name) DO NOTHING`,
+    );
+    fail Conflict({ reason: `the name {name} is taken` }) if (added.affectedRows == 0);
+    return ok(response.redirect('/sign-in'));
+};
+
 // `GET /sign-in`.
 constant handleSignInPage = (request: Request, response: Response): Result<Response, Error> =>
-    ok(response.setHtml(renderSignIn()));
+    ok(response.setHtml(renderAccountForm('Sign in', '/sign-in')));
 
-// `POST /sign-in`, from the sign-in form. A form that doesn't fit
-// `SignInForm`, or breaks a rule, is answered 422. `lock` waits until
-// no other request is changing the session; `save` keeps the visitor
-// and sets the cookie, and `renew = true` gives the session a new
-// identifier, so one planted in the browser before signing in is
-// worthless.
+// `POST /sign-in`, from the sign-in form. `verifyPassword` is given the
+// stored hash, or `null` for a name with no account, and takes as long
+// either way; a wrong password and an unknown name get the same
+// answer, so the form doesn't say which names have an account. A hash
+// made with older settings is replaced while the password is at hand.
+// `lock` waits until no other request is changing the session; `save`
+// keeps the visitor and sets the cookie, and `renew = true` gives the
+// session a new identifier, so one planted in the browser before
+// signing in is worthless.
 constant handleSignIn = (
     request: Request,
     response: Response,
     context: Context,
 ): Result<Response, Error> => {
-    constant form = try request.decodeForm(SignInForm, rules = signInRules);
+    constant form = try request.decodeForm(AccountForm);
+    constant name = form.name.trim();
+    constant stored = try context.db.fetchOneOrNull(
+        string,
+        sql`SELECT password_hash FROM accounts WHERE name = {name}`,
+    );
+    constant checked = try verifyPassword(form.password, stored);
+    fail Forbidden({ reason: 'wrong name or password' }) if (checked == 'incorrect');
+    if (checked == 'outdated') {
+        constant passwordHash = hashPassword(form.password);
+        try context.db.execute(
+            sql`UPDATE accounts SET password_hash = {passwordHash} WHERE name = {name}`,
+        );
+    }
     constant session = try context.sessions.lock(request);
-    constant saved = try session.save(response, Visitor({ name: form.name.trim() }), renew = true);
+    constant saved = try session.save(response, Visitor({ name }), renew = true);
     return ok(saved.redirect('/'));
 };
 
@@ -197,6 +249,8 @@ constant handleGreeting = (
 constant routes = Routes.create(Context)
     .add('GET', '/', handleHome)
     .add('GET', '/hello/:name', handleHello)
+    .add('GET', '/sign-up', handleSignUpPage)
+    .add('POST', '/sign-up', handleSignUp)
     .add('GET', '/sign-in', handleSignInPage)
     .add('POST', '/sign-in', handleSignIn)
     .add('POST', '/sign-out', handleSignOut)
@@ -204,13 +258,22 @@ constant routes = Routes.create(Context)
     .addStep(requireVisitor)
     .add('POST', '/hello', handleGreeting);
 
-// Creates the table, once, before the first request. If it fails, the
-// server doesn't start, and says why. The sessions make their own.
+// Creates the tables, once, before the first request. If it fails,
+// the server doesn't start, and says why. `UNIQUE` has the database
+// refuse a second account with the same name. The sessions make their
+// own table.
 constant prepare = (context: Context): Result<void, Error> => {
     try context.db.execute(
         sql`CREATE TABLE IF NOT EXISTS greetings (
             id INTEGER PRIMARY KEY,
             name TEXT NOT NULL
+        )`,
+    );
+    try context.db.execute(
+        sql`CREATE TABLE IF NOT EXISTS accounts (
+            id INTEGER PRIMARY KEY,
+            name TEXT NOT NULL UNIQUE,
+            password_hash TEXT NOT NULL
         )`,
     );
 };
@@ -228,7 +291,7 @@ export constant app = Application.create(
 );
 ```
 
-The tests sign in as a browser does: they keep the cookie a response sets, and send it back with the next request. `src/index.test.sk8`:
+The tests sign up and sign in as a browser does: they send the forms, keep the cookie a response sets, and send it back with the next request. `src/index.test.sk8`:
 
 <!-- example: examples/first-app/08-sign-in/src/index.test.sk8 -->
 ```sk8
@@ -238,7 +301,7 @@ The tests sign in as a browser does: they keep the cookie a response sets, and s
 
 import @skate.http [Headers, Request, Response];
 import @skate.session [SessionStore];
-import @skate.sql [Database];
+import @skate.sql [sql, Database];
 import @skate.test [assert, assertEqual, createResponse, describe, test];
 import index [app, Context, Visitor];
 
@@ -266,9 +329,21 @@ constant get = (context: Context, path: string, cookie: string = ''): Response =
 constant post = (context: Context, path: string, cookie: string = ''): Response =>
     send(context, Request.create('POST', path, headers = Headers({ cookie })));
 
-// What a browser sends when the sign-in form is filled in.
-constant signIn = (context: Context, name: string): Response =>
-    send(context, Request.create('POST', '/sign-in').setForm(type { name: string }, { name }));
+// What a browser sends when the sign-up or sign-in form is filled in.
+// A form's fields are text: the password is a plain `string` here.
+type Filled = { name: string, password: string };
+
+constant signUp = (context: Context, name: string, password: string): Response =>
+    send(context, Request.create('POST', '/sign-up').setForm(Filled, { name, password }));
+
+constant signIn = (context: Context, name: string, password: string): Response =>
+    send(context, Request.create('POST', '/sign-in').setForm(Filled, { name, password }));
+
+// A visitor with an account, signed in: the cookie their browser keeps.
+constant signInAs = (context: Context, name: string): string => {
+    signUp(context, name, 'correct horse');
+    return readCookie(signIn(context, name, 'correct horse'));
+};
 
 // The cookie a browser keeps from a response, as it sends it back:
 // `name=value`, without the attributes after the first `;`.
@@ -278,27 +353,89 @@ constant readCookie = (sent: Response): string =>
 // A body is `bytes`; these are text the app wrote.
 constant readText = (sent: Response): string => string(sent.body) ?? panic('the body is text');
 
+describe('signing up', () => {
+    test('keeps the account, and sends the visitor to sign in', () => {
+        constant context = createContext();
+        constant sent = signUp(context, ' Ada ', 'correct horse');
+        assertEqual(sent.status, 303);
+        assertEqual(sent.headers.get('location'), '/sign-in');
+        // Only the hash is kept, made with this release's settings.
+        constant stored = context.db.fetchOne(
+            string,
+            sql`SELECT password_hash FROM accounts WHERE name = 'Ada'`,
+        ) ??
+            panic('the account is kept');
+        assert(stored.startsWith('$pbkdf2-sha512$i=220000,'));
+        assert(stored.contains('correct horse') == false);
+    });
+    test('refuses a name that\'s taken, and keeps the first account', () => {
+        constant context = createContext();
+        signUp(context, 'Ada', 'correct horse');
+        constant sent = signUp(context, 'Ada', 'battery staple');
+        assertEqual(sent.status, 409);
+        assertEqual(readText(sent), 'the name Ada is taken');
+        assertEqual(signIn(context, 'Ada', 'correct horse').status, 303);
+        assertEqual(signIn(context, 'Ada', 'battery staple').status, 403);
+    });
+    test('refuses an empty name and a short password', () => {
+        constant sent = signUp(createContext(), '   ', 'horse');
+        assertEqual(sent.status, 422);
+        assertEqual(
+            readText(sent),
+            '`/name` can\'t be empty; `/password` needs 8 characters or more',
+        );
+    });
+});
+
 describe('signing in', () => {
     test('keeps the visitor in a session', () => {
         constant context = createContext();
-        constant sent = signIn(context, ' Ada ');
+        signUp(context, 'Ada', 'correct horse');
+        constant sent = signIn(context, ' Ada ', 'correct horse');
         assertEqual(sent.status, 303);
         assertEqual(sent.headers.get('location'), '/');
         assert(readText(get(context, '/', readCookie(sent))).contains('<p>Signed in as Ada.</p>'));
     });
-    test('refuses an empty name', () => {
-        constant sent = signIn(createContext(), '   ');
-        assertEqual(sent.status, 422);
-        assertEqual(readText(sent), '`/name` can\'t be empty');
+    test('refuses a wrong password and an unknown name alike', () => {
+        constant context = createContext();
+        signUp(context, 'Ada', 'correct horse');
+        constant wrong = signIn(context, 'Ada', 'Correct horse');
+        constant unknown = signIn(context, 'Grace', 'correct horse');
+        assertEqual(wrong.status, 403);
+        assertEqual(readText(wrong), 'wrong name or password');
+        assertEqual(unknown.status, 403);
+        assertEqual(readText(unknown), 'wrong name or password');
+        assertEqual(wrong.headers.get('set-cookie'), null);
+        assertEqual(unknown.headers.get('set-cookie'), null);
+    });
+    test('replaces a hash made with older settings', () => {
+        constant context = createContext();
+        // 'Correct Horse', hashed with 1,000 iterations, not 220,000.
+        constant older = '$pbkdf2-sha512$i=1000,l=32$AAECAwQFBgcICQoLDA0ODw$mOhMEwdJcyu7ncDalB8xm+BmHGx/V8ugy/XBu5I+cJ8';
+        context.db.execute(
+            sql`INSERT INTO accounts (name, password_hash) VALUES ('Ada', {older})`,
+        ) ??
+            panic('the account is kept');
+        assertEqual(signIn(context, 'Ada', 'Correct Horse').status, 303);
+        constant stored = context.db.fetchOne(
+            string,
+            sql`SELECT password_hash FROM accounts WHERE name = 'Ada'`,
+        ) ??
+            panic('the account is kept');
+        assert(stored.startsWith('$pbkdf2-sha512$i=220000,'));
+        assertEqual(signIn(context, 'Ada', 'Correct Horse').status, 303);
     });
     test('is offered to a visitor who isn\'t signed in', () => {
-        assert(readText(get(createContext(), '/')).contains('<a href="/sign-in">Sign in</a>'));
+        constant home = readText(get(createContext(), '/'));
+        assert(home.contains('<a href="/sign-in">Sign in</a> or <a href="/sign-up">sign up</a>'));
     });
     test('ends at signing out', () => {
         constant context = createContext();
-        constant cookie = readCookie(signIn(context, 'Ada'));
+        constant cookie = signInAs(context, 'Ada');
+        assert(readText(get(context, '/', cookie)).contains('Signed in as Ada.'));
         assertEqual(post(context, '/sign-out', cookie).status, 303);
         assert(readText(get(context, '/', cookie)).contains('Signed in') == false);
+        assertEqual(post(context, '/hello', cookie).headers.get('location'), '/sign-in');
     });
 });
 
@@ -312,8 +449,8 @@ describe('saying hello', () => {
     });
     test('keeps the visitor\'s name, newest first, and sends them to the greeting', () => {
         constant context = createContext();
-        post(context, '/hello', readCookie(signIn(context, 'Ada')));
-        constant sent = post(context, '/hello', readCookie(signIn(context, 'Grace')));
+        post(context, '/hello', signInAs(context, 'Ada'));
+        constant sent = post(context, '/hello', signInAs(context, 'Grace'));
         assertEqual(sent.headers.get('location'), '/hello/Grace');
         constant home = readText(get(context, '/'));
         assert(
@@ -337,6 +474,7 @@ describe('every page', () => {
         constant link = '<link rel="stylesheet" href="/site.css">';
         assert(readText(get(context, '/')).contains(link));
         assert(readText(get(context, '/sign-in')).contains(link));
+        assert(readText(get(context, '/sign-up')).contains(link));
         constant stylesheet = get(context, '/site.css');
         assertEqual(stylesheet.status, 200);
         assertEqual(stylesheet.headers.get('content-type'), 'text/css; charset=utf-8');
@@ -350,16 +488,22 @@ test('answers 404 where there is no page', () => {
 
 ## Run it {#run}
 
-At <http://127.0.0.1:8080/>, the page offers to sign in. Sign in with a name, and the home page says who you are, with a button to say hello and one to sign out. Signing out forgets the session, and the browser its cookie. Asked without signing in, `curl -i -X POST http://127.0.0.1:8080/hello` is sent to `/sign-in`. `skate test` runs nine tests.
+At <http://127.0.0.1:8080/>, the page offers to sign in or sign up. Sign up with a name and a password of 8 characters or more, and you're sent to sign in. Sign in, and the home page says who you are, with a button to say hello and one to sign out. A wrong password and a name with no account are both answered `wrong name or password`, and signing up with a name that's taken is answered `the name Ada is taken`. Signing out forgets the session, and the browser its cookie. Asked without signing in, `curl -i -X POST http://127.0.0.1:8080/hello` is sent to `/sign-in`. `skate test` runs thirteen tests.
 
 ## What's new {#names}
 
+- **`name TEXT NOT NULL UNIQUE`** has the database refuse a second account with the same name, and **`ON CONFLICT (name) DO NOTHING`** makes that refusal add no row instead of failing, so **`added.affectedRows == 0`** says the name is taken. Two visitors signing up with one name at once can't both get it, as they could if the app looked first and inserted after ([`execute`](../../std/sql.md#Database.execute), [`Executed`](../../std/sql.md#Executed)).
+- **`Secret<string>`** holds the password from the form: it can't reach a page, the log or `==` by accident, and **`reveal()`** is the one way to the text, here to count its characters ([`Secret`](../../std/secret.md#Secret), [*Secrets*](../../std/secret.md#secrets)).
+- **`hashPassword(form.password)`** gives the text to store: the hash, with the settings it was made with inside it ([`hashPassword`](../../std/crypto.md#hashPassword)).
+- **`verifyPassword(form.password, stored)`** checks a password against a stored hash, and answers `'correct'`, `'incorrect'` or `'outdated'`: right, but hashed with other settings than this release's, so the app stores a new hash while it has the password. `stored` is `null` for a name with no account, and the check takes as long, so neither the answer nor its time says which names have one ([`verifyPassword`](../../std/crypto.md#verifyPassword), [`PasswordCheck`](../../std/crypto.md#PasswordCheck)).
+- **`fetchOneOrNull`** reads the one row a query finds, or `null` for none ([`fetchOneOrNull`](../../std/sql.md#Database.fetchOneOrNull)).
+- **`fail Conflict({ reason: … })`** and **`fail Forbidden({ reason: … })`** refuse a request with a status, 409 and 403, and a message for the visitor, which `answer` sends ([*Refusals and errors*](../../std/http.md#refusals)).
 - **`SessionStore.create(Visitor, db)`** keeps sessions holding a `Visitor` each, in the database given. Making it does no I/O: the table is made by the first request that uses a session ([`SessionStore.create`](../../std/session.md#SessionStore.create), [*How a session is kept*](../../std/session.md#keeping)).
 - **`context.sessions.read(request)`** gives the visitor's data, or `null` when they aren't signed in. **`lock`** waits until no other request is changing the session, and **`save`** stores the data and sets the cookie on the response. `renew = true` gives the session a new identifier at sign-in, so one planted in a browser beforehand is worthless. **`remove`** ends it ([`read`](../../std/session.md#SessionStore.read), [`lock`](../../std/session.md#SessionStore.lock), [`save`](../../std/session.md#Session.save), [`remove`](../../std/session.md#Session.remove)).
 - **`Visitor | null`** is a value that's a `Visitor` or nothing, and `(visitor == null) ? … : …` chooses between two values. After `visitor == null` is ruled out, `visitor` is a `Visitor` ([*Unions, absence and type tests*](../../language/unions.md)).
 - **`requireVisitor`** is a step: a handler with a `next` before its context. **`.addStep(requireVisitor)`** runs it before every route added after it, so `POST /hello` is the only route it guards ([`addStep`](../../std/http.md#Routes.addStep), [*Steps*](../../std/http.md#steps)).
 - **`type SignedIn extends Context = { visitor: Visitor }`** is a context with one more field. The step builds one, `SignedIn({ ...context, visitor })`, and hands it to `next`, so a handler added after the step can take a `SignedIn` and read `context.visitor`. A handler that takes a `SignedIn` anywhere else is an error from `skate check`, which names the step to add before it ([*Records*](../../language/records.md)).
-- **`return … if (…)`** returns only when the condition holds ([*Control flow*](../../language/control-flow.md)).
+- **`return … if (…)`** and **`fail … if (…)`** leave only when the condition holds ([*Control flow*](../../language/control-flow.md)).
 - **The forms post with no token**, and that's safe: the routes refuse a form another site's page sends, and the session's cookie isn't sent with one ([*Cross-origin requests*](../../std/http.md#cross-origin)).
 
 ## Where to go next {#next}
