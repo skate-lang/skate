@@ -44,6 +44,19 @@ constant animated = html`<svg><a href="/"><set attributeName="href" to="{x}"/></
 constant scheme = html`<a href="java{x}">link</a>`;
 constant joinedUrl = html`<a href="{x}{x}">link</a>`;
 
+// Holes a client library would run, each help showing the tag
+// rewritten to read the value from a `data-*` attribute: a name in a
+// string, a field path's last name hyphenated, a number read with
+// `Number`, two holes in one tag, JSON made code with `js:`, and a
+// filter. A call names no attribute, so its help stays general.
+constant user = { firstName: 'Ada', age: 36 };
+constant alpine = html`<button x-on:click="greet('{x}')">Greet</button>`;
+constant alpinePath = html`<p x-data="\{ name: '{user.firstName}', age: {user.age} }"></p>`;
+constant htmxHandler = html`<button hx-on:click="alert('{user.firstName}')">x</button>`;
+constant htmxValues = html`<button hx-post="/like" hx-vals='\{"id": "{x}"}'>Like</button>`;
+constant htmxFilter = html`<div hx-trigger="keyup[key == '{x}']"></div>`;
+constant notAPath = html`<span x-text="{x.toUpperCase()}"></span>`;
+
 // Markup where text goes, and values that can't be shown.
 constant inAttribute = html`<p title="{markup}"></p>`;
 constant inTextarea = html`<textarea>{markup}</textarea>`;

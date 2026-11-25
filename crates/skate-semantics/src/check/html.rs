@@ -61,7 +61,7 @@ impl Checker<'_> {
                 .iter()
                 .filter(|e| !unparsed(e.primary.segment))
             {
-                let diagnostic = self.html_error(&sources, error);
+                let diagnostic = self.html_error(node, &sources, &values, error);
                 self.analysis.diagnostics.push(diagnostic);
             }
             return self.error_expr(node);
@@ -428,7 +428,13 @@ impl Checker<'_> {
     }
 
     /// A parser error as a diagnostic in the file.
-    fn html_error(&self, sources: &[Source], error: &HtmlError) -> Diagnostic {
+    fn html_error(
+        &self,
+        node: &SyntaxNode,
+        sources: &[Source],
+        values: &[Option<(SyntaxNode, Expr)>],
+        error: &HtmlError,
+    ) -> Diagnostic {
         let file = self.file();
         let at = |loc: &Loc| crate::collect::span(file, place(sources, loc.segment, &loc.range));
         let mut diagnostic = Diagnostic::error(error.code, error.message.clone())
@@ -439,8 +445,16 @@ impl Checker<'_> {
         for note in &error.notes {
             diagnostic = diagnostic.note(note.clone());
         }
-        for help in &error.helps {
+        let rewritten = error
+            .data_help
+            .as_ref()
+            .and_then(|help| self.data_help(node, sources, values, help));
+        let kept = error.helps.len() - usize::from(rewritten.is_some());
+        for help in &error.helps[..kept] {
             diagnostic = diagnostic.help(help.clone());
+        }
+        if let Some(help) = rewritten {
+            diagnostic = diagnostic.help(help);
         }
         if let Some(fix) = &error.fix {
             // Where an end tag belongs is a guess; the other fixes keep
@@ -458,4 +472,136 @@ impl Checker<'_> {
         }
         diagnostic
     }
+
+    /// The help that shows a start tag rewritten to read each hole a
+    /// client library would run from a `data-*` attribute:
+    /// `<button data-name="{name}" x-on:click="greet($el.dataset.name)">`.
+    /// `None` unless each hole is a name or a field path, which names
+    /// its attribute, holding a `string` or a number, which an
+    /// attribute can carry.
+    fn data_help(
+        &self,
+        node: &SyntaxNode,
+        sources: &[Source],
+        values: &[Option<(SyntaxNode, Expr)>],
+        help: &skate_html::DataHelp,
+    ) -> Option<String> {
+        let source = node.ancestors().last()?.text().to_string();
+        let span = |loc: &Loc| place(sources, loc.segment, &loc.range);
+        let tag = span(&help.tag.0).start..span(&help.tag.1).end;
+        let types = &self.sig.types;
+        // The edits, by where they start in the file, and the `data-*`
+        // attributes, each once.
+        let mut edits: Vec<(Range<usize>, String)> = Vec::new();
+        let mut attributes: Vec<(String, String)> = Vec::new();
+        for read in &help.reads {
+            let (from, to) = read.replace.as_ref()?;
+            let (value, expr) = values.get(read.hole)?.as_ref()?;
+            let name = path_end(value)?;
+            let written = source.get(place(sources, read.hole, &(0..0)))?.to_string();
+            let attribute = data_attribute(&name);
+            match attributes.iter().find(|(a, _)| *a == attribute) {
+                Some((_, other)) if *other != written => return None,
+                Some(_) => {}
+                None if help.attributes.contains(&attribute) => return None,
+                None => attributes.push((attribute.clone(), written)),
+            }
+            let key = dataset_key(&attribute["data-".len()..]);
+            let read_text = format!("{}.{key}", read.dataset);
+            let read_text = if expr.ty == types.string {
+                read_text
+            } else if expr.ty == types.integer || expr.ty == types.float {
+                format!("Number({read_text})")
+            } else {
+                return None;
+            };
+            edits.push((span(from).start..span(to).end, read_text));
+        }
+        let insert = span(&help.insert).start;
+        let added: String = attributes
+            .iter()
+            .map(|(attribute, written)| format!(" {attribute}=\"{written}\""))
+            .collect();
+        edits.push((insert..insert, added));
+        for prefix in &help.script_prefixes {
+            let at = span(prefix).start;
+            edits.push((at..at, "js:".into()));
+        }
+        edits.sort_by_key(|(range, _)| (range.start, range.end));
+        let mut out = String::new();
+        let mut at = tag.start;
+        for (range, text) in edits {
+            if range.start < at || range.end > tag.end {
+                return None;
+            }
+            out.push_str(source.get(at..range.start)?);
+            out.push_str(&text);
+            at = range.end;
+        }
+        out.push_str(source.get(at..tag.end)?);
+        let what = if help.reads.len() == 1 {
+            "the value in a `data-*` attribute"
+        } else {
+            "each value in a `data-*` attribute"
+        };
+        Some(format!("pass {what} and read it there:\n{out}"))
+    }
+}
+
+/// The last name of a hole that is a name or a field path
+/// (`user.firstName`), which names its `data-*` attribute.
+fn path_end(value: &SyntaxNode) -> Option<String> {
+    match value.kind() {
+        NAME_REF => Some(name_text(value)),
+        FIELD_EXPR => {
+            let mut children = value.children();
+            let base = children.next()?;
+            let name = children.next()?;
+            let tokens_ok = value
+                .children_with_tokens()
+                .filter_map(|element| element.into_token())
+                .all(|token| token.kind() == DOT || token.kind().is_trivia());
+            if !tokens_ok || name.kind() != NAME_REF || children.next().is_some() {
+                return None;
+            }
+            path_end(&base)?;
+            Some(name_text(&name))
+        }
+        _ => None,
+    }
+}
+
+/// A `data-*` attribute's name for a Skate name: `firstName` is
+/// `data-first-name`.
+fn data_attribute(name: &str) -> String {
+    let mut out = String::from("data-");
+    for (i, c) in name.chars().enumerate() {
+        if c.is_ascii_uppercase() {
+            if i > 0 {
+                out.push('-');
+            }
+            out.push(c.to_ascii_lowercase());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// What `dataset` calls a `data-*` attribute, from the name after
+/// `data-`, as the HTML standard says: a `-` before a lowercase letter
+/// is dropped and the letter uppercased (`first-name` is `firstName`).
+fn dataset_key(name: &str) -> String {
+    let mut out = String::new();
+    let mut chars = name.chars().peekable();
+    while let Some(c) = chars.next() {
+        match chars.peek() {
+            Some(next) if c == '-' && next.is_ascii_lowercase() => {
+                out.push(next.to_ascii_uppercase());
+                chars.next();
+            }
+            _ => out.push(c),
+        }
+    }
+    out
 }
