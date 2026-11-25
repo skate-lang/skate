@@ -11,16 +11,34 @@
 
 use skate_conformance::{GeneratedPage, list_generated_pages, read_docs_version, root};
 
+/// Every page from one analysis of the standard library, with every
+/// file read from `packages/skate/`, rather than one a page: each is
+/// what `skate doc` writes from its file, since the copies built in are
+/// those files (`skate_doc::render_std_pages`).
 #[test]
 fn every_generated_page_is_current() {
-    for generated in list_generated_pages() {
-        let source = std::fs::read_to_string(root().join(&generated.source))
-            .unwrap_or_else(|error| panic!("{}: {error}", generated.source));
-        let committed = std::fs::read_to_string(root().join(page_path(&generated))).ok();
-        if let Err(message) = compare_page(&generated, &source, committed.as_deref()) {
-            panic!("{message}");
+    let generated = list_generated_pages();
+    let sources: Vec<String> = generated
+        .iter()
+        .map(|generated| {
+            std::fs::read_to_string(root().join(&generated.source))
+                .unwrap_or_else(|error| panic!("{}: {error}", generated.source))
+        })
+        .collect();
+    let given: Vec<(&str, &str, &str)> = generated
+        .iter()
+        .zip(&sources)
+        .map(|(generated, source)| (generated.module, generated.source.as_str(), source.as_str()))
+        .collect();
+    let written = skate_doc::render_std_pages(&given, 1);
+    let mut stale = Vec::new();
+    for (generated, written) in generated.iter().zip(written) {
+        let committed = std::fs::read_to_string(root().join(page_path(generated))).ok();
+        if let Err(message) = compare_written(generated, written, committed.as_deref()) {
+            stale.push(message);
         }
     }
+    assert!(stale.is_empty(), "{}", stale.join("\n\n"));
 }
 
 /// `docs/0.3/std/toml.md`, from the repository root.
@@ -35,21 +53,30 @@ fn compare_page(
     source: &str,
     committed: Option<&str>,
 ) -> Result<(), String> {
+    let written = skate_doc::render_std_page(generated.module, &generated.source, source, 1);
+    compare_written(generated, written, committed)
+}
+
+/// [`compare_page`] for the page `skate doc` wrote, or its refusal.
+fn compare_written(
+    generated: &GeneratedPage,
+    written: Result<String, skate_doc::Refusal>,
+    committed: Option<&str>,
+) -> Result<(), String> {
     let page = page_path(generated);
-    let written = skate_doc::render_std_page(generated.module, &generated.source, source, 1)
-        .map_err(|refusal| {
-            let problems = match refusal {
-                skate_doc::Refusal::Problems { files, diagnostics } => {
-                    skate_diagnostics::render_human(&diagnostics, &files, false)
-                }
-                other => format!("{other:?}"),
-            };
-            format!(
-                "`skate doc` can't write {page} from {}:\n\n{problems}Fix them, then run \
+    let written = written.map_err(|refusal| {
+        let problems = match refusal {
+            skate_doc::Refusal::Problems { files, diagnostics } => {
+                skate_diagnostics::render_human(&diagnostics, &files, false)
+            }
+            other => format!("{other:?}"),
+        };
+        format!(
+            "`skate doc` can't write {page} from {}:\n\n{problems}Fix them, then run \
                  `make docs`.",
-                generated.source
-            )
-        })?;
+            generated.source
+        )
+    })?;
     match committed {
         Some(committed) if committed == written => Ok(()),
         Some(committed) => {

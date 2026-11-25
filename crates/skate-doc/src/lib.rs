@@ -146,11 +146,8 @@ pub fn render_std_page(
     source: &str,
     top_heading: usize,
 ) -> Result<String, Refusal> {
-    assert!(
-        STD_FILES.iter().any(|(module, _)| *module == name),
-        "`{name}` is a standard-library file"
-    );
-    let (program, file) = build_program(name, path, source);
+    let (program, files) = build_program(&[(name, path, source)]);
+    let file = files[0];
     let parse = skate_syntax::parse(source);
     if !parse.errors().is_empty() {
         return Err(Refusal::Problems {
@@ -159,12 +156,75 @@ pub fn render_std_page(
         });
     }
     let analysis = skate_semantics::analyze(&program);
-    let errors: Vec<Diagnostic> = analysis
+    let errors = find_errors(&analysis);
+    write_checked(
+        &program,
+        &analysis,
+        file,
+        errors,
+        &describe_std_site(name),
+        top_heading,
+    )
+}
+
+/// The pages of several standard-library files, each `(name, path,
+/// source)` as [`render_std_page`] takes them, in their order, from one
+/// analysis of the standard library with every one of them read in
+/// place of the copy built in. While the copies built in are what
+/// `sources` hold, as they are for the files Skate was built from,
+/// each page is what [`render_std_page`] writes for its file, and the
+/// standard library is checked once instead of once a page. A file
+/// that doesn't parse has each page written on its own, since that's
+/// where its errors would show.
+///
+/// # Panics
+///
+/// When a name isn't a standard-library file's.
+pub fn render_std_pages(
+    sources: &[(&str, &str, &str)],
+    top_heading: usize,
+) -> Vec<Result<String, Refusal>> {
+    let parses = sources
+        .iter()
+        .all(|(_, _, source)| skate_syntax::parse(source).errors().is_empty());
+    if !parses {
+        return sources
+            .iter()
+            .map(|(name, path, source)| render_std_page(name, path, source, top_heading))
+            .collect();
+    }
+    let (program, files) = build_program(sources);
+    let analysis = skate_semantics::analyze(&program);
+    let errors = find_errors(&analysis);
+    sources
+        .iter()
+        .zip(files)
+        .map(|((name, _, _), file)| {
+            write_checked(
+                &program,
+                &analysis,
+                file,
+                errors.clone(),
+                &describe_std_site(name),
+                top_heading,
+            )
+        })
+        .collect()
+}
+
+/// The errors checking found.
+fn find_errors(analysis: &Analysis) -> Vec<Diagnostic> {
+    analysis
         .diagnostics
         .iter()
         .filter(|d| d.level == Level::Error)
         .cloned()
-        .collect();
+        .collect()
+}
+
+/// Where the standard-library file imported as `name` has its page,
+/// among the others'.
+fn describe_std_site(name: &str) -> Site {
     let pages = STD_FILES
         .iter()
         .map(|(module, _)| {
@@ -172,7 +232,7 @@ pub fn render_std_page(
             (module.to_string(), page)
         })
         .collect();
-    let site = Site {
+    Site {
         title: name.to_string(),
         import: if NEVER_IMPORTED.contains(&name) {
             Import::Never("Built in: never imported.")
@@ -189,8 +249,7 @@ pub fn render_std_page(
         pages,
         import_paths: HashMap::new(),
         std: true,
-    };
-    write_checked(&program, &analysis, file, errors, &site, top_heading)
+    }
 }
 
 /// The page of `path`, a file of the project whose `skate.toml` is
@@ -433,30 +492,44 @@ pub fn has_file_doc(source: &str) -> bool {
         .any(|comment| matches!(comment.target, skate_syntax::docs::DocTarget::File))
 }
 
-/// The standard library with the file `name` read from `path` instead of
-/// the copy built in, its doc comments collected: the program the page
-/// is written from, and that file's id.
-fn build_program(name: &str, path: &str, source: &str) -> (Program, FileId) {
+/// The standard library with each `(name, path, source)` of `sources`
+/// read from `path` instead of the copy built in, its doc comments
+/// collected: the program the pages are written from, and those files'
+/// ids, in their order.
+///
+/// # Panics
+///
+/// When a name isn't a standard-library file's.
+fn build_program(sources: &[(&str, &str, &str)]) -> (Program, Vec<FileId>) {
     let mut program = Program::new();
     let mut files = Files::new();
-    let mut target = None;
+    let mut targets = vec![None; sources.len()];
     for info in &program.infos {
-        let id = if info.module == name {
-            let id = files.add(path, source);
-            target = Some(id);
-            id
-        } else {
-            let file = program.files.get(info.id);
-            files.add(file.name.clone(), file.text.clone())
+        let given = sources.iter().position(|(name, _, _)| info.module == *name);
+        let id = match given {
+            Some(at) => {
+                let (_, path, source) = sources[at];
+                let id = files.add(path, source);
+                targets[at] = Some(id);
+                id
+            }
+            None => {
+                let file = program.files.get(info.id);
+                files.add(file.name.clone(), file.text.clone())
+            }
         };
         debug_assert_eq!(id, info.id, "files are added back in their order");
     }
     program.files = files;
     program.std_docs = true;
-    (
-        program,
-        target.expect("the name is a standard-library file's"),
-    )
+    let targets = sources
+        .iter()
+        .zip(targets)
+        .map(|((name, _, _), id)| {
+            id.unwrap_or_else(|| panic!("`{name}` is a standard-library file"))
+        })
+        .collect();
+    (program, targets)
 }
 
 /// What a page is called and where it sits among the pages it links to.
