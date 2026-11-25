@@ -317,13 +317,17 @@ pub fn compile(project: &Project) -> Result<Compiled, LoadError> {
     let (mut compiled, _) =
         compile_with(project, &skate_compile::Options::default(), Tests::LeaveOut)?;
     skate_bytecode::verify(&compiled.code).map_err(LoadError::Compiler)?;
-    // A built program runs under the settings it was built with, not
-    // whatever file ends up beside it.
+    compiled.config = Some(read_config(project)?);
+    Ok(compiled)
+}
+
+/// The project's settings as a built program keeps them: it runs under
+/// the settings it was built with, not whatever file ends up beside it.
+fn read_config(project: &Project) -> Result<CompiledConfig, LoadError> {
     let path = project.root.join(skate_config::FILE_NAME);
     let text = std::fs::read_to_string(&path)
         .map_err(|error| LoadError::Io(format!("couldn't read {}: {error}", path.display())))?;
-    compiled.config = Some(CompiledConfig::new(text));
-    Ok(compiled)
+    Ok(CompiledConfig::new(text))
 }
 
 /// Checks and compiles a project to run from its source, without its
@@ -342,8 +346,49 @@ fn compile_with(
     tests: Tests,
 ) -> Result<(Compiled, Program), LoadError> {
     let whole = Program::load(project).map_err(LoadError::Io)?;
-    // A declared script's file is a root: one that isn't there is a
-    // build with a hole in it, as `skate check` says (E0737).
+    check_scripts(project, &whole)?;
+    let roots = whole.roots(tests == Tests::Include);
+    let (program, analysis) = analyze_from(whole, &roots)?;
+    compile_checked(project, program, &analysis, options)
+}
+
+/// Compiles a project from an analysis already made of it, as
+/// [`load_with`] compiles it, verified and with its settings as
+/// [`compile`] keeps them: for a caller that has checked the program
+/// for its own reasons and shouldn't check it twice. `whole` is what
+/// [`Program::load`] read and `analysis` what checking it found. When
+/// some file of `whole` is one the build wouldn't reach, the program
+/// the build compiles differs from the one checked, and it's checked
+/// again.
+pub fn compile_analysed(
+    project: &Project,
+    whole: Program,
+    analysis: &skate_semantics::Analysis,
+    tests: Tests,
+) -> Result<(Compiled, Program), LoadError> {
+    check_scripts(project, &whole)?;
+    let roots = whole.roots(tests == Tests::Include);
+    let reached = whole.reached(&roots);
+    let options = skate_compile::Options::default();
+    let (mut compiled, program) = if whole
+        .infos
+        .iter()
+        .all(|info| info.is_std || reached.contains(&info.id))
+    {
+        find_errors(&whole, analysis)?;
+        compile_checked(project, whole, analysis, &options)?
+    } else {
+        let (program, analysis) = analyze_from(whole, &roots)?;
+        compile_checked(project, program, &analysis, &options)?
+    };
+    skate_bytecode::verify(&compiled.code).map_err(LoadError::Compiler)?;
+    compiled.config = Some(read_config(project)?);
+    Ok((compiled, program))
+}
+
+/// A declared script's file is a root: one that isn't there is a build
+/// with a hole in it, as `skate check` says (E0737).
+fn check_scripts(project: &Project, whole: &Program) -> Result<(), LoadError> {
     for script in &project.scripts {
         if !whole
             .scripts
@@ -357,12 +402,20 @@ fn compile_with(
             )));
         }
     }
-    let roots = whole.roots(tests == Tests::Include);
-    let (program, analysis) = analyze_from(whole, &roots)?;
+    Ok(())
+}
+
+/// Compiles a program that checked cleanly, its scripts described.
+fn compile_checked(
+    project: &Project,
+    program: Program,
+    analysis: &skate_semantics::Analysis,
+    options: &skate_compile::Options,
+) -> Result<(Compiled, Program), LoadError> {
     let mut scripts = Vec::new();
     let mut problems = Vec::new();
     for (name, file) in &program.scripts {
-        match script::describe(&program, &analysis, *file, Some(name.clone())) {
+        match script::describe(&program, analysis, *file, Some(name.clone())) {
             Ok(script) => scripts.push(script),
             Err(found) => problems.extend(found),
         }
@@ -373,7 +426,7 @@ fn compile_with(
             files: program.files.clone(),
         });
     }
-    Ok(compiled_from(project, program, &analysis, options, scripts))
+    Ok(compiled_from(project, program, analysis, options, scripts))
 }
 
 /// Checks and compiles what one script needs, from source: its file and
@@ -536,6 +589,12 @@ fn analyze_from(
 ) -> Result<(Program, skate_semantics::Analysis), LoadError> {
     let program = whole.reachable_from(roots);
     let analysis = skate_semantics::analyze(&program);
+    find_errors(&program, &analysis)?;
+    Ok((program, analysis))
+}
+
+/// The program's errors, if it has any: the parser's and the checker's.
+fn find_errors(program: &Program, analysis: &skate_semantics::Analysis) -> Result<(), LoadError> {
     // The analysis leaves syntax errors to the parser's own diagnostics.
     let syntax = program.infos.iter().flat_map(|info| {
         skate_syntax::parse(&program.files.get(info.id).text).to_diagnostics(info.id)
@@ -550,7 +609,7 @@ fn analyze_from(
             files: program.files.clone(),
         });
     }
-    Ok((program, analysis))
+    Ok(())
 }
 
 /// What loading checks before running anything: the bytecode verifies
