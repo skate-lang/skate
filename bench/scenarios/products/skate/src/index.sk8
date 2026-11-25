@@ -24,8 +24,7 @@ constant respond = (request: Request, response: Response): Response => {
     constant all = products.fetchAll(
         Product,
         sql`SELECT id, name, category, description, price, added_on AS addedOn FROM products ORDER BY id`,
-    ) ??
-        panic('the products can\'t be read');
+    ) ?? panic('the products can\'t be read');
     return response.setHtml(page(all));
 };
 
