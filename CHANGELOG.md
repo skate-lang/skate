@@ -93,15 +93,18 @@ do for you.
   from data takes it in its own `href`, where the scheme is checked.
 - **A hole in an attribute Alpine or htmx runs as code is refused**
   (E0656): Alpine's `x-*`, `@*` and `:*` attributes, htmx's `hx-on*`,
-  `hx-vars`, `hx-vals` and `hx-headers`, and a filter in `[…]` inside
-  `hx-trigger`. The browser decodes the attribute before the library
+  `hx-vars`, `hx-vals`, `hx-headers` and `hx-trigger`, each also as
+  `data-hx-*`. The browser decodes the attribute before the library
   reads it, so `x-on:click="greet('{name}')"` ran whatever the name
   said. Put the value in a `data-*` attribute and read it there:
   `<button data-name="{name}" x-on:click="greet($el.dataset.name)">`,
   or `this.dataset.name` in htmx's code. For `hx-vals` and
-  `hx-headers`, start the value with `js:` so it can read the element:
-  `data-id="{id}" hx-vals='js:\{"id": this.dataset.id}'`. The error's
-  help shows the tag rewritten.
+  `hx-headers`, start the value with `js:` so it can read the element
+  (htmx 2.0.5 or later):
+  `data-token="{token}" hx-headers='js:\{"X-CSRF-Token": this.dataset.token}'`.
+  A hole anywhere in `hx-trigger` could start a filter, so a poll's
+  timing (`every {seconds}s`) is fixed text: choose between whole
+  templates if it varies. The error's help shows the tag rewritten.
 - **`stop`, `status` and `reload` are commands of `skate serve`.** A
   project in a folder with one of those names is served as
   `skate serve ./stop`; a bare `skate serve stop` there is refused as

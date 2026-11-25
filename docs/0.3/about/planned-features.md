@@ -339,5 +339,10 @@ language as currently designed; this file lists what comes after it.
 - **A `Url` type**, so URL values can be checked once and allowed in more
   places (for example `data:` URLs for inline images, which templates
   block today).
+- **Holes in JSON strings in `hx-vals` and `hx-headers`**, escaped for
+  a JSON string inside the attribute, so `hx-vals='\{"id": "{id}"}'`
+  could be allowed. Refused by E0656 today; the value goes in a
+  `data-*` attribute that a `js:` value reads
+  ([*Templates*](../language/templates.md)).
 - **Schemas as values** (`Schema<$T>`), for functions that take a schema
   rather than a type.
