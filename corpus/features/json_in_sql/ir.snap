@@ -23,7 +23,7 @@ fn index.run(): Result<{ notJson: string, number: string, same: boolean, stored:
             let arg1%4: string = "{\"a\": [1, \"x\\\"y\"], \"b\": null}"
             let arg2%5: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%3, arg1%4)
             let arg3%6: Validator<Json> | null = call @skate.json.Json.decode#default.rules(arg0%3, arg1%4, arg2%5)
-            call @skate.json.Json.decode(arg0%3, arg1%4, arg2%5, arg3%6)
+            call @skate.json.Json.decode(type Json, arg1%4, arg2%5, arg3%6)
         }
         if is_failure(result%7) {
             return propagate(result%7) @763
@@ -58,7 +58,7 @@ fn index.run(): Result<{ notJson: string, number: string, same: boolean, stored:
                 let arg1%15: string = "5"
                 let arg2%16: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%14, arg1%15)
                 let arg3%17: Validator<Json> | null = call @skate.json.Json.decode#default.rules(arg0%14, arg1%15, arg2%16)
-                call @skate.json.Json.decode(arg0%14, arg1%15, arg2%16, arg3%17)
+                call @skate.json.Json.decode(type Json, arg1%15, arg2%16, arg3%17)
             }
             if is_failure(result%18) {
                 return propagate(result%18) @1277

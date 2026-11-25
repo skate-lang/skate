@@ -441,7 +441,7 @@ fn index.reports(): Routes<AdminContext, AdminContext> {
     return call @skate.http.Routes.add({
         let arg0%0: AdminContext = type AdminContext
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
-        call @skate.http.Routes.create(arg0%0, arg1%1)
+        call @skate.http.Routes.create(type AdminContext, arg1%1)
     }, coerce("GET" to Method), "/daily", index.handleDaily, type {})
 }
 
@@ -449,7 +449,7 @@ fn index.adminPages(): Routes<UserContext, AdminContext> {
     return call @skate.http.Routes.addRoutes(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.addStep({
         let arg0%0: UserContext = type UserContext
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
-        call @skate.http.Routes.create(arg0%0, arg1%1)
+        call @skate.http.Routes.create(type UserContext, arg1%1)
     }, index.requireAdmin), coerce("GET" to Method), "/", index.handleAdminHome, type {}), coerce("GET" to Method), "/users", index.handleUsers, type {}), g15, "/reports")
 }
 
@@ -457,7 +457,7 @@ fn index.memberPages(): Routes<Context, UserContext> {
     return call @skate.http.Routes.add(call @skate.http.Routes.addStep({
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
-        call @skate.http.Routes.create(arg0%0, arg1%1)
+        call @skate.http.Routes.create(type Context, arg1%1)
     }, index.requireUser), coerce("GET" to Method), "/settings", index.handleSettings, type {})
 }
 
@@ -471,7 +471,7 @@ fn index.pages(): Routes<Context, UserContext> {
             let arg0%2: Routes<Context, Context> = call @skate.http.Routes.add(call @skate.http.Routes.add({
                 let arg0%0: Context = type Context
                 let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
-                call @skate.http.Routes.create(arg0%0, arg1%1)
+                call @skate.http.Routes.create(type Context, arg1%1)
             }, coerce("GET" to Method), "/", index.handleHome, type {}), coerce("POST" to Method), "/entries", index.handlePosted, type {})
             let arg1%3: Routes<Context, Context> = g18
             let arg2%4: string = call @skate.http.addRoutes#default.prefix(arg0%2, arg1%3)
@@ -487,11 +487,11 @@ fn index.api(): Routes<Context, Context> {
     return call @skate.http.Routes.add(call @skate.http.Routes.addStep(call @skate.http.Routes.add(call @skate.http.Routes.addStep(call @skate.http.Routes.addRoutes(call @skate.http.Routes.add({
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
-        call @skate.http.Routes.create(arg0%0, arg1%1)
+        call @skate.http.Routes.create(type Context, arg1%1)
     }, coerce("GET" to Method), "/text/orders/7", index.handleBroken, type {}), call @skate.http.Routes.add(call @skate.http.Routes.addStep({
         let arg0%2: Context = type Context
         let arg1%3: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%2)
-        call @skate.http.Routes.create(arg0%2, arg1%3)
+        call @skate.http.Routes.create(type Context, arg1%3)
     }, index.answeredAsJson), coerce("GET" to Method), "/orders/7", index.handleBroken, type {}), "/json"), index.timed), coerce("GET" to Method), "/created", index.handleCreated, type {}), index.rewritten), coerce("GET" to Method), "/orders/:id", index.handleOrder, type { id: integer })
 }
 
@@ -499,7 +499,7 @@ fn index.guarded(): Routes<Context, Context> {
     return call @skate.http.Routes.add(call @skate.http.Routes.addStep({
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
-        call @skate.http.Routes.create(arg0%0, arg1%1)
+        call @skate.http.Routes.create(type Context, arg1%1)
     }, index.catchAll), coerce("GET" to Method), "/here", index.handleBroken, type {})
 }
 

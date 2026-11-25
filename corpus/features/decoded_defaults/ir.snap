@@ -79,7 +79,7 @@ fn index.main(): { environment: string, environmentRequired: string, failed: str
             let arg1%1: string = "{\"id\":1,\"items\":[\"tea\"],\"giftNote\":null}"
             let arg2%2: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%0, arg1%1)
             let arg3%3: Validator<Order> | null = call @skate.json.Json.decode#default.rules(arg0%0, arg1%1, arg2%2)
-            call @skate.json.Json.decode(arg0%0, arg1%1, arg2%2, arg3%3)
+            call @skate.json.Json.decode(type Order, arg1%1, arg2%2, arg3%3)
         }
         if(is_failure(result%4), panic("absent", cause: result%4), unwrap_ok(result%4))
     }
@@ -89,7 +89,7 @@ fn index.main(): { environment: string, environmentRequired: string, failed: str
             let arg1%7: string = "{\"id\":2,\"items\":[],\"giftNote\":\"hi\",\"currency\":\"USD\",\"priority\":5,\"retries\":null}"
             let arg2%8: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%6, arg1%7)
             let arg3%9: Validator<Order> | null = call @skate.json.Json.decode#default.rules(arg0%6, arg1%7, arg2%8)
-            call @skate.json.Json.decode(arg0%6, arg1%7, arg2%8, arg3%9)
+            call @skate.json.Json.decode(type Order, arg1%7, arg2%8, arg3%9)
         }
         if(is_failure(result%10), panic("present", cause: result%10), unwrap_ok(result%10))
     }
@@ -99,7 +99,7 @@ fn index.main(): { environment: string, environmentRequired: string, failed: str
             let arg1%13: string = "{\"lines\":[{\"sku\":\"a\"},{\"sku\":\"b\",\"quantity\":4}]}"
             let arg2%14: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%12, arg1%13)
             let arg3%15: Validator<Cart> | null = call @skate.json.Json.decode#default.rules(arg0%12, arg1%13, arg2%14)
-            call @skate.json.Json.decode(arg0%12, arg1%13, arg2%14, arg3%15)
+            call @skate.json.Json.decode(type Cart, arg1%13, arg2%14, arg3%15)
         }
         if(is_failure(result%16), panic("a cart", cause: result%16), unwrap_ok(result%16))
     }
@@ -109,7 +109,7 @@ fn index.main(): { environment: string, environmentRequired: string, failed: str
             let arg1%19: string = "{\"x\":{\"sku\":\"a\"},\"y\":{\"sku\":\"b\",\"quantity\":4}}"
             let arg2%20: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%18, arg1%19)
             let arg3%21: Validator<Map<string, Line>> | null = call @skate.json.Json.decode#default.rules(arg0%18, arg1%19, arg2%20)
-            call @skate.json.Json.decode(arg0%18, arg1%19, arg2%20, arg3%21)
+            call @skate.json.Json.decode(type Map<string, Line>, arg1%19, arg2%20, arg3%21)
         }
         if(is_failure(result%22), panic("a map", cause: result%22), unwrap_ok(result%22))
     }
@@ -119,7 +119,7 @@ fn index.main(): { environment: string, environmentRequired: string, failed: str
             let arg1%25: string = "{}"
             let arg2%26: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%24, arg1%25)
             let arg3%27: Validator<{ note: string | null, size: integer }> | null = call @skate.json.Json.decode#default.rules(arg0%24, arg1%25, arg2%26)
-            call @skate.json.Json.decode(arg0%24, arg1%25, arg2%26, arg3%27)
+            call @skate.json.Json.decode(type { note: string | null, size: integer }, arg1%25, arg2%26, arg3%27)
         }
         if(is_failure(result%28), panic("an inline type", cause: result%28), unwrap_ok(result%28))
     }
@@ -129,7 +129,7 @@ fn index.main(): { environment: string, environmentRequired: string, failed: str
             let arg1%31: string = "{\"sku\":\"c\"}"
             let arg2%32: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%30, arg1%31)
             let arg3%33: Validator<Json> | null = call @skate.json.Json.decode#default.rules(arg0%30, arg1%31, arg2%32)
-            call @skate.json.Json.decode(arg0%30, arg1%31, arg2%32, arg3%33)
+            call @skate.json.Json.decode(type Json, arg1%31, arg2%32, arg3%33)
         }
         if(is_failure(result%34), panic("json", cause: result%34), unwrap_ok(result%34))
     }, type Line)
@@ -139,7 +139,7 @@ fn index.main(): { environment: string, environmentRequired: string, failed: str
             let arg1%37: { name: string, newsletter: boolean, page: integer } = type { name: string, newsletter: boolean, page: integer }
             let arg2%38: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%36, arg1%37)
             let arg3%39: Validator<{ name: string, newsletter: boolean, page: integer }> | null = call @skate.http.decodeForm#default.rules(arg0%36, arg1%37, arg2%38)
-            call @skate.http.Request.decodeForm(arg0%36, arg1%37, arg2%38, arg3%39)
+            call @skate.http.Request.decodeForm(arg0%36, type { name: string, newsletter: boolean, page: integer }, arg2%38, arg3%39)
         }
         if(is_failure(result%40), panic("a form", cause: result%40), unwrap_ok(result%40))
     }
@@ -149,7 +149,7 @@ fn index.main(): { environment: string, environmentRequired: string, failed: str
             let arg1%43: { name: string, newsletter: boolean, page: integer } = type { name: string, newsletter: boolean, page: integer }
             let arg2%44: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%42, arg1%43)
             let arg3%45: Validator<{ name: string, newsletter: boolean, page: integer }> | null = call @skate.http.decodeForm#default.rules(arg0%42, arg1%43, arg2%44)
-            call @skate.http.Request.decodeForm(arg0%42, arg1%43, arg2%44, arg3%45)
+            call @skate.http.Request.decodeForm(arg0%42, type { name: string, newsletter: boolean, page: integer }, arg2%44, arg3%45)
         }
         if(is_failure(result%46), panic("a form", cause: result%46), unwrap_ok(result%46))
     }
@@ -168,7 +168,7 @@ fn index.main(): { environment: string, environmentRequired: string, failed: str
             let arg1%56: { page: integer, term: string } = type { page: integer, term: string }
             let arg2%57: integer | null = call @skate.http.decode#default.maxIssues(arg0%55, arg1%56)
             let arg3%58: Validator<{ page: integer, term: string }> | null = call @skate.http.decode#default.rules(arg0%55, arg1%56, arg2%57)
-            call @skate.http.Query.decode(arg0%55, arg1%56, arg2%57, arg3%58)
+            call @skate.http.Query.decode(arg0%55, type { page: integer, term: string }, arg2%57, arg3%58)
         }
         if(is_failure(result%59), panic("a query", cause: result%59), unwrap_ok(result%59))
     }
@@ -187,7 +187,7 @@ fn index.main(): { environment: string, environmentRequired: string, failed: str
             let arg1%69: { page: integer, term: string } = type { page: integer, term: string }
             let arg2%70: integer | null = call @skate.http.decode#default.maxIssues(arg0%68, arg1%69)
             let arg3%71: Validator<{ page: integer, term: string }> | null = call @skate.http.decode#default.rules(arg0%68, arg1%69, arg2%70)
-            call @skate.http.Query.decode(arg0%68, arg1%69, arg2%70, arg3%71)
+            call @skate.http.Query.decode(arg0%68, type { page: integer, term: string }, arg2%70, arg3%71)
         }
         if(is_failure(result%72), panic("a query", cause: result%72), unwrap_ok(result%72))
     }
@@ -197,7 +197,7 @@ fn index.main(): { environment: string, environmentRequired: string, failed: str
             let arg1%75: Map<string, string> = map_from_record(record {  }, type {})
             let arg2%76: integer | null = call @skate.process.Environment.decode#default.maxIssues(arg0%74, arg1%75)
             let arg3%77: Validator<Settings> | null = call @skate.process.Environment.decode#default.rules(arg0%74, arg1%75, arg2%76)
-            call @skate.process.Environment.decode(arg0%74, arg1%75, arg2%76, arg3%77)
+            call @skate.process.Environment.decode(type Settings, arg1%75, arg2%76, arg3%77)
         }
         if(is_failure(result%78), panic("the environment", cause: result%78), unwrap_ok(result%78))
     }
@@ -207,7 +207,7 @@ fn index.main(): { environment: string, environmentRequired: string, failed: str
             let arg1%81: Map<string, string> = map_from_record(record { "dev" }, type { MODE: string })
             let arg2%82: integer | null = call @skate.process.Environment.decode#default.maxIssues(arg0%80, arg1%81)
             let arg3%83: Validator<Settings> | null = call @skate.process.Environment.decode#default.rules(arg0%80, arg1%81, arg2%82)
-            call @skate.process.Environment.decode(arg0%80, arg1%81, arg2%82, arg3%83)
+            call @skate.process.Environment.decode(type Settings, arg1%81, arg2%82, arg3%83)
         }
         if(is_failure(result%84), panic("the environment", cause: result%84), unwrap_ok(result%84))
     }
@@ -237,25 +237,25 @@ fn index.main(): { environment: string, environmentRequired: string, failed: str
         let arg1%104: Map<string, string> = map_from_record(record {  }, type {})
         let arg2%105: integer | null = call @skate.process.Environment.decode#default.maxIssues(arg0%103, arg1%104)
         let arg3%106: Validator<{ SENTRY_DSN: string | null }> | null = call @skate.process.Environment.decode#default.rules(arg0%103, arg1%104, arg2%105)
-        call @skate.process.Environment.decode(arg0%103, arg1%104, arg2%105, arg3%106)
+        call @skate.process.Environment.decode(type { SENTRY_DSN: string | null }, arg1%104, arg2%105, arg3%106)
     } to Result<{}, Error>)), call index.reason(coerce({
         let arg0%107: Guarded = type Guarded
         let arg1%108: string = "{\"count\":\"x\"}"
         let arg2%109: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%107, arg1%108)
         let arg3%110: Validator<Guarded> | null = call @skate.json.Json.decode#default.rules(arg0%107, arg1%108, arg2%109)
-        call @skate.json.Json.decode(arg0%107, arg1%108, arg2%109, arg3%110)
+        call @skate.json.Json.decode(type Guarded, arg1%108, arg2%109, arg3%110)
     } to Result<{}, Error>)), add(add(add(add(add(add(to_text(plain%41.newsletter#1), " "), to_text(plain%41.page#2)), " / "), to_text(ticked%47.newsletter#1)), " "), to_text(ticked%47.page#2)), add(add(or_else(note%29.note#0, "none"), " "), to_text(note%29.size#1)), add(add(call index.summary(absent%5), " / "), call index.summary(present%11)), call index.reason(coerce({
         let arg0%111: Order = type Order
         let arg1%112: string = "{\"id\":1,\"items\":[],\"giftNote\":null,\"currency\":null}"
         let arg2%113: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%111, arg1%112)
         let arg3%114: Validator<Order> | null = call @skate.json.Json.decode#default.rules(arg0%111, arg1%112, arg2%113)
-        call @skate.json.Json.decode(arg0%111, arg1%112, arg2%113, arg3%114)
+        call @skate.json.Json.decode(type Order, arg1%112, arg2%113, arg3%114)
     } to Result<{}, Error>)), call index.reason(coerce({
         let arg0%115: Order = type Order
         let arg1%116: string = "{\"id\":1,\"items\":[]}"
         let arg2%117: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%115, arg1%116)
         let arg3%118: Validator<Order> | null = call @skate.json.Json.decode#default.rules(arg0%115, arg1%116, arg2%117)
-        call @skate.json.Json.decode(arg0%115, arg1%116, arg2%117, arg3%118)
+        call @skate.json.Json.decode(type Order, arg1%116, arg2%117, arg3%118)
     } to Result<{}, Error>)), add(add(to_text(or_else({
         let value%120: Line | null = {
             let entry%119: Result<Line, MissingKey> = get(byName%23, "x")
@@ -289,7 +289,7 @@ fn index.main(): { environment: string, environmentRequired: string, failed: str
             let arg1%129: string = "{\"email\":\"ada@example.test\"}"
             let arg2%130: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%128, arg1%129)
             let arg3%131: Validator<Admin> | null = call @skate.json.Json.decode#default.rules(arg0%128, arg1%129, arg2%130)
-            call @skate.json.Json.decode(arg0%128, arg1%129, arg2%130, arg3%131)
+            call @skate.json.Json.decode(type Admin, arg1%129, arg2%130, arg3%131)
         }
         if(is_failure(result%132), panic("an admin", cause: result%132), unwrap_ok(result%132))
     }.role#1 to string), add(add(to_text(or_else({
@@ -313,7 +313,7 @@ fn index.main(): { environment: string, environmentRequired: string, failed: str
             let arg1%139: string = "{}"
             let arg2%140: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%138, arg1%139)
             let arg3%141: Validator<Product> | null = call @skate.json.Json.decode#default.rules(arg0%138, arg1%139, arg2%140)
-            call @skate.json.Json.decode(arg0%138, arg1%139, arg2%140, arg3%141)
+            call @skate.json.Json.decode(type Product, arg1%139, arg2%140, arg3%141)
         }
         if(is_failure(result%142), panic("a product", cause: result%142), unwrap_ok(result%142))
     }.sku#0 }

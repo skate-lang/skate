@@ -83,7 +83,7 @@ fn index.decoded(): string {
             let arg1%1: string = "{\"at\":\"2026-01-01T12:00:00Z\",\"ended\":null}"
             let arg2%2: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%0, arg1%1)
             let arg3%3: Validator<Reading> | null = call @skate.json.Json.decode#default.rules(arg0%0, arg1%1, arg2%2)
-            call @skate.json.Json.decode(arg0%0, arg1%1, arg2%2, arg3%3)
+            call @skate.json.Json.decode(type Reading, arg1%1, arg2%2, arg3%3)
         }
         if(is_failure(result%4), panic("decode", cause: result%4), unwrap_ok(result%4))
     }
@@ -93,7 +93,7 @@ fn index.decoded(): string {
             let arg1%7: string = "{\"at\":\"2026-01-01 12:00:00\",\"ended\":\"2026-01-01T14:30:00+01:00\"}"
             let arg2%8: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%6, arg1%7)
             let arg3%9: Validator<Reading> | null = call @skate.json.Json.decode#default.rules(arg0%6, arg1%7, arg2%8)
-            call @skate.json.Json.decode(arg0%6, arg1%7, arg2%8, arg3%9)
+            call @skate.json.Json.decode(type Reading, arg1%7, arg2%8, arg3%9)
         }
         if(is_failure(result%10), panic("decode", cause: result%10), unwrap_ok(result%10))
     }
@@ -110,7 +110,7 @@ fn index.refusedJson(): string {
             let arg1%1: string = "{\"at\":\"tuesday\",\"ended\":null}"
             let arg2%2: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%0, arg1%1)
             let arg3%3: Validator<Reading> | null = call @skate.json.Json.decode#default.rules(arg0%0, arg1%1, arg2%2)
-            call @skate.json.Json.decode(arg0%0, arg1%1, arg2%2, arg3%3)
+            call @skate.json.Json.decode(type Reading, arg1%1, arg2%2, arg3%3)
         }
         if(test(matched%4 is Error), {
             let error%5: Error = downcast(matched%4 to Error)

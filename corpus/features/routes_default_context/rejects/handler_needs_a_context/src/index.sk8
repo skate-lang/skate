@@ -1,0 +1,17 @@
+// feature: a handler that takes a context can't be added to routes made with `Routes.create()`, which are given none; the fix makes the routes for its context, keeping the other arguments
+// describes: "@skate.http.sk8"
+// expect: error E0728
+
+import @skate.http [Request, Response, Routes];
+
+type Context = { site: string };
+
+constant handleHome = (
+    request: Request,
+    response: Response,
+    context: Context,
+): Result<Response, Error> => ok(response.setText(context.site));
+
+export constant pages = Routes.create(checkOrigin = false).add('GET', '/', handleHome);
+
+export constant main = (): integer => 0;

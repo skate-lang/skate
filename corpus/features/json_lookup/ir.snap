@@ -9,7 +9,7 @@ fn index.document(): Json {
             let arg1%1: string = "{\"user\":{\"name\":\"Ada\",\"tags\":[\"a\",\"b\"]},\"price\":1.75,\"note\":null,\"count\":7}"
             let arg2%2: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%0, arg1%1)
             let arg3%3: Validator<Json> | null = call @skate.json.Json.decode#default.rules(arg0%0, arg1%1, arg2%2)
-            call @skate.json.Json.decode(arg0%0, arg1%1, arg2%2, arg3%3)
+            call @skate.json.Json.decode(type Json, arg1%1, arg2%2, arg3%3)
         }
         if(is_failure(result%4), panic("the document is JSON", cause: result%4), unwrap_ok(result%4))
     }

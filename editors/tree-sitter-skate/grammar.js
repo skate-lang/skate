@@ -460,7 +460,9 @@ module.exports = grammar({
         $._pattern,
         optional($.rename),
         optional($.type_annotation),
-        optional(seq('=', field('default', $._expression))),
+        // `$Context: type = type {}`: a type parameter's default is
+        // written as the argument would be.
+        optional(seq('=', field('default', choice($._expression, $.type_argument)))),
       ),
 
     match_expression: ($) =>

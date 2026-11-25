@@ -1,0 +1,9 @@
+// feature: a type parameter's default written as braces alone is refused, as the same braces passed as the argument are: `type {}` says they're a type
+// describes: "language/generics"
+// expect: error E0430
+
+type Box<$Item> = { label: string };
+
+constant create = ($Item: type = {}): Box<$Item> => Box({ label: 'box' });
+
+export constant main = (): string => create().label;

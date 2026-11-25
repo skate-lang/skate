@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a group made with `Routes.create()` can't be added to routes given a context, though its handlers take none: a table is made for exactly one context, and the fix makes the group for the context it's added where, its handlers unchanged"
+---
+error[E0728]: the routes of `help` are given no context, but it's added where routes are given a `Context`
+   ╭▸ src/index.sk8:14:58
+   │
+14 │ export constant pages = Routes.create(Context).addRoutes(help, prefix = '/help');
+   │                                       ┬──────            ━━━━ a table of routes given no context
+   │                                       │
+   │                                       routes added before any step are given a `Context`
+   │
+   ├ note: A group's routes run inside the steps above `addRoutes`, so the group is made for the context those steps hand on: its handlers may take less, but the table itself is made for exactly one context.
+   ╰ help: make `help` for a `Context`, its routes' handlers unchanged: `Routes.create(Context)`

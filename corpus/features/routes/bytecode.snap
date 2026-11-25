@@ -401,12 +401,12 @@ fn index.listing (src/index.sk8) params=1 captures=0 frame=75
    47  Call r46, @skate.http.decode#default.maxIssues ; 167:21
    48  Move r10, r46
    49  Copy r48, r8
-   50  Copy r49, r9                         ; 167:68
+   50  Move r49, r9                         ; 167:68
    51  Copy r50, r10                        ; 167:21
    52  Call r48, @skate.http.decode#default.rules
    53  Move r11, r48
    54  Move r51, r8
-   55  Move r52, r9                         ; 167:68
+   55  LoadConst r52, type Listing          ; 167:68
    56  Move r53, r10                        ; 167:21
    57  Move r54, r11
    58  Call r51, @skate.http.Query.decode
@@ -949,12 +949,12 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=350
 fn index.literalFirst (src/index.sk8) params=0 captures=0 frame=16
     ; r0=arg0 r1=arg1
     0  LoadConst r0, type Context           ; 65:39
-    1  Copy r13, r0
+    1  Move r13, r0
     2  Call r13, @skate.http.Routes.create#default.checkOrigin ; 65:25
     3  Move r1, r13
-    4  Move r14, r0                         ; 65:39
+    4  LoadConst r14, type Context          ; 65:39
     5  Move r15, r1                         ; 65:25
-    6  Call r14, @skate.http.Routes.create
+    6  Call r14, @skate.http.Routes.create<Context>
     7  Move r8, r14
     8  LoadConst r9, "GET"                  ; 66:10
     9  LoadConst r10, "/entries/new"        ; 66:17
@@ -973,12 +973,12 @@ fn index.literalFirst (src/index.sk8) params=0 captures=0 frame=16
 fn index.paramFirst (src/index.sk8) params=0 captures=0 frame=16
     ; r0=arg0 r1=arg1
     0  LoadConst r0, type Context           ; 68:37
-    1  Copy r13, r0
+    1  Move r13, r0
     2  Call r13, @skate.http.Routes.create#default.checkOrigin ; 68:23
     3  Move r1, r13
-    4  Move r14, r0                         ; 68:37
+    4  LoadConst r14, type Context          ; 68:37
     5  Move r15, r1                         ; 68:23
-    6  Call r14, @skate.http.Routes.create
+    6  Call r14, @skate.http.Routes.create<Context>
     7  Move r8, r14
     8  LoadConst r9, "GET"                  ; 69:10
     9  LoadConst r10, "/entries/:id"        ; 69:17
@@ -997,12 +997,12 @@ fn index.paramFirst (src/index.sk8) params=0 captures=0 frame=16
 fn index.pages (src/index.sk8) params=0 captures=0 frame=56
     ; r0=arg0 r1=arg1
     0  LoadConst r0, type Context           ; 72:32
-    1  Copy r53, r0
+    1  Move r53, r0
     2  Call r53, @skate.http.Routes.create#default.checkOrigin ; 72:18
     3  Move r1, r53
-    4  Move r54, r0                         ; 72:32
+    4  LoadConst r54, type Context          ; 72:32
     5  Move r55, r1                         ; 72:18
-    6  Call r54, @skate.http.Routes.create
+    6  Call r54, @skate.http.Routes.create<Context>
     7  Move r48, r54
     8  LoadConst r49, "GET"                 ; 73:10
     9  LoadConst r50, "/"                   ; 73:17
@@ -1069,12 +1069,12 @@ fn index.pages (src/index.sk8) params=0 captures=0 frame=56
 fn index.fallThrough (src/index.sk8) params=0 captures=0 frame=51
     ; r0=arg0 r1=arg1
     0  LoadConst r0, type Context           ; 131:38
-    1  Copy r48, r0
+    1  Move r48, r0
     2  Call r48, @skate.http.Routes.create#default.checkOrigin ; 131:24
     3  Move r1, r48
-    4  Move r49, r0                         ; 131:38
+    4  LoadConst r49, type Context          ; 131:38
     5  Move r50, r1                         ; 131:24
-    6  Call r49, @skate.http.Routes.create
+    6  Call r49, @skate.http.Routes.create<Context>
     7  Move r43, r49
     8  LoadConst r44, "GET"                 ; 132:10
     9  LoadConst r45, "/docs/:page"         ; 132:17

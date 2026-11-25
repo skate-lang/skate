@@ -144,6 +144,9 @@ struct Checker<'a> {
     /// Defaults of top-level functions' parameters, lowered on first use:
     /// a function taking the earlier parameters.
     defaults: HashMap<(DefId, usize), FunctionId>,
+    /// Defaults of `$Row: type` parameters, read on first use: the type
+    /// a call that leaves one out passes.
+    type_defaults: HashMap<(DefId, usize), Option<TypeId>>,
     frames: Vec<Frame>,
     /// The frame depth of the `.catch` handler being checked: there, an
     /// `ok(value)` that nothing else gives an error type recovers.
@@ -217,6 +220,7 @@ pub(crate) fn check(
         global_states: HashMap::new(),
         decls: HashMap::new(),
         defaults: HashMap::new(),
+        type_defaults: HashMap::new(),
         frames: Vec::new(),
         recovering: None,
         expr_types: Vec::new(),
@@ -423,6 +427,17 @@ impl Checker<'_> {
         let Some(lambda) = decl.children().find(|c| c.kind() == LAMBDA_EXPR) else {
             return;
         };
+        // A `$Row: type` parameter's default, checked where it's written
+        // whether or not a call leaves the parameter out.
+        if let Some(function) = self.function_type(id) {
+            for (i, param) in function.params.iter().enumerate() {
+                if param.has_default
+                    && matches!(self.sig.types.kind(param.ty), TypeKind::TypeArg(_))
+                {
+                    self.type_default(id, i);
+                }
+            }
+        }
         let fid = self.functions[&id];
         let body = lambda.children().filter(|c| is_expr(c.kind())).last();
         if body.as_ref().is_some_and(|b| b.text() == "native") {
@@ -5744,6 +5759,20 @@ impl Checker<'_> {
         // the lambdas are checked against the result.
         let vars = self.sig.functions[&def].vars.clone();
         let mut bound: HashMap<TypeParamId, TypeId> = HashMap::new();
+        // A `$Row: type` parameter left out is its default, as if
+        // written (`Routes.create()` passes `type {}`). One with a
+        // mistake in it was reported where it's declared.
+        for (i, param) in function.params.iter().enumerate() {
+            if let TypeKind::TypeArg(var) = *self.sig.types.kind(param.ty)
+                && param.has_default
+                && slots.get(i).is_some_and(Option::is_none)
+            {
+                let Some(ty) = self.type_default(def, i) else {
+                    return self.error_expr(node);
+                };
+                bound.insert(var, ty);
+            }
+        }
         let mut values: Vec<Option<Expr>> = vec![None; slots.len()];
         // An argument whose own type has an error in it, before it was
         // fitted to its parameter: a function whose missing annotations
@@ -6082,13 +6111,40 @@ impl Checker<'_> {
             temps = stmts;
             final_args = placed.into_iter().map(|(_, value)| value).collect();
         } else {
-            let mut held: Vec<Option<Expr>> = vec![None; values.len()];
+            // What the defaults' functions are given: each argument in
+            // its temporary. The call itself is given a type as written,
+            // which the compiler reads to make the callee for that type;
+            // from a temporary it reached the generic one, which can't
+            // use the type when it runs.
+            let mut defaults_args: Vec<Expr> = Vec::new();
+            let mut held: Vec<Option<(Expr, Expr)>> = vec![None; values.len()];
             for (i, value) in written {
-                held[i] = Some(self.temporary(&format!("arg{i}"), value, &mut temps));
+                let read = self.temporary(&format!("arg{i}"), value.clone(), &mut temps);
+                held[i] = Some(match value.kind {
+                    ExprKind::TypeArg(_) => (value, read),
+                    _ => (read.clone(), read),
+                });
             }
             for (i, read) in held.into_iter().enumerate() {
-                if let Some(read) = read {
-                    final_args.push(read);
+                if let Some((given, read)) = read {
+                    final_args.push(given);
+                    defaults_args.push(read);
+                    continue;
+                }
+                if let TypeKind::TypeArg(var) = *self.sig.types.kind(function.params[i].ty) {
+                    let ty = bound.get(&var).copied().unwrap_or(self.sig.types.error);
+                    let span = self.span(file, trimmed_range(node));
+                    let value = Expr {
+                        kind: ExprKind::TypeArg(ty),
+                        ty,
+                        span,
+                    };
+                    defaults_args.push(self.temporary(
+                        &format!("arg{i}"),
+                        value.clone(),
+                        &mut temps,
+                    ));
+                    final_args.push(value);
                     continue;
                 }
                 let value = match self.default_function(def, i) {
@@ -6109,20 +6165,30 @@ impl Checker<'_> {
                                 self.sig.types.display(default_ty),
                                 self.sig.types.display(ty),
                             );
-                            self.analysis.diagnostics.push(errors::default_doesnt_fit(
-                                file,
-                                trimmed_range(node),
-                                &name,
-                                &function.params[i].name,
-                                &have,
-                                &want,
-                            ));
+                            let diagnostic = match self.dispatch_written(node, &callee_def, &name) {
+                                Some((routes, written)) => errors::dispatch_without_context(
+                                    file,
+                                    trimmed_range(node),
+                                    &routes,
+                                    &written,
+                                    &want,
+                                ),
+                                None => errors::default_doesnt_fit(
+                                    file,
+                                    trimmed_range(node),
+                                    &name,
+                                    &function.params[i].name,
+                                    &have,
+                                    &want,
+                                ),
+                            };
+                            self.analysis.diagnostics.push(diagnostic);
                         }
                         let span = self.span(file, trimmed_range(node));
                         Expr {
                             kind: ExprKind::Call {
                                 callee: default,
-                                args: final_args.clone(),
+                                args: defaults_args.clone(),
                             },
                             ty,
                             span,
@@ -6130,7 +6196,9 @@ impl Checker<'_> {
                     }
                     None => self.error_expr(node),
                 };
-                final_args.push(self.temporary(&format!("arg{i}"), value, &mut temps));
+                let read = self.temporary(&format!("arg{i}"), value, &mut temps);
+                final_args.push(read.clone());
+                defaults_args.push(read);
             }
         }
         // The type of each value a native writes out, after the
@@ -6274,6 +6342,32 @@ impl Checker<'_> {
         // lowered.
         self.analysis.diagnostics.truncate(diagnostics);
         (!self.sig.types.involves_error(ty)).then_some(ty)
+    }
+
+    /// For a call to `Routes`' `dispatch`, the routes as written and the
+    /// arguments given, for the message when the context is left out.
+    fn dispatch_written(
+        &self,
+        node: &SyntaxNode,
+        callee: &crate::Def,
+        name: &str,
+    ) -> Option<(String, Vec<String>)> {
+        let on_routes = matches!(&callee.kind, DefKind::SelfFunction { type_name, .. } if type_name == "Routes");
+        if !on_routes
+            || name != "dispatch"
+            || self.program.info(callee.file).module != "@skate.http"
+        {
+            return None;
+        }
+        let (base, _) = routes::method_parts(node)?;
+        let written = node
+            .children()
+            .find(|c| c.kind() == ARG_LIST)?
+            .children()
+            .filter(|c| is_expr(c.kind()) || c.kind() == NAMED_ARG)
+            .map(|arg| arg.text().to_string().trim().to_string())
+            .collect();
+        Some((base.text().to_string().trim().to_string(), written))
     }
 
     /// The function computing a parameter's default from the earlier
@@ -6513,7 +6607,10 @@ impl Checker<'_> {
         before_lambdas: bool,
     ) {
         for (i, param) in function.params.iter().enumerate() {
-            if slots.get(i).is_some_and(|slot| slot.is_some()) || !param.has_default {
+            if slots.get(i).is_some_and(|slot| slot.is_some())
+                || !param.has_default
+                || matches!(self.sig.types.kind(param.ty), TypeKind::TypeArg(_))
+            {
                 continue;
             }
             if !self.mentions_vars(param.ty, vars) {

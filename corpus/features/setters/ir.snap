@@ -64,7 +64,7 @@ fn index.main(): { array: string, assigned: string, built: string, compound: str
             let arg1%4: string = "{\"title\":\"Desk\",\"sku\":\" d-3 \",\"cents\":1999}"
             let arg2%5: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%3, arg1%4)
             let arg3%6: Validator<Product> | null = call @skate.json.Json.decode#default.rules(arg0%3, arg1%4, arg2%5)
-            call @skate.json.Json.decode(arg0%3, arg1%4, arg2%5, arg3%6)
+            call @skate.json.Json.decode(type Product, arg1%4, arg2%5, arg3%6)
         }
         if(is_failure(result%7), panic("a desk", cause: result%7), unwrap_ok(result%7))
     }
@@ -74,7 +74,7 @@ fn index.main(): { array: string, assigned: string, built: string, compound: str
             let arg1%10: string = "[{\"title\":\"Rug\",\"sku\":\"a-1\",\"cents\":1}]"
             let arg2%11: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%9, arg1%10)
             let arg3%12: Validator<Product[]> | null = call @skate.json.Json.decode#default.rules(arg0%9, arg1%10, arg2%11)
-            call @skate.json.Json.decode(arg0%9, arg1%10, arg2%11, arg3%12)
+            call @skate.json.Json.decode(type Product[], arg1%10, arg2%11, arg3%12)
         }
         if(is_failure(result%13), panic("a list", cause: result%13), unwrap_ok(result%13))
     }
@@ -94,7 +94,7 @@ fn index.main(): { array: string, assigned: string, built: string, compound: str
             let arg1%24: Product = type Product
             let arg2%25: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%23, arg1%24)
             let arg3%26: Validator<Product> | null = call @skate.http.decodeForm#default.rules(arg0%23, arg1%24, arg2%25)
-            call @skate.http.Request.decodeForm(arg0%23, arg1%24, arg2%25, arg3%26)
+            call @skate.http.Request.decodeForm(arg0%23, type Product, arg2%25, arg3%26)
         }
         if(is_failure(result%27), panic("a form", cause: result%27), unwrap_ok(result%27))
     }
@@ -114,7 +114,7 @@ fn index.main(): { array: string, assigned: string, built: string, compound: str
             let arg1%38: Product = type Product
             let arg2%39: integer | null = call @skate.http.decode#default.maxIssues(arg0%37, arg1%38)
             let arg3%40: Validator<Product> | null = call @skate.http.decode#default.rules(arg0%37, arg1%38, arg2%39)
-            call @skate.http.Query.decode(arg0%37, arg1%38, arg2%39, arg3%40)
+            call @skate.http.Query.decode(arg0%37, type Product, arg2%39, arg3%40)
         }
         if(is_failure(result%41), panic("a query", cause: result%41), unwrap_ok(result%41))
     }
@@ -124,7 +124,7 @@ fn index.main(): { array: string, assigned: string, built: string, compound: str
             let arg1%44: Map<string, string> = map_from_record(record { "3", " e-7", "Env" }, type { cents: string, sku: string, title: string })
             let arg2%45: integer | null = call @skate.process.Environment.decode#default.maxIssues(arg0%43, arg1%44)
             let arg3%46: Validator<Product> | null = call @skate.process.Environment.decode#default.rules(arg0%43, arg1%44, arg2%45)
-            call @skate.process.Environment.decode(arg0%43, arg1%44, arg2%45, arg3%46)
+            call @skate.process.Environment.decode(type Product, arg1%44, arg2%45, arg3%46)
         }
         if(is_failure(result%47), panic("the environment", cause: result%47), unwrap_ok(result%47))
     }

@@ -1,0 +1,83 @@
+// feature: `Routes.create()` makes routes given no context (`$Context` is `{}` when left out, and `checkOrigin` is still the parameter after it), and their `dispatch` is called without one; a step on them can make a context for the routes below it from none, a group made the same way adds to them under a prefix, and an app serves them with no context of its own
+// describes: "@skate.http.sk8"
+// expect: { account: '200 account of ada', api: '200 saved', crossSite: '403', help: '200 help', home: '200 home', nowhere: '404', served: '200 home' }
+
+import @skate.http [Application, Handler, Headers, Method, Request, Response, Routes];
+import @skate.test [createResponse];
+
+type User = { name: string };
+
+constant handleHome = (request: Request, response: Response): Result<Response, Error> =>
+    ok(response.setText('home'));
+constant handleSaved = (request: Request, response: Response): Result<Response, Error> =>
+    ok(response.setText('saved'));
+constant handleHelp = (request: Request, response: Response): Result<Response, Error> =>
+    ok(response.setText('help'));
+constant handleAccount = (
+    request: Request,
+    response: Response,
+    context: User,
+): Result<Response, Error> => ok(response.setText(`account of {context.name}`));
+
+// Given no context, it makes one for the routes below it.
+constant signIn = (
+    request: Request,
+    response: Response,
+    next: Handler<User>,
+): Result<Response, Error> => next(request, response, User({ name: 'ada' }));
+
+constant help = Routes.create().add('GET', '/', handleHelp);
+
+constant pages = Routes.create()
+    .add('GET', '/', handleHome)
+    .add('POST', '/saved', handleSaved)
+    .addRoutes(help, prefix = '/help')
+    .addStep(signIn)
+    .add('GET', '/account', handleAccount);
+
+// The check is off for these: `checkOrigin` is still the second
+// parameter when the type is left out.
+constant api = Routes.create(checkOrigin = false).add('POST', '/saved', handleSaved);
+
+// The types as written: `{}` for what `dispatch` is given, and the
+// `User` the step makes for the routes below it.
+constant tables: { api: Routes<{}>, pages: Routes<{}, User> } = { api, pages };
+
+export constant app = Application.create(
+    onRequest = (request: Request, response: Response): Response =>
+        tables.pages.dispatch(request, response).catch((error) => ok(response.answer(error))),
+);
+
+constant sent = (method: Method, path: string, headers: Map<string, string> = Map()): Request =>
+    Request.create(method, path, headers = Headers(headers));
+
+// Dispatched without a context, as routes given none are.
+constant answer = (table: Routes<{}, $Inner>, request: Request): string => {
+    constant response = createResponse();
+    constant answered = table.dispatch(request, response).catch((error) =>
+        ok(response.answer(error)));
+    constant body = string(answered.body) ?? panic('text');
+    return (answered.status == 200) ? `200 {body}` : `{answered.status}`;
+};
+
+export constant main = (): {
+    account: string,
+    api: string,
+    crossSite: string,
+    help: string,
+    home: string,
+    nowhere: string,
+    served: string,
+} => {
+    constant evil = Map({ origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' });
+    constant served = app.onRequest(sent('GET', '/'), createResponse(), app.context);
+    return {
+        account: answer(tables.pages, sent('GET', '/account')),
+        api: answer(tables.api, sent('POST', '/saved', evil)),
+        crossSite: answer(tables.pages, sent('POST', '/saved', evil)),
+        help: answer(tables.pages, sent('GET', '/help')),
+        home: answer(tables.pages, sent('GET', '/')),
+        nowhere: answer(tables.pages, sent('GET', '/nowhere')),
+        served: `{served.status} {string(served.body) ?? panic('text')}`,
+    };
+};

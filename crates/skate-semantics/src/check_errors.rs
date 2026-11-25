@@ -3280,6 +3280,50 @@ pub(crate) fn maybe_null(
     }
 }
 
+/// E0359: a `$Row: type` parameter's default that names a type
+/// variable, `($Item: type, $Shown: type = $Item)`.
+pub(crate) fn type_default_names_variable(
+    file: FileId,
+    at: Range<usize>,
+    param: &str,
+    named: &str,
+) -> Diagnostic {
+    Diagnostic::error(
+        "E0359",
+        format!("the default for `{param}` can't name the type variable `{named}`"),
+    )
+    .primary(span(file, at), format!("names `{named}`"))
+    .note(format!("A call that leaves out `{param}` passes its default, so the default is one type for every call, written without type variables."))
+    .help(format!("write a type here, such as `type {{}}` or `string`, or leave the default off so each call passes `{param}`"))
+}
+
+/// E0356, for `Routes`' `dispatch`: routes made for a context,
+/// dispatched without one, `pages.dispatch(request, response)`.
+pub(crate) fn dispatch_without_context(
+    file: FileId,
+    at: Range<usize>,
+    routes: &str,
+    written: &[String],
+    context: &str,
+) -> Diagnostic {
+    let call = format!(
+        "{routes}.dispatch({})",
+        written
+            .iter()
+            .map(String::as_str)
+            .chain(["context"])
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    Diagnostic::error(
+        "E0356",
+        format!("`{routes}` is made for {}, so `dispatch` has to be given one", a_value(context)),
+    )
+    .primary(span(file, at), "no `context` given")
+    .note("`dispatch` hands the context to the routes' handlers. It can be left out only for routes made with `Routes.create()`, whose handlers are given none.")
+    .help(format!("pass the context last: `{call}`, with the `context` your `onRequest` is given"))
+}
+
 /// E0339: a member read through a union that not every alternative has.
 pub(crate) fn not_on_every_member(
     file: FileId,

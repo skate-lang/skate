@@ -1,0 +1,9 @@
+// feature: a type parameter's default that names a type variable is refused where it's written, since a default is one type for every call
+// describes: "language/generics"
+// expect: error E0359
+
+type Shown<$Item> = { label: string };
+
+constant show = ($Item: type, $Shown: type = $Item): Shown<$Shown> => Shown({ label: 'shown' });
+
+export constant main = (): string => show(string).label;

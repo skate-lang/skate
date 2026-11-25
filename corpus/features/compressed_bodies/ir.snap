@@ -58,7 +58,7 @@ fn index.main(): { explicit: string, form: string, identity: string, json: strin
             let arg1%2: Signing = type Signing
             let arg2%3: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%1, arg1%2)
             let arg3%4: Validator<Signing> | null = call @skate.http.decodeJson#default.rules(arg0%1, arg1%2, arg2%3)
-            call @skate.http.Request.decodeJson(arg0%1, arg1%2, arg2%3, arg3%4)
+            call @skate.http.Request.decodeJson(arg0%1, type Signing, arg2%3, arg3%4)
         }
         if(test(matched%5 is UnsupportedMediaType), {
             let failed%6: UnsupportedMediaType = downcast(matched%5 to UnsupportedMediaType)
@@ -84,7 +84,7 @@ fn index.main(): { explicit: string, form: string, identity: string, json: strin
             }
             let arg2%17: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%15, arg1%16)
             let arg3%18: Validator<Signing> | null = call @skate.json.Json.decode#default.rules(arg0%15, arg1%16, arg2%17)
-            call @skate.json.Json.decode(arg0%15, arg1%16, arg2%17, arg3%18)
+            call @skate.json.Json.decode(type Signing, arg1%16, arg2%17, arg3%18)
         }
         if(is_failure(result%19), panic("JSON", cause: result%19), unwrap_ok(result%19))
     }
@@ -100,7 +100,7 @@ fn index.main(): { explicit: string, form: string, identity: string, json: strin
                 let arg1%24: Signing = type Signing
                 let arg2%25: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%23, arg1%24)
                 let arg3%26: Validator<Signing> | null = call @skate.http.decodeForm#default.rules(arg0%23, arg1%24, arg2%25)
-                call @skate.http.Request.decodeForm(arg0%23, arg1%24, arg2%25, arg3%26)
+                call @skate.http.Request.decodeForm(arg0%23, type Signing, arg2%25, arg3%26)
             }
             if(test(matched%27 is UnsupportedMediaType), {
                 let failed%28: UnsupportedMediaType = downcast(matched%27 to UnsupportedMediaType)
@@ -114,7 +114,7 @@ fn index.main(): { explicit: string, form: string, identity: string, json: strin
                 let arg1%30: Signing = type Signing
                 let arg2%31: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%29, arg1%30)
                 let arg3%32: Validator<Signing> | null = call @skate.http.decodeJson#default.rules(arg0%29, arg1%30, arg2%31)
-                call @skate.http.Request.decodeJson(arg0%29, arg1%30, arg2%31, arg3%32)
+                call @skate.http.Request.decodeJson(arg0%29, type Signing, arg2%31, arg3%32)
             }
             if(is_failure(result%33), panic("identity is read", cause: result%33), unwrap_ok(result%33))
         }.name#0
@@ -124,7 +124,7 @@ fn index.main(): { explicit: string, form: string, identity: string, json: strin
                 let arg1%35: Signing = type Signing
                 let arg2%36: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%34, arg1%35)
                 let arg3%37: Validator<Signing> | null = call @skate.http.decodeJson#default.rules(arg0%34, arg1%35, arg2%36)
-                call @skate.http.Request.decodeJson(arg0%34, arg1%35, arg2%36, arg3%37)
+                call @skate.http.Request.decodeJson(arg0%34, type Signing, arg2%36, arg3%37)
             }
             if(test(matched%38 is UnsupportedMediaType), {
                 let failed%39: UnsupportedMediaType = downcast(matched%38 to UnsupportedMediaType)

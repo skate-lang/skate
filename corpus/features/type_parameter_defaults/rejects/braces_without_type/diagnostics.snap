@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a type parameter's default written as braces alone is refused, as the same braces passed as the argument are: `type {}` says they're a type"
+---
+error[E0430]: `create` takes a type here: write `type {}`
+  ╭▸ src/index.sk8:7:34
+  │
+7 │ constant create = ($Item: type = {}): Box<$Item> => Box({ label: 'box' });
+  │                                  ━━ braces alone make a record value
+  │
+  ╰ note: In an argument, `{ … }` makes a record value, as in `{ id: 1 }`, and `type { … }` makes a record type.
+help: add `type` (`skate check --write` can apply this)
+  ╭╴
+7 │ constant create = ($Item: type = type {}): Box<$Item> => Box({ label: 'box' });
+  ╰╴                                 ++++

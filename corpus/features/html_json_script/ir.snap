@@ -40,7 +40,7 @@ fn index.main(): { ids: Html, lines: string[], noIds: Html, readBack: boolean } 
             let arg1%3: string = call index.body(page%1)
             let arg2%4: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%2, arg1%3)
             let arg3%5: Validator<Recipe> | null = call @skate.json.Json.decode#default.rules(arg0%2, arg1%3, arg2%4)
-            call @skate.json.Json.decode(arg0%2, arg1%3, arg2%4, arg3%5)
+            call @skate.json.Json.decode(type Recipe, arg1%3, arg2%4, arg3%5)
         }
         if(is_failure(result%6), panic("the body is not a Recipe", cause: result%6), unwrap_ok(result%6))
     }

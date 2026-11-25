@@ -1240,12 +1240,12 @@ fn index.catchAll#1 (src/index.sk8) params=1 captures=1 frame=5
 fn index.reports (src/index.sk8) params=0 captures=0 frame=11
     ; r0=arg0 r1=arg1
     0  LoadConst r0, type AdminContext      ; 192:34
-    1  Copy r8, r0
+    1  Move r8, r0
     2  Call r8, @skate.http.Routes.create#default.checkOrigin ; 192:20
     3  Move r1, r8
-    4  Move r9, r0                          ; 192:34
+    4  LoadConst r9, type AdminContext      ; 192:34
     5  Move r10, r1                         ; 192:20
-    6  Call r9, @skate.http.Routes.create
+    6  Call r9, @skate.http.Routes.create<AdminContext>
     7  Move r3, r9
     8  LoadConst r4, "GET"                  ; 192:52
     9  LoadConst r5, "/daily"               ; 192:59
@@ -1258,12 +1258,12 @@ fn index.reports (src/index.sk8) params=0 captures=0 frame=11
 fn index.adminPages (src/index.sk8) params=0 captures=0 frame=21
     ; r0=arg0 r1=arg1
     0  LoadConst r0, type UserContext       ; 194:37
-    1  Copy r18, r0
+    1  Move r18, r0
     2  Call r18, @skate.http.Routes.create#default.checkOrigin ; 194:23
     3  Move r1, r18
-    4  Move r19, r0                         ; 194:37
+    4  LoadConst r19, type UserContext      ; 194:37
     5  Move r20, r1                         ; 194:23
-    6  Call r19, @skate.http.Routes.create
+    6  Call r19, @skate.http.Routes.create<UserContext>
     7  Move r16, r19
     8  MakeClosure r17, index.requireAdmin  ; 195:14
     9  Call r16, @skate.http.Routes.addStep ; 194:23
@@ -1289,12 +1289,12 @@ fn index.adminPages (src/index.sk8) params=0 captures=0 frame=21
 fn index.memberPages (src/index.sk8) params=0 captures=0 frame=13
     ; r0=arg0 r1=arg1
     0  LoadConst r0, type Context           ; 201:38
-    1  Copy r10, r0
+    1  Move r10, r0
     2  Call r10, @skate.http.Routes.create#default.checkOrigin ; 201:24
     3  Move r1, r10
-    4  Move r11, r0                         ; 201:38
+    4  LoadConst r11, type Context          ; 201:38
     5  Move r12, r1                         ; 201:24
-    6  Call r11, @skate.http.Routes.create
+    6  Call r11, @skate.http.Routes.create<Context>
     7  Move r8, r11
     8  MakeClosure r9, index.requireUser    ; 202:14
     9  Call r8, @skate.http.Routes.addStep  ; 201:24
@@ -1323,12 +1323,12 @@ fn index.hooks (src/index.sk8) params=0 captures=0 frame=8
 fn index.pages (src/index.sk8) params=0 captures=0 frame=61
     ; r0=arg0 r1=arg1 r2=arg0 r3=arg1 r4=arg2 r5=arg0 r6=arg1 r7=arg2
     0  LoadConst r0, type Context           ; 208:32
-    1  Copy r48, r0
+    1  Move r48, r0
     2  Call r48, @skate.http.Routes.create#default.checkOrigin ; 208:18
     3  Move r1, r48
-    4  Move r49, r0                         ; 208:32
+    4  LoadConst r49, type Context          ; 208:32
     5  Move r50, r1                         ; 208:18
-    6  Call r49, @skate.http.Routes.create
+    6  Call r49, @skate.http.Routes.create<Context>
     7  Move r43, r49
     8  LoadConst r44, "GET"                 ; 209:10
     9  LoadConst r45, "/"                   ; 209:17
@@ -1404,12 +1404,12 @@ fn index.pages (src/index.sk8) params=0 captures=0 frame=61
 fn index.api (src/index.sk8) params=0 captures=0 frame=40
     ; r0=arg0 r1=arg1 r2=arg0 r3=arg1
     0  LoadConst r0, type Context           ; 224:30
-    1  Copy r27, r0
+    1  Move r27, r0
     2  Call r27, @skate.http.Routes.create#default.checkOrigin ; 224:16
     3  Move r1, r27
-    4  Move r28, r0                         ; 224:30
+    4  LoadConst r28, type Context          ; 224:30
     5  Move r29, r1                         ; 224:16
-    6  Call r28, @skate.http.Routes.create
+    6  Call r28, @skate.http.Routes.create<Context>
     7  Move r22, r28
     8  LoadConst r23, "GET"                 ; 225:10
     9  LoadConst r24, "/text/orders/7"      ; 225:17
@@ -1418,12 +1418,12 @@ fn index.api (src/index.sk8) params=0 captures=0 frame=40
    12  Call r22, @skate.http.Routes.add<{}>
    13  Move r19, r22
    14  LoadConst r2, type Context           ; 227:23
-   15  Copy r37, r2
+   15  Move r37, r2
    16  Call r37, @skate.http.Routes.create#default.checkOrigin ; 227:9
    17  Move r3, r37
-   18  Move r38, r2                         ; 227:23
+   18  LoadConst r38, type Context          ; 227:23
    19  Move r39, r3                         ; 227:9
-   20  Call r38, @skate.http.Routes.create
+   20  Call r38, @skate.http.Routes.create<Context>
    21  Move r35, r38
    22  MakeClosure r36, index.answeredAsJson ; 227:40
    23  Call r35, @skate.http.Routes.addStep ; 227:9
@@ -1460,12 +1460,12 @@ fn index.api (src/index.sk8) params=0 captures=0 frame=40
 fn index.guarded (src/index.sk8) params=0 captures=0 frame=13
     ; r0=arg0 r1=arg1
     0  LoadConst r0, type Context           ; 235:34
-    1  Copy r10, r0
+    1  Move r10, r0
     2  Call r10, @skate.http.Routes.create#default.checkOrigin ; 235:20
     3  Move r1, r10
-    4  Move r11, r0                         ; 235:34
+    4  LoadConst r11, type Context          ; 235:34
     5  Move r12, r1                         ; 235:20
-    6  Call r11, @skate.http.Routes.create
+    6  Call r11, @skate.http.Routes.create<Context>
     7  Move r8, r11
     8  MakeClosure r9, index.catchAll       ; 235:51
     9  Call r8, @skate.http.Routes.addStep  ; 235:20

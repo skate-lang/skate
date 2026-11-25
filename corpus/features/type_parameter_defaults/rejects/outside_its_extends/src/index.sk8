@@ -1,0 +1,12 @@
+// feature: a type parameter's default outside the parameter's `extends` is refused where it's written, not at a call that leaves it out
+// describes: "language/generics"
+// expect: error E0416
+
+import @skate.json [Json];
+
+constant read = (
+    $Row: type extends Data = type { check: (text: string) => boolean },
+    text: string = '{}',
+): Result<$Row, Error> => Json.decode($Row, text);
+
+export constant main = (): integer => 0;

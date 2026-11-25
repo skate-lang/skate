@@ -86,21 +86,21 @@ fn index.main(): { checked: string[], form: string, json: string, passes: string
             let arg1%4: NewEntry = type NewEntry
             let arg3%5: Validator<NewEntry> | null = coerce(g15 to Validator<NewEntry> | null)
             let arg2%6: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%3, arg1%4)
-            call @skate.http.Request.decodeJson(arg0%3, arg1%4, arg2%6, arg3%5)
+            call @skate.http.Request.decodeJson(arg0%3, type NewEntry, arg2%6, arg3%5)
         } to Result<NewEntry, Error>))
         let written%18: string = call index.refused(coerce({
             let arg0%7: Request = call index.posted("application/x-www-form-urlencoded", "name=+&message=")
             let arg1%8: NewEntry = type NewEntry
             let arg3%9: Validator<NewEntry> | null = coerce(g15 to Validator<NewEntry> | null)
             let arg2%10: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%7, arg1%8)
-            call @skate.http.Request.decodeForm(arg0%7, arg1%8, arg2%10, arg3%9)
+            call @skate.http.Request.decodeForm(arg0%7, type NewEntry, arg2%10, arg3%9)
         } to Result<NewEntry, Error>))
         let written%19: string[] = call @skate.array.$Item[].map(call index.issuesOf(coerce({
             let arg0%11: Request = call index.posted("application/json", "{\"name\": \"\"}")
             let arg1%12: NewEntry = type NewEntry
             let arg3%13: Validator<NewEntry> | null = coerce(g15 to Validator<NewEntry> | null)
             let arg2%14: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%11, arg1%12)
-            call @skate.http.Request.decodeJson(arg0%11, arg1%12, arg2%14, arg3%13)
+            call @skate.http.Request.decodeJson(arg0%11, type NewEntry, arg2%14, arg3%13)
         } to Result<NewEntry, Error>)), coerce(closure index.main#2 [] to (item: Issue) => string))
         let written%20: string = call index.typed()
         record { written%15, written%18, written%17, written%16, written%19, written%20 }

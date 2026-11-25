@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a type parameter's default that names a type variable is refused where it's written, since a default is one type for every call"
+---
+error[E0359]: the default for `$Shown` can't name the type variable `$Item`
+  ╭▸ src/index.sk8:7:46
+  │
+7 │ constant show = ($Item: type, $Shown: type = $Item): Shown<$Shown> => Shown({ label: 'shown' });
+  │                                              ━━━━━ names `$Item`
+  │
+  ├ note: A call that leaves out `$Shown` passes its default, so the default is one type for every call, written without type variables.
+  ╰ help: write a type here, such as `type {}` or `string`, or leave the default off so each call passes `$Shown`

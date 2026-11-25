@@ -141,7 +141,7 @@ fn index.listing(target%0: string): string {
             let arg1%9: Listing = type Listing
             let arg2%10: integer | null = call @skate.http.decode#default.maxIssues(arg0%8, arg1%9)
             let arg3%11: Validator<Listing> | null = call @skate.http.decode#default.rules(arg0%8, arg1%9, arg2%10)
-            call @skate.http.Query.decode(arg0%8, arg1%9, arg2%10, arg3%11)
+            call @skate.http.Query.decode(arg0%8, type Listing, arg2%10, arg3%11)
         }
         if(test(matched%12 is Error), {
             let failed%13: Error = downcast(matched%12 to Error)
@@ -352,7 +352,7 @@ fn index.literalFirst(): Routes<Context, Context> {
     return call @skate.http.Routes.add(call @skate.http.Routes.add({
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
-        call @skate.http.Routes.create(arg0%0, arg1%1)
+        call @skate.http.Routes.create(type Context, arg1%1)
     }, coerce("GET" to Method), "/entries/new", index.handleForm, type {}), coerce("GET" to Method), "/entries/:id", index.handleComments, type { id: string })
 }
 
@@ -360,7 +360,7 @@ fn index.paramFirst(): Routes<Context, Context> {
     return call @skate.http.Routes.add(call @skate.http.Routes.add({
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
-        call @skate.http.Routes.create(arg0%0, arg1%1)
+        call @skate.http.Routes.create(type Context, arg1%1)
     }, coerce("GET" to Method), "/entries/:id", index.handleComments, type { id: string }), coerce("GET" to Method), "/entries/new", index.handleForm, type {})
 }
 
@@ -368,7 +368,7 @@ fn index.pages(): Routes<Context, Context> {
     return call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add({
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
-        call @skate.http.Routes.create(arg0%0, arg1%1)
+        call @skate.http.Routes.create(type Context, arg1%1)
     }, coerce("GET" to Method), "/", index.handleHome, type {}), coerce("GET" to Method), "/entries/new", index.handleForm, type {}), coerce("GET" to Method), "/entries/:id", index.handleEntry, type { id: integer }), coerce("POST" to Method), "/entries/:id", index.handleSigning, type { id: integer }), coerce("GET" to Method), "/entries/:id/comments", index.handleComments, type { id: string }), coerce("GET" to Method), "/names/:name", index.handleName, type { name: string }), coerce("GET" to Method), "/tags/:tag+", index.handleTags, type { tag: string[] }), coerce("GET" to Method), "/years/:year(\\d+)", index.handleYear, type { year: integer }), coerce("GET" to Method), "/files/:id", index.handleFileId, type { id: integer }), coerce("GET" to Method), "/files/*", index.handleFile, type {})
 }
 
@@ -376,7 +376,7 @@ fn index.fallThrough(): Routes<Context, Context> {
     return call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add({
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
-        call @skate.http.Routes.create(arg0%0, arg1%1)
+        call @skate.http.Routes.create(type Context, arg1%1)
     }, coerce("GET" to Method), "/docs/:page", index.handleDocPage, type { page: integer }), coerce("GET" to Method), "/docs/:path+", index.handleDocPath, type { path: string[] }), coerce("GET" to Method), "/shop/:category/:id", index.handleShopItem, type { category: string, id: integer }), coerce("GET" to Method), "/shop/*", index.handleShop, type {}), coerce("GET" to Method), "/posts{/:slug}?", index.handlePost, type { slug: string | null }), coerce("GET" to Method), "/feed{/}?", index.handleFeed, type {}), coerce("GET" to Method), "/plain", index.handleFeed, type {}), coerce("GET" to Method), "/guide{/v1}?/*", index.handleAnyGuide, type {}), coerce("GET" to Method), "/guide/:version/*", index.handleGuide, type { version: string })
 }
 

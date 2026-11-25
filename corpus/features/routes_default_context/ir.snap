@@ -1,0 +1,178 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Routes.create()` makes routes given no context (`$Context` is `{}` when left out, and `checkOrigin` is still the parameter after it), and their `dispatch` is called without one; a step on them can make a context for the routes below it from none, a group made the same way adds to them under a prefix, and an app serves them with no context of its own"
+---
+global g15 help: Routes<{}, {}> = index.help
+global g16 pages: Routes<{}, User> = index.pages
+global g17 api: Routes<{}, {}> = index.api
+global g18 tables: { api: Routes<{}, {}>, pages: Routes<{}, User> } = index.tables
+global g19 app: Application<{}> = index.app
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, UpgradeRequired => @skate.http.UpgradeRequired.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, StartError => @skate.command.StartError.message, ExitError => @skate.command.ExitError.message, StopError => @skate.command.StopError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, EventStreamClosed => @skate.http.EventStreamClosed.message, WebSocketClosed => @skate.http.websocket.WebSocketClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, ReadError => @skate.io.ReadError.message, OpenError => @skate.io.OpenError.message, RemoveError => @skate.io.RemoveError.message, LockBusy => @skate.lock.LockBusy.message, InvalidAddress => @skate.network.InvalidAddress.message, QrTooLong => @skate.qr.QrTooLong.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message, InvalidToml => @skate.toml.InvalidToml.message
+dispatch r3 Writer.write: Stdout => @skate.io.Stdout.write, Stderr => @skate.io.Stderr.write, FileWriter => @skate.io.FileWriter.write
+dispatch r4 Reader.read: FileReader => @skate.io.FileReader.read
+dispatch r5 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r6 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r7 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r8 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r9 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+fn index.handleHome(request%0: Request, response%1: Response): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, "home"))
+}
+
+fn index.handleSaved(request%0: Request, response%1: Response): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, "saved"))
+}
+
+fn index.handleHelp(request%0: Request, response%1: Response): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, "help"))
+}
+
+fn index.handleAccount(request%0: Request, response%1: Response, context%2: User): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, add("account of ", context%2.name#0)))
+}
+
+fn index.signIn(request%0: Request, response%1: Response, next%2: Handler<User>): Result<Response, Error> {
+    return call_value next%2(request%0, response%1, User { "ada" })
+}
+
+fn index.sent(method%0: Method, path%1: string, headers%2: Map<string, string>): Request {
+    return {
+        let arg0%3: Method = method%0
+        let arg1%4: string = path%1
+        let arg3%5: Headers = call @skate.http.Headers.from(headers%2)
+        let arg2%6: Query = call @skate.http.Request.create#default.query(arg0%3, arg1%4)
+        let arg4%7: bytes = call @skate.http.Request.create#default.body(arg0%3, arg1%4, arg2%6, arg3%5)
+        let arg5%8: {} = call @skate.http.Request.create#default.params(arg0%3, arg1%4, arg2%6, arg3%5, arg4%7)
+        let arg6%9: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%3, arg1%4, arg2%6, arg3%5, arg4%7, arg5%8)
+        call @skate.http.Request.create(arg0%3, arg1%4, arg2%6, arg3%5, arg4%7, arg5%8, arg6%9, type {})
+    }
+}
+
+fn index.answer(table%0: Routes<{}, $Inner>, request%1: Request): string {
+    let response%2: Response = call @skate.test.createResponse()
+    let answered%8: Response = {
+        let result%7: Result<Response, Error> = {
+            let arg0%3: Routes<{}, $Inner> = table%0
+            let arg1%4: Request = request%1
+            let arg2%5: Response = response%2
+            let arg3%6: {} = call @skate.http.dispatch#default.context(arg0%3, arg1%4, arg2%5)
+            call @skate.http.Routes.dispatch(arg0%3, arg1%4, arg2%5, arg3%6)
+        }
+        if(is_failure(result%7), call_value closure index.answer#1 [response%2](unwrap_failure(result%7)), unwrap_ok(result%7))
+    }
+    let body%10: string = {
+        let result%9: Result<string, InvalidUtf8> = text_from_bytes(answered%8.body#1)
+        if(is_failure(result%9), panic("text", cause: result%9), unwrap_ok(result%9))
+    }
+    return if(equal(answered%8.status#2, 200: integer), add("200 ", body%10), to_text(answered%8.status#2))
+}
+
+fn index.main(): { account: string, api: string, crossSite: string, help: string, home: string, nowhere: string, served: string } {
+    let evil%0: Map<string, string> = map_from_record(record { "https://evil.example", "cross-site" }, type { origin: string, sec-fetch-site: string })
+    let served%4: Response = call_value g19.onRequest#1({
+        let arg0%1: Method = coerce("GET" to Method)
+        let arg1%2: string = "/"
+        let arg2%3: Map<string, string> = call index.sent#default.headers(arg0%1, arg1%2)
+        call index.sent(arg0%1, arg1%2, arg2%3)
+    }, call @skate.test.createResponse(), g19.context#0)
+    return record { call index.answer(g18.pages#1, {
+        let arg0%5: Method = coerce("GET" to Method)
+        let arg1%6: string = "/account"
+        let arg2%7: Map<string, string> = call index.sent#default.headers(arg0%5, arg1%6)
+        call index.sent(arg0%5, arg1%6, arg2%7)
+    }), call index.answer(g18.api#0, call index.sent(coerce("POST" to Method), "/saved", evil%0)), call index.answer(g18.pages#1, call index.sent(coerce("POST" to Method), "/saved", evil%0)), call index.answer(g18.pages#1, {
+        let arg0%8: Method = coerce("GET" to Method)
+        let arg1%9: string = "/help"
+        let arg2%10: Map<string, string> = call index.sent#default.headers(arg0%8, arg1%9)
+        call index.sent(arg0%8, arg1%9, arg2%10)
+    }), call index.answer(g18.pages#1, {
+        let arg0%11: Method = coerce("GET" to Method)
+        let arg1%12: string = "/"
+        let arg2%13: Map<string, string> = call index.sent#default.headers(arg0%11, arg1%12)
+        call index.sent(arg0%11, arg1%12, arg2%13)
+    }), call index.answer(g18.pages#1, {
+        let arg0%14: Method = coerce("GET" to Method)
+        let arg1%15: string = "/nowhere"
+        let arg2%16: Map<string, string> = call index.sent#default.headers(arg0%14, arg1%15)
+        call index.sent(arg0%14, arg1%15, arg2%16)
+    }), add(add(to_text(served%4.status#2), " "), {
+        let result%17: Result<string, InvalidUtf8> = text_from_bytes(served%4.body#1)
+        if(is_failure(result%17), panic("text", cause: result%17), unwrap_ok(result%17))
+    }) }
+}
+
+fn index.help(): Routes<{}, {}> {
+    return call @skate.http.Routes.add({
+        let arg0%0: {} = type {}
+        let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
+        call @skate.http.Routes.create(type {}, arg1%1)
+    }, coerce("GET" to Method), "/", coerce(index.handleHelp to (request: Request, response: Response, context: {}) => Result<Response, Error>), type {})
+}
+
+fn index.pages(): Routes<{}, User> {
+    return call @skate.http.Routes.add(call @skate.http.Routes.addStep(call @skate.http.Routes.addRoutes(call @skate.http.Routes.add(call @skate.http.Routes.add({
+        let arg0%0: {} = type {}
+        let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
+        call @skate.http.Routes.create(type {}, arg1%1)
+    }, coerce("GET" to Method), "/", coerce(index.handleHome to (request: Request, response: Response, context: {}) => Result<Response, Error>), type {}), coerce("POST" to Method), "/saved", coerce(index.handleSaved to (request: Request, response: Response, context: {}) => Result<Response, Error>), type {}), g15, "/help"), coerce(index.signIn to (request: Request, response: Response, next: Handler<User>, context: {}) => Result<Response, Error>)), coerce("GET" to Method), "/account", index.handleAccount, type {})
+}
+
+fn index.api(): Routes<{}, {}> {
+    return call @skate.http.Routes.add({
+        let arg1%0: boolean = false
+        let arg0%1: {} = type {}
+        call @skate.http.Routes.create(type {}, arg1%0)
+    }, coerce("POST" to Method), "/saved", coerce(index.handleSaved to (request: Request, response: Response, context: {}) => Result<Response, Error>), type {})
+}
+
+fn index.tables(): { api: Routes<{}, {}>, pages: Routes<{}, User> } {
+    return record { g17, g16 }
+}
+
+fn index.app#1#1(error%0: Error): Response captures [response%1: Response] {
+    return {
+        let arg0%2: Response = response%1
+        let arg1%3: Error = error%0
+        let arg2%4: 'json' | 'text' = call @skate.http.answer#default.format(arg0%2, arg1%3)
+        call @skate.http.Response.answer(arg0%2, arg1%3, arg2%4)
+    }
+}
+
+fn index.app#1(request%0: Request, response%1: Response): Response {
+    return {
+        let result%6: Result<Response, Error> = {
+            let arg0%2: Routes<{}, User> = g18.pages#1
+            let arg1%3: Request = request%0
+            let arg2%4: Response = response%1
+            let arg3%5: {} = call @skate.http.dispatch#default.context(arg0%2, arg1%3, arg2%4)
+            call @skate.http.Routes.dispatch(arg0%2, arg1%3, arg2%4, arg3%5)
+        }
+        if(is_failure(result%6), call_value closure index.app#1#1 [response%1](unwrap_failure(result%6)), unwrap_ok(result%6))
+    }
+}
+
+fn index.app(): Application<{}> {
+    return {
+        let arg0%0: (request: Request, response: Response, context: {}) => Response = coerce(closure index.app#1 [] to (request: Request, response: Response, context: {}) => Response)
+        let arg1%1: {} = call @skate.http.Application.create#default.context(arg0%0)
+        let arg2%2: (context: {}) => Result<void, Error> = call @skate.http.Application.create#default.onStart(arg0%0, arg1%1)
+        call @skate.http.Application.create(arg0%0, arg1%1, arg2%2)
+    }
+}
+
+fn index.answer#1(error%0: Error): Response captures [response%1: Response] {
+    return {
+        let arg0%2: Response = response%1
+        let arg1%3: Error = error%0
+        let arg2%4: 'json' | 'text' = call @skate.http.answer#default.format(arg0%2, arg1%3)
+        call @skate.http.Response.answer(arg0%2, arg1%3, arg2%4)
+    }
+}
+
+fn index.sent#default.headers(method%0: Method, path%1: string): Map<string, string> {
+    return map_from_record(record {  }, type {})
+}

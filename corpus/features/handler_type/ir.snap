@@ -34,7 +34,7 @@ fn index.main(): { direct: string, refused: string, routed: string } {
     let routes%3: Routes<Context, Context> = call @skate.http.Routes.add({
         let arg0%1: Context = type Context
         let arg1%2: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%1)
-        call @skate.http.Routes.create(arg0%1, arg1%2)
+        call @skate.http.Routes.create(type Context, arg1%2)
     }, coerce("GET" to Method), "/grace", call index.wrap(index.greet), type {})
     return record { call index.show(call index.requireName({
         let arg0%4: Method = coerce("GET" to Method)

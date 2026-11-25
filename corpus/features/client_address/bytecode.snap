@@ -387,12 +387,12 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=103
 fn index.pages (src/index.sk8) params=0 captures=0 frame=11
     ; r0=arg0 r1=arg1
     0  LoadConst r0, type Context           ; 32:32
-    1  Copy r8, r0
+    1  Move r8, r0
     2  Call r8, @skate.http.Routes.create#default.checkOrigin ; 32:18
     3  Move r1, r8
-    4  Move r9, r0                          ; 32:32
+    4  LoadConst r9, type Context           ; 32:32
     5  Move r10, r1                         ; 32:18
-    6  Call r9, @skate.http.Routes.create
+    6  Call r9, @skate.http.Routes.create<Context>
     7  Move r3, r9
     8  LoadConst r4, "GET"                  ; 32:45
     9  LoadConst r5, "/entries/:id"         ; 32:52

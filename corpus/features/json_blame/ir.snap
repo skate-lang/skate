@@ -38,14 +38,14 @@ fn index.main(): { body: string, own: string, ownIsHttp: string } {
         let arg1%10: string = broken%0
         let arg2%11: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%9, arg1%10)
         let arg3%12: Validator<Order> | null = call @skate.json.Json.decode#default.rules(arg0%9, arg1%10, arg2%11)
-        call @skate.json.Json.decode(arg0%9, arg1%10, arg2%11, arg3%12)
+        call @skate.json.Json.decode(type Order, arg1%10, arg2%11, arg3%12)
     }
     return record { call index.answered(coerce({
         let arg0%14: Request = request%8
         let arg1%15: Order = type Order
         let arg2%16: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%14, arg1%15)
         let arg3%17: Validator<Order> | null = call @skate.http.decodeJson#default.rules(arg0%14, arg1%15, arg2%16)
-        call @skate.http.Request.decodeJson(arg0%14, arg1%15, arg2%16, arg3%17)
+        call @skate.http.Request.decodeJson(arg0%14, type Order, arg2%16, arg3%17)
     } to Result<Order, Error>)), call index.answered(coerce(own%13 to Result<Order, Error>)), {
         let matched%18: Result<Order, DecodeError | InvalidJson> = own%13
         if(test(matched%18 is HttpError), "yes", if(test(matched%18 is Error), "no", if(test(matched%18 is Order), "decoded", unreachable)))

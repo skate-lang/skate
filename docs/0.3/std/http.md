@@ -216,6 +216,12 @@ handleEntry)…`, holds a method, a pattern and a handler per route, and
 `pages.dispatch(request, response, context)` runs the handler of the
 route that takes the request.
 
+- **Routes whose handlers need no context are `Routes.create()`**:
+  the context's type is left to its default, `{}`, and their
+  `dispatch(request, response)` is given none. A step can still make
+  one for the routes below it, and a group made the same way joins
+  them; a group made with `Routes.create()` can't join routes given a
+  context (E0728), since a table is made for exactly one.
 - **Patterns are URL Pattern syntax**, for the path: `:id`,
   `:id(\\d+)` (a constraint, a regular expression with `\d` as
   `[0-9]`), `*`, `{/:slug}?`, `:tag+`, `:tag*`.
@@ -1310,11 +1316,13 @@ steps above it have run. The fields are the table's workings.
 #### Routes.create {#Routes.create}
 
 ```sk8
-constant Routes.create = ($Context: type, checkOrigin: boolean = true): Routes<$Context, $Context>
+constant Routes.create = ($Context: type = type {}, checkOrigin: boolean = true): Routes<$Context, $Context>
 ```
 
 An empty table for handlers given a `Context`: `Routes.create(Context)`.
-Its `dispatch` refuses a request another site's page sent
+Left out, the context is `{}`, nothing: `Routes.create()` is a table
+for handlers that take no context, whose `dispatch` is given none. Its
+`dispatch` refuses a request another site's page sent
 (`request.checkOrigin()`); `checkOrigin = false` turns that off for the
 table's routes, for an API no browser calls with its cookies.
 
@@ -1410,7 +1418,7 @@ wants other headers on a file writes them itself with
 #### dispatch {#Routes.dispatch}
 
 ```sk8
-constant dispatch = (self: Routes<$Given, $Inner>, request: Request, response: Response, context: $Given): Result<Response, Error>
+constant dispatch = (self: Routes<$Given, $Inner>, request: Request, response: Response, context: $Given = {}): Result<Response, Error>
 ```
 
 The handler of the most specific route that takes the request, run
@@ -1422,6 +1430,11 @@ unless the route's table was created with `checkOrigin = false`). A
 route whose values don't fit its types doesn't take the request, so a
 less specific one may. A request no route takes runs no step. A `GET`
 route answers `HEAD`, and the server sends `HEAD` no body.
+
+`context` is what the routes are given, and is left out only for
+routes made with `Routes.create()`, whose context is `{}`:
+`pages.dispatch(request, response)`. Routes made for a context are
+always handed one (E0356 otherwise).
 
 ### HttpClient {#HttpClient}
 

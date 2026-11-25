@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "routes made for a context can't be dispatched without one: only routes made with `Routes.create()` leave it out, and the fix passes the context last"
+---
+error[E0356]: `pages` is made for a `Context`, so `dispatch` has to be given one
+   ╭▸ src/index.sk8:19:9
+   │
+19 │         pages.dispatch(request, response).catch((error) => ok(response.answer(error))),
+   │         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ no `context` given
+   │
+   ├ note: `dispatch` hands the context to the routes' handlers. It can be left out only for routes made with `Routes.create()`, whose handlers are given none.
+   ╰ help: pass the context last: `pages.dispatch(request, response, context)`, with the `context` your `onRequest` is given

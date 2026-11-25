@@ -1,0 +1,21 @@
+// feature: routes made for a context can't be dispatched without one: only routes made with `Routes.create()` leave it out, and the fix passes the context last
+// describes: "@skate.http.sk8"
+// expect: error E0356
+
+import @skate.http [Application, Request, Response, Routes];
+
+type Context = { site: string };
+
+constant handleHome = (
+    request: Request,
+    response: Response,
+    context: Context,
+): Result<Response, Error> => ok(response.setText(context.site));
+
+constant pages = Routes.create(Context).add('GET', '/', handleHome);
+
+export constant app = Application.create(
+    onRequest = (request: Request, response: Response, context: Context): Response =>
+        pages.dispatch(request, response).catch((error) => ok(response.answer(error))),
+    context = Context({ site: 'ours' }),
+);

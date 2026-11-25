@@ -140,62 +140,73 @@ impl Checker<'_> {
             .collect();
         let also = if missing.is_empty() {
             String::new()
+        } else if given_text == "{}" {
+            format!(", which has {}", list(&missing))
         } else {
             format!(", which also has {}", list(&missing))
         };
         // A group made for a wider context than it's added where: its
         // handlers would take this one, but the table is made for one.
         let wider = added == Added::Group && self.sig.types.fits(given, needs);
+        // Routes made with `Routes.create()` are given `{}`: no context.
+        let none = given_text == "{}";
+        let said = |text: &str| {
+            if text == "{}" {
+                "no context".to_string()
+            } else {
+                a_value(text)
+            }
+        };
+        let (given_said, needs_said) = (said(&given_text), said(&needs_text));
         let headline = match (added, &name) {
             (Added::Handler, Some(name)) => format!(
-                "`{name}` needs {}, but the routes added here are given {}",
+                "`{name}` needs {}, but the routes added here are given {given_said}",
                 a_value(&needs_text),
-                a_value(&given_text)
             ),
             (Added::Handler, None) => format!(
-                "this handler needs {}, but the routes added here are given {}",
+                "this handler needs {}, but the routes added here are given {given_said}",
                 a_value(&needs_text),
-                a_value(&given_text)
             ),
             (Added::Group, _) if wider => format!(
-                "the routes of {} are given {}, but it's added where routes are given {}",
+                "the routes of {} are given {needs_said}, but it's added where routes are given {given_said}",
                 name.as_ref()
                     .map_or("this group".to_string(), |n| format!("`{n}`")),
-                a_value(&needs_text),
-                a_value(&given_text)
             ),
             (Added::Group, _) => format!(
-                "the routes of {} need {}, but the routes added here are given {}",
+                "the routes of {} need {}, but the routes added here are given {given_said}",
                 name.as_ref()
                     .map_or("this group".to_string(), |n| format!("`{n}`")),
                 a_value(&needs_text),
-                a_value(&given_text)
             ),
             (Added::Step, _) => format!(
-                "{} needs {}, but a step added here is given {}",
+                "{} needs {}, but a step added here is given {given_said}",
                 name.as_ref()
                     .map_or("this step".to_string(), |n| format!("`{n}`")),
                 a_value(&needs_text),
-                a_value(&given_text)
             ),
         };
         let label = match added {
-            Added::Group => format!("a table of routes given {}", a_value(&needs_text)),
+            Added::Group => format!("a table of routes given {needs_said}"),
             Added::Handler | Added::Step => format!("takes `context: {needs_text}`{also}"),
         };
         let mut diagnostic =
             Diagnostic::error("E0728", headline).primary(span(file, trimmed_range(node)), label);
-        let decided = self.context_decided(call, &given_text);
+        let decided = self.context_decided(call, &given_said);
         if let Some((at, label, _)) = &decided {
             diagnostic = diagnostic.secondary(span(file, at.clone()), label.clone());
         }
         if wider {
             let group = name.map_or("the group".to_string(), |name| format!("`{name}`"));
+            let argument = if none {
+                String::new()
+            } else {
+                self.type_argument_text(given)
+                    .unwrap_or_else(|| given_text.clone())
+            };
             return diagnostic
                 .note("A group's routes run inside the steps above `addRoutes`, so the group is made for the context those steps hand on: its handlers may take less, but the table itself is made for exactly one context.")
                 .help(format!(
-                    "make {group} for {}, its routes' handlers unchanged: `Routes.create({given_text})`",
-                    a_value(&given_text)
+                    "make {group} for {given_said}, its routes' handlers unchanged: `Routes.create({argument})`",
                 ));
         }
         // A step that keeps a context of its own type (`timed` taking and
@@ -225,6 +236,36 @@ impl Checker<'_> {
             }
             Added::Step => "A step is given the context the steps above it hand on.",
         };
+        let made_empty = decided
+            .as_ref()
+            .and_then(|(at, _, step)| step.is_none().then_some(at));
+        if let Some(at) = made_empty
+            && path.is_none()
+            && none
+        {
+            // `Routes.create()` as written, with the type put first:
+            // `Routes.create(Context, checkOrigin = false)`.
+            let argument = self
+                .type_argument_text(needs)
+                .unwrap_or_else(|| needs_text.clone());
+            let written = self.program.files.get(file).text[at.clone()].to_string();
+            let create = match written.strip_suffix("()") {
+                Some(bare) => format!("{bare}({argument})"),
+                None => written.replacen("create(", &format!("create({argument}, "), 1),
+            };
+            let leave_off = match (&name, added) {
+                (Some(name), Added::Handler | Added::Step) if missing.is_empty() => {
+                    format!("; or, since it reads nothing of it, leave the context off `{name}`")
+                }
+                _ => String::new(),
+            };
+            return diagnostic
+                .note("`Routes.create()`, with no type, makes routes whose handlers are given no context, and whose `dispatch` is given none.")
+                .help(format!(
+                    "make the routes for {}: `{create}`, and pass the context to `dispatch` last{leave_off}",
+                    a_value(&needs_text)
+                ));
+        }
         let Some(path) = path else {
             let otherwise = match added {
                 Added::Group => "above `addRoutes`",
@@ -236,6 +277,10 @@ impl Checker<'_> {
                 a_value(&needs_text)
             );
             let help = match (&name, missing.is_empty(), added) {
+                (Some(name), false, Added::Handler | Added::Step) if none => format!(
+                    "if `{name}` doesn't read {}, leave its context off; otherwise {write}",
+                    list(&missing)
+                ),
                 (Some(name), false, Added::Handler | Added::Step) => format!(
                     "if `{name}` doesn't read {}, take `context: {given_text}`; otherwise {write}",
                     list(&missing)
@@ -304,18 +349,24 @@ impl Checker<'_> {
                     let step = args.first()?;
                     return Some((
                         trimmed_range(step),
-                        format!(
-                            "the routes added after this step are given {}",
-                            a_value(given)
-                        ),
+                        format!("the routes added after this step are given {given}"),
                         Some(step.clone()),
                     ));
                 }
                 "create" if next.kind() == NAME_REF && name_text(&next) == "Routes" => {
-                    let context = args.first()?;
+                    // The type, by position or by name; with none, the
+                    // call, which makes routes given no context.
+                    let context = args.iter().find(|arg| {
+                        arg.kind() != NAMED_ARG
+                            || arg
+                                .children()
+                                .find(|c| c.kind() == NAME_REF)
+                                .is_some_and(|n| name_text(&n) == "$Context")
+                    });
+                    let at = context.map_or_else(|| trimmed_range(&base), trimmed_range);
                     return Some((
-                        trimmed_range(context),
-                        format!("routes added before any step are given {}", a_value(given)),
+                        at,
+                        format!("routes added before any step are given {given}"),
                         None,
                     ));
                 }

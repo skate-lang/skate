@@ -13,7 +13,7 @@ fn index.person(text%0: string): Result<{ name: string, tags: string[] }, Decode
             let arg1%2: string = text%0
             let arg2%3: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%1, arg1%2)
             let arg3%4: Validator<{ name: string, tags: string[] }> | null = call @skate.json.Json.decode#default.rules(arg0%1, arg1%2, arg2%3)
-            call @skate.json.Json.decode(arg0%1, arg1%2, arg2%3, arg3%4)
+            call @skate.json.Json.decode(type { name: string, tags: string[] }, arg1%2, arg2%3, arg3%4)
         }
         if is_failure(result%5) {
             return propagate(result%5) @728
@@ -30,7 +30,7 @@ fn index.ids(text%0: string): Result<integer, DecodeError | InvalidJson> {
             let arg1%3: string = text%0
             let arg2%4: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%2, arg1%3)
             let arg3%5: Validator<{ id: integer }[]> | null = call @skate.json.Json.decode#default.rules(arg0%2, arg1%3, arg2%4)
-            call @skate.json.Json.decode(arg0%2, arg1%3, arg2%4, arg3%5)
+            call @skate.json.Json.decode(type { id: integer }[], arg1%3, arg2%4, arg3%5)
         }
         if is_failure(result%6) {
             return propagate(result%6) @991
@@ -56,7 +56,7 @@ fn index.absent(text%0: string): Result<string, DecodeError | InvalidJson> {
             let arg1%2: string = text%0
             let arg2%3: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%1, arg1%2)
             let arg3%4: Validator<{ id: integer } | null> | null = call @skate.json.Json.decode#default.rules(arg0%1, arg1%2, arg2%3)
-            call @skate.json.Json.decode(arg0%1, arg1%2, arg2%3, arg3%4)
+            call @skate.json.Json.decode(type { id: integer } | null, arg1%2, arg2%3, arg3%4)
         }
         if is_failure(result%5) {
             return propagate(result%5) @1197
@@ -82,7 +82,7 @@ fn index.label(text%0: string): Result<string, DecodeError | InvalidJson> {
             let arg1%2: string = text%0
             let arg2%3: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%1, arg1%2)
             let arg3%4: Validator<{ id: string }> | null = call @skate.json.Json.decode#default.rules(arg0%1, arg1%2, arg2%3)
-            call @skate.json.Json.decode(arg0%1, arg1%2, arg2%3, arg3%4)
+            call @skate.json.Json.decode(type { id: string }, arg1%2, arg2%3, arg3%4)
         }
         if is_failure(result%5) {
             return propagate(result%5) @1762
@@ -98,7 +98,7 @@ fn index.nested(text%0: string): Result<string, DecodeError | InvalidJson> {
             let arg1%2: string = text%0
             let arg2%3: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%1, arg1%2)
             let arg3%4: Validator<{ user: { name: string } }> | null = call @skate.json.Json.decode#default.rules(arg0%1, arg1%2, arg2%3)
-            call @skate.json.Json.decode(arg0%1, arg1%2, arg2%3, arg3%4)
+            call @skate.json.Json.decode(type { user: { name: string } }, arg1%2, arg2%3, arg3%4)
         }
         if is_failure(result%5) {
             return propagate(result%5) @2004

@@ -91,7 +91,7 @@ fn index.verify(key%0: Secret<bytes>, token%1: string): Result<Claims, Forbidden
                 let arg1%18: string = headerText%16
                 let arg2%19: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%17, arg1%18)
                 let arg3%20: Validator<Header> | null = call @skate.json.Json.decode#default.rules(arg0%17, arg1%18, arg2%19)
-                call @skate.json.Json.decode(arg0%17, arg1%18, arg2%19, arg3%20)
+                call @skate.json.Json.decode(type Header, arg1%18, arg2%19, arg3%20)
             }
             if(is_failure(result%21), coerce(continue_trace(call_value closure index.verify#1 [refused%2](unwrap_failure(result%21)), from: result%21) to Result<Header, Forbidden>), coerce(result%21 to Result<Header, Forbidden>))
         }
@@ -128,7 +128,7 @@ fn index.verify(key%0: Secret<bytes>, token%1: string): Result<Claims, Forbidden
             let arg1%29: string = claimsText%27
             let arg2%30: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%28, arg1%29)
             let arg3%31: Validator<Claims> | null = call @skate.json.Json.decode#default.rules(arg0%28, arg1%29, arg2%30)
-            call @skate.json.Json.decode(arg0%28, arg1%29, arg2%30, arg3%31)
+            call @skate.json.Json.decode(type Claims, arg1%29, arg2%30, arg3%31)
         }
         if(is_failure(result%32), coerce(continue_trace(call_value closure index.verify#2 [refused%2](unwrap_failure(result%32)), from: result%32) to Result<Claims, Forbidden>), coerce(result%32 to Result<Claims, Forbidden>))
     }

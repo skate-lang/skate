@@ -13,7 +13,7 @@ fn index.decoded(text%0: string): string {
             let arg1%2: string = text%0
             let arg2%3: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%1, arg1%2)
             let arg3%4: Validator<Order> | null = call @skate.json.Json.decode#default.rules(arg0%1, arg1%2, arg2%3)
-            call @skate.json.Json.decode(arg0%1, arg1%2, arg2%3, arg3%4)
+            call @skate.json.Json.decode(type Order, arg1%2, arg2%3, arg3%4)
         }
         if(test(matched%5 is Order), {
             let order%6: Order = downcast(matched%5 to Order)
@@ -29,7 +29,7 @@ fn index.walked(text%0: string): string {
             let arg1%2: string = text%0
             let arg2%3: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%1, arg1%2)
             let arg3%4: Validator<Json> | null = call @skate.json.Json.decode#default.rules(arg0%1, arg1%2, arg2%3)
-            call @skate.json.Json.decode(arg0%1, arg1%2, arg2%3, arg3%4)
+            call @skate.json.Json.decode(type Json, arg1%2, arg2%3, arg3%4)
         }
         if(is_failure(result%5), panic("the text is valid JSON", cause: result%5), unwrap_ok(result%5))
     }

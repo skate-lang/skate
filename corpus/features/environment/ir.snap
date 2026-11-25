@@ -8,7 +8,7 @@ fn index.decoded($Read%0: type, variables%1: Map<string, string>): Result<$Read,
         let arg1%3: Map<string, string> = variables%1
         let arg2%4: integer | null = call @skate.process.Environment.decode#default.maxIssues(arg0%2, arg1%3)
         let arg3%5: Validator<$Read> | null = call @skate.process.Environment.decode#default.rules(arg0%2, arg1%3, arg2%4)
-        call @skate.process.Environment.decode(arg0%2, arg1%3, arg2%4, arg3%5)
+        call @skate.process.Environment.decode(type $Read, arg1%3, arg2%4, arg3%5)
     }
 }
 
@@ -18,7 +18,7 @@ fn index.settings(variables%0: Map<string, string>): string {
         let arg1%2: Map<string, string> = variables%0
         let arg2%3: integer | null = call @skate.process.Environment.decode#default.maxIssues(arg0%1, arg1%2)
         let arg3%4: Validator<Settings> | null = call @skate.process.Environment.decode#default.rules(arg0%1, arg1%2, arg2%3)
-        call @skate.process.Environment.decode(arg0%1, arg1%2, arg2%3, arg3%4)
+        call @skate.process.Environment.decode(type Settings, arg1%2, arg2%3, arg3%4)
     }
     return {
         let matched%6: Result<Settings, DecodeError> = read%5

@@ -1104,6 +1104,13 @@ fn argument(p: &mut Parser<'_>) -> bool {
         );
         return true;
     }
+    type_or_value(p)
+}
+
+/// An argument written by position, which may be a type (`User[]`,
+/// `type { id: integer }`) or a value; also a `$Row: type` parameter's
+/// default, written as the argument it stands for would be.
+pub(super) fn type_or_value(p: &mut Parser<'_>) -> bool {
     // A type variable passed on its own: `emptyList($Item)`.
     let lone_type_var = p.at(TYPE_VAR) && matches!(p.nth(1), COMMA | R_PAREN);
     let marked = usize::from(p.at(TYPE_KW));

@@ -1,0 +1,46 @@
+// feature: a `$Name: type` parameter's default is a type, written as the argument would be; a call that leaves the parameter out passes the default as if it had written it (the parameters after it given by name), so the value is read as that type when the program runs, and a call that gives one passes its own, with the parameters after it left to their defaults too
+// describes: "language/generics"
+// expect: { defaulted: 'id 7', given: 'name ada', named: 'id 8', strict: 'refused', typeGiven: 'id 9' }
+
+import @skate.json [Json];
+
+type Named = { name: string };
+
+// What `text` is read as: `{ id: integer }` unless the call says.
+constant read = (
+    $Row: type extends Data = type { id: integer },
+    text: string = '{"id": 7}',
+): Result<$Row, Error> => Json.decode($Row, text);
+
+// The default's `id`, or `'refused'` when `text` doesn't fit it.
+constant readId = (text: string): string => {
+    constant found = read(text = text) ?? return 'refused';
+    return `read {found.id}`;
+};
+
+export constant main = (): {
+    defaulted: string,
+    given: string,
+    named: string,
+    strict: string,
+    typeGiven: string,
+} => {
+    // `row.id` type-checks only when `$Row` is `{ id: integer }`.
+    constant row = read() ?? panic('the default reads `{"id": 7}`');
+    constant other = read(text = '{"id": 8}') ?? panic('the default reads `{"id": 8}`');
+    constant named = read(Named, '{"name": "ada"}') ?? panic('`Named` reads `{"name": "ada"}`');
+    // An `id` that isn't an integer is refused, which a looser default,
+    // such as `{}`, would have let through.
+    constant strict = readId('{"id": "seven"}');
+    // The type given, and `text` left to its default: the type has to
+    // reach `read` as it does when every argument is written.
+    constant counted = read(type { id: integer, more: integer = 2 }) ??
+        panic('read with the type given');
+    return {
+        defaulted: `id {row.id}`,
+        given: `name {named.name}`,
+        named: `id {other.id}`,
+        strict,
+        typeGiven: `id {counted.id + counted.more}`,
+    };
+};

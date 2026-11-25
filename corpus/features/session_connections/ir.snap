@@ -70,7 +70,7 @@ fn index.Recording.save(self%0: Recording, key%1: string, text%2: string, expire
             let arg1%5: string = text%2
             let arg2%6: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%4, arg1%5)
             let arg3%7: Validator<Saved> | null = call @skate.json.Json.decode#default.rules(arg0%4, arg1%5, arg2%6)
-            call @skate.json.Json.decode(arg0%4, arg1%5, arg2%6, arg3%7)
+            call @skate.json.Json.decode(type Saved, arg1%5, arg2%6, arg3%7)
         }
         if(is_failure(result%8), panic("a stored session", cause: result%8), unwrap_ok(result%8))
     }
@@ -731,7 +731,7 @@ fn index.race(): string {
             let arg1%11: string = or_else(text%9, "")
             let arg2%12: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%10, arg1%11)
             let arg3%13: Validator<Saved> | null = call @skate.json.Json.decode#default.rules(arg0%10, arg1%11, arg2%12)
-            call @skate.json.Json.decode(arg0%10, arg1%11, arg2%12, arg3%13)
+            call @skate.json.Json.decode(type Saved, arg1%11, arg2%12, arg3%13)
         }
         if(is_failure(result%14), panic("decoded", cause: result%14), unwrap_ok(result%14))
     }
@@ -851,7 +851,7 @@ fn index.sessions(): SessionStore<Visitor> {
             let arg7%5: Channel | null = coerce(g20 to Channel | null)
             let arg4%6: string = call @skate.session.SessionStore.create#default.cookie(arg0%0, arg1%1, arg2%2, arg3%3)
             let arg5%7: boolean | null = call @skate.session.SessionStore.create#default.secure(arg0%0, arg1%1, arg2%2, arg3%3, arg4%6)
-            call @skate.session.SessionStore.create(arg0%0, arg1%1, arg2%2, arg3%3, arg4%6, arg5%7, arg6%4, arg7%5)
+            call @skate.session.SessionStore.create(type Visitor, arg1%1, arg2%2, arg3%3, arg4%6, arg5%7, arg6%4, arg7%5)
         }
         if(is_failure(result%8), panic("created", cause: result%8), unwrap_ok(result%8))
     }
@@ -892,7 +892,7 @@ fn index.pages(): Routes<Context, Context> {
     return call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add({
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
-        call @skate.http.Routes.create(arg0%0, arg1%1)
+        call @skate.http.Routes.create(type Context, arg1%1)
     }, coerce("GET" to Method), "/socket", index.join, type {}), coerce("POST" to Method), "/signin", index.signingIn, type {}), coerce("POST" to Method), "/signout", index.signingOut, type {}), coerce("POST" to Method), "/rename", index.renaming, type {}), coerce("GET" to Method), "/whoami", index.answering, type {}), coerce("GET" to Method), "/feed", index.follow, type {})
 }
 

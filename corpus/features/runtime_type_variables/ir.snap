@@ -12,7 +12,7 @@ fn index.Box.open(self%0: Box<$Data>, text%1: string, $Data%6: type): Result<$Da
         let arg1%3: string = text%1
         let arg2%4: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%2, arg1%3)
         let arg3%5: Validator<$Data> | null = call @skate.json.Json.decode#default.rules(arg0%2, arg1%3, arg2%4)
-        call @skate.json.Json.decode(arg0%2, arg1%3, arg2%4, arg3%5)
+        call @skate.json.Json.decode(type $Data, arg1%3, arg2%4, arg3%5)
     }
 }
 
@@ -64,6 +64,6 @@ fn index.reader#1(text%0: string): Result<$Data, DecodeError | InvalidJson> {
         let arg1%2: string = text%0
         let arg2%3: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%1, arg1%2)
         let arg3%4: Validator<$Data> | null = call @skate.json.Json.decode#default.rules(arg0%1, arg1%2, arg2%3)
-        call @skate.json.Json.decode(arg0%1, arg1%2, arg2%3, arg3%4)
+        call @skate.json.Json.decode(type $Data, arg1%2, arg2%3, arg3%4)
     }
 }

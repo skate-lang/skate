@@ -88,6 +88,116 @@ impl Checker<'_> {
         Some(self.make(arg, ExprKind::TypeArg(ty), ty))
     }
 
+    /// The type a call that leaves out a `$Row: type` parameter passes:
+    /// its default, written as the argument would be (`$Context: type =
+    /// type {}`) and read in the declaring file, the first time it's
+    /// needed, so a mistake in it is reported once, at the default. A
+    /// default names no type variable, and fits the parameter's
+    /// `extends`. `None` for a parameter with no default, or a default
+    /// with an error in it.
+    pub(super) fn type_default(&mut self, def: DefId, index: usize) -> Option<TypeId> {
+        if let Some(&ty) = self.type_defaults.get(&(def, index)) {
+            return ty;
+        }
+        let ty = self.read_type_default(def, index);
+        self.type_defaults.insert((def, index), ty);
+        ty
+    }
+
+    fn read_type_default(&mut self, def: DefId, index: usize) -> Option<TypeId> {
+        let callee = self.analysis.def(def).clone();
+        let function = self.function_type(def)?;
+        let TypeKind::TypeArg(var) = *self.sig.types.kind(function.params.get(index)?.ty) else {
+            return None;
+        };
+        let decl = self.decl(&callee)?;
+        let lambda = decl.children().find(|c| c.kind() == LAMBDA_EXPR)?;
+        let list = lambda.children().find(|c| c.kind() == PARAM_LIST)?;
+        let default = list
+            .children()
+            .filter(|c| c.kind() == PARAM)
+            .nth(index)?
+            .children()
+            .find(|c| c.kind() == DEFAULT)?
+            .children()
+            .next()?;
+        let param = function.params[index].name.clone();
+        // No variable is in scope there: a default is one type for every
+        // call.
+        if let Some(named) = default
+            .descendants_with_tokens()
+            .filter_map(|element| element.into_token())
+            .find(|token| token.kind() == TYPE_VAR)
+        {
+            self.analysis
+                .diagnostics
+                .push(errors::type_default_names_variable(
+                    callee.file,
+                    trimmed_range(&default),
+                    &param,
+                    named.text(),
+                ));
+            return None;
+        }
+        self.frames.push(Frame {
+            file: callee.file,
+            name: format!("{}#default.{param}", callee.name),
+            locals: Vec::new(),
+            by_decl: HashMap::new(),
+            handler_request: None,
+            captures: Vec::new(),
+            ret: None,
+            returned: Vec::new(),
+            vars: TypeVars {
+                names: HashMap::new(),
+                open: false,
+                owner: None,
+            },
+            prelude: Vec::new(),
+            errors: Vec::new(),
+            top_level: false,
+            def: None,
+            poisoned: false,
+            lambdas: 0,
+            ret_at: None,
+            expecting: None,
+        });
+        let value = self.type_argument(&default, var, &param, &callee.name);
+        let ty = match value.map(|value| value.kind) {
+            Some(ExprKind::TypeArg(ty)) => Some(ty),
+            _ => None,
+        };
+        if let Some(found) = ty
+            && let Some(problem) = self.unsatisfied(var, found, def)
+        {
+            let shown_var = self.sig.types.intern(TypeKind::Param(var));
+            let (var_name, shown) = (
+                self.sig.types.display(shown_var),
+                self.sig.types.display(found),
+            );
+            let constraint = self
+                .sig
+                .types
+                .bounds
+                .get(&var)
+                .map(|&b| self.sig.types.display(b))
+                .unwrap_or_default();
+            self.analysis.diagnostics.push(errors::unsatisfied(
+                callee.file,
+                trimmed_range(&default),
+                &shown,
+                &var_name,
+                &constraint,
+                &problem,
+                &callee.name,
+            ));
+            self.frames.pop();
+            return None;
+        }
+        self.frames.pop();
+        ty
+    }
+
     /// Whether braces written where a type goes hold only types,
     /// `{ id: integer }`, so that adding `type` makes them the record
     /// type they look like. A field holding a value, a shorthand field

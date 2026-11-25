@@ -24,7 +24,7 @@ fn index.readMoment(text%0: string): Timestamp {
             let arg1%2: string = text%0
             let arg2%3: integer | null = call @skate.toml.Toml.decode#default.maxIssues(arg0%1, arg1%2)
             let arg3%4: Validator<Moment> | null = call @skate.toml.Toml.decode#default.rules(arg0%1, arg1%2, arg2%3)
-            call @skate.toml.Toml.decode(arg0%1, arg1%2, arg2%3, arg3%4)
+            call @skate.toml.Toml.decode(type Moment, arg1%2, arg2%3, arg3%4)
         }
         if(is_failure(result%5), panic("not a moment", cause: result%5), unwrap_ok(result%5))
     }.at#0
@@ -37,7 +37,7 @@ fn index.describeInvalid(text%0: string): string {
             let arg1%2: string = text%0
             let arg2%3: integer | null = call @skate.toml.Toml.decode#default.maxIssues(arg0%1, arg1%2)
             let arg3%4: Validator<Site> | null = call @skate.toml.Toml.decode#default.rules(arg0%1, arg1%2, arg2%3)
-            call @skate.toml.Toml.decode(arg0%1, arg1%2, arg2%3, arg3%4)
+            call @skate.toml.Toml.decode(type Site, arg1%2, arg2%3, arg3%4)
         }
         if(test(matched%5 is InvalidToml), {
             let failed%6: InvalidToml = downcast(matched%5 to InvalidToml)
@@ -63,7 +63,7 @@ fn index.describeFailure($Value%0: type, text%1: string): string {
             let arg1%3: string = text%1
             let arg2%4: integer | null = call @skate.toml.Toml.decode#default.maxIssues(arg0%2, arg1%3)
             let arg3%5: Validator<$Value> | null = call @skate.toml.Toml.decode#default.rules(arg0%2, arg1%3, arg2%4)
-            call @skate.toml.Toml.decode(arg0%2, arg1%3, arg2%4, arg3%5)
+            call @skate.toml.Toml.decode(type $Value, arg1%3, arg2%4, arg3%5)
         }
         if(test(matched%6 is Error), {
             let failed%7: Error = downcast(matched%6 to Error)
@@ -79,7 +79,7 @@ fn index.main(): { edge: string, generic: string, invalid: string, issues: strin
             let arg1%1: string = g15
             let arg2%2: integer | null = call @skate.toml.Toml.decode#default.maxIssues(arg0%0, arg1%1)
             let arg3%3: Validator<Site> | null = call @skate.toml.Toml.decode#default.rules(arg0%0, arg1%1, arg2%2)
-            call @skate.toml.Toml.decode(arg0%0, arg1%1, arg2%2, arg3%3)
+            call @skate.toml.Toml.decode(type Site, arg1%1, arg2%2, arg3%3)
         }
         if(is_failure(result%4), panic("the site", cause: result%4), unwrap_ok(result%4))
     }
@@ -109,14 +109,14 @@ fn index.main(): { edge: string, generic: string, invalid: string, issues: strin
             let arg1%13: string = g16
             let arg2%14: integer | null = call @skate.toml.Toml.decode#default.maxIssues(arg0%12, arg1%13)
             let arg3%15: Validator<Site> | null = call @skate.toml.Toml.decode#default.rules(arg0%12, arg1%13, arg2%14)
-            call @skate.toml.Toml.decode(arg0%12, arg1%13, arg2%14, arg3%15)
+            call @skate.toml.Toml.decode(type Site, arg1%13, arg2%14, arg3%15)
         } to Result<Site, Error>))
         let written%27: string[] = call index.listIssues(coerce({
             let arg0%16: Moments = type Moments
             let arg1%17: string = g17
             let arg2%18: integer | null = call @skate.toml.Toml.decode#default.maxIssues(arg0%16, arg1%17)
             let arg3%19: Validator<Moments> | null = call @skate.toml.Toml.decode#default.rules(arg0%16, arg1%17, arg2%18)
-            call @skate.toml.Toml.decode(arg0%16, arg1%17, arg2%18, arg3%19)
+            call @skate.toml.Toml.decode(type Moments, arg1%17, arg2%18, arg3%19)
         } to Result<Moments, Error>))
         let written%28: string = call @skate.timestamp.Timestamp.toIso(call index.readMoment("at = 9999-12-30T22:00:00Z"))
         let written%29: string = call index.describeFailure(type Json, "payload = 1")

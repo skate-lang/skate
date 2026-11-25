@@ -47,7 +47,7 @@ fn index.run(): Result<Seen, Error> {
             let arg0%17: Response = reply%16
             let arg1%18: Charge = type Charge
             let arg2%19: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%17, arg1%18)
-            call @skate.http.Response.decodeJson(arg0%17, arg1%18, arg2%19)
+            call @skate.http.Response.decodeJson(arg0%17, type Charge, arg2%19)
         }
         if is_failure(result%20) {
             return propagate(result%20) @2102
@@ -73,7 +73,7 @@ fn index.run(): Result<Seen, Error> {
                     let arg0%32: Response = failed%31.response#1
                     let arg1%33: Declined = type Declined
                     let arg2%34: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%32, arg1%33)
-                    call @skate.http.Response.decodeJson(arg0%32, arg1%33, arg2%34)
+                    call @skate.http.Response.decodeJson(arg0%32, type Declined, arg2%34)
                 }
                 if(is_failure(result%35), panic("json", cause: result%35), unwrap_ok(result%35))
             }.code#0)
@@ -103,7 +103,7 @@ fn index.run(): Result<Seen, Error> {
             let arg0%47: Response = again%46
             let arg1%48: Declined = type Declined
             let arg2%49: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%47, arg1%48)
-            call @skate.http.Response.decodeJson(arg0%47, arg1%48, arg2%49)
+            call @skate.http.Response.decodeJson(arg0%47, type Declined, arg2%49)
         }
         if(test(matched%50 is Error), {
             let failed%51: Error = downcast(matched%50 to Error)

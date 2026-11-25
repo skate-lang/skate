@@ -21,7 +21,7 @@ fn index.decode(text%0: string): Result<User[], DecodeError | InvalidJson> {
             let arg1%2: string = text%0
             let arg2%3: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%1, arg1%2)
             let arg3%4: Validator<User[]> | null = call @skate.json.Json.decode#default.rules(arg0%1, arg1%2, arg2%3)
-            call @skate.json.Json.decode(arg0%1, arg1%2, arg2%3, arg3%4)
+            call @skate.json.Json.decode(type User[], arg1%2, arg2%3, arg3%4)
         }
         if is_failure(result%5) {
             return propagate(result%5) @1236
@@ -44,7 +44,7 @@ fn index.main(): { constrained: integer, decoded: string, nothing: string, paged
             let arg1%5: string = "{\"items\":[4,5,6],\"total\":9}"
             let arg2%6: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%4, arg1%5)
             let arg3%7: Validator<Page<integer>> | null = call @skate.json.Json.decode#default.rules(arg0%4, arg1%5, arg2%6)
-            call @skate.json.Json.decode(arg0%4, arg1%5, arg2%6, arg3%7)
+            call @skate.json.Json.decode(type Page<integer>, arg1%5, arg2%6, arg3%7)
         }
         if(is_failure(result%8), call_value closure index.main#2 [](unwrap_failure(result%8)), unwrap_ok(result%8))
     }

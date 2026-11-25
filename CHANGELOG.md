@@ -267,6 +267,25 @@ do for you.
 
 ### Other changes
 
+- **Routes whose handlers take no context are `Routes.create()`**, and
+  their `dispatch` is given none: `routes.dispatch(request, response)`,
+  where it was `Routes.create(type {})` and `dispatch(request,
+  response, {})`, which still work. `checkOrigin` is still the
+  parameter after the type, so `Routes.create(checkOrigin = false)`.
+  Routes made for a context are given it as before, and leaving it out
+  of their `dispatch` is E0356, which says to pass it last. A group made
+  with `Routes.create()` is for routes given no context: adding it to
+  routes given one is E0728, whose fix makes the group for that
+  context.
+- **A `$Name: type` parameter can have a default**, a type written as
+  the argument would be (`$Context: type = type {}`), which a call that
+  leaves the parameter out passes. The default names no type variable
+  (E0359, new) and fits the parameter's `extends`, checked where it's
+  written.
+- **Fixed: a type passed to a function of the program's own, with a
+  parameter after it left to its default** (`read(User)` for `($Row:
+  type, text: string = …)`), passed checking and then failed when the
+  function used the type ("the value should be `$Row`").
 - **A function may take fewer parameters than its type passes.** A
   callback leaves off the arguments it doesn't use: `(item) =>
   item.name` fits `(item: User, index: integer) => string`, and the

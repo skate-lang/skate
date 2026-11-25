@@ -39,7 +39,7 @@ fn index.main(): { arithmetic: string, backward: integer[], counts: integer[], e
             let arg1%5: Json = call @skate.process.ProfileParameters.read()
             let arg2%6: integer | null = call @skate.process.ProfileParameters.decode#default.maxIssues(arg0%4, arg1%5)
             let arg3%7: Validator<Settings> | null = call @skate.process.ProfileParameters.decode#default.rules(arg0%4, arg1%5, arg2%6)
-            call @skate.process.ProfileParameters.decode(arg0%4, arg1%5, arg2%6, arg3%7)
+            call @skate.process.ProfileParameters.decode(type Settings, arg1%5, arg2%6, arg3%7)
         }
         if(is_failure(result%8), panic("the parameters fit", cause: result%8), unwrap_ok(result%8))
     }
@@ -49,7 +49,7 @@ fn index.main(): { arithmetic: string, backward: integer[], counts: integer[], e
             let arg1%11: string = "{\"wait\": \"PT0.25S\"}"
             let arg2%12: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%10, arg1%11)
             let arg3%13: Validator<Wait> | null = call @skate.json.Json.decode#default.rules(arg0%10, arg1%11, arg2%12)
-            call @skate.json.Json.decode(arg0%10, arg1%11, arg2%12, arg3%13)
+            call @skate.json.Json.decode(type Wait, arg1%11, arg2%12, arg3%13)
         }
         if(is_failure(result%14), panic("valid JSON", cause: result%14), unwrap_ok(result%14))
     }

@@ -9,7 +9,7 @@ fn index.invalid(): Result<string, DecodeError | InvalidJson> {
             let arg1%1: string = "{\"pear\":\"cheap\"}"
             let arg2%2: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%0, arg1%1)
             let arg3%3: Validator<Map<string, decimal>> | null = call @skate.json.Json.decode#default.rules(arg0%0, arg1%1, arg2%2)
-            call @skate.json.Json.decode(arg0%0, arg1%1, arg2%2, arg3%3)
+            call @skate.json.Json.decode(type Map<string, decimal>, arg1%1, arg2%2, arg3%3)
         }
         if is_failure(result%4) {
             return propagate(result%4) @938
@@ -26,7 +26,7 @@ fn index.main(): { found: decimal, invalid: string, nested: boolean, order: stri
             let arg1%1: string = "{\"pear\":1.50,\"apple\":0.25}"
             let arg2%2: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%0, arg1%1)
             let arg3%3: Validator<Map<string, decimal>> | null = call @skate.json.Json.decode#default.rules(arg0%0, arg1%1, arg2%2)
-            call @skate.json.Json.decode(arg0%0, arg1%1, arg2%2, arg3%3)
+            call @skate.json.Json.decode(type Map<string, decimal>, arg1%1, arg2%2, arg3%3)
         }
         if(is_failure(result%4), panic("prices", cause: result%4), unwrap_ok(result%4))
     }
@@ -36,7 +36,7 @@ fn index.main(): { found: decimal, invalid: string, nested: boolean, order: stri
             let arg1%7: string = "{\"id\":1,\"extras\":{\"b\":[\"x\"],\"a\":[]}}"
             let arg2%8: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%6, arg1%7)
             let arg3%9: Validator<Order> | null = call @skate.json.Json.decode#default.rules(arg0%6, arg1%7, arg2%8)
-            call @skate.json.Json.decode(arg0%6, arg1%7, arg2%8, arg3%9)
+            call @skate.json.Json.decode(type Order, arg1%7, arg2%8, arg3%9)
         }
         if(is_failure(result%10), panic("order", cause: result%10), unwrap_ok(result%10))
     }
@@ -46,7 +46,7 @@ fn index.main(): { found: decimal, invalid: string, nested: boolean, order: stri
             let arg1%13: string = "{\"flags\":{\"beta\":true}}"
             let arg2%14: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%12, arg1%13)
             let arg3%15: Validator<Json> | null = call @skate.json.Json.decode#default.rules(arg0%12, arg1%13, arg2%14)
-            call @skate.json.Json.decode(arg0%12, arg1%13, arg2%14, arg3%15)
+            call @skate.json.Json.decode(type Json, arg1%13, arg2%14, arg3%15)
         }
         if(is_failure(result%16), panic("payload", cause: result%16), unwrap_ok(result%16))
     }

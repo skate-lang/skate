@@ -40,7 +40,7 @@ fn index.lengths(cache%0: Redis, keys%1: string[]): Result<string, DecodeError |
             let arg1%3: integer[] = type integer[]
             let arg2%4: RedisCommand[] = call @skate.array.$Item[].map(keys%1, coerce(closure index.lengths#1 [] to (item: string) => RedisCommand))
             let arg3%5: boolean = call @skate.redis.sendPipeline#default.atomic(arg0%2, arg1%3, arg2%4)
-            call @skate.redis.Redis.sendPipeline(arg0%2, arg1%3, arg2%4, arg3%5)
+            call @skate.redis.Redis.sendPipeline(arg0%2, type integer[], arg2%4, arg3%5)
         }
         if is_failure(result%6) {
             return propagate(result%6) @2802
@@ -57,7 +57,7 @@ fn index.passedOn(cache%0: Redis, $Replies%1: type, commands%2: RedisCommand[]):
             let arg1%4: $Replies = type $Replies
             let arg2%5: RedisCommand[] = commands%2
             let arg3%6: boolean = call @skate.redis.sendPipeline#default.atomic(arg0%3, arg1%4, arg2%5)
-            call @skate.redis.Redis.sendPipeline(arg0%3, arg1%4, arg2%5, arg3%6)
+            call @skate.redis.Redis.sendPipeline(arg0%3, type $Replies, arg2%5, arg3%6)
         }
         if is_failure(result%7) {
             return propagate(result%7) @3183

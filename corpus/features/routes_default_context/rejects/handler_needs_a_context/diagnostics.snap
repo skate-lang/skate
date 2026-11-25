@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a handler that takes a context can't be added to routes made with `Routes.create()`, which are given none; the fix makes the routes for its context, keeping the other arguments"
+---
+error[E0728]: `handleHome` needs a `Context`, but the routes added here are given no context
+   ╭▸ src/index.sk8:15:76
+   │
+15 │ export constant pages = Routes.create(checkOrigin = false).add('GET', '/', handleHome);
+   │                         ┬─────────────────────────────────                 ━━━━━━━━━━ takes `context: Context`, which has `site`
+   │                         │
+   │                         routes added before any step are given no context
+   │
+   ├ note: `Routes.create()`, with no type, makes routes whose handlers are given no context, and whose `dispatch` is given none.
+   ╰ help: make the routes for a `Context`: `Routes.create(Context, checkOrigin = false)`, and pass the context to `dispatch` last

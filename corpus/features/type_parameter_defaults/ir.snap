@@ -1,0 +1,69 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `$Name: type` parameter's default is a type, written as the argument would be; a call that leaves the parameter out passes the default as if it had written it (the parameters after it given by name), so the value is read as that type when the program runs, and a call that gives one passes its own, with the parameters after it left to their defaults too"
+---
+fn index.read($Row%0: type, text%1: string): Result<$Row, Error> {
+    return coerce({
+        let arg0%2: $Row = type $Row
+        let arg1%3: string = text%1
+        let arg2%4: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%2, arg1%3)
+        let arg3%5: Validator<$Row> | null = call @skate.json.Json.decode#default.rules(arg0%2, arg1%3, arg2%4)
+        call @skate.json.Json.decode(type $Row, arg1%3, arg2%4, arg3%5)
+    } to Result<$Row, Error>)
+}
+
+fn index.readId(text%0: string): string {
+    let found%4: { id: integer } = {
+        let result%3: Result<{ id: integer }, Error> = {
+            let arg1%1: string = text%0
+            let arg0%2: { id: integer } = type { id: integer }
+            call index.read(type { id: integer }, arg1%1)
+        }
+        if(is_failure(result%3), {
+            return "refused"
+            null
+        }, unwrap_ok(result%3))
+    }
+    return add("read ", to_text(found%4.id#0))
+}
+
+fn index.main(): { defaulted: string, given: string, named: string, strict: string, typeGiven: string } {
+    let row%3: { id: integer } = {
+        let result%2: Result<{ id: integer }, Error> = {
+            let arg0%0: { id: integer } = type { id: integer }
+            let arg1%1: string = call index.read#default.text(arg0%0)
+            call index.read(type { id: integer }, arg1%1)
+        }
+        if(is_failure(result%2), panic("the default reads `{\"id\": 7}`", cause: result%2), unwrap_ok(result%2))
+    }
+    let other%7: { id: integer } = {
+        let result%6: Result<{ id: integer }, Error> = {
+            let arg1%4: string = "{\"id\": 8}"
+            let arg0%5: { id: integer } = type { id: integer }
+            call index.read(type { id: integer }, arg1%4)
+        }
+        if(is_failure(result%6), panic("the default reads `{\"id\": 8}`", cause: result%6), unwrap_ok(result%6))
+    }
+    let named%9: Named = {
+        let result%8: Result<Named, Error> = call index.read(type Named, "{\"name\": \"ada\"}")
+        if(is_failure(result%8), panic("`Named` reads `{\"name\": \"ada\"}`", cause: result%8), unwrap_ok(result%8))
+    }
+    let strict%10: string = call index.readId("{\"id\": \"seven\"}")
+    let counted%14: { id: integer, more: integer } = {
+        let result%13: Result<{ id: integer, more: integer }, Error> = {
+            let arg0%11: { id: integer, more: integer } = type { id: integer, more: integer }
+            let arg1%12: string = call index.read#default.text(arg0%11)
+            call index.read(type { id: integer, more: integer }, arg1%12)
+        }
+        if(is_failure(result%13), panic("read with the type given", cause: result%13), unwrap_ok(result%13))
+    }
+    return record { add("id ", to_text(row%3.id#0)), add("name ", named%9.name#0), add("id ", to_text(other%7.id#0)), strict%10, add("id ", to_text(add(counted%14.id#0, counted%14.more#1))) }
+}
+
+fn index.read#default.text($Row%0: type): string {
+    return "{\"id\": 7}"
+}
+
+fn index.type#default.more(): integer {
+    return 2: integer
+}

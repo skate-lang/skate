@@ -1,0 +1,172 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `$Name: type` parameter's default is a type, written as the argument would be; a call that leaves the parameter out passes the default as if it had written it (the parameters after it given by name), so the value is read as that type when the program runs, and a call that gives one passes its own, with the parameters after it left to their defaults too"
+---
+fn index.readId (src/index.sk8) params=1 captures=0 frame=9
+    ; r0=text r1=arg1 r2=arg0 r3=result r4=found
+    0  Move r1, r0                          ; 17:34
+    1  LoadConst r2, type { id: integer }   ; 17:22
+    2  LoadConst r5, type { id: integer }
+    3  Move r6, r1                          ; 17:34
+    4  Call r5, index.read<{ id: integer }> ; 17:22
+    5  Move r3, r5
+    6  IsFailure r7, r3
+    7  JumpIfFalse r7, -> 12
+    8  LoadConst r8, "refused"              ; 17:50
+    9  Return r8                            ; 17:43
+   10  LoadNull r4
+   11  Jump -> 13                           ; 17:22
+   12  UnwrapOk r4, r3
+   13  LoadConst r6, "read "                ; 18:12
+   14  GetField r8, r4, .id, #0             ; 18:19
+   15  ToText r7, r8, s64
+   16  ConcatStr r5, r6, r7                 ; 18:12
+   17  Return r5
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=34
+    ; r0=arg0 r1=arg1 r2=result r3=row r4=arg1 r5=arg0 r6=result r7=other r8=result r9=named r10=strict r11=arg0 r12=arg1 r13=result r14=counted
+    0  LoadConst r0, type { id: integer }   ; 29:20
+    1  Move r15, r0
+    2  Call r15, index.read#default.text
+    3  Move r1, r15
+    4  LoadConst r16, type { id: integer }
+    5  Move r17, r1
+    6  Call r16, index.read<{ id: integer }>
+    7  Move r2, r16
+    8  IsFailure r18, r2
+    9  JumpIfFalse r18, -> 13
+   10  LoadConst r19, "the default reads `{\"id\": 7}`" ; 29:36
+   11  PanicWithCause r19, r2               ; 29:30
+   12  Jump -> 14                           ; 29:20
+   13  UnwrapOk r3, r2
+   14  LoadConst r4, "{\"id\": 8}"          ; 30:34
+   15  LoadConst r5, type { id: integer }   ; 30:22
+   16  LoadConst r15, type { id: integer }
+   17  Move r16, r4                         ; 30:34
+   18  Call r15, index.read<{ id: integer }> ; 30:22
+   19  Move r6, r15
+   20  IsFailure r17, r6
+   21  JumpIfFalse r17, -> 25
+   22  LoadConst r18, "the default reads `{\"id\": 8}`" ; 30:56
+   23  PanicWithCause r18, r6               ; 30:50
+   24  Jump -> 26                           ; 30:22
+   25  UnwrapOk r7, r6
+   26  LoadConst r15, type Named            ; 31:27
+   27  LoadConst r16, "{\"name\": \"ada\"}" ; 31:34
+   28  Call r15, index.read<Named>          ; 31:22
+   29  Move r8, r15
+   30  IsFailure r17, r8
+   31  JumpIfFalse r17, -> 35
+   32  LoadConst r18, "`Named` reads `{\"name\": \"ada\"}`" ; 31:62
+   33  PanicWithCause r18, r8               ; 31:56
+   34  Jump -> 36                           ; 31:22
+   35  UnwrapOk r9, r8
+   36  LoadConst r15, "{\"id\": \"seven\"}" ; 34:30
+   37  Call r15, index.readId               ; 34:23
+   38  Move r10, r15
+   39  LoadConst r11, type { id: integer, more: integer } ; 37:29
+   40  Move r15, r11
+   41  Call r15, index.read#default.text    ; 37:24
+   42  Move r12, r15
+   43  LoadConst r16, type { id: integer, more: integer } ; 37:29
+   44  Move r17, r12                        ; 37:24
+   45  Call r16, index.read<{ id: integer, more: integer }>
+   46  Move r13, r16
+   47  IsFailure r18, r13
+   48  JumpIfFalse r18, -> 52
+   49  LoadConst r19, "read with the type given" ; 38:15
+   50  PanicWithCause r19, r13              ; 38:9
+   51  Jump -> 53                           ; 37:24
+   52  UnwrapOk r14, r13
+   53  LoadConst r21, "id "                 ; 40:20
+   54  GetField r23, r3, .id, #0            ; 40:25
+   55  ToText r22, r23, s64
+   56  ConcatStr r16, r21, r22              ; 40:20
+   57  LoadConst r24, "name "               ; 41:16
+   58  GetField r25, r9, .name, #0          ; 41:23
+   59  ConcatStr r17, r24, r25              ; 41:16
+   60  LoadConst r26, "id "                 ; 42:16
+   61  GetField r28, r7, .id, #0            ; 42:21
+   62  ToText r27, r28, s64
+   63  ConcatStr r18, r26, r27              ; 42:16
+   64  Move r19, r10                        ; 43:9
+   65  LoadConst r29, "id "                 ; 44:20
+   66  GetField r32, r14, .id, #0           ; 44:25
+   67  GetField r33, r14, .more, #1         ; 44:38
+   68  AddS64 r31, r32, r33                 ; 44:25
+   69  ToText r30, r31, s64
+   70  ConcatStr r20, r29, r30              ; 44:20
+   71  MakeRecord r15, { defaulted: string, given: string, named: string, strict: string, typeGiven: string }, r16 ; 39:12
+   72  Return r15
+
+fn index.type#default.more (src/index.sk8) params=0 captures=0 frame=1
+    0  LoadInt r0, 2                        ; 37:65
+    1  Return r0
+
+fn index.read#default.text (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=$Row
+    0  LoadConst r1, "{\"id\": 7}"          ; 12:20
+    1  Return r1
+
+fn index.read<{ id: integer }> (src/index.sk8) params=2 captures=0 frame=16
+    ; r0=$Row r1=text r2=arg0 r3=arg1 r4=arg2 r5=arg3
+    0  LoadConst r2, type { id: integer }   ; 13:39
+    1  Move r3, r1                          ; 13:45
+    2  Copy r7, r2                          ; 13:39
+    3  Copy r8, r3                          ; 13:45
+    4  Call r7, @skate.json.Json.decode#default.maxIssues ; 13:27
+    5  Move r4, r7
+    6  Move r9, r2                          ; 13:39
+    7  Copy r10, r3                         ; 13:45
+    8  Copy r11, r4                         ; 13:27
+    9  Call r9, @skate.json.Json.decode#default.rules
+   10  Move r5, r9
+   11  LoadConst r12, type { id: integer }  ; 13:39
+   12  Move r13, r3                         ; 13:45
+   13  Move r14, r4                         ; 13:27
+   14  Move r15, r5
+   15  Call r12, @skate.json.Json.decode
+   16  Move r6, r12
+   17  Return r6
+
+fn index.read<Named> (src/index.sk8) params=2 captures=0 frame=16
+    ; r0=$Row r1=text r2=arg0 r3=arg1 r4=arg2 r5=arg3
+    0  LoadConst r2, type Named             ; 13:39
+    1  Move r3, r1                          ; 13:45
+    2  Copy r7, r2                          ; 13:39
+    3  Copy r8, r3                          ; 13:45
+    4  Call r7, @skate.json.Json.decode#default.maxIssues ; 13:27
+    5  Move r4, r7
+    6  Move r9, r2                          ; 13:39
+    7  Copy r10, r3                         ; 13:45
+    8  Copy r11, r4                         ; 13:27
+    9  Call r9, @skate.json.Json.decode#default.rules
+   10  Move r5, r9
+   11  LoadConst r12, type Named            ; 13:39
+   12  Move r13, r3                         ; 13:45
+   13  Move r14, r4                         ; 13:27
+   14  Move r15, r5
+   15  Call r12, @skate.json.Json.decode
+   16  Move r6, r12
+   17  Return r6
+
+fn index.read<{ id: integer, more: integer }> (src/index.sk8) params=2 captures=0 frame=16
+    ; r0=$Row r1=text r2=arg0 r3=arg1 r4=arg2 r5=arg3
+    0  LoadConst r2, type { id: integer, more: integer } ; 13:39
+    1  Move r3, r1                          ; 13:45
+    2  Copy r7, r2                          ; 13:39
+    3  Copy r8, r3                          ; 13:45
+    4  Call r7, @skate.json.Json.decode#default.maxIssues ; 13:27
+    5  Move r4, r7
+    6  Move r9, r2                          ; 13:39
+    7  Copy r10, r3                         ; 13:45
+    8  Copy r11, r4                         ; 13:27
+    9  Call r9, @skate.json.Json.decode#default.rules
+   10  Move r5, r9
+   11  LoadConst r12, type { id: integer, more: integer } ; 13:39
+   12  Move r13, r3                         ; 13:45
+   13  Move r14, r4                         ; 13:27
+   14  Move r15, r5
+   15  Call r12, @skate.json.Json.decode
+   16  Move r6, r12
+   17  Return r6

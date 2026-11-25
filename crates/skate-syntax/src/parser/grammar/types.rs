@@ -1,7 +1,7 @@
 //! Types, type annotations and parameter lists.
 
 use super::*;
-use crate::parser::grammar::expressions::expr;
+use crate::parser::grammar::expressions::{expr, type_or_value};
 use crate::parser::grammar::items::opt_rename;
 use crate::parser::grammar::patterns::declaration_pattern;
 use crate::parser::{CompletedMarker, Marker};
@@ -487,6 +487,9 @@ pub(super) fn param_list(p: &mut Parser<'_>) {
     delimited(p, L_PAREN, R_PAREN, "parameter", |p| {
         let param = p.start();
         let is_self = p.at(IDENT) && p.nth_text(0) == "self";
+        // `$Context: type = type {}`: a type parameter's default is a
+        // type, written as the argument it stands for would be.
+        let is_type = p.at(TYPE_VAR) && p.nth(1) == COLON && p.nth(2) == TYPE_KW;
         if !declaration_pattern(p) {
             param.abandon(p);
             return false;
@@ -496,7 +499,8 @@ pub(super) fn param_list(p: &mut Parser<'_>) {
         if p.at(EQ) {
             let default = p.start();
             p.bump(EQ);
-            if !expr(p) {
+            let parsed = if is_type { type_or_value(p) } else { expr(p) };
+            if !parsed {
                 p.error_expected("a default value after `=`");
             }
             default.complete(p, DEFAULT);

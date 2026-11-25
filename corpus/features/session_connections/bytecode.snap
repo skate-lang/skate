@@ -113,12 +113,12 @@ fn index.Recording.save (src/index.sk8) params=4 captures=0 frame=22
     3  Copy r12, r5                         ; 88:41
     4  Call r11, @skate.json.Json.decode#default.maxIssues ; 88:22
     5  Move r6, r11
-    6  Copy r13, r4                         ; 88:34
+    6  Move r13, r4                         ; 88:34
     7  Copy r14, r5                         ; 88:41
     8  Copy r15, r6                         ; 88:22
     9  Call r13, @skate.json.Json.decode#default.rules
    10  Move r7, r13
-   11  Move r16, r4                         ; 88:34
+   11  LoadConst r16, type Saved            ; 88:34
    12  Move r17, r5                         ; 88:41
    13  Move r18, r6                         ; 88:22
    14  Move r19, r7
@@ -2003,12 +2003,12 @@ fn index.race (src/index.sk8) params=0 captures=0 frame=29
    70  Copy r18, r11                        ; 562:41
    71  Call r17, @skate.json.Json.decode#default.maxIssues ; 562:22
    72  Move r12, r17
-   73  Copy r19, r10                        ; 562:34
+   73  Move r19, r10                        ; 562:34
    74  Copy r20, r11                        ; 562:41
    75  Copy r21, r12                        ; 562:22
    76  Call r19, @skate.json.Json.decode#default.rules
    77  Move r13, r19
-   78  Move r22, r10                        ; 562:34
+   78  LoadConst r22, type Saved            ; 562:34
    79  Move r23, r11                        ; 562:41
    80  Move r24, r12                        ; 562:22
    81  Move r25, r13
@@ -2361,14 +2361,14 @@ fn index.sessions (src/index.sk8) params=0 captures=0 frame=32
    15  Copy r16, r3                         ; 124:12
    16  Call r13, @skate.session.SessionStore.create#default.cookie ; 120:21
    17  Move r6, r13
-   18  Copy r17, r0                         ; 121:5
+   18  Move r17, r0                         ; 121:5
    19  Copy r18, r1                         ; 122:5
    20  Copy r19, r2                         ; 123:16
    21  Copy r20, r3                         ; 124:12
    22  Copy r21, r6                         ; 120:21
    23  Call r17, @skate.session.SessionStore.create#default.secure
    24  Move r7, r17
-   25  Move r22, r0                         ; 121:5
+   25  LoadConst r22, type Visitor          ; 121:5
    26  Move r23, r1                         ; 122:5
    27  Move r24, r2                         ; 123:16
    28  Move r25, r3                         ; 124:12
@@ -2376,7 +2376,7 @@ fn index.sessions (src/index.sk8) params=0 captures=0 frame=32
    30  Move r27, r7
    31  Move r28, r4                         ; 125:16
    32  Move r29, r5                         ; 126:20
-   33  Call r22, @skate.session.SessionStore.create ; 120:21
+   33  Call r22, @skate.session.SessionStore.create<Visitor> ; 120:21
    34  Move r8, r22
    35  IsFailure r30, r8
    36  JumpIfFalse r30, -> 40
@@ -2445,12 +2445,12 @@ fn index.renaming#1 (src/index.sk8) params=1 captures=1 frame=4
 fn index.pages (src/index.sk8) params=0 captures=0 frame=36
     ; r0=arg0 r1=arg1
     0  LoadConst r0, type Context           ; 270:32
-    1  Copy r33, r0
+    1  Move r33, r0
     2  Call r33, @skate.http.Routes.create#default.checkOrigin ; 270:18
     3  Move r1, r33
-    4  Move r34, r0                         ; 270:32
+    4  LoadConst r34, type Context          ; 270:32
     5  Move r35, r1                         ; 270:18
-    6  Call r34, @skate.http.Routes.create
+    6  Call r34, @skate.http.Routes.create<Context>
     7  Move r28, r34
     8  LoadConst r29, "GET"                 ; 271:10
     9  LoadConst r30, "/socket"             ; 271:17

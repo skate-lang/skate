@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a WebSocket or event-stream handler whose functions all leave off the context has `{}` for it, its type's default, so it needs no annotation and any context fits it; one function that takes the context decides it for the whole handler; and a step that answers without `next` hands on the context it was given"
+description: "a WebSocket or event-stream handler whose functions all leave off the context has `{}` for it, its type's default, so it needs no annotation and any context fits it; one function that takes the context decides it for the whole handler; and a step that leaves off `next` gives the routes below it what `dispatch` is given, as `Routes<$Given>` does"
 ---
 global g15 plainSocket = index.plainSocket
 global g16 plainStream = index.plainStream
@@ -515,12 +515,12 @@ fn index.pages#5 (src/index.sk8) params=2 captures=0 frame=8
 fn index.pages (src/index.sk8) params=0 captures=0 frame=38
     ; r0=arg0 r1=arg1
     0  LoadConst r0, type Context           ; 68:32
-    1  Copy r30, r0
+    1  Move r30, r0
     2  Call r30, @skate.http.Routes.create#default.checkOrigin ; 68:18
     3  Move r1, r30
-    4  Move r31, r0                         ; 68:32
+    4  LoadConst r31, type Context          ; 68:32
     5  Move r32, r1                         ; 68:18
-    6  Call r31, @skate.http.Routes.create
+    6  Call r31, @skate.http.Routes.create<Context>
     7  Move r25, r31
     8  LoadConst r26, "GET"                 ; 70:9
     9  LoadConst r27, "/plain-socket"       ; 71:9
