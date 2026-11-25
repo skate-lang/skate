@@ -525,6 +525,50 @@ fn no_path_checks_the_current_project() {
     );
 }
 
+/// Every Skate app under `bench/` checks clean, so a change to the
+/// language or the standard library that breaks one fails here and not
+/// on the next benchmark run. (The examples are run by `skate test`, in
+/// `skate-test`'s `the_examples_pass`; the bench apps have no tests to
+/// run, so they're checked.) `bench/.work/` holds the runner's copies,
+/// and is left out.
+#[test]
+fn the_bench_apps_check() {
+    let bench = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bench");
+    let projects = list_bench_projects(&bench);
+    assert!(
+        projects.len() >= 3,
+        "the bench apps should be found: {projects:?}"
+    );
+    for project in projects {
+        let output = check(&[project.as_os_str()]);
+        let report = read_stderr(&output);
+        assert!(
+            output.status.success() && report.contains("no problems found"),
+            "{}:\n{report}",
+            project.display()
+        );
+    }
+}
+
+/// The folders under `path` that hold a `skate.toml`, except the
+/// runner's working copies in `.work/`.
+fn list_bench_projects(path: &Path) -> Vec<PathBuf> {
+    let mut projects = Vec::new();
+    if path.join("skate.toml").exists() {
+        projects.push(path.to_path_buf());
+    }
+    let mut folders: Vec<PathBuf> = std::fs::read_dir(path)
+        .expect("a folder under bench/")
+        .map(|entry| entry.expect("an entry").path())
+        .filter(|entry| entry.is_dir() && entry.file_name().is_some_and(|name| name != ".work"))
+        .collect();
+    folders.sort();
+    for folder in folders {
+        projects.extend(list_bench_projects(&folder));
+    }
+    projects
+}
+
 /// `-h` is `--help`: the whole help, not a summary of it.
 #[test]
 fn short_help_is_the_whole_help() {
