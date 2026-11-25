@@ -19,7 +19,7 @@ mod client;
 use client::{address, socket_in};
 
 /// Answers every request with `answer`, and `/slow` after three seconds.
-fn answering(answer: &str) -> String {
+fn make_answering_app(answer: &str) -> String {
     format!(
         "import @skate.http [Application, Request, Response];
 import @skate.timestamp [Duration, Timestamp];
@@ -108,7 +108,7 @@ impl Project {
     /// `skate serve -d`, expecting it to start: the server's process id.
     fn start(&self) -> u32 {
         let output = self.serve(&["-d"]);
-        let stderr = text(&output.stderr);
+        let stderr = decode_text(&output.stderr);
         assert_eq!(output.status.code(), Some(0), "{stderr}");
         stderr
             .split("started in the background as process ")
@@ -215,7 +215,10 @@ impl Foreground {
     /// one found may not be in the log yet: wait for the one you need.
     fn wait_for(&self, start: &str) {
         let started = Instant::now();
-        while !messages(&self.log()).iter().any(|m| m.starts_with(start)) {
+        while !read_messages(&self.log())
+            .iter()
+            .any(|m| m.starts_with(start))
+        {
             assert!(
                 started.elapsed() < WAIT,
                 "timed out waiting for a line starting {start:?}:\n{}",
@@ -248,14 +251,14 @@ impl Drop for Foreground {
 
 /// Each line's message: everything from column 47, after the time, the
 /// level and the reference, which have fixed widths.
-fn messages(log: &str) -> Vec<String> {
+fn read_messages(log: &str) -> Vec<String> {
     log.lines()
         .map(|line| line.get(46..).unwrap_or_default().to_string())
         .collect()
 }
 
 /// The lines of `log` at `level`, as messages.
-fn at(log: &str, level: &str) -> Vec<String> {
+fn select_level(log: &str, level: &str) -> Vec<String> {
     log.lines()
         .filter(|line| line.get(25..32).map(str::trim_end) == Some(level))
         .map(|line| line.get(46..).unwrap_or_default().to_string())
@@ -264,8 +267,8 @@ fn at(log: &str, level: &str) -> Vec<String> {
 
 /// The code the startup line names: `… (4 workers, production; version
 /// 1, code 0123456789ab)`.
-fn started_code(log: &str) -> String {
-    let line = messages(log)
+fn read_started_code(log: &str) -> String {
+    let line = read_messages(log)
         .into_iter()
         .find(|m| m.starts_with("listening on "))
         .unwrap_or_else(|| panic!("no startup line:\n{log}"));
@@ -283,16 +286,16 @@ fn started_code(log: &str) -> String {
 }
 
 /// The code a `reloaded: version {version} (code …)` line names.
-fn reloaded_code(log: &str, version: u64) -> String {
+fn read_reloaded_code(log: &str, version: u64) -> String {
     let start = format!("reloaded: version {version} (code ");
-    let line = messages(log)
+    let line = read_messages(log)
         .into_iter()
         .find(|m| m.starts_with(&start))
         .unwrap_or_else(|| panic!("no {start:?}:\n{log}"));
     line[start.len()..start.len() + 12].to_string()
 }
 
-fn text(bytes: &[u8]) -> String {
+fn decode_text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
 }
 
@@ -321,7 +324,7 @@ impl Drop for Cleanup {
 const WAIT: Duration = Duration::from_secs(15);
 
 /// Waits up to [`WAIT`] for `done`.
-fn eventually(what: &str, mut done: impl FnMut() -> bool) {
+fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
     let started = Instant::now();
     while !done() {
         assert!(started.elapsed() < WAIT, "timed out waiting: {what}");
@@ -345,20 +348,20 @@ fn signal(name: &str, pid: u32) {
 /// same code.
 #[test]
 fn sighup_reloads_a_server_in_the_foreground() {
-    let project = Project::new("", &answering("one"));
+    let project = Project::new("", &make_answering_app("one"));
     let _cleanup = Cleanup::of(&project);
     let server = project.foreground();
     assert_eq!(project.get("/"), (200, "one".into()));
-    project.write(&answering("two"));
+    project.write(&make_answering_app("two"));
     signal("HUP", server.pid());
     server.wait_for("version 1 has finished its last request");
     assert_eq!(project.get("/"), (200, "two".into()));
 
     let log = server.log();
-    let first = started_code(&log);
-    let second = reloaded_code(&log, 2);
+    let first = read_started_code(&log);
+    let second = read_reloaded_code(&log, 2);
     assert_ne!(first, second);
-    let info = at(&log, "info");
+    let info = select_level(&log, "info");
     let from = info
         .iter()
         .position(|m| m.starts_with("reloading"))
@@ -386,14 +389,14 @@ fn sighup_reloads_a_server_in_the_foreground() {
     server.wait_for("version 2 has finished its last request");
     let log = server.log();
     assert!(
-        at(&log, "info").contains(&format!(
+        select_level(&log, "info").contains(&format!(
             "reloaded: version 3 (code {second}) serves new requests, and requests already running finish on version 2; nothing changed but the top-level values, computed again"
         )),
         "{log}"
     );
     assert_eq!(project.get("/"), (200, "two".into()));
     let log = server.stop();
-    assert!(at(&log, "error").is_empty(), "{log}");
+    assert!(select_level(&log, "error").is_empty(), "{log}");
 }
 
 /// `skate serve reload` checks the project, sends SIGHUP to the server
@@ -402,7 +405,7 @@ fn sighup_reloads_a_server_in_the_foreground() {
 /// answer.
 #[test]
 fn skate_serve_reload_reloads_a_server_in_the_background() {
-    let project = Project::new(DAEMON, &answering("one"));
+    let project = Project::new(DAEMON, &make_answering_app("one"));
     let _cleanup = Cleanup::of(&project);
     let pid = project.start();
     assert_eq!(project.get("/"), (200, "one".into()));
@@ -426,23 +429,23 @@ fn skate_serve_reload_reloads_a_server_in_the_background() {
             "{record}"
         );
     }
-    project.write(&answering("two"));
+    project.write(&make_answering_app("two"));
     let output = project.reload();
     assert_eq!(output.status.code(), Some(0));
-    assert_eq!(text(&output.stdout), "");
+    assert_eq!(decode_text(&output.stdout), "");
     assert_eq!(
-        text(&output.stderr),
+        decode_text(&output.stderr),
         format!(
             "sent SIGHUP to process {pid}: it reloads while it goes on serving, and its log says when the new version serves, or why the old one goes on; a server started with `-d` logs to {}\n",
             project.file("app.log").display()
         )
     );
-    eventually("the reload", || {
+    wait_until("the reload", || {
         project.log().contains("reloaded: version 2")
     });
     assert_eq!(project.get("/"), (200, "two".into()));
     assert!(
-        messages(&project.log()).contains(&format!(
+        read_messages(&project.log()).contains(&format!(
             "reloading (SIGHUP): reading {} and compiling the project",
             project.file("skate.toml").display()
         )),
@@ -455,7 +458,7 @@ fn skate_serve_reload_reloads_a_server_in_the_background() {
         .arg(project.path())
         .output()
         .unwrap();
-    assert!(output.status.success(), "{}", text(&output.stderr));
+    assert!(output.status.success(), "{}", decode_text(&output.stderr));
     assert!(!project.file("app.pid").exists());
     assert!(!project.file("app.pid.settings").exists());
 }
@@ -466,14 +469,14 @@ fn skate_serve_reload_reloads_a_server_in_the_background() {
 /// request has ended.
 #[test]
 fn a_request_running_through_a_reload_finishes_on_the_old_version() {
-    let project = Project::new("workers = 4\n", &answering("old"));
+    let project = Project::new("workers = 4\n", &make_answering_app("old"));
     let _cleanup = Cleanup::of(&project);
     let server = project.foreground();
     let socket = project.socket.clone();
     let slow = std::thread::spawn(move || get(&socket, "/slow"));
     // The slow request is running on version 1.
     std::thread::sleep(Duration::from_millis(300));
-    project.write(&answering("new"));
+    project.write(&make_answering_app("new"));
     signal("HUP", server.pid());
     server.wait_for("reloaded: version 2");
     assert_eq!(project.get("/"), (200, "new".into()));
@@ -493,15 +496,15 @@ fn a_request_running_through_a_reload_finishes_on_the_old_version() {
 /// Once the code is fixed, the reload goes through.
 #[test]
 fn a_compile_error_keeps_the_old_version_serving() {
-    let project = Project::new(DAEMON, &answering("one"));
+    let project = Project::new(DAEMON, &make_answering_app("one"));
     let _cleanup = Cleanup::of(&project);
     let pid = project.start();
     project.write(&format!(
         "export constant count: integer = 'three';\n{}",
-        answering("two")
+        make_answering_app("two")
     ));
     let output = project.reload();
-    let stderr = text(&output.stderr);
+    let stderr = decode_text(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "{stderr}");
     assert!(stderr.contains("error[E0304]"), "{stderr}");
     assert!(
@@ -515,9 +518,9 @@ fn a_compile_error_keeps_the_old_version_serving() {
     assert_eq!(project.get("/"), (200, "one".into()));
 
     signal("HUP", pid);
-    eventually("the failure", || project.log().contains("reload failed"));
+    wait_until("the failure", || project.log().contains("reload failed"));
     let log = project.log();
-    let errors = at(&log, "error");
+    let errors = select_level(&log, "error");
     assert_eq!(
         errors[0],
         "reload failed, so version 1 keeps serving: the project has errors"
@@ -525,9 +528,9 @@ fn a_compile_error_keeps_the_old_version_serving() {
     assert!(errors[1].starts_with("  error[E0304]"), "{log}");
     assert_eq!(project.get("/"), (200, "one".into()));
 
-    project.write(&answering("two"));
+    project.write(&make_answering_app("two"));
     assert_eq!(project.reload().status.code(), Some(0));
-    eventually("the reload", || {
+    wait_until("the reload", || {
         project.log().contains("reloaded: version 2")
     });
     assert_eq!(project.get("/"), (200, "two".into()));
@@ -539,7 +542,7 @@ fn a_compile_error_keeps_the_old_version_serving() {
 /// logs the failure, with its trace, and keeps the old version.
 #[test]
 fn a_top_level_failure_keeps_the_old_version_serving() {
-    let project = Project::new(DAEMON, &answering("one"));
+    let project = Project::new(DAEMON, &make_answering_app("one"));
     let _cleanup = Cleanup::of(&project);
     let pid = project.start();
     project.write(
@@ -557,10 +560,15 @@ export constant app = Application.create(onRequest = respond, context = {});
 ",
     );
     let output = project.reload();
-    assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
-    eventually("the failure", || project.log().contains("reload failed"));
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}",
+        decode_text(&output.stderr)
+    );
+    wait_until("the failure", || project.log().contains("reload failed"));
     let log = project.log();
-    let errors = at(&log, "error");
+    let errors = select_level(&log, "error");
     assert!(
         errors[0].starts_with(
             "reload failed, so version 1 keeps serving: computing the top-level values stopped: "
@@ -572,7 +580,7 @@ export constant app = Application.create(onRequest = respond, context = {});
         errors.iter().any(|line| line.contains("src/index.sk8:6")),
         "{log}"
     );
-    assert!(alive(pid));
+    assert!(is_alive(pid));
     assert_eq!(project.get("/"), (200, "one".into()));
 }
 
@@ -584,7 +592,7 @@ export constant app = Application.create(onRequest = respond, context = {});
 /// *WebSockets and pub/sub*, 14).
 #[test]
 fn a_setting_fixed_at_start_is_refused_naming_it() {
-    let project = Project::new(DAEMON, &answering("one"));
+    let project = Project::new(DAEMON, &make_answering_app("one"));
     let _cleanup = Cleanup::of(&project);
     let pid = project.start();
     let (old, new) = (&project.socket, project.file("other.sock"));
@@ -599,7 +607,7 @@ fn a_setting_fixed_at_start_is_refused_naming_it() {
     let output = project.reload();
     assert_eq!(output.status.code(), Some(1));
     assert_eq!(
-        text(&output.stderr),
+        decode_text(&output.stderr),
         format!(
             "error: {toml} changes settings the server reads only as it starts, under `[profiles.production]`:
     server.address: {} → {}
@@ -615,12 +623,12 @@ not reloading: nothing was sent to process {pid}, which goes on serving as it wa
 
     // Only the address, sent anyway.
     project.configure(&new, DAEMON);
-    project.write(&answering("two"));
+    project.write(&make_answering_app("two"));
     signal("HUP", pid);
-    eventually("the refusal", || project.log().contains("reload refused"));
+    wait_until("the refusal", || project.log().contains("reload refused"));
     let log = project.log();
     assert_eq!(
-        at(&log, "error"),
+        select_level(&log, "error"),
         [
             format!(
                 "reload refused, so version 1 keeps serving: {toml} changes a setting the server reads only as it starts, under `[profiles.production]`. Restart the server to use it (`skate serve stop {path}`, then `skate serve -d {path}`), or change it back to reload the rest"
@@ -633,7 +641,7 @@ not reloading: nothing was sent to process {pid}, which goes on serving as it wa
     // The address put back: the code reloads.
     project.configure(old, DAEMON);
     assert_eq!(project.reload().status.code(), Some(0));
-    eventually("the reload", || {
+    wait_until("the reload", || {
         project.log().contains("reloaded: version 2")
     });
     assert_eq!(get(old, "/"), (200, "two".into()));
@@ -675,8 +683,8 @@ export constant app = Application.create(onRequest = respond, context = {});
     server.wait_for("reloaded: version 2");
     assert_eq!(project.get("/after"), (200, "bonjour".into()));
     let log = server.stop();
-    let code = started_code(&log);
-    let messages = messages(&log);
+    let code = read_started_code(&log);
+    let messages = read_messages(&log);
     assert!(
         messages.contains(&format!(
             "reloaded: version 2 (code {code}) serves new requests, and requests already running finish on version 1; changed: parameters, log.minimum_level, log.requests"
@@ -694,7 +702,7 @@ export constant app = Application.create(onRequest = respond, context = {});
     // The app's `debug` entry, written by the second request only, with
     // where it was written.
     assert_eq!(
-        at(&log, "debug")
+        select_level(&log, "debug")
             .iter()
             .map(|m| m.split(" (").next().unwrap())
             .collect::<Vec<_>>(),
@@ -744,7 +752,7 @@ export constant app = Application.create(onRequest = respond, context = {{}});
     assert!(project.file("new.sqlite-wal").exists());
     let log = server.stop();
     assert!(
-        messages(&log)
+        read_messages(&log)
             .iter()
             .any(|m| m.starts_with("reloaded: version 2 ")
                 && m.ends_with("; changed: the code, files")),
@@ -755,7 +763,7 @@ export constant app = Application.create(onRequest = respond, context = {{}});
 /// An app whose `onStart` adds a row to `starts.sqlite`, and whose
 /// `onRequest` answers with how many there are: how often `onStart` ran.
 /// `start` is the body `onStart` runs first.
-fn counting_starts(start: &str) -> String {
+fn make_counting_app(start: &str) -> String {
     format!(
         "import @skate.http [Application, Request, Response];
 import @skate.sql [sql, Database];
@@ -788,7 +796,7 @@ export constant app = Application.create(onRequest = respond, context = Context(
     )
 }
 
-/// `skate.toml`'s lines for [`counting_starts`]'s database.
+/// `skate.toml`'s lines for [`make_counting_app`]'s database.
 const STARTS: &str = "[files]\nwrite = ['starts.sqlite']\n";
 
 /// `onStart` runs once per version, before its first request: once as
@@ -797,7 +805,7 @@ const STARTS: &str = "[files]\nwrite = ['starts.sqlite']\n";
 /// (decisions: *Application value*).
 #[test]
 fn on_start_runs_once_per_version() {
-    let project = Project::new(STARTS, &counting_starts(""));
+    let project = Project::new(STARTS, &make_counting_app(""));
     let _cleanup = Cleanup::of(&project);
     let server = project.foreground();
     assert_eq!(project.get("/"), (200, "1".into()));
@@ -814,18 +822,18 @@ fn on_start_runs_once_per_version() {
 /// so the count is still the first version's.
 #[test]
 fn a_failed_on_start_keeps_the_old_version_serving() {
-    let project = Project::new(STARTS, &counting_starts(""));
+    let project = Project::new(STARTS, &make_counting_app(""));
     let _cleanup = Cleanup::of(&project);
     let server = project.foreground();
     assert_eq!(project.get("/"), (200, "1".into()));
-    project.write(&counting_starts(
+    project.write(&make_counting_app(
         "try context.db.execute(sql`INSERT INTO missing VALUES (1)`);",
     ));
     signal("HUP", server.pid());
     server.wait_for("reload failed");
     assert_eq!(project.get("/"), (200, "1".into()));
     let log = server.stop();
-    let errors = at(&log, "error");
+    let errors = select_level(&log, "error");
     assert!(
         errors[0].starts_with(
             "reload failed, so version 1 keeps serving: the application's `onStart` failed: "
@@ -846,11 +854,11 @@ fn a_failed_on_start_keeps_the_old_version_serving() {
 fn a_failed_on_start_stops_the_server() {
     let project = Project::new(
         STARTS,
-        &counting_starts("try context.db.execute(sql`INSERT INTO missing VALUES (1)`);"),
+        &make_counting_app("try context.db.execute(sql`INSERT INTO missing VALUES (1)`);"),
     );
     let _cleanup = Cleanup::of(&project);
     let output = project.serve(&[]);
-    let stderr = text(&output.stderr);
+    let stderr = decode_text(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "{stderr}");
     assert!(
         stderr.contains("not starting: the application's `onStart` failed: ")
@@ -867,11 +875,11 @@ fn a_failed_on_start_stops_the_server() {
 fn a_failed_on_start_fails_dash_d() {
     let project = Project::new(
         &format!("{STARTS}{DAEMON}"),
-        &counting_starts("try context.db.execute(sql`INSERT INTO missing VALUES (1)`);"),
+        &make_counting_app("try context.db.execute(sql`INSERT INTO missing VALUES (1)`);"),
     );
     let _cleanup = Cleanup::of(&project);
     let output = project.serve(&["-d"]);
-    let stderr = text(&output.stderr);
+    let stderr = decode_text(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "{stderr}");
     assert!(
         stderr.contains("not starting: the application's `onStart` failed: ")
@@ -891,11 +899,11 @@ fn a_failed_on_start_fails_dash_d() {
 fn an_on_start_over_the_time_limit_fails_the_load() {
     let project = Project::new(
         &format!("{STARTS}[profiles.production.limits]\ntime = '1s'\n"),
-        &counting_starts("pause(Duration.fromSeconds(5));"),
+        &make_counting_app("pause(Duration.fromSeconds(5));"),
     );
     let _cleanup = Cleanup::of(&project);
     let output = project.serve(&[]);
-    let stderr = text(&output.stderr);
+    let stderr = decode_text(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "{stderr}");
     assert!(
         stderr.contains(
@@ -913,7 +921,7 @@ fn sighups_while_reloading_make_one_more_reload() {
     // Its top level takes two seconds, so the signals come while it
     // loads.
     let slow = |answer: &str| {
-        answering(answer).replace(
+        make_answering_app(answer).replace(
             "export constant app",
             "constant loaded: integer = (): integer => {
     pause(Duration.fromSeconds(2));
@@ -923,7 +931,7 @@ fn sighups_while_reloading_make_one_more_reload() {
 export constant app",
         )
     };
-    let project = Project::new("", &answering("one"));
+    let project = Project::new("", &make_answering_app("one"));
     let _cleanup = Cleanup::of(&project);
     let server = project.foreground();
     project.write(&slow("two"));
@@ -941,7 +949,7 @@ export constant app",
     // No fourth: the two signals made one reload.
     std::thread::sleep(Duration::from_millis(500));
     let log = server.stop();
-    let info = at(&log, "info");
+    let info = select_level(&log, "info");
     assert_eq!(
         info.iter()
             .filter(|m| m.starts_with("SIGHUP while reloading"))
@@ -965,19 +973,19 @@ export constant app",
 /// copied over it serves after SIGHUP.
 #[test]
 fn a_compiled_file_is_read_again() {
-    let project = Project::new("", &answering("one"));
+    let project = Project::new("", &make_answering_app("one"));
     let _cleanup = Cleanup::of(&project);
     let built = build(&project);
     let server = project.foreground_of(&built, &[]);
     assert_eq!(project.get("/"), (200, "one".into()));
-    project.write(&answering("two"));
+    project.write(&make_answering_app("two"));
     build(&project);
     signal("HUP", server.pid());
     server.wait_for("reloaded: version 2");
     assert_eq!(project.get("/"), (200, "two".into()));
     let log = server.stop();
     assert!(
-        messages(&log).contains(&format!("reloading (SIGHUP): reading {}", built.display())),
+        read_messages(&log).contains(&format!("reloading (SIGHUP): reading {}", built.display())),
         "{log}"
     );
 }
@@ -997,11 +1005,11 @@ fn build(project: &Project) -> PathBuf {
 /// `--profile`.
 #[test]
 fn reload_without_a_server_says_so() {
-    let project = Project::new(DAEMON, &answering("one"));
+    let project = Project::new(DAEMON, &make_answering_app("one"));
     let output = project.reload();
     assert_eq!(output.status.code(), Some(3));
     assert_eq!(
-        text(&output.stderr),
+        decode_text(&output.stderr),
         format!(
             "error: not running: there's no pid file {}, so there's no server to reload. Start one with `skate serve -d {}`\n",
             project.file("app.pid").display(),
@@ -1010,7 +1018,7 @@ fn reload_without_a_server_says_so() {
     );
     let project = Project::new(
         "[profiles.qa.server]\naddress = '127.0.0.1:0'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\nshutdown_timeout = '5s'\n\n[profiles.qa.limits]\ntime = '10s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\n\n[profiles.qa.websockets]\nmaximum = 64\nmessage = '16KB'\nstate = '4KB'\nbuffer = '64KB'\nping = '30s'\n\n[profiles.qa.eventStreams]\nmaximum = 64\nbuffer = '64KB'\nping = '30s'\n\n[profiles.qa.log]\nminimum_level = 'debug'\nrequests = true\n[profiles.qa.timers]\nmaximum = 100000\n[profiles.qa.subscriptions]\nmaximum = 10000\nmessage = '64KB'\nbuffer = '1MB'\n",
-        &answering("one"),
+        &make_answering_app("one"),
     );
     for args in [["reload", "--profile", "qa"], ["--profile", "qa", "reload"]] {
         let output = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
@@ -1020,15 +1028,15 @@ fn reload_without_a_server_says_so() {
             .unwrap();
         assert_eq!(output.status.code(), Some(1));
         assert!(
-            text(&output.stderr).starts_with("error[E0722]: `skate serve reload` finds the server through its pid file, and profile `qa` names none"),
+            decode_text(&output.stderr).starts_with("error[E0722]: `skate serve reload` finds the server through its pid file, and profile `qa` names none"),
             "{}",
-            text(&output.stderr)
+            decode_text(&output.stderr)
         );
     }
 }
 
 /// Whether a process with this id exists.
-fn alive(pid: u32) -> bool {
+fn is_alive(pid: u32) -> bool {
     Command::new("kill")
         .args(["-0", &pid.to_string()])
         .stderr(Stdio::null())
@@ -1042,29 +1050,29 @@ fn alive(pid: u32) -> bool {
 /// allocator has freed stay resident until the system wants them, so
 /// resident memory only climbs, to the most the process has needed at
 /// once, and a busy machine makes that more.
-fn holding(pid: u32) -> u64 {
+fn measure_holding(pid: u32) -> u64 {
     if cfg!(target_os = "macos") {
         let output = Command::new("footprint")
             .args(["-f", "bytes", "--noCategories"])
             .arg(pid.to_string())
             .output()
             .unwrap();
-        let out = text(&output.stdout);
+        let out = decode_text(&output.stdout);
         return out
             .lines()
             .find_map(|line| line.trim().strip_prefix("phys_footprint: "))
             .and_then(|bytes| bytes.strip_suffix(" B"))
             .and_then(|bytes| bytes.parse().ok())
-            .unwrap_or_else(|| panic!("no footprint:\n{out}{}", text(&output.stderr)));
+            .unwrap_or_else(|| panic!("no footprint:\n{out}{}", decode_text(&output.stderr)));
     }
     let output = Command::new("ps")
         .args(["-o", "rss=", "-p", &pid.to_string()])
         .output()
         .unwrap();
-    text(&output.stdout).trim().parse::<u64>().unwrap() * 1024
+    decode_text(&output.stdout).trim().parse::<u64>().unwrap() * 1024
 }
 
-/// What the process holds once it has settled: the least [`holding`]
+/// What the process holds once it has settled: the least [`measure_holding`]
 /// reads, once half a second has passed without a reading a megabyte
 /// below the least before it. What a replaced version let go of leaves
 /// in steps, as each worker drops its copies and the allocator hands
@@ -1072,13 +1080,13 @@ fn holding(pid: u32) -> u64 {
 /// taken just after the version has gone is anywhere from what the
 /// server keeps to three times it; the requests in flight move it by a
 /// few pages either way.
-fn settled(pid: u32) -> u64 {
+fn measure_settled(pid: u32) -> u64 {
     let started = Instant::now();
-    let mut least = holding(pid);
+    let mut least = measure_holding(pid);
     let mut since = Instant::now();
     while since.elapsed() < Duration::from_millis(500) && started.elapsed() < WAIT {
         std::thread::sleep(Duration::from_millis(100));
-        let now = holding(pid);
+        let now = measure_holding(pid);
         if now + (1 << 20) < least {
             since = Instant::now();
         }
@@ -1090,7 +1098,7 @@ fn settled(pid: u32) -> u64 {
 /// The median of the slopes between every two of `points` (Theil and
 /// Sen's estimate): how much `y` grows with each step of `x`, which a
 /// few points far off the line can't move.
-fn slope(points: &[(f64, f64)]) -> f64 {
+fn estimate_slope(points: &[(f64, f64)]) -> f64 {
     let mut slopes: Vec<f64> = points
         .iter()
         .enumerate()
@@ -1110,7 +1118,7 @@ fn slope(points: &[(f64, f64)]) -> f64 {
 }
 
 /// The process's threads.
-fn threads(pid: u32) -> usize {
+fn count_threads(pid: u32) -> usize {
     if let Ok(status) = std::fs::read_to_string(format!("/proc/{pid}/status")) {
         return status
             .lines()
@@ -1125,13 +1133,13 @@ fn threads(pid: u32) -> usize {
         .args(["-M", "-p", &pid.to_string()])
         .output()
         .unwrap();
-    text(&output.stdout).lines().count() - 1
+    decode_text(&output.stdout).lines().count() - 1
 }
 
-/// [`answering`] `{answer} 200000`, from a top-level constant of about
+/// [`make_answering_app`] `{answer} 200000`, from a top-level constant of about
 /// 3 MB, copied by each worker that reads it.
-fn large(answer: usize) -> String {
-    answering(&answer.to_string())
+fn make_large_app(answer: usize) -> String {
+    make_answering_app(&answer.to_string())
         .replace(
             "export constant app",
             "constant numbers = (): integer[] => {
@@ -1155,11 +1163,11 @@ export constant app",
 /// with the fixes; the limit raised again, the reload goes through.
 #[test]
 fn constants_over_the_shared_limit_keep_the_old_version_serving() {
-    let project = Project::new("workers = 4\n", &large(1));
+    let project = Project::new("workers = 4\n", &make_large_app(1));
     let _cleanup = Cleanup::of(&project);
     let server = project.foreground();
     assert_eq!(project.get("/"), (200, "1 200000".into()));
-    project.write(&large(2));
+    project.write(&make_large_app(2));
     project.configure(
         &project.socket,
         "workers = 4\n\n[profiles.production.limits]\nshared = '1MB'\n",
@@ -1168,9 +1176,9 @@ fn constants_over_the_shared_limit_keep_the_old_version_serving() {
     server.wait_for("reload failed");
     // The entry's lines are read one at a time: up to its help, which
     // comes after the diagnostic's headline.
-    eventually("the help", || server.log().contains("shared = '"));
+    wait_until("the help", || server.log().contains("shared = '"));
     let log = server.log();
-    let errors = at(&log, "error");
+    let errors = select_level(&log, "error");
     assert_eq!(
         errors[0],
         "reload failed, so version 1 keeps serving: the top-level constants would take more memory than `[limits] shared` allows"
@@ -1200,7 +1208,7 @@ fn constants_over_the_shared_limit_keep_the_old_version_serving() {
 /// one reading far off can't move, rather than by two readings.
 #[test]
 fn many_reloads_under_load_leave_nothing_behind() {
-    let project = Project::new("workers = 4\n", &large(1));
+    let project = Project::new("workers = 4\n", &make_large_app(1));
     let _cleanup = Cleanup::of(&project);
     // The server's allocator hands freed pages back to the system at
     // once, rather than keeping them a while for reuse, so what the
@@ -1223,14 +1231,19 @@ fn many_reloads_under_load_leave_nothing_behind() {
             })
         })
         .collect();
-    const RELOADS: usize = 20;
+    // Measured over 20 reloads, three times, what the server held grew
+    // by 0.13 to 0.34 MB a version over versions 4 to 13, and by -0.03
+    // to 0.19 MB over versions 6 to 21: the ten versions from the
+    // fourth tell a version left behind (13 MB, below) from none as
+    // plainly as sixteen from the sixth, in little over half the time.
+    const RELOADS: usize = 12;
     // The first few versions are left out of the trend: the allocator
     // and the workers are still growing to what the server needs.
-    const SETTLED: usize = 6;
+    const SETTLED: usize = 4;
     let mut held = Vec::new();
     let mut early = 0;
     for version in 2..=RELOADS + 1 {
-        project.write(&large(version));
+        project.write(&make_large_app(version));
         signal("HUP", pid);
         server.wait_for(&format!("reloaded: version {version} "));
         server.wait_for(&format!(
@@ -1238,10 +1251,10 @@ fn many_reloads_under_load_leave_nothing_behind() {
             version - 1
         ));
         if version >= SETTLED {
-            held.push((version as f64, settled(pid) as f64));
+            held.push((version as f64, measure_settled(pid) as f64));
         }
         if version == SETTLED {
-            early = threads(pid);
+            early = count_threads(pid);
         }
     }
     stop.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -1251,7 +1264,7 @@ fn many_reloads_under_load_leave_nothing_behind() {
     assert_eq!(project.get("/"), (200, format!("{} 200000", RELOADS + 1)));
     // Every replaced version has gone.
     let log = server.log();
-    let gone = messages(&log)
+    let gone = read_messages(&log)
         .iter()
         .filter(|m| {
             m.ends_with(
@@ -1266,7 +1279,7 @@ fn many_reloads_under_load_leave_nothing_behind() {
     // megabyte from one version to the next. The bound is half of one
     // worker's copy.
     const MB: f64 = 1024.0 * 1024.0;
-    let growth = slope(&held);
+    let growth = estimate_slope(&held);
     assert!(
         growth < 1.5 * MB,
         "the memory the server holds grew by {:.1} MB with each reload: {}",
@@ -1276,7 +1289,7 @@ fn many_reloads_under_load_leave_nothing_behind() {
             .collect::<Vec<_>>()
             .join(", ")
     );
-    let late = threads(pid);
+    let late = count_threads(pid);
     assert!(late <= early + 2, "threads grew from {early} to {late}");
     server.stop();
 }

@@ -27,6 +27,15 @@ filter = '''
 threads-required = "num-test-threads"
 priority = 100
 
+# A test that keeps a server's workers busy from threads of its own
+# takes as many slots as it keeps busy: four threads asking a server
+# that answers on four workers. Beside seven others it took up to a
+# minute, against fifteen seconds with the cores it keeps busy.
+[[profile.default.overrides]]
+filter = 'binary_id(skate-serve::reload) & test(=many_reloads_under_load_leave_nothing_behind)'
+threads-required = 4
+priority = 50
+
 # Every run's results, with each test's time, in
 # target/nextest/default/junit.xml: where to look for the slowest.
 [profile.default.junit]
