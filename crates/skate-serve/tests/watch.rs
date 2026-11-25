@@ -20,12 +20,12 @@ use client::{address, socket_in};
 
 /// Answers `/site.css` with the embedded `assets/site.css`, and every
 /// other path with `answer`, an expression; `imports` go at the top.
-fn index(imports: &str, answer: &str) -> String {
-    embedding("assets/site.css", imports, answer)
+fn make_index(imports: &str, answer: &str) -> String {
+    make_embedding("assets/site.css", imports, answer)
 }
 
-/// [`index`], answering `/site.css` with the file at `css` instead.
-fn embedding(css: &str, imports: &str, answer: &str) -> String {
+/// [`make_index`], answering `/site.css` with the file at `css` instead.
+fn make_embedding(css: &str, imports: &str, answer: &str) -> String {
     format!(
         "import @skate.embed [embedFile];
 import @skate.http [Application, Request, Response, Routes];
@@ -73,7 +73,7 @@ impl Project {
         std::fs::create_dir_all(project.file("src")).unwrap();
         std::fs::create_dir_all(project.file("assets")).unwrap();
         project.configure("development", "workers = 2\n");
-        project.write("src/index.sk8", &index("", "'one'"));
+        project.write("src/index.sk8", &make_index("", "'one'"));
         project.write("assets/site.css", STYLE);
         project
     }
@@ -218,7 +218,7 @@ impl Server {
 
     /// The log's messages that start with `start`.
     fn lines(&self, start: &str) -> Vec<String> {
-        messages(&self.log())
+        read_messages(&self.log())
             .into_iter()
             .filter(|message| message.starts_with(start))
             .collect()
@@ -291,7 +291,7 @@ impl Drop for Server {
 
 /// Each line's message: everything from column 47, after the time, the
 /// level and the reference, which have fixed widths.
-fn messages(log: &str) -> Vec<String> {
+fn read_messages(log: &str) -> Vec<String> {
     log.lines()
         .map(|line| line.get(46..).unwrap_or_default().to_string())
         .collect()
@@ -323,8 +323,27 @@ const WAIT: Duration = Duration::from_secs(20);
 
 /// Longer than the watcher waits for quiet and a debug build takes to
 /// rebuild this project: what a rebuild that should not happen would
-/// have needed.
+/// have needed. Only where nothing can rebuild to show that nothing
+/// did: elsewhere, [`assert_rebuilt_for`] after a change that rebuilds.
 const QUIET: Duration = Duration::from_millis(2500);
+
+/// Asserts that `line`, the rebuild after a change that must rebuild,
+/// is for that change alone, `file`, and serves `version`.
+///
+/// This is how a test shows that an earlier change rebuilt nothing,
+/// without waiting for a rebuild that never comes: the watcher names
+/// every file whose contents differ from what the last build read, so
+/// a rebuild the earlier change made by mistake either comes first, and
+/// this one serves a later version, or comes with this one, and this
+/// line names that file too.
+fn assert_rebuilt_for(line: &str, file: &str, version: u32) {
+    assert!(
+        line.contains(&format!(
+            "ms after {file} changed: version {version} (code "
+        )),
+        "expected the rebuild after {file} alone changed to serve version {version}: {line}"
+    );
+}
 
 /// The development profile watches `skate.toml`, the `.sk8` file and
 /// the embedded stylesheet, and says so as it starts; editing the
@@ -345,7 +364,7 @@ fn edits_take_effect(mode: Mode) {
     assert_eq!(css.body, STYLE);
     assert_eq!(css.header("etag"), Some(STYLE_TAG));
 
-    project.write("src/index.sk8", &index("", "'two'"));
+    project.write("src/index.sk8", &make_index("", "'two'"));
     let line = server.wait_for("reloaded in ", 1);
     assert!(
         line.contains("ms after src/index.sk8 changed: version 2 (code "),
@@ -355,10 +374,13 @@ fn edits_take_effect(mode: Mode) {
 
     // A new file, and the entrypoint importing it.
     project.write("src/words.sk8", "export constant word = 'three';\n");
-    project.write("src/index.sk8", &index("import words [word];\n", "word"));
+    project.write(
+        "src/index.sk8",
+        &make_index("import words [word];\n", "word"),
+    );
     server.wait_for("reloaded in ", 2);
     // The two saves may be one rebuild or two; the last serves both.
-    eventually("the new import", || project.get("/", None).body == "three");
+    wait_until("the new import", || project.get("/", None).body == "three");
     // Each edit below waits for the line naming the file it saved, and
     // for what it serves: a line still to come from the rebuild before
     // may be logged after the count, so the next line isn't
@@ -368,7 +390,7 @@ fn edits_take_effect(mode: Mode) {
     server.wait_for_after("reloaded in ", before, |line| {
         line.contains("after src/words.sk8 changed")
     });
-    eventually("the edited import", || {
+    wait_until("the edited import", || {
         project.get("/", None).body == "four"
     });
 
@@ -377,7 +399,7 @@ fn edits_take_effect(mode: Mode) {
     server.wait_for_after("reloaded in ", before, |line| {
         line.contains("after assets/site.css changed")
     });
-    eventually("the edited stylesheet", || {
+    wait_until("the edited stylesheet", || {
         project.get("/site.css", None).body == "body { margin: 1px; }\n"
     });
     let css = project.get("/site.css", None);
@@ -413,7 +435,7 @@ fn a_failing_build_is_shown_until_fixed(mode: Mode) {
     // Line 3 of the file.
     project.write(
         "src/index.sk8",
-        &index("constant count: integer = 'many';\n", "'two'"),
+        &make_index("constant count: integer = 'many';\n", "'two'"),
     );
     let line = server.wait_for("rebuild failed after ", 1);
     assert_eq!(
@@ -467,7 +489,7 @@ fn a_failing_build_is_shown_until_fixed(mode: Mode) {
         );
     }
 
-    project.write("src/index.sk8", &index("", "'fixed'"));
+    project.write("src/index.sk8", &make_index("", "'fixed'"));
     server.wait_for("reloaded in ", 1);
     assert_eq!(project.text(), "fixed");
     assert_eq!(project.get("/site.css", None).body, STYLE);
@@ -494,7 +516,7 @@ fn a_top_level_value_that_stops_shows_its_trace() {
 
     project.write(
         "src/index.sk8",
-        &index(
+        &make_index(
             "constant lost: string = panic('the answer is lost');\n",
             "lost",
         ),
@@ -531,7 +553,7 @@ fn a_save_by_rename_or_by_delete_and_create_is_seen() {
     let server = project.serve(Mode::Foreground, "development");
     assert_eq!(project.text(), "one");
 
-    project.write("src/.index.sk8.tmp", &index("", "'renamed'"));
+    project.write("src/.index.sk8.tmp", &make_index("", "'renamed'"));
     std::fs::rename(
         project.file("src/.index.sk8.tmp"),
         project.file("src/index.sk8"),
@@ -543,7 +565,7 @@ fn a_save_by_rename_or_by_delete_and_create_is_seen() {
 
     std::fs::remove_file(project.file("src/index.sk8")).unwrap();
     std::thread::sleep(Duration::from_millis(20));
-    project.write("src/index.sk8", &index("", "'recreated'"));
+    project.write("src/index.sk8", &make_index("", "'recreated'"));
     server.wait_for("reloaded in ", 2);
     assert_eq!(project.text(), "recreated");
 }
@@ -558,18 +580,22 @@ fn a_burst_of_saves_makes_one_rebuild() {
     assert_eq!(project.text(), "one");
 
     for answer in ["'a'", "'b'", "'c'", "'d'", "'e'"] {
-        project.write("src/index.sk8", &index("", answer));
+        project.write("src/index.sk8", &make_index("", answer));
         std::thread::sleep(Duration::from_millis(20));
     }
-    server.wait_for("reloaded in ", 1);
+    let line = server.wait_for("reloaded in ", 1);
+    assert_rebuilt_for(&line, "src/index.sk8", 2);
     assert_eq!(project.text(), "e");
-    std::thread::sleep(QUIET);
-    assert_eq!(server.lines("reloaded in ").len(), 1, "{}", server.log());
 
-    // The same bytes again.
-    project.write("src/index.sk8", &index("", "'e'"));
-    std::thread::sleep(QUIET);
-    assert_eq!(server.lines("reloaded in ").len(), 1, "{}", server.log());
+    // The same bytes again, then a change to another file: the rebuild
+    // is for that file alone, version 3. A second rebuild of the burst,
+    // or one for the same bytes, would have been version 3, or named
+    // `src/index.sk8` beside it.
+    project.write("src/index.sk8", &make_index("", "'e'"));
+    project.write("assets/site.css", "p { margin: 1px; }\n");
+    let line = server.wait_for("reloaded in ", 2);
+    assert_rebuilt_for(&line, "assets/site.css", 3);
+    assert_eq!(project.get("/site.css", None).body, "p { margin: 1px; }\n");
 }
 
 /// A `.sk8` file nothing imports isn't part of the program: saving one,
@@ -582,17 +608,24 @@ fn a_file_nothing_imports_rebuilds_nothing() {
     let server = project.serve(Mode::Foreground, "development");
     assert_eq!(project.text(), "one");
 
+    // Each save of the file is followed by a change that rebuilds, which
+    // is then the only change its rebuild names (`assert_rebuilt_for`).
     project.write("src/unused.sk8", "export constant word: integer = 'two';\n");
-    std::thread::sleep(QUIET);
-    assert_eq!(server.lines("reloaded in ").len(), 0, "{}", server.log());
+    project.write("assets/site.css", "p { margin: 1px; }\n");
+    let line = server.wait_for("reloaded in ", 1);
+    assert_rebuilt_for(&line, "assets/site.css", 2);
     assert_eq!(server.lines("rebuild "), Vec::<String>::new());
     assert_eq!(project.text(), "one");
 
     project.write("src/unused.sk8", "export constant word = 'two';\n");
-    std::thread::sleep(QUIET);
-    assert_eq!(server.lines("reloaded in ").len(), 0, "{}", server.log());
-    project.write("src/index.sk8", &index("import unused [word];\n", "word"));
-    server.wait_for("reloaded in ", 1);
+    project.write("assets/site.css", "p { margin: 2px; }\n");
+    let line = server.wait_for("reloaded in ", 2);
+    assert_rebuilt_for(&line, "assets/site.css", 3);
+    project.write(
+        "src/index.sk8",
+        &make_index("import unused [word];\n", "word"),
+    );
+    server.wait_for("reloaded in ", 3);
     assert_eq!(project.text(), "two");
 }
 
@@ -617,7 +650,7 @@ fn writes_to_other_files_do_not_put_a_rebuild_off() {
             std::thread::sleep(Duration::from_millis(30));
         }
     });
-    project.write("src/index.sk8", &index("", "'two'"));
+    project.write("src/index.sk8", &make_index("", "'two'"));
     let waited = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         server.wait_for("reloaded in ", 1);
     }));
@@ -680,7 +713,7 @@ fn production_never_watches() {
     assert_eq!(server.lines("watching "), Vec::<String>::new());
     assert_eq!(project.text(), "one");
 
-    project.write("src/index.sk8", &index("", "'two'"));
+    project.write("src/index.sk8", &make_index("", "'two'"));
     std::thread::sleep(QUIET);
     assert_eq!(project.text(), "one");
     assert_eq!(server.lines("reloaded"), Vec::<String>::new());
@@ -705,12 +738,15 @@ fn the_files_watched_follow_the_program() {
     let server = project.serve(Mode::Foreground, "development");
     assert_eq!(project.text(), "one");
 
+    // A file nothing embeds yet: the rebuild after the entrypoint's edit
+    // names the entrypoint alone (`assert_rebuilt_for`).
     project.write("assets/other.css", "p { margin: 0; }\n");
-    std::thread::sleep(QUIET);
-    assert_eq!(server.lines("reloaded in ").len(), 0, "{}", server.log());
-
-    project.write("src/index.sk8", &embedding("assets/other.css", "", "'two'"));
-    server.wait_for("reloaded in ", 1);
+    project.write(
+        "src/index.sk8",
+        &make_embedding("assets/other.css", "", "'two'"),
+    );
+    let line = server.wait_for("reloaded in ", 1);
+    assert_rebuilt_for(&line, "src/index.sk8", 2);
     assert_eq!(project.get("/site.css", None).body, "p { margin: 0; }\n");
 
     project.write("assets/other.css", "p { margin: 2px; }\n");
@@ -718,9 +754,11 @@ fn the_files_watched_follow_the_program() {
     assert!(line.contains("after assets/other.css changed"), "{line}");
     assert_eq!(project.get("/site.css", None).body, "p { margin: 2px; }\n");
 
+    // No longer embedded, so not watched.
     project.write("assets/site.css", "body { margin: 3px; }\n");
-    std::thread::sleep(QUIET);
-    assert_eq!(server.lines("reloaded in ").len(), 2, "{}", server.log());
+    project.write("assets/other.css", "p { margin: 4px; }\n");
+    let line = server.wait_for("reloaded in ", 3);
+    assert_rebuilt_for(&line, "assets/other.css", 4);
 }
 
 /// An embedded pattern is watched, not the file it last matched, as a
@@ -734,7 +772,10 @@ fn a_new_hashed_file_in_place_of_the_old_is_picked_up() {
     let _cleanup = Cleanup::of(&project);
     std::fs::remove_file(project.file("assets/site.css")).unwrap();
     project.write("assets/app.111aaa.css", "a { color: red; }\n");
-    project.write("src/index.sk8", &embedding("assets/app.*.css", "", "'one'"));
+    project.write(
+        "src/index.sk8",
+        &make_embedding("assets/app.*.css", "", "'one'"),
+    );
     let server = project.serve(Mode::Foreground, "development");
     assert_eq!(project.get("/site.css", None).body, "a { color: red; }\n");
 
@@ -755,10 +796,12 @@ fn a_new_hashed_file_in_place_of_the_old_is_picked_up() {
     let line = server.wait_for("reloaded in ", 2);
     assert!(line.contains("assets/app.222bbb.css changed"), "{line}");
     assert_eq!(project.get("/site.css", None).body, "b { color: green; }\n");
-    // A file the pattern doesn't match changes nothing.
+    // A file the pattern doesn't match changes nothing: the rebuild
+    // after the next change to the one it does names that one alone.
     project.write("assets/app.css", "c {}\n");
-    std::thread::sleep(QUIET);
-    assert_eq!(server.lines("reloaded in ").len(), 2, "{}", server.log());
+    project.write("assets/app.222bbb.css", "b { color: purple; }\n");
+    let line = server.wait_for("reloaded in ", 3);
+    assert_rebuilt_for(&line, "assets/app.222bbb.css", 4);
 }
 
 /// A message catalog added beside the others is picked up with no
@@ -773,7 +816,7 @@ fn a_new_message_catalog_is_picked_up() {
     project.write("i18n/site.en.mf2", "@locale en\n---\n\ntitle = Guestbook\n");
     let translator = "import @skate.i18n [Translator];\n\nconstant translator = Translator.create('en', ['en']).addMessages('i18n/site');\n";
     let answer = "`{translator.matchLocale(header = 'fr').locale} {translator.matchLocale(header = 'fr').title}`";
-    project.write("src/index.sk8", &index(translator, answer));
+    project.write("src/index.sk8", &make_index(translator, answer));
     let server = project.serve(Mode::Foreground, "development");
     assert_eq!(project.text(), "en Guestbook");
 
@@ -808,7 +851,7 @@ fn a_built_program_is_not_watched() {
 }
 
 /// Waits up to [`WAIT`] for `done`.
-fn eventually(what: &str, mut done: impl FnMut() -> bool) {
+fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
     let started = Instant::now();
     while !done() {
         assert!(started.elapsed() < WAIT, "timed out waiting: {what}");
