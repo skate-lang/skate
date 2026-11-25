@@ -454,13 +454,13 @@ error[E0656]: a hole in `hx-vals` would run as JavaScript
     hole 5 read from this.dataset, replacing hole 5..hole 5
 === <div hx-trigger="click[ctrlKey && {}]"></div><div hx-trigger="every 1s [a[0] == {}]"></div>
 markup "<div hx-trigger=\"click[ctrlKey && ]\"></div><div hx-trigger=\"every 1s [a[0] == ]\"></div>"
-error[E0656]: a hole in an `hx-trigger` filter would run as JavaScript
+error[E0656]: a hole in a filter in `hx-trigger` would run as JavaScript
   at hole 1: htmx runs the filter in `[…]` as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `alert(1)` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
   data help: tag "<"..">", insert before " ", attributes ["hx-trigger"]
     hole 1 read from this.dataset, replacing hole 1..hole 1
-error[E0656]: a hole in an `hx-trigger` filter would run as JavaScript
+error[E0656]: a hole in a filter in `hx-trigger` would run as JavaScript
   at hole 3: htmx runs the filter in `[…]` as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `alert(1)` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
@@ -468,11 +468,114 @@ error[E0656]: a hole in an `hx-trigger` filter would run as JavaScript
     hole 3 read from this.dataset, replacing hole 3..hole 3
 === <div HX-TRIGGER="keyup[key == '{}']"></div>
 markup "<div HX-TRIGGER=\"keyup[key == '']\"></div>"
-error[E0656]: a hole in an `HX-TRIGGER` filter would run as JavaScript
+error[E0656]: a hole in a filter in `HX-TRIGGER` would run as JavaScript
   at hole 1: htmx runs the filter in `[…]` as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `'+alert(1)+'` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
   data help: tag "<"..">", insert before " ", attributes ["hx-trigger"]
+    hole 1 read from this.dataset, replacing "'".."'"
+=== <div hx-get="/poll" hx-trigger="every {}s"></div><input hx-trigger="{} delay:{}ms" />
+markup "<div hx-get=\"/poll\" hx-trigger=\"every s\"></div><input hx-trigger=\" delay:ms\" />"
+error[E0656]: a hole in `hx-trigger` could add a filter that runs as JavaScript
+  at hole 1: a value with `[` here would start a filter htmx runs as code
+  note: Escaping leaves `[` and `]` alone, and htmx runs a filter in `[…]` as JavaScript, so a value like `1s [alert(1)]` would run.
+  help: write the trigger as fixed text, choosing between whole templates if it varies:
+(isFast) ? html`<div hx-trigger="every 1s">…</div>` : html`<div hx-trigger="every 10s">…</div>`
+  data help: tag "<"..">", insert before " ", attributes ["hx-get", "hx-trigger"]
+    hole 1 read from this.dataset, replacing nothing
+error[E0656]: a hole in `hx-trigger` could add a filter that runs as JavaScript
+  at hole 3: a value with `[` here would start a filter htmx runs as code
+  note: Escaping leaves `[` and `]` alone, and htmx runs a filter in `[…]` as JavaScript, so a value like `1s [alert(1)]` would run.
+  help: write the trigger as fixed text, choosing between whole templates if it varies:
+(isFast) ? html`<input hx-trigger="every 1s" />` : html`<input hx-trigger="every 10s" />`
+  data help: tag "<"..">", insert before " ", attributes ["hx-trigger"]
+    hole 3 read from this.dataset, replacing nothing
+    hole 5 read from this.dataset, replacing nothing
+error[E0656]: a hole in `hx-trigger` could add a filter that runs as JavaScript
+  at hole 5: a value with `[` here would start a filter htmx runs as code
+  note: Escaping leaves `[` and `]` alone, and htmx runs a filter in `[…]` as JavaScript, so a value like `1s [alert(1)]` would run.
+  help: write the trigger as fixed text, choosing between whole templates if it varies:
+(isFast) ? html`<input hx-trigger="every 1s" />` : html`<input hx-trigger="every 10s" />`
+=== <div hx-trigger="every {}s, keyup[key == '{}']"></div><div hx-trigger="click[{}]"></div>
+markup "<div hx-trigger=\"every s, keyup[key == '']\"></div><div hx-trigger=\"click[]\"></div>"
+error[E0656]: a hole in `hx-trigger` could add a filter that runs as JavaScript
+  at hole 1: a value with `[` here would start a filter htmx runs as code
+  note: Escaping leaves `[` and `]` alone, and htmx runs a filter in `[…]` as JavaScript, so a value like `1s [alert(1)]` would run.
+  help: write the trigger as fixed text, choosing between whole templates if it varies:
+(isFast) ? html`<div hx-trigger="every 1s">…</div>` : html`<div hx-trigger="every 10s">…</div>`
+  data help: tag "<"..">", insert before " ", attributes ["hx-trigger"]
+    hole 1 read from this.dataset, replacing nothing
+    hole 3 read from this.dataset, replacing "'".."'"
+error[E0656]: a hole in a filter in `hx-trigger` would run as JavaScript
+  at hole 3: htmx runs the filter in `[…]` as code
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `'+alert(1)+'` would run.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
+error[E0656]: a hole in a filter in `hx-trigger` would run as JavaScript
+  at hole 5: htmx runs the filter in `[…]` as code
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `alert(1)` would run.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
+  data help: tag "<"..">", insert before " ", attributes ["hx-trigger"]
+    hole 5 read from this.dataset, replacing hole 5..hole 5
+=== <button data-hx-on:click="alert('{}')" data-hx-on::after-request="done({})" data-hx-on-click="y({})">x</button>
+markup "<button data-hx-on:click=\"alert('')\" data-hx-on::after-request=\"done()\" data-hx-on-click=\"y()\">x</button>"
+error[E0656]: a hole in `data-hx-on:click` would run as JavaScript
+  at hole 1: htmx runs this attribute as code
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `'+alert(1)+'` would run.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
+  data help: tag "<"..">", insert before " ", attributes ["data-hx-on:click", "data-hx-on::after-request", "data-hx-on-click"]
+    hole 1 read from this.dataset, replacing "'".."'"
+    hole 3 read from this.dataset, replacing hole 3..hole 3
+    hole 5 read from this.dataset, replacing hole 5..hole 5
+error[E0656]: a hole in `data-hx-on::after-request` would run as JavaScript
+  at hole 3: htmx runs this attribute as code
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `alert(1)` would run.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
+error[E0656]: a hole in `data-hx-on-click` would run as JavaScript
+  at hole 5: htmx runs this attribute as code
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `alert(1)` would run.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
+=== <div data-hx-vars="id: {}" data-hx-vals='{"id": "{}"}' data-hx-headers='{"X-A": "{}"}'></div>
+markup "<div data-hx-vars=\"id: \" data-hx-vals='{\"id\": \"\"}' data-hx-headers='{\"X-A\": \"\"}'></div>"
+error[E0656]: a hole in `data-hx-vars` would run as JavaScript
+  at hole 1: htmx runs this attribute as code
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `alert(1)` would run.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
+  data help: tag "<"..">", insert before " ", attributes ["data-hx-vars", "data-hx-vals", "data-hx-headers"]
+    hole 1 read from this.dataset, replacing hole 1..hole 1
+    hole 3 read from this.dataset, replacing "\"".."\""
+    hole 5 read from this.dataset, replacing "\"".."\""
+    `js:` before "{"
+    `js:` before "{"
+error[E0656]: a hole in `data-hx-vals` could rewrite its JSON
+  at hole 3: htmx reads this attribute as JSON
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx reads the JSON, so a value like `x", "role": "admin` could send a value of its own.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it with `js:`: `data-hx-vals='js:\{"id": this.dataset.id}'`
+error[E0656]: a hole in `data-hx-headers` could rewrite its JSON
+  at hole 5: htmx reads this attribute as JSON
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx reads the JSON, so a value like `x", "X-Role": "admin` could send a header of its own.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it with `js:`: `data-hx-headers='js:\{"id": this.dataset.id}'`
+=== <div data-hx-trigger="every {}s"></div><div data-hx-trigger="click[{}]"></div>
+markup "<div data-hx-trigger=\"every s\"></div><div data-hx-trigger=\"click[]\"></div>"
+error[E0656]: a hole in `data-hx-trigger` could add a filter that runs as JavaScript
+  at hole 1: a value with `[` here would start a filter htmx runs as code
+  note: Escaping leaves `[` and `]` alone, and htmx runs a filter in `[…]` as JavaScript, so a value like `1s [alert(1)]` would run.
+  help: write the trigger as fixed text, choosing between whole templates if it varies:
+(isFast) ? html`<div data-hx-trigger="every 1s">…</div>` : html`<div data-hx-trigger="every 10s">…</div>`
+  data help: tag "<"..">", insert before " ", attributes ["data-hx-trigger"]
+    hole 1 read from this.dataset, replacing nothing
+error[E0656]: a hole in a filter in `data-hx-trigger` would run as JavaScript
+  at hole 3: htmx runs the filter in `[…]` as code
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `alert(1)` would run.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
+  data help: tag "<"..">", insert before " ", attributes ["data-hx-trigger"]
+    hole 3 read from this.dataset, replacing hole 3..hole 3
+=== <button DATA-HX-ON:CLICK="go('{}')">x</button>
+markup "<button DATA-HX-ON:CLICK=\"go('')\">x</button>"
+error[E0656]: a hole in `DATA-HX-ON:CLICK` would run as JavaScript
+  at hole 1: htmx runs this attribute as code
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `'+alert(1)+'` would run.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
+  data help: tag "<"..">", insert before " ", attributes ["data-hx-on:click"]
     hole 1 read from this.dataset, replacing "'".."'"
 === <p style="color: {}"></p>
 markup "<p style=\"color: \"></p>"

@@ -189,13 +189,16 @@ fn accepted() {
         "<script type=\"application/json\">{\"a\": 1}</script>",
         // Beside a client library's attributes: a `data-*` attribute it
         // reads; its attributes with no hole; names that only look like
-        // its own; `hx-trigger`'s events and timings outside a filter,
-        // and its fixed filters; htmx's attributes that aren't code.
+        // its own, `data-` before anything but `hx-` included; a fixed
+        // `hx-trigger`, its filters too, under either name; htmx's
+        // attributes that aren't code.
         "<button data-name=\"{}\" x-on:click=\"greet($el.dataset.name)\" x-cloak>Greet</button>",
         "<div x-data=\"{ open: false }\" @click=\"open = !open\" :class=\"open && 'shown'\" hx-vals='{\"a\": 1}'></div>",
         "<svg><a xlink:title=\"{}\" x=\"{}\"></a></svg><div hxfoo=\"{}\" max=\"{}\" data-x-on=\"{}\"></div>",
-        "<div hx-get=\"/poll\" hx-trigger=\"every {}s\"></div><div hx-trigger=\"click[ctrlKey], {} delay:{}ms\"></div>",
-        "<div hx-trigger=\"keyup[key=='[' || key==']'] from:{}\"></div>",
+        "<div data-hx=\"{}\" data-hxfoo=\"{}\" data-name=\"{}\" data-hx-get=\"/rows/{}\"></div>",
+        "<div hx-get=\"/poll\" hx-trigger=\"load\"></div><div hx-trigger=\"every 1s [ready]\"></div>",
+        "<div hx-trigger=\"keyup[key=='[' || key==']'] from:body\" data-hx-trigger=\"every 5s\"></div>",
+        "<button data-hx-on:click=\"go()\" data-hx-on::after-request=\"done()\" data-hx-on-click=\"y()\" data-hx-vars=\"n: 1\" data-hx-vals='{\"a\": 1}' data-hx-headers='{\"X-A\": \"1\"}'>x</button>",
         "<button hx-post=\"/rows\" hx-target=\"#row-{}\" hx-swap=\"{}\" hx-confirm=\"Delete {}?\">x</button>",
     ];
     let mut out = String::new();
@@ -286,7 +289,8 @@ fn rejected() {
         "<button x-on:click=\"greet(&#39;{}&#39;)\">x</button>",
         // htmx: `hx-on*` in each form, `hx-vars`, JSON in `hx-vals` and
         // `hx-headers` (code when it starts `js:` or with the hole), and
-        // a filter in `hx-trigger`, at any depth, in a poll's too.
+        // every hole in `hx-trigger`: in a filter, at any depth, in a
+        // poll's too, and outside one, where a value could start one.
         "<button hx-on:click=\"alert('{}')\" hx-on::after-request=\"done({})\" hx-on:htmx:before-request=\"x({})\" hx-on-click=\"y({})\">x</button>",
         "<div hx-vars=\"id: {}\"></div>",
         "<button hx-post=\"/like\" hx-vals='{\"id\": \"{}\"}'>Like</button>",
@@ -294,6 +298,13 @@ fn rejected() {
         "<div hx-vals=\"{}\"></div><div hx-vals=' {}'></div><div hx-vals='js:{n: {}}'></div>",
         "<div hx-trigger=\"click[ctrlKey && {}]\"></div><div hx-trigger=\"every 1s [a[0] == {}]\"></div>",
         "<div HX-TRIGGER=\"keyup[key == '{}']\"></div>",
+        "<div hx-get=\"/poll\" hx-trigger=\"every {}s\"></div><input hx-trigger=\"{} delay:{}ms\" />",
+        "<div hx-trigger=\"every {}s, keyup[key == '{}']\"></div><div hx-trigger=\"click[{}]\"></div>",
+        // Each of them under htmx's `data-hx-` prefix, in any case.
+        "<button data-hx-on:click=\"alert('{}')\" data-hx-on::after-request=\"done({})\" data-hx-on-click=\"y({})\">x</button>",
+        "<div data-hx-vars=\"id: {}\" data-hx-vals='{\"id\": \"{}\"}' data-hx-headers='{\"X-A\": \"{}\"}'></div>",
+        "<div data-hx-trigger=\"every {}s\"></div><div data-hx-trigger=\"click[{}]\"></div>",
+        "<button DATA-HX-ON:CLICK=\"go('{}')\">x</button>",
         "<p style=\"color: {}\"></p>",
         // E0639
         "<!-- {} -->",

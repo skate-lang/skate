@@ -503,7 +503,13 @@ impl Checker<'_> {
             match attributes.iter().find(|(a, _)| *a == attribute) {
                 Some((_, other)) if *other != written => return None,
                 Some(_) => {}
-                None if help.attributes.contains(&attribute) => return None,
+                // Taken, or a name htmx reads as code (`hxVals` would be
+                // `data-hx-vals`).
+                None if help.attributes.contains(&attribute)
+                    || skate_html::is_library_attribute(&attribute) =>
+                {
+                    return None;
+                }
                 None => attributes.push((attribute.clone(), written)),
             }
             let key = dataset_key(&attribute["data-".len()..]);

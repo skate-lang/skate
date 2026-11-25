@@ -837,7 +837,7 @@ impl Parser {
                 None
             }
             AttrKind::Library(library) => {
-                self.library_contexts(library, value, parts.len(), written)
+                self.library_contexts(library, value, parts.len(), element, written)
             }
             _ if self.scheme_refused(kind == AttrKind::Url, &parts, written) => None,
             AttrKind::Url => self.url_contexts(&parts, written),
@@ -1041,12 +1041,14 @@ impl Parser {
 
     /// The holes' contexts in an attribute a client library reads as
     /// code (units `value`, `parts` long): `None` after refusing the
-    /// holes it would run, which in `hx-trigger` are those in a filter.
+    /// holes it would run, which in `hx-trigger` are all of them, since
+    /// one outside a filter could start a filter.
     fn library_contexts(
         &mut self,
         attr: LibraryAttr,
         value: std::ops::Range<usize>,
         parts: usize,
+        element: &str,
         attribute: &str,
     ) -> Option<Vec<Context>> {
         let trigger = attr.reading == Reading::Trigger;
@@ -1115,13 +1117,14 @@ impl Parser {
                     }
                 }
                 Unit::Hole(segment) => {
-                    if trigger && depth == 0 {
-                        continue;
-                    }
                     refused = true;
+                    // Outside a filter there is no code to read the value
+                    // in, so the tag isn't rewritten around it.
+                    let text = trigger && depth == 0;
                     // A string that is just the hole goes with it, so the
                     // read isn't quoted: `'{name}'`.
                     let replace = match string {
+                        _ if text => None,
                         None => Some((i, i)),
                         Some((quote, start))
                             if start + 1 == i
@@ -1134,18 +1137,22 @@ impl Parser {
                     };
                     let at_start = first == Some(i);
                     let json = attr.reading == Reading::Json && !script && !at_start;
-                    let e = self.library_hole(
-                        attr,
-                        segment,
-                        attribute,
-                        match string {
-                            _ if references => Within::Unknown,
-                            Some((quote, _)) => Within::String(quote),
-                            None => Within::Code,
-                        },
-                        json,
-                        attr.reading == Reading::Json && at_start,
-                    );
+                    let e = if text {
+                        self.trigger_hole(attr, segment, element, attribute)
+                    } else {
+                        self.library_hole(
+                            attr,
+                            segment,
+                            attribute,
+                            match string {
+                                _ if references => Within::Unknown,
+                                Some((quote, _)) => Within::String(quote),
+                                None => Within::Code,
+                            },
+                            json,
+                            attr.reading == Reading::Json && at_start,
+                        )
+                    };
                     let pending = &mut self.data_help;
                     pending.error.get_or_insert(e);
                     pending.reads.push(PendingRead {
@@ -1170,6 +1177,42 @@ impl Parser {
         }
     }
 
+    /// Reports a hole in `hx-trigger` outside a filter, which isn't
+    /// code but could start a filter. Returns the error's index.
+    fn trigger_hole(
+        &mut self,
+        attr: LibraryAttr,
+        segment: usize,
+        element: &str,
+        attribute: &str,
+    ) -> usize {
+        let library = attr.library.name();
+        let e = self.error(
+            "E0656",
+            format!("a hole in `{attribute}` could add a filter that runs as JavaScript"),
+            hole_loc(segment),
+            &format!("a value with `[` here would start a filter {library} runs as code"),
+        );
+        self.note(e, &format!("Escaping leaves `[` and `]` alone, and {library} runs a filter in `[…]` as JavaScript, so a value like `1s [alert(1)]` would run."));
+        let void = VOID_ELEMENTS.contains(&element);
+        let tag = |trigger: &str| {
+            if void {
+                format!("html`<{element} {attribute}=\"{trigger}\" />`")
+            } else {
+                format!("html`<{element} {attribute}=\"{trigger}\">…</{element}>`")
+            }
+        };
+        self.help(
+            e,
+            &format!(
+                "write the trigger as fixed text, choosing between whole templates if it varies:\n(isFast) ? {} : {}",
+                tag("every 1s"),
+                tag("every 10s")
+            ),
+        );
+        e
+    }
+
     /// Reports a hole a client library would run, or (`json`) read as
     /// JSON it could rewrite; `within` is what it's in, and `leading`
     /// says it starts a JSON value, where it could add `js:`. Returns
@@ -1192,7 +1235,7 @@ impl Parser {
             )
         } else if attr.reading == Reading::Trigger {
             (
-                format!("a hole in an `{attribute}` filter would run as JavaScript"),
+                format!("a hole in a filter in `{attribute}` would run as JavaScript"),
                 format!("{library} runs the filter in `[…]` as code"),
             )
         } else if leading {
@@ -1208,7 +1251,7 @@ impl Parser {
         };
         let e = self.error("E0656", message, hole_loc(segment), &label);
         let note = if json {
-            let (key, sends) = if attribute.eq_ignore_ascii_case("hx-headers") {
+            let (key, sends) = if attribute.to_ascii_lowercase().ends_with("hx-headers") {
                 ("X-Role", "a header")
             } else {
                 ("role", "a value")

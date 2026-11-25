@@ -13,8 +13,7 @@ pub(crate) enum AttrKind {
     MetaContent,
     /// No hole allowed: why, as the error to report.
     Refused(Refusal),
-    /// Read by a client library as code or JSON: no hole allowed, or
-    /// for `hx-trigger` none inside a filter.
+    /// Read by a client library as code or JSON: no hole allowed.
     Library(LibraryAttr),
 }
 
@@ -53,7 +52,8 @@ pub(crate) enum Reading {
     /// (`hx-vals`, `hx-headers`).
     Json,
     /// `hx-trigger`: events and timings, with JavaScript filters inside
-    /// `[…]`.
+    /// `[…]`. A hole outside a filter isn't code, but its value could
+    /// add one, since escaping leaves `[` alone.
     Trigger,
 }
 
@@ -66,16 +66,21 @@ pub(crate) struct LibraryAttr {
 /// How a client library reads `attribute` (lowercase), if it reads it
 /// as code: Alpine's directives (`x-*` and the shorthands `@*` and
 /// `:*`), and htmx's `hx-on*`, `hx-vars`, `hx-vals`, `hx-headers` and
-/// `hx-trigger`.
+/// `hx-trigger`, each also under `data-`, which htmx reads exactly as
+/// the `hx-*` name.
 fn library_attribute(attribute: &str) -> Option<LibraryAttr> {
-    let (library, reading) = match attribute {
+    let htmx = attribute
+        .strip_prefix("data-")
+        .filter(|name| name.starts_with("hx-"))
+        .unwrap_or(attribute);
+    let (library, reading) = match htmx {
         _ if attribute.starts_with("x-")
             || attribute.starts_with('@')
             || attribute.starts_with(':') =>
         {
             (Library::Alpine, Reading::Code)
         }
-        _ if attribute.starts_with("hx-on") => (Library::Htmx, Reading::Code),
+        _ if htmx.starts_with("hx-on") => (Library::Htmx, Reading::Code),
         "hx-vars" => (Library::Htmx, Reading::Code),
         "hx-vals" | "hx-headers" => (Library::Htmx, Reading::Json),
         "hx-trigger" => (Library::Htmx, Reading::Trigger),
@@ -141,6 +146,13 @@ const URL_ATTRIBUTES: [(&str, Option<&[&str]>); 8] = [
     ("data", Some(&["object"])),
     ("poster", Some(&["video"])),
 ];
+
+/// Whether a client library reads `attribute` (lowercase) as code or
+/// JSON, so that a hole there is refused: a `data-*` name chosen to
+/// carry a value mustn't be one (`data-hx-vals`).
+pub fn is_library_attribute(attribute: &str) -> bool {
+    library_attribute(attribute).is_some()
+}
 
 /// How holes in `attribute`'s value on `element` are treated (both
 /// lowercase); `svg` says the element is in SVG.
@@ -269,6 +281,10 @@ mod tests {
             "hx-on::after-request",
             "hx-on-click",
             "hx-vars",
+            "data-hx-on:click",
+            "data-hx-on::after-request",
+            "data-hx-on-click",
+            "data-hx-vars",
         ] {
             assert_eq!(
                 classify("div", attribute, false),
@@ -276,10 +292,22 @@ mod tests {
                 "{attribute}"
             );
         }
-        assert_eq!(classify("div", "hx-vals", false), htmx(Reading::Json));
-        assert_eq!(classify("div", "hx-headers", false), htmx(Reading::Json));
-        assert_eq!(classify("div", "hx-trigger", false), htmx(Reading::Trigger));
-        // Names that only look like theirs.
+        for prefix in ["", "data-"] {
+            for (attribute, reading) in [
+                ("hx-vals", Reading::Json),
+                ("hx-headers", Reading::Json),
+                ("hx-trigger", Reading::Trigger),
+            ] {
+                let attribute = format!("{prefix}{attribute}");
+                assert_eq!(
+                    classify("div", &attribute, false),
+                    htmx(reading),
+                    "{attribute}"
+                );
+            }
+        }
+        // Names that only look like theirs: `data-` before anything but
+        // `hx-`, or before an htmx attribute that isn't code.
         for attribute in [
             "x",
             "xlink:title",
@@ -287,6 +315,11 @@ mod tests {
             "hx-target",
             "hx-get",
             "data-x-on",
+            "data-hx",
+            "data-hxfoo",
+            "data-hx-get",
+            "data-name",
+            "data-data-hx-vals",
         ] {
             assert_eq!(
                 classify("div", attribute, false),
@@ -295,5 +328,7 @@ mod tests {
             );
         }
         assert_eq!(classify("use", "xlink:href", true), AttrKind::Url);
+        assert!(is_library_attribute("data-hx-vals"));
+        assert!(!is_library_attribute("data-vals"));
     }
 }
