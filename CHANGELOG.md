@@ -589,7 +589,10 @@ do for you.
   own `<h1>` (`topHeading = 2`). It's safe for text from anyone: HTML
   in the text is shown as text, a link whose URL a URL hole would
   refuse (`javascript:`, `data:`) is its text alone, and an image
-  loads only from an `https` or relative URL.
+  loads only from an `https` or relative URL. A heading that ends in
+  `{#id}` gets that `id` (`## Field defaults {#field-defaults}`);
+  other braces (`{.class}`, `{#a b}`) are shown as text, a repeated
+  id stays on the first heading, and no id is ever generated.
 - **QR codes, in the new `@skate.qr`**: `QrCode.encode(text,
   correction = 'medium')` makes the smallest code that holds the text
   (UTF-8 in byte mode, versions 1 to 40), or a `QrTooLong` saying how
