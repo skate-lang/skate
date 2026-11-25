@@ -601,6 +601,12 @@ do for you.
   `{#id}` gets that `id` (`## Field defaults {#field-defaults}`);
   other braces (`{.class}`, `{#a b}`) are shown as text, a repeated
   id stays on the first heading, and no id is ever generated.
+  `linkHeadings = true` ends each heading with an id in a link to
+  itself (`<a class="heading-link" href="#id" aria-label="Link to this
+  section">#</a>`), for a stylesheet to show on hover, and
+  `listHeadings(text, topHeading = 1)` gives the headings in order,
+  each a `Heading` with its level, plain text and id (`null` where
+  `renderMarkdown` gives none), for a page's table of contents.
 - **QR codes, in the new `@skate.qr`**: `QrCode.encode(text,
   correction = 'medium')` makes the smallest code that holds the text
   (UTF-8 in byte mode, versions 1 to 40), or a `QrTooLong` saying how

@@ -142,10 +142,11 @@ language as currently designed; this file lists what comes after it.
   pixels; then colours, a logo in the middle, Micro QR, kanji mode,
   structured append and `bytes` input, each when something needs it.
 - **More of `@skate.markdown`.** Built: `renderMarkdown`, with the
-  ids headings write (`{#id}`). To come: footnotes, syntax
-  highlighting, a base URL for a README's relative links, `rel` on
-  links, a plain-text excerpt, the headings as a list, front matter,
-  and rendering doc comments with it.
+  ids headings write (`{#id}`) and a link from each such heading to
+  itself (`linkHeadings`), and `listHeadings`, the headings as a list
+  for a table of contents. To come: footnotes, syntax highlighting, a
+  base URL for a README's relative links, `rel` on links, a plain-text
+  excerpt, front matter, and rendering doc comments with it.
 
 ## Possible {#possible}
 
