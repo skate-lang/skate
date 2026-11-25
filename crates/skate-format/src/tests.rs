@@ -387,3 +387,67 @@ fn a_record_or_array_last_hugs_after_simple_arguments() {
         "constant reply = send(\n    'https://api.example.com/v1/payments/with/a/very/long/path/that/goes/on/and/on',\n    { a: 1 },\n);\n"
     );
 }
+
+/// A block holding only comments lays out like one holding statements:
+/// `{`, the comments indented on their own lines, `}`. It used to print
+/// the comment straight after `{`, which a second run then moved after
+/// `{}`, and the hard line it carried broke the condition before it.
+/// The witnesses: an `else if` block, one whose condition only just
+/// fits beside a long comment, blank lines between comments, and a
+/// comment after `{` on its line.
+#[test]
+fn a_block_holding_only_a_comment_keeps_it_inside() {
+    for text in [
+        "constant pick = (n: integer): string => {\n    if (n == 1) {\n        // nothing to do\n    }\n    return 'small';\n};\n",
+        "constant pick = (n: integer): string => {\n    if (n > 1) {\n        return 'big';\n    } else if (n == 1) {\n        // nothing to do\n    }\n    return 'small';\n};\n",
+        "constant pick = (name: string, count: integer): string => {\n    if (count > 1) {\n        return 'many';\n    } else if (name == 'widget' || count == 1) {\n        // a single widget is counted with the others, further down, after the rest of them\n    }\n    return 'other';\n};\n",
+        "constant noop = (): void => {\n    // first\n    // second\n\n    // after a blank line\n};\n",
+        "constant noop = (): void => { // nothing\n};\n",
+    ] {
+        assert_eq!(fmt(text), text, "a block of comments was reformatted");
+        assert_eq!(fmt(&fmt(text)), text, "the second run moved it");
+    }
+}
+
+/// A comment after a block's last statement stays at the statements'
+/// indentation, and so does one after a match's last arm: each used to
+/// be printed at the `}`'s.
+#[test]
+fn a_comment_before_a_closing_brace_stays_indented() {
+    for text in [
+        "constant pick = (n: integer): string => {\n    if (n == 1) {\n        compute();\n        // after\n    }\n    return 'small';\n};\n",
+        "constant pick = (n: integer): string => {\n    compute();\n\n    // after a blank line\n};\n",
+        "constant label = (x: integer): string => match (x) {\n    1 => 'one',\n    else => 'other',\n    // more later\n};\n",
+    ] {
+        assert_eq!(fmt(text), text, "a closing comment was moved");
+        assert_eq!(fmt(&fmt(text)), text, "the second run moved it");
+    }
+}
+
+/// Every other pair of brackets holding only comments, or comments
+/// after its last item, keeps them inside, indented: a record type, an
+/// array, a record, an argument list and a parameter list. They used to
+/// be printed straight after the opener, or at the closer's indentation.
+#[test]
+fn a_comment_inside_brackets_stays_inside() {
+    for text in [
+        "type Empty = {\n    // nothing yet\n};\n",
+        "constant things = [\n    // none yet\n];\n",
+        "constant record = {\n    // none yet\n};\n",
+        "constant called = compute(\n    // no arguments\n);\n",
+        "constant run = (\n    // no parameters\n): integer => 1;\n",
+        "constant listed = [\n    1,\n    // more later\n];\n",
+        "constant record = {\n    id: 1,\n    // more later\n};\n",
+        "type User = {\n    id: integer,\n    // more later\n};\n",
+        "constant called = compute(\n    first,\n    // more later\n);\n",
+    ] {
+        assert_eq!(fmt(text), text, "a comment inside brackets was moved");
+        assert_eq!(fmt(&fmt(text)), text, "the second run moved it");
+    }
+    // An argument list that would hug its last argument lists its
+    // arguments instead, so the comment has a line inside.
+    let hugged = "constant called = items.map((item) => item.name\n    // more later\n);\n";
+    let listed = "constant called = items.map(\n    (item) => item.name,\n    // more later\n);\n";
+    assert_eq!(fmt(hugged), listed);
+    assert_eq!(fmt(listed), listed);
+}

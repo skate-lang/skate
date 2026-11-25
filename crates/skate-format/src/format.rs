@@ -190,6 +190,45 @@ impl Formatter {
         }
     }
 
+    /// The comments on their own lines before a closing bracket, each
+    /// starting a new line, for the caller to print indented inside the
+    /// brackets rather than at the bracket's indentation. `None` when
+    /// there are none. After items (`after_items`), a blank line before
+    /// the first comment is kept.
+    fn closing_comments(&mut self, token: &SyntaxToken, after_items: bool) -> Option<Doc> {
+        let entry = self.comments.get_mut(&start(token))?;
+        if entry.leading.is_empty() {
+            return None;
+        }
+        let leading = std::mem::take(&mut entry.leading);
+        // A blank line before the bracket itself isn't kept.
+        entry.blank_after_leading = false;
+        self.emitted += leading.len();
+        let mut docs = Vec::new();
+        for (i, comment) in leading.into_iter().enumerate() {
+            docs.push(Doc::HardLine);
+            if comment.blank_before && (i > 0 || after_items) {
+                docs.push(Doc::HardLine);
+            }
+            docs.push(text(comment.text));
+        }
+        Some(concat(docs))
+    }
+
+    /// Whether a comment follows this token on its line.
+    fn has_trailing(&self, token: &SyntaxToken) -> bool {
+        self.comments
+            .get(&start(token))
+            .is_some_and(|entry| entry.trailing.is_some())
+    }
+
+    /// Whether comments on their own lines come before this token.
+    fn has_leading(&self, token: &SyntaxToken) -> bool {
+        self.comments
+            .get(&start(token))
+            .is_some_and(|entry| !entry.leading.is_empty())
+    }
+
     /// Whether a blank line came before this token in the source.
     fn blank_before(&self, token: &SyntaxToken) -> bool {
         self.comments
@@ -428,6 +467,8 @@ impl Formatter {
     ) -> Doc {
         let mut open_doc = concat(vec![]);
         let mut close_doc = concat(vec![]);
+        let mut opener_comment = false;
+        let mut closing = None;
         let mut items: Vec<(Doc, bool)> = Vec::new();
         let mut separators = Vec::new();
         // In a record type, a member written over several lines (a getter
@@ -442,9 +483,11 @@ impl Formatter {
         for element in children(node) {
             match element {
                 rowan::NodeOrToken::Token(ref token) if token.kind() == open => {
+                    opener_comment = self.has_trailing(token);
                     open_doc = self.tok(token);
                 }
                 rowan::NodeOrToken::Token(ref token) if token.kind() == close => {
+                    closing = self.closing_comments(token, !items.is_empty());
                     close_doc = self.tok(token);
                 }
                 rowan::NodeOrToken::Token(ref token) if token.kind() == COMMA => {
@@ -478,7 +521,17 @@ impl Formatter {
             }
         }
         if items.is_empty() {
-            return concat(vec![open_doc, concat(separators), close_doc]);
+            // Only comments inside: on their own lines, indented.
+            if closing.is_none() && !opener_comment {
+                return concat(vec![open_doc, concat(separators), close_doc]);
+            }
+            return concat(vec![
+                open_doc,
+                concat(separators),
+                indent(vec![closing.unwrap_or_else(|| concat(vec![]))]),
+                Doc::HardLine,
+                close_doc,
+            ]);
         }
         // A record type with a getter's function holds code, so it's
         // always one entry per line.
@@ -516,6 +569,10 @@ impl Formatter {
                     inner.push(separator);
                 }
             }
+        }
+        // Comments after the last item, which break the list.
+        if let Some(closing) = closing {
+            inner.push(closing);
         }
         group(vec![open_doc, indent(inner), edge, close_doc])
     }
@@ -812,6 +869,11 @@ impl Formatter {
     /// lambda last after simple arguments, hugs the parentheses:
     /// `items.map((item) => { … })`, `describe('x', () => { … })`.
     fn arg_list(&mut self, node: &SyntaxNode) -> Doc {
+        // A comment before `)` needs a line inside the list, so the
+        // arguments are listed one per line rather than hugged.
+        if child_token(node, R_PAREN).is_some_and(|token| self.has_leading(&token)) {
+            return self.list(node, L_PAREN, R_PAREN, false);
+        }
         if let Some(opener) = hugs_last_literal(node) {
             return self.hug_last(node, opener);
         }
@@ -954,7 +1016,14 @@ impl Formatter {
                     head.push(self.element(&element));
                     in_arms = true;
                 }
-                R_CURLY => close = self.element(&element),
+                R_CURLY => {
+                    let token = element.as_token().expect("brace token").clone();
+                    let after_arms = !arms.is_empty();
+                    if let Some(closing) = self.closing_comments(&token, after_arms) {
+                        arms.push(closing);
+                    }
+                    close = self.tok(&token);
+                }
                 COMMA => {
                     let token = element.as_token().expect("comma token").clone();
                     arms.push(self.skip(&token));
@@ -979,15 +1048,25 @@ impl Formatter {
         let open = child_token(node, L_CURLY);
         let close = child_token(node, R_CURLY);
         let statements = child_nodes(node);
+        let opener_comment = open.as_ref().is_some_and(|token| self.has_trailing(token));
         let open = open.map_or(concat(vec![]), |token| self.tok(&token));
+        let body = if statements.is_empty() {
+            concat(vec![])
+        } else {
+            concat(vec![Doc::HardLine, self.statements(&statements)])
+        };
+        // Comments before `}`, after the statements or alone in the
+        // block, are indented like statements.
+        let closing = close
+            .as_ref()
+            .and_then(|token| self.closing_comments(token, !statements.is_empty()));
         let close = close.map_or(concat(vec![]), |token| self.tok(&token));
-        if statements.is_empty() {
+        if statements.is_empty() && closing.is_none() && !opener_comment {
             return concat(vec![open, close]);
         }
-        let body = self.statements(&statements);
         concat(vec![
             open,
-            indent(vec![Doc::HardLine, body]),
+            indent(vec![body, closing.unwrap_or_else(|| concat(vec![]))]),
             Doc::HardLine,
             close,
         ])
