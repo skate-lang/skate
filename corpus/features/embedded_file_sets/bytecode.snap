@@ -1,0 +1,127 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`embedFiles` embeds every file a pattern matches, ordered by path compared byte by byte: `**` stands for no folder or any number of them, a trailing `**` for every file below, a pattern matches files and not folders, and neither `*` nor `**` matches a name starting with `.`; two calls with one pattern share the files"
+---
+global g15 pages = index.pages
+embedded #0 "pages/Z.md" (matched by "pages/**/*.md"): 4 bytes, sha256 e4c81d6e661b430d874616bb2f2bbf7d5546cfd34097840a4a077991e80ef0dc
+embedded #1 "pages/a-b.md" (matched by "pages/**/*.md"): 5 bytes, sha256 f8359416cedbf4b44bd1cab71b791b4121e3b33748187c530e70207af87c3f39
+embedded #2 "pages/a.md" (matched by "pages/**/*.md"): 4 bytes, sha256 5ddbce254c08372e429a250112c6f4593868687ab01e9a126193e5a83560362b
+embedded #3 "pages/a/b/c.md" (matched by "pages/**/*.md"): 8 bytes, sha256 f6ef332ba3ba25b042999ecc2c2c7d7c97f6f44d2c3ee95dc9ca83e22249a6e3
+embedded #4 "pages/a/z.md" (matched by "pages/**/*.md"): 5 bytes, sha256 761d1fb145ca8c7130231412276df60f34dd34554c4d174b973a45e3222475a9
+embedded #5 "pages/Z.md" (matched by "pages/**"): 4 bytes, sha256 e4c81d6e661b430d874616bb2f2bbf7d5546cfd34097840a4a077991e80ef0dc
+embedded #6 "pages/a-b.md" (matched by "pages/**"): 5 bytes, sha256 f8359416cedbf4b44bd1cab71b791b4121e3b33748187c530e70207af87c3f39
+embedded #7 "pages/a.md" (matched by "pages/**"): 4 bytes, sha256 5ddbce254c08372e429a250112c6f4593868687ab01e9a126193e5a83560362b
+embedded #8 "pages/a/b/c.md" (matched by "pages/**"): 8 bytes, sha256 f6ef332ba3ba25b042999ecc2c2c7d7c97f6f44d2c3ee95dc9ca83e22249a6e3
+embedded #9 "pages/a/notes.txt" (matched by "pages/**"): 6 bytes, sha256 444e0fffbd825e9610ff5b199485707a0c895339ae80c15cc8a8aee41b106fda
+embedded #10 "pages/a/z.md" (matched by "pages/**"): 5 bytes, sha256 761d1fb145ca8c7130231412276df60f34dd34554c4d174b973a45e3222475a9
+embedded #11 "pages/a/notes.txt" (matched by "pages/a/*"): 6 bytes, sha256 444e0fffbd825e9610ff5b199485707a0c895339ae80c15cc8a8aee41b106fda
+embedded #12 "pages/a/z.md" (matched by "pages/a/*"): 5 bytes, sha256 761d1fb145ca8c7130231412276df60f34dd34554c4d174b973a45e3222475a9
+embedded #13 "pages/a/b/c.md" (matched by "pages/**/b/*.md"): 8 bytes, sha256 f6ef332ba3ba25b042999ecc2c2c7d7c97f6f44d2c3ee95dc9ca83e22249a6e3
+embedded #14 "pages/a.md": 4 bytes, sha256 5ddbce254c08372e429a250112c6f4593868687ab01e9a126193e5a83560362b
+
+fn index.shown (src/index.sk8) params=1 captures=0 frame=7
+    ; r0=files
+    0  Move r4, r0                          ; 17:53
+    1  MakeClosure r6, index.shown#1        ; 17:63
+    2  Move r5, r6
+    3  Call r4, @skate.array.$Item[].map    ; 17:53
+    4  Move r2, r4
+    5  LoadConst r3, " "                    ; 17:89
+    6  Call r2, @skate.array.string[].join  ; 17:53
+    7  Move r1, r2
+    8  Return r1
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=44
+    ; r0=again r1=written r2=written r3=written r4=written r5=written r6=written r7=written r8=written
+    0  LoadConst r9, embedded #0 "pages/Z.md" ; 31:22
+    1  LoadConst r10, embedded #1 "pages/a-b.md"
+    2  LoadConst r11, embedded #2 "pages/a.md"
+    3  LoadConst r12, embedded #3 "pages/a/b/c.md"
+    4  LoadConst r13, embedded #4 "pages/a/z.md"
+    5  MakeArray r0, r9, 5
+    6  Move r10, r0                         ; 33:16
+    7  Call r10, @skate.array.$Item[].length
+    8  Move r1, r10
+    9  LoadGlobal r11, g15 pages            ; 34:22
+   10  Call r11, index.shown                ; 34:16
+   11  Move r2, r11
+   12  LoadGlobal r14, g15 pages            ; 35:16
+   13  MakeClosure r16, index.main#1        ; 35:26
+   14  Move r15, r16
+   15  Call r14, @skate.array.$Item[].map   ; 35:16
+   16  Move r12, r14
+   17  LoadConst r13, " "                   ; 35:52
+   18  Call r12, @skate.array.string[].join ; 35:16
+   19  Move r3, r12
+   20  LoadConst r18, embedded #5 "pages/Z.md" ; 38:22
+   21  LoadConst r19, embedded #6 "pages/a-b.md"
+   22  LoadConst r20, embedded #7 "pages/a.md"
+   23  LoadConst r21, embedded #8 "pages/a/b/c.md"
+   24  LoadConst r22, embedded #9 "pages/a/notes.txt"
+   25  LoadConst r23, embedded #10 "pages/a/z.md"
+   26  MakeArray r17, r18, 6
+   27  Call r17, index.shown                ; 38:16
+   28  Move r4, r17
+   29  LoadConst r25, embedded #11 "pages/a/notes.txt" ; 41:26
+   30  LoadConst r26, embedded #12 "pages/a/z.md"
+   31  MakeArray r24, r25, 2
+   32  Call r24, index.shown                ; 41:20
+   33  Move r5, r24
+   34  LoadConst r28, embedded #13 "pages/a/b/c.md" ; 43:24
+   35  MakeArray r27, r28, 1
+   36  Call r27, index.shown                ; 43:18
+   37  Move r6, r27
+   38  LoadConst r30, embedded #14 "pages/a.md" ; 45:24
+   39  MakeArray r29, r30, 1
+   40  Call r29, index.shown                ; 45:18
+   41  Move r7, r29
+   42  LoadGlobal r33, g15 pages            ; 48:19
+   43  MakeClosure r35, index.main#2        ; 48:29
+   44  Move r34, r35
+   45  Call r33, @skate.array.$Item[].map   ; 48:19
+   46  Move r31, r33
+   47  LoadConst r32, " "                   ; 48:67
+   48  Call r31, @skate.array.string[].join ; 48:19
+   49  Move r8, r31
+   50  Move r36, r6                         ; 43:18
+   51  Move r37, r8                         ; 48:19
+   52  Move r38, r1                         ; 33:16
+   53  Move r39, r4                         ; 38:16
+   54  Move r40, r3                         ; 35:16
+   55  Move r41, r5                         ; 41:20
+   56  Move r42, r2                         ; 34:16
+   57  Move r43, r7                         ; 45:18
+   58  MakeRecord r9, { between: string, contents: string, count: integer, every: string, names: string, oneFolder: string, paths: string, written: string }, r36 ; 32:12
+   59  Return r9
+
+fn index.pages (src/index.sk8) params=0 captures=0 frame=6
+    0  LoadConst r1, embedded #0 "pages/Z.md" ; 15:34
+    1  LoadConst r2, embedded #1 "pages/a-b.md"
+    2  LoadConst r3, embedded #2 "pages/a.md"
+    3  LoadConst r4, embedded #3 "pages/a/b/c.md"
+    4  LoadConst r5, embedded #4 "pages/a/z.md"
+    5  MakeArray r0, r1, 5
+    6  Return r0
+
+fn index.shown#1 (src/index.sk8) params=1 captures=0 frame=3
+    ; r0=file
+    0  Move r2, r0                          ; 17:73
+    1  Call r2, @skate.embed.EmbeddedFile.path
+    2  Move r1, r2
+    3  Return r1
+
+fn index.main#1 (src/index.sk8) params=1 captures=0 frame=3
+    ; r0=file
+    0  Move r2, r0                          ; 35:36
+    1  Call r2, @skate.embed.EmbeddedFile.name
+    2  Move r1, r2
+    3  Return r1
+
+fn index.main#2 (src/index.sk8) params=1 captures=0 frame=4
+    ; r0=file
+    0  Move r3, r0                          ; 48:39
+    1  Call r3, @skate.embed.EmbeddedFile.contents
+    2  Move r2, r3
+    3  Call r2, @skate.bytes.bytes.toHex
+    4  Move r1, r2
+    5  Return r1

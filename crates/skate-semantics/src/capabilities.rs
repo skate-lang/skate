@@ -125,7 +125,7 @@ pub const NEEDS_NONE: &[&str] = &[
     // @skate.embed: read when the program is compiled, not from the
     // host while it runs.
     "@skate.embed.embedFile",
-    "@skate.embed.embedFolder",
+    "@skate.embed.embedFiles",
     // @skate.i18n: catalogs are read when the program is compiled, and
     // a translator chooses among them in memory.
     "@skate.i18n.Translator.create",

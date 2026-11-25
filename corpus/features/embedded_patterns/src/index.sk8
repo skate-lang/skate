@@ -1,6 +1,6 @@
-// feature: `embedFile` takes a pattern matching exactly one file, with `*` within one part of the path; `file.path` is the path matched and `file.name` its last part, and `addFile` serves it at a path computed from them, `immutable` when asked
+// feature: `embedFile` takes a pattern matching exactly one file, with `*` within one part of the path and `**` for any number of folders, neither matching a name starting with `.`; `file.path` is the path matched and `file.name` its last part, and `addFile` serves it at a path computed from them, `immutable` when asked
 // describes: "@skate.embed.sk8"
-// expect: { byPath: '200 text/css; charset=utf-8 no-cache', cssHex: '617b7d0a', cssName: 'app.3f9a1c.css', cssPath: 'assets/app.3f9a1c.css', immutable: '200 text/css; charset=utf-8 public, max-age=31536000, immutable 617b7d0a', notModified: '304 public, max-age=31536000, immutable', scriptHex: '6d61696e0a', scriptName: 'main.js', scriptPath: 'build/v2/main.js', unserved: '404' }
+// expect: { byPath: '200 text/css; charset=utf-8 no-cache', cssHex: '617b7d0a', cssName: 'app.3f9a1c.css', cssPath: 'assets/app.3f9a1c.css', deepPath: 'build/v2/main.js', immutable: '200 text/css; charset=utf-8 public, max-age=31536000, immutable 617b7d0a', notModified: '304 public, max-age=31536000, immutable', scriptHex: '6d61696e0a', scriptName: 'main.js', scriptPath: 'build/v2/main.js', unserved: '404' }
 
 import @skate.embed [embedFile];
 import @skate.http [Request, Response, Routes];
@@ -9,9 +9,13 @@ import @skate.test [createResponse];
 // Beside it, each one step from the pattern: `app.css` (nothing between
 // its dots for `*`), `admin.3f9a1c.css` and `app.3f9a1c.js`.
 constant css = embedFile('assets/app.*.css');
-// `*` for a folder: `build/v2/` holds `other.js` too, and `build/`
-// holds a file, which isn't a folder to look in.
+// `*` for a folder: `build/v2/` holds `other.js` too, `build/` holds a
+// file, which isn't a folder to look in, and `.cache/main.js`, which
+// `*` doesn't match.
 constant script = embedFile('build/*/main.js');
+// `**` for any number of folders, which doesn't go into `.cache/`
+// either: one match.
+constant deep = embedFile('build/**/main.js');
 
 constant files = Routes.create()
     .addFile(`/{css.name}`, css, immutable = true)
@@ -34,6 +38,7 @@ export constant main = (): {
     cssHex: string,
     cssName: string,
     cssPath: string,
+    deepPath: string,
     immutable: string,
     notModified: string,
     scriptHex: string,
@@ -50,6 +55,7 @@ export constant main = (): {
         scriptPath: script.path,
         scriptName: script.name,
         scriptHex: script.contents.toHex(),
+        deepPath: deep.path,
         immutable: `{shown(sent)} {sent.body.toHex()}`,
         notModified: `{held.status} {held.headers.get('cache-control') ?? 'no cache-control'}`,
         byPath: shown(send('/assets/app.3f9a1c.css')),

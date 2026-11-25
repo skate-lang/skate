@@ -1,0 +1,10 @@
+// feature: a symbolic link a pattern reaches is refused, as it is for `embedFile`
+// describes: "std/embed#patterns"
+// expect: error E0653
+
+import @skate.embed [embedFiles];
+
+// `pages/linked.txt` is a link to `real.txt`, beside `skate.toml`.
+constant pages = embedFiles('pages/**');
+
+export constant main = (): string => 'never called';

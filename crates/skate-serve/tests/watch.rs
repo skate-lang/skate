@@ -829,31 +829,32 @@ fn a_new_message_catalog_is_picked_up() {
     assert_eq!(project.text(), "fr Livre d’or");
 }
 
-/// An embedded folder is watched whole, with the folders below it: a
-/// file added in a new folder under it, a file edited and one removed
-/// each rebuild, and so does a name starting with `.`, which the build
-/// refuses (E0652) until it's removed. A file beside the folder, not in
-/// it, changes nothing.
+/// A pattern with `**` is watched with every folder below the one
+/// before it: a file it matches added two new folders down, a file
+/// edited and one removed each rebuild. A name starting with `.`, a file
+/// it doesn't match and a file beside the folder change nothing: the
+/// rebuild after the next change names that change alone.
 #[test]
-fn an_embedded_folder_is_watched_with_the_folders_below_it() {
+fn a_double_star_pattern_is_watched_with_the_folders_below_it() {
     let project = Project::new();
     let _cleanup = Cleanup::of(&project);
     std::fs::create_dir_all(project.file("pages/a")).unwrap();
     project.write("pages/b.txt", "bb\n");
     project.write("pages/a/one.txt", "1\n");
-    let folder = "import @skate.embed [embedFolder];\n\nconstant pages = embedFolder('pages');\n";
+    let pattern =
+        "import @skate.embed [embedFiles];\n\nconstant pages = embedFiles('pages/**/*.txt');\n";
     let answer = "pages.map((file) => `{file.path}:{file.contents.length}`).join(' ')";
-    project.write("src/index.sk8", &make_index(folder, answer));
+    project.write("src/index.sk8", &make_index(pattern, answer));
     let server = project.serve(Mode::Foreground, "development");
     assert_eq!(project.text(), "pages/a/one.txt:2 pages/b.txt:3");
 
-    std::fs::create_dir_all(project.file("pages/a/new")).unwrap();
-    project.write("pages/a/new/two.txt", "two\n");
+    std::fs::create_dir_all(project.file("pages/new/deeper")).unwrap();
+    project.write("pages/new/deeper/two.txt", "two\n");
     let line = server.wait_for("reloaded in ", 1);
-    assert!(line.contains("pages/a/new/two.txt changed"), "{line}");
+    assert!(line.contains("pages/new/deeper/two.txt changed"), "{line}");
     assert_eq!(
         project.text(),
-        "pages/a/new/two.txt:4 pages/a/one.txt:2 pages/b.txt:3"
+        "pages/a/one.txt:2 pages/b.txt:3 pages/new/deeper/two.txt:4"
     );
 
     project.write("pages/b.txt", "bbbbb\n");
@@ -861,33 +862,48 @@ fn an_embedded_folder_is_watched_with_the_folders_below_it() {
     assert!(line.contains("pages/b.txt changed"), "{line}");
     assert_eq!(
         project.text(),
-        "pages/a/new/two.txt:4 pages/a/one.txt:2 pages/b.txt:6"
+        "pages/a/one.txt:2 pages/b.txt:6 pages/new/deeper/two.txt:4"
     );
 
     std::fs::remove_file(project.file("pages/a/one.txt")).unwrap();
     let line = server.wait_for("reloaded in ", 3);
     assert!(line.contains("pages/a/one.txt changed"), "{line}");
-    assert_eq!(project.text(), "pages/a/new/two.txt:4 pages/b.txt:6");
+    assert_eq!(project.text(), "pages/b.txt:6 pages/new/deeper/two.txt:4");
 
-    project.write("pages/a/.notes", "mine\n");
-    let line = server.wait_for("rebuild failed after ", 1);
-    assert!(line.contains("pages/a/.notes changed"), "{line}");
-    let json = project.get("/", None);
-    assert_eq!(json.status, 500);
-    let body: serde_json::Value = serde_json::from_str(&json.body).unwrap();
-    assert_eq!(body["diagnostics"][0]["code"], "E0652", "{}", json.body);
-    std::fs::remove_file(project.file("pages/a/.notes")).unwrap();
-    let line = server.wait_for("reloaded in ", 4);
-    assert!(line.contains("pages/a/.notes changed"), "{line}");
-    assert_eq!(project.text(), "pages/a/new/two.txt:4 pages/b.txt:6");
-
-    // Beside the folder, not in it: the rebuild after the next change
-    // in the folder names that change alone.
+    // Neither a `.`-name, nor a file the pattern doesn't match, nor one
+    // beside the folder.
+    project.write("pages/a/.notes.txt", "mine\n");
+    project.write("pages/a/notes.md", "mine\n");
     project.write("pages-draft.txt", "draft\n");
     project.write("pages/b.txt", "b\n");
-    let line = server.wait_for("reloaded in ", 5);
-    assert_rebuilt_for(&line, "pages/b.txt", 6);
-    assert_eq!(project.text(), "pages/a/new/two.txt:4 pages/b.txt:2");
+    let line = server.wait_for("reloaded in ", 4);
+    assert_rebuilt_for(&line, "pages/b.txt", 5);
+    assert_eq!(project.text(), "pages/b.txt:2 pages/new/deeper/two.txt:4");
+}
+
+/// A trailing `**`, every file below a folder, is watched with every
+/// folder below it too: a file added in a new folder, once the folder
+/// is there, rebuilds.
+#[test]
+fn a_trailing_double_star_is_watched_with_the_folders_below_it() {
+    let project = Project::new();
+    let _cleanup = Cleanup::of(&project);
+    std::fs::create_dir_all(project.file("pages")).unwrap();
+    project.write("pages/b.txt", "bb\n");
+    let pattern = "import @skate.embed [embedFiles];\n\nconstant pages = embedFiles('pages/**');\n";
+    let answer = "pages.map((file) => file.path).join(' ')";
+    project.write("src/index.sk8", &make_index(pattern, answer));
+    let server = project.serve(Mode::Foreground, "development");
+    assert_eq!(project.text(), "pages/b.txt");
+
+    // The folder first, and the file once the watcher has looked and
+    // found nothing new: only a watch on the folder below sees it.
+    std::fs::create_dir_all(project.file("pages/new")).unwrap();
+    std::thread::sleep(Duration::from_millis(600));
+    project.write("pages/new/two.md", "two\n");
+    let line = server.wait_for("reloaded in ", 1);
+    assert_rebuilt_for(&line, "pages/new/two.md", 2);
+    assert_eq!(project.text(), "pages/b.txt pages/new/two.md");
 }
 
 /// A `.sk8r` has no source to watch: under the development profile the

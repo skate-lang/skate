@@ -1197,14 +1197,15 @@ fn a_help_that_names_a_function_names_it_as_it_is_now() {
     );
 }
 
-/// `embedFolder`'s refusals that need a folder git can't hold: an empty
-/// one, and files too large for the repository. Each file under the
-/// folder is read by `embedFile`'s rules, so one over 4 MB is embedded
+/// `embedFiles`' refusals that need a folder git can't hold: an empty
+/// one, and files too large for the repository. Each file a pattern
+/// matches is read by `embedFile`'s rules, so one over 4 MB is embedded
 /// with a warning naming it (L0013) and one over 64 MB is refused
-/// (E0654); a folder holding only empty folders holds no files (E0658).
-/// The other refusals are cases in `corpus/features/embedded_folders`.
+/// (E0654); a folder holding only empty folders holds no file for
+/// `**` to match (E0766). The other refusals are cases in
+/// `corpus/features/embedded_file_sets`.
 #[test]
-fn an_embedded_folder_is_checked_file_by_file() {
+fn embedded_files_are_checked_file_by_file() {
     let codes_for = |files: &[(&str, Option<u64>)]| -> (Vec<String>, Vec<String>) {
         static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -1226,7 +1227,7 @@ fn an_embedded_folder_is_checked_file_by_file() {
         let id = program.add_file(
             "index",
             "src/index.sk8",
-            "import @skate.embed [embedFolder];\n\nconstant pages = embedFolder('pages');\n"
+            "import @skate.embed [embedFiles];\n\nconstant pages = embedFiles('pages/**');\n"
                 .to_string(),
         );
         program.entrypoint = Some(id);
@@ -1263,6 +1264,6 @@ fn an_embedded_folder_is_checked_file_by_file() {
     );
     assert_eq!(
         codes_for(&[("pages/drafts/old", None)]).0,
-        ["E0658 `pages` holds no files to embed"]
+        ["E0766 no file in `pages/` matches `pages/**`"]
     );
 }

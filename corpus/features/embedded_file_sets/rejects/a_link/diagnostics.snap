@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a symbolic link a pattern reaches is refused, as it is for `embedFile`"
+---
+error[E0653]: `pages/linked.txt` is a link to another file
+  ╭▸ src/index.sk8:8:29
+  │
+8 │ constant pages = embedFiles('pages/**');
+  │                             ━━━━━━━━━━ a link to `../real.txt`
+  │
+  ├ note: A link can point anywhere on this computer, and at something else on the computer that builds the program, so the file itself has to be in the project.
+  ╰ help: replace the link with a copy of the file it points to

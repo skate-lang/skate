@@ -3287,23 +3287,33 @@ impl Checker<'_> {
                         let fid = self.functions[&def];
                         let ty = self.sig.functions[&def].ty;
                         let embeds = if self.is_embed_file(def) {
-                            Some(("file", "assets/site.css"))
-                        } else if self.is_embed_folder(def) {
-                            Some(("folder", "assets"))
+                            Some((
+                                "the file's path",
+                                "An embedded file is read when the program is compiled and becomes part of it, so the compiler has to see which file in each call.",
+                                "the file is",
+                                "assets/site.css",
+                            ))
+                        } else if self.is_embed_files(def) {
+                            Some((
+                                "its pattern",
+                                "Embedded files are read when the program is compiled and become part of it, so the compiler has to see which files in each call.",
+                                "the files are",
+                                "assets/*.css",
+                            ))
                         } else {
                             None
                         };
-                        if let Some((noun, example)) = embeds {
+                        if let Some((what, note, needed, example)) = embeds {
                             let file = self.file();
                             let shown = node.text().to_string().trim().to_string();
                             self.analysis.diagnostics.push(
                                 skate_diagnostics::Diagnostic::error(
                                     "E0650",
-                                    format!("`{shown}` can only be called, with the {noun}'s path written in quotes"),
+                                    format!("`{shown}` can only be called, with {what} written in quotes"),
                                 )
                                 .primary(crate::collect::span(file, trimmed_range(node)), "used as a value")
-                                .note(format!("An embedded {noun} is read when the program is compiled and becomes part of it, so the compiler has to see which {noun} in each call."))
-                                .help(format!("call it where the {noun} is needed: `{shown}('{example}')`")),
+                                .note(note)
+                                .help(format!("call it where {needed} needed: `{shown}('{example}')`")),
                             );
                             return self.error_expr(node);
                         }
@@ -5495,8 +5505,8 @@ impl Checker<'_> {
             return embedded;
         }
         if receiver.is_none()
-            && self.is_embed_folder(def)
-            && let Some(embedded) = self.embed_folder(node, args, function.ret)
+            && self.is_embed_files(def)
+            && let Some(embedded) = self.embed_files(node, args, function.ret)
         {
             return embedded;
         }

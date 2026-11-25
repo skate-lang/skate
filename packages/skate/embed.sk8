@@ -1,6 +1,6 @@
 //! Files made part of the program: a stylesheet, a script, an icon, a
-//! test's sample picture, a folder of pages.
-//! `import @skate.embed [embedFile, embedFolder];`
+//! test's sample picture, a site's pages.
+//! `import @skate.embed [embedFile, embedFiles];`
 //!
 //! **An embedded file is part of the program's source, and is read when
 //! the program is compiled.** `skate serve` on a project compiles it
@@ -9,7 +9,7 @@
 //! copy lies beside it. That is the one rule: a missing file is a
 //! `skate check` error whether or not anything will be built, never a
 //! 404 or a failure when the program runs. From a `.sk8r`, a top-level
-//! `embedFile` or `embedFolder` does no I/O when the program loads.
+//! `embedFile` or `embedFiles` does no I/O when the program loads.
 //!
 //! ## Embedded files {#embedded-files}
 //!
@@ -61,61 +61,70 @@
 //!   or a symbolic link anywhere on the way (E0653), and a file over
 //!   64 MB (E0654). A file over 4 MB is embedded with a warning (L0013).
 //!
-//! **A path may be a pattern that matches exactly one file**, for a
-//! frontend build (Vite, webpack, esbuild) that puts a content hash in
-//! each name: `embedFile('assets/app.*.css')` embeds
-//! `assets/app.3f9a1c.css`, and the code doesn't change when the next
-//! build writes `app.8b2e07.css`. **`*` stands for any characters, none
-//! included, within one part of the path, never `/`**, in any part
-//! (`'build/*/main.js'`); there's no `**` (E0652, whose fix uses one
-//! `*`), `?` or character class, which are taken as written. The folder
-//! before the first `*` is found by the path rules above, and the file
-//! matched is then read by them all, so a `.`-name, a folder or a link
-//! that matches is refused as it would be written out. **No match** is
-//! an error listing what the folder holds, which names the folder when
-//! the file is one below and `*` would have had to cross `/` (E0766);
-//! **more than one** lists them, with a help that a previous build's
-//! file may remain (E0767). Two calls with one pattern share the file.
+//! ## Patterns {#patterns}
 //!
-//! ## Embedding a folder {#folders}
+//! **A path may be a pattern.** `embedFile` takes one that matches
+//! exactly one file, for a frontend build (Vite, webpack, esbuild) that
+//! puts a content hash in each name: `embedFile('assets/app.*.css')`
+//! embeds `assets/app.3f9a1c.css`, and the code doesn't change when the
+//! next build writes `app.8b2e07.css`. `embedFiles` takes one that
+//! matches any number of files
+//! ([*Embedding several files*](#file-sets)).
 //!
-//! **`embedFolder` embeds every file under a folder**, in the folders
-//! below it too, for files the program uses as a set: a site's pages,
-//! a version of its documentation. With `docs/` in the project's folder
+//! - **`*` stands for any characters, none included, within one part of
+//!   the path, never `/`**, in any part (`'build/*/main.js'`).
+//! - **`**`, written as a whole part, stands for any number of folders,
+//!   none included**: `'docs/**/*.md'` matches `docs/index.md`,
+//!   `docs/language/records.md` and `docs/learn/first-app/hello.md`,
+//!   and a trailing `**` (`'docs/**'`) matches every file below. `**`
+//!   inside a part (`'docs/**.md'`) is refused (E0652), with the fix
+//!   `'docs/**/*.md'`, since tools disagree on what it means there.
+//!   There's no `?` or character class, which are taken as written.
+//! - **`*` and `**` never match a name starting with `.`, and a part
+//!   written with one is refused by its text, so `.DS_Store`, `.git/`
+//!   and the like are never embedded, and never an error unless the
+//!   path names one.**
+//! - **A pattern matches files, not folders.** The folder before the
+//!   first `*` is found by the path rules above, and each file matched
+//!   is then read by them all, so a link that matches, or that `**`
+//!   would go into, is refused as it would be written out (E0653).
+//! - **No match** is an error listing what the folder before the first
+//!   `*` holds, which names the folder below when the file is there and
+//!   `*` would have had to cross `/` (E0766). **More than one, for
+//!   `embedFile`,** lists them, with a help that a previous build's file
+//!   may remain, or that `embedFiles` takes them all (E0767). Two calls
+//!   with one pattern share the files.
+//!
+//! ## Embedding several files {#file-sets}
+//!
+//! **`embedFiles` embeds every file a pattern matches, and at least
+//! one**, for files the program uses as a set: a site's pages, a
+//! version of its documentation. With `docs/` in the project's folder
 //! (this example needs it, so it isn't checked here):
 //!
 //! ```text
-//! import @skate.embed [embedFolder];
+//! import @skate.embed [embedFiles];
 //!
-//! constant pages = embedFolder('docs');
+//! constant pages = embedFiles('docs/**/*.md');
 //! ```
 //!
-//! - **The folder's path is written out in quotes** (E0650), from the
-//!   folder that holds `skate.toml`, and is refused by its text as a
-//!   file's path is (E0652). It can't be a pattern (E0652): a pattern
-//!   is for one file whose name a build changes, which `embedFile`
-//!   takes.
+//! - **The pattern is written out in quotes** (E0650), from the folder
+//!   that holds `skate.toml`, by the rules of [*Patterns*](#patterns).
+//!   A path with no `*` embeds that one file; a folder's path is
+//!   refused (E0653), with the fix `embedFiles('docs/**')`, every file
+//!   under it.
 //! - **Each file is an `EmbeddedFile`**, whose `path` starts from the
 //!   folder that holds `skate.toml` (`'docs/guide/start.md'`) and whose
 //!   `name` is its last part (`'start.md'`). **They're ordered by
 //!   `path`, compared byte by byte**, so `docs/a-b.md` comes before
 //!   `docs/a/z.md`, since `-` comes before `/`.
 //! - **Each file is read by the rules for a file's path**
-//!   ([*Which paths are read*](#paths)): a symbolic link anywhere under
-//!   the folder is refused (E0653), names keep their capitals as they
-//!   are on disk, and each file may be 64 MB at most (E0654), with a
-//!   warning over 4 MB (L0013).
-//! - **A name starting with `.` anywhere under the folder is an error**
-//!   that names it (E0652), so a secret or a tool's data can't ship by
-//!   accident; remove it, or move it out of the folder. macOS's Finder
-//!   writes a `.DS_Store` into folders it opens.
-//! - **A folder that isn't there** is an error (E0651), as is **a path
-//!   that names a file** (E0657, whose help uses `embedFile`) and **a
-//!   folder with no files** in it or below it (E0658).
-//! - **Two calls naming one folder share its files.** Under the
-//!   development profile the server watches the whole folder, so a
-//!   file added, removed or edited under it is picked up with no
-//!   restart.
+//!   ([*Which paths are read*](#paths)): names keep their capitals as
+//!   they are on disk, and each file may be 64 MB at most (E0654), with
+//!   a warning over 4 MB (L0013).
+//! - **Under the development profile the server watches the pattern**,
+//!   so a file it matches that is added, edited or removed, in a new
+//!   folder too, is picked up with no restart.
 
 import @skate.typing [opaque];
 
@@ -130,7 +139,7 @@ type EmbeddedFileData = {
 };
 
 /// A file that is part of the program. Only [embedFile] and
-/// [embedFolder] make one.
+/// [embedFiles] make one.
 export type EmbeddedFile = opaque(EmbeddedFileData);
 
 /// The file at `path`, made part of the program when it's compiled.
@@ -143,23 +152,27 @@ export type EmbeddedFile = opaque(EmbeddedFileData);
 ///
 /// For a file whose name a build changes, `path` may be a pattern that
 /// matches exactly one file: `embedFile('assets/app.*.css')`, where `*`
-/// stands for any characters within one part of the path, never `/`.
-/// No match, or more than one, is an error from `skate check`. The
-/// file's own documentation has every rule.
+/// stands for any characters within one part of the path, never `/`,
+/// and `**`, a whole part, for any number of folders. No match, or more
+/// than one, is an error from `skate check`; [embedFiles] takes every
+/// file a pattern matches. The file's own documentation has every rule.
 export constant embedFile = (path: string): EmbeddedFile => native;
 
-/// Every file under the folder at `path`, in the folders below it too,
-/// made part of the program when it's compiled, ordered by their `path`
-/// compared byte by byte. `path` is written out in quotes, from the
-/// folder that holds `skate.toml`, by the rules of [embedFile]'s path:
-/// `embedFolder('docs')`. Each file's `path` starts from that folder
-/// too, as `'docs/guide/start.md'`.
+/// Every file `pattern` matches, made part of the program when it's
+/// compiled, at least one, ordered by their `path` compared byte by
+/// byte. `pattern` is written out in quotes, from the folder that holds
+/// `skate.toml`, by the rules of [embedFile]'s path:
+/// `embedFiles('docs/**/*.md')`, where `**` stands for any number of
+/// folders, none included, and `*` for any characters within one part
+/// of the path. Neither matches a name starting with `.`, so a
+/// `.DS_Store` or a `.git` folder is never embedded. Each file's `path`
+/// starts from the folder that holds `skate.toml` too, as
+/// `'docs/guide/start.md'`.
 ///
-/// A folder that isn't there, holds no files, or holds a name starting
-/// with `.` anywhere under it is an error from `skate check`, as is a
-/// pattern: use [embedFile] for one file. The file's own documentation
-/// has every rule.
-export constant embedFolder = (path: string): EmbeddedFile[] => native;
+/// A pattern that matches no file is an error from `skate check`, as is
+/// a folder's path: `embedFiles('docs/**')` embeds every file under it.
+/// The file's own documentation has every rule.
+export constant embedFiles = (pattern: string): EmbeddedFile[] => native;
 
 /// The path of the file read, from the folder that holds `skate.toml`:
 /// `'assets/site.css'` as written, or `'assets/app.3f9a1c.css'` for the

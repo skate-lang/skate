@@ -1,0 +1,86 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a folder's path given to `embedFiles` is refused, with `**` after it as the fix, for every file under it"
+---
+SOURCE_FILE
+  COMMENT "// feature: a folder's path given to `embedFiles` is refused, with `**` after it as the fix, for every file under it"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"std/embed#file-sets\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0653"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    COMMENT "// Renamed on import: recognised by which definition it is."
+    WHITESPACE "\n"
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "embed"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "embedFiles"
+        WHITESPACE " "
+        RENAME
+          AS_KW "as"
+          WHITESPACE " "
+          NAME
+            IDENT "embedPages"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// `pages/` holds `one.md` and `guide/start.md`."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "pages"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      NAME_REF
+        IDENT "embedPages"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'pages'"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      LITERAL
+        STRING "'never called'"
+    SEMICOLON ";"
+  WHITESPACE "\n"

@@ -1,0 +1,9 @@
+// feature: `**` inside a part of a pattern is refused, with the fix making it a part of its own
+// describes: "std/embed#patterns"
+// expect: error E0652
+
+import @skate.embed [embedFiles];
+
+constant pages = embedFiles('pages/**.md');
+
+export constant main = (): string => 'never called';

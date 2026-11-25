@@ -1,0 +1,11 @@
+// feature: a folder's path given to `embedFiles` is refused, with `**` after it as the fix, for every file under it
+// describes: "std/embed#file-sets"
+// expect: error E0653
+
+// Renamed on import: recognised by which definition it is.
+import @skate.embed [embedFiles as embedPages];
+
+// `pages/` holds `one.md` and `guide/start.md`.
+constant pages = embedPages('pages');
+
+export constant main = (): string => 'never called';

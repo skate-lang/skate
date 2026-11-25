@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`**` inside a part of a pattern is refused, with the fix making it a part of its own"
+---
+error[E0652]: `**` has to be a whole part of the path, and in `pages/**.md` it's inside `**.md`
+  ╭▸ src/index.sk8:7:29
+  │
+7 │ constant pages = embedFiles('pages/**.md');
+  │                             ━━━━━━━━━━━━━ `**` inside `**.md`
+  │
+  ╰ note: `**` stands for any number of folders, so it's written between `/`s; inside a name, tools disagree on what it means, so Skate doesn't guess.
+help: to match in this folder and every folder below it, make `**` a part of its own: `embedFiles('pages/**/*.md')` (`skate check --write` can apply this)
+  ╭╴
+7 │ constant pages = embedFiles('pages/**/*.md');
+  ╰╴                                     ++

@@ -97,14 +97,10 @@ fn codes_for(example: &str, semantic: bool, lints: bool) -> Vec<String> {
     let mut codes: Vec<String> = Vec::new();
     let mut program = skate_semantics::Program::new();
     // A file that isn't Skate (`// file: assets/site.css`) is written to
-    // a project folder of its own, for `embedFile` or `embedFolder` to
-    // find; one named `(… MB)` is made that size, empty, as a stand-in
-    // for a large file, and one ending in `/` is an empty folder. So
-    // does a message catalog, for `addMessages`.
-    if example.contains("embedFile")
-        || example.contains("embedFolder")
-        || example.contains("addMessages")
-    {
+    // a project folder of its own, for `embedFile` to find; one named
+    // `(… MB)` is made that size, empty, as a stand-in for a large file.
+    // So does a message catalog, for `addMessages`.
+    if example.contains("embedFile") || example.contains("addMessages") {
         program.root = Some(project_folder(&files));
     }
     let files: Vec<(String, String)> = files
@@ -186,10 +182,6 @@ fn project_folder(files: &[(String, String)]) -> std::path::PathBuf {
             None => (path.as_str(), None),
         };
         let at = root.join(path);
-        if path.ends_with('/') {
-            std::fs::create_dir_all(&at).unwrap();
-            continue;
-        }
         std::fs::create_dir_all(at.parent().unwrap()).unwrap();
         let file = std::fs::File::create(&at).unwrap();
         match size {

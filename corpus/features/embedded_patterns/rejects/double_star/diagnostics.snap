@@ -1,16 +1,15 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a pattern has no `**`: `*` stays within one part of the path, and the fix uses one"
+description: "`**` inside a part of `embedFile`'s pattern is refused, with the fix making it a part of its own"
 ---
-error[E0652]: `**` in `assets/**.css` isn't a pattern Skate knows
+error[E0652]: `**` has to be a whole part of the path, and in `assets/**.css` it's inside `**.css`
   ╭▸ src/index.sk8:7:29
   │
 7 │ constant styles = embedFile('assets/**.css');
-  │                             ━━━━━━━━━━━━━━━ `**` here
+  │                             ━━━━━━━━━━━━━━━ `**` inside `**.css`
   │
-  ╰ note: In a pattern, `*` stands for any characters within one part of the path, never `/`, so it can't reach into folders below. A `**` that would has no meaning of its own.
-help: use one `*`, and name each folder on the way: `embedFile('assets/*.css')`
+  ╰ note: `**` stands for any number of folders, so it's written between `/`s; inside a name, tools disagree on what it means, so Skate doesn't guess.
+help: to match in this folder and every folder below it, make `**` a part of its own: `embedFile('assets/**/*.css')` (`skate check --write` can apply this)
   ╭╴
-7 - constant styles = embedFile('assets/**.css');
-7 + constant styles = embedFile('assets/*.css');
-  ╰╴
+7 │ constant styles = embedFile('assets/**/*.css');
+  ╰╴                                      ++

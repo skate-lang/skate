@@ -1,0 +1,11 @@
+// feature: a pattern `embedFiles` is given must match at least one file, and the error lists what the folder before its first `*` holds, without its `.`-names
+// describes: "std/embed#file-sets"
+// expect: error E0766
+
+import @skate.embed [embedFiles];
+
+// `pages/` holds `one.txt`, `a/two.txt` and `.draft.md`, which `*`
+// doesn't match.
+constant pages = embedFiles('pages/**/*.md');
+
+export constant main = (): string => 'never called';

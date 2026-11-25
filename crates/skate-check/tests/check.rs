@@ -407,14 +407,15 @@ Profiles       production (the default)
     assert_eq!(program["profiles"][0]["websockets"]["maximum"], 1024);
 }
 
-/// A folder `embedFolder` embedded is listed file by file among a built
-/// program's embedded files, by path, from the program alone: the folder
-/// is gone when it's checked. Hashes from `shasum -a 256`.
+/// The files an `embedFiles` pattern matched are listed file by file
+/// among a built program's embedded files, by path, from the program
+/// alone: the folder is gone when it's checked. Hashes from
+/// `shasum -a 256`.
 #[test]
-fn a_compiled_file_lists_an_embedded_folders_files() {
+fn a_compiled_file_lists_the_files_a_pattern_embedded() {
     let dir = write_project(
         "",
-        "import @skate.embed [embedFolder];\n\nconstant pages = embedFolder('pages');\n\nexport constant main = (): integer => pages.length;\n",
+        "import @skate.embed [embedFiles];\n\nconstant pages = embedFiles('pages/**/*.txt');\n\nexport constant main = (): integer => pages.length;\n",
     );
     std::fs::create_dir_all(dir.path().join("pages/a")).unwrap();
     std::fs::write(dir.path().join("pages/b.txt"), "bb\n").unwrap();

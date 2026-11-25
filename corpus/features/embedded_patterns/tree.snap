@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`embedFile` takes a pattern matching exactly one file, with `*` within one part of the path; `file.path` is the path matched and `file.name` its last part, and `addFile` serves it at a path computed from them, `immutable` when asked"
+description: "`embedFile` takes a pattern matching exactly one file, with `*` within one part of the path and `**` for any number of folders, neither matching a name starting with `.`; `file.path` is the path matched and `file.name` its last part, and `addFile` serves it at a path computed from them, `immutable` when asked"
 ---
 SOURCE_FILE
-  COMMENT "// feature: `embedFile` takes a pattern matching exactly one file, with `*` within one part of the path; `file.path` is the path matched and `file.name` its last part, and `addFile` serves it at a path computed from them, `immutable` when asked"
+  COMMENT "// feature: `embedFile` takes a pattern matching exactly one file, with `*` within one part of the path and `**` for any number of folders, neither matching a name starting with `.`; `file.path` is the path matched and `file.name` its last part, and `addFile` serves it at a path computed from them, `immutable` when asked"
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.embed.sk8\""
   WHITESPACE "\n"
-  COMMENT "// expect: { byPath: '200 text/css; charset=utf-8 no-cache', cssHex: '617b7d0a', cssName: 'app.3f9a1c.css', cssPath: 'assets/app.3f9a1c.css', immutable: '200 text/css; charset=utf-8 public, max-age=31536000, immutable 617b7d0a', notModified: '304 public, max-age=31536000, immutable', scriptHex: '6d61696e0a', scriptName: 'main.js', scriptPath: 'build/v2/main.js', unserved: '404' }"
+  COMMENT "// expect: { byPath: '200 text/css; charset=utf-8 no-cache', cssHex: '617b7d0a', cssName: 'app.3f9a1c.css', cssPath: 'assets/app.3f9a1c.css', deepPath: 'build/v2/main.js', immutable: '200 text/css; charset=utf-8 public, max-age=31536000, immutable 617b7d0a', notModified: '304 public, max-age=31536000, immutable', scriptHex: '6d61696e0a', scriptName: 'main.js', scriptPath: 'build/v2/main.js', unserved: '404' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -97,9 +97,11 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n"
   BINDING_DECL
-    COMMENT "// `*` for a folder: `build/v2/` holds `other.js` too, and `build/`"
+    COMMENT "// `*` for a folder: `build/v2/` holds `other.js` too, `build/` holds a"
     WHITESPACE "\n"
-    COMMENT "// holds a file, which isn't a folder to look in."
+    COMMENT "// file, which isn't a folder to look in, and `.cache/main.js`, which"
+    WHITESPACE "\n"
+    COMMENT "// `*` doesn't match."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -116,6 +118,29 @@ SOURCE_FILE
         L_PAREN "("
         LITERAL
           STRING "'build/*/main.js'"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    COMMENT "// `**` for any number of folders, which doesn't go into `.cache/`"
+    WHITESPACE "\n"
+    COMMENT "// either: one match."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "deep"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      NAME_REF
+        IDENT "embedFile"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'build/**/main.js'"
         R_PAREN ")"
     SEMICOLON ";"
   WHITESPACE "\n\n"
@@ -601,6 +626,17 @@ SOURCE_FILE
           WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
+              IDENT "deepPath"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
               IDENT "immutable"
             TYPE_ANNOTATION
               COLON ":"
@@ -813,6 +849,19 @@ SOURCE_FILE
                   ARG_LIST
                     L_PAREN "("
                     R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "deepPath"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "deep"
+                  DOT "."
+                  NAME_REF
+                    IDENT "path"
               COMMA ","
               WHITESPACE "\n        "
               OBJECT_FIELD

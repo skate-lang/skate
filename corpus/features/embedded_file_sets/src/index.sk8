@@ -1,0 +1,50 @@
+// feature: `embedFiles` embeds every file a pattern matches, ordered by path compared byte by byte: `**` stands for no folder or any number of them, a trailing `**` for every file below, a pattern matches files and not folders, and neither `*` nor `**` matches a name starting with `.`; two calls with one pattern share the files
+// describes: "std/embed#file-sets"
+// expect: { between: 'pages/a/b/c.md', contents: '7a65640a 646173680a 646f740a 646565706573740a 6c6173740a', count: 5, every: 'pages/Z.md pages/a-b.md pages/a.md pages/a/b/c.md pages/a/notes.txt pages/a/z.md', names: 'Z.md a-b.md a.md c.md z.md', oneFolder: 'pages/a/notes.txt pages/a/z.md', paths: 'pages/Z.md pages/a-b.md pages/a.md pages/a/b/c.md pages/a/z.md', written: 'pages/a.md' }
+
+import @skate.embed [EmbeddedFile, embedFiles];
+
+// `pages/` holds `Z.md`, `a-b.md` and `a.md` (`**/` as no folder),
+// `a/z.md`, `a/notes.txt` and `a/b/c.md`, and `.DS_Store`, `.draft.md`
+// and `.hidden/secret.md`, which `*` and `**` never match. By bytes,
+// `Z` comes before `a`, and `-` and `.` before `/`, so the order is none
+// of the nearest wrong ones: a walk into each folder as its name comes
+// gives `a/…` before `a-b.md`, a walk taking a folder's files first
+// gives `a/z.md` before `a/b/c.md`, and an order ignoring capitals puts
+// `Z.md` last.
+constant pages: EmbeddedFile[] = embedFiles('pages/**/*.md');
+
+constant shown = (files: EmbeddedFile[]): string => files.map((file) => file.path).join(' ');
+
+export constant main = (): {
+    between: string,
+    contents: string,
+    count: integer,
+    every: string,
+    names: string,
+    oneFolder: string,
+    paths: string,
+    written: string,
+} => {
+    // Inside a function, too, and the same pattern again, which shares
+    // its files.
+    constant again = embedFiles('pages/**/*.md');
+    return {
+        count: again.length,
+        paths: shown(pages),
+        names: pages.map((file) => file.name).join(' '),
+        // A trailing `**`: every file below, `a/notes.txt` too, and no
+        // `.`-name.
+        every: shown(embedFiles('pages/**')),
+        // `*` stays within one folder, and the folder `a/b/` isn't a
+        // file it matches.
+        oneFolder: shown(embedFiles('pages/a/*')),
+        // `**` between two parts.
+        between: shown(embedFiles('pages/**/b/*.md')),
+        // A path with no `*`: that one file.
+        written: shown(embedFiles('pages/a.md')),
+        // Each file's own bytes, in the same order: `zed`, `dash`, `dot`,
+        // `deepest` and `last`, each with a line break.
+        contents: pages.map((file) => file.contents.toHex()).join(' '),
+    };
+};

@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a pattern `embedFiles` is given must match at least one file, and the error lists what the folder before its first `*` holds, without its `.`-names"
+---
+error[E0766]: no file in `pages/` matches `pages/**/*.md`
+  ╭▸ src/index.sk8:9:29
+  │
+9 │ constant pages = embedFiles('pages/**/*.md');
+  │                             ━━━━━━━━━━━━━━━ matches nothing
+  │
+  ├ note: `embedFiles` embeds every file its pattern matches, and needs at least one: `*` stands for any characters within one part of the path, never `/`, `**` for any number of folders, and neither matches a name starting with `.`.
+  ╰ help: `pages/` holds `a` and `one.txt`: correct the pattern, or add the files it names first

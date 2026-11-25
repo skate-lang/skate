@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a pattern is refused by its text as a path is: `..` leaves the project"
+---
+error[E0652]: `../pages/*.md` is outside the project
+  ╭▸ src/index.sk8:7:29
+  │
+7 │ constant pages = embedFiles('../pages/*.md');
+  │                             ━━━━━━━━━━━━━━━ `..` leaves the folder that holds `skate.toml`
+  │
+  ├ note: Only files inside the project can be embedded, so that what a program contains depends on the project's folder alone, and a package can't take files from the computer that builds it.
+  ╰ help: copy the files into the project, then name them from there: `embedFiles('assets/*.md')`

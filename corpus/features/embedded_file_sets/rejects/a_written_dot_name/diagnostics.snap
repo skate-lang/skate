@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a part of a pattern written with a leading `.` is refused by its text, as a path's is"
+---
+error[E0652]: `.cache` starts with `.`, and such files can't be embedded
+  ╭▸ src/index.sk8:8:29
+  │
+8 │ constant pages = embedFiles('pages/a/.cache/*');
+  │                             ━━━━━━━━━━━━━━━━━━ `.cache` here
+  │
+  ├ note: Files and folders whose names start with `.` usually hold secrets or a tool's own data, and aren't part of a package.
+  ╰ help: if the file belongs in the program, rename it, or the folder it is in, so that no part of its path starts with `.`

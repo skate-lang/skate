@@ -1,0 +1,10 @@
+// feature: `embedFiles` needs its pattern written in quotes in the call; a name holding it is refused, with the pattern written in as the fix
+// describes: "std/embed#file-sets"
+// expect: error E0650
+
+import @skate.embed [embedFiles];
+
+constant pattern = 'pages/**/*.md';
+constant pages = embedFiles(pattern);
+
+export constant main = (): string => 'never called';

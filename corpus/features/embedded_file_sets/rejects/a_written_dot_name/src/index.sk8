@@ -1,0 +1,10 @@
+// feature: a part of a pattern written with a leading `.` is refused by its text, as a path's is
+// describes: "std/embed#patterns"
+// expect: error E0652
+
+import @skate.embed [embedFiles];
+
+// `pages/a/` holds `.cache/data`.
+constant pages = embedFiles('pages/a/.cache/*');
+
+export constant main = (): string => 'never called';

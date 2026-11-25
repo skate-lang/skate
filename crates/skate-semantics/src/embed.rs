@@ -11,14 +11,13 @@
 //! `.`. On disk, each part must name its entry exactly, capitals
 //! included, on every platform, and no part may be a symbolic link.
 //!
-//! A path may be a pattern, `assets/app.*.css`, for a file whose name a
-//! build changes: `*` stands for any characters within one part, never
-//! `/`, and the pattern must match exactly one entry, which is then read
-//! by the same rules as a path written out.
-//!
-//! `embedFolder('docs')` embeds every file under a folder, found by
-//! [`find_folder`] and each read by [`read`]: the folder is found by the
-//! path rules, holds no `.`-name anywhere, and holds at least one file.
+//! A path may be a pattern: `*` stands for any characters within one
+//! part, never `/`, and `**`, a whole part, for any number of folders.
+//! Neither matches a name starting with `.`. `embedFile` takes a pattern
+//! that matches exactly one file, for a file whose name a build changes
+//! (`assets/app.*.css`, found by [`find`]); `embedFiles` every file one
+//! matches, at least one (`pages/**/*.md`, found by [`find_all`]). Each
+//! file matched is then read by the same rules as a path written out.
 
 use std::ops::Range;
 use std::path::Path;
@@ -31,6 +30,10 @@ use crate::collect::{close_enough, span};
 pub const LARGE: u64 = 4 << 20;
 /// Above this a file can't be embedded (E0654).
 pub const LIMIT: u64 = 64 << 20;
+
+/// A whole part of a pattern that stands for any number of folders,
+/// none included.
+const FOLDERS: &str = "**";
 
 /// A file read for embedding.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -97,8 +100,13 @@ pub enum Problem {
     NotRegular,
     /// Over [`LIMIT`]: its size.
     TooLarge(u64),
-    /// A part holding `**`: the path with `*` in its place.
-    DoubleStar(String),
+    /// `**` inside the part `part`, not the whole of it: the pattern
+    /// with `**/` before that part and one `*` in it (`assets/**/*.css`
+    /// for `assets/**.css`).
+    DoubleStar {
+        part: String,
+        fixed: String,
+    },
     /// A pattern that matches nothing.
     NoMatch {
         /// The folder its first `*` is in, as a path (`""` for the
@@ -109,110 +117,18 @@ pub enum Problem {
         /// went past `/`: `assets/css/app.3f9a1c.css`.
         deeper: Option<String>,
     },
-    /// A pattern that matches more than one entry: each, sorted.
+    /// A pattern given to `embedFile` that matches more than one entry:
+    /// each, sorted.
     SeveralMatches(Vec<String>),
-    /// A `*` in a folder's path: the folder before the first `*`, as a
-    /// path (`""` for the project's folder).
-    FolderPattern(String),
-    /// A folder's path that names a file.
-    NotAFolder,
-    /// A folder with no file in it, or in a folder below.
-    EmptyFolder,
-    /// Entries under a folder whose names start with `.`, as paths from
-    /// the project's folder, sorted.
-    HiddenInFolder(Vec<String>),
 }
 
-/// What a path names: what a diagnostic calls it.
+/// How many files a call embeds: what its diagnostics say.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Wanted {
+    /// `embedFile`: one, by its path or a pattern matching only it.
     File,
-    Folder,
-}
-
-impl Wanted {
-    pub(crate) fn noun(self) -> &'static str {
-        match self {
-            Wanted::File => "file",
-            Wanted::Folder => "folder",
-        }
-    }
-}
-
-/// The written path of the entries a folder embeds: the folder with `/`
-/// after it, which no path to a file can be, so the development server
-/// knows to watch the whole folder.
-pub fn mark_folder(folder: &str) -> String {
-    format!("{folder}/")
-}
-
-/// Whether `written` names a folder ([`mark_folder`]).
-pub fn is_folder(written: &str) -> bool {
-    written.ends_with('/')
-}
-
-/// Every file under the folder `folder` in `root`, as paths from `root`,
-/// or why it can't be embedded: the folder is found by the path rules
-/// (its capitals exact, no link on the way), and must hold at least one
-/// file and nothing whose name starts with `.`. What each path holds
-/// isn't checked here, since [`read`] does that, so a link or something
-/// that isn't a file is refused when read.
-pub fn find_folder(root: Option<&Path>, folder: &str) -> Result<Vec<String>, Problem> {
-    if is_pattern(folder) {
-        let parts: Vec<&str> = folder.split('/').collect();
-        let first = parts.iter().position(|p| is_pattern(p)).unwrap_or(0);
-        return Err(Problem::FolderPattern(parts[..first].join("/")));
-    }
-    let Some(root) = root else {
-        refuse_text(folder)?;
-        return Err(Problem::NoProject);
-    };
-    match read(Some(root), folder, &[]) {
-        Err(Problem::Folder(_)) => {}
-        Ok(_) => return Err(Problem::NotAFolder),
-        Err(problem) => return Err(problem),
-    }
-    let found = list_folder(root, folder);
-    let hidden: Vec<String> = found
-        .iter()
-        .filter(|path| {
-            path[folder.len() + 1..]
-                .split('/')
-                .any(|part| part.starts_with('.'))
-        })
-        .cloned()
-        .collect();
-    if !hidden.is_empty() {
-        return Err(Problem::HiddenInFolder(hidden));
-    }
-    if found.is_empty() {
-        return Err(Problem::EmptyFolder);
-    }
-    Ok(found)
-}
-
-/// Every entry under the folder `folder` in `root` that isn't a folder
-/// to go into, as a path from `root`, sorted by its bytes: files, links,
-/// anything else, and an entry whose name starts with `.` (not gone
-/// into, when it's a folder). What `embedFolder` embeds, and what the
-/// development server watches for.
-pub fn list_folder(root: &Path, folder: &str) -> Vec<String> {
-    let mut found = Vec::new();
-    let mut folders = vec![folder.to_string()];
-    while let Some(at) = folders.pop() {
-        for name in entries(&root.join(&at)) {
-            let path = format!("{at}/{name}");
-            let into = !name.starts_with('.')
-                && std::fs::symlink_metadata(root.join(&path)).is_ok_and(|meta| meta.is_dir());
-            if into {
-                folders.push(path);
-            } else {
-                found.push(path);
-            }
-        }
-    }
-    found.sort();
-    found
+    /// `embedFiles`: every file a pattern matches.
+    Files,
 }
 
 /// Whether `path` is a pattern: it has a `*`.
@@ -221,15 +137,26 @@ pub fn is_pattern(path: &str) -> bool {
 }
 
 /// The one path `pattern` matches under `root`, from `root`, or why
-/// there isn't one; a path with no `*` is itself. The folder before the
-/// first `*` is found by the path rules (its capitals exact, no link);
-/// what the pattern matches isn't checked here, since [`read`] does
-/// that, so a `.`-name, a folder or a link counts as a match and is
-/// refused when read.
+/// there isn't one; a path with no `*` is itself. What `embedFile`
+/// reads: [`find_all`]'s matches, and more than one is an error.
 pub fn find(root: Option<&Path>, pattern: &str) -> Result<String, Problem> {
+    let mut found = find_all(root, pattern)?;
+    if found.len() > 1 {
+        return Err(Problem::SeveralMatches(found));
+    }
+    Ok(found.remove(0))
+}
+
+/// Every path `pattern` matches under `root`, from `root`, sorted by
+/// their bytes, at least one, or why there's none; a path with no `*` is
+/// itself. What `embedFiles` reads. The folder before the first `*` is
+/// found by the path rules (its capitals exact, no link); what the
+/// pattern matches isn't checked here, since [`read`] does that, so a
+/// link counts as a match and is refused when read.
+pub fn find_all(root: Option<&Path>, pattern: &str) -> Result<Vec<String>, Problem> {
     refuse_text(pattern)?;
     if !is_pattern(pattern) {
-        return Ok(pattern.to_string());
+        return Ok(vec![pattern.to_string()]);
     }
     let Some(root) = root else {
         return Err(Problem::NoProject);
@@ -282,64 +209,130 @@ pub fn find(root: Option<&Path>, pattern: &str) -> Result<String, Problem> {
             }
         }
     }
-    let mut found = list_matches(root, pattern);
-    match found.len() {
-        1 => Ok(found.remove(0)),
-        0 => {
-            let at = root.join(&prefix);
-            // Only for a pattern whose one `*` part is its last.
-            let deeper = (first + 1 == parts.len())
-                .then(|| deeper(&at, parts[first]))
-                .flatten()
-                .map(|below| {
-                    if prefix.is_empty() {
-                        below
-                    } else {
-                        format!("{prefix}/{below}")
-                    }
-                });
-            Err(Problem::NoMatch {
-                folder: prefix,
-                holds: listing(&at),
-                deeper,
-            })
-        }
-        _ => Err(Problem::SeveralMatches(found)),
+    let found = list_matches(root, pattern);
+    if !found.is_empty() {
+        return Ok(found);
     }
+    let at = root.join(&prefix);
+    // Only for a pattern whose one `*` part is its last, and not `**`.
+    let deeper = (first + 1 == parts.len() && parts[first] != FOLDERS)
+        .then(|| deeper(&at, parts[first]))
+        .flatten()
+        .map(|below| {
+            if prefix.is_empty() {
+                below
+            } else {
+                format!("{prefix}/{below}")
+            }
+        });
+    Err(Problem::NoMatch {
+        folder: prefix,
+        holds: listing(&at),
+        deeper,
+    })
 }
 
 /// Every entry under `root` that `pattern` matches, part by part, as a
-/// path from `root`, sorted: a part with `*` by [`glob`], any other by
-/// its exact name. What the development server watches for. A part
-/// before the last goes on only into a folder (or a link to one).
+/// path from `root`, sorted by its bytes: a `**` part by any number of
+/// folders, a part with `*` by [`glob`], any other by its exact name.
+/// What the development server watches for. `*` and `**` never match a
+/// name starting with `.`. A part before the last goes on only into a
+/// folder (or a link to one); the last matches anything but a folder,
+/// and a trailing `**` every such entry below. A link `**` would go into
+/// is a match itself, refused when it's read, rather than followed.
 pub fn list_matches(root: &Path, pattern: &str) -> Vec<String> {
     let parts: Vec<&str> = pattern.split('/').collect();
-    let mut found: Vec<String> = vec![String::new()];
-    for (i, part) in parts.iter().enumerate() {
-        let last = i + 1 == parts.len();
-        let mut next = Vec::new();
-        for so_far in &found {
-            let dir = root.join(so_far);
-            for name in entries(&dir) {
-                let matches = if is_pattern(part) {
-                    glob(part, &name)
-                } else {
-                    name == *part
-                };
-                if !matches || (!last && !dir.join(&name).is_dir()) {
-                    continue;
-                }
-                next.push(if so_far.is_empty() {
-                    name
-                } else {
-                    format!("{so_far}/{name}")
-                });
+    let mut found = Vec::new();
+    add_matches(root, "", &parts, &mut found);
+    found.sort();
+    // `**/**` reaches a file more than one way.
+    found.dedup();
+    found
+}
+
+/// [`list_matches`] for `parts`, from the folder `so_far` under `root`,
+/// each match added to `found`.
+fn add_matches(root: &Path, so_far: &str, parts: &[&str], found: &mut Vec<String>) {
+    let Some((part, rest)) = parts.split_first() else {
+        return;
+    };
+    let dir = root.join(so_far);
+    let below = |name: &str| {
+        if so_far.is_empty() {
+            name.to_string()
+        } else {
+            format!("{so_far}/{name}")
+        }
+    };
+    if *part == FOLDERS {
+        // No folder: the rest from here.
+        add_matches(root, so_far, rest, found);
+        for name in entries(&dir).iter().filter(|name| !name.starts_with('.')) {
+            let path = below(name);
+            let at = root.join(&path);
+            let Ok(meta) = std::fs::symlink_metadata(&at) else {
+                continue;
+            };
+            if meta.is_dir() {
+                add_matches(root, &path, parts, found);
+            } else if rest.is_empty() || (meta.is_symlink() && at.is_dir()) {
+                found.push(path);
             }
         }
-        found = next;
+        return;
     }
-    found.sort();
-    found
+    for name in entries(&dir) {
+        let matches = if is_pattern(part) {
+            !name.starts_with('.') && glob(part, &name)
+        } else {
+            name == *part
+        };
+        if !matches {
+            continue;
+        }
+        let path = below(&name);
+        let at = root.join(&path);
+        if rest.is_empty() {
+            if !std::fs::symlink_metadata(&at).is_ok_and(|meta| meta.is_dir()) {
+                found.push(path);
+            }
+        } else if at.is_dir() {
+            add_matches(root, &path, rest, found);
+        }
+    }
+}
+
+/// Whether `pattern` matches `path`, both from one folder, by their
+/// names alone, as [`list_matches`] would find it: what the development
+/// server asks of a path it's told changed, which may be gone. With
+/// `within`, also whether `path` may be a folder holding a match.
+pub fn matches_path(pattern: &str, path: &str, within: bool) -> bool {
+    let parts: Vec<&str> = pattern.split('/').collect();
+    let names: Vec<&str> = path.split('/').collect();
+    match_parts(&parts, &names, within)
+}
+
+fn match_parts(parts: &[&str], names: &[&str], within: bool) -> bool {
+    let Some((part, rest)) = parts.split_first() else {
+        return names.is_empty();
+    };
+    let Some((name, more)) = names.split_first() else {
+        return within;
+    };
+    if *part == FOLDERS {
+        // No folder, or `name` is one and `**` goes on past it; a
+        // trailing `**` is anything below.
+        let none = !rest.is_empty() && match_parts(rest, names, within);
+        let past = !name.starts_with('.')
+            && (match_parts(parts, more, within) || (rest.is_empty() && more.is_empty()));
+        return none || past;
+    }
+    let matches = if is_pattern(part) {
+        !name.starts_with('.') && glob(part, name)
+    } else {
+        part == name
+    };
+    matches && match_parts(rest, more, within)
 }
 
 /// Whether `name` matches `pattern`, where each `*` stands for any
@@ -519,14 +512,13 @@ fn refuse_text(path: &str) -> Result<(), Problem> {
     {
         return Err(Problem::DotSlash(rest.to_string()));
     }
-    if path.contains("**") {
-        let mut fixed = path.to_string();
-        while fixed.contains("**") {
-            fixed = fixed.replace("**", "*");
-        }
-        return Err(Problem::DoubleStar(fixed));
-    }
     let parts: Vec<&str> = path.split('/').collect();
+    if let Some(part) = parts.iter().find(|p| p.contains("**") && **p != FOLDERS) {
+        return Err(Problem::DoubleStar {
+            part: part.to_string(),
+            fixed: place_double_star(&parts),
+        });
+    }
     if parts.contains(&"..") {
         return Err(Problem::Parent);
     }
@@ -537,6 +529,28 @@ fn refuse_text(path: &str) -> Result<(), Problem> {
         return Err(Problem::Hidden(hidden.to_string()));
     }
     Ok(())
+}
+
+/// The pattern `parts` with each part holding `**` but not only `**`
+/// made a `**` part of its own, before the part with one `*`:
+/// `assets/**/*.css` for `assets/**.css`, `**/a*` for `a**`.
+fn place_double_star(parts: &[&str]) -> String {
+    let mut fixed: Vec<String> = Vec::new();
+    for part in parts {
+        if !part.contains("**") || *part == FOLDERS {
+            fixed.push(part.to_string());
+            continue;
+        }
+        let mut name = part.to_string();
+        while name.contains("**") {
+            name = name.replace("**", "*");
+        }
+        if fixed.last().map(String::as_str) != Some(FOLDERS) {
+            fixed.push(FOLDERS.to_string());
+        }
+        fixed.push(name);
+    }
+    fixed.join("/")
 }
 
 /// The names in a folder, sorted; none when it can't be read.
@@ -596,7 +610,7 @@ fn call(callee: &str, path: &str) -> String {
 
 /// The diagnostic for `problem`, at the literal `at` (quotes included)
 /// in `file`. `callee` is the name the call uses (`embedFile`, or what
-/// it was imported as), and `wanted` what `path` should name.
+/// it was imported as), and `wanted` how many files it embeds.
 pub(crate) fn diagnostic(
     file: FileId,
     at: Range<usize>,
@@ -605,11 +619,14 @@ pub(crate) fn diagnostic(
     wanted: Wanted,
     problem: &Problem,
 ) -> Diagnostic {
-    let noun = wanted.noun();
     let here = span(file, at.clone());
     // The text inside the quotes, for a fix that replaces it.
     let inner = span(file, at.start + 1..at.end.saturating_sub(1));
     let outside = "Only files inside the project can be embedded, so that what a program contains depends on the project's folder alone, and a package can't take files from the computer that builds it.";
+    let (copied, them) = match wanted {
+        Wanted::File => ("file", "it"),
+        Wanted::Files => ("files", "them"),
+    };
     match problem {
         Problem::NoProject => Diagnostic::error(
             "E0651",
@@ -625,7 +642,7 @@ pub(crate) fn diagnostic(
         .primary(here, "starts outside the project")
         .note(outside)
         .help(format!(
-            "copy the {noun} into the project, then name it from the folder holding `skate.toml`: {}",
+            "copy the {copied} into the project, then name {them} from the folder holding `skate.toml`: {}",
             call(callee, "assets/…")
         )),
         Problem::Backslash(fixed) => Diagnostic::error(
@@ -654,25 +671,25 @@ pub(crate) fn diagnostic(
             .primary(here, "`..` leaves the folder that holds `skate.toml`")
             .note(outside)
             .help(format!(
-                "copy the {noun} into the project, then name it from there: {}",
+                "copy the {copied} into the project, then name {them} from there: {}",
                 call(callee, &format!("assets/{}", path.rsplit('/').next().unwrap_or(path)))
             )),
         Problem::Hidden(part) => Diagnostic::error(
             "E0652",
-            format!("`{part}` starts with `.`, and such {noun}s can't be embedded"),
+            format!("`{part}` starts with `.`, and such files can't be embedded"),
         )
         .primary(here, format!("`{part}` here"))
         .note("Files and folders whose names start with `.` usually hold secrets or a tool's own data, and aren't part of a package.")
-        .help(format!("if the {noun} belongs in the program, rename it, or the folder it is in, so that no part of its path starts with `.`")),
+        .help("if the file belongs in the program, rename it, or the folder it is in, so that no part of its path starts with `.`"),
         Problem::NotAPath => {
-            let example = match wanted {
-                Wanted::File => "assets/site.css",
-                Wanted::Folder => "assets",
+            let (what, example) = match wanted {
+                Wanted::File => ("a file's path", "assets/site.css"),
+                Wanted::Files => ("a pattern", "pages/**/*.md"),
             };
-            Diagnostic::error("E0652", format!("`{path}` isn't the path of a {noun}"))
-                .primary(here, format!("a {noun}'s path, such as `{example}`, goes here"))
-                .note(format!("A path names one {noun}, from the folder that holds `skate.toml`, with one `/` between parts."))
-                .help(format!("name the {noun}: {}", call(callee, example)))
+            Diagnostic::error("E0652", format!("`{path}` isn't the path of a file"))
+                .primary(here, format!("{what}, such as `{example}`, goes here"))
+                .note("A path names one file, from the folder that holds `skate.toml`, with one `/` between parts.")
+                .help(format!("name the {copied}: {}", call(callee, example)))
         }
         Problem::Missing {
             first_missing,
@@ -685,7 +702,7 @@ pub(crate) fn diagnostic(
                 if folder.is_empty() {
                     "not beside `skate.toml`".to_string()
                 } else {
-                    format!("no such {noun} in `{folder}/`")
+                    format!("no such file in `{folder}/`")
                 }
             } else if folder.is_empty() {
                 format!("no `{first_missing}` folder beside `skate.toml`")
@@ -694,13 +711,13 @@ pub(crate) fn diagnostic(
             };
             let diagnostic = Diagnostic::error(
                 "E0651",
-                format!("there's no {noun} `{path}` in this project"),
+                format!("there's no file `{path}` in this project"),
             )
             .primary(here, label)
-            .note(format!("An embedded {noun}'s path starts from the folder that holds `skate.toml`, not from `src/` and not from the file the call is in."));
+            .note("An embedded file's path starts from the folder that holds `skate.toml`, not from `src/` and not from the file the call is in.");
             if let Some(found) = elsewhere {
                 diagnostic.suggest(
-                    format!("the {noun} is at `{found}`: {}", call(callee, found)),
+                    format!("the file is at `{found}`: {}", call(callee, found)),
                     [Edit::replace(inner, found.clone())],
                     Applicability::NeedsReview,
                 )
@@ -717,7 +734,7 @@ pub(crate) fn diagnostic(
                     format!("`{folder}/`")
                 };
                 diagnostic.help(format!(
-                    "{shown} holds {}: correct the path, or add the {noun}",
+                    "{shown} holds {}: correct the path, or add the file",
                     names(holds)
                 ))
             }
@@ -732,18 +749,22 @@ pub(crate) fn diagnostic(
                 .zip(actual_part.chars())
                 .find(|(a, b)| a != b)
                 .map(|(_, b)| b);
+            // A pattern's capitals differ in the folder before its `*`.
+            let entry = if is_pattern(path) { "folder" } else { "file" };
             let label = match differs {
                 Some(c) if c.is_uppercase() => format!("`{actual_part}` has a capital `{c}`"),
-                _ => format!("the {noun} is `{actual_part}`"),
+                _ => format!("the {entry} is `{actual_part}`"),
             };
-            Diagnostic::error(
-                "E0651",
-                format!("the {noun} is named `{actual}`, not `{path}`"),
-            )
+            let headline = if is_pattern(path) {
+                format!("the folder is named `{actual_part}`, not `{written_part}`")
+            } else {
+                format!("the file is named `{actual}`, not `{path}`")
+            };
+            Diagnostic::error("E0651", headline)
             .primary(here, label)
             .note("Some computers find a file whatever its capitals; Linux, where most servers are built, doesn't. Skate asks for the exact name everywhere, so the program can't build here and fail there.")
             .suggest(
-                format!("use the {noun}'s name: {}", call(callee, actual)),
+                format!("use the {entry}'s name: {}", call(callee, actual)),
                 [Edit::replace(inner, actual.clone())],
                 Applicability::Mechanical,
             )
@@ -753,21 +774,37 @@ pub(crate) fn diagnostic(
             format!("`{path}` couldn't be read"),
         )
         .primary(here, reason.clone())
-        .note(format!("An embedded {noun} is read when the program is compiled, so it has to be readable then."))
-        .help(format!("check that the {noun} can be read by the account compiling the program")),
+        .note("An embedded file is read when the program is compiled, so it has to be readable then.")
+        .help("check that the file can be read by the account compiling the program"),
         Problem::Folder(holds) => {
-            let diagnostic = Diagnostic::error(
-                "E0653",
-                format!("`{path}` is a folder, and `{callee}` takes one file"),
-            )
-            .primary(here, format!("holds {}", names(holds)))
-            .note("`embedFile` embeds one file, named in full. A folder is embedded with `embedFolder`, which embeds every file under it.");
-            match holds.first() {
-                Some(first) => diagnostic.help(format!(
-                    "embed one file in it, {}, or every file under it with `embedFolder('{path}')`, imported from `@skate.embed`",
-                    call(callee, &format!("{path}/{first}"))
-                )),
-                None => diagnostic.help("name a file, not a folder"),
+            let every = format!("{path}/**");
+            match wanted {
+                Wanted::File => {
+                    let diagnostic = Diagnostic::error(
+                        "E0653",
+                        format!("`{path}` is a folder, and `{callee}` takes one file"),
+                    )
+                    .primary(here, format!("holds {}", names(holds)))
+                    .note("`embedFile` embeds one file, named in full. `embedFiles` embeds every file a pattern matches, and `**` in one stands for any number of folders.");
+                    match holds.first() {
+                        Some(first) => diagnostic.help(format!(
+                            "embed one file in it, {}, or every file under it with `embedFiles('{every}')`, imported from `@skate.embed`",
+                            call(callee, &format!("{path}/{first}"))
+                        )),
+                        None => diagnostic.help("name a file, not a folder"),
+                    }
+                }
+                Wanted::Files => Diagnostic::error(
+                    "E0653",
+                    format!("`{path}` is a folder, and `{callee}` takes a pattern for the files in it"),
+                )
+                .primary(here, format!("holds {}", names(holds)))
+                .note("`**` stands for any number of folders, so `pages/**` matches every file under `pages/`, and `pages/**/*.md` every `.md` file there.")
+                .suggest(
+                    format!("embed every file under it: {}", call(callee, &every)),
+                    [Edit::replace(inner, every.clone())],
+                    Applicability::NeedsReview,
+                ),
             }
         }
         Problem::Link { at, target } => Diagnostic::error(
@@ -795,19 +832,19 @@ pub(crate) fn diagnostic(
         .primary(here, size(*bytes))
         .note("An embedded file is inside the built program and in the server's memory the whole time it runs.")
         .help("serve a file this large from a disk or a file host, and link to it from the page"),
-        Problem::DoubleStar(fixed) => Diagnostic::error(
+        Problem::DoubleStar { part, fixed } => Diagnostic::error(
             "E0652",
-            format!("`**` in `{path}` isn't a pattern Skate knows"),
+            format!("`**` has to be a whole part of the path, and in `{path}` it's inside `{part}`"),
         )
-        .primary(here, "`**` here")
-        .note("In a pattern, `*` stands for any characters within one part of the path, never `/`, so it can't reach into folders below. A `**` that would has no meaning of its own.")
+        .primary(here, format!("`**` inside `{part}`"))
+        .note("`**` stands for any number of folders, so it's written between `/`s; inside a name, tools disagree on what it means, so Skate doesn't guess.")
         .suggest(
             format!(
-                "use one `*`, and name each folder on the way: {}",
+                "to match in this folder and every folder below it, make `**` a part of its own: {}",
                 call(callee, fixed)
             ),
             [Edit::replace(inner, fixed.clone())],
-            Applicability::NeedsReview,
+            Applicability::Mechanical,
         ),
         Problem::NoMatch {
             folder,
@@ -824,30 +861,48 @@ pub(crate) fn diagnostic(
                 format!("no file in {shown} matches `{path}`"),
             )
             .primary(here, "matches nothing")
-            .note(PATTERN);
+            .note(pattern_note(wanted));
             match deeper {
                 Some(below) => {
-                    let (dir, _) = below.rsplit_once('/').unwrap_or(("", below));
                     let last = path.rsplit('/').next().unwrap_or(path);
-                    let name = below.rsplit('/').next().unwrap_or(below);
-                    let fixed = if glob(last, name) {
-                        format!("{dir}/{last}")
-                    } else {
-                        below.clone()
+                    let fixed = match wanted {
+                        // The folder named, for the one file.
+                        Wanted::File => {
+                            let (dir, _) = below.rsplit_once('/').unwrap_or(("", below));
+                            let name = below.rsplit('/').next().unwrap_or(below);
+                            if glob(last, name) {
+                                format!("{dir}/{last}")
+                            } else {
+                                below.clone()
+                            }
+                        }
+                        // Every folder below.
+                        Wanted::Files if folder.is_empty() => format!("**/{last}"),
+                        Wanted::Files => format!("{folder}/**/{last}"),
+                    };
+                    let how = match wanted {
+                        Wanted::File => "name the folder",
+                        Wanted::Files => "`**` reaches every folder below",
                     };
                     diagnostic.suggest(
                         format!(
-                            "`*` doesn't go past `/`, and `{below}` is in a folder below: name the folder, {}",
+                            "`*` doesn't go past `/`, and `{below}` is in a folder below: {how}, {}",
                             call(callee, &fixed)
                         ),
                         [Edit::replace(inner, fixed.clone())],
                         Applicability::NeedsReview,
                     )
                 }
-                None => diagnostic.help(format!(
-                    "{shown} holds {}: correct the pattern, or build the file it names first",
-                    names(holds)
-                )),
+                None => {
+                    let then = match wanted {
+                        Wanted::File => "build the file it names first",
+                        Wanted::Files => "add the files it names first",
+                    };
+                    diagnostic.help(format!(
+                        "{shown} holds {}: correct the pattern, or {then}",
+                        names(holds)
+                    ))
+                }
             }
         }
         Problem::SeveralMatches(found) => {
@@ -860,71 +915,26 @@ pub(crate) fn diagnostic(
                 ),
             )
             .primary(here, format!("matches {}", names(found)))
-            .note(PATTERN)
+            .note(pattern_note(wanted))
             .help(format!(
-                "a previous build's file may still be there: remove the one that's out of date. Or make the pattern match only one, or name one file in full: {}",
+                "a previous build's file may still be there: remove the one that's out of date. Or make the pattern match only one, or name one file in full: {}. If the code wants them all, embed them with `embedFiles('{path}')`, imported from `@skate.embed`",
                 call(callee, one)
             ))
-        }
-        Problem::FolderPattern(prefix) => {
-            let diagnostic = Diagnostic::error(
-                "E0652",
-                format!("`{callee}` takes a folder's path, and `{path}` is a pattern"),
-            )
-            .primary(here, "`*` here")
-            .note(format!("`{callee}` embeds every file under one folder, named in full. A pattern names one file whose name a build changes, and only `embedFile` takes one."));
-            let file = format!("embed the one file it matches with `embedFile('{path}')`, imported from `@skate.embed`");
-            if prefix.is_empty() {
-                diagnostic.help(file)
-            } else {
-                diagnostic.suggest(
-                    format!("embed every file under the folder: {}. Or {file}", call(callee, prefix)),
-                    [Edit::replace(inner, prefix.clone())],
-                    Applicability::NeedsReview,
-                )
-            }
-        }
-        Problem::NotAFolder => {
-            let diagnostic = Diagnostic::error(
-                "E0657",
-                format!("`{path}` is a file, and `{callee}` takes a folder"),
-            )
-            .primary(here, "a file")
-            .note(format!("`{callee}` embeds every file under a folder. One file is embedded with `embedFile`."));
-            let file = format!("embed the file with `embedFile('{path}')`, imported from `@skate.embed`");
-            match path.rsplit_once('/') {
-                Some((parent, _)) => diagnostic.help(format!(
-                    "{file}, or every file in its folder: {}",
-                    call(callee, parent)
-                )),
-                None => diagnostic.help(file),
-            }
-        }
-        Problem::EmptyFolder => Diagnostic::error(
-            "E0658",
-            format!("`{path}` holds no files to embed"),
-        )
-        .primary(here, "no files under this folder")
-        .note("An empty folder is usually the wrong folder, or a build that hasn't run yet, so it's an error rather than an empty list.")
-        .help(format!("check the path, or add the files to `{path}/`; if nothing belongs there, remove the call")),
-        Problem::HiddenInFolder(hidden) => {
-            let them = if hidden.len() == 1 { "it" } else { "them" };
-            Diagnostic::error(
-                "E0652",
-                format!(
-                    "`{path}` holds {}, and a name starting with `.` can't be embedded",
-                    names(hidden)
-                ),
-            )
-            .primary(here, format!("`{callee}` would embed every file under `{path}/`"))
-            .note("Files and folders whose names start with `.` usually hold secrets or a tool's own data, such as the `.DS_Store` macOS's Finder writes, and aren't part of a package.")
-            .help(format!("remove {}, or move {them} out of `{path}/`", names(hidden)))
         }
     }
 }
 
 /// What a pattern is, for its diagnostics.
-const PATTERN: &str = "A pattern names one file whose name a build changes, such as `app.3f9a1c.css`: `*` stands for any characters within one part of the path, never `/`, and the pattern must match exactly one file.";
+fn pattern_note(wanted: Wanted) -> &'static str {
+    match wanted {
+        Wanted::File => {
+            "A pattern names one file whose name a build changes, such as `app.3f9a1c.css`: `*` stands for any characters within one part of the path, never `/`, `**` for any number of folders, neither matches a name starting with `.`, and the pattern must match exactly one file."
+        }
+        Wanted::Files => {
+            "`embedFiles` embeds every file its pattern matches, and needs at least one: `*` stands for any characters within one part of the path, never `/`, `**` for any number of folders, and neither matches a name starting with `.`."
+        }
+    }
+}
 
 /// L0013: a file large enough to think twice about.
 pub(crate) fn large(file: FileId, at: Range<usize>, path: &str, bytes: u64) -> Diagnostic {
@@ -960,12 +970,132 @@ mod tests {
             ("a/./x.css", Problem::NotAPath),
             (".env", Problem::Hidden(".env".to_string())),
             ("a/.git/config", Problem::Hidden(".git".to_string())),
-            ("a/**/x.css", Problem::DoubleStar("a/*/x.css".to_string())),
-            ("a/***.css", Problem::DoubleStar("a/*.css".to_string())),
         ] {
             assert_eq!(refuse_text(path), Err(problem), "{path}");
         }
-        assert_eq!(refuse_text("assets/site.min.css"), Ok(()));
+        for path in [
+            "assets/site.min.css",
+            "a/**/x.css",
+            "**",
+            "a/**",
+            "**/**/*.md",
+        ] {
+            assert_eq!(refuse_text(path), Ok(()), "{path}");
+        }
+    }
+
+    /// `**` inside a part is refused, and the fix makes it a part of its
+    /// own before the part, with one `*` left in the part.
+    #[test]
+    fn a_double_star_inside_a_part_is_moved_to_a_part_of_its_own() {
+        for (path, part, fixed) in [
+            ("a/**.css", "**.css", "a/**/*.css"),
+            ("a/***.css", "***.css", "a/**/*.css"),
+            ("a**", "a**", "**/a*"),
+            ("x/***", "***", "x/**/*"),
+            ("**/**.md", "**.md", "**/*.md"),
+            ("a/b**c/d.md", "b**c", "a/**/b*c/d.md"),
+        ] {
+            assert_eq!(
+                refuse_text(path),
+                Err(Problem::DoubleStar {
+                    part: part.to_string(),
+                    fixed: fixed.to_string()
+                }),
+                "{path}"
+            );
+            assert_eq!(refuse_text(fixed), Ok(()), "{fixed}");
+        }
+    }
+
+    /// A path changed, matched by its names alone: `**` stands for no
+    /// folder or any number, neither `*` nor `**` matches a `.`-name, and
+    /// with `within` a folder that may hold a match counts too.
+    #[test]
+    fn a_changed_path_is_matched_by_its_names() {
+        for (pattern, path) in [
+            ("0.3/**/*.md", "0.3/index.md"),
+            ("0.3/**/*.md", "0.3/language/records.md"),
+            ("0.3/**/*.md", "0.3/learn/first-app/hello.md"),
+            ("0.3/**", "0.3/a/b/c.txt"),
+            ("0.3/**", "0.3/c.txt"),
+            ("**/c.md", "c.md"),
+            ("a/**/b/*.md", "a/b/x.md"),
+            ("a/**/b/*.md", "a/b/b/x.md"),
+            ("a/*.css", "a/site.css"),
+        ] {
+            assert!(
+                matches_path(pattern, path, false),
+                "{pattern} should match {path}"
+            );
+        }
+        for (pattern, path) in [
+            ("0.3/**/*.md", "0.3/.draft.md"),
+            ("0.3/**/*.md", "0.3/.git/x.md"),
+            ("0.3/**/*.md", "0.3/a/notes.txt"),
+            ("0.3/**/*.md", "0.3"),
+            ("0.3/**", "0.3"),
+            ("0.3/**", "0.3/.DS_Store"),
+            ("a/*.css", "a/b/site.css"),
+            ("a/*.css", "a/.theme.css"),
+            ("a/**/b/*.md", "a/x.md"),
+        ] {
+            assert!(
+                !matches_path(pattern, path, false),
+                "{pattern} shouldn't match {path}"
+            );
+        }
+        assert!(matches_path("0.3/**/*.md", "0.3/new", true));
+        assert!(matches_path("a/*/x.md", "a/b", true));
+        assert!(!matches_path("0.3/**/*.md", "0.3/.git", true));
+        assert!(!matches_path("a/*.css", "b", true));
+    }
+
+    /// What a pattern matches on disk, sorted by bytes: a `**` part is
+    /// no folder or any number of them, neither `*` nor `**` goes into
+    /// or matches a `.`-name, a folder is never a match, and a link `**`
+    /// would go into is a match itself, for `read` to refuse.
+    #[test]
+    fn a_pattern_lists_its_matches_by_their_bytes() {
+        let root = std::env::temp_dir().join(format!("skate-list-matches-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for path in [
+            "p/Z.md",
+            "p/a-b.md",
+            "p/a.md",
+            "p/a/z.md",
+            "p/a/b/c.md",
+            "p/a/notes.txt",
+            "p/.draft.md",
+            "p/.hidden/secret.md",
+            "elsewhere/x.md",
+        ] {
+            let at = root.join(path);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(&at, "x").unwrap();
+        }
+        let all = [
+            "p/Z.md",
+            "p/a-b.md",
+            "p/a.md",
+            "p/a/b/c.md",
+            "p/a/notes.txt",
+            "p/a/z.md",
+        ];
+        let markdown: Vec<&str> = all.into_iter().filter(|p| p.ends_with(".md")).collect();
+        assert_eq!(list_matches(&root, "p/**/*.md"), markdown);
+        assert_eq!(list_matches(&root, "p/**"), all);
+        assert_eq!(list_matches(&root, "p/**/**/*.md"), markdown);
+        assert_eq!(list_matches(&root, "p/*"), ["p/Z.md", "p/a-b.md", "p/a.md"]);
+        assert_eq!(list_matches(&root, "p/**/b/*.md"), ["p/a/b/c.md"]);
+        assert_eq!(list_matches(&root, "**/c.md"), ["p/a/b/c.md"]);
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(root.join("elsewhere"), root.join("p/a/linked")).unwrap();
+            assert!(list_matches(&root, "p/**/*.md").contains(&"p/a/linked".to_string()));
+            assert!(list_matches(&root, "p/**").contains(&"p/a/linked".to_string()));
+        }
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// Each `*` stands for any characters, none included, and the

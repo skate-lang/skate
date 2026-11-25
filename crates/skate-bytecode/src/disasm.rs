@@ -45,9 +45,6 @@ pub fn disassemble_where(code: &Code, keep: &dyn Fn(&Function) -> bool) -> Strin
         let hash: String = file.hash.iter().map(|b| format!("{b:02x}")).collect();
         let written = if file.written == file.path {
             String::new()
-        } else if let Some(folder) = file.written.strip_suffix('/') {
-            // A file `embedFolder` embedded.
-            format!(" (in the folder {folder:?})")
         } else {
             format!(" (matched by {:?})", file.written)
         };

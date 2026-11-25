@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a folder's path given to `embedFiles` is refused, with `**` after it as the fix, for every file under it"
+---
+error[E0653]: `pages` is a folder, and `embedPages` takes a pattern for the files in it
+  ╭▸ src/index.sk8:9:29
+  │
+9 │ constant pages = embedPages('pages');
+  │                             ━━━━━━━ holds `guide` and `one.md`
+  │
+  ╰ note: `**` stands for any number of folders, so `pages/**` matches every file under `pages/`, and `pages/**/*.md` every `.md` file there.
+help: embed every file under it: `embedPages('pages/**')`
+  ╭╴
+9 │ constant pages = embedPages('pages/**');
+  ╰╴                                  +++
