@@ -320,10 +320,15 @@ fn listens_on_a_unix_socket_and_removes_it() {
     assert!(!path.exists());
 }
 
-/// Whether a connection to `bound` is accepted now.
+/// Whether a connection to `bound` is accepted now. On macOS, a TCP
+/// connection to a port that's bound but not yet listening isn't
+/// refused: it hangs for about eight seconds, so it gets one second,
+/// far more than a listening port on this machine needs to accept.
 fn accepts(bound: &Bound) -> bool {
     match bound {
-        Bound::Tcp(address) => std::net::TcpStream::connect(address).is_ok(),
+        Bound::Tcp(address) => {
+            std::net::TcpStream::connect_timeout(address, Duration::from_secs(1)).is_ok()
+        }
         Bound::Unix(path) => std::os::unix::net::UnixStream::connect(path).is_ok(),
     }
 }

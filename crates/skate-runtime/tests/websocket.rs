@@ -1037,6 +1037,11 @@ fn a_reload_closes_the_old_versions_connections_1012_spread_over_ten_seconds() {
     };
     eventually("both `Closed` events", || closed().len() == 2);
     assert_eq!(closed(), ["closed 1012 \"\" #0", "closed 1012 \"\" #0"]);
+    // The new version's connection ends before the server stops: left
+    // open, the stop would close it and wait out the 30-second shutdown
+    // timeout for an answer this client never sends.
+    new.close(1000, "");
+    assert_eq!(new.close_frame(), (1000, String::new()));
     running.stop();
 }
 
