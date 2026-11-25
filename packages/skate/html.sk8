@@ -52,15 +52,15 @@ export type Page = Html<{ title: string, body: Html, head: Html }>;
 
 /// A page with nothing in it yet: the doctype, `<html lang>` with
 /// `language`, its character set (UTF-8), the viewport phones need, its
-/// `<title>`, and the favicon's `<link rel="icon">` when one is given. It
+/// `<title>`, and the favicon's `<link rel="icon" />` when one is given. It
 /// adds no heading of its own.
 export constant Page.create = (language: string = 'en', favicon: string | null = null): Page => html`<!DOCTYPE html>
 <html lang="{language}">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>{$title}</title>{(favicon is string) ? html`
-<link rel="icon" href="{favicon}">` : html``}{$head}
+<link rel="icon" href="{favicon}" />` : html``}{$head}
 </head>
 <body>
 {$body}
@@ -74,7 +74,7 @@ export constant Page.create = (language: string = 'en', favicon: string | null =
 /// URL goes through the same check as any `href`.
 export constant addStylesheet = (self: Page, url: string): Page => self.fill({
     head: html`
-<link rel="stylesheet" href="{url}">{$head}`,
+<link rel="stylesheet" href="{url}" />{$head}`,
 });
 
 /// Adds a script to the page's head. It loads while the page is read and
@@ -85,13 +85,13 @@ export constant addScript = (self: Page, url: string): Page => self.fill({
 <script src="{url}" defer></script>{$head}`,
 });
 
-/// Adds a `<meta name="…" content="…">` tag to the page's head: its
+/// Adds a `<meta name="…" content="…" />` tag to the page's head: its
 /// description, which search engines may show under its title, its
 /// author or its keywords. `content` is escaped. Any other tag is written
 /// with [Page.addToHead].
 export constant addMeta = (self: Page, name: AllowedMetaName, content: string): Page => self.fill({
     head: html`
-<meta name="{name}" content="{content}">{$head}`,
+<meta name="{name}" content="{content}" />{$head}`,
 });
 
 /// Adds any other markup to the page's head: an Open Graph tag, a preload.

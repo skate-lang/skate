@@ -7,7 +7,7 @@ fn index.openGraph (src/index.sk8) params=1 captures=0 frame=6
     0  LoadConst r3, "<meta property=\"og:title\"" ; 11:47
     1  Escape r4, r0, Attribute whole "content" ; 11:88
     2  ConcatStr r2, r3, r4                 ; 11:47
-    3  LoadConst r5, ">"
+    3  LoadConst r5, " />"
     4  ConcatStr r1, r2, r5
     5  Return r1
 
@@ -16,7 +16,7 @@ fn index.twitter (src/index.sk8) params=1 captures=0 frame=6
     0  LoadConst r3, "<meta"                ; 13:45
     1  Escape r4, r0, Attribute whole "content" ; 13:66
     2  ConcatStr r2, r3, r4                 ; 13:45
-    3  LoadConst r5, " name=\"twitter:title\">"
+    3  LoadConst r5, " name=\"twitter:title\" />"
     4  ConcatStr r1, r2, r5
     5  Return r1
 
@@ -25,52 +25,52 @@ fn index.csrf (src/index.sk8) params=1 captures=0 frame=6
     0  LoadConst r3, "<meta name=\"csrf-token\"" ; 15:42
     1  Escape r4, r0, Attribute whole "content" ; 15:81
     2  ConcatStr r2, r3, r4                 ; 15:42
-    3  LoadConst r5, ">"
+    3  LoadConst r5, " />"
     4  ConcatStr r1, r2, r5
     5  Return r1
 
 fn index.themeColor (src/index.sk8) params=1 captures=0 frame=6
     ; r0=colour
-    0  LoadConst r3, "<meta name=\"theme-color\"" ; 17:49
-    1  Escape r4, r0, Attribute whole "content" ; 17:89
-    2  ConcatStr r2, r3, r4                 ; 17:49
-    3  LoadConst r5, ">"
+    0  LoadConst r3, "<meta name=\"theme-color\"" ; 18:5
+    1  Escape r4, r0, Attribute whole "content" ; 18:45
+    2  ConcatStr r2, r3, r4                 ; 18:5
+    3  LoadConst r5, " />"
     4  ConcatStr r1, r2, r5
     5  Return r1
 
 fn index.named (src/index.sk8) params=2 captures=0 frame=9
     ; r0=name r1=content
-    0  LoadConst r5, "<meta"                ; 21:5
-    1  Escape r6, r0, Attribute whole "name" ; 21:23
-    2  ConcatStr r4, r5, r6                 ; 21:5
-    3  Escape r7, r1, Attribute whole "content" ; 21:40
-    4  ConcatStr r3, r4, r7                 ; 21:5
-    5  LoadConst r8, ">"
+    0  LoadConst r5, "<meta"                ; 22:5
+    1  Escape r6, r0, Attribute whole "name" ; 22:23
+    2  ConcatStr r4, r5, r6                 ; 22:5
+    3  Escape r7, r1, Attribute whole "content" ; 22:40
+    4  ConcatStr r3, r4, r7                 ; 22:5
+    5  LoadConst r8, " />"
     6  ConcatStr r2, r3, r8
     7  Return r2
 
 fn index.refresh (src/index.sk8) params=0 captures=0 frame=1
-    0  LoadConst r0, "<meta http-equiv=\"refresh\" content=\"300\">" ; 24:32
+    0  LoadConst r0, "<meta http-equiv=\"refresh\" content=\"300\" />" ; 25:32
     1  Return r0
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=14
-    0  LoadConst r7, "a+b/c="               ; 34:16
-    1  Call r7, index.csrf                  ; 34:11
+    0  LoadConst r7, "a+b/c="               ; 35:16
+    1  Call r7, index.csrf                  ; 35:11
     2  Move r1, r7
-    3  LoadConst r8, "robots"               ; 35:18
-    4  LoadConst r9, "noindex, nofollow"    ; 35:28
-    5  Call r8, index.named                 ; 35:12
+    3  LoadConst r8, "robots"               ; 36:18
+    4  LoadConst r9, "noindex, nofollow"    ; 36:28
+    5  Call r8, index.named                 ; 36:12
     6  Move r2, r8
-    7  LoadConst r10, "Tom & \"Jerry\" <3 \0" ; 36:26
-    8  Call r10, index.openGraph            ; 36:16
+    7  LoadConst r10, "Tom & \"Jerry\" <3 \0" ; 37:26
+    8  Call r10, index.openGraph            ; 37:16
     9  Move r3, r10
-   10  Call r11, index.refresh              ; 37:14
+   10  Call r11, index.refresh              ; 38:14
    11  Move r4, r11
-   12  LoadConst r12, "#0a0b0c"             ; 38:28
-   13  Call r12, index.themeColor           ; 38:17
+   12  LoadConst r12, "#0a0b0c"             ; 39:28
+   13  Call r12, index.themeColor           ; 39:17
    14  Move r5, r12
-   15  LoadConst r13, "it's > here"         ; 39:22
-   16  Call r13, index.twitter              ; 39:14
+   15  LoadConst r13, "it's > here"         ; 40:22
+   16  Call r13, index.twitter              ; 40:14
    17  Move r6, r13
-   18  MakeRecord r0, { csrf: Html, named: Html, openGraph: Html, refresh: Html, themeColor: Html, twitter: Html }, r1 ; 33:7
+   18  MakeRecord r0, { csrf: Html, named: Html, openGraph: Html, refresh: Html, themeColor: Html, twitter: Html }, r1 ; 34:7
    19  Return r0

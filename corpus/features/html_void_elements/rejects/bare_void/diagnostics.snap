@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a void element written without ` />` is refused, with a fix that adds it"
+---
+error[E0655]: `<input>` needs ` />` at the end
+  ╭▸ src/index.sk8:8:58
+  │
+8 │     html`<label>Email <input name="email" value="{email}"></label>`;
+  │                                                          ━ end it with ` />`
+  │
+  ╰ note: `input` is a void element: it has no content and no end tag. Templates write every void element as `<input />`, so every tag visibly ends.
+help: end the tag with ` />` (`skate check --write` can apply this)
+  ╭╴
+8 │     html`<label>Email <input name="email" value="{email}" /></label>`;
+  ╰╴                                                          +

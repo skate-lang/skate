@@ -1,0 +1,10 @@
+// feature: a void element written without ` />` is refused, with a fix that adds it
+// describes: "language/templates"
+// expect: error E0655
+
+import @skate.html [Html, html];
+
+constant field = (email: string): Html =>
+    html`<label>Email <input name="email" value="{email}"></label>`;
+
+export constant main = (): Html => field('ada@example.com');

@@ -399,7 +399,7 @@ fn serves(case: &str, project: &Path) {
     assert!(html.starts_with("<!DOCTYPE html>\n"), "{case}: {html}");
     assert!(html.contains("<title>Hello</title>"), "{case}: {html}");
     assert!(
-        html.contains("<link rel=\"stylesheet\" href=\"/site.css\">"),
+        html.contains("<link rel=\"stylesheet\" href=\"/site.css\" />"),
         "{case}: {html}"
     );
     assert!(html.contains("<h1>Hello, world!</h1>"), "{case}: {html}");

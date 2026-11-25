@@ -3,27 +3,27 @@ source: crates/skate-conformance/tests/features.rs
 description: "a `<meta>` tag takes holes as any element does, escaped as attribute values, whatever its `name` or `property`; only `content` with `http-equiv` is fixed"
 ---
 fn index.openGraph(title%0: string): Html {
-    return add(add("<meta property=\"og:title\"", escape(title%0 @attribute whole " content")), ">")
+    return add(add("<meta property=\"og:title\"", escape(title%0 @attribute whole " content")), " />")
 }
 
 fn index.twitter(title%0: string): Html {
-    return add(add("<meta", escape(title%0 @attribute whole " content")), " name=\"twitter:title\">")
+    return add(add("<meta", escape(title%0 @attribute whole " content")), " name=\"twitter:title\" />")
 }
 
 fn index.csrf(token%0: string): Html {
-    return add(add("<meta name=\"csrf-token\"", escape(token%0 @attribute whole " content")), ">")
+    return add(add("<meta name=\"csrf-token\"", escape(token%0 @attribute whole " content")), " />")
 }
 
 fn index.themeColor(colour%0: string): Html {
-    return add(add("<meta name=\"theme-color\"", escape(colour%0 @attribute whole " content")), ">")
+    return add(add("<meta name=\"theme-color\"", escape(colour%0 @attribute whole " content")), " />")
 }
 
 fn index.named(name%0: string, content%1: string): Html {
-    return add(add(add("<meta", escape(name%0 @attribute whole " name")), escape(content%1 @attribute whole " content")), ">")
+    return add(add(add("<meta", escape(name%0 @attribute whole " name")), escape(content%1 @attribute whole " content")), " />")
 }
 
 fn index.refresh(): Html {
-    return "<meta http-equiv=\"refresh\" content=\"300\">"
+    return "<meta http-equiv=\"refresh\" content=\"300\" />"
 }
 
 fn index.main(): { csrf: Html, named: Html, openGraph: Html, refresh: Html, themeColor: Html, twitter: Html } {

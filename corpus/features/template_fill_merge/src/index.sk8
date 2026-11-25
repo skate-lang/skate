@@ -1,6 +1,6 @@
 // feature: `fill` given a template of its own language merges it, as a hole does: its open placeholders join the template's, by name
 // describes: "language/templates"
-// expect: { annotated: '<head><meta charset="utf-8"><title>T</title></head>', finishedQuery: sql`SELECT name FROM people WHERE active = {true}`, page: '<head><link rel="stylesheet" href="/a.css"><link rel="stylesheet" href="/b.css"></head>', query: sql`SELECT name FROM people WHERE age > {30} AND team != {'red'} AND team = {'red'}`, sameName: 'Hello Ada, and again Ada!', text: 'my name is Ada, my full name is Ada Lovelace', typed: '3 items, 3 in all' }
+// expect: { annotated: '<head><meta charset="utf-8" /><title>T</title></head>', finishedQuery: sql`SELECT name FROM people WHERE active = {true}`, page: '<head><link rel="stylesheet" href="/a.css" /><link rel="stylesheet" href="/b.css" /></head>', query: sql`SELECT name FROM people WHERE age > {30} AND team != {'red'} AND team = {'red'}`, sameName: 'Hello Ada, and again Ada!', text: 'my name is Ada, my full name is Ada Lovelace', typed: '3 items, 3 in all' }
 
 import @skate.html [Html, html];
 import @skate.sql [Sql, sql];
@@ -17,8 +17,8 @@ constant text = (): string => {
 // open for the next `fill`: a page's head built up a tag at a time.
 constant page = (): string => {
     constant start = html`<head>{$head}</head>`;
-    constant one = start.fill({ head: html`<link rel="stylesheet" href="/a.css">{$head}` });
-    constant two = one.fill({ head: html`<link rel="stylesheet" href="/b.css">{$head}` });
+    constant one = start.fill({ head: html`<link rel="stylesheet" href="/a.css" />{$head}` });
+    constant two = one.fill({ head: html`<link rel="stylesheet" href="/b.css" />{$head}` });
     return `{two.fill({ head: html`` })}`;
 };
 
@@ -28,7 +28,7 @@ type Head = Html<{ head: Html }>;
 
 constant annotated = (): string => {
     constant start: Head = html`<head>{$head}</head>`;
-    constant next: Head = start.fill({ head: html`<meta charset="utf-8">{$head}` });
+    constant next: Head = start.fill({ head: html`<meta charset="utf-8" />{$head}` });
     return `{next.fill({ head: html`<title>T</title>` })}`;
 };
 

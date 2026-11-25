@@ -22,7 +22,7 @@ describe('the home page', () => {
         assert(readText(get('/?name=<b>')).contains('<h1>Hello, &lt;b&gt;!</h1>'));
     });
     test('links the stylesheet, which is served', () => {
-        assert(readText(get('/')).contains('<link rel="stylesheet" href="/site.css">'));
+        assert(readText(get('/')).contains('<link rel="stylesheet" href="/site.css" />'));
         constant stylesheet = get('/site.css');
         assertEqual(stylesheet.status, 200);
         assertEqual(stylesheet.headers.get('content-type'), 'text/css; charset=utf-8');

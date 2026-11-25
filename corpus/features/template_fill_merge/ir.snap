@@ -17,11 +17,11 @@ fn index.text(): string {
 fn index.page(): string {
     let start%0: Html<{ head: Html | { @toString } }> = template("<head>", $head @text, "</head>")
     let one%2: Html<{ head: Html | { @toString } }> = {
-        let values%1: { head: Html<{ head: Html | { @toString } }> } = record { template("<link rel=\"stylesheet\" href=\"/a.css\">", $head @text) }
+        let values%1: { head: Html<{ head: Html | { @toString } }> } = record { template("<link rel=\"stylesheet\" href=\"/a.css\" />", $head @text) }
         render(start%0, head: markup values%1.head#0)
     }
     let two%4: Html<{ head: Html | { @toString } }> = {
-        let values%3: { head: Html<{ head: Html | { @toString } }> } = record { template("<link rel=\"stylesheet\" href=\"/b.css\">", $head @text) }
+        let values%3: { head: Html<{ head: Html | { @toString } }> } = record { template("<link rel=\"stylesheet\" href=\"/b.css\" />", $head @text) }
         render(one%2, head: markup values%3.head#0)
     }
     return to_text({
@@ -33,7 +33,7 @@ fn index.page(): string {
 fn index.annotated(): string {
     let start%0: Html<{ head: Html }> = coerce(template("<head>", $head @text, "</head>") to Html<{ head: Html }>)
     let next%2: Html<{ head: Html }> = coerce({
-        let values%1: { head: Html<{ head: Html | { @toString } }> } = record { template("<meta charset=\"utf-8\">", $head @text) }
+        let values%1: { head: Html<{ head: Html | { @toString } }> } = record { template("<meta charset=\"utf-8\" />", $head @text) }
         render(start%0, head: markup values%1.head#0)
     } to Html<{ head: Html }>)
     return to_text({

@@ -1,6 +1,6 @@
 // feature: `html` templates, where a hole is escaped, encoded or dropped according to where it sits
 // describes: "language/templates"
-// expect: { attribute: '<p title="&#34;Grace&#34;">ok</p>', blocked: '<a href="about:invalid#blocked">x</a>', flags: '<input type="checkbox" checked>', list: '<ul><li><span class="badge">Ada &amp; &lt;Lovelace&gt;</span></li></ul>', rendered: '<main><p>hi</p></main>', text: '<p>Ada &amp; &lt;Lovelace&gt;</p>', url: '<a href="/search?q=a%20b%26c">find</a>' }
+// expect: { attribute: '<p title="&#34;Grace&#34;">ok</p>', blocked: '<a href="about:invalid#blocked">x</a>', flags: '<input type="checkbox" checked />', list: '<ul><li><span class="badge">Ada &amp; &lt;Lovelace&gt;</span></li></ul>', rendered: '<main><p>hi</p></main>', text: '<p>Ada &amp; &lt;Lovelace&gt;</p>', url: '<a href="/search?q=a%20b%26c">find</a>' }
 
 import @skate.html [Html, html];
 
@@ -22,7 +22,7 @@ constant blocked = (link: string): Html => html`<a href="{link}">x</a>`;
 // A `boolean` or `null` hole as a whole attribute value puts the
 // attribute in or leaves it out.
 constant flags = (checked: boolean, disabled: boolean): Html =>
-    html`<input type="checkbox" checked="{checked}" disabled="{disabled}">`;
+    html`<input type="checkbox" checked="{checked}" disabled="{disabled}" />`;
 
 // There are no components: a reusable piece is a function returning
 // `Html`, called in a hole, where it goes in as markup rather than as

@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a void element closes itself, `<br />`, and the page keeps the tag as written: the `/` is valid HTML that the browser ignores, and an unquoted value before ` />` ends at the space"
+---
+fn index.field(email%0: string): Html {
+    return add(add("<label>Email <input name=\"email\" type=\"email\"", escape(email%0 @attribute whole " value")), " required /></label>")
+}
+
+fn index.figure(alt%0: string): Html {
+    return add(add("<figure><img src=\"/cat.png\"", escape(alt%0 @attribute whole " alt")), " /><figcaption>one<br />two<wbr/>three</figcaption></figure><hr />")
+}
+
+fn index.main(): { field: string, figure: string, unquoted: string } {
+    return record { to_text(call index.field("ada@example.com")), to_text(call index.figure("Tom & \"Jerry\"")), to_text("<input value=a />") }
+}
