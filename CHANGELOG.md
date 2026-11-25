@@ -287,13 +287,21 @@ do for you.
 
 ### Other changes
 
-- **`embedFolder('docs')` embeds every file under a folder**, in the
-  folders below too, as an `EmbeddedFile[]` ordered by path, compared
-  byte by byte (`@skate.embed`). Each file is read by `embedFile`'s
-  rules; a name starting with `.` anywhere under the folder, a path
-  naming a file (E0657) and a folder with no files (E0658) are
-  errors. The development server watches the whole folder, and
-  `skate check app.sk8r` lists its files among the embedded ones.
+- **`embedFiles('docs/**/*.md')` embeds every file a pattern
+  matches**, at least one, as an `EmbeddedFile[]` ordered by path,
+  compared byte by byte (`@skate.embed`). Patterns, for it and for
+  `embedFile`, gain **`**` as a whole part of the path, for any number
+  of folders**: `docs/**/*.md` matches `docs/index.md` and
+  `docs/learn/first-app/hello.md`, and `docs/**` every file below.
+  `**` inside a part (`docs/**.md`) is refused (E0652), fixed to
+  `docs/**/*.md`. Neither `*` nor `**` matches a name starting with
+  `.`, so a `.DS_Store` or a `.git` folder is left out rather than
+  refused, and a folder is never a pattern's match. Each file is read
+  by `embedFile`'s rules; no match is E0766, and a folder's path is
+  E0653, fixed to `docs/**`. `embedFile`'s several-matches error
+  (E0767) offers `embedFiles` for code that wants them all. The
+  development server watches a `**` pattern with every folder below,
+  and `skate check app.sk8r` lists its files among the embedded ones.
 - **The formatter keeps comments where they were written.** A block,
   record, array or argument list holding only comments keeps them
   inside, indented on their own lines: the comment used to be printed
@@ -603,8 +611,8 @@ do for you.
   content hash in each name: `embedFile('assets/app.*.css')` embeds the
   one file the pattern matches, where `*` stands for any characters
   within one part of the path, never `/`. No match (E0766) or more
-  than one (E0767) is a `skate check` error saying what's there, and
-  `**` is refused (E0652). `file.path` is now the path read, and the
+  than one (E0767) is a `skate check` error saying what's there.
+  `file.path` is now the path read, and the
   new `file.name` is its last part, so `` routes.addFile(`/{css.name}`,
   css, immutable = true) `` serves it under its own name, as a fixed
   route `skate check` still reads for conflicts and `skate routes`
