@@ -4,7 +4,9 @@
 # corpus case's `// describes:` line names. A page's title is its `#`
 # heading, so it isn't repeated here; a part's or a group's is.
 #
-# `sequence = true` marks a part read in order, page after page.
+# `sequence = true` marks a part or a group read in order, page after
+# page: the site draws each page's previous and next links from this
+# list, so a page in one doesn't write its own "Next:" link.
 #
 # The conformance tests read this file: every page under this folder is
 # listed once, and every page listed exists unless it's in `unwritten`.
@@ -28,18 +30,19 @@ title = "Learn"
 [[parts.groups]]
 pages = ["learn/install", "learn/commands"]
 
-# Read in order: each step adds one thing to the step before.
+# Each step adds one thing to the step before.
 [[parts.groups]]
 title = "Your first app"
+sequence = true
 pages = [
-    "learn/first-app/01-hello",
-    "learn/first-app/02-routes",
-    "learn/first-app/03-html",
-    "learn/first-app/04-form",
-    "learn/first-app/05-database",
-    "learn/first-app/06-tests",
-    "learn/first-app/07-layout",
-    "learn/first-app/08-sign-in",
+    "learn/first-app/hello",
+    "learn/first-app/routes",
+    "learn/first-app/html",
+    "learn/first-app/form",
+    "learn/first-app/database",
+    "learn/first-app/tests",
+    "learn/first-app/layout",
+    "learn/first-app/sign-in",
 ]
 
 [[parts.groups]]
@@ -196,6 +199,7 @@ pages = [
 
 [[parts.groups]]
 title = "Translating an app"
+sequence = true
 pages = [
     "guides/translate-a-page",
     "guides/choose-a-locale",

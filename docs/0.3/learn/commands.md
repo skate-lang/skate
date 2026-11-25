@@ -61,4 +61,4 @@ Every tool is a command of `skate`. Each one has a page of its own in [*Tools an
 
 A project is configured by its `skate.toml` ([*skate.toml*](../tools/skate-toml.md)): what it may read, write and connect to, and its profiles, such as `development` and `production`.
 
-[*Your first app*](first-app/01-hello.md) uses `skate serve`, `skate check` and `skate test` as it builds an app, step by step.
+[*Your first app*](first-app/hello.md) uses `skate serve`, `skate check` and `skate test` as it builds an app, step by step.

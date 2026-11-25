@@ -52,7 +52,7 @@ cd hello
 skate serve --profile development    # http://127.0.0.1:8080
 ```
 
-[`skate init`](../tools/init.md) writes a small app that checks, passes its tests and serves a page. [*Your first app*](first-app/01-hello.md) starts from nothing instead, and builds an app in steps. [*The skate commands*](commands.md) lists the rest.
+[`skate init`](../tools/init.md) writes a small app that checks, passes its tests and serves a page. [*Your first app*](first-app/hello.md) starts from nothing instead, and builds an app in steps. [*The skate commands*](commands.md) lists the rest.
 
 ## Update {#update}
 

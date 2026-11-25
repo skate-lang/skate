@@ -174,4 +174,4 @@ skate serve --profile development examples/translations/skate.toml
 curl -H 'Accept-Language: fr' 'http://127.0.0.1:8080/?name=Ada&count=2'
 ```
 
-Under the development profile, `skate serve` reads a changed catalog again as it reads changed code. Next: [*Choose a visitor's language*](choose-a-locale.md).
+Under the development profile, `skate serve` reads a changed catalog again as it reads changed code.

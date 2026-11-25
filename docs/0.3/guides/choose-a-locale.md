@@ -22,4 +22,4 @@ The choice can live elsewhere: in a signed-in visitor's settings, read from the 
 - **`<html lang="{t.locale}">`**, which `Page.create(language = t.locale)` writes, tells the browser and a screen reader what language the page is in, for its voice, its fonts and its hyphenation.
 - **`Vary: Accept-Language, Cookie`** tells a cache that the page at one address differs by those two headers, so it doesn't hand a French page to the next visitor. Without it, a cache in front of the server may.
 
-The tests in [*Check translations*](check-translations.md#tests) send each kind of request: no language served, a browser's list, and a cookie that disagrees with the browser. Next: [*Plurals and variants*](plurals-and-variants.md).
+The tests in [*Check translations*](check-translations.md#tests) send each kind of request: no language served, a browser's list, and a cookie that disagrees with the browser.

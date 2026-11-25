@@ -240,6 +240,9 @@ pub struct Part {
 pub struct Group {
     #[serde(default)]
     pub title: Option<String>,
+    /// Read in order, page after page, as a part can be.
+    #[serde(default)]
+    pub sequence: bool,
     pub pages: Vec<String>,
 }
 
@@ -251,6 +254,20 @@ impl Contents {
         for part in &self.parts {
             for group in &part.groups {
                 pages.extend(group.pages.iter().map(String::as_str));
+            }
+        }
+        pages
+    }
+
+    /// The pages read in order, page after page: every page of a part
+    /// marked `sequence`, and of a group marked so.
+    pub fn list_sequence_pages(&self) -> Vec<&str> {
+        let mut pages = Vec::new();
+        for part in &self.parts {
+            for group in &part.groups {
+                if part.sequence || group.sequence {
+                    pages.extend(group.pages.iter().map(String::as_str));
+                }
             }
         }
         pages

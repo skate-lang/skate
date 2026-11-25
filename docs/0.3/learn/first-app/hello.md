@@ -39,14 +39,12 @@ Open <http://127.0.0.1:8080> in a browser, and the page says `Hello, world!`. So
 
 The `development` profile is for working on an app: an error shows a detailed page, and the server reloads the program when you save a file, so you can leave it running while you follow the next steps ([`skate serve`](../../tools/serve.md#development), [*Profiles*](../../tools/profiles.md)).
 
-`skate check` checks the code without running it, and prints `no problems found`. Every step's folder in the repository also has a test file, `src/index.test.sk8`; [step 6](06-tests.md) explains tests.
+`skate check` checks the code without running it, and prints `no problems found`. Every step's folder in the repository also has a test file, `src/index.test.sk8`; [step 6](tests.md) explains tests.
 
 ## What's in it {#names}
 
 - **`import @skate.http [Application]`** brings the name `Application` in from `@skate.http`, the standard library's file for HTTP. Every name a file uses is declared in it, imported by name, or built in ([*Files and imports*](../../language/files-and-imports.md)).
 - **`export constant app`** is what the server serves: the entrypoint's exported constant named `app`. A `constant` is a name for a value that never changes, and `export` lets the server, and later the tests, see it ([`Application`](../../std/http.md#Application)).
 - **`Application.create(onRequest = …)`** makes the app. `onRequest = …` gives an argument by its name. The app's other parameters, `context` and `onStart`, are left out, so they take their defaults ([`Application.create`](../../std/http.md#Application.create)).
-- **`(request, response) => …`** is a function, written in place. The server calls it with `request`, what the browser sent (its method, address and headers), and `response`, a response it can fill in and return. The server also passes a third argument, the app's **context**, which this function leaves off: a function may take fewer parameters than it's given ([*Functions*](../../language/functions.md)). [Step 5](05-database.md) uses the context.
+- **`(request, response) => …`** is a function, written in place. The server calls it with `request`, what the browser sent (its method, address and headers), and `response`, a response it can fill in and return. The server also passes a third argument, the app's **context**, which this function leaves off: a function may take fewer parameters than it's given ([*Functions*](../../language/functions.md)). [Step 5](database.md) uses the context.
 - **`response.setText(…)`** gives the response a body of plain text, and the function returns it ([`setText`](../../std/http.md#Message.setText)).
-
-Next: [Routes](02-routes.md), a different answer for each address.

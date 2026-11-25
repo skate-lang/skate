@@ -103,5 +103,3 @@ The browser doesn't let you send the form empty, because of the input's `require
 - **`try`** passes a failure on: if the form can't be read, `handleGreeting` stops there and fails with the same error ([*Errors*](../../language/errors.md)).
 - **`Route.create` and `fill`** build the greeting's address from a name, written correctly whatever the name holds ([`Route.create`](../../std/http.md#Route.create), [`fill`](../../std/http.md#Route.fill)).
 - **`response.redirect(…)`** answers `303 See Other`, which sends the browser to the address with a `GET`. Answering a form this way means reloading the page that follows doesn't send the form again ([`redirect`](../../std/http.md#Response.redirect)).
-
-Next: [A database](05-database.md), so the app remembers who said hello.

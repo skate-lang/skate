@@ -198,5 +198,3 @@ Under the development profile, the server watches the stylesheet as it watches t
 - **A layout is a function** taking the page's parts, `title` and `content`, the content as `Html` from the page's own template. There are no special layout files: a piece of a page is a function returning `Html`, called in a hole ([*Templates*](../../language/templates.md)).
 - **`embedFile('assets/site.css')`** makes the file part of the program: it's read when the program is compiled, and a missing file is an error from `skate check`, not a 404 ([`embedFile`](../../std/embed.md#embedFile)).
 - **`.addFile('/site.css', …)`** serves an embedded file at that path, with a type from its extension and an `ETag`, so a browser that already has it gets a short `304 Not Modified` instead of the file ([`addFile`](../../std/http.md#Routes.addFile)).
-
-Next: [Accounts and signing in](08-sign-in.md), with a name and a password.

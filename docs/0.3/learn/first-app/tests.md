@@ -6,7 +6,7 @@ From here on, every step keeps its tests, and adds to them.
 
 ## The code {#code}
 
-`skate.toml` and `src/index.sk8` are the same as in [step 5](05-database.md). The tests go in a new file, `src/index.test.sk8`:
+`skate.toml` and `src/index.sk8` are the same as in [step 5](database.md). The tests go in a new file, `src/index.test.sk8`:
 
 <!-- example: examples/first-app/06-tests/src/index.test.sk8 -->
 ```sk8
@@ -113,5 +113,3 @@ To see one fail, change `'Hello, world!'` in `index.sk8` to something else, or b
 - **`Request.create`** builds a request as the server would, **`setForm`** gives it a form's body, and **`createResponse()`** is the response the server starts each request with ([`Request.create`](../../std/http.md#Request.create), [`setForm`](../../std/http.md#Message.setForm), [`createResponse`](../../std/test.md#createResponse)).
 - **`assert` and `assertEqual`** stop the test when what they check doesn't hold ([`assert`](../../std/test.md#assert), [`assertEqual`](../../std/test.md#assertEqual)).
 - **`?? panic('…')`** takes the value out of a `Result`, and stops with that message if there isn't one: here a mistake in the test, not something to handle ([*Errors*](../../language/errors.md)).
-
-Next: [A layout and a stylesheet](07-layout.md).

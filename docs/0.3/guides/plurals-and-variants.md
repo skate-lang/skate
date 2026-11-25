@@ -41,4 +41,4 @@ saved =
   *      {{It's saved.}}
 ```
 
-A `:string` key matches exactly, and `*` catches the rest, so a new kind reads sensibly before its sentence is written. `fill` may give a selecting message some of its placeholders first; the variant is chosen once every selector has a value ([*Choosing between variants*](../std/i18n.md#variants)). Next: [*Check translations*](check-translations.md).
+A `:string` key matches exactly, and `*` catches the rest, so a new kind reads sensibly before its sentence is written. `fill` may give a selecting message some of its placeholders first; the variant is chosen once every selector has a value ([*Choosing between variants*](../std/i18n.md#variants)).

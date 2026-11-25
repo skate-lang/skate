@@ -1,6 +1,6 @@
 # Routes
 
-The app from [step 1](01-hello.md) says the same thing at every address. This step gives it two pages, `/` and `/hello/Ada`, where the name comes from the address, and a 404 for any other address. A **route** is one of those pages: a method (`GET`), a pattern for the path (`/hello/:name`), and the function that answers it, its **handler**.
+The app from [step 1](hello.md) says the same thing at every address. This step gives it two pages, `/` and `/hello/Ada`, where the name comes from the address, and a 404 for any other address. A **route** is one of those pages: a method (`GET`), a pattern for the path (`/hello/:name`), and the function that answers it, its **handler**.
 
 ## The code {#code}
 
@@ -49,7 +49,5 @@ curl -i http://127.0.0.1:8080/hello/Ada
 - **`Request<{ name: string }>`** is a request whose route matched a `name`, as a `string`: `request.params.name`. The pattern's `:name` and the type's field must agree, and `skate check` says so if they don't ([`Routes.add`](../../std/http.md#Routes.add), [*Routing*](../../std/http.md#routing)).
 - **`Result<Response, Error>`** says a handler gives back a `Response`, or fails with an error. `ok(…)` is the success. Failing is how a handler stops a request it can't answer ([*Errors*](../../language/errors.md)).
 - **`` `Hello, {request.params.name}!` ``** is a text template: what's in `{…}` is put into the text ([*Templates*](../../language/templates.md)).
-- **`Routes.create()`** makes an empty table of routes, and each `.add` gives back a copy with one more. With nothing between its parentheses, the table's handlers are given no context from the app, since they need nothing from it yet; [step 5](05-database.md) names the context they're given ([`Routes.create`](../../std/http.md#Routes.create)).
+- **`Routes.create()`** makes an empty table of routes, and each `.add` gives back a copy with one more. With nothing between its parentheses, the table's handlers are given no context from the app, since they need nothing from it yet; [step 5](database.md) names the context they're given ([`Routes.create`](../../std/http.md#Routes.create)).
 - **`routes.dispatch(request, response)`** runs the handler of the route that takes the request; routes made with no context are given none. When none does, it fails with a `NotFound`. **`.catch`** turns any failure into a response, and **`response.answer(error)`** chooses it: a 404 for a `NotFound`, and a bare 500 for anything unexpected, with the reason in the server's log ([`dispatch`](../../std/http.md#Routes.dispatch), [`answer`](../../std/http.md#Response.answer)). `respond` returns a `Response`, never a failure, so every request gets an answer.
-
-Next: [An HTML page](03-html.md).

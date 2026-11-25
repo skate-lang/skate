@@ -61,5 +61,3 @@ export constant app = Application.create(onRequest = respond);
 - **`Page.create().finish({ title, body })`** is a whole document around the body: the doctype, the character set, the viewport phones need, and the title ([`Page`](../../std/html.md#Page), [`finish`](../../std/html.md#Page.finish)).
 - **`renderHome` and `renderHello`** are plain functions returning `Html`. The handlers only choose what to send, which keeps them short.
 - **`response.setHtml(…)`** sends the page with the type `text/html; charset=utf-8` ([`setHtml`](../../std/http.md#Response.setHtml)).
-
-Next: [A form](04-form.md), which sends a name to the app.

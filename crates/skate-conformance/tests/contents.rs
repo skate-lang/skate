@@ -306,3 +306,31 @@ fn list_links(page: &Page) -> Vec<(usize, String)> {
     }
     links
 }
+
+/// A page read in a sequence gets its previous and next links from
+/// contents.toml, so one it writes itself could disagree with the list.
+#[test]
+fn no_page_in_a_sequence_writes_its_own_next_link() {
+    let contents = read_contents();
+    let sequence = contents.list_sequence_pages();
+    assert!(
+        sequence.contains(&"learn/first-app/hello"),
+        "Your first app is read in order"
+    );
+    for page in read_pages() {
+        if !sequence.contains(&page.id.as_str()) {
+            continue;
+        }
+        for (number, line) in page.text.lines().enumerate() {
+            assert!(
+                !line.contains("Next: ["),
+                "docs/{}/{}.md:{}: `{page}` is read in a sequence, so the site links it to the \
+                 page after it from contents.toml: take out its own \"Next:\" link.",
+                read_docs_version(),
+                page.id,
+                number + 1,
+                page = page.id,
+            );
+        }
+    }
+}
