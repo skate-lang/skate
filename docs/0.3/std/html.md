@@ -83,7 +83,7 @@ constant Page.create = (language: string = 'en', favicon: string | null = null):
 
 A page with nothing in it yet: the doctype, `<html lang>` with
 `language`, its character set (UTF-8), the viewport phones need, its
-`<title>`, and the favicon's `<link rel="icon">` when one is given. It
+`<title>`, and the favicon's `<link rel="icon" />` when one is given. It
 adds no heading of its own.
 
 #### addStylesheet {#Page.addStylesheet}
@@ -111,7 +111,7 @@ The URL goes through the same check as any `src`.
 constant addMeta = (self: Page, name: AllowedMetaName, content: string): Page
 ```
 
-Adds a `<meta name="…" content="…">` tag to the page's head: its
+Adds a `<meta name="…" content="…" />` tag to the page's head: its
 description, which search engines may show under its title, its
 author or its keywords. `content` is escaped. Any other tag is written
 with [`Page.addToHead`](#Page.addToHead).

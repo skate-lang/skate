@@ -78,7 +78,7 @@ constant renderHome = (names: string[]): Html =>
     renderPage(
         'Hello, world!',
         html`<form method="post" action="/hello">
-        <label>Your name <input name="name" required></label>
+        <label>Your name <input name="name" required /></label>
         <button type="submit">Say hello</button>
     </form>
     <h2>Who said hello</h2>
@@ -172,7 +172,7 @@ export constant app = Application.create(
 describe('every page', () => {
     test('links the stylesheet, which is served', () => {
         constant context = createContext();
-        constant link = '<link rel="stylesheet" href="/site.css">';
+        constant link = '<link rel="stylesheet" href="/site.css" />';
         assert(readText(get(context, '/')).contains(link));
         assert(readText(get(context, '/hello/Ada')).contains(link));
         constant stylesheet = get(context, '/site.css');

@@ -104,7 +104,7 @@ constant renderSetup = (code: QrCode, secret: string): Html =>
     <div style="max-width: 16rem">{code.toSvg()}</div>
     <p>Or type this key into it: <code>{secret}</code></p>
     <form method="post" action="/two-factor">
-        <label>The six digits it shows <input name="code" inputmode="numeric" autocomplete="one-time-code" required></label>
+        <label>The six digits it shows <input name="code" inputmode="numeric" autocomplete="one-time-code" required /></label>
         <button type="submit">Turn on</button>
     </form>`,
     );

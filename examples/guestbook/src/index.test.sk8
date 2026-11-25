@@ -111,7 +111,7 @@ describe('the guestbook page', () => {
     test('describes itself to search engines', () => {
         constant text = readText(get(createDatabase(), '/'));
         constant description = 'A guestbook: read what visitors wrote, and sign it.';
-        assert(text.contains(`<meta name="description" content="{description}">`));
+        assert(text.contains(`<meta name="description" content="{description}" />`));
     });
     // `readLog()` is what the code under test logged, oldest first, at
     // every level: production would drop this `'debug'` entry, but a
@@ -256,7 +256,7 @@ describe('remembering a signer', () => {
         // U+2069), as MessageFormat does, so a name in a right-to-left
         // script can't reorder the sentence around it.
         assert(page.contains('<p class="lead">Welcome back, \u{2068}Ada &lt;L&gt;\u{2069}!</p>'));
-        assert(page.contains('<input class="form-control" name="name" value="Ada &lt;L&gt;">'));
+        assert(page.contains('<input class="form-control" name="name" value="Ada &lt;L&gt;" />'));
     });
     test('keeps the latest name, under the cookie it has', () => {
         constant db = createDatabase();
@@ -275,7 +275,7 @@ describe('remembering a signer', () => {
         postForm(db, 'title=Hi&body=Hello&name=Ada');
         constant page = readText(get(db, '/'));
         assertEqual(page.contains('Welcome back'), false);
-        assert(page.contains('<input class="form-control" name="name" value="">'));
+        assert(page.contains('<input class="form-control" name="name" value="" />'));
     });
     test('starts no session for a signer who gives no name', () => {
         constant db = createDatabase();
@@ -307,8 +307,8 @@ describe('remembering a signer', () => {
 describe('the page\'s files', () => {
     test('links the stylesheet and the icon from every page', () => {
         constant page = readText(get(createDatabase(), '/'));
-        assert(page.contains('<link rel="stylesheet" href="/bootstrap.min.css">'));
-        assert(page.contains('<link rel="icon" href="/favicon.svg">'));
+        assert(page.contains('<link rel="stylesheet" href="/bootstrap.min.css" />'));
+        assert(page.contains('<link rel="icon" href="/favicon.svg" />'));
     });
     test('serves Bootstrap\'s stylesheet', () => {
         constant sheet = get(createDatabase(), '/bootstrap.min.css');

@@ -30,7 +30,7 @@ constant renderHome = (): Html => Page.create().finish({
     title: 'Hello',
     body: html`<h1>Hello, world!</h1>
 <form method="post" action="/hello">
-    <label>Your name <input name="name" required></label>
+    <label>Your name <input name="name" required /></label>
     <button type="submit">Say hello</button>
 </form>`,
 });

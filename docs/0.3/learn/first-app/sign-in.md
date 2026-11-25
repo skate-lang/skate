@@ -108,8 +108,8 @@ constant renderAccountForm = (title: string, action: string): Html =>
     renderPage(
         title,
         html`<form method="post" action="{action}">
-        <label>Your name <input name="name" required></label>
-        <label>Password <input name="password" type="password" required></label>
+        <label>Your name <input name="name" required /></label>
+        <label>Password <input name="password" type="password" required /></label>
         <button type="submit">{title}</button>
     </form>`,
     );
@@ -471,7 +471,7 @@ describe('the greeting', () => {
 describe('every page', () => {
     test('links the stylesheet, which is served', () => {
         constant context = createContext();
-        constant link = '<link rel="stylesheet" href="/site.css">';
+        constant link = '<link rel="stylesheet" href="/site.css" />';
         assert(readText(get(context, '/')).contains(link));
         assert(readText(get(context, '/sign-in')).contains(link));
         assert(readText(get(context, '/sign-up')).contains(link));

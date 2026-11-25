@@ -89,7 +89,7 @@ the 253-character limit on the whole name: compare `length` too.
 constant Regex.email
 ```
 
-An email address as a browser's `<input type="email">` accepts it (the
+An email address as a browser's `<input type="email" />` accepts it (the
 WHATWG HTML rule, not RFC 5322, whose full grammar no pattern can
 hold): `ann+tag@example.co.uk`, and also `a@b` and `a..b@example.com`.
 Refuses quoted local parts, `Ann <ann@example.com>` and

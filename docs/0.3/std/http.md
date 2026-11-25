@@ -1204,10 +1204,10 @@ type FormFile = {
 }
 ```
 
-A file sent in a form, `<input type="file">`, as a field of the type
+A file sent in a form, `<input type="file" />`, as a field of the type
 [`Request.decodeForm`](#Request.decodeForm) reads: `FormFile`, `FormFile | null = null` for
 an input that may be left empty, or `FormFile[]` for `<input
-multiple>`, in the order sent. It's held in memory, within the
+multiple />`, in the order sent. It's held in memory, within the
 profile's `limits.body`, which the server enforces before the app
 runs (413). [Receiving a file](#uploads) shows one stored.
 
