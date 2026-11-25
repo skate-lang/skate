@@ -15,7 +15,11 @@
 //!   and `-`, since it becomes a class;
 //! - a heading's level moves down by `topHeading - 1`, up to `<h6>`;
 //! - a heading that ends in a written `{#id}` gets that `id`, the first
-//!   time the id is used (see [`add_written_ids`]).
+//!   time the id is used (see [`add_written_ids`]);
+//! - with `linkHeadings`, a heading with an id ends in a link to it.
+//!
+//! `listHeadings` walks the same events, so a heading it lists has the
+//! level and id the rendered one has.
 //!
 //! No `id` is generated: one could shadow the page's own.
 
@@ -29,22 +33,52 @@ use skate_vm::{Args, Trap, TrapKind, Value, Vm};
 
 use crate::Natives;
 
-pub(crate) const NATIVES: Natives = &[("@skate.markdown.renderMarkdown", render_markdown)];
+pub(crate) const NATIVES: Natives = &[
+    ("@skate.markdown.listHeadings", list_headings),
+    ("@skate.markdown.renderMarkdown", render_markdown),
+];
 
-/// `renderMarkdown(text, topHeading)`.
+/// `renderMarkdown(text, topHeading, linkHeadings)`.
 fn render_markdown(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let top = top_heading(vm, args, "renderMarkdown")?;
+    let link_headings = vm.arg(args, 2).as_bool();
+    let html = render(vm.arg(args, 0).as_str(), top, link_headings);
+    vm.check_limits()?;
+    Ok(Value::str(html))
+}
+
+/// `listHeadings(text, topHeading)`: a `Heading` for each, in order.
+fn list_headings(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let top = top_heading(vm, args, "listHeadings")?;
+    let headings = find_headings(vm.arg(args, 0).as_str(), top)
+        .into_iter()
+        .map(|heading| {
+            vm.std_record(
+                "Heading",
+                &[
+                    ("level", Value::Int(heading.level as i64)),
+                    ("text", Value::str(heading.text)),
+                    ("id", heading.id.map_or(Value::Null, Value::str)),
+                ],
+            )
+        })
+        .collect();
+    vm.check_limits()?;
+    Ok(Value::array(headings))
+}
+
+/// The `topHeading` argument, which must be one of HTML's levels.
+fn top_heading(vm: &Vm<'_>, args: Args, function: &str) -> Result<usize, Trap> {
     let top = vm.arg(args, 1).as_int();
     if !(1..=6).contains(&top) {
         return Err(Trap::new(
             TrapKind::Panic,
             format!(
-                "give `renderMarkdown` a `topHeading` from 1 to 6: it's {top}, and HTML's headings go from `<h1>` to `<h6>`"
+                "give `{function}` a `topHeading` from 1 to 6: it's {top}, and HTML's headings go from `<h1>` to `<h6>`"
             ),
         ));
     }
-    let html = render(vm.arg(args, 0).as_str(), top as usize);
-    vm.check_limits()?;
-    Ok(Value::str(html))
+    Ok(top as usize)
 }
 
 /// The extensions on top of CommonMark: one dialect, no switches.
@@ -52,13 +86,16 @@ fn options() -> Options {
     Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS
 }
 
-/// `text` as HTML, `#` written as `<h{top}>`.
-pub(crate) fn render(text: &str, top: usize) -> String {
+/// `text` as HTML, `#` written as `<h{top}>`, and each heading with an
+/// id linked to itself when `link_headings` is set.
+pub(crate) fn render(text: &str, top: usize, link_headings: bool) -> String {
     let mut events = Vec::new();
     let mut parser = add_written_ids(text).into_iter();
     // Whether each open link was written: a refused one leaves out its
     // `</a>` as well as its `<a>`.
     let mut links = Vec::new();
+    // The id of the heading being written, if it has one.
+    let mut heading_id = None;
     while let Some(event) = parser.next() {
         let event = match event {
             Event::Html(raw) | Event::InlineHtml(raw) => Event::Text(raw),
@@ -74,13 +111,23 @@ pub(crate) fn render(text: &str, top: usize) -> String {
                 events.push(Event::Text(raw.trim_end_matches('\n').to_string().into()));
                 Event::End(TagEnd::Paragraph)
             }
-            Event::Start(Tag::Heading { level, id, .. }) => Event::Start(Tag::Heading {
-                level: shifted(level, top),
-                id,
-                classes: Vec::new(),
-                attrs: Vec::new(),
-            }),
-            Event::End(TagEnd::Heading(level)) => Event::End(TagEnd::Heading(shifted(level, top))),
+            Event::Start(Tag::Heading { level, id, .. }) => {
+                heading_id.clone_from(&id);
+                Event::Start(Tag::Heading {
+                    level: shifted(level, top),
+                    id,
+                    classes: Vec::new(),
+                    attrs: Vec::new(),
+                })
+            }
+            Event::End(TagEnd::Heading(level)) => {
+                if let Some(id) = heading_id.take()
+                    && link_headings
+                {
+                    events.push(Event::InlineHtml(link_to_heading(&id).into()));
+                }
+                Event::End(TagEnd::Heading(shifted(level, top)))
+            }
             Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(info))) => {
                 let language = info.split_whitespace().next().unwrap_or_default();
                 let kept = if is_language(language) { language } else { "" };
@@ -126,6 +173,58 @@ pub(crate) fn render(text: &str, top: usize) -> String {
     let mut out = String::with_capacity(text.len() * 3 / 2);
     pulldown_cmark::html::push_html(&mut out, events.into_iter());
     out
+}
+
+/// A heading as `listHeadings` gives it.
+#[derive(Debug, PartialEq)]
+pub(crate) struct Heading {
+    /// After `topHeading`, as `render` writes it.
+    pub(crate) level: usize,
+    pub(crate) text: String,
+    pub(crate) id: Option<String>,
+}
+
+/// `text`'s headings in order, from the events `render` writes them
+/// from, so the two agree on each one's level, words and id.
+pub(crate) fn find_headings(text: &str, top: usize) -> Vec<Heading> {
+    let mut headings = Vec::new();
+    let mut events = add_written_ids(text).into_iter();
+    while let Some(event) = events.next() {
+        let Event::Start(Tag::Heading { level, id, .. }) = event else {
+            continue;
+        };
+        headings.push(Heading {
+            level: shifted(level, top) as usize,
+            text: plain_text(&mut events, |event| {
+                matches!(event, Event::End(TagEnd::Heading(_)))
+            }),
+            id: id.map(|id| id.to_string()),
+        });
+    }
+    headings
+}
+
+/// The text of everything up to the event `ends` picks, as a reader
+/// sees it: markup left out, code and HTML as written (HTML is shown
+/// as text), an image as its description and a line break a space.
+fn plain_text<'a>(
+    events: &mut impl Iterator<Item = Event<'a>>,
+    mut ends: impl FnMut(&Event<'a>) -> bool,
+) -> String {
+    let mut plain = String::new();
+    for event in events.by_ref() {
+        if ends(&event) {
+            break;
+        }
+        match event {
+            Event::Text(text) | Event::Code(text) | Event::Html(text) | Event::InlineHtml(text) => {
+                plain.push_str(&text)
+            }
+            Event::SoftBreak | Event::HardBreak => plain.push(' '),
+            _ => {}
+        }
+    }
+    plain
 }
 
 /// `text`'s events, with each heading that ends in a written `{#id}`
@@ -249,6 +348,13 @@ fn link(url: &str, title: &str) -> Option<String> {
     Some(tag)
 }
 
+/// The link a heading with `id` gets to itself, after its words. The
+/// id is letters, digits, `-` and `_`, so it needs no escaping. Its
+/// label names what it is, since a `#` read aloud says nothing.
+fn link_to_heading(id: &str) -> String {
+    format!(" <a class=\"heading-link\" href=\"#{id}\" aria-label=\"Link to this section\">#</a>")
+}
+
 /// The `<img>` for an image, or `None` when its URL isn't `https` or
 /// relative.
 fn image(url: &str, title: &str, alt: &str) -> Option<String> {
@@ -276,25 +382,15 @@ fn push_title(title: &str, tag: &mut String) {
 /// An image's description as plain text, up to its end: the text of
 /// everything inside it, an image in it included.
 fn alt_text<'a>(parser: &mut impl Iterator<Item = Event<'a>>) -> String {
-    let mut alt = String::new();
     let mut depth = 1;
-    for event in parser.by_ref() {
+    plain_text(parser, |event| {
         match event {
             Event::Start(Tag::Image { .. }) => depth += 1,
-            Event::End(TagEnd::Image) => {
-                depth -= 1;
-                if depth == 0 {
-                    break;
-                }
-            }
-            Event::Text(text) | Event::Code(text) | Event::Html(text) | Event::InlineHtml(text) => {
-                alt.push_str(&text)
-            }
-            Event::SoftBreak | Event::HardBreak => alt.push(' '),
+            Event::End(TagEnd::Image) => depth -= 1,
             _ => {}
         }
-    }
-    alt
+        depth == 0
+    })
 }
 
 #[cfg(test)]
@@ -303,7 +399,7 @@ mod tests {
 
     #[track_caller]
     fn renders(markdown: &str, html: &str) {
-        assert_eq!(render(markdown, 1), html, "{markdown:?}");
+        assert_eq!(render(markdown, 1, false), html, "{markdown:?}");
     }
 
     /// Every construct the std promises, written out element by element.
@@ -349,19 +445,19 @@ to do</li>
     fn top_heading_moves_every_level_and_stops_at_h6() {
         let markdown = "# a\n\n## b\n\n##### e\n\n###### f\n";
         assert_eq!(
-            render(markdown, 1),
+            render(markdown, 1, false),
             "<h1>a</h1>\n<h2>b</h2>\n<h5>e</h5>\n<h6>f</h6>\n"
         );
         assert_eq!(
-            render(markdown, 2),
+            render(markdown, 2, false),
             "<h2>a</h2>\n<h3>b</h3>\n<h6>e</h6>\n<h6>f</h6>\n"
         );
-        assert_eq!(render("Title\n=====\n", 6), "<h6>Title</h6>\n");
+        assert_eq!(render("Title\n=====\n", 6, false), "<h6>Title</h6>\n");
         // No generated `id`, even where the text would make one.
-        assert_eq!(render("# Install it\n", 2), "<h2>Install it</h2>\n");
+        assert_eq!(render("# Install it\n", 2, false), "<h2>Install it</h2>\n");
         // A written one moves with its heading.
         assert_eq!(
-            render("# Install it {#install}\n", 2),
+            render("# Install it {#install}\n", 2, false),
             "<h2 id=\"install\">Install it</h2>\n"
         );
     }
@@ -422,6 +518,98 @@ to do</li>
         renders(
             "# One {#same}\n\n# Two {#same}\n\n# Three {#other}\n",
             "<h1 id=\"same\">One</h1>\n<h1>Two</h1>\n<h1 id=\"other\">Three</h1>\n",
+        );
+    }
+
+    fn heading(level: usize, text: &str, id: Option<&str>) -> Heading {
+        Heading {
+            level,
+            text: text.to_string(),
+            id: id.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn headings_are_listed_in_order_as_plain_text() {
+        let markdown = "\
+# `code`, *emphasis*, **strong** and [a link](https://example.com) {#Az09-_}
+
+Text {#not-a-heading}
+
+## Tom &amp; Jerry
+
+> ### <b>Quoted</b> {#quoted}
+
+Two
+lines {#two}
+---
+
+## ![a cat](cat.png) and ![a dog](javascript:x) {#pets}
+
+## Braces {#a b}
+";
+        assert_eq!(
+            find_headings(markdown, 1),
+            [
+                heading(1, "code, emphasis, strong and a link", Some("Az09-_")),
+                heading(2, "Tom & Jerry", None),
+                heading(3, "<b>Quoted</b>", Some("quoted")),
+                heading(2, "Two lines", Some("two")),
+                heading(2, "a cat and a dog", Some("pets")),
+                heading(2, "Braces {#a b}", None),
+            ]
+        );
+        assert_eq!(find_headings("No headings at all.\n", 1), []);
+    }
+
+    #[test]
+    fn listed_headings_take_the_ids_render_gives() {
+        let markdown = "# One {#same}\n\n## Two {#same}\n\n# Three {#other}\n";
+        assert_eq!(
+            find_headings(markdown, 1),
+            [
+                heading(1, "One", Some("same")),
+                heading(2, "Two", None),
+                heading(1, "Three", Some("other")),
+            ]
+        );
+    }
+
+    #[test]
+    fn listed_headings_move_with_top_heading_and_stop_at_six() {
+        let markdown = "# a {#a}\n\n## b\n\n##### e\n\n###### f\n";
+        assert_eq!(
+            find_headings(markdown, 2),
+            [
+                heading(2, "a", Some("a")),
+                heading(3, "b", None),
+                heading(6, "e", None),
+                heading(6, "f", None),
+            ]
+        );
+    }
+
+    #[test]
+    fn link_headings_links_each_heading_with_an_id_to_itself() {
+        let markdown =
+            "## Install it {#install}\n\n## Plain\n\n## Again {#install}\n\n## Braces {#a b}\n";
+        assert_eq!(
+            render(markdown, 2, true),
+            "<h3 id=\"install\">Install it <a class=\"heading-link\" href=\"#install\" aria-label=\"Link to this section\">#</a></h3>\n\
+             <h3>Plain</h3>\n\
+             <h3>Again</h3>\n\
+             <h3>Braces {#a b}</h3>\n"
+        );
+        // Off by default, so the same text has no link.
+        assert_eq!(
+            render("## Install it {#install}\n", 1, false),
+            "<h2 id=\"install\">Install it</h2>\n"
+        );
+        // After inline markup, and in an empty heading.
+        assert_eq!(
+            render("# *Snake* `case` {#snake_case-2}\n\n# {#empty}\n", 1, true),
+            "<h1 id=\"snake_case-2\"><em>Snake</em> <code>case</code> <a class=\"heading-link\" href=\"#snake_case-2\" aria-label=\"Link to this section\">#</a></h1>\n\
+             <h1 id=\"empty\"> <a class=\"heading-link\" href=\"#empty\" aria-label=\"Link to this section\">#</a></h1>\n"
         );
     }
 
@@ -582,7 +770,7 @@ to do</li>
             let number = case["example"].as_u64().unwrap();
             let section = case["section"].as_str().unwrap();
             let markdown = case["markdown"].as_str().unwrap();
-            let got = render(markdown, 1);
+            let got = render(markdown, 1, false);
             assert_only_our_markup(&got, number);
             let same = even(&got) == even(case["html"].as_str().unwrap());
             let listed = RAW_HTML.contains(&number)

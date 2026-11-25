@@ -274,6 +274,7 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.map.Map.values",
     // @skate.markdown: parsing the text it's given. A link or image in
     // it is written for the page, never fetched.
+    "@skate.markdown.listHeadings",
     "@skate.markdown.renderMarkdown",
     // @skate.network: reading and writing an address's text. Nothing
     // is looked up or reached.

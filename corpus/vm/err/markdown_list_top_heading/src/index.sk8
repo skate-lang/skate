@@ -1,0 +1,11 @@
+// A `topHeading` past HTML's six levels panics in `listHeadings` as it
+// does in `renderMarkdown` (`corpus/vm/err/markdown_top_heading`), so
+// the two never disagree on a level. Its siblings are in
+// `corpus/features/markdown_headings` and
+// `crates/skate-std/src/markdown.rs`.
+
+import @skate.markdown [listHeadings];
+
+constant top = (): integer => 0;
+
+export constant main = (): integer => listHeadings('# Title', topHeading = top()).length;

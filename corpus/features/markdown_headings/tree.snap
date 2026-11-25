@@ -1,0 +1,290 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`listHeadings` gives a Markdown text's headings in order, each with its level after `topHeading`, its words without their markup, and the id `renderMarkdown` gives it (`null` without a written `{#id}`, and on a heading that repeats an earlier one's); `renderMarkdown(…, linkHeadings = true)` ends each heading that has an id with a link to it, and leaves one without an id as it was"
+---
+SOURCE_FILE
+  COMMENT "// feature: `listHeadings` gives a Markdown text's headings in order, each with its level after `topHeading`, its words without their markup, and the id `renderMarkdown` gives it (`null` without a written `{#id}`, and on a heading that repeats an earlier one's); `renderMarkdown(…, linkHeadings = true)` ends each heading that has an id with a link to it, and leaves one without an id as it was"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"@skate.markdown.sk8\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { atOne: [Heading { level: 1, text: 'A', id: null }, Heading { level: 2, text: 'B', id: 'b' }], linked: ['<h1 id=\"Run_it-2\">Run <code>skate</code> <em>now</em>, see <a href=\"https://example.com\">the guide</a> <a class=\"heading-link\" href=\"#Run_it-2\" aria-label=\"Link to this section\">#</a></h1>', '<h2>Tom &amp; Jerry</h2>', '<h2 id=\"again\">First <a class=\"heading-link\" href=\"#again\" aria-label=\"Link to this section\">#</a></h2>', '<h2>Second</h2>', '<h6 id=\"deep\">Deep <a class=\"heading-link\" href=\"#deep\" aria-label=\"Link to this section\">#</a></h6>', ''], listed: [Heading { level: 2, text: 'Run skate now, see the guide', id: 'Run_it-2' }, Heading { level: 3, text: 'Tom & Jerry', id: null }, Heading { level: 3, text: 'First', id: 'again' }, Heading { level: 3, text: 'Second', id: null }, Heading { level: 6, text: 'Deep', id: 'deep' }] }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "html"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Html"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "markdown"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Heading"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "listHeadings"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "renderMarkdown"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A heading with a code span, emphasis and a link, and an id with every"
+    WHITESPACE "\n"
+    COMMENT "// kind of character an id may hold; one with an entity and no id; the"
+    WHITESPACE "\n"
+    COMMENT "// same id twice; and the deepest level, which `topHeading = 2` would"
+    WHITESPACE "\n"
+    COMMENT "// take past `<h6>`."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "notes"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LITERAL
+      STRING "'# Run `skate` *now*, see [the guide](https://example.com) {#Run_it-2}\\n\\n## Tom &amp; Jerry\\n\\n## First {#again}\\n\\n## Second {#again}\\n\\n###### Deep {#deep}\\n'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Markup split into its lines, to compare them one by one."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "linesOf"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "markup"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Html"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        ARRAY_TYPE
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+          L_BRACK "["
+          R_BRACK "]"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        FIELD_EXPR
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              NAME_REF
+                IDENT "markup"
+              HOLE_END "}"
+            TEMPLATE_END "`"
+          DOT "."
+          NAME_REF
+            IDENT "split"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            STRING "'\\n'"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE " "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "atOne"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              ARRAY_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Heading"
+                L_BRACK "["
+                R_BRACK "]"
+          COMMA ","
+          WHITESPACE " "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "linked"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              ARRAY_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                L_BRACK "["
+                R_BRACK "]"
+          COMMA ","
+          WHITESPACE " "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "listed"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              ARRAY_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "Heading"
+                L_BRACK "["
+                R_BRACK "]"
+          WHITESPACE " "
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "listed"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "listHeadings"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "notes"
+                    COMMA ","
+                    WHITESPACE " "
+                    NAMED_ARG
+                      NAME_REF
+                        IDENT "topHeading"
+                      WHITESPACE " "
+                      EQ "="
+                      WHITESPACE " "
+                      LITERAL
+                        INT_NUMBER "2"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// `topHeading` left out: `#` is level 1."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "atOne"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "listHeadings"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'# A\\n\\n## B {#b}\\n'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "linked"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "linesOf"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "renderMarkdown"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "notes"
+                        COMMA ","
+                        WHITESPACE " "
+                        NAMED_ARG
+                          NAME_REF
+                            IDENT "linkHeadings"
+                          WHITESPACE " "
+                          EQ "="
+                          WHITESPACE " "
+                          LITERAL
+                            TRUE_KW "true"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

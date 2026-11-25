@@ -26,13 +26,19 @@ fn index.linesOf(markup%0: Html): string[] {
 
 fn index.main(): { moved: string[], written: string[] } {
     return {
-        let written%2: string[] = call index.linesOf({
+        let written%6: string[] = call index.linesOf({
             let arg0%0: string = g15
             let arg1%1: integer = call @skate.markdown.renderMarkdown#default.topHeading(arg0%0)
-            call @skate.markdown.renderMarkdown(arg0%0, arg1%1)
+            let arg2%2: boolean = call @skate.markdown.renderMarkdown#default.linkHeadings(arg0%0, arg1%1)
+            call @skate.markdown.renderMarkdown(arg0%0, arg1%1, arg2%2)
         })
-        let written%3: string[] = call index.linesOf(call @skate.markdown.renderMarkdown("## Field defaults {#field-defaults}", 2: integer))
-        record { written%3, written%2 }
+        let written%7: string[] = call index.linesOf({
+            let arg0%3: string = "## Field defaults {#field-defaults}"
+            let arg1%4: integer = 2: integer
+            let arg2%5: boolean = call @skate.markdown.renderMarkdown#default.linkHeadings(arg0%3, arg1%4)
+            call @skate.markdown.renderMarkdown(arg0%3, arg1%4, arg2%5)
+        })
+        record { written%7, written%6 }
     }
 }
 

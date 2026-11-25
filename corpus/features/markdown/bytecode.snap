@@ -20,84 +20,106 @@ fn index.linesOf (src/index.sk8) params=1 captures=0 frame=10
    10  Move r4, r7
    11  Return r4
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=38
-    ; r0=article r1=arg0 r2=arg1 r3=arg0 r4=arg1 r5=page r6=lines r7=arg0 r8=arg1 r9=arg0 r10=arg1 r11=written r12=written r13=written r14=written
-    0  LoadConst r16, "<article>"           ; 25:24
-    1  LoadGlobal r18, g15 readme           ; 25:54
-    2  LoadInt r19, 2                       ; 25:75
-    3  Call r18, @skate.markdown.renderMarkdown ; 25:39
-    4  Move r17, r18
-    5  ConcatStr r15, r16, r17              ; 25:24
-    6  LoadConst r20, "</article>"
-    7  ConcatStr r0, r15, r20
-    8  Call r17, @skate.html.Page.create#default.language ; 26:21
-    9  Move r1, r17
-   10  Copy r18, r1
-   11  Call r18, @skate.html.Page.create#default.favicon
-   12  Move r2, r18
-   13  Move r19, r1
-   14  Move r20, r2
-   15  Call r19, @skate.html.Page.create
-   16  Move r15, r19
-   17  LoadGlobal r3, g15 readme            ; 26:83
-   18  Copy r23, r3
-   19  Call r23, @skate.markdown.renderMarkdown#default.topHeading ; 26:68
-   20  Move r4, r23
-   21  Move r24, r3                         ; 26:83
-   22  Move r25, r4                         ; 26:68
-   23  Call r24, @skate.markdown.renderMarkdown
-   24  Move r21, r24
-   25  LoadConst r22, "Read me"             ; 26:51
-   26  MakeRecord r16, { body: Html, title: string }, r21 ; 26:42
-   27  Call r15, @skate.html.Page.finish    ; 26:21
-   28  Move r5, r15
-   29  Move r15, r5                         ; 27:30
-   30  Call r15, index.linesOf              ; 27:22
-   31  Move r6, r15
-   32  Move r16, r0                         ; 29:25
-   33  Call r16, index.linesOf              ; 29:17
-   34  Move r11, r16
-   35  Copy r17, r6                         ; 30:17
-   36  Copy r20, r6                         ; 30:29
-   37  LoadConst r21, "<body>"              ; 30:43
-   38  Call r20, @skate.array.$Item[].indexOf ; 30:29
-   39  Move r18, r20
-   40  IsNull r22, r18
-   41  JumpIfFalse r22, -> 43
-   42  LoadInt r18, 0                       ; 30:56
-   43  Move r24, r6                         ; 30:59
-   44  Call r24, @skate.array.$Item[].length
-   45  Move r23, r24
-   46  LoadInt r25, 1                       ; 30:74
-   47  SubS64 r19, r23, r25                 ; 30:59
-   48  Call r17, @skate.array.$Item[].slice ; 30:17
-   49  Move r12, r17
-   50  LoadConst r7, "Tom & Jerry &amp; co" ; 32:45
-   51  Copy r27, r7
-   52  Call r27, @skate.markdown.renderMarkdown#default.topHeading ; 32:30
-   53  Move r8, r27
-   54  Move r28, r7                         ; 32:45
-   55  Move r29, r8                         ; 32:30
-   56  Call r28, @skate.markdown.renderMarkdown
-   57  Move r26, r28
-   58  Call r26, index.linesOf              ; 32:22
-   59  Move r13, r26
-   60  LoadGlobal r9, g16 untrusted         ; 33:45
-   61  Copy r31, r9
-   62  Call r31, @skate.markdown.renderMarkdown#default.topHeading ; 33:30
-   63  Move r10, r31
-   64  Move r32, r9                         ; 33:45
-   65  Move r33, r10                        ; 33:30
-   66  Call r32, @skate.markdown.renderMarkdown
-   67  Move r30, r32
-   68  Call r30, index.linesOf              ; 33:22
-   69  Move r14, r30
-   70  Move r34, r13                        ; 32:22
-   71  Move r35, r11                        ; 29:17
-   72  Move r36, r12                        ; 30:17
-   73  Move r37, r14                        ; 33:22
-   74  MakeRecord r15, { escapedOnce: string[], inHole: string[], inPage: string[], neutralised: string[] }, r34 ; 28:12
-   75  Return r15
+fn index.main (src/index.sk8) params=0 captures=0 frame=50
+    ; r0=arg0 r1=arg1 r2=arg2 r3=article r4=arg0 r5=arg1 r6=arg0 r7=arg1 r8=arg2 r9=page r10=lines r11=arg0 r12=arg1 r13=arg2 r14=arg0 r15=arg1 r16=arg2 r17=written r18=written r19=written r20=written
+    0  LoadConst r22, "<article>"           ; 25:24
+    1  LoadGlobal r0, g15 readme            ; 25:54
+    2  LoadInt r1, 2                        ; 25:75
+    3  Copy r24, r0                         ; 25:54
+    4  Copy r25, r1                         ; 25:75
+    5  Call r24, @skate.markdown.renderMarkdown#default.linkHeadings ; 25:39
+    6  Move r2, r24
+    7  Move r26, r0                         ; 25:54
+    8  Move r27, r1                         ; 25:75
+    9  Move r28, r2                         ; 25:39
+   10  Call r26, @skate.markdown.renderMarkdown
+   11  Move r23, r26
+   12  ConcatStr r21, r22, r23              ; 25:24
+   13  LoadConst r29, "</article>"
+   14  ConcatStr r3, r21, r29
+   15  Call r23, @skate.html.Page.create#default.language ; 26:21
+   16  Move r4, r23
+   17  Copy r24, r4
+   18  Call r24, @skate.html.Page.create#default.favicon
+   19  Move r5, r24
+   20  Move r25, r4
+   21  Move r26, r5
+   22  Call r25, @skate.html.Page.create
+   23  Move r21, r25
+   24  LoadGlobal r6, g15 readme            ; 26:83
+   25  Copy r29, r6
+   26  Call r29, @skate.markdown.renderMarkdown#default.topHeading ; 26:68
+   27  Move r7, r29
+   28  Copy r30, r6                         ; 26:83
+   29  Copy r31, r7                         ; 26:68
+   30  Call r30, @skate.markdown.renderMarkdown#default.linkHeadings
+   31  Move r8, r30
+   32  Move r32, r6                         ; 26:83
+   33  Move r33, r7                         ; 26:68
+   34  Move r34, r8
+   35  Call r32, @skate.markdown.renderMarkdown
+   36  Move r27, r32
+   37  LoadConst r28, "Read me"             ; 26:51
+   38  MakeRecord r22, { body: Html, title: string }, r27 ; 26:42
+   39  Call r21, @skate.html.Page.finish    ; 26:21
+   40  Move r9, r21
+   41  Move r21, r9                         ; 27:30
+   42  Call r21, index.linesOf              ; 27:22
+   43  Move r10, r21
+   44  Move r22, r3                         ; 29:25
+   45  Call r22, index.linesOf              ; 29:17
+   46  Move r17, r22
+   47  Copy r23, r10                        ; 30:17
+   48  Copy r26, r10                        ; 30:29
+   49  LoadConst r27, "<body>"              ; 30:43
+   50  Call r26, @skate.array.$Item[].indexOf ; 30:29
+   51  Move r24, r26
+   52  IsNull r28, r24
+   53  JumpIfFalse r28, -> 55
+   54  LoadInt r24, 0                       ; 30:56
+   55  Move r30, r10                        ; 30:59
+   56  Call r30, @skate.array.$Item[].length
+   57  Move r29, r30
+   58  LoadInt r31, 1                       ; 30:74
+   59  SubS64 r25, r29, r31                 ; 30:59
+   60  Call r23, @skate.array.$Item[].slice ; 30:17
+   61  Move r18, r23
+   62  LoadConst r11, "Tom & Jerry &amp; co" ; 32:45
+   63  Copy r33, r11
+   64  Call r33, @skate.markdown.renderMarkdown#default.topHeading ; 32:30
+   65  Move r12, r33
+   66  Copy r34, r11                        ; 32:45
+   67  Copy r35, r12                        ; 32:30
+   68  Call r34, @skate.markdown.renderMarkdown#default.linkHeadings
+   69  Move r13, r34
+   70  Move r36, r11                        ; 32:45
+   71  Move r37, r12                        ; 32:30
+   72  Move r38, r13
+   73  Call r36, @skate.markdown.renderMarkdown
+   74  Move r32, r36
+   75  Call r32, index.linesOf              ; 32:22
+   76  Move r19, r32
+   77  LoadGlobal r14, g16 untrusted        ; 33:45
+   78  Copy r40, r14
+   79  Call r40, @skate.markdown.renderMarkdown#default.topHeading ; 33:30
+   80  Move r15, r40
+   81  Copy r41, r14                        ; 33:45
+   82  Copy r42, r15                        ; 33:30
+   83  Call r41, @skate.markdown.renderMarkdown#default.linkHeadings
+   84  Move r16, r41
+   85  Move r43, r14                        ; 33:45
+   86  Move r44, r15                        ; 33:30
+   87  Move r45, r16
+   88  Call r43, @skate.markdown.renderMarkdown
+   89  Move r39, r43
+   90  Call r39, index.linesOf              ; 33:22
+   91  Move r20, r39
+   92  Move r46, r19                        ; 32:22
+   93  Move r47, r17                        ; 29:17
+   94  Move r48, r18                        ; 30:17
+   95  Move r49, r20                        ; 33:22
+   96  MakeRecord r21, { escapedOnce: string[], inHole: string[], inPage: string[], neutralised: string[] }, r46 ; 28:12
+   97  Return r21
 
 fn index.readme (src/index.sk8) params=0 captures=0 frame=1
     0  LoadConst r0, "# Read me\n\nSome *words* and [a link](https://example.com).\n\n###### Deep\n" ; 10:19

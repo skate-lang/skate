@@ -26,31 +26,39 @@ fn index.linesOf(markup%0: Html): string[] {
 }
 
 fn index.main(): { escapedOnce: string[], inHole: string[], inPage: string[], neutralised: string[] } {
-    let article%0: Html = add(add("<article>", call @skate.markdown.renderMarkdown(g15, 2: integer)), "</article>")
-    let page%5: Html = call @skate.html.Page.finish({
-        let arg0%1: string = call @skate.html.Page.create#default.language()
-        let arg1%2: string | null = call @skate.html.Page.create#default.favicon(arg0%1)
-        call @skate.html.Page.create(arg0%1, arg1%2)
+    let article%3: Html = add(add("<article>", {
+        let arg0%0: string = g15
+        let arg1%1: integer = 2: integer
+        let arg2%2: boolean = call @skate.markdown.renderMarkdown#default.linkHeadings(arg0%0, arg1%1)
+        call @skate.markdown.renderMarkdown(arg0%0, arg1%1, arg2%2)
+    }), "</article>")
+    let page%9: Html = call @skate.html.Page.finish({
+        let arg0%4: string = call @skate.html.Page.create#default.language()
+        let arg1%5: string | null = call @skate.html.Page.create#default.favicon(arg0%4)
+        call @skate.html.Page.create(arg0%4, arg1%5)
     }, record { {
-        let arg0%3: string = g15
-        let arg1%4: integer = call @skate.markdown.renderMarkdown#default.topHeading(arg0%3)
-        call @skate.markdown.renderMarkdown(arg0%3, arg1%4)
+        let arg0%6: string = g15
+        let arg1%7: integer = call @skate.markdown.renderMarkdown#default.topHeading(arg0%6)
+        let arg2%8: boolean = call @skate.markdown.renderMarkdown#default.linkHeadings(arg0%6, arg1%7)
+        call @skate.markdown.renderMarkdown(arg0%6, arg1%7, arg2%8)
     }, "Read me" })
-    let lines%6: string[] = call index.linesOf(page%5)
+    let lines%10: string[] = call index.linesOf(page%9)
     return {
-        let written%11: string[] = call index.linesOf(article%0)
-        let written%12: string[] = call @skate.array.$Item[].slice(lines%6, or_else(call @skate.array.$Item[].indexOf(lines%6, "<body>"), 0: integer), subtract(call @skate.array.$Item[].length(lines%6), 1: integer))
-        let written%13: string[] = call index.linesOf({
-            let arg0%7: string = "Tom & Jerry &amp; co"
-            let arg1%8: integer = call @skate.markdown.renderMarkdown#default.topHeading(arg0%7)
-            call @skate.markdown.renderMarkdown(arg0%7, arg1%8)
+        let written%17: string[] = call index.linesOf(article%3)
+        let written%18: string[] = call @skate.array.$Item[].slice(lines%10, or_else(call @skate.array.$Item[].indexOf(lines%10, "<body>"), 0: integer), subtract(call @skate.array.$Item[].length(lines%10), 1: integer))
+        let written%19: string[] = call index.linesOf({
+            let arg0%11: string = "Tom & Jerry &amp; co"
+            let arg1%12: integer = call @skate.markdown.renderMarkdown#default.topHeading(arg0%11)
+            let arg2%13: boolean = call @skate.markdown.renderMarkdown#default.linkHeadings(arg0%11, arg1%12)
+            call @skate.markdown.renderMarkdown(arg0%11, arg1%12, arg2%13)
         })
-        let written%14: string[] = call index.linesOf({
-            let arg0%9: string = g16
-            let arg1%10: integer = call @skate.markdown.renderMarkdown#default.topHeading(arg0%9)
-            call @skate.markdown.renderMarkdown(arg0%9, arg1%10)
+        let written%20: string[] = call index.linesOf({
+            let arg0%14: string = g16
+            let arg1%15: integer = call @skate.markdown.renderMarkdown#default.topHeading(arg0%14)
+            let arg2%16: boolean = call @skate.markdown.renderMarkdown#default.linkHeadings(arg0%14, arg1%15)
+            call @skate.markdown.renderMarkdown(arg0%14, arg1%15, arg2%16)
         })
-        record { written%13, written%11, written%12, written%14 }
+        record { written%19, written%17, written%18, written%20 }
     }
 }
 

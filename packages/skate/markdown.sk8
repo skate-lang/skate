@@ -1,6 +1,7 @@
 //! Text written in Markdown (a README, a comment, a help page) rendered
-//! as [Html] for a page: `import @skate.markdown [renderMarkdown];`. It
-//! has one function so far.
+//! as [Html] for a page: `import @skate.markdown [renderMarkdown];`.
+//! [listHeadings] gives the same text's headings, for a page's table of
+//! contents.
 //!
 //! Rendering needs no capability: it's work on the text, and nothing in
 //! it is fetched. CommonMark's own examples run against it in
@@ -18,6 +19,28 @@
 //!
 //! constant packagePage = (name: string, readme: string): Html =>
 //!     html`<h1>{name}</h1><article>{renderMarkdown(readme, topHeading = 2)}</article>`;
+//! ```
+//!
+//! ## A page with its contents beside it {#contents}
+//!
+//! Each heading with an id becomes an entry that links to it, and
+//! `linkHeadings` gives the heading itself a link a reader can copy. A
+//! heading without an id has nothing to link to, so it's left out.
+//!
+//! ```sk8
+//! import @skate.html [Html, html];
+//!
+//! constant renderEntry = (heading: Heading): Html => {
+//!     constant id = heading.id;
+//!     if (id == null) {
+//!         return html``;
+//!     }
+//!     return html`<li class="level-{heading.level}"><a href="#{id}">{heading.text}</a></li>`;
+//! };
+//!
+//! constant helpPage = (text: string): Html =>
+//!     html`<nav><ul>{listHeadings(text, topHeading = 2).map(renderEntry)}</ul></nav>
+//!     <article>{renderMarkdown(text, topHeading = 2, linkHeadings = true)}</article>`;
 //! ```
 
 import @skate.html [Html];
@@ -44,6 +67,24 @@ import @skate.html [Html];
 /// and the later ones get none. A heading without one gets no `id`:
 /// one made from its words could clash with the page's own.
 ///
+/// `linkHeadings = true` ends each heading that has an id with a link
+/// to it, for a reader to follow or copy. `## Field defaults
+/// {#field-defaults}` becomes
+///
+/// ```html
+/// <h2 id="field-defaults">Field defaults <a class="heading-link" href="#field-defaults" aria-label="Link to this section">#</a></h2>
+/// ```
+///
+/// The label is what a screen reader says in place of the `#`. A
+/// heading without an id gets no link. To show the link only while the
+/// heading is pointed at or the link has the keyboard's focus, a
+/// stylesheet hides it the rest of the time:
+///
+/// ```css
+/// .heading-link { opacity: 0; }
+/// :hover > .heading-link, .heading-link:focus { opacity: 1; }
+/// ```
+///
 /// **Nothing in the text can write markup of its own.** HTML written in
 /// it, a block or a tag in a line (`<script>`, `<img src=x onerror=…>`),
 /// is shown as text, never run. A link's URL passes the check a URL hole
@@ -57,4 +98,38 @@ import @skate.html [Html];
 /// attribute. A code block's language becomes `class="language-…"` when
 /// it's letters, digits, `+` and `-` (`rust`, `c++`), and is left out
 /// otherwise.
-export constant renderMarkdown = (text: string, topHeading: integer = 1): Html => native;
+export constant renderMarkdown = (
+    text: string,
+    topHeading: integer = 1,
+    linkHeadings: boolean = false,
+): Html => native;
+
+/// A heading in Markdown text, as [listHeadings] finds it.
+export type Heading = {
+    /// Its level after `topHeading`, from 1 to 6: the `<h…>`
+    /// [renderMarkdown] writes it as.
+    level: integer,
+    /// Its words as a reader sees them, without the markup:
+    /// ``## Run `skate` *now*`` is `'Run skate now'`, and `&amp;` is
+    /// `&`. An image in it is its description, and HTML in it is its
+    /// text, as written. It's a `string`, so a hole in an `html`
+    /// template escapes it.
+    text: string,
+    /// The id it writes as `{#id}`, without the braces, or `null` when
+    /// it writes none or a heading before it took the same one: the id
+    /// [renderMarkdown] gives it.
+    id: string | null,
+};
+
+/// The headings in `text`, written in Markdown, in the order they come:
+/// for a table of contents beside the text that [renderMarkdown] gives.
+/// Each has the level, words and id [renderMarkdown] gives the same
+/// heading, with the same `topHeading`, so an entry's link goes to its
+/// heading. A heading in a quote or a list is listed too. Only 1 to 6
+/// are levels for `topHeading`, and anything else panics.
+///
+/// ```sk8
+/// // [{ level: 2, text: 'Install', id: 'install' }, { level: 3, text: 'By hand', id: null }]
+/// constant contents = listHeadings('# Install {#install}\n\n## By hand', topHeading = 2);
+/// ```
+export constant listHeadings = (text: string, topHeading: integer = 1): Heading[] => native;

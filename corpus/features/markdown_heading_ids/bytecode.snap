@@ -19,28 +19,40 @@ fn index.linesOf (src/index.sk8) params=1 captures=0 frame=10
    10  Move r4, r7
    11  Return r4
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=14
-    ; r0=arg0 r1=arg1 r2=written r3=written
+fn index.main (src/index.sk8) params=0 captures=0 frame=24
+    ; r0=arg0 r1=arg1 r2=arg2 r3=arg0 r4=arg1 r5=arg2 r6=written r7=written
     0  LoadGlobal r0, g15 notes             ; 18:41
-    1  Copy r6, r0
-    2  Call r6, @skate.markdown.renderMarkdown#default.topHeading ; 18:26
-    3  Move r1, r6
-    4  Move r7, r0                          ; 18:41
-    5  Move r8, r1                          ; 18:26
-    6  Call r7, @skate.markdown.renderMarkdown
-    7  Move r5, r7
-    8  Call r5, index.linesOf               ; 18:18
-    9  Move r2, r5
-   10  LoadConst r10, "## Field defaults {#field-defaults}" ; 20:39
-   11  LoadInt r11, 2                       ; 20:91
-   12  Call r10, @skate.markdown.renderMarkdown ; 20:24
-   13  Move r9, r10
-   14  Call r9, index.linesOf               ; 20:16
-   15  Move r3, r9
-   16  Move r12, r3
-   17  Move r13, r2                         ; 18:18
-   18  MakeRecord r4, { moved: string[], written: string[] }, r12 ; 17:12
-   19  Return r4
+    1  Copy r10, r0
+    2  Call r10, @skate.markdown.renderMarkdown#default.topHeading ; 18:26
+    3  Move r1, r10
+    4  Copy r11, r0                         ; 18:41
+    5  Copy r12, r1                         ; 18:26
+    6  Call r11, @skate.markdown.renderMarkdown#default.linkHeadings
+    7  Move r2, r11
+    8  Move r13, r0                         ; 18:41
+    9  Move r14, r1                         ; 18:26
+   10  Move r15, r2
+   11  Call r13, @skate.markdown.renderMarkdown
+   12  Move r9, r13
+   13  Call r9, index.linesOf               ; 18:18
+   14  Move r6, r9
+   15  LoadConst r3, "## Field defaults {#field-defaults}" ; 20:39
+   16  LoadInt r4, 2                        ; 20:91
+   17  Copy r17, r3                         ; 20:39
+   18  Copy r18, r4                         ; 20:91
+   19  Call r17, @skate.markdown.renderMarkdown#default.linkHeadings ; 20:24
+   20  Move r5, r17
+   21  Move r19, r3                         ; 20:39
+   22  Move r20, r4                         ; 20:91
+   23  Move r21, r5                         ; 20:24
+   24  Call r19, @skate.markdown.renderMarkdown
+   25  Move r16, r19
+   26  Call r16, index.linesOf              ; 20:16
+   27  Move r7, r16
+   28  Move r22, r7
+   29  Move r23, r6                         ; 18:18
+   30  MakeRecord r8, { moved: string[], written: string[] }, r22 ; 17:12
+   31  Return r8
 
 fn index.notes (src/index.sk8) params=0 captures=0 frame=1
     0  LoadConst r0, "## Field defaults {#field-defaults}\n\n## Two words {#a b}\n\n## Classy {.class}\n\n## First {#again}\n\n## Second {#again}\n\n## Install it\n" ; 11:18

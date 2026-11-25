@@ -1,0 +1,24 @@
+// feature: `listHeadings` gives a Markdown text's headings in order, each with its level after `topHeading`, its words without their markup, and the id `renderMarkdown` gives it (`null` without a written `{#id}`, and on a heading that repeats an earlier one's); `renderMarkdown(…, linkHeadings = true)` ends each heading that has an id with a link to it, and leaves one without an id as it was
+// describes: "@skate.markdown.sk8"
+// expect: { atOne: [Heading { level: 1, text: 'A', id: null }, Heading { level: 2, text: 'B', id: 'b' }], linked: ['<h1 id="Run_it-2">Run <code>skate</code> <em>now</em>, see <a href="https://example.com">the guide</a> <a class="heading-link" href="#Run_it-2" aria-label="Link to this section">#</a></h1>', '<h2>Tom &amp; Jerry</h2>', '<h2 id="again">First <a class="heading-link" href="#again" aria-label="Link to this section">#</a></h2>', '<h2>Second</h2>', '<h6 id="deep">Deep <a class="heading-link" href="#deep" aria-label="Link to this section">#</a></h6>', ''], listed: [Heading { level: 2, text: 'Run skate now, see the guide', id: 'Run_it-2' }, Heading { level: 3, text: 'Tom & Jerry', id: null }, Heading { level: 3, text: 'First', id: 'again' }, Heading { level: 3, text: 'Second', id: null }, Heading { level: 6, text: 'Deep', id: 'deep' }] }
+
+import @skate.html [Html];
+import @skate.markdown [Heading, listHeadings, renderMarkdown];
+
+// A heading with a code span, emphasis and a link, and an id with every
+// kind of character an id may hold; one with an entity and no id; the
+// same id twice; and the deepest level, which `topHeading = 2` would
+// take past `<h6>`.
+constant notes = '# Run `skate` *now*, see [the guide](https://example.com) {#Run_it-2}\n\n## Tom &amp; Jerry\n\n## First {#again}\n\n## Second {#again}\n\n###### Deep {#deep}\n';
+
+// Markup split into its lines, to compare them one by one.
+constant linesOf = (markup: Html): string[] => `{markup}`.split('\n');
+
+export constant main = (): { atOne: Heading[], linked: string[], listed: Heading[] } => {
+    return {
+        listed: listHeadings(notes, topHeading = 2),
+        // `topHeading` left out: `#` is level 1.
+        atOne: listHeadings('# A\n\n## B {#b}\n'),
+        linked: linesOf(renderMarkdown(notes, linkHeadings = true)),
+    };
+};
