@@ -5,8 +5,8 @@
 use crate::attrs::{ANIMATION_ELEMENTS, AttrKind, LibraryAttr, Reading, Refusal, classify};
 use crate::url::{self, SCRIPT_SCHEMES};
 use crate::{
-    Context, DataHelp, DataRead, Fix, Hole, HtmlError, Item, Loc, Parsed, Segment, VOID_ELEMENTS,
-    WholeAttribute,
+    Context, DataHelp, DataRead, Fix, Hole, HtmlError, Item, Loc, Parsed, Segment, TriggerHelp,
+    VOID_ELEMENTS, WholeAttribute,
 };
 
 /// Elements the spec no longer defines that browsers still treat as
@@ -143,6 +143,9 @@ struct PendingDataHelp {
     name_end: usize,
     reads: Vec<PendingRead>,
     script_prefixes: Vec<usize>,
+    /// The error for a hole in `hx-trigger` outside a filter, and the
+    /// units of the attribute's value, for a [`TriggerHelp`].
+    trigger: Option<(usize, std::ops::Range<usize>)>,
 }
 
 /// What a hole a client library reads is inside, for an example value
@@ -325,6 +328,7 @@ impl Parser {
             helps: Vec::new(),
             fix: None,
             data_help: None,
+            trigger_help: None,
         });
         self.errors.len() - 1
     }
@@ -492,7 +496,7 @@ impl Parser {
             }
         };
         self.check_meta_content(&seen);
-        self.finish_data_help(lt, &seen);
+        self.finish_data_help(lt, &name, &seen);
 
         let void = VOID_ELEMENTS.contains(&name.as_str());
         if let Some(space_start) = self_closing {
@@ -1138,7 +1142,9 @@ impl Parser {
                     let at_start = first == Some(i);
                     let json = attr.reading == Reading::Json && !script && !at_start;
                     let e = if text {
-                        self.trigger_hole(attr, segment, element, attribute)
+                        let e = self.trigger_hole(attr, segment, element, attribute);
+                        self.data_help.trigger.get_or_insert((e, value.clone()));
+                        e
                     } else {
                         self.library_hole(
                             attr,
@@ -1295,12 +1301,24 @@ impl Parser {
     /// Gives the first error for a hole a client library would run the
     /// tag rewritten to read every such hole from `data-*` attributes,
     /// now that the tag (from unit `lt`) has been read.
-    fn finish_data_help(&mut self, lt: usize, seen: &[(String, Loc)]) {
+    fn finish_data_help(&mut self, lt: usize, name: &str, seen: &[(String, Loc)]) {
         let pending = std::mem::take(&mut self.data_help);
+        let at = |parser: &Self, i: usize| parser.loc(i, i + 1);
+        if let Some((error, value)) = &pending.trigger {
+            let rest = if VOID_ELEMENTS.contains(&name) {
+                String::new()
+            } else {
+                format!("…</{name}>")
+            };
+            self.errors[*error].trigger_help = Some(TriggerHelp {
+                tag: (at(self, lt), at(self, self.pos - 1)),
+                value: (at(self, value.start), at(self, value.end - 1)),
+                rest,
+            });
+        }
         let Some(error) = pending.error else {
             return;
         };
-        let at = |parser: &Self, i: usize| parser.loc(i, i + 1);
         let help = DataHelp {
             tag: (at(self, lt), at(self, self.pos - 1)),
             insert: at(self, pending.name_end),

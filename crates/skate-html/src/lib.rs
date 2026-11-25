@@ -179,6 +179,24 @@ pub struct HtmlError {
     /// `data-*` attributes. Only the caller knows each hole's
     /// expression, which names its attribute.
     pub data_help: Option<DataHelp>,
+    /// A help the caller can write in place of the last of `helps`:
+    /// the start tag as written, twice, with its `hx-trigger` value
+    /// replaced by fixed text. Only the caller has the tag's text.
+    pub trigger_help: Option<TriggerHelp>,
+}
+
+/// A start tag whose `hx-trigger` value the help replaces with fixed
+/// text, choosing between two whole templates.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TriggerHelp {
+    /// The start of the `<` that opens the tag, and the end of the `>`
+    /// that closes it.
+    pub tag: (Loc, Loc),
+    /// The start of the value's first character and the end of its last.
+    pub value: (Loc, Loc),
+    /// What follows the start tag in the help: `…</div>`, or nothing
+    /// for a void element.
+    pub rest: String,
 }
 
 /// A start tag rewritten to read the values of the holes a client

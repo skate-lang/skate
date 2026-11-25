@@ -448,7 +448,13 @@ impl Checker<'_> {
         let rewritten = error
             .data_help
             .as_ref()
-            .and_then(|help| self.data_help(node, sources, values, help));
+            .and_then(|help| self.data_help(node, sources, values, help))
+            .or_else(|| {
+                error
+                    .trigger_help
+                    .as_ref()
+                    .and_then(|help| trigger_help(node, sources, help))
+            });
         let kept = error.helps.len() - usize::from(rewritten.is_some());
         for help in &error.helps[..kept] {
             diagnostic = diagnostic.help(help.clone());
@@ -552,6 +558,30 @@ impl Checker<'_> {
         };
         Some(format!("pass {what} and read it there:\n{out}"))
     }
+}
+
+/// The help that shows the start tag as written, twice, with its
+/// `hx-trigger` value replaced by fixed text, choosing between them:
+/// ``(isFast) ? html`<div hx-get="/clock" hx-trigger="every 1s">…</div>` : …``.
+fn trigger_help(
+    node: &SyntaxNode,
+    sources: &[Source],
+    help: &skate_html::TriggerHelp,
+) -> Option<String> {
+    let source = node.ancestors().last()?.text().to_string();
+    let span = |loc: &Loc| place(sources, loc.segment, &loc.range);
+    let (tag, value) = (
+        span(&help.tag.0).start..span(&help.tag.1).end,
+        span(&help.value.0).start..span(&help.value.1).end,
+    );
+    let before = source.get(tag.start..value.start)?;
+    let after = source.get(value.end..tag.end)?;
+    let write = |trigger: &str| format!("html`{before}{trigger}{after}{}`", help.rest);
+    Some(format!(
+        "write the trigger as fixed text, choosing between whole templates if it varies:\n(isFast) ? {} : {}",
+        write("every 1s"),
+        write("every 10s")
+    ))
 }
 
 /// The last name of a hole that is a name or a field path
