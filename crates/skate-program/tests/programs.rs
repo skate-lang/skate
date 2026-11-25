@@ -1,6 +1,7 @@
 //! Runs each program in `corpus/vm`: in `ok/`, `main`'s result is
-//! snapshotted; in `err/`, the error that stops the load or the run; in
-//! `limits/`, the same under small limits.
+//! compared with the one its `expect.txt` declares; in `err/`, the
+//! error that stops the load or the run is snapshotted; in `limits/`,
+//! the same under small limits.
 
 use std::time::Duration;
 
@@ -45,14 +46,115 @@ fn run_on_this_thread(config: &std::path::Path, limits: Limits) -> Result<String
     Ok(run.render(&value))
 }
 
+/// Runs `main` from `compiled`, on a thread with a worker's stack, as
+/// [`run_with`] does: with its source when `program` is there, and with
+/// none when it was read back from a file.
+fn run_compiled(
+    project: &Project,
+    compiled: skate_program::Compiled,
+    program: Option<skate_semantics::Program>,
+) -> Result<String, String> {
+    let directory = project.root.clone();
+    let parameters = skate_program::development_parameters(project)?;
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(move || {
+            let limits = Limits::default();
+            let loaded = skate_program::load_compiled(
+                compiled,
+                program,
+                skate_std::natives(),
+                limits,
+                &parameters,
+                directory,
+            )
+            .map_err(|error| error.to_string())?;
+            let main = loaded.entry_function("main").expect("a `main`");
+            let mut run = loaded.run(limits);
+            let value = run
+                .call(main, Vec::new())
+                .map_err(|trap| trap.to_string())?;
+            Ok(run.render(&value))
+        })
+        .expect("a thread")
+        .join()
+        .expect("the run finished")
+}
+
+/// Each program in `corpus/vm/ok`, checked once, gives the result its
+/// `expect.txt` says, written by hand: run from its source, and run
+/// from a compiled file, its bytes written and read back and loaded
+/// with no source at hand, so the file keeps everything a run needs.
+/// And the two reachability walks, over the intermediate form and over
+/// the bytecode, keep the same functions: a `.sk8r`'s listing shows
+/// what the source's intermediate form shows.
 #[test]
 fn programs_produce_their_results() {
-    insta::glob!("../../../corpus/vm/ok", "*/skate.toml", |config| {
-        match run(config) {
-            Ok(result) => insta::assert_snapshot!(result),
-            Err(error) => panic!("{error}"),
-        }
-    });
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/vm/ok");
+    let mut configs: Vec<std::path::PathBuf> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().path().join("skate.toml"))
+        .filter(|config| config.is_file())
+        .collect();
+    configs.sort();
+    assert!(
+        configs.len() > 10,
+        "only {} programs were tried",
+        configs.len()
+    );
+    for config in &configs {
+        let name = config.parent().unwrap().display();
+        let expect = config.with_file_name("expect.txt");
+        let expected = std::fs::read_to_string(&expect)
+            .unwrap_or_else(|error| panic!("{}: {error}", expect.display()));
+        let expected = expected.strip_suffix('\n').unwrap_or(&expected);
+        let project = Project::from_config(config).unwrap();
+        let (program, analysis) = skate_program::analyze(&project, skate_program::Tests::LeaveOut)
+            .unwrap_or_else(|error| panic!("{name}: {error}"));
+        let module = &analysis.module;
+        let mut from_intermediate: Vec<&str> = module
+            .symbols
+            .iter()
+            .zip(skate_semantics::reach::reachable(module))
+            .filter_map(|(symbol, reached)| reached.then_some(symbol.as_str()))
+            .collect();
+        let (compiled, program) = skate_program::compile_analysed(
+            &project,
+            program,
+            &analysis,
+            skate_program::Tests::LeaveOut,
+        )
+        .unwrap_or_else(|error| panic!("{name}: {error}"));
+        let mut from_bytecode: Vec<&str> = compiled
+            .code
+            .functions
+            .iter()
+            .zip(skate_bytecode::reachable(&compiled.code))
+            .filter_map(|(function, reached)| reached.then_some(function.symbol.as_str()))
+            .collect();
+        from_intermediate.sort_unstable();
+        from_bytecode.sort_unstable();
+        assert_eq!(
+            from_bytecode, from_intermediate,
+            "{name}: the bytecode and the intermediate form reach different functions"
+        );
+
+        let bytes = compiled.to_bytes();
+        let from_source = run_compiled(&project, compiled, Some(program));
+        assert_eq!(
+            from_source.as_deref(),
+            Ok(expected),
+            "{name}: run from its source"
+        );
+        let read = skate_program::Compiled::from_bytes(&bytes)
+            .unwrap_or_else(|error| panic!("{name}: {error}"));
+        let from_file = run_compiled(&project, read, None);
+        assert_eq!(
+            from_file.as_deref(),
+            Ok(expected),
+            "{name}: run from a compiled file"
+        );
+    }
 }
 
 #[test]
@@ -120,62 +222,6 @@ fn a_bug_in_a_native_stops_only_its_run() {
     );
     // The run's state can't be trusted any more: it stays stopped.
     assert_eq!(run.call(main, Vec::new()).unwrap_err(), trap);
-}
-
-/// Runs `main` from a program loaded from the bytes of a `.sk8r`: compiled,
-/// written, read back and loaded with no source at hand.
-fn run_from_file(config: &std::path::Path) -> Result<String, String> {
-    let config = config.to_path_buf();
-    std::thread::Builder::new()
-        .stack_size(16 * 1024 * 1024)
-        .spawn(move || {
-            let limits = Limits::default();
-            let project = Project::from_config(&config).unwrap();
-            let parameters = skate_program::development_parameters(&project)?;
-            let bytes = skate_program::compile(&project)
-                .map_err(|error| error.to_string())?
-                .to_bytes();
-            let compiled =
-                skate_program::Compiled::from_bytes(&bytes).map_err(|e| e.to_string())?;
-            let loaded = skate_program::load_compiled(
-                compiled,
-                None,
-                skate_std::natives(),
-                limits,
-                &parameters,
-                project.root.clone(),
-            )
-            .map_err(|error| error.to_string())?;
-            let main = loaded.entry_function("main").expect("a `main`");
-            let mut run = loaded.run(limits);
-            let value = run
-                .call(main, Vec::new())
-                .map_err(|trap| trap.to_string())?;
-            Ok(run.render(&value))
-        })
-        .expect("a thread")
-        .join()
-        .expect("the run finished")
-}
-
-/// Every program gives the same result run from a compiled file as from
-/// its source: the file keeps everything a run needs, and nothing a run
-/// reads from the source is missing without it.
-#[test]
-fn every_program_runs_the_same_from_a_compiled_file() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/vm/ok");
-    let mut count = 0;
-    for entry in std::fs::read_dir(dir).unwrap() {
-        let config = entry.unwrap().path().join("skate.toml");
-        if !config.is_file() {
-            continue;
-        }
-        let from_source = run(&config);
-        let from_file = run_from_file(&config);
-        assert_eq!(from_file, from_source, "{}", config.display());
-        count += 1;
-    }
-    assert!(count > 10, "only {count} programs were tried");
 }
 
 /// The ways a file isn't a program this Skate can run, each its own
@@ -259,44 +305,6 @@ fn a_program_calling_a_missing_native_is_refused() {
         shown.contains(&format!("and {} more", names.len() - 5)),
         "{shown}"
     );
-}
-
-/// The two reachability walks, over the intermediate form and over the
-/// bytecode, keep the same functions for every program: a `.sk8r`'s
-/// listing shows what the source's intermediate form shows.
-#[test]
-fn both_forms_reach_the_same_functions() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/vm/ok");
-    let mut count = 0;
-    for entry in std::fs::read_dir(dir).unwrap() {
-        let config = entry.unwrap().path().join("skate.toml");
-        if !config.is_file() {
-            continue;
-        }
-        let project = Project::from_config(&config).unwrap();
-        let (_, analysis) =
-            skate_program::analyze(&project, skate_program::Tests::LeaveOut).unwrap();
-        let module = &analysis.module;
-        let mut from_intermediate: Vec<&str> = module
-            .symbols
-            .iter()
-            .zip(skate_semantics::reach::reachable(module))
-            .filter_map(|(symbol, reached)| reached.then_some(symbol.as_str()))
-            .collect();
-        let compiled = skate_program::compile(&project).unwrap();
-        let mut from_bytecode: Vec<&str> = compiled
-            .code
-            .functions
-            .iter()
-            .zip(skate_bytecode::reachable(&compiled.code))
-            .filter_map(|(function, reached)| reached.then_some(function.symbol.as_str()))
-            .collect();
-        from_intermediate.sort_unstable();
-        from_bytecode.sort_unstable();
-        assert_eq!(from_bytecode, from_intermediate, "{}", config.display());
-        count += 1;
-    }
-    assert!(count > 10, "only {count} programs were tried");
 }
 
 /// An embedded file is read when the program is compiled, and is part of

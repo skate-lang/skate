@@ -1,7 +1,7 @@
 //! `skate build` as a program: what it writes and where, the level rule
 //! (forward, or sideways between bytecode's two forms, never back), and
 //! each refusal's fix. That a `.sk8r` runs the same as its source is
-//! `skate-program`'s `every_program_runs_the_same_from_a_compiled_file`;
+//! `skate-program`'s `programs_produce_their_results`;
 //! serving one is `skate-serve`'s
 //! `serves_a_compiled_file_without_the_source_or_its_settings`.
 
