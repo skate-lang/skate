@@ -1,0 +1,48 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a value for Alpine or htmx code goes in a `data-*` attribute, escaped as text, and the code reads it from there, so a hostile value stays a string; holes in htmx's attributes that aren't code, and outside an `hx-trigger` filter, are escaped as any attribute"
+---
+fn index.greet (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=name
+    0  LoadConst r3, "<button"              ; 10:5
+    1  Escape r4, r0, Attribute whole "data-name" ; 10:30
+    2  ConcatStr r2, r3, r4                 ; 10:5
+    3  LoadConst r5, " x-on:click=\"greet($el.dataset.name)\">Greet</button>"
+    4  ConcatStr r1, r2, r5
+    5  Return r1
+
+fn index.like (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=id
+    0  LoadConst r3, "<button hx-post=\"/like\"" ; 15:5
+    1  Escape r4, r0, Attribute whole "data-id" ; 15:44
+    2  ConcatStr r2, r3, r4                 ; 15:5
+    3  LoadConst r5, " hx-vals='js:{\"id\": this.dataset.id}'>Like</button>"
+    4  ConcatStr r1, r2, r5
+    5  Return r1
+
+fn index.poll (src/index.sk8) params=2 captures=0 frame=11
+    ; r0=seconds r1=row
+    0  LoadConst r6, "<div hx-get=\"/clock\" hx-trigger=\"every " ; 19:5
+    1  Escape r7, r0, Attribute             ; 19:50
+    2  ConcatStr r5, r6, r7                 ; 19:5
+    3  LoadConst r8, "s\" hx-target=\"#row-"
+    4  ConcatStr r4, r5, r8
+    5  Escape r9, r1, Attribute             ; 19:78
+    6  ConcatStr r3, r4, r9                 ; 19:5
+    7  LoadConst r10, "\"></div>"
+    8  ConcatStr r2, r3, r10
+    9  Return r2
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=8
+    0  LoadConst r4, "');alert(1);('"       ; 26:18
+    1  Call r4, index.greet                 ; 26:12
+    2  Move r1, r4
+    3  LoadConst r5, "1\", \"role\": \"admin" ; 27:16
+    4  Call r5, index.like                  ; 27:11
+    5  Move r2, r5
+    6  LoadConst r6, "5\""                  ; 28:16
+    7  LoadConst r7, "7 <b>"                ; 28:22
+    8  Call r6, index.poll                  ; 28:11
+    9  Move r3, r6
+   10  MakeRecord r0, { greet: Html, like: Html, poll: Html }, r1 ; 25:7
+   11  Return r0

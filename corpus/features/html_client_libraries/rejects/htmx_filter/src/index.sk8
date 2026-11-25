@@ -1,0 +1,10 @@
+// feature: a hole in an `hx-trigger` filter is refused, since htmx runs what is inside `[…]` as JavaScript, while the poll's timing beside it is text
+// describes: "language/templates"
+// expect: error E0656
+
+import @skate.html [Html, html];
+
+constant search = (seconds: string, key: string): Html =>
+    html`<input hx-get="/search" hx-trigger="every {seconds}s, keyup[key == '{key}']" />`;
+
+export constant main = (): Html => search('5', 'Enter');

@@ -1,0 +1,19 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a value for Alpine or htmx code goes in a `data-*` attribute, escaped as text, and the code reads it from there, so a hostile value stays a string; holes in htmx's attributes that aren't code, and outside an `hx-trigger` filter, are escaped as any attribute"
+---
+fn index.greet(name%0: string): Html {
+    return add(add("<button", escape(name%0 @attribute whole " data-name")), " x-on:click=\"greet($el.dataset.name)\">Greet</button>")
+}
+
+fn index.like(id%0: string): Html {
+    return add(add("<button hx-post=\"/like\"", escape(id%0 @attribute whole " data-id")), " hx-vals='js:{\"id\": this.dataset.id}'>Like</button>")
+}
+
+fn index.poll(seconds%0: string, row%1: string): Html {
+    return add(add(add(add("<div hx-get=\"/clock\" hx-trigger=\"every ", escape(seconds%0 @attribute)), "s\" hx-target=\"#row-"), escape(row%1 @attribute)), "\"></div>")
+}
+
+fn index.main(): { greet: Html, like: Html, poll: Html } {
+    return record { call index.greet("');alert(1);('"), call index.like("1\", \"role\": \"admin"), call index.poll("5\"", "7 <b>") }
+}
