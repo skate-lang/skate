@@ -7,6 +7,7 @@
 //! a gap is a failure unless the allowlist excuses it with a reason.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
 
 use skate_conformance::{corpora, emitted_ops, node_kinds};
 
@@ -22,41 +23,59 @@ type Measured = (
     BTreeMap<&'static str, BTreeSet<String>>,
 );
 
-fn measure() -> Measured {
-    let mut kinds: BTreeMap<&'static str, BTreeSet<&'static str>> = BTreeMap::new();
-    let mut ops: BTreeMap<&'static str, BTreeSet<String>> = BTreeMap::new();
-    for (stage, paths) in corpora() {
-        let seen = kinds.entry(stage).or_default();
-        ops.entry(stage).or_default();
-        for path in &paths {
-            if path.extension().is_some_and(|e| e == "sk8") {
-                let text = std::fs::read_to_string(path).unwrap();
-                seen.extend(node_kinds(&text));
-                continue;
-            }
-            let Ok(project) = skate_semantics::Project::from_config(path) else {
-                continue;
-            };
-            let Ok(program) = skate_semantics::Program::load(&project) else {
-                continue;
-            };
-            for info in program.infos.iter().filter(|info| !info.is_std) {
-                seen.extend(node_kinds(&program.files.get(info.id).text));
-            }
-            let analysis = skate_semantics::analyze(&program);
-            if analysis
-                .diagnostics
-                .iter()
-                .any(|d| d.level == skate_diagnostics::Level::Error)
-            {
-                continue;
-            }
-            ops.entry(stage)
-                .or_default()
-                .extend(emitted_ops(&program, &analysis));
+///
+/// Measured once for all four tests, which read the same numbers, and a
+/// project per core.
+fn measure() -> &'static Measured {
+    static MEASURED: std::sync::LazyLock<Measured> = std::sync::LazyLock::new(|| {
+        let mut kinds: BTreeMap<&'static str, BTreeSet<&'static str>> = BTreeMap::new();
+        let mut ops: BTreeMap<&'static str, BTreeSet<String>> = BTreeMap::new();
+        let mut projects: Vec<(&'static str, PathBuf)> = Vec::new();
+        for (stage, paths) in corpora() {
+            kinds.entry(stage).or_default();
+            ops.entry(stage).or_default();
+            projects.extend(paths.into_iter().map(|path| (stage, path)));
         }
+        let measured =
+            skate_conformance::run_on_every_core(&projects, |(_, path)| measure_one(path));
+        for ((stage, path), reached) in projects.iter().zip(measured) {
+            let (seen, emitted) =
+                reached.unwrap_or_else(|| panic!("{}: measuring it panicked", path.display()));
+            kinds.entry(stage).or_default().extend(seen);
+            ops.entry(stage).or_default().extend(emitted);
+        }
+        (kinds, ops)
+    });
+    &MEASURED
+}
+
+/// The node kinds one project or file reaches, and the instructions it
+/// compiles to: none for a project that doesn't load or check cleanly.
+fn measure_one(path: &Path) -> (BTreeSet<&'static str>, BTreeSet<String>) {
+    let mut seen = BTreeSet::new();
+    if path.extension().is_some_and(|e| e == "sk8") {
+        let text = std::fs::read_to_string(path).unwrap();
+        seen.extend(node_kinds(&text));
+        return (seen, BTreeSet::new());
     }
-    (kinds, ops)
+    let Ok(project) = skate_semantics::Project::from_config(path) else {
+        return (seen, BTreeSet::new());
+    };
+    let Ok(program) = skate_semantics::Program::load(&project) else {
+        return (seen, BTreeSet::new());
+    };
+    for info in program.infos.iter().filter(|info| !info.is_std) {
+        seen.extend(node_kinds(&program.files.get(info.id).text));
+    }
+    let analysis = skate_semantics::analyze(&program);
+    if analysis
+        .diagnostics
+        .iter()
+        .any(|d| d.level == skate_diagnostics::Level::Error)
+    {
+        return (seen, BTreeSet::new());
+    }
+    (seen, emitted_ops(&program, &analysis))
 }
 
 /// One line per waiver: `<stage> <element> -- <reason>`.
@@ -170,7 +189,7 @@ fn the_coverage_matrix() {
     let waived = allowlist();
     let total = skate_syntax::SyntaxKind::NODES.len();
     let mut out = String::new();
-    for (stage, seen) in &kinds {
+    for (stage, seen) in kinds {
         let reached = skate_syntax::SyntaxKind::NODES
             .iter()
             .filter(|kind| seen.contains(format!("{kind:?}").as_str()))
