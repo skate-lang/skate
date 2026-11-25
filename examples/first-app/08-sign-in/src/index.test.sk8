@@ -4,7 +4,7 @@
 
 import @skate.http [Headers, Request, Response];
 import @skate.session [SessionStore];
-import @skate.sql [Database];
+import @skate.sql [sql, Database];
 import @skate.test [assert, assertEqual, createResponse, describe, test];
 import index [app, Context, Visitor];
 
@@ -32,9 +32,21 @@ constant get = (context: Context, path: string, cookie: string = ''): Response =
 constant post = (context: Context, path: string, cookie: string = ''): Response =>
     send(context, Request.create('POST', path, headers = Headers({ cookie })));
 
-// What a browser sends when the sign-in form is filled in.
-constant signIn = (context: Context, name: string): Response =>
-    send(context, Request.create('POST', '/sign-in').setForm(type { name: string }, { name }));
+// What a browser sends when the sign-up or sign-in form is filled in.
+// A form's fields are text: the password is a plain `string` here.
+type Filled = { name: string, password: string };
+
+constant signUp = (context: Context, name: string, password: string): Response =>
+    send(context, Request.create('POST', '/sign-up').setForm(Filled, { name, password }));
+
+constant signIn = (context: Context, name: string, password: string): Response =>
+    send(context, Request.create('POST', '/sign-in').setForm(Filled, { name, password }));
+
+// A visitor with an account, signed in: the cookie their browser keeps.
+constant signInAs = (context: Context, name: string): string => {
+    signUp(context, name, 'correct horse');
+    return readCookie(signIn(context, name, 'correct horse'));
+};
 
 // The cookie a browser keeps from a response, as it sends it back:
 // `name=value`, without the attributes after the first `;`.
@@ -44,27 +56,89 @@ constant readCookie = (sent: Response): string =>
 // A body is `bytes`; these are text the app wrote.
 constant readText = (sent: Response): string => string(sent.body) ?? panic('the body is text');
 
+describe('signing up', () => {
+    test('keeps the account, and sends the visitor to sign in', () => {
+        constant context = createContext();
+        constant sent = signUp(context, ' Ada ', 'correct horse');
+        assertEqual(sent.status, 303);
+        assertEqual(sent.headers.get('location'), '/sign-in');
+        // Only the hash is kept, made with this release's settings.
+        constant stored = context.db.fetchOne(
+            string,
+            sql`SELECT password_hash FROM accounts WHERE name = 'Ada'`,
+        ) ??
+            panic('the account is kept');
+        assert(stored.startsWith('$pbkdf2-sha512$i=220000,'));
+        assert(stored.contains('correct horse') == false);
+    });
+    test('refuses a name that\'s taken, and keeps the first account', () => {
+        constant context = createContext();
+        signUp(context, 'Ada', 'correct horse');
+        constant sent = signUp(context, 'Ada', 'battery staple');
+        assertEqual(sent.status, 409);
+        assertEqual(readText(sent), 'the name Ada is taken');
+        assertEqual(signIn(context, 'Ada', 'correct horse').status, 303);
+        assertEqual(signIn(context, 'Ada', 'battery staple').status, 403);
+    });
+    test('refuses an empty name and a short password', () => {
+        constant sent = signUp(createContext(), '   ', 'horse');
+        assertEqual(sent.status, 422);
+        assertEqual(
+            readText(sent),
+            '`/name` can\'t be empty; `/password` needs 8 characters or more',
+        );
+    });
+});
+
 describe('signing in', () => {
     test('keeps the visitor in a session', () => {
         constant context = createContext();
-        constant sent = signIn(context, ' Ada ');
+        signUp(context, 'Ada', 'correct horse');
+        constant sent = signIn(context, ' Ada ', 'correct horse');
         assertEqual(sent.status, 303);
         assertEqual(sent.headers.get('location'), '/');
         assert(readText(get(context, '/', readCookie(sent))).contains('<p>Signed in as Ada.</p>'));
     });
-    test('refuses an empty name', () => {
-        constant sent = signIn(createContext(), '   ');
-        assertEqual(sent.status, 422);
-        assertEqual(readText(sent), '`/name` can\'t be empty');
+    test('refuses a wrong password and an unknown name alike', () => {
+        constant context = createContext();
+        signUp(context, 'Ada', 'correct horse');
+        constant wrong = signIn(context, 'Ada', 'Correct horse');
+        constant unknown = signIn(context, 'Grace', 'correct horse');
+        assertEqual(wrong.status, 403);
+        assertEqual(readText(wrong), 'wrong name or password');
+        assertEqual(unknown.status, 403);
+        assertEqual(readText(unknown), 'wrong name or password');
+        assertEqual(wrong.headers.get('set-cookie'), null);
+        assertEqual(unknown.headers.get('set-cookie'), null);
+    });
+    test('replaces a hash made with older settings', () => {
+        constant context = createContext();
+        // 'Correct Horse', hashed with 1,000 iterations, not 220,000.
+        constant older = '$pbkdf2-sha512$i=1000,l=32$AAECAwQFBgcICQoLDA0ODw$mOhMEwdJcyu7ncDalB8xm+BmHGx/V8ugy/XBu5I+cJ8';
+        context.db.execute(
+            sql`INSERT INTO accounts (name, password_hash) VALUES ('Ada', {older})`,
+        ) ??
+            panic('the account is kept');
+        assertEqual(signIn(context, 'Ada', 'Correct Horse').status, 303);
+        constant stored = context.db.fetchOne(
+            string,
+            sql`SELECT password_hash FROM accounts WHERE name = 'Ada'`,
+        ) ??
+            panic('the account is kept');
+        assert(stored.startsWith('$pbkdf2-sha512$i=220000,'));
+        assertEqual(signIn(context, 'Ada', 'Correct Horse').status, 303);
     });
     test('is offered to a visitor who isn\'t signed in', () => {
-        assert(readText(get(createContext(), '/')).contains('<a href="/sign-in">Sign in</a>'));
+        constant home = readText(get(createContext(), '/'));
+        assert(home.contains('<a href="/sign-in">Sign in</a> or <a href="/sign-up">sign up</a>'));
     });
     test('ends at signing out', () => {
         constant context = createContext();
-        constant cookie = readCookie(signIn(context, 'Ada'));
+        constant cookie = signInAs(context, 'Ada');
+        assert(readText(get(context, '/', cookie)).contains('Signed in as Ada.'));
         assertEqual(post(context, '/sign-out', cookie).status, 303);
         assert(readText(get(context, '/', cookie)).contains('Signed in') == false);
+        assertEqual(post(context, '/hello', cookie).headers.get('location'), '/sign-in');
     });
 });
 
@@ -78,8 +152,8 @@ describe('saying hello', () => {
     });
     test('keeps the visitor\'s name, newest first, and sends them to the greeting', () => {
         constant context = createContext();
-        post(context, '/hello', readCookie(signIn(context, 'Ada')));
-        constant sent = post(context, '/hello', readCookie(signIn(context, 'Grace')));
+        post(context, '/hello', signInAs(context, 'Ada'));
+        constant sent = post(context, '/hello', signInAs(context, 'Grace'));
         assertEqual(sent.headers.get('location'), '/hello/Grace');
         constant home = readText(get(context, '/'));
         assert(
@@ -103,6 +177,7 @@ describe('every page', () => {
         constant link = '<link rel="stylesheet" href="/site.css">';
         assert(readText(get(context, '/')).contains(link));
         assert(readText(get(context, '/sign-in')).contains(link));
+        assert(readText(get(context, '/sign-up')).contains(link));
         constant stylesheet = get(context, '/site.css');
         assertEqual(stylesheet.status, 200);
         assertEqual(stylesheet.headers.get('content-type'), 'text/css; charset=utf-8');

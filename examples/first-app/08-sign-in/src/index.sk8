@@ -1,7 +1,8 @@
+import @skate.crypto [hashPassword, verifyPassword];
 import @skate.embed [embedFile];
 import @skate.errors [Validator];
 import @skate.html [html, Html, Page];
-import @skate.http [Application, Handler, Request, Response, Route, Routes];
+import @skate.http [Application, Conflict, Forbidden, Handler, Request, Response, Route, Routes];
 import @skate.session [SessionStore];
 import @skate.sql [sql, Database];
 
@@ -26,14 +27,21 @@ export type Context = { db: Database, sessions: SessionStore<Visitor> };
 // who is signed in.
 type SignedIn extends Context = { visitor: Visitor };
 
-// What the sign-in form sends: its fields, by name.
-type SignInForm = { name: string };
+// What the sign-up and sign-in forms send: their fields, by name. A
+// `Secret` can't be shown, logged or compared by accident.
+type AccountForm = { name: string, password: Secret<string> };
 
-// What a name must be beyond its type: each rule is a path into the
-// form, what must hold, and what to tell the visitor when it doesn't.
-constant signInRules = Validator.create(SignInForm)
+// What a new account must be beyond its type: each rule is a path into
+// the form, what must hold, and what to tell the visitor when it
+// doesn't. `reveal` is the one way to what a `Secret` holds.
+constant signUpRules = Validator.create(AccountForm)
     .require('/name', (form) => form.name.trim().length > 0, 'can\'t be empty')
-    .require('/name', (form) => form.name.length <= 40, 'can be 40 characters at most');
+    .require('/name', (form) => form.name.length <= 40, 'can be 40 characters at most')
+    .require(
+        '/password',
+        (form) => form.password.reveal().length >= 8,
+        'needs 8 characters or more',
+    );
 
 // The greeting's page, as a route of its own, so a link to it can be
 // built: `helloRoute.fill({ name: 'Ada' })` is `'/hello/Ada'`.
@@ -65,7 +73,8 @@ constant renderHome = (visitor: Visitor | null, names: string[]): Html =>
     <ul>{names.map(renderName)}</ul>`,
     );
 
-constant renderSignInLink = (): Html => html`<p><a href="/sign-in">Sign in</a> to say hello.</p>`;
+constant renderSignInLink = (): Html =>
+    html`<p><a href="/sign-in">Sign in</a> or <a href="/sign-up">sign up</a> to say hello.</p>`;
 
 constant renderSignedIn = (visitor: Visitor): Html => html`<p>Signed in as {visitor.name}.</p>
 <form method="post" action="/hello"><button type="submit">Say hello</button></form>
@@ -80,12 +89,14 @@ constant renderName = (name: string): Html =>
 constant renderHello = (name: string): Html =>
     renderPage(`Hello, {name}!`, html`<p><a href="/">Back</a></p>`);
 
-constant renderSignIn = (): Html =>
+// The sign-up and sign-in pages: the same form, posted to `action`.
+constant renderAccountForm = (title: string, action: string): Html =>
     renderPage(
-        'Sign in',
-        html`<form method="post" action="/sign-in">
+        title,
+        html`<form method="post" action="{action}">
         <label>Your name <input name="name" required></label>
-        <button type="submit">Sign in</button>
+        <label>Password <input name="password" type="password" required></label>
+        <button type="submit">{title}</button>
     </form>`,
     );
 
@@ -113,24 +124,65 @@ constant handleHello = (
     response: Response,
 ): Result<Response, Error> => ok(response.setHtml(renderHello(request.params.name)));
 
+// `GET /sign-up`.
+constant handleSignUpPage = (request: Request, response: Response): Result<Response, Error> =>
+    ok(response.setHtml(renderAccountForm('Sign up', '/sign-up')));
+
+// `POST /sign-up`, from the sign-up form. A form that doesn't fit
+// `AccountForm`, or breaks a rule, is answered 422. Only the password's
+// hash is kept, never the password. The table allows each name once:
+// a name already taken adds no row, and is answered 409 with the
+// reason.
+constant handleSignUp = (
+    request: Request,
+    response: Response,
+    context: Context,
+): Result<Response, Error> => {
+    constant form = try request.decodeForm(AccountForm, rules = signUpRules);
+    constant name = form.name.trim();
+    constant passwordHash = hashPassword(form.password);
+    constant added = try context.db.execute(
+        sql`INSERT INTO accounts (name, password_hash) VALUES ({name}, {passwordHash})
+            ON CONFLICT (name) DO NOTHING`,
+    );
+    fail Conflict({ reason: `the name {name} is taken` }) if (added.affectedRows == 0);
+    return ok(response.redirect('/sign-in'));
+};
+
 // `GET /sign-in`.
 constant handleSignInPage = (request: Request, response: Response): Result<Response, Error> =>
-    ok(response.setHtml(renderSignIn()));
+    ok(response.setHtml(renderAccountForm('Sign in', '/sign-in')));
 
-// `POST /sign-in`, from the sign-in form. A form that doesn't fit
-// `SignInForm`, or breaks a rule, is answered 422. `lock` waits until
-// no other request is changing the session; `save` keeps the visitor
-// and sets the cookie, and `renew = true` gives the session a new
-// identifier, so one planted in the browser before signing in is
-// worthless.
+// `POST /sign-in`, from the sign-in form. `verifyPassword` is given the
+// stored hash, or `null` for a name with no account, and takes as long
+// either way; a wrong password and an unknown name get the same
+// answer, so the form doesn't say which names have an account. A hash
+// made with older settings is replaced while the password is at hand.
+// `lock` waits until no other request is changing the session; `save`
+// keeps the visitor and sets the cookie, and `renew = true` gives the
+// session a new identifier, so one planted in the browser before
+// signing in is worthless.
 constant handleSignIn = (
     request: Request,
     response: Response,
     context: Context,
 ): Result<Response, Error> => {
-    constant form = try request.decodeForm(SignInForm, rules = signInRules);
+    constant form = try request.decodeForm(AccountForm);
+    constant name = form.name.trim();
+    constant stored = try context.db.fetchOneOrNull(
+        string,
+        sql`SELECT password_hash FROM accounts WHERE name = {name}`,
+    );
+    constant checked = try verifyPassword(form.password, stored);
+    fail Forbidden({ reason: 'wrong name or password' }) if (checked == 'incorrect');
+    if (checked == 'outdated') {
+        constant passwordHash = hashPassword(form.password);
+        try context.db.execute(
+            sql`UPDATE accounts SET password_hash = {passwordHash} WHERE name = {name}`,
+        );
+    }
     constant session = try context.sessions.lock(request);
-    constant saved = try session.save(response, Visitor({ name: form.name.trim() }), renew = true);
+    constant saved = try session.save(response, Visitor({ name }), renew = true);
     return ok(saved.redirect('/'));
 };
 
@@ -183,6 +235,8 @@ constant handleGreeting = (
 constant routes = Routes.create(Context)
     .add('GET', '/', handleHome)
     .add('GET', '/hello/:name', handleHello)
+    .add('GET', '/sign-up', handleSignUpPage)
+    .add('POST', '/sign-up', handleSignUp)
     .add('GET', '/sign-in', handleSignInPage)
     .add('POST', '/sign-in', handleSignIn)
     .add('POST', '/sign-out', handleSignOut)
@@ -190,13 +244,22 @@ constant routes = Routes.create(Context)
     .addStep(requireVisitor)
     .add('POST', '/hello', handleGreeting);
 
-// Creates the table, once, before the first request. If it fails, the
-// server doesn't start, and says why. The sessions make their own.
+// Creates the tables, once, before the first request. If it fails,
+// the server doesn't start, and says why. `UNIQUE` has the database
+// refuse a second account with the same name. The sessions make their
+// own table.
 constant prepare = (context: Context): Result<void, Error> => {
     try context.db.execute(
         sql`CREATE TABLE IF NOT EXISTS greetings (
             id INTEGER PRIMARY KEY,
             name TEXT NOT NULL
+        )`,
+    );
+    try context.db.execute(
+        sql`CREATE TABLE IF NOT EXISTS accounts (
+            id INTEGER PRIMARY KEY,
+            name TEXT NOT NULL UNIQUE,
+            password_hash TEXT NOT NULL
         )`,
     );
 };
