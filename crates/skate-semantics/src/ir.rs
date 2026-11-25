@@ -58,8 +58,9 @@ pub struct Module {
     /// a decoder calls for a field whose key is absent, as a
     /// construction leaving the field out does.
     pub field_defaults: Vec<(DefaultAt, FunctionId)>,
-    /// The files `embedFile` made part of the program, each once, read
-    /// when it was checked: what `ExprKind::EmbeddedFile` indexes.
+    /// The files `embedFile` and `embedFolder` made part of the program,
+    /// each once, read when it was checked: what `ExprKind::EmbeddedFile`
+    /// indexes.
     pub embedded: Vec<crate::embed::Embedded>,
     /// The languages a translator serves with gaps that fall to the
     /// default unannounced, each the warning the program logs as it
@@ -593,6 +594,8 @@ fn write_module(
         let hash: String = file.hash[..4].iter().map(|b| format!("{b:02x}")).collect();
         let written = if file.written == file.path {
             String::new()
+        } else if crate::embed::is_folder(&file.written) {
+            format!(" (in the folder '{}')", file.written.trim_end_matches('/'))
         } else {
             format!(" (matched by '{}')", file.written)
         };

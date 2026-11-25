@@ -3,28 +3,44 @@
 //! import keeps working. Its path must be written in the call, so the
 //! compiler knows which file: the file is read here, through
 //! `crate::embed::read`, and the call becomes `ExprKind::EmbeddedFile`.
+//! `embedFolder('docs')` is recognised the same way, its files found by
+//! `crate::embed::find_folder` and each read as `embedFile` reads one,
+//! and the call becomes an array of `ExprKind::EmbeddedFile`.
 
 use super::*;
 use crate::collect::span;
-use crate::embed::{self, LARGE};
+use crate::embed::{self, LARGE, Wanted};
+use crate::types::TypeKind;
 use skate_diagnostics::Diagnostic;
+use std::ops::Range;
 
 impl Checker<'_> {
     /// Whether `def` is `@skate.embed`'s `embedFile`.
     pub(super) fn is_embed_file(&self, def: DefId) -> bool {
-        let def = self.analysis.def(def);
-        def.name == "embedFile" && self.program.info(def.file).module == "@skate.embed"
+        self.is_embed(def, "embedFile")
     }
 
-    /// A call to `embedFile`: its one argument must be a string literal.
-    /// Any other number of arguments goes the ordinary way, which reports
-    /// it.
-    pub(super) fn embed_file(
+    /// Whether `def` is `@skate.embed`'s `embedFolder`.
+    pub(super) fn is_embed_folder(&self, def: DefId) -> bool {
+        self.is_embed(def, "embedFolder")
+    }
+
+    fn is_embed(&self, def: DefId, name: &str) -> bool {
+        let def = self.analysis.def(def);
+        def.name == name && self.program.info(def.file).module == "@skate.embed"
+    }
+
+    /// The path written in quotes as a call's one argument, where it is
+    /// and the name the call uses; `None` for any other number of
+    /// arguments, which goes the ordinary way and is reported there.
+    /// Anything but a string literal is E0650, and the call's value an
+    /// error.
+    fn read_written_path(
         &mut self,
         node: &SyntaxNode,
         args: &[SyntaxNode],
-        ret: TypeId,
-    ) -> Option<Expr> {
+        wanted: Wanted,
+    ) -> Option<Result<Written, Expr>> {
         let [arg] = args else {
             return None;
         };
@@ -43,11 +59,31 @@ impl Checker<'_> {
             .then(|| string_value(value.text().to_string().trim()))
             .flatten();
         let Some(path) = literal else {
-            let diagnostic = self.not_written_out(file, &value, &callee);
+            let diagnostic = self.not_written_out(file, &value, &callee, wanted);
             self.analysis.diagnostics.push(diagnostic);
-            return Some(self.error_expr(node));
+            return Some(Err(self.error_expr(node)));
         };
-        let at = trimmed_range(&value);
+        Some(Ok(Written {
+            path,
+            at: trimmed_range(&value),
+            callee,
+        }))
+    }
+
+    /// A call to `embedFile`: its one argument must be a string literal.
+    /// Any other number of arguments goes the ordinary way, which reports
+    /// it.
+    pub(super) fn embed_file(
+        &mut self,
+        node: &SyntaxNode,
+        args: &[SyntaxNode],
+        ret: TypeId,
+    ) -> Option<Expr> {
+        let Written { path, at, callee } = match self.read_written_path(node, args, Wanted::File)? {
+            Ok(written) => written,
+            Err(error) => return Some(error),
+        };
+        let file = self.file();
         // The calling file's folder and those above it, for a path
         // written from the wrong place.
         let nearby: Vec<String> = if self.program.info(file).package.is_none() {
@@ -74,12 +110,14 @@ impl Checker<'_> {
                 (found, read)
             }) {
                 Err(problem) => {
-                    let diagnostic = embed::diagnostic(file, at, &callee, &path, &problem);
+                    let diagnostic =
+                        embed::diagnostic(file, at, &callee, &path, Wanted::File, &problem);
                     self.analysis.diagnostics.push(diagnostic);
                     return Some(self.error_expr(node));
                 }
                 Ok((found, Err(problem))) => {
-                    let diagnostic = embed::diagnostic(file, at, &callee, &found, &problem);
+                    let diagnostic =
+                        embed::diagnostic(file, at, &callee, &found, Wanted::File, &problem);
                     self.analysis.diagnostics.push(diagnostic);
                     return Some(self.error_expr(node));
                 }
@@ -104,6 +142,95 @@ impl Checker<'_> {
         Some(self.make(node, ExprKind::EmbeddedFile(index), ret))
     }
 
+    /// A call to `embedFolder`: its one argument must be a string
+    /// literal, a folder's path. Each file under it is read as
+    /// `embedFile` reads one and stored with the folder as its written
+    /// path, so two calls naming one folder share its files; the call is
+    /// the array of them, by path.
+    pub(super) fn embed_folder(
+        &mut self,
+        node: &SyntaxNode,
+        args: &[SyntaxNode],
+        ret: TypeId,
+    ) -> Option<Expr> {
+        let Written {
+            path: folder,
+            at,
+            callee,
+        } = match self.read_written_path(node, args, Wanted::Folder)? {
+            Ok(written) => written,
+            Err(error) => return Some(error),
+        };
+        let file = self.file();
+        let root = self.program.embed_root(file).map(Path::to_path_buf);
+        let written = embed::mark_folder(&folder);
+        let mut indices = self.embedded_in(root.as_deref(), &written);
+        if indices.is_empty() {
+            let found = match embed::find_folder(root.as_deref(), &folder) {
+                Ok(found) => found,
+                Err(problem) => {
+                    let diagnostic =
+                        embed::diagnostic(file, at, &callee, &folder, Wanted::Folder, &problem);
+                    self.analysis.diagnostics.push(diagnostic);
+                    return Some(self.error_expr(node));
+                }
+            };
+            let mut read = Vec::new();
+            for path in &found {
+                match embed::read(root.as_deref(), path, &[]) {
+                    Ok(one) => read.push(one),
+                    Err(problem) => {
+                        let diagnostic =
+                            embed::diagnostic(file, at, &callee, path, Wanted::File, &problem);
+                        self.analysis.diagnostics.push(diagnostic);
+                        return Some(self.error_expr(node));
+                    }
+                }
+            }
+            for one in read {
+                let size = one.contents.len() as u64;
+                if size > LARGE {
+                    self.analysis
+                        .lints
+                        .push(embed::large(file, at.clone(), &one.path, size));
+                }
+                self.module.embedded.push(embed::Embedded {
+                    written: written.clone(),
+                    ..one
+                });
+                self.embedded_roots.push(root.clone());
+                indices.push(self.module.embedded.len() as u32 - 1);
+            }
+        }
+        let item = match self.sig.types.kind(ret) {
+            TypeKind::Array(item) => *item,
+            _ => ret,
+        };
+        let span = self.span(file, trimmed_range(node));
+        let items = indices
+            .into_iter()
+            .map(|index| Expr {
+                kind: ExprKind::EmbeddedFile(index),
+                ty: item,
+                span,
+            })
+            .collect();
+        Some(self.make(node, ExprKind::MakeArray(items), ret))
+    }
+
+    /// The entries a folder, written as [`embed::mark_folder`] writes it,
+    /// was read into under `root`, in order.
+    fn embedded_in(&self, root: Option<&Path>, written: &str) -> Vec<u32> {
+        self.module
+            .embedded
+            .iter()
+            .zip(&self.embedded_roots)
+            .enumerate()
+            .filter(|(_, (e, r))| e.written == written && r.as_deref() == root)
+            .map(|(i, _)| i as u32)
+            .collect()
+    }
+
     /// The entry already read for `path`, as written, under `root`.
     fn embedded_at(&self, root: Option<&Path>, path: &str) -> Option<u32> {
         self.module
@@ -116,13 +243,20 @@ impl Checker<'_> {
 
     /// E0650: the argument isn't the path written out. When it's a name
     /// whose value is a literal, the help writes that literal in.
-    fn not_written_out(&self, file: FileId, value: &SyntaxNode, callee: &str) -> Diagnostic {
+    fn not_written_out(
+        &self,
+        file: FileId,
+        value: &SyntaxNode,
+        callee: &str,
+        wanted: Wanted,
+    ) -> Diagnostic {
         let at = trimmed_range(value);
+        let noun = wanted.noun();
         let diagnostic = Diagnostic::error(
             "E0650",
-            format!("`{callee}` needs the file's path written here, in quotes"),
+            format!("`{callee}` needs the {noun}'s path written here, in quotes"),
         )
-        .note("An embedded file is read when the program is compiled and becomes part of it, so the compiler has to see which file in the call itself.");
+        .note(format!("An embedded {noun} is read when the program is compiled and becomes part of it, so the compiler has to see which {noun} in the call itself."));
         if let Some((literal, from)) = self.literal_behind(file, value) {
             return diagnostic
                 .primary(span(file, at), "a name, not the path itself")
@@ -131,7 +265,7 @@ impl Checker<'_> {
         }
         diagnostic
             .primary(span(file, at), "not a path written in quotes")
-            .help("write the path as text in quotes, starting from the folder that holds `skate.toml`. To choose between files while the program runs, embed each one and choose between the values")
+            .help(format!("write the path as text in quotes, starting from the folder that holds `skate.toml`. To choose between {noun}s while the program runs, embed each one and choose between the values"))
     }
 
     /// For a name bound to a string literal (`constant path =
@@ -299,3 +433,11 @@ impl Checker<'_> {
 }
 
 use std::path::Path;
+
+/// A path written in quotes in a call: the text inside them, where the
+/// literal is, and the name the call uses.
+struct Written {
+    path: String,
+    at: Range<usize>,
+    callee: String,
+}

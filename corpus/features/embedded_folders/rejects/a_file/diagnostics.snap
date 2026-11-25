@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`embedFolder` names a folder, so a path to a file is refused, with `embedFile` as the fix"
+---
+error[E0657]: `pages/one.txt` is a file, and `embedPages` takes a folder
+  ╭▸ src/index.sk8:8:29
+  │
+8 │ constant pages = embedPages('pages/one.txt');
+  │                             ━━━━━━━━━━━━━━━ a file
+  │
+  ├ note: `embedPages` embeds every file under a folder. One file is embedded with `embedFile`.
+  ╰ help: embed the file with `embedFile('pages/one.txt')`, imported from `@skate.embed`, or every file in its folder: `embedPages('pages')`

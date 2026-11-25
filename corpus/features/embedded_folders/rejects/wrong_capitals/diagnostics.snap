@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a folder's path keeps the capitals it has on disk, on every computer"
+---
+error[E0651]: the folder is named `pages`, not `Pages`
+  ╭▸ src/index.sk8:8:30
+  │
+8 │ constant pages = embedFolder('Pages');
+  │                              ━━━━━━━ the folder is `pages`
+  │
+  ╰ note: Some computers find a file whatever its capitals; Linux, where most servers are built, doesn't. Skate asks for the exact name everywhere, so the program can't build here and fail there.
+help: use the folder's name: `embedFolder('pages')` (`skate check --write` can apply this)
+  ╭╴
+8 - constant pages = embedFolder('Pages');
+8 + constant pages = embedFolder('pages');
+  ╰╴

@@ -1,15 +1,16 @@
 # @skate.embed
 
 ```sk8
-import @skate.embed [EmbeddedFile, embedFile];
+import @skate.embed [EmbeddedFile, embedFile, embedFolder];
 ```
 
 Files made part of the program: a stylesheet, a script, an icon, a
-test's sample picture. `import @skate.embed [embedFile];`
+test's sample picture, a folder of pages.
+`import @skate.embed [embedFile, embedFolder];`
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Functions and constants](#functions-and-constants)
 
-**All names:** [`EmbeddedFile`](#EmbeddedFile) · [`contents`](#EmbeddedFile.contents) · [`embedFile`](#embedFile) · [`hash`](#EmbeddedFile.hash) · [`name`](#EmbeddedFile.name) · [`path`](#EmbeddedFile.path)
+**All names:** [`EmbeddedFile`](#EmbeddedFile) · [`contents`](#EmbeddedFile.contents) · [`embedFile`](#embedFile) · [`embedFolder`](#embedFolder) · [`hash`](#EmbeddedFile.hash) · [`name`](#EmbeddedFile.name) · [`path`](#EmbeddedFile.path)
 
 **An embedded file is part of the program's source, and is read when
 the program is compiled.** `skate serve` on a project compiles it
@@ -18,7 +19,7 @@ each time it starts, and `skate build` compiles it once, so a built
 copy lies beside it. That is the one rule: a missing file is a
 `skate check` error whether or not anything will be built, never a
 404 or a failure when the program runs. From a `.sk8r`, a top-level
-`embedFile` does no I/O when the program loads.
+`embedFile` or `embedFolder` does no I/O when the program loads.
 
 ## Recipes {#recipes}
 
@@ -88,6 +89,46 @@ the file is one below and `*` would have had to cross `/` (E0766);
 **more than one** lists them, with a help that a previous build's
 file may remain (E0767). Two calls with one pattern share the file.
 
+#### Embedding a folder {#folders}
+
+**`embedFolder` embeds every file under a folder**, in the folders
+below it too, for files the program uses as a set: a site's pages,
+a version of its documentation. With `docs/` in the project's folder
+(this example needs it, so it isn't checked here):
+
+```text
+import @skate.embed [embedFolder];
+
+constant pages = embedFolder('docs');
+```
+
+- **The folder's path is written out in quotes** (E0650), from the
+  folder that holds `skate.toml`, and is refused by its text as a
+  file's path is (E0652). It can't be a pattern (E0652): a pattern
+  is for one file whose name a build changes, which `embedFile`
+  takes.
+- **Each file is an `EmbeddedFile`**, whose `path` starts from the
+  folder that holds `skate.toml` (`'docs/guide/start.md'`) and whose
+  `name` is its last part (`'start.md'`). **They're ordered by
+  `path`, compared byte by byte**, so `docs/a-b.md` comes before
+  `docs/a/z.md`, since `-` comes before `/`.
+- **Each file is read by the rules for a file's path**
+  ([*Which paths are read*](#paths)): a symbolic link anywhere under
+  the folder is refused (E0653), names keep their capitals as they
+  are on disk, and each file may be 64 MB at most (E0654), with a
+  warning over 4 MB (L0013).
+- **A name starting with `.` anywhere under the folder is an error**
+  that names it (E0652), so a secret or a tool's data can't ship by
+  accident; remove it, or move it out of the folder. macOS's Finder
+  writes a `.DS_Store` into folders it opens.
+- **A folder that isn't there** is an error (E0651), as is **a path
+  that names a file** (E0657, whose help uses `embedFile`) and **a
+  folder with no files** in it or below it (E0658).
+- **Two calls naming one folder share its files.** Under the
+  development profile the server watches the whole folder, so a
+  file added, removed or edited under it is picked up with no
+  restart.
+
 ## Types {#types}
 
 ### EmbeddedFile {#EmbeddedFile}
@@ -96,7 +137,8 @@ file may remain (E0767). Two calls with one pattern share the file.
 type EmbeddedFile = opaque(EmbeddedFileData)
 ```
 
-A file that is part of the program. Only [`embedFile`](#embedFile) makes one.
+A file that is part of the program. Only [`embedFile`](#embedFile) and
+[`embedFolder`](#embedFolder) make one.
 
 #### path {#EmbeddedFile.path}
 
@@ -157,5 +199,23 @@ matches exactly one file: `embedFile('assets/app.*.css')`, where `*`
 stands for any characters within one part of the path, never `/`.
 No match, or more than one, is an error from `skate check`. The
 file's own documentation has every rule.
+
+### embedFolder {#embedFolder}
+
+```sk8
+constant embedFolder = (path: string): EmbeddedFile[]
+```
+
+Every file under the folder at `path`, in the folders below it too,
+made part of the program when it's compiled, ordered by their `path`
+compared byte by byte. `path` is written out in quotes, from the
+folder that holds `skate.toml`, by the rules of [`embedFile`](#embedFile)'s path:
+`embedFolder('docs')`. Each file's `path` starts from that folder
+too, as `'docs/guide/start.md'`.
+
+A folder that isn't there, holds no files, or holds a name starting
+with `.` anywhere under it is an error from `skate check`, as is a
+pattern: use [`embedFile`](#embedFile) for one file. The file's own documentation
+has every rule.
 
 Source: `packages/skate/embed.sk8`

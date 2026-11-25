@@ -1,0 +1,35 @@
+// feature: `embedFolder` embeds every file under a folder, in the folders below too, each with its path from the project's folder and its name, ordered by path compared byte by byte; two calls naming one folder share its files
+// describes: "std/embed#folders"
+// expect: { contents: '7a65640a 646173680a 646f740a 646565706573740a 6c6173740a', count: 5, inner: 'pages/a/b/c.txt pages/a/z.txt', names: 'Z.txt a-b.txt a.txt c.txt z.txt', paths: 'pages/Z.txt pages/a-b.txt pages/a.txt pages/a/b/c.txt pages/a/z.txt' }
+
+import @skate.embed [EmbeddedFile, embedFolder];
+
+// `pages/` holds `Z.txt`, `a-b.txt`, `a.txt`, `a/z.txt` and
+// `a/b/c.txt`. By bytes, `Z` comes before `a`, and `-` and `.` before
+// `/`, so the order is none of the nearest wrong ones: a walk into each
+// folder as its name comes gives `a/…` before `a-b.txt`, a walk taking a
+// folder's files first gives `a/z.txt` before `a/b/c.txt`, and an order
+// ignoring capitals puts `Z.txt` last.
+constant pages: EmbeddedFile[] = embedFolder('pages');
+
+export constant main = (): {
+    contents: string,
+    count: integer,
+    inner: string,
+    names: string,
+    paths: string,
+} => {
+    // Inside a function, too, and the same folder again, which shares
+    // its files: the listing holds `pages/` once.
+    constant again = embedFolder('pages');
+    return {
+        count: again.length,
+        paths: pages.map((file) => file.path).join(' '),
+        names: pages.map((file) => file.name).join(' '),
+        // A folder below, named from the project's folder.
+        inner: embedFolder('pages/a').map((file) => file.path).join(' '),
+        // Each file's own bytes, in the same order: `zed`, `dash`, `dot`,
+        // `deepest` and `last`, each with a line break.
+        contents: pages.map((file) => file.contents.toHex()).join(' '),
+    };
+};

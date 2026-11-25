@@ -1,0 +1,10 @@
+// feature: a symbolic link under an embedded folder is refused, as it is for `embedFile`
+// describes: "std/embed#folders"
+// expect: error E0653
+
+import @skate.embed [embedFolder];
+
+// `pages/linked.txt` is a link to `real.txt`, beside `skate.toml`.
+constant pages = embedFolder('pages');
+
+export constant main = (): string => 'never called';

@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a name starting with `.` anywhere under an embedded folder, a file or a folder, is refused, each named"
+---
+error[E0652]: `pages` holds `pages/.notes.txt` and `pages/a/.cache`, and a name starting with `.` can't be embedded
+  ╭▸ src/index.sk8:8:30
+  │
+8 │ constant pages = embedFolder('pages');
+  │                              ━━━━━━━ `embedFolder` would embed every file under `pages/`
+  │
+  ├ note: Files and folders whose names start with `.` usually hold secrets or a tool's own data, such as the `.DS_Store` macOS's Finder writes, and aren't part of a package.
+  ╰ help: remove `pages/.notes.txt` and `pages/a/.cache`, or move them out of `pages/`

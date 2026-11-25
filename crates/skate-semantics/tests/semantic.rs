@@ -1196,3 +1196,73 @@ fn a_help_that_names_a_function_names_it_as_it_is_now() {
          `isEqualInConstantTime(bytes(given.reveal()), bytes(stored.reveal()))`"
     );
 }
+
+/// `embedFolder`'s refusals that need a folder git can't hold: an empty
+/// one, and files too large for the repository. Each file under the
+/// folder is read by `embedFile`'s rules, so one over 4 MB is embedded
+/// with a warning naming it (L0013) and one over 64 MB is refused
+/// (E0654); a folder holding only empty folders holds no files (E0658).
+/// The other refusals are cases in `corpus/features/embedded_folders`.
+#[test]
+fn an_embedded_folder_is_checked_file_by_file() {
+    let codes_for = |files: &[(&str, Option<u64>)]| -> (Vec<String>, Vec<String>) {
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root =
+            std::env::temp_dir().join(format!("skate-embed-folder-{}-{n}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for (path, size) in files {
+            let at = root.join(path);
+            match size {
+                None => std::fs::create_dir_all(&at).unwrap(),
+                Some(size) => {
+                    std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+                    std::fs::File::create(&at).unwrap().set_len(*size).unwrap();
+                }
+            }
+        }
+        let mut program = Program::new();
+        program.root = Some(root.clone());
+        let id = program.add_file(
+            "index",
+            "src/index.sk8",
+            "import @skate.embed [embedFolder];\n\nconstant pages = embedFolder('pages');\n"
+                .to_string(),
+        );
+        program.entrypoint = Some(id);
+        let analysis = analyze(&program);
+        let _ = std::fs::remove_dir_all(&root);
+        let show = |diagnostics: &[skate_diagnostics::Diagnostic]| -> Vec<String> {
+            diagnostics
+                .iter()
+                .map(|d| format!("{} {}", d.code, d.message))
+                .collect()
+        };
+        (show(&analysis.diagnostics), show(&analysis.lints))
+    };
+    assert_eq!(
+        codes_for(&[
+            ("pages/a.txt", Some(3)),
+            ("pages/b/video.mp4", Some(5 << 20))
+        ]),
+        (
+            Vec::new(),
+            vec![
+                "L0013 `pages/b/video.mp4` is 5.0 MB, and it will be inside the built program"
+                    .to_string()
+            ]
+        )
+    );
+    assert_eq!(
+        codes_for(&[
+            ("pages/a.txt", Some(3)),
+            ("pages/b/video.mp4", Some(65 << 20))
+        ])
+        .0,
+        ["E0654 `pages/b/video.mp4` is 65 MB, and an embedded file can be at most 64 MB"]
+    );
+    assert_eq!(
+        codes_for(&[("pages/drafts/old", None)]).0,
+        ["E0658 `pages` holds no files to embed"]
+    );
+}

@@ -41,7 +41,7 @@ pub struct Code {
     /// Each test file (by index in `files`) and the function running its
     /// top level.
     pub test_files: Vec<(u32, FunctionId)>,
-    /// The files `embedFile` made part of the program, read when it was
+    /// The files `embedFile` and `embedFolder` made part of the program, read when it was
     /// compiled: what `Constant::Embedded` indexes. Nothing is read from
     /// disk for them while the program runs.
     pub embedded: Vec<EmbeddedFile>,
@@ -54,8 +54,9 @@ pub struct Code {
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct EmbeddedFile {
     /// The path as written in `embedFile`: a pattern
-    /// (`assets/app.*.css`), or the same as `path`. What the development
-    /// server watches.
+    /// (`assets/app.*.css`), or the same as `path`; or, for a file
+    /// `embedFolder` embedded, the folder with `/` after it (`docs/`).
+    /// What the development server watches.
     pub written: String,
     /// The path read, from the project's folder: `file.path`.
     pub path: String,

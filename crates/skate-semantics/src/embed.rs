@@ -15,6 +15,10 @@
 //! build changes: `*` stands for any characters within one part, never
 //! `/`, and the pattern must match exactly one entry, which is then read
 //! by the same rules as a path written out.
+//!
+//! `embedFolder('docs')` embeds every file under a folder, found by
+//! [`find_folder`] and each read by [`read`]: the folder is found by the
+//! path rules, holds no `.`-name anywhere, and holds at least one file.
 
 use std::ops::Range;
 use std::path::Path;
@@ -107,6 +111,108 @@ pub enum Problem {
     },
     /// A pattern that matches more than one entry: each, sorted.
     SeveralMatches(Vec<String>),
+    /// A `*` in a folder's path: the folder before the first `*`, as a
+    /// path (`""` for the project's folder).
+    FolderPattern(String),
+    /// A folder's path that names a file.
+    NotAFolder,
+    /// A folder with no file in it, or in a folder below.
+    EmptyFolder,
+    /// Entries under a folder whose names start with `.`, as paths from
+    /// the project's folder, sorted.
+    HiddenInFolder(Vec<String>),
+}
+
+/// What a path names: what a diagnostic calls it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Wanted {
+    File,
+    Folder,
+}
+
+impl Wanted {
+    pub(crate) fn noun(self) -> &'static str {
+        match self {
+            Wanted::File => "file",
+            Wanted::Folder => "folder",
+        }
+    }
+}
+
+/// The written path of the entries a folder embeds: the folder with `/`
+/// after it, which no path to a file can be, so the development server
+/// knows to watch the whole folder.
+pub fn mark_folder(folder: &str) -> String {
+    format!("{folder}/")
+}
+
+/// Whether `written` names a folder ([`mark_folder`]).
+pub fn is_folder(written: &str) -> bool {
+    written.ends_with('/')
+}
+
+/// Every file under the folder `folder` in `root`, as paths from `root`,
+/// or why it can't be embedded: the folder is found by the path rules
+/// (its capitals exact, no link on the way), and must hold at least one
+/// file and nothing whose name starts with `.`. What each path holds
+/// isn't checked here, since [`read`] does that, so a link or something
+/// that isn't a file is refused when read.
+pub fn find_folder(root: Option<&Path>, folder: &str) -> Result<Vec<String>, Problem> {
+    if is_pattern(folder) {
+        let parts: Vec<&str> = folder.split('/').collect();
+        let first = parts.iter().position(|p| is_pattern(p)).unwrap_or(0);
+        return Err(Problem::FolderPattern(parts[..first].join("/")));
+    }
+    let Some(root) = root else {
+        refuse_text(folder)?;
+        return Err(Problem::NoProject);
+    };
+    match read(Some(root), folder, &[]) {
+        Err(Problem::Folder(_)) => {}
+        Ok(_) => return Err(Problem::NotAFolder),
+        Err(problem) => return Err(problem),
+    }
+    let found = list_folder(root, folder);
+    let hidden: Vec<String> = found
+        .iter()
+        .filter(|path| {
+            path[folder.len() + 1..]
+                .split('/')
+                .any(|part| part.starts_with('.'))
+        })
+        .cloned()
+        .collect();
+    if !hidden.is_empty() {
+        return Err(Problem::HiddenInFolder(hidden));
+    }
+    if found.is_empty() {
+        return Err(Problem::EmptyFolder);
+    }
+    Ok(found)
+}
+
+/// Every entry under the folder `folder` in `root` that isn't a folder
+/// to go into, as a path from `root`, sorted by its bytes: files, links,
+/// anything else, and an entry whose name starts with `.` (not gone
+/// into, when it's a folder). What `embedFolder` embeds, and what the
+/// development server watches for.
+pub fn list_folder(root: &Path, folder: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut folders = vec![folder.to_string()];
+    while let Some(at) = folders.pop() {
+        for name in entries(&root.join(&at)) {
+            let path = format!("{at}/{name}");
+            let into = !name.starts_with('.')
+                && std::fs::symlink_metadata(root.join(&path)).is_ok_and(|meta| meta.is_dir());
+            if into {
+                folders.push(path);
+            } else {
+                found.push(path);
+            }
+        }
+    }
+    found.sort();
+    found
 }
 
 /// Whether `path` is a pattern: it has a `*`.
@@ -490,14 +596,16 @@ fn call(callee: &str, path: &str) -> String {
 
 /// The diagnostic for `problem`, at the literal `at` (quotes included)
 /// in `file`. `callee` is the name the call uses (`embedFile`, or what
-/// it was imported as).
+/// it was imported as), and `wanted` what `path` should name.
 pub(crate) fn diagnostic(
     file: FileId,
     at: Range<usize>,
     callee: &str,
     path: &str,
+    wanted: Wanted,
     problem: &Problem,
 ) -> Diagnostic {
+    let noun = wanted.noun();
     let here = span(file, at.clone());
     // The text inside the quotes, for a fix that replaces it.
     let inner = span(file, at.start + 1..at.end.saturating_sub(1));
@@ -517,7 +625,7 @@ pub(crate) fn diagnostic(
         .primary(here, "starts outside the project")
         .note(outside)
         .help(format!(
-            "copy the file into the project, then name it from the folder holding `skate.toml`: {}",
+            "copy the {noun} into the project, then name it from the folder holding `skate.toml`: {}",
             call(callee, "assets/…")
         )),
         Problem::Backslash(fixed) => Diagnostic::error(
@@ -546,20 +654,26 @@ pub(crate) fn diagnostic(
             .primary(here, "`..` leaves the folder that holds `skate.toml`")
             .note(outside)
             .help(format!(
-                "copy the file into the project, then name it from there: {}",
+                "copy the {noun} into the project, then name it from there: {}",
                 call(callee, &format!("assets/{}", path.rsplit('/').next().unwrap_or(path)))
             )),
         Problem::Hidden(part) => Diagnostic::error(
             "E0652",
-            format!("`{part}` starts with `.`, and such files can't be embedded"),
+            format!("`{part}` starts with `.`, and such {noun}s can't be embedded"),
         )
         .primary(here, format!("`{part}` here"))
         .note("Files and folders whose names start with `.` usually hold secrets or a tool's own data, and aren't part of a package.")
-        .help("if the file belongs in the program, rename it, or the folder it is in, so that no part of its path starts with `.`"),
-        Problem::NotAPath => Diagnostic::error("E0652", format!("`{path}` isn't the path of a file"))
-            .primary(here, "a file's path, such as `assets/site.css`, goes here")
-            .note("A path names one file, from the folder that holds `skate.toml`, with one `/` between parts.")
-            .help(format!("name the file: {}", call(callee, "assets/site.css"))),
+        .help(format!("if the {noun} belongs in the program, rename it, or the folder it is in, so that no part of its path starts with `.`")),
+        Problem::NotAPath => {
+            let example = match wanted {
+                Wanted::File => "assets/site.css",
+                Wanted::Folder => "assets",
+            };
+            Diagnostic::error("E0652", format!("`{path}` isn't the path of a {noun}"))
+                .primary(here, format!("a {noun}'s path, such as `{example}`, goes here"))
+                .note(format!("A path names one {noun}, from the folder that holds `skate.toml`, with one `/` between parts."))
+                .help(format!("name the {noun}: {}", call(callee, example)))
+        }
         Problem::Missing {
             first_missing,
             folder,
@@ -571,7 +685,7 @@ pub(crate) fn diagnostic(
                 if folder.is_empty() {
                     "not beside `skate.toml`".to_string()
                 } else {
-                    format!("no such file in `{folder}/`")
+                    format!("no such {noun} in `{folder}/`")
                 }
             } else if folder.is_empty() {
                 format!("no `{first_missing}` folder beside `skate.toml`")
@@ -580,13 +694,13 @@ pub(crate) fn diagnostic(
             };
             let diagnostic = Diagnostic::error(
                 "E0651",
-                format!("there's no file `{path}` in this project"),
+                format!("there's no {noun} `{path}` in this project"),
             )
             .primary(here, label)
-            .note("An embedded file's path starts from the folder that holds `skate.toml`, not from `src/` and not from the file the call is in.");
+            .note(format!("An embedded {noun}'s path starts from the folder that holds `skate.toml`, not from `src/` and not from the file the call is in."));
             if let Some(found) = elsewhere {
                 diagnostic.suggest(
-                    format!("the file is at `{found}`: {}", call(callee, found)),
+                    format!("the {noun} is at `{found}`: {}", call(callee, found)),
                     [Edit::replace(inner, found.clone())],
                     Applicability::NeedsReview,
                 )
@@ -603,7 +717,7 @@ pub(crate) fn diagnostic(
                     format!("`{folder}/`")
                 };
                 diagnostic.help(format!(
-                    "{shown} holds {}: correct the path, or add the file",
+                    "{shown} holds {}: correct the path, or add the {noun}",
                     names(holds)
                 ))
             }
@@ -620,16 +734,16 @@ pub(crate) fn diagnostic(
                 .map(|(_, b)| b);
             let label = match differs {
                 Some(c) if c.is_uppercase() => format!("`{actual_part}` has a capital `{c}`"),
-                _ => format!("the file is `{actual_part}`"),
+                _ => format!("the {noun} is `{actual_part}`"),
             };
             Diagnostic::error(
                 "E0651",
-                format!("the file is named `{actual}`, not `{path}`"),
+                format!("the {noun} is named `{actual}`, not `{path}`"),
             )
             .primary(here, label)
             .note("Some computers find a file whatever its capitals; Linux, where most servers are built, doesn't. Skate asks for the exact name everywhere, so the program can't build here and fail there.")
             .suggest(
-                format!("use the file's name: {}", call(callee, actual)),
+                format!("use the {noun}'s name: {}", call(callee, actual)),
                 [Edit::replace(inner, actual.clone())],
                 Applicability::Mechanical,
             )
@@ -639,18 +753,18 @@ pub(crate) fn diagnostic(
             format!("`{path}` couldn't be read"),
         )
         .primary(here, reason.clone())
-        .note("An embedded file is read when the program is compiled, so it has to be readable then.")
-        .help("check that the file can be read by the account compiling the program"),
+        .note(format!("An embedded {noun} is read when the program is compiled, so it has to be readable then."))
+        .help(format!("check that the {noun} can be read by the account compiling the program")),
         Problem::Folder(holds) => {
             let diagnostic = Diagnostic::error(
                 "E0653",
                 format!("`{path}` is a folder, and `{callee}` takes one file"),
             )
             .primary(here, format!("holds {}", names(holds)))
-            .note("Each embedded file is named in full, so the code shows everything the program contains. Embedding a whole folder isn't available yet.");
+            .note("`embedFile` embeds one file, named in full. A folder is embedded with `embedFolder`, which embeds every file under it.");
             match holds.first() {
                 Some(first) => diagnostic.help(format!(
-                    "embed each file: {}",
+                    "embed one file in it, {}, or every file under it with `embedFolder('{path}')`, imported from `@skate.embed`",
                     call(callee, &format!("{path}/{first}"))
                 )),
                 None => diagnostic.help("name a file, not a folder"),
@@ -751,6 +865,60 @@ pub(crate) fn diagnostic(
                 "a previous build's file may still be there: remove the one that's out of date. Or make the pattern match only one, or name one file in full: {}",
                 call(callee, one)
             ))
+        }
+        Problem::FolderPattern(prefix) => {
+            let diagnostic = Diagnostic::error(
+                "E0652",
+                format!("`{callee}` takes a folder's path, and `{path}` is a pattern"),
+            )
+            .primary(here, "`*` here")
+            .note(format!("`{callee}` embeds every file under one folder, named in full. A pattern names one file whose name a build changes, and only `embedFile` takes one."));
+            let file = format!("embed the one file it matches with `embedFile('{path}')`, imported from `@skate.embed`");
+            if prefix.is_empty() {
+                diagnostic.help(file)
+            } else {
+                diagnostic.suggest(
+                    format!("embed every file under the folder: {}. Or {file}", call(callee, prefix)),
+                    [Edit::replace(inner, prefix.clone())],
+                    Applicability::NeedsReview,
+                )
+            }
+        }
+        Problem::NotAFolder => {
+            let diagnostic = Diagnostic::error(
+                "E0657",
+                format!("`{path}` is a file, and `{callee}` takes a folder"),
+            )
+            .primary(here, "a file")
+            .note(format!("`{callee}` embeds every file under a folder. One file is embedded with `embedFile`."));
+            let file = format!("embed the file with `embedFile('{path}')`, imported from `@skate.embed`");
+            match path.rsplit_once('/') {
+                Some((parent, _)) => diagnostic.help(format!(
+                    "{file}, or every file in its folder: {}",
+                    call(callee, parent)
+                )),
+                None => diagnostic.help(file),
+            }
+        }
+        Problem::EmptyFolder => Diagnostic::error(
+            "E0658",
+            format!("`{path}` holds no files to embed"),
+        )
+        .primary(here, "no files under this folder")
+        .note("An empty folder is usually the wrong folder, or a build that hasn't run yet, so it's an error rather than an empty list.")
+        .help(format!("check the path, or add the files to `{path}/`; if nothing belongs there, remove the call")),
+        Problem::HiddenInFolder(hidden) => {
+            let them = if hidden.len() == 1 { "it" } else { "them" };
+            Diagnostic::error(
+                "E0652",
+                format!(
+                    "`{path}` holds {}, and a name starting with `.` can't be embedded",
+                    names(hidden)
+                ),
+            )
+            .primary(here, format!("`{callee}` would embed every file under `{path}/`"))
+            .note("Files and folders whose names start with `.` usually hold secrets or a tool's own data, such as the `.DS_Store` macOS's Finder writes, and aren't part of a package.")
+            .help(format!("remove {}, or move {them} out of `{path}/`", names(hidden)))
         }
     }
 }

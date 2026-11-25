@@ -3286,17 +3286,24 @@ impl Checker<'_> {
                     DefKind::Function => {
                         let fid = self.functions[&def];
                         let ty = self.sig.functions[&def].ty;
-                        if self.is_embed_file(def) {
+                        let embeds = if self.is_embed_file(def) {
+                            Some(("file", "assets/site.css"))
+                        } else if self.is_embed_folder(def) {
+                            Some(("folder", "assets"))
+                        } else {
+                            None
+                        };
+                        if let Some((noun, example)) = embeds {
                             let file = self.file();
                             let shown = node.text().to_string().trim().to_string();
                             self.analysis.diagnostics.push(
                                 skate_diagnostics::Diagnostic::error(
                                     "E0650",
-                                    format!("`{shown}` can only be called, with the file's path written in quotes"),
+                                    format!("`{shown}` can only be called, with the {noun}'s path written in quotes"),
                                 )
                                 .primary(crate::collect::span(file, trimmed_range(node)), "used as a value")
-                                .note("An embedded file is read when the program is compiled and becomes part of it, so the compiler has to see which file in each call.")
-                                .help(format!("call it where the file is needed: `{shown}('assets/site.css')`")),
+                                .note(format!("An embedded {noun} is read when the program is compiled and becomes part of it, so the compiler has to see which {noun} in each call."))
+                                .help(format!("call it where the {noun} is needed: `{shown}('{example}')`")),
                             );
                             return self.error_expr(node);
                         }
@@ -5484,6 +5491,12 @@ impl Checker<'_> {
         if receiver.is_none()
             && self.is_embed_file(def)
             && let Some(embedded) = self.embed_file(node, args, function.ret)
+        {
+            return embedded;
+        }
+        if receiver.is_none()
+            && self.is_embed_folder(def)
+            && let Some(embedded) = self.embed_folder(node, args, function.ret)
         {
             return embedded;
         }
