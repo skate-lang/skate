@@ -331,12 +331,47 @@ fn ok_projects_lower_to_ir() {
     });
 }
 
+/// Each project reports exactly the codes its `skate.toml` declares, in
+/// a comment written by hand, `# expect: E0304, E0402`: every code at
+/// least once, and none it doesn't name. The snapshot shows how each
+/// one reads; the declaration says which mistakes the project is for,
+/// which a re-blessed snapshot could otherwise change unnoticed.
 #[test]
 fn err_projects_report_their_mistakes() {
     insta::glob!("../../../corpus/semantic/err", "*/skate.toml", |config| {
         let (program, analysis) = analyse(config);
+        let reported: std::collections::BTreeSet<&str> = analysis
+            .diagnostics
+            .iter()
+            .map(|d| d.code.as_str())
+            .collect();
+        let declared = read_declared_codes(config);
+        assert_eq!(
+            reported,
+            declared.iter().map(String::as_str).collect(),
+            "{}: the codes reported, against those its `# expect:` line declares",
+            config.display()
+        );
         insta::assert_snapshot!(render_human(&analysis.diagnostics, &program.files, false));
     });
+}
+
+/// The codes a project's `skate.toml` declares on its `# expect:` line.
+fn read_declared_codes(config: &std::path::Path) -> std::collections::BTreeSet<String> {
+    let text = std::fs::read_to_string(config).unwrap();
+    let line = text
+        .lines()
+        .find_map(|line| line.strip_prefix("# expect:"))
+        .unwrap_or_else(|| {
+            panic!(
+                "{}: no `# expect:` line naming the codes it reports",
+                config.display()
+            )
+        });
+    line.split(',')
+        .map(|code| code.trim().to_string())
+        .filter(|code| !code.is_empty())
+        .collect()
 }
 
 /// A handler left without types is reported where it is, once, and the

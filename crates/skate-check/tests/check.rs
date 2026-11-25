@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-fn corpus(part: &str) -> PathBuf {
+fn locate_corpus(part: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../corpus")
         .join(part)
@@ -19,28 +19,28 @@ fn check(args: &[&std::ffi::OsStr]) -> Output {
         .unwrap()
 }
 
-fn stderr(output: &Output) -> String {
+fn read_stderr(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
 }
 
 #[test]
 fn valid_corpus_passes() {
-    let output = check(&[corpus("ok").as_os_str()]);
-    assert!(output.status.success(), "{}", stderr(&output));
-    assert!(stderr(&output).contains("no problems found"));
+    let output = check(&[locate_corpus("ok").as_os_str()]);
+    assert!(output.status.success(), "{}", read_stderr(&output));
+    assert!(read_stderr(&output).contains("no problems found"));
 }
 
 #[test]
 fn quiet_prints_nothing_on_success() {
-    let output = check(&["--quiet".as_ref(), corpus("ok").as_os_str()]);
+    let output = check(&["--quiet".as_ref(), locate_corpus("ok").as_os_str()]);
     assert!(output.status.success());
     assert!(output.stdout.is_empty() && output.stderr.is_empty());
 }
 
 #[test]
 fn an_error_says_where_to_read_more() {
-    let file = corpus("err/missing_semicolon.sk8");
-    let text = stderr(&check(&[file.as_os_str()]));
+    let file = locate_corpus("err/missing_semicolon.sk8");
+    let text = read_stderr(&check(&[file.as_os_str()]));
     assert!(
         text.contains("For more detail on why, run `skate explain E0101`."),
         "{text}"
@@ -54,35 +54,35 @@ fn a_clean_file_has_nothing_to_read_more_about() {
     std::fs::write(&file, "constant x = 1;\n").unwrap();
     let output = check(&[file.as_os_str()]);
     assert!(
-        !stderr(&output).contains("skate explain"),
+        !read_stderr(&output).contains("skate explain"),
         "{}",
-        stderr(&output)
+        read_stderr(&output)
     );
 }
 
 #[test]
 fn errors_fail_with_diagnostics() {
-    let file = corpus("err/missing_semicolon.sk8");
+    let file = locate_corpus("err/missing_semicolon.sk8");
     let output = check(&[file.as_os_str()]);
     assert_eq!(output.status.code(), Some(1));
-    let text = stderr(&output);
+    let text = read_stderr(&output);
     assert!(text.contains("error[E0101]: missing `;`"), "{text}");
     assert!(text.contains("checked 1 file: 3 errors"), "{text}");
 }
 
 #[test]
 fn quiet_failure_prints_only_diagnostics() {
-    let file = corpus("err/missing_semicolon.sk8");
+    let file = locate_corpus("err/missing_semicolon.sk8");
     let output = check(&["-q".as_ref(), file.as_os_str()]);
     assert_eq!(output.status.code(), Some(1));
-    let text = stderr(&output);
+    let text = read_stderr(&output);
     assert!(text.contains("error[E0101]"));
     assert!(!text.contains("checked"), "no summary with --quiet: {text}");
 }
 
 #[test]
 fn every_broken_corpus_file_has_errors() {
-    for entry in std::fs::read_dir(corpus("err")).unwrap() {
+    for entry in std::fs::read_dir(locate_corpus("err")).unwrap() {
         let path = entry.unwrap().path();
         let output = check(&["-q".as_ref(), path.as_os_str()]);
         assert_eq!(
@@ -96,7 +96,7 @@ fn every_broken_corpus_file_has_errors() {
 
 #[test]
 fn json_output_is_one_document() {
-    let file = corpus("err/missing_semicolon.sk8");
+    let file = locate_corpus("err/missing_semicolon.sk8");
     let output = check(&["--format=json".as_ref(), file.as_os_str()]);
     assert_eq!(output.status.code(), Some(1));
     let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
@@ -109,7 +109,7 @@ fn json_output_is_one_document() {
 
 #[test]
 fn json_output_on_success_is_an_empty_list() {
-    let output = check(&["--format=json".as_ref(), corpus("ok").as_os_str()]);
+    let output = check(&["--format=json".as_ref(), locate_corpus("ok").as_os_str()]);
     assert!(output.status.success());
     let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(json["diagnostics"].as_array().unwrap().len(), 0);
@@ -126,7 +126,7 @@ fn directories_are_searched_for_sk8_files_only() {
     std::fs::write(dir.path().join(".hidden/skip.sk8"), "constant = ;").unwrap();
     let output = check(&[dir.path().as_os_str()]);
     assert_eq!(output.status.code(), Some(1));
-    let text = stderr(&output);
+    let text = read_stderr(&output);
     assert!(text.contains("checked 2 files: 1 error"), "{text}");
     assert!(text.contains("bad.sk8"), "{text}");
 }
@@ -135,16 +135,19 @@ fn directories_are_searched_for_sk8_files_only() {
 fn missing_path_is_reported() {
     let output = check(&["does/not/exist".as_ref()]);
     assert_eq!(output.status.code(), Some(1));
-    assert!(stderr(&output).contains("couldn't read does/not/exist"));
+    assert!(read_stderr(&output).contains("couldn't read does/not/exist"));
 }
 
 #[test]
 fn projects_get_names_checked() {
     // The semantic corpus is for validation: its cases aren't written to
     // be lint-clean.
-    let output = check(&["--no-lint".as_ref(), corpus("semantic/ok/app").as_os_str()]);
-    assert!(output.status.success(), "{}", stderr(&output));
-    let text = stderr(&output);
+    let output = check(&[
+        "--no-lint".as_ref(),
+        locate_corpus("semantic/ok/app").as_os_str(),
+    ]);
+    assert!(output.status.success(), "{}", read_stderr(&output));
+    let text = read_stderr(&output);
     assert!(
         text.contains("checked 3 files: no problems found"),
         "{text}"
@@ -152,48 +155,58 @@ fn projects_get_names_checked() {
     assert!(!text.contains("syntax only"), "{text}");
 }
 
+/// A project the checker reports an error in fails, naming it, and one
+/// with only a notice passes. Which codes each project in the semantic
+/// corpus reports is `skate-semantics`'s `err_projects_report_their_mistakes`,
+/// against the codes its `skate.toml` declares; this is the command's
+/// part, its exit code.
 #[test]
-fn every_broken_project_has_errors() {
-    for entry in std::fs::read_dir(corpus("semantic/err")).unwrap() {
-        let path = entry.unwrap().path();
-        if path.file_name().unwrap() == "unreachable" {
-            continue; // only a notice
-        }
-        let output = check(&["-q".as_ref(), path.as_os_str()]);
-        assert_eq!(
-            output.status.code(),
-            Some(1),
-            "{} should fail",
-            path.display()
-        );
-    }
+fn a_project_with_errors_fails_and_one_with_a_notice_passes() {
+    let output = check(&[
+        "-q".as_ref(),
+        locate_corpus("semantic/err/cycles").as_os_str(),
+    ]);
+    assert_eq!(output.status.code(), Some(1), "{}", read_stderr(&output));
+    assert!(
+        read_stderr(&output).contains("error[E0209]"),
+        "{}",
+        read_stderr(&output)
+    );
+
+    let output = check(&[locate_corpus("semantic/err/unreachable").as_os_str()]);
+    assert_eq!(output.status.code(), Some(0), "{}", read_stderr(&output));
+    assert!(
+        read_stderr(&output).contains("checked 2 files: 1 notice"),
+        "{}",
+        read_stderr(&output)
+    );
 }
 
 #[test]
 fn a_single_file_in_a_project_is_checked_with_its_project() {
-    let file = corpus("semantic/err/unknown_names/src/index.sk8");
+    let file = locate_corpus("semantic/err/unknown_names/src/index.sk8");
     let output = check(&[file.as_os_str()]);
     assert_eq!(output.status.code(), Some(1));
-    let text = stderr(&output);
+    let text = read_stderr(&output);
     assert!(text.contains("unknown name `undeclared`"), "{text}");
     assert!(text.contains("checked 1 file"), "{text}");
 }
 
 #[test]
 fn files_outside_projects_get_a_syntax_check() {
-    let output = check(&[corpus("ok").as_os_str()]);
-    assert!(stderr(&output).contains("syntax only"));
+    let output = check(&[locate_corpus("ok").as_os_str()]);
+    assert!(read_stderr(&output).contains("syntax only"));
 }
 
 /// `--emit` moved to `skate build`, which names functions by file and
 /// name as this did; the old flag says where it went.
 #[test]
 fn emit_points_to_build() {
-    let project = corpus("semantic/ok/loops");
+    let project = locate_corpus("semantic/ok/loops");
     let output = check(&["--emit".as_ref(), "ir".as_ref(), project.as_os_str()]);
     assert!(!output.status.success());
     assert_eq!(
-        stderr(&output),
+        read_stderr(&output),
         "error: `--emit` has moved to `skate build`, which writes it to a file: run `skate build --emit intermediate` (add `-o -` to print it)\n"
     );
 }
@@ -205,15 +218,15 @@ fn emit_points_to_build() {
 fn a_compiled_file_is_checked_as_serve_would() {
     let dir = tempfile::tempdir().unwrap();
     let project =
-        skate_semantics::Project::from_config(&corpus("semantic/ok/app").join("skate.toml"))
+        skate_semantics::Project::from_config(&locate_corpus("semantic/ok/app").join("skate.toml"))
             .unwrap();
     let mut bytes = skate_program::compile(&project).unwrap().to_bytes();
     let file = dir.path().join("app.sk8r");
     std::fs::write(&file, &bytes).unwrap();
     let output = check(&[file.as_os_str()]);
-    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(output.status.success(), "{}", read_stderr(&output));
     assert_eq!(
-        stderr(&output),
+        read_stderr(&output),
         format!(
             "{}: bytecode from Skate {}, serves `app`, 2 files, 15 functions: no problems found (structure only: types aren't checked yet)\n",
             file.display(),
@@ -223,7 +236,8 @@ fn a_compiled_file_is_checked_as_serve_would() {
     // The report, then the settings it carries, word for word, on
     // standard output.
     let shown = String::from_utf8(output.stdout).unwrap();
-    let settings = std::fs::read_to_string(corpus("semantic/ok/app").join("skate.toml")).unwrap();
+    let settings =
+        std::fs::read_to_string(locate_corpus("semantic/ok/app").join("skate.toml")).unwrap();
     assert!(
         shown.ends_with(&format!(
             "\nThe `skate.toml` built into app.sk8r, which it runs under:\n\n{settings}"
@@ -236,17 +250,17 @@ fn a_compiled_file_is_checked_as_serve_would() {
     let output = check(&[file.as_os_str()]);
     assert_eq!(output.status.code(), Some(1));
     assert!(
-        stderr(&output).contains("this was built by Skate"),
+        read_stderr(&output).contains("this was built by Skate"),
         "{}",
-        stderr(&output)
+        read_stderr(&output)
     );
     std::fs::write(&file, b"<html>").unwrap();
     let output = check(&[file.as_os_str()]);
     assert_eq!(output.status.code(), Some(1));
     assert!(
-        stderr(&output).contains("this isn't a compiled Skate program"),
+        read_stderr(&output).contains("this isn't a compiled Skate program"),
         "{}",
-        stderr(&output)
+        read_stderr(&output)
     );
 }
 
@@ -258,13 +272,13 @@ fn a_compiled_file_is_checked_as_serve_would() {
 fn a_compiled_file_is_described_as_json() {
     let dir = tempfile::tempdir().unwrap();
     let project =
-        skate_semantics::Project::from_config(&corpus("semantic/ok/app").join("skate.toml"))
+        skate_semantics::Project::from_config(&locate_corpus("semantic/ok/app").join("skate.toml"))
             .unwrap();
     let file = dir.path().join("app.sk8r");
     std::fs::write(&file, skate_program::compile(&project).unwrap().to_bytes()).unwrap();
     let json = std::ffi::OsStr::new("--format=json");
     let output = check(&[file.as_os_str(), json]);
-    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(output.status.success(), "{}", read_stderr(&output));
     let document: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(document["schemaVersion"], 1);
     assert_eq!(document["diagnostics"], serde_json::json!([]));
@@ -278,9 +292,13 @@ fn a_compiled_file_is_described_as_json() {
     );
     assert_eq!(
         document["program"]["skateToml"],
-        std::fs::read_to_string(corpus("semantic/ok/app").join("skate.toml")).unwrap()
+        std::fs::read_to_string(locate_corpus("semantic/ok/app").join("skate.toml")).unwrap()
     );
-    assert_eq!(stderr(&output), "", "JSON goes to standard output only");
+    assert_eq!(
+        read_stderr(&output),
+        "",
+        "JSON goes to standard output only"
+    );
 
     std::fs::write(&file, b"<html>").unwrap();
     let output = check(&[file.as_os_str(), json]);
@@ -297,7 +315,7 @@ fn a_compiled_file_is_described_as_json() {
 /// in that profile's lines and not in the shared list.
 #[test]
 fn a_compiled_file_reports_what_it_may_open_and_reach() {
-    let dir = project(
+    let dir = write_project(
         "[files]\nread = ['templates/']\nwrite = ['guestbook.sqlite']\n\n[network]\ndestinations = ['https://api.stripe.com']\n\n[profiles.production.daemon]\npidFile = '/run/guestbook/guestbook.pid'\nlogFile = 'guestbook.log'\nrotateLog = '6h'\nkeepLogs = 28\n\n[profiles.development.files]\nwrite = ['scratch/']\n\n[profiles.development.network]\ndestinations = ['http://localhost:4010']\n\n[profiles.development.websockets]\nmaximum = 50\nping = '10s'\n",
         "import @skate.http [Application, Request, Response];\n\nexport constant app = Application.create(onRequest = respond, context = {});\n\nconstant respond = (request: Request, response: Response, context: {}): Response =>\n    response.setText('hi');\n",
     );
@@ -305,13 +323,13 @@ fn a_compiled_file_reports_what_it_may_open_and_reach() {
         .arg(dir.path())
         .output()
         .unwrap();
-    assert!(built.status.success(), "{}", stderr(&built));
+    assert!(built.status.success(), "{}", read_stderr(&built));
     let project = skate_semantics::Project::from_config(&dir.path().join("skate.toml")).unwrap();
     let file = dir.path().join("app.sk8r");
     std::fs::write(&file, skate_program::compile(&project).unwrap().to_bytes()).unwrap();
 
     let output = check(&[file.as_os_str()]);
-    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(output.status.success(), "{}", read_stderr(&output));
     let text = String::from_utf8(output.stdout).unwrap();
     let report = text.split("\nThe `skate.toml`").next().unwrap();
     assert_eq!(
@@ -396,7 +414,7 @@ Profiles       production (the default)
 /// `only_the_files_the_entrypoint_reaches_are_built` runs the build).
 #[test]
 fn a_file_nothing_imports_is_checked_but_not_built() {
-    let dir = project(
+    let dir = write_project(
         "",
         "import @skate.http [Application];\nimport lib.used [greeting];\n\nexport constant app = Application.create(\n    context = {},\n    onRequest = (request, response, context) => response.setText(greeting),\n);\n",
     );
@@ -412,8 +430,8 @@ fn a_file_nothing_imports_is_checked_but_not_built() {
     )
     .unwrap();
     let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
-    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
-    let text = stderr(&output);
+    assert_eq!(output.status.code(), Some(1), "{}", read_stderr(&output));
+    let text = read_stderr(&output);
     assert!(text.contains("error[E0304]"), "{text}");
     assert!(text.contains("src/unused.sk8:1:"), "{text}");
 
@@ -421,7 +439,7 @@ fn a_file_nothing_imports_is_checked_but_not_built() {
     let file = dir.path().join("app.sk8r");
     std::fs::write(&file, skate_program::compile(&project).unwrap().to_bytes()).unwrap();
     let output = check(&[file.as_os_str()]);
-    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(output.status.success(), "{}", read_stderr(&output));
     let text = String::from_utf8(output.stdout).unwrap();
     assert!(
         text.contains("\nSource         src/index.sk8\n               src/lib/used.sk8\n\n"),
@@ -440,7 +458,7 @@ fn a_file_nothing_imports_is_checked_but_not_built() {
 /// from the fixed project lists its script with the line that runs it.
 #[test]
 fn declared_scripts_are_checked_and_listed() {
-    let dir = project(
+    let dir = write_project(
         "[scripts.prune]\nentrypoint = 'src/scripts/prune.sk8'\n\n[scripts.tidy]\nentrypoint = 'scripts/tidy.sk8'\n",
         "import @skate.http [Application];\n\nexport constant app = Application.create(\n    context = {},\n    onRequest = (request, response, context) => response.setText('hi'),\n);\n",
     );
@@ -456,7 +474,7 @@ fn declared_scripts_are_checked_and_listed() {
     )
     .unwrap();
     let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
-    let text = stderr(&output);
+    let text = read_stderr(&output);
     assert_eq!(output.status.code(), Some(1), "{text}");
     assert!(
         text.contains("error[E0737]: point `[scripts.prune] entrypoint` at the script's file: there's no `src/src/scripts/prune.sk8`"),
@@ -478,7 +496,7 @@ fn declared_scripts_are_checked_and_listed() {
     )
     .unwrap();
     let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
-    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(output.status.success(), "{}", read_stderr(&output));
     let project = skate_semantics::Project::from_config(&dir.path().join("skate.toml")).unwrap();
     let file = dir.path().join("app.sk8r");
     std::fs::write(&file, skate_program::compile(&project).unwrap().to_bytes()).unwrap();
@@ -496,14 +514,14 @@ fn declared_scripts_are_checked_and_listed() {
 fn no_path_checks_the_current_project() {
     let output = Command::new(env!("CARGO_BIN_EXE_skate-check"))
         .arg("--no-lint")
-        .current_dir(corpus("semantic/ok/app"))
+        .current_dir(locate_corpus("semantic/ok/app"))
         .output()
         .unwrap();
-    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(output.status.success(), "{}", read_stderr(&output));
     assert!(
-        stderr(&output).contains("checked 3 files: no problems found"),
+        read_stderr(&output).contains("checked 3 files: no problems found"),
         "{}",
-        stderr(&output)
+        read_stderr(&output)
     );
 }
 
@@ -528,7 +546,7 @@ fn short_help_is_the_whole_help() {
 /// A project in a temporary directory: `skate.toml` and `src/index.sk8`.
 /// `config` is the file after the `[project] skate` line every project
 /// has, which is added when it doesn't name a version itself.
-fn project(config: &str, index: &str) -> tempfile::TempDir {
+fn write_project(config: &str, index: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let config = if config.contains("skate = ") {
         config.to_string()
@@ -575,9 +593,9 @@ fn every_profiles_parameters_are_checked_against_the_type() {
     let config = format!(
         "[profiles.development.parameters]\npayments = 'sandbox'\npage_size = '20'\n\n[profiles.production.parameters]\npayments = 'live'\n\n[profiles.qa.parameters]\npayments = 'sandbox'\npage_size = 5\nbaner = 'QA'\n\n{runtime}"
     );
-    let dir = project(&config, PARAMETERS);
+    let dir = write_project(&config, PARAMETERS);
     let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
-    let text = stderr(&output);
+    let text = read_stderr(&output);
     assert_eq!(output.status.code(), Some(1), "{text}");
     assert!(
         text.contains("error[E0709]: `profiles.development.parameters.page_size` should be `integer`, but it's the string '20'"),
@@ -611,9 +629,9 @@ export constant sandbox = HttpClient.configure('https://sandbox.example.com') ??
 export constant other = HttpClient.configure('https://other.example.com:8443') ?? panic('other');
 export constant chosen = (hook: string): HttpClient => HttpClient.configure(hook) ?? panic('chosen');
 ";
-    let dir = project(config, source);
+    let dir = write_project(config, source);
     let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
-    let text = stderr(&output);
+    let text = read_stderr(&output);
     assert_eq!(output.status.code(), Some(1), "{text}");
     assert!(
         text.contains("error[E0716]: `https://sandbox.example.com` isn't in `skate.toml`'s `[network] destinations` for the `production` profile"),
@@ -648,9 +666,9 @@ export constant secure = Redis.configure('rediss://secure.example.com') ?? panic
 export constant plain = Redis.configure('redis://secure.example.com') ?? panic('plain');
 export constant socket = Redis.configure('unix:///run/redis/redis.sock') ?? panic('socket');
 ";
-    let dir = project(config, source);
+    let dir = write_project(config, source);
     let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
-    let text = stderr(&output);
+    let text = read_stderr(&output);
     assert_eq!(output.status.code(), Some(1), "{text}");
     assert!(
         text.contains("error[E0716]: `redis://secure.example.com` isn't in `skate.toml`'s `[network] destinations` for any profile"),
@@ -680,7 +698,7 @@ export constant socket = Redis.configure('unix:///run/redis/redis.sock') ?? pani
     );
     std::fs::write(dir.path().join("skate.toml"), &fixed).unwrap();
     let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
-    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(output.status.code(), Some(0), "{}", read_stderr(&output));
 }
 
 /// A `Command`'s literal program is read against every profile's
@@ -700,14 +718,14 @@ export constant tidy = Command.configure('tidy') ?? panic('tidy');
 export constant dump = Command.configure('pg_dump') ?? panic('pg_dump');
 export constant full = Command.configure('/usr/bin/git') ?? panic('full');
 ";
-    let dir = project(config, source);
+    let dir = write_project(config, source);
     std::fs::write(
         dir.path().join("src/archiver.sk8"),
         "import @skate.io [print];\n\nexport constant main = (): void => print('archived');\n",
     )
     .unwrap();
     let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
-    let text = stderr(&output);
+    let text = read_stderr(&output);
     assert_eq!(output.status.code(), Some(1), "{text}");
     assert!(
         text.contains("error[E0769]: `tidy` isn't in `skate.toml`'s `[commands] run` for the `production` profile"),
@@ -765,7 +783,7 @@ export constant full = Command.configure('/usr/bin/git') ?? panic('full');
     );
     std::fs::write(dir.path().join("skate.toml"), &fixed).unwrap();
     let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
-    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(output.status.code(), Some(0), "{}", read_stderr(&output));
 }
 
 /// A database's literal file is read against every profile's `[files]`:
@@ -796,7 +814,7 @@ export constant chosen = (url: string): Database => Database.configure(url) ?? p
     std::fs::create_dir(dir.path().join("src")).unwrap();
     std::fs::write(dir.path().join("src/index.sk8"), source).unwrap();
     let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
-    let text = stderr(&output);
+    let text = read_stderr(&output);
     assert_eq!(output.status.code(), Some(1), "{text}");
     assert!(
         text.contains("error[E0719]: `scratch.sqlite` isn't in `skate.toml`'s `[files] write` for the `production` profile"),
@@ -813,7 +831,7 @@ export constant chosen = (url: string): Database => Database.configure(url) ?? p
     assert!(text.contains("2 errors"), "{text}");
     // `--write` leaves the grant to a person.
     let written = check(&["--write".as_ref(), dir.path().as_os_str()]);
-    assert_eq!(written.status.code(), Some(1), "{}", stderr(&written));
+    assert_eq!(written.status.code(), Some(1), "{}", read_stderr(&written));
     assert_eq!(
         std::fs::read_to_string(dir.path().join("skate.toml")).unwrap(),
         config
@@ -856,7 +874,7 @@ export constant chosen = (path: string): Result<FileReader, OpenError> => FileRe
     std::fs::create_dir(dir.path().join("src")).unwrap();
     std::fs::write(dir.path().join("src/index.sk8"), source).unwrap();
     let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
-    let text = stderr(&output);
+    let text = read_stderr(&output);
     assert_eq!(output.status.code(), Some(1), "{text}");
     assert_eq!(
         text.matches(
@@ -886,12 +904,12 @@ export constant chosen = (path: string): Result<FileReader, OpenError> => FileRe
 /// With no `[files]` at all, the fix adds the section.
 #[test]
 fn a_databases_file_with_no_files_section_is_refused_with_the_section_to_add() {
-    let dir = project(
+    let dir = write_project(
         "",
         "import @skate.sql [Database];\n\nexport constant db = Database.configure('sqlite:guestbook.sqlite') ?? panic('db');\n",
     );
     let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
-    let text = stderr(&output);
+    let text = read_stderr(&output);
     assert!(
         text.contains("error[E0719]: `guestbook.sqlite` isn't in `skate.toml`'s `[files] write` for any profile"),
         "{text}"
@@ -914,9 +932,9 @@ type Settings = { lifetime: Duration };
 export constant settings = try ProfileParameters.decode(Settings, ProfileParameters.read());
 ";
     let config = "[profiles.development.parameters]\nlifetime = '1.5h'\n\n[profiles.production.parameters]\nlifetime = 'P14D'\n";
-    let dir = project(config, source);
+    let dir = write_project(config, source);
     let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
-    let text = stderr(&output);
+    let text = read_stderr(&output);
     assert_eq!(output.status.code(), Some(1), "{text}");
     assert!(
         text.contains("error[E0709]: `profiles.development.parameters.lifetime` should be `Duration`, but it's the string '1.5h'"),
@@ -925,9 +943,9 @@ export constant settings = try ProfileParameters.decode(Settings, ProfileParamet
     assert!(text.contains("1 error"), "{text}");
     // And the short form passes as the ISO one did.
     let fixed = config.replace("'1.5h'", "'14d'");
-    let dir = project(&fixed, source);
+    let dir = write_project(&fixed, source);
     let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
-    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(output.status.success(), "{}", read_stderr(&output));
 }
 
 /// A key a profile may leave out has a default in the type: `| null`
@@ -938,9 +956,9 @@ export constant settings = try ProfileParameters.decode(Settings, ProfileParamet
 fn a_nullable_parameter_without_a_default_is_required() {
     let config = "[profiles.development.parameters]\npayments = 'sandbox'\npage_size = 20\n\n[profiles.production.parameters]\npayments = 'live'\npage_size = 50\nbanner = 'Live'\n";
     let strict = PARAMETERS.replace("banner: string | null = null", "banner: string | null");
-    let dir = project(config, &strict);
+    let dir = write_project(config, &strict);
     let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
-    let text = stderr(&output);
+    let text = read_stderr(&output);
     assert_eq!(output.status.code(), Some(1), "{text}");
     assert!(
         text.contains("error[E0708]: profile `development` doesn't set `banner`"),
@@ -954,9 +972,9 @@ fn a_nullable_parameter_without_a_default_is_required() {
     );
     assert!(text.contains("1 error"), "{text}");
     // With the default, development's table passes as it is.
-    let dir = project(config, PARAMETERS);
+    let dir = write_project(config, PARAMETERS);
     let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
-    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(output.status.success(), "{}", read_stderr(&output));
 }
 
 /// The same project with every profile right passes, and a profile with
@@ -964,16 +982,16 @@ fn a_nullable_parameter_without_a_default_is_required() {
 #[test]
 fn a_profile_with_no_parameters_is_told_once() {
     let fixed = "[profiles.development.parameters]\npayments = 'sandbox'\npage_size = 20\n\n[profiles.production.parameters]\npayments = 'live'\npage_size = 50\n";
-    let dir = project(fixed, PARAMETERS);
+    let dir = write_project(fixed, PARAMETERS);
     let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
-    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(output.status.success(), "{}", read_stderr(&output));
 
-    let dir = project(
+    let dir = write_project(
         "[profiles.development.parameters]\npayments = 'sandbox'\npage_size = 20\n",
         PARAMETERS,
     );
     let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
-    let text = stderr(&output);
+    let text = read_stderr(&output);
     assert!(
         text.contains("error[E0708]: profile `production` doesn't set 2 parameters"),
         "{text}"
@@ -1012,13 +1030,13 @@ constant read = ($Read: type extends Data): Result<$Read, DecodeError> => Profil
 
 export constant parameters = try read(Parameters);
 ";
-    let dir = project("", index);
+    let dir = write_project("", index);
     let output = check(&[
         "--no-lint".as_ref(),
         "--no-format".as_ref(),
         dir.path().as_os_str(),
     ]);
-    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(output.status.success(), "{}", read_stderr(&output));
 }
 
 /// `skate check skate.toml` from the project's own directory: the file's
@@ -1026,14 +1044,14 @@ export constant parameters = try read(Parameters);
 /// "couldn't read : No such file or directory".
 #[test]
 fn the_settings_file_named_alone_checks_its_project() {
-    let dir = project("", "export constant main = (): integer => 1;\n");
+    let dir = write_project("", "export constant main = (): integer => 1;\n");
     let output = Command::new(env!("CARGO_BIN_EXE_skate-check"))
         .args(["--no-lint", "skate.toml"])
         .current_dir(dir.path())
         .env("NO_COLOR", "1")
         .output()
         .unwrap();
-    let text = stderr(&output);
+    let text = read_stderr(&output);
     assert!(output.status.success(), "{text}");
     assert!(text.contains("checked 1 file: no problems found"), "{text}");
 }
@@ -1043,13 +1061,13 @@ fn the_settings_file_named_alone_checks_its_project() {
 /// checked, so its mistake (an unknown name) isn't reported either.
 #[test]
 fn a_project_for_a_later_skate_is_refused_before_its_code() {
-    let (later, running) = (later_skate(), skate_config::toolchain());
-    let dir = project(
+    let (later, running) = (read_later_skate(), skate_config::toolchain());
+    let dir = write_project(
         &format!("[project]\nskate = '{later}'\n"),
         "export constant main = (): integer => missing;\n",
     );
     let output = check(&[dir.path().as_os_str()]);
-    let shown = stderr(&output);
+    let shown = read_stderr(&output);
     assert!(!output.status.success());
     assert!(
         shown.contains(&format!(
@@ -1076,12 +1094,12 @@ fn a_project_for_a_later_skate_is_refused_before_its_code() {
 #[test]
 fn write_moves_a_project_from_an_older_minor_and_checks_its_code() {
     let running = skate_config::toolchain();
-    let dir = project(
+    let dir = write_project(
         "[project]\nskate = '0.1'\nsource = 'src'\n",
         "export constant main = (): integer => 1;\n",
     );
     let output = check(&[dir.path().as_os_str()]);
-    let shown = stderr(&output);
+    let shown = read_stderr(&output);
     assert!(!output.status.success());
     assert!(
         shown.contains(&format!(
@@ -1099,7 +1117,7 @@ fn write_moves_a_project_from_an_older_minor_and_checks_its_code() {
         "{shown}"
     );
     let output = check(&[dir.path().as_os_str(), std::ffi::OsStr::new("--write")]);
-    let shown = stderr(&output);
+    let shown = read_stderr(&output);
     assert!(output.status.success(), "{shown}");
     assert_eq!(
         std::fs::read_to_string(dir.path().join("skate.toml")).unwrap(),
@@ -1135,7 +1153,7 @@ fn write_names_this_skate_in_a_file_without_one() {
     )
     .unwrap();
     let output = check(&[dir.path().as_os_str()]);
-    let shown = stderr(&output);
+    let shown = read_stderr(&output);
     assert!(!output.status.success());
     assert!(
         shown.contains(
@@ -1144,7 +1162,7 @@ fn write_names_this_skate_in_a_file_without_one() {
         "{shown}"
     );
     let output = check(&[dir.path().as_os_str(), std::ffi::OsStr::new("--write")]);
-    let shown = stderr(&output);
+    let shown = read_stderr(&output);
     assert!(output.status.success(), "{shown}");
     assert_eq!(
         std::fs::read_to_string(dir.path().join("skate.toml")).unwrap(),
@@ -1158,7 +1176,7 @@ fn write_names_this_skate_in_a_file_without_one() {
 }
 
 /// A Skate later than this one: a project naming it is refused.
-fn later_skate() -> skate_config::SkateVersion {
+fn read_later_skate() -> skate_config::SkateVersion {
     let running = skate_config::toolchain();
     skate_config::SkateVersion {
         minor: running.minor + 1,
