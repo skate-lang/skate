@@ -197,6 +197,12 @@ do for you.
 
 ### Moved for you by `skate check --write`
 
+- **A void element in an `html` template closes itself**: `<br />`,
+  `<input name="email" />`, so every tag visibly ends and there's one
+  spelling (the browser ignores the `/`). A bare `<br>` is now E0655;
+  `skate check --write` adds the ` />`, or add it by hand. Pages keep
+  the tag as written, so a test that looks for `<br>` in a page must
+  be changed by hand to look for `<br />`.
 - **Every encoder takes the type it writes, first**, as decoding does:
   `Json.encode(Public, user)`, `Json.fromData(Public, user)`,
   `response.setJson(Public, user)`, `message.setForm(Public, user)`,
