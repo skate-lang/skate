@@ -20,7 +20,7 @@
 
 use std::path::{Path, PathBuf};
 
-use skate_conformance::{Case, Expect, cases};
+use skate_conformance::{Case, Expect, list_cases};
 use skate_syntax::{LexedStr, SyntaxKind};
 use unicode_normalization::UnicodeNormalization;
 
@@ -43,7 +43,7 @@ fn decompose_names(text: &str) -> String {
 
 /// A copy of the case's project with its names decomposed, or `None`
 /// when that changes nothing.
-fn decomposed_copy(case: &Case) -> Option<PathBuf> {
+fn copy_decomposed(case: &Case) -> Option<PathBuf> {
     let from = case.directory();
     let to = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join("decomposed")
@@ -92,7 +92,7 @@ fn copy(from: &Path, to: &Path) -> bool {
 /// The disassembly without the `; line:column` after each instruction.
 /// A column counts characters, so a name with a separate accent moves
 /// everything after it on the line; nothing else may differ.
-fn without_columns(disassembled: &str) -> String {
+fn strip_columns(disassembled: &str) -> String {
     disassembled
         .lines()
         .map(|line| match line.rsplit_once("; ") {
@@ -109,7 +109,7 @@ fn without_columns(disassembled: &str) -> String {
         .join("\n")
 }
 
-fn decomposed_case(case: &Case, config: PathBuf) -> Case {
+fn make_decomposed_case(case: &Case, config: PathBuf) -> Case {
     Case {
         name: format!("{} (names decomposed)", case.name),
         source: config.with_file_name("src/index.sk8"),
@@ -123,34 +123,36 @@ fn decomposed_case(case: &Case, config: PathBuf) -> Case {
 #[test]
 fn decomposed_names_mean_what_composed_ones_do() {
     let mut compared = Vec::new();
-    for case in cases() {
-        let Some(config) = decomposed_copy(&case) else {
+    for case in list_cases() {
+        let Some(config) = copy_decomposed(&case) else {
             continue;
         };
-        let other = decomposed_case(&case, config);
-        let (program, analysis) = skate_conformance::analysed(&case);
-        let (other_program, other_analysis) = skate_conformance::analysed(&other);
+        let other = make_decomposed_case(&case, config);
+        let (program, analysis) = skate_conformance::analyse_case(&case);
+        let (other_program, other_analysis) = skate_conformance::analyse_case(&other);
         match &case.expect {
             Expect::Value(_) => {
-                let errors = skate_conformance::errors(&other_program, &other_analysis);
+                let errors = skate_conformance::render_errors(&other_program, &other_analysis);
                 assert!(
                     errors.is_empty(),
                     "{}: checks cleanly composed, and not decomposed:\n{errors}",
                     case.name
                 );
                 assert_eq!(
-                    skate_conformance::ir(&other_program, &other_analysis),
-                    skate_conformance::ir(&program, &analysis),
+                    skate_conformance::render_ir(&other_program, &other_analysis),
+                    skate_conformance::render_ir(&program, &analysis),
                     "{}: the IR differs when the names are decomposed",
                     case.name
                 );
                 assert_eq!(
-                    without_columns(&skate_conformance::bytecode(
+                    strip_columns(&skate_conformance::render_bytecode(
                         &other,
                         &other_program,
                         &other_analysis
                     )),
-                    without_columns(&skate_conformance::bytecode(&case, &program, &analysis)),
+                    strip_columns(&skate_conformance::render_bytecode(
+                        &case, &program, &analysis
+                    )),
                     "{}: the bytecode differs when the names are decomposed",
                     case.name
                 );
@@ -174,8 +176,8 @@ fn decomposed_names_mean_what_composed_ones_do() {
                 );
             }
             Expect::Error(_) => assert_eq!(
-                skate_conformance::codes(&other_program, &other_analysis),
-                skate_conformance::codes(&program, &analysis),
+                skate_conformance::list_codes(&other_program, &other_analysis),
+                skate_conformance::list_codes(&program, &analysis),
                 "{}: reports different codes when the names are decomposed",
                 case.name
             ),
@@ -201,7 +203,7 @@ fn decomposed_names_mean_what_composed_ones_do() {
 #[test]
 fn the_formatter_composes_every_name() {
     let mut formatted = 0;
-    for case in cases() {
+    for case in list_cases() {
         let mut stack = vec![case.directory().join("src")];
         while let Some(dir) = stack.pop() {
             for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
@@ -239,17 +241,17 @@ fn the_formatter_composes_every_name() {
 /// way the source spelled it.
 #[test]
 fn the_bytecode_holds_the_composed_name() {
-    let case = cases()
+    let case = list_cases()
         .into_iter()
         .find(|case| case.name == "unicode_names")
         .expect("the unicode_names case");
-    let config = decomposed_copy(&case).expect("the case has names to decompose");
+    let config = copy_decomposed(&case).expect("the case has names to decompose");
     let source = std::fs::read_to_string(config.with_file_name("src/index.sk8")).unwrap();
     // `e` then U+0301 COMBINING ACUTE ACCENT, as the copy spells it.
     assert!(source.contains("cafe\u{301}"), "the copy is decomposed");
-    let other = decomposed_case(&case, config);
-    let (program, analysis) = skate_conformance::analysed(&other);
-    let disassembled = skate_conformance::bytecode(&other, &program, &analysis);
+    let other = make_decomposed_case(&case, config);
+    let (program, analysis) = skate_conformance::analyse_case(&other);
+    let disassembled = skate_conformance::render_bytecode(&other, &program, &analysis);
     let composed = std::str::from_utf8(&[0x63, 0x61, 0x66, 0xc3, 0xa9]).unwrap();
     assert!(
         disassembled.contains(composed),
@@ -262,17 +264,17 @@ fn the_bytecode_holds_the_composed_name() {
 /// bytecode holds the full form, byte for byte.
 #[test]
 fn the_bytecode_holds_the_full_emoji() {
-    let case = cases()
+    let case = list_cases()
         .into_iter()
         .find(|case| case.name == "emoji_names")
         .expect("the emoji_names case");
-    let config = decomposed_copy(&case).expect("the case has an emoji to write short");
+    let config = copy_decomposed(&case).expect("the case has an emoji to write short");
     let source = std::fs::read_to_string(config.with_file_name("src/index.sk8")).unwrap();
     // The heart, U+2764, with no U+FE0F after it, as the copy spells it.
     assert!(source.contains("constant \u{2764} = "), "the copy is short");
-    let other = decomposed_case(&case, config);
-    let (program, analysis) = skate_conformance::analysed(&other);
-    let disassembled = skate_conformance::bytecode(&other, &program, &analysis);
+    let other = make_decomposed_case(&case, config);
+    let (program, analysis) = skate_conformance::analyse_case(&other);
+    let disassembled = skate_conformance::render_bytecode(&other, &program, &analysis);
     // U+2764 is e2 9d a4, and U+FE0F ef b8 8f.
     let full = std::str::from_utf8(&[0xe2, 0x9d, 0xa4, 0xef, 0xb8, 0x8f]).unwrap();
     assert!(

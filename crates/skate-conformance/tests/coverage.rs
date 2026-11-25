@@ -9,7 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use skate_conformance::{corpora, emitted_ops, node_kinds};
+use skate_conformance::{list_corpora, list_emitted_ops, list_node_kinds};
 
 /// Node kinds reached per stage, and instructions emitted per stage.
 ///
@@ -32,7 +32,7 @@ fn measure() -> Measured {
     let mut kinds: BTreeMap<&'static str, BTreeSet<&'static str>> = BTreeMap::new();
     let mut ops: BTreeMap<&'static str, BTreeSet<String>> = BTreeMap::new();
     let mut projects: Vec<(&'static str, PathBuf)> = Vec::new();
-    for (stage, paths) in corpora() {
+    for (stage, paths) in list_corpora() {
         kinds.entry(stage).or_default();
         ops.entry(stage).or_default();
         projects.extend(paths.into_iter().map(|path| (stage, path)));
@@ -83,7 +83,7 @@ fn measure_one(path: &Path) -> (BTreeSet<&'static str>, BTreeSet<String>) {
     let mut seen = BTreeSet::new();
     if path.extension().is_some_and(|e| e == "sk8") {
         let text = std::fs::read_to_string(path).unwrap();
-        seen.extend(node_kinds(&text));
+        seen.extend(list_node_kinds(&text));
         return (seen, BTreeSet::new());
     }
     let Ok(project) = skate_semantics::Project::from_config(path) else {
@@ -93,7 +93,7 @@ fn measure_one(path: &Path) -> (BTreeSet<&'static str>, BTreeSet<String>) {
         return (seen, BTreeSet::new());
     };
     for info in program.infos.iter().filter(|info| !info.is_std) {
-        seen.extend(node_kinds(&program.files.get(info.id).text));
+        seen.extend(list_node_kinds(&program.files.get(info.id).text));
     }
     let analysis = skate_semantics::analyze(&program);
     if analysis
@@ -103,11 +103,11 @@ fn measure_one(path: &Path) -> (BTreeSet<&'static str>, BTreeSet<String>) {
     {
         return (seen, BTreeSet::new());
     }
-    (seen, emitted_ops(&program, &analysis))
+    (seen, list_emitted_ops(&program, &analysis))
 }
 
 /// One line per waiver: `<stage> <element> -- <reason>`.
-fn allowlist() -> BTreeMap<(String, String), String> {
+fn read_allowlist() -> BTreeMap<(String, String), String> {
     let path = skate_conformance::root().join("corpus/features/not-covered.txt");
     let text = std::fs::read_to_string(&path).unwrap_or_default();
     let mut waived = BTreeMap::new();
@@ -140,7 +140,7 @@ fn allowlist() -> BTreeMap<(String, String), String> {
 /// be busywork, and it was never the hole.
 fn check_node_kinds((kinds, _): &Measured) {
     let seen = kinds.get("features").expect("the feature corpus");
-    let waived = allowlist();
+    let waived = read_allowlist();
     let gaps: Vec<String> = skate_syntax::SyntaxKind::NODES
         .iter()
         .map(|kind| format!("{kind:?}"))
@@ -158,7 +158,7 @@ fn check_node_kinds((kinds, _): &Measured) {
 
 fn check_instructions((_, ops): &Measured) {
     let all: BTreeSet<&String> = ops.values().flatten().collect();
-    let waived = allowlist();
+    let waived = read_allowlist();
     let gaps: Vec<&str> = skate_bytecode::Op::NAMES
         .iter()
         .copied()
@@ -178,7 +178,7 @@ fn check_instructions((_, ops): &Measured) {
 /// invisibly.
 fn check_waivers((kinds, ops): &Measured) {
     let mut stale: Vec<String> = Vec::new();
-    for ((stage, element), _) in allowlist() {
+    for ((stage, element), _) in read_allowlist() {
         let covered = if stage == "emit" {
             ops.values().any(|seen| seen.contains(&element))
         } else {
@@ -206,7 +206,7 @@ fn check_waivers((kinds, ops): &Measured) {
 /// reached per stage, instructions emitted, and what is waived.
 fn snapshot_matrix((kinds, ops): &Measured) {
     use std::fmt::Write as _;
-    let waived = allowlist();
+    let waived = read_allowlist();
     let total = skate_syntax::SyntaxKind::NODES.len();
     let mut out = String::new();
     for (stage, seen) in kinds {

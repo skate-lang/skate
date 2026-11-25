@@ -6,12 +6,12 @@
 //! and its `expect:` couldn't tell `==` by id alone from `==` by kind
 //! and id. Nothing else in this file may configure a handle.
 
-use skate_conformance::{Expect, cases};
+use skate_conformance::{Expect, list_cases};
 use skate_semantics::Project;
 
 #[test]
 fn handles_of_three_kinds_with_one_id_are_three_values() {
-    let case = cases()
+    let case = list_cases()
         .into_iter()
         .find(|case| case.name == "handle_equality")
         .expect("corpus/features/handle_equality");

@@ -2,7 +2,7 @@
 //! the tree recorded beside it, checks and lowers, compiles and
 //! verifies, and runs to the result the case itself declares.
 
-use skate_conformance::{Case, Expect, cases};
+use skate_conformance::{Case, Expect, list_cases};
 
 /// Snapshots written beside the case, so one directory holds everything
 /// about one feature.
@@ -20,7 +20,7 @@ fn snapshot(case: &Case, name: &str, value: &str) {
 #[test]
 fn every_case_says_what_it_proves() {
     let ids = skate_conformance::list_documented_ids();
-    let cases = cases();
+    let cases = list_cases();
     assert!(!cases.is_empty(), "no cases in corpus/features");
     for case in &cases {
         for describes in &case.describes {
@@ -41,31 +41,13 @@ fn every_case_says_what_it_proves() {
     }
 }
 
-/// The corpus's own index: which feature each case covers and what it
-/// should produce. Reading this says what the language is tested for.
-/// Every case, collecting the failures instead of stopping at the first.
-///
-/// Each stage used to be a plain `for` loop, so one failing case ended
-/// the stage and the next run revealed the next case -- a one-line
-/// change to a diagnostic's note moved eight snapshot files and showed
-/// four of them. Collecting also means **one pass writes every pending
-/// snapshot**, because insta writes `.snap.new` before it panics.
-///
-/// A case is handled in two steps. `prepare` does the costly part --
-/// checking, compiling, running -- for every case at once, one per core.
-/// `check` then asserts and snapshots here on the test's own thread, one
-/// case after another in name order, so a failure's report (insta's diff
-/// is many lines) never interleaves with another's and reads the same
-/// from run to run. A panic in `prepare` fails its case the same way;
-/// the panic hook prints its message whole.
-///
-/// `CASE=name` runs only the cases whose name contains `name`, for
-/// working on one without the other forty. The filter lives here rather
-/// than in `cases()` so that `coverage.rs`, which counts what the whole
-/// corpus reaches, can't be narrowed by an environment variable.
-fn every_case<T: Send>(stage: &str, prepare: impl Fn(&Case) -> T + Sync, check: impl Fn(&Case, T)) {
+/// The cases a test goes through: every one, or with `CASE=name` only
+/// those whose name contains `name`, for working on one without the
+/// other forty. The filter lives here rather than in `list_cases()` so
+/// that `coverage.rs`, which counts what the whole corpus reaches, can't
+/// be narrowed by an environment variable.
+fn choose_cases(cases: &[Case]) -> Vec<&Case> {
     let only = std::env::var("CASE").ok();
-    let cases = cases();
     let chosen: Vec<&Case> = cases
         .iter()
         .filter(|case| only.as_ref().is_none_or(|name| case.name.contains(name)))
@@ -76,9 +58,33 @@ fn every_case<T: Send>(stage: &str, prepare: impl Fn(&Case) -> T + Sync, check: 
         only.unwrap_or_default(),
         cases.len()
     );
-    let prepared = skate_conformance::run_on_every_core(&chosen, |case| prepare(case));
+    chosen
+}
+
+/// Every case, collecting the failures instead of stopping at the first.
+///
+/// Each stage used to be a plain `for` loop, so one failing case ended
+/// the stage and the next run revealed the next case -- a one-line
+/// change to a diagnostic's note moved eight snapshot files and showed
+/// four of them. Collecting also means **one pass writes every pending
+/// snapshot**, because insta writes `.snap.new` before it panics.
+///
+/// A case is handled in two steps. Preparing it does the costly part --
+/// checking, compiling, running -- for every case at once, one per core
+/// (`skate_conformance::run_on_every_core`). `check` then asserts and
+/// snapshots here on the test's own thread, one case after another in
+/// name order, so a failure's report (insta's diff is many lines) never
+/// interleaves with another's and reads the same from run to run. A
+/// case whose preparation panicked, given as `None`, fails the same way;
+/// the panic hook prints its message whole. The names of the cases that
+/// failed, in order.
+fn check_cases<'c, T>(
+    chosen: &[&'c Case],
+    prepared: Vec<Option<T>>,
+    check: impl Fn(&Case, T),
+) -> Vec<&'c str> {
     let mut failed: Vec<&str> = Vec::new();
-    for (case, prepared) in chosen.into_iter().zip(prepared) {
+    for (case, prepared) in chosen.iter().zip(prepared) {
         let passed = prepared.is_some_and(|value| {
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| check(case, value))).is_ok()
         });
@@ -86,23 +92,50 @@ fn every_case<T: Send>(stage: &str, prepare: impl Fn(&Case) -> T + Sync, check: 
             failed.push(&case.name);
         }
     }
+    failed
+}
+
+/// Fails naming each stage whose cases failed, and which: the list is
+/// here because a stage no longer stops at its first failure.
+fn assert_stages_passed(stages: &[(&str, Vec<&str>)]) {
+    let failed: Vec<String> = stages
+        .iter()
+        .filter(|(_, failed)| !failed.is_empty())
+        .map(|(stage, failed)| {
+            format!(
+                "{stage}: {} of the corpus's cases failed -- {}",
+                failed.len(),
+                failed.join(", ")
+            )
+        })
+        .collect();
     assert!(
         failed.is_empty(),
-        "{stage}: {} of the corpus's cases failed -- {}. Each one's own message is \
-         above; this list is here because the stage no longer stops at the first.",
-        failed.len(),
-        failed.join(", ")
+        "{}\nEach one's own message is above.",
+        failed.join("\n")
     );
+}
+
+/// One stage over every case: `prepare` on every core, then `check`.
+fn check_every_case<T: Send>(
+    stage: &str,
+    prepare: impl Fn(&Case) -> T + Sync,
+    check: impl Fn(&Case, T),
+) {
+    let cases = list_cases();
+    let chosen = choose_cases(&cases);
+    let prepared = skate_conformance::run_on_every_core(&chosen, |case| prepare(case));
+    assert_stages_passed(&[(stage, check_cases(&chosen, prepared, check))]);
 }
 
 #[test]
 fn the_corpus_lists_its_features() {
-    insta::assert_snapshot!(skate_conformance::summary(&cases()));
+    insta::assert_snapshot!(skate_conformance::summarise_cases(&list_cases()));
 }
 
 #[test]
 fn cases_parse_to_their_tree() {
-    every_case("parsing", skate_conformance::tree, |case, tree| {
+    check_every_case("parsing", skate_conformance::parse_tree, |case, tree| {
         snapshot(case, "tree", &tree);
     });
 }
@@ -115,66 +148,163 @@ struct Checked {
     ir: Option<String>,
 }
 
-#[test]
-fn cases_check_and_lower() {
-    every_case(
-        "checking and lowering",
-        |case| {
-            let (program, analysis) = skate_conformance::analysed(case);
-            let errors = skate_conformance::errors(&program, &analysis);
-            let clean = errors.is_empty() && matches!(case.expect, Expect::Value(_));
-            Checked {
-                codes: skate_conformance::codes(&program, &analysis),
-                ir: clean.then(|| skate_conformance::ir(&program, &analysis)),
-                errors,
-            }
-        },
-        |case, checked| match &case.expect {
-            Expect::Value(_) => {
-                let errors = &checked.errors;
-                assert!(
-                    errors.is_empty(),
-                    "{} should check cleanly:\n{errors}",
-                    case.name
-                );
-                snapshot(case, "ir", checked.ir.as_deref().expect("checked cleanly"));
-            }
-            Expect::Error(code) => {
-                // The expected code and nothing else: an error that follows
-                // from the first, such as a type error in a tree the parser
-                // recovered wrongly, is a defect of its own.
-                let codes = &checked.codes;
-                assert!(
-                    !codes.is_empty() && codes.iter().all(|reported| reported == code),
-                    "{} should report {code} and nothing else, got {codes:?}",
-                    case.name
-                );
-                snapshot(case, "diagnostics", &checked.errors);
-            }
-        },
-    );
+/// The function symbols of the IR, and of the bytecode.
+type Symbols = (Vec<String>, Vec<String>);
+
+/// A stage's part of [`Prepared`] whose preparation panicked: the panic
+/// hook has printed why.
+struct Panicked;
+
+/// What the stages after parsing compare, all from one analysis of the
+/// case: checking a case means checking the whole standard library with
+/// it, the costliest work here, and each stage used to do it again. The
+/// stages after checking are each prepared on their own, so a panic in
+/// one fails that stage's case and leaves the others to report what
+/// they found. They're `None` for a case the checker turns down, which
+/// is neither compiled nor run.
+struct Prepared {
+    checked: Checked,
+    /// The bytecode, verified.
+    bytecode: Result<Option<String>, Panicked>,
+    symbols: Result<Option<Symbols>, Panicked>,
+    /// `main`'s result, or why it has none.
+    ran: Result<Option<Result<String, String>>, Panicked>,
 }
 
-#[test]
-fn cases_compile_and_verify() {
-    every_case(
-        "compiling",
-        |case| {
-            if matches!(case.expect, Expect::Error(_)) {
-                return None;
-            }
-            let (program, analysis) = skate_conformance::analysed(case);
-            Some(skate_conformance::bytecode(case, &program, &analysis))
-        },
-        |case, bytecode| {
-            if let Some(bytecode) = bytecode {
-                snapshot(case, "bytecode", &bytecode);
-            }
-        },
-    );
+/// Checks, compiles and runs one case.
+fn prepare_case(case: &Case) -> Prepared {
+    let (program, analysis) = skate_conformance::analyse_case(case);
+    let errors = skate_conformance::render_errors(&program, &analysis);
+    let clean = errors.is_empty() && matches!(case.expect, Expect::Value(_));
+    let checked = Checked {
+        codes: skate_conformance::list_codes(&program, &analysis),
+        ir: clean.then(|| skate_conformance::render_ir(&program, &analysis)),
+        errors,
+    };
+    if matches!(case.expect, Expect::Error(_)) {
+        return Prepared {
+            checked,
+            bytecode: Ok(None),
+            symbols: Ok(None),
+            ran: Ok(None),
+        };
+    }
+    fn catch<T>(stage: impl FnOnce() -> T) -> Result<Option<T>, Panicked> {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(stage))
+            .map(Some)
+            .map_err(|_| Panicked)
+    }
+    let code =
+        catch(|| skate_compile::compile(&program, &analysis, &skate_compile::Options::default()));
+    let (bytecode, symbols) = match code {
+        Ok(Some(code)) => (
+            catch(|| skate_conformance::render_code(case, &program, &code)),
+            catch(|| {
+                (
+                    analysis.module.symbols.clone(),
+                    code.functions.iter().map(|f| f.symbol.clone()).collect(),
+                )
+            }),
+        ),
+        _ => (Err(Panicked), Err(Panicked)),
+    };
+    let ran = catch(|| skate_conformance::run_analysed(&case.config, program, analysis));
+    Prepared {
+        checked,
+        bytecode,
+        symbols,
+        ran,
+    }
 }
 
-/// Every function has a symbol of its own, in both renderings.
+/// Every case through the stages after parsing, each analysed once:
+/// checking and lowering, compiling and verifying, each function's
+/// symbol, and running to the declared result. Each stage's failures
+/// are reported as their own. One test rather than one per stage,
+/// because a runner that gives each test its own process
+/// (cargo-nextest) would analyse every case once per stage.
+#[test]
+fn cases_check_compile_and_run() {
+    let cases = list_cases();
+    let chosen = choose_cases(&cases);
+    let prepared = skate_conformance::run_on_every_core(&chosen, |case| prepare_case(case));
+    let mut checked = Vec::new();
+    let mut bytecode = Vec::new();
+    let mut symbols = Vec::new();
+    let mut ran = Vec::new();
+    for prepared in prepared {
+        match prepared {
+            Some(prepared) => {
+                checked.push(Some(prepared.checked));
+                bytecode.push(prepared.bytecode.ok());
+                symbols.push(prepared.symbols.ok());
+                ran.push(prepared.ran.ok());
+            }
+            None => {
+                checked.push(None);
+                bytecode.push(None);
+                symbols.push(None);
+                ran.push(None);
+            }
+        }
+    }
+    assert_stages_passed(&[
+        (
+            "checking and lowering",
+            check_cases(&chosen, checked, check_lowered),
+        ),
+        (
+            "compiling",
+            check_cases(&chosen, bytecode, |case, bytecode: Option<String>| {
+                if let Some(bytecode) = bytecode {
+                    snapshot(case, "bytecode", &bytecode);
+                }
+            }),
+        ),
+        (
+            "symbols",
+            check_cases(&chosen, symbols, |case, symbols| {
+                if let Some((ir, bytecode)) = symbols {
+                    refuse_shared_symbols(&case.name, "the IR", ir.into_iter());
+                    refuse_shared_symbols(&case.name, "the bytecode", bytecode.into_iter());
+                }
+            }),
+        ),
+        ("running", check_cases(&chosen, ran, check_result)),
+    ]);
+}
+
+/// Stage 2: a case that should run checks cleanly and lowers to the IR
+/// recorded beside it; one about code the language turns down reports
+/// the code it expects.
+fn check_lowered(case: &Case, checked: Checked) {
+    match &case.expect {
+        Expect::Value(_) => {
+            let errors = &checked.errors;
+            assert!(
+                errors.is_empty(),
+                "{} should check cleanly:\n{errors}",
+                case.name
+            );
+            snapshot(case, "ir", checked.ir.as_deref().expect("checked cleanly"));
+        }
+        Expect::Error(code) => {
+            // The expected code and nothing else: an error that follows
+            // from the first, such as a type error in a tree the parser
+            // recovered wrongly, is a defect of its own.
+            let codes = &checked.codes;
+            assert!(
+                !codes.is_empty() && codes.iter().all(|reported| reported == code),
+                "{} should report {code} and nothing else, got {codes:?}",
+                case.name
+            );
+            snapshot(case, "diagnostics", &checked.errors);
+        }
+    }
+}
+
+/// Every function has a symbol of its own, in both renderings: panics
+/// naming the repeats, if any symbol is used twice.
 ///
 /// A `FunctionId` could not name two functions; a symbol built from a
 /// file and a name can -- a `self` function is declared once per type,
@@ -185,33 +315,7 @@ fn cases_compile_and_verify() {
 /// right answer from the nearest wrong one. `skate_semantics::symbols`
 /// numbers a repeat rather than letting it through, and this is what
 /// holds it to that over the whole corpus.
-#[test]
-fn every_function_has_a_symbol_of_its_own() {
-    every_case(
-        "symbols",
-        |case| {
-            if matches!(case.expect, Expect::Error(_)) {
-                return None;
-            }
-            let (program, analysis) = skate_conformance::analysed(case);
-            let code =
-                skate_compile::compile(&program, &analysis, &skate_compile::Options::default());
-            Some((
-                analysis.module.symbols.clone(),
-                code.functions.iter().map(|f| f.symbol.clone()).collect(),
-            ))
-        },
-        |case, symbols: Option<(Vec<String>, Vec<String>)>| {
-            if let Some((ir, bytecode)) = symbols {
-                shared(&case.name, "the IR", ir.into_iter());
-                shared(&case.name, "the bytecode", bytecode.into_iter());
-            }
-        },
-    );
-}
-
-/// Panics naming the repeats, if any symbol is used twice.
-fn shared(case: &str, rendering: &str, symbols: impl Iterator<Item = String>) {
+fn refuse_shared_symbols(case: &str, rendering: &str, symbols: impl Iterator<Item = String>) {
     let mut counts: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
     for symbol in symbols {
         *counts.entry(symbol).or_default() += 1;
@@ -229,6 +333,22 @@ fn shared(case: &str, rendering: &str, symbols: impl Iterator<Item = String>) {
     );
 }
 
+/// The stage the others exist for: the declared result is compared, never
+/// snapshotted, so a case can't quietly bless the wrong answer.
+fn check_result(case: &Case, ran: Option<Result<String, String>>) {
+    let (Expect::Value(expected), Some(ran)) = (&case.expect, ran) else {
+        return;
+    };
+    match ran {
+        Ok(result) => assert_eq!(
+            &result, expected,
+            "{} ({}): `main` returned `{result}`, and the case declares `{expected}`",
+            case.name, case.feature
+        ),
+        Err(error) => panic!("{} ({}): {error}", case.name, case.feature),
+    }
+}
+
 /// The formatter reads every syntactic element too, so the corpus holds
 /// it to three properties: reformatting doesn't change the tree, it
 /// settles in one pass, and a case is already in the form it produces.
@@ -236,7 +356,7 @@ fn shared(case: &str, rendering: &str, symbols: impl Iterator<Item = String>) {
 /// recommended way to write the feature.
 #[test]
 fn the_formatter_leaves_every_case_as_it_found_it() {
-    every_case(
+    check_every_case(
         "formatting",
         |case| std::fs::read_to_string(&case.source).expect("the case's source"),
         |case, source| {
@@ -274,32 +394,6 @@ fn the_formatter_leaves_every_case_as_it_found_it() {
                 case.name,
                 case.directory().display()
             );
-        },
-    );
-}
-
-/// The stage the others exist for: the declared result is compared, never
-/// snapshotted, so a case can't quietly bless the wrong answer.
-#[test]
-fn cases_run_to_their_declared_result() {
-    every_case(
-        "running",
-        |case| match &case.expect {
-            Expect::Value(_) => Some(skate_conformance::run(case)),
-            Expect::Error(_) => None,
-        },
-        |case, ran| {
-            let (Expect::Value(expected), Some(ran)) = (&case.expect, ran) else {
-                return;
-            };
-            match ran {
-                Ok(result) => assert_eq!(
-                    &result, expected,
-                    "{} ({}): `main` returned `{result}`, and the case declares `{expected}`",
-                    case.name, case.feature
-                ),
-                Err(error) => panic!("{} ({}): {error}", case.name, case.feature),
-            }
         },
     );
 }

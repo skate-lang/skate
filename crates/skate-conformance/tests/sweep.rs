@@ -453,14 +453,10 @@ impl Outcome {
     }
 }
 
-fn root() -> PathBuf {
-    skate_conformance::root()
-}
-
 /// The `TypeKind` variants, read from the source so the axis can't go
 /// stale.
-fn type_kinds() -> BTreeSet<String> {
-    let path = root().join("crates/skate-semantics/src/types.rs");
+fn list_type_kinds() -> BTreeSet<String> {
+    let path = skate_conformance::root().join("crates/skate-semantics/src/types.rs");
     let text = std::fs::read_to_string(&path).expect("types.rs");
     let start = text
         .find("pub enum TypeKind")
@@ -481,14 +477,15 @@ fn type_kinds() -> BTreeSet<String> {
 
 /// The checker's refusal predicates: the functions that answer "what
 /// stops this type from doing that", found by their declarations.
-fn predicates() -> BTreeSet<String> {
+fn list_predicates() -> BTreeSet<String> {
     let mut found = BTreeSet::new();
     for file in [
         "crates/skate-semantics/src/types.rs",
         "crates/skate-semantics/src/check/type_args.rs",
         "crates/skate-semantics/src/check/sql.rs",
     ] {
-        let text = std::fs::read_to_string(root().join(file)).expect("a checker source file");
+        let text = std::fs::read_to_string(skate_conformance::root().join(file))
+            .expect("a checker source file");
         for line in text.lines() {
             let line = line.trim();
             for prefix in ["pub fn ", "pub(super) fn ", "fn "] {
@@ -517,8 +514,8 @@ fn predicates() -> BTreeSet<String> {
 }
 
 /// One line per waiver: `<name> -- <reason>`.
-fn waivers() -> BTreeMap<String, String> {
-    let path = root().join("corpus/features/sweep-waivers.txt");
+fn read_waivers() -> BTreeMap<String, String> {
+    let path = skate_conformance::root().join("corpus/features/sweep-waivers.txt");
     let text = std::fs::read_to_string(&path).unwrap_or_default();
     let mut waived = BTreeMap::new();
     for line in text.lines() {
@@ -540,7 +537,7 @@ fn waivers() -> BTreeMap<String, String> {
 /// whether or not any native would accept it -- which is the only route
 /// for a handle or a function, since the checker refuses those where
 /// plain data is wanted.
-fn descriptor(decls: &str, ty: &str, expr: &str) -> Result<String, String> {
+fn describe_field(decls: &str, ty: &str, expr: &str) -> Result<String, String> {
     let text = merge_imports(
         decls,
         &format!("type SweepWrapper = {{ value: {ty} }};\n"),
@@ -656,7 +653,7 @@ fn show(desc: &skate_bytecode::TypeDesc, code: &skate_bytecode::Code) -> String 
 }
 
 /// Checks a cell, and runs it if it checks.
-fn outcome(text: &str) -> Outcome {
+fn check_and_run(text: &str) -> Outcome {
     let parsed = skate_syntax::parse(text);
     if !parsed.errors().is_empty() {
         return Outcome::Unparseable(parsed.errors()[0].message.clone());
@@ -684,7 +681,8 @@ fn outcome(text: &str) -> Outcome {
     if !codes.is_empty() {
         return Outcome::Refused(codes);
     }
-    match skate_conformance::run_project(&config) {
+    // Run from the analysis just made, rather than checking the cell again.
+    match skate_conformance::run_analysed(&config, program, analysis) {
         Ok(answer) => Outcome::Ran(answer.trim().to_string()),
         Err(trap) => Outcome::Trapped(trap),
     }
@@ -789,7 +787,12 @@ fn merge_imports(decls: &str, alias: &str, body: &str) -> String {
 /// follows from a property rather than from the value, a run that
 /// answers otherwise is a defect -- and the one kind of defect the
 /// other oracles can't see, because the cell checked clean and ran.
-fn broke_property(operation: &Operation, what: &str, answer: &str, failures: &mut Vec<String>) {
+fn report_broken_property(
+    operation: &Operation,
+    what: &str,
+    answer: &str,
+    failures: &mut Vec<String>,
+) {
     if operation.property.is_empty() {
         return;
     }
@@ -809,11 +812,11 @@ fn broke_property(operation: &Operation, what: &str, answer: &str, failures: &mu
 
 #[test]
 fn every_guarded_operation_meets_every_kind_of_type() {
-    let waived = waivers();
+    let waived = read_waivers();
 
     // ---- the axes are derived, so they can't go stale ----
     let covered: BTreeSet<&str> = VALUES.iter().map(|v| v.kind).collect();
-    let uncovered: Vec<String> = type_kinds()
+    let uncovered: Vec<String> = list_type_kinds()
         .into_iter()
         .filter(|kind| !covered.contains(kind.as_str()) && !waived.contains_key(kind))
         .collect();
@@ -825,7 +828,7 @@ fn every_guarded_operation_meets_every_kind_of_type() {
         uncovered.join(", ")
     );
     let exercised: BTreeSet<&str> = OPERATIONS.iter().map(|o| o.predicate).collect();
-    let unexercised: Vec<String> = predicates()
+    let unexercised: Vec<String> = list_predicates()
         .into_iter()
         .filter(|p| !exercised.contains(p.as_str()) && !waived.contains_key(p))
         .collect();
@@ -864,7 +867,7 @@ fn every_guarded_operation_meets_every_kind_of_type() {
     let rows: Vec<Outcome> = VALUES
         .par_iter()
         .map(|value| {
-            outcome(&merge_imports(
+            check_and_run(&merge_imports(
                 value.decls,
                 "",
                 &format!(
@@ -907,7 +910,7 @@ fn every_guarded_operation_meets_every_kind_of_type() {
     let mut descriptors: Vec<(&str, String)> = Vec::new();
     let described: Vec<Result<String, String>> = VALUES
         .par_iter()
-        .map(|value| descriptor(value.decls, value.ty, value.expr))
+        .map(|value| describe_field(value.decls, value.ty, value.expr))
         .collect();
     for (value, described) in VALUES.iter().zip(described) {
         match described {
@@ -955,9 +958,9 @@ fn every_guarded_operation_meets_every_kind_of_type() {
     let mut results = pairs
         .par_iter()
         .map(|(operation, value)| {
-            let direct = outcome(&fill(value, operation.body));
+            let direct = check_and_run(&fill(value, operation.body));
             let generic = (!operation.through_generic.is_empty())
-                .then(|| outcome(&fill(value, operation.through_generic)));
+                .then(|| check_and_run(&fill(value, operation.through_generic)));
             (direct, generic)
         })
         .collect::<Vec<_>>()
@@ -994,7 +997,9 @@ fn every_guarded_operation_meets_every_kind_of_type() {
                         }
                     }
                 }
-                Outcome::Ran(answer) => broke_property(operation, &what, answer, &mut failures),
+                Outcome::Ran(answer) => {
+                    report_broken_property(operation, &what, answer, &mut failures)
+                }
             }
 
             // ---- the laundering oracle ----
@@ -1011,7 +1016,7 @@ fn every_guarded_operation_meets_every_kind_of_type() {
                     "{what}, through a generic function: checked clean, then failed to run -- {trap}"
                 )),
                 Outcome::Ran(answer) => {
-                    broke_property(
+                    report_broken_property(
                         operation,
                         &format!("{what}, through a generic function"),
                         answer,

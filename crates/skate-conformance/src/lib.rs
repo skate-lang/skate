@@ -73,7 +73,7 @@ pub fn root() -> PathBuf {
 
 /// Every case in `corpus/features`, by name: a feature's own directory,
 /// then the `rejects/` cases beside it.
-pub fn cases() -> Vec<Case> {
+pub fn list_cases() -> Vec<Case> {
     let features = root().join("corpus/features");
     let mut configs: Vec<PathBuf> = Vec::new();
     let mut stack = vec![features.clone()];
@@ -152,7 +152,7 @@ impl Header {
             let value = value.trim().to_string();
             match key.trim() {
                 "feature" => feature = Some(value),
-                "describes" => describes.extend(quoted(&value)),
+                "describes" => describes.extend(find_quoted(&value)),
                 "expect" => expect = Some(value),
                 _ => {}
             }
@@ -179,7 +179,7 @@ impl Header {
 }
 
 /// The double-quoted parts of a line.
-fn quoted(text: &str) -> Vec<String> {
+fn find_quoted(text: &str) -> Vec<String> {
     let mut found = Vec::new();
     let mut rest = text;
     while let Some(open) = rest.find('"') {
@@ -442,7 +442,7 @@ pub fn list_documented_ids() -> Vec<String> {
 /// Stage 1: the tree the case parses to. A case parses cleanly unless it
 /// is about a form the parser itself turns down, which the expected code
 /// says (`E00xx` and `E01xx` are the parser's).
-pub fn tree(case: &Case) -> String {
+pub fn parse_tree(case: &Case) -> String {
     let text = std::fs::read_to_string(&case.source).expect("the case's source");
     let parsed = skate_syntax::parse(&text);
     if !case.rejects_at_parse() {
@@ -457,7 +457,7 @@ pub fn tree(case: &Case) -> String {
 }
 
 /// Stage 2: the program, checked.
-pub fn analysed(case: &Case) -> (Program, Analysis) {
+pub fn analyse_case(case: &Case) -> (Program, Analysis) {
     let project =
         Project::from_config(&case.config).unwrap_or_else(|error| panic!("{}: {error}", case.name));
     let program = Program::load(&project).unwrap_or_else(|error| panic!("{}: {error}", case.name));
@@ -467,7 +467,10 @@ pub fn analysed(case: &Case) -> (Program, Analysis) {
 
 /// Everything wrong with the project, from both stages, the way `skate
 /// check` gathers it: the parser's diagnostics and the checker's.
-pub fn problems(program: &Program, analysis: &Analysis) -> Vec<skate_diagnostics::Diagnostic> {
+pub fn gather_problems(
+    program: &Program,
+    analysis: &Analysis,
+) -> Vec<skate_diagnostics::Diagnostic> {
     let mut problems: Vec<skate_diagnostics::Diagnostic> = Vec::new();
     for info in program.infos.iter().filter(|info| !info.is_std) {
         let text = &program.files.get(info.id).text;
@@ -479,13 +482,13 @@ pub fn problems(program: &Program, analysis: &Analysis) -> Vec<skate_diagnostics
 }
 
 /// The project's own problems, rendered as a person reads them.
-pub fn errors(program: &Program, analysis: &Analysis) -> String {
-    skate_diagnostics::render_human(&problems(program, analysis), &program.files, false)
+pub fn render_errors(program: &Program, analysis: &Analysis) -> String {
+    skate_diagnostics::render_human(&gather_problems(program, analysis), &program.files, false)
 }
 
 /// The codes reported, in order.
-pub fn codes(program: &Program, analysis: &Analysis) -> Vec<String> {
-    problems(program, analysis)
+pub fn list_codes(program: &Program, analysis: &Analysis) -> Vec<String> {
+    gather_problems(program, analysis)
         .into_iter()
         .map(|d| d.code)
         .collect()
@@ -496,7 +499,7 @@ pub fn codes(program: &Program, analysis: &Analysis) -> Vec<String> {
 /// The standard library's dispatch tables are left out: they belong to
 /// every program equally, so keeping them would churn every case's
 /// snapshot whenever the standard library changes.
-pub fn ir(program: &Program, analysis: &Analysis) -> String {
+pub fn render_ir(program: &Program, analysis: &Analysis) -> String {
     let text = skate_semantics::ir::pretty_files(&analysis.module, &analysis.types, &|file| {
         !program.info(file).is_std
     });
@@ -508,13 +511,18 @@ pub fn ir(program: &Program, analysis: &Analysis) -> String {
 }
 
 /// Stage 3: the bytecode of the case's own files, verified.
-pub fn bytecode(case: &Case, program: &Program, analysis: &Analysis) -> String {
+pub fn render_bytecode(case: &Case, program: &Program, analysis: &Analysis) -> String {
     let code = skate_compile::compile(program, analysis, &skate_compile::Options::default());
-    if let Err(error) = skate_bytecode::verify(&code) {
+    render_code(case, program, &code)
+}
+
+/// [`render_bytecode`] for code already compiled from `program`.
+pub fn render_code(case: &Case, program: &Program, code: &skate_bytecode::Code) -> String {
+    if let Err(error) = skate_bytecode::verify(code) {
         panic!(
             "{}: the bytecode doesn't verify: {error}\n\n{}",
             case.name,
-            skate_bytecode::disassemble(&code)
+            skate_bytecode::disassemble(code)
         );
     }
     let std: Vec<String> = program
@@ -523,9 +531,8 @@ pub fn bytecode(case: &Case, program: &Program, analysis: &Analysis) -> String {
         .filter(|info| info.is_std)
         .map(|info| program.files.get(info.id).name.clone())
         .collect();
-    let files = code.files.clone();
-    let keep = |file: u32| !std.contains(&files[file as usize]);
-    skate_bytecode::disassemble_files(&code, &keep)
+    let keep = |file: u32| !std.contains(&code.files[file as usize]);
+    skate_bytecode::disassemble_files(code, &keep)
 }
 
 /// Stage 4: `main`'s result, rendered. Runs on a worker's stack, since a
@@ -536,11 +543,27 @@ pub fn run(case: &Case) -> Result<String, String> {
 
 /// Stage 4 for a project that isn't a corpus case: the generated cells
 /// of the check-vs-run sweep, which exist for one run and are gone.
+pub fn run_project(config: &Path) -> Result<String, String> {
+    run_on_a_worker(config, None)
+}
+
+/// Stage 4 from the program stage 2 checked, `whole` as
+/// [`analyse_case`] read it and `analysis` what checking it found, so
+/// the project isn't checked a second time to run it. It runs what
+/// [`run_project`] would: `skate_program::compile_analysed` checks the
+/// program again only when the build it makes would leave some of
+/// `whole` out.
+pub fn run_analysed(config: &Path, whole: Program, analysis: Analysis) -> Result<String, String> {
+    run_on_a_worker(config, Some((whole, analysis)))
+}
+
+/// Runs `main` from the project at `config`, compiled from `checked`
+/// when it's given and from the source otherwise.
 ///
 /// A big stack because the VM recurses on the program's own calls, and
 /// its own thread because a trap here must not take the test process
 /// with it -- the sweep's whole job is to meet traps and report them.
-pub fn run_project(config: &Path) -> Result<String, String> {
+fn run_on_a_worker(config: &Path, checked: Option<(Program, Analysis)>) -> Result<String, String> {
     let config = config.to_path_buf();
     std::thread::Builder::new()
         .stack_size(16 * 1024 * 1024)
@@ -566,13 +589,31 @@ pub fn run_project(config: &Path) -> Result<String, String> {
                 true,
             );
             skate_std::timers::own_version_here();
-            let loaded = skate_program::load_with(
-                &project,
-                skate_std::natives(),
-                limits,
-                &parameters,
-                skate_program::Tests::Include,
-            )
+            let loaded = match checked {
+                None => skate_program::load_with(
+                    &project,
+                    skate_std::natives(),
+                    limits,
+                    &parameters,
+                    skate_program::Tests::Include,
+                ),
+                Some((whole, analysis)) => skate_program::compile_analysed(
+                    &project,
+                    whole,
+                    &analysis,
+                    skate_program::Tests::Include,
+                )
+                .and_then(|(compiled, program)| {
+                    skate_program::load_compiled(
+                        compiled,
+                        Some(program),
+                        skate_std::natives(),
+                        limits,
+                        &parameters,
+                        project.root.clone(),
+                    )
+                }),
+            }
             .map_err(|error| error.to_string())?;
             loaded.limit_shared_here(&profile);
             let main = loaded
@@ -644,7 +685,7 @@ pub fn run_on_every_core<T: Sync, U: Send>(
 }
 
 /// A reminder of which cases cover a stage, for a report.
-pub fn summary(cases: &[Case]) -> String {
+pub fn summarise_cases(cases: &[Case]) -> String {
     let mut text = String::new();
     for case in cases {
         let expect = match &case.expect {
@@ -662,7 +703,7 @@ pub fn summary(cases: &[Case]) -> String {
 /// grouped by the corpus it belongs to. Coverage is only meaningful
 /// across corpora: a form can be thoroughly parsed and never run, which
 /// is how four decided features shipped unrunnable.
-pub fn corpora() -> Vec<(&'static str, Vec<PathBuf>)> {
+pub fn list_corpora() -> Vec<(&'static str, Vec<PathBuf>)> {
     let root = root();
     let mut found = Vec::new();
     for (name, dir) in [
@@ -702,9 +743,9 @@ pub fn corpora() -> Vec<(&'static str, Vec<PathBuf>)> {
 }
 
 /// The node kinds a file's tree contains.
-pub fn node_kinds(text: &str) -> std::collections::BTreeSet<&'static str> {
+pub fn list_node_kinds(text: &str) -> std::collections::BTreeSet<&'static str> {
     fn walk(node: &skate_syntax::SyntaxNode, seen: &mut std::collections::BTreeSet<&'static str>) {
-        if let Some(name) = kind_name(node.kind()) {
+        if let Some(name) = find_kind_name(node.kind()) {
             seen.insert(name);
         }
         for child in node.children() {
@@ -717,7 +758,7 @@ pub fn node_kinds(text: &str) -> std::collections::BTreeSet<&'static str> {
 }
 
 /// A node kind's name, from the grammar's own table.
-pub fn kind_name(kind: skate_syntax::SyntaxKind) -> Option<&'static str> {
+pub fn find_kind_name(kind: skate_syntax::SyntaxKind) -> Option<&'static str> {
     NODE_NAMES
         .iter()
         .find(|(k, _)| *k == kind)
@@ -735,7 +776,10 @@ static NODE_NAMES: std::sync::LazyLock<Vec<(skate_syntax::SyntaxKind, &'static s
 
 /// The instruction names a compiled project contains, for the project's
 /// own files: an instruction the compiler never emits is a gap.
-pub fn emitted_ops(program: &Program, analysis: &Analysis) -> std::collections::BTreeSet<String> {
+pub fn list_emitted_ops(
+    program: &Program,
+    analysis: &Analysis,
+) -> std::collections::BTreeSet<String> {
     let code = skate_compile::compile(program, analysis, &skate_compile::Options::default());
     let std: Vec<String> = program
         .infos
