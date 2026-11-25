@@ -453,9 +453,12 @@ _QUOTE_REFS = [
 
 
 def normalise(page):
-    """Drop whitespace differences and equivalent quote references."""
+    """Drop whitespace differences, equivalent quote references and the
+    `/` that ends a void element (Skate writes `<meta />`, which a
+    browser reads as `<meta>`)."""
     for pattern, canonical in _QUOTE_REFS:
         page = pattern.sub(canonical, page)
+    page = re.sub(r"\s*/>", ">", page)
     page = re.sub(r">\s+", ">", page)
     page = re.sub(r"\s+<", "<", page)
     page = re.sub(r"\s+", " ", page)

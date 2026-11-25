@@ -18,10 +18,10 @@ type Product = {
     addedOn: string,
 };
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond);
 
-constant respond = (context: {}, request: Request, response: Response): Response => {
-    constant all = products.all(
+constant respond = (request: Request, response: Response): Response => {
+    constant all = products.fetchAll(
         Product,
         sql`SELECT id, name, category, description, price, added_on AS addedOn FROM products ORDER BY id`,
     ) ??
@@ -32,7 +32,7 @@ constant respond = (context: {}, request: Request, response: Response): Response
 constant page = (all: Product[]): Html => html`<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8" />
 <title>Products</title>
 </head>
 <body>
