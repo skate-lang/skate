@@ -23,30 +23,58 @@ type Measured = (
     BTreeMap<&'static str, BTreeSet<String>>,
 );
 
+/// One of the checks over a measurement, which panics when it fails.
+type Check = fn(&Measured);
+
 ///
-/// Measured once for all four tests, which read the same numbers, and a
-/// project per core.
-fn measure() -> &'static Measured {
-    static MEASURED: std::sync::LazyLock<Measured> = std::sync::LazyLock::new(|| {
-        let mut kinds: BTreeMap<&'static str, BTreeSet<&'static str>> = BTreeMap::new();
-        let mut ops: BTreeMap<&'static str, BTreeSet<String>> = BTreeMap::new();
-        let mut projects: Vec<(&'static str, PathBuf)> = Vec::new();
-        for (stage, paths) in corpora() {
-            kinds.entry(stage).or_default();
-            ops.entry(stage).or_default();
-            projects.extend(paths.into_iter().map(|path| (stage, path)));
-        }
-        let measured =
-            skate_conformance::run_on_every_core(&projects, |(_, path)| measure_one(path));
-        for ((stage, path), reached) in projects.iter().zip(measured) {
-            let (seen, emitted) =
-                reached.unwrap_or_else(|| panic!("{}: measuring it panicked", path.display()));
-            kinds.entry(stage).or_default().extend(seen);
-            ops.entry(stage).or_default().extend(emitted);
-        }
-        (kinds, ops)
-    });
-    &MEASURED
+/// Measured once, a project per core, for every check below.
+fn measure() -> Measured {
+    let mut kinds: BTreeMap<&'static str, BTreeSet<&'static str>> = BTreeMap::new();
+    let mut ops: BTreeMap<&'static str, BTreeSet<String>> = BTreeMap::new();
+    let mut projects: Vec<(&'static str, PathBuf)> = Vec::new();
+    for (stage, paths) in corpora() {
+        kinds.entry(stage).or_default();
+        ops.entry(stage).or_default();
+        projects.extend(paths.into_iter().map(|path| (stage, path)));
+    }
+    let measured = skate_conformance::run_on_every_core(&projects, |(_, path)| measure_one(path));
+    for ((stage, path), reached) in projects.iter().zip(measured) {
+        let (seen, emitted) =
+            reached.unwrap_or_else(|| panic!("{}: measuring it panicked", path.display()));
+        kinds.entry(stage).or_default().extend(seen);
+        ops.entry(stage).or_default().extend(emitted);
+    }
+    (kinds, ops)
+}
+
+/// Every check over one measurement, each reporting its own failure so
+/// one gap doesn't hide another.
+///
+/// One test rather than one per check because a runner that gives each
+/// test its own process (cargo-nextest) would measure the corpora once
+/// per test: four times the suite's costliest work.
+#[test]
+fn the_corpora_reach_every_element() {
+    let measured = measure();
+    let checks: [(&str, Check); 4] = [
+        ("every node kind has a feature case", check_node_kinds),
+        ("every instruction is emitted", check_instructions),
+        ("no waiver is stale", check_waivers),
+        ("the coverage matrix", snapshot_matrix),
+    ];
+    let failed: Vec<&str> = checks
+        .iter()
+        .filter(|(_, check)| {
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| check(&measured))).is_err()
+        })
+        .map(|(name, _)| *name)
+        .collect();
+    assert!(
+        failed.is_empty(),
+        "coverage: {} of the checks failed -- {}. Each one's own message is above.",
+        failed.len(),
+        failed.join(", ")
+    );
 }
 
 /// The node kinds one project or file reaches, and the instructions it
@@ -110,9 +138,7 @@ fn allowlist() -> BTreeMap<(String, String), String> {
 /// their own stage's purpose and are reported, not gated — demanding
 /// that the checker's diagnostic corpus also contain every form would
 /// be busywork, and it was never the hole.
-#[test]
-fn every_node_kind_has_a_feature_case() {
-    let (kinds, _) = measure();
+fn check_node_kinds((kinds, _): &Measured) {
     let seen = kinds.get("features").expect("the feature corpus");
     let waived = allowlist();
     let gaps: Vec<String> = skate_syntax::SyntaxKind::NODES
@@ -130,9 +156,7 @@ fn every_node_kind_has_a_feature_case() {
     );
 }
 
-#[test]
-fn every_instruction_is_emitted() {
-    let (_, ops) = measure();
+fn check_instructions((_, ops): &Measured) {
     let all: BTreeSet<&String> = ops.values().flatten().collect();
     let waived = allowlist();
     let gaps: Vec<&str> = skate_bytecode::Op::NAMES
@@ -152,9 +176,7 @@ fn every_instruction_is_emitted() {
 /// shrink: without this, a gap recorded once would outlive the feature
 /// being covered and the suite would stay green while the hole closed
 /// invisibly.
-#[test]
-fn no_waiver_is_stale() {
-    let (kinds, ops) = measure();
+fn check_waivers((kinds, ops): &Measured) {
     let mut stale: Vec<String> = Vec::new();
     for ((stage, element), _) in allowlist() {
         let covered = if stage == "emit" {
@@ -182,10 +204,8 @@ fn no_waiver_is_stale() {
 
 /// The readable answer to "how much of the language is tested": kinds
 /// reached per stage, instructions emitted, and what is waived.
-#[test]
-fn the_coverage_matrix() {
+fn snapshot_matrix((kinds, ops): &Measured) {
     use std::fmt::Write as _;
-    let (kinds, ops) = measure();
     let waived = allowlist();
     let total = skate_syntax::SyntaxKind::NODES.len();
     let mut out = String::new();
@@ -214,5 +234,6 @@ fn the_coverage_matrix() {
     for ((stage, element), reason) in &waived {
         let _ = writeln!(out, "  {stage} {element} -- {reason}");
     }
-    insta::assert_snapshot!(out);
+    // Named, so the snapshot keeps the file it had as a test of its own.
+    insta::assert_snapshot!("the_coverage_matrix", out);
 }
