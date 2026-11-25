@@ -76,6 +76,32 @@ fn show_error(segments: &[Segment<'_>], error: &HtmlError, out: &mut String) {
     for help in &error.helps {
         writeln!(out, "  help: {help}").unwrap();
     }
+    if let Some(help) = &error.data_help {
+        writeln!(
+            out,
+            "  data help: tag {}..{}, insert before {}, attributes {:?}",
+            place(segments, &help.tag.0),
+            place(segments, &help.tag.1),
+            place(segments, &help.insert),
+            help.attributes
+        )
+        .unwrap();
+        for read in &help.reads {
+            let replace = match &read.replace {
+                Some((from, to)) => format!("{}..{}", place(segments, from), place(segments, to)),
+                None => "nothing".into(),
+            };
+            writeln!(
+                out,
+                "    hole {} read from {}, replacing {replace}",
+                read.hole, read.dataset
+            )
+            .unwrap();
+        }
+        for prefix in &help.script_prefixes {
+            writeln!(out, "    `js:` before {}", place(segments, prefix)).unwrap();
+        }
+    }
     if let Some(fix) = &error.fix {
         writeln!(out, "  fix: {}", fix.message).unwrap();
         for (loc, text) in &fix.edits {
@@ -113,7 +139,7 @@ fn accepted() {
         "<form action=\"{}\"><button formaction=\"{}\">x</button></form><object data=\"{}\"></object>",
         "<video poster=\"{}\"></video><q cite=\"{}\">x</q><my-player src=\"{}\"></my-player>",
         "<div data-avatar-url=\"{}\" data-id=\"{}\" data-action=\"{}\" data-icon=\"{}\"></div>",
-        "<my-button action=\"{}\" data=\"{}\"></my-button><a :href=\"{}\">x</a>",
+        "<my-button action=\"{}\" data=\"{}\"></my-button>",
         "<title>{} | Site</title><textarea name=\"bio\">{}</textarea>",
         "<textarea><b>not a tag</b> {}</textarea>",
         // A newline the browser drops goes before a hole that starts
@@ -161,6 +187,16 @@ fn accepted() {
         "<script id=\"data\" type=application/json>{}</script >",
         // Fixed JSON, with or without the type, needs no hole.
         "<script type=\"application/json\">{\"a\": 1}</script>",
+        // Beside a client library's attributes: a `data-*` attribute it
+        // reads; its attributes with no hole; names that only look like
+        // its own; `hx-trigger`'s events and timings outside a filter,
+        // and its fixed filters; htmx's attributes that aren't code.
+        "<button data-name=\"{}\" x-on:click=\"greet($el.dataset.name)\" x-cloak>Greet</button>",
+        "<div x-data=\"{ open: false }\" @click=\"open = !open\" :class=\"open && 'shown'\" hx-vals='{\"a\": 1}'></div>",
+        "<svg><a xlink:title=\"{}\" x=\"{}\"></a></svg><div hxfoo=\"{}\" max=\"{}\" data-x-on=\"{}\"></div>",
+        "<div hx-get=\"/poll\" hx-trigger=\"every {}s\"></div><div hx-trigger=\"click[ctrlKey], {} delay:{}ms\"></div>",
+        "<div hx-trigger=\"keyup[key=='[' || key==']'] from:{}\"></div>",
+        "<button hx-post=\"/rows\" hx-target=\"#row-{}\" hx-swap=\"{}\" hx-confirm=\"Delete {}?\">x</button>",
     ];
     let mut out = String::new();
     for case in cases {
@@ -238,6 +274,26 @@ fn rejected() {
         "<svg><foreignObject><div /></foreignObject></svg>",
         // E0637, E0638
         "<button onclick=\"go({})\">x</button>",
+        // E0656: Alpine's directives and their shorthands, a hole in a
+        // string or out of one, every hole in a tag read in the help on
+        // the first; the names in any case.
+        "<button x-on:click=\"greet('{}')\">Greet</button>",
+        "<div x-data=\"{ count: {}, name: '{}' }\"></div>",
+        "<a :href=\"{}\" @click.prevent=\"go('a {}')\">x</a>",
+        "<p x-text=\"{}\" x-bind:title=\"`{}`\"></p>",
+        "<button X-On:Click=\"greet('{}')\">x</button>",
+        // A character reference hides the quotes: no rewrite.
+        "<button x-on:click=\"greet(&#39;{}&#39;)\">x</button>",
+        // htmx: `hx-on*` in each form, `hx-vars`, JSON in `hx-vals` and
+        // `hx-headers` (code when it starts `js:` or with the hole), and
+        // a filter in `hx-trigger`, at any depth, in a poll's too.
+        "<button hx-on:click=\"alert('{}')\" hx-on::after-request=\"done({})\" hx-on:htmx:before-request=\"x({})\" hx-on-click=\"y({})\">x</button>",
+        "<div hx-vars=\"id: {}\"></div>",
+        "<button hx-post=\"/like\" hx-vals='{\"id\": \"{}\"}'>Like</button>",
+        "<body hx-headers='{\"X-CSRF-Token\": \"{}\"}'></body>",
+        "<div hx-vals=\"{}\"></div><div hx-vals=' {}'></div><div hx-vals='js:{n: {}}'></div>",
+        "<div hx-trigger=\"click[ctrlKey && {}]\"></div><div hx-trigger=\"every 1s [a[0] == {}]\"></div>",
+        "<div HX-TRIGGER=\"keyup[key == '{}']\"></div>",
         "<p style=\"color: {}\"></p>",
         // E0639
         "<!-- {} -->",

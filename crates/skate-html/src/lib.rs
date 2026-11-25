@@ -173,6 +173,49 @@ pub struct HtmlError {
     pub notes: Vec<String>,
     pub helps: Vec<String>,
     pub fix: Option<Fix>,
+    /// A help the caller can write in place of the last of `helps`:
+    /// the start tag rewritten to pass the holes' values through
+    /// `data-*` attributes. Only the caller knows each hole's
+    /// expression, which names its attribute.
+    pub data_help: Option<DataHelp>,
+}
+
+/// A start tag rewritten to read the values of the holes a client
+/// library would run from `data-*` attributes instead:
+/// ``<button data-name="{name}" x-on:click="greet($el.dataset.name)">``.
+/// A place is a [`Loc`] whose start or end is meant, as each field says.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DataHelp {
+    /// The start of the `<` that opens the tag, and the end of the `>`
+    /// that closes it.
+    pub tag: (Loc, Loc),
+    /// Where the `data-*` attributes go (its start): straight after
+    /// the element's name.
+    pub insert: Loc,
+    /// Every hole in the tag a library would run, in order.
+    pub reads: Vec<DataRead>,
+    /// Where `js:` goes (their starts) to make a JSON value code, which
+    /// can then read the element (`hx-vals`, `hx-headers`).
+    pub script_prefixes: Vec<Loc>,
+    /// The tag's attribute names, lowercase, so a `data-*` name already
+    /// taken isn't chosen again.
+    pub attributes: Vec<String>,
+}
+
+/// One hole whose value the rewritten tag reads from a `data-*`
+/// attribute.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DataRead {
+    /// The hole's segment.
+    pub hole: usize,
+    /// What the read replaces, from the start of the first to the end
+    /// of the second: the hole, or a string literal that is just the
+    /// hole (`'{name}'`). `None` when the hole is part of a longer
+    /// string or text the tag can't be rewritten around.
+    pub replace: Option<(Loc, Loc)>,
+    /// What reads the element's data attributes in that code:
+    /// `$el.dataset` or `this.dataset`.
+    pub dataset: &'static str,
 }
 
 /// A mechanical fix: text to put in place of each range.

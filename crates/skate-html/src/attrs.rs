@@ -13,6 +13,75 @@ pub(crate) enum AttrKind {
     MetaContent,
     /// No hole allowed: why, as the error to report.
     Refused(Refusal),
+    /// Read by a client library as code or JSON: no hole allowed, or
+    /// for `hx-trigger` none inside a filter.
+    Library(LibraryAttr),
+}
+
+/// A client library that reads attributes of its own as code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Library {
+    Alpine,
+    Htmx,
+}
+
+impl Library {
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Library::Alpine => "Alpine",
+            Library::Htmx => "htmx",
+        }
+    }
+
+    /// What reads the element's `data-*` attributes from the library's
+    /// code: Alpine names the element `$el`, and htmx runs its code
+    /// with the element as `this`.
+    pub(crate) fn dataset(self) -> &'static str {
+        match self {
+            Library::Alpine => "$el.dataset",
+            Library::Htmx => "this.dataset",
+        }
+    }
+}
+
+/// How a client library reads an attribute.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Reading {
+    /// The whole value is JavaScript.
+    Code,
+    /// JSON, or JavaScript when it starts with `js:` or `javascript:`
+    /// (`hx-vals`, `hx-headers`).
+    Json,
+    /// `hx-trigger`: events and timings, with JavaScript filters inside
+    /// `[…]`.
+    Trigger,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct LibraryAttr {
+    pub(crate) library: Library,
+    pub(crate) reading: Reading,
+}
+
+/// How a client library reads `attribute` (lowercase), if it reads it
+/// as code: Alpine's directives (`x-*` and the shorthands `@*` and
+/// `:*`), and htmx's `hx-on*`, `hx-vars`, `hx-vals`, `hx-headers` and
+/// `hx-trigger`.
+fn library_attribute(attribute: &str) -> Option<LibraryAttr> {
+    let (library, reading) = match attribute {
+        _ if attribute.starts_with("x-")
+            || attribute.starts_with('@')
+            || attribute.starts_with(':') =>
+        {
+            (Library::Alpine, Reading::Code)
+        }
+        _ if attribute.starts_with("hx-on") => (Library::Htmx, Reading::Code),
+        "hx-vars" => (Library::Htmx, Reading::Code),
+        "hx-vals" | "hx-headers" => (Library::Htmx, Reading::Json),
+        "hx-trigger" => (Library::Htmx, Reading::Trigger),
+        _ => return None,
+    };
+    Some(LibraryAttr { library, reading })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -76,6 +145,9 @@ const URL_ATTRIBUTES: [(&str, Option<&[&str]>); 8] = [
 /// How holes in `attribute`'s value on `element` are treated (both
 /// lowercase); `svg` says the element is in SVG.
 pub(crate) fn classify(element: &str, attribute: &str, svg: bool) -> AttrKind {
+    if let Some(library) = library_attribute(attribute) {
+        return AttrKind::Library(library);
+    }
     let refused = match attribute {
         _ if attribute.starts_with("on") => Some(Refusal::Handler),
         "style" => Some(Refusal::Style),
@@ -122,7 +194,6 @@ mod tests {
         assert_eq!(classify("div", "data-action", false), AttrKind::Plain);
         assert_eq!(classify("my-button", "action", false), AttrKind::Plain);
         assert_eq!(classify("div", "data", false), AttrKind::Plain);
-        assert_eq!(classify("a", ":href", false), AttrKind::Plain);
         assert_eq!(classify("span", "data-hourly", false), AttrKind::Plain);
         assert_eq!(classify("track", "srclang", false), AttrKind::Plain);
         assert_eq!(
@@ -169,5 +240,60 @@ mod tests {
         assert_eq!(classify("animate", "dur", true), AttrKind::Plain);
         assert_eq!(classify("animate", "begin", true), AttrKind::Plain);
         assert_eq!(classify("text", "to", true), AttrKind::Plain);
+    }
+
+    #[test]
+    fn client_libraries() {
+        let alpine = AttrKind::Library(LibraryAttr {
+            library: Library::Alpine,
+            reading: Reading::Code,
+        });
+        for attribute in [
+            "x-on:click",
+            "x-data",
+            "x-bind:class",
+            "@click",
+            ":href",
+            "x-text",
+        ] {
+            assert_eq!(classify("div", attribute, false), alpine, "{attribute}");
+        }
+        let htmx = |reading| {
+            AttrKind::Library(LibraryAttr {
+                library: Library::Htmx,
+                reading,
+            })
+        };
+        for attribute in [
+            "hx-on:click",
+            "hx-on::after-request",
+            "hx-on-click",
+            "hx-vars",
+        ] {
+            assert_eq!(
+                classify("div", attribute, false),
+                htmx(Reading::Code),
+                "{attribute}"
+            );
+        }
+        assert_eq!(classify("div", "hx-vals", false), htmx(Reading::Json));
+        assert_eq!(classify("div", "hx-headers", false), htmx(Reading::Json));
+        assert_eq!(classify("div", "hx-trigger", false), htmx(Reading::Trigger));
+        // Names that only look like theirs.
+        for attribute in [
+            "x",
+            "xlink:title",
+            "hxfoo",
+            "hx-target",
+            "hx-get",
+            "data-x-on",
+        ] {
+            assert_eq!(
+                classify("div", attribute, false),
+                AttrKind::Plain,
+                "{attribute}"
+            );
+        }
+        assert_eq!(classify("use", "xlink:href", true), AttrKind::Url);
     }
 }

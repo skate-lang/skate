@@ -75,13 +75,11 @@ hole 3 Attribute in <div> data-id whole " data-id=\"" " data-id" "\""
 hole 5 Attribute in <div> data-action whole " data-action=\"" " data-action" "\""
 hole 7 Attribute in <div> data-icon whole " data-icon=\"" " data-icon" "\""
 markup "></div>"
-=== <my-button action="{}" data="{}"></my-button><a :href="{}">x</a>
+=== <my-button action="{}" data="{}"></my-button>
 markup "<my-button"
 hole 1 Attribute in <my-button> action whole " action=\"" " action" "\""
 hole 3 Attribute in <my-button> data whole " data=\"" " data" "\""
-markup "></my-button><a"
-hole 5 Attribute in <a> :href whole " :href=\"" " :href" "\""
-markup ">x</a>"
+markup "></my-button>"
 === <title>{} | Site</title><textarea name="bio">{}</textarea>
 markup "<title>"
 hole 1 EscapableText in <title>
@@ -228,3 +226,38 @@ hole 1 JsonScript in <script>
 markup "</script >"
 === <script type="application/json">{"a": 1}</script>
 markup "<script type=\"application/json\">{\"a\": 1}</script>"
+=== <button data-name="{}" x-on:click="greet($el.dataset.name)" x-cloak>Greet</button>
+markup "<button"
+hole 1 Attribute in <button> data-name whole " data-name=\"" " data-name" "\""
+markup " x-on:click=\"greet($el.dataset.name)\" x-cloak>Greet</button>"
+=== <div x-data="{ open: false }" @click="open = !open" :class="open && 'shown'" hx-vals='{"a": 1}'></div>
+markup "<div x-data=\"{ open: false }\" @click=\"open = !open\" :class=\"open && 'shown'\" hx-vals='{\"a\": 1}'></div>"
+=== <svg><a xlink:title="{}" x="{}"></a></svg><div hxfoo="{}" max="{}" data-x-on="{}"></div>
+markup "<svg><a"
+hole 1 Attribute in <a> xlink:title whole " xlink:title=\"" " xlink:title" "\""
+hole 3 Attribute in <a> x whole " x=\"" " x" "\""
+markup "></a></svg><div"
+hole 5 Attribute in <div> hxfoo whole " hxfoo=\"" " hxfoo" "\""
+hole 7 Attribute in <div> max whole " max=\"" " max" "\""
+hole 9 Attribute in <div> data-x-on whole " data-x-on=\"" " data-x-on" "\""
+markup "></div>"
+=== <div hx-get="/poll" hx-trigger="every {}s"></div><div hx-trigger="click[ctrlKey], {} delay:{}ms"></div>
+markup "<div hx-get=\"/poll\" hx-trigger=\"every "
+hole 1 Attribute in <div> hx-trigger
+markup "s\"></div><div hx-trigger=\"click[ctrlKey], "
+hole 3 Attribute in <div> hx-trigger
+markup " delay:"
+hole 5 Attribute in <div> hx-trigger
+markup "ms\"></div>"
+=== <div hx-trigger="keyup[key=='[' || key==']'] from:{}"></div>
+markup "<div hx-trigger=\"keyup[key=='[' || key==']'] from:"
+hole 1 Attribute in <div> hx-trigger
+markup "\"></div>"
+=== <button hx-post="/rows" hx-target="#row-{}" hx-swap="{}" hx-confirm="Delete {}?">x</button>
+markup "<button hx-post=\"/rows\" hx-target=\"#row-"
+hole 1 Attribute in <button> hx-target
+markup "\""
+hole 3 Attribute in <button> hx-swap whole " hx-swap=\"" " hx-swap" "\""
+markup " hx-confirm=\"Delete "
+hole 5 Attribute in <button> hx-confirm
+markup "?\">x</button>"

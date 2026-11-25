@@ -2,10 +2,11 @@
 //! over a template's segments, classifying each hole by the state it
 //! arrives in.
 
-use crate::attrs::{ANIMATION_ELEMENTS, AttrKind, Refusal, classify};
+use crate::attrs::{ANIMATION_ELEMENTS, AttrKind, LibraryAttr, Reading, Refusal, classify};
 use crate::url::{self, SCRIPT_SCHEMES};
 use crate::{
-    Context, Fix, Hole, HtmlError, Item, Loc, Parsed, Segment, VOID_ELEMENTS, WholeAttribute,
+    Context, DataHelp, DataRead, Fix, Hole, HtmlError, Item, Loc, Parsed, Segment, VOID_ELEMENTS,
+    WholeAttribute,
 };
 
 /// Elements the spec no longer defines that browsers still treat as
@@ -68,6 +69,7 @@ pub fn parse(segments: &[Segment<'_>]) -> Parsed {
         end,
         cut_short: false,
         meta_content: Vec::new(),
+        data_help: PendingDataHelp::default(),
         type_value: None,
         unquoted: None,
     };
@@ -126,6 +128,38 @@ struct Parser {
     /// The start tag being read: where its last unquoted attribute
     /// value starts and ends (units), which a `/` before `>` may end.
     unquoted: Option<(usize, usize)>,
+    /// The start tag being read: the holes a client library would run,
+    /// for a help that rewrites the whole tag once it has been read.
+    data_help: PendingDataHelp,
+}
+
+/// The start tag being read, for a [`DataHelp`]: places by unit index.
+#[derive(Default)]
+struct PendingDataHelp {
+    /// The first error for a hole a client library would run, which
+    /// gets the help.
+    error: Option<usize>,
+    /// The unit after the element's name.
+    name_end: usize,
+    reads: Vec<PendingRead>,
+    script_prefixes: Vec<usize>,
+}
+
+/// What a hole a client library reads is inside, for an example value
+/// that would break out of it.
+#[derive(Clone, Copy)]
+enum Within {
+    Code,
+    /// A JavaScript or JSON string, by its quote.
+    String(char),
+    /// Not known: a character reference hides the quotes.
+    Unknown,
+}
+
+struct PendingRead {
+    hole: usize,
+    replace: Option<(usize, usize)>,
+    dataset: &'static str,
 }
 
 impl Parser {
@@ -290,6 +324,7 @@ impl Parser {
             notes: Vec::new(),
             helps: Vec::new(),
             fix: None,
+            data_help: None,
         });
         self.errors.len() - 1
     }
@@ -390,6 +425,10 @@ impl Parser {
         self.meta_content.clear();
         self.type_value = None;
         self.unquoted = None;
+        self.data_help = PendingDataHelp {
+            name_end: name_start + written.chars().count(),
+            ..PendingDataHelp::default()
+        };
 
         let mut seen: Vec<(String, Loc)> = Vec::new();
         // The `>` of a tag that doesn't close itself, and whether a
@@ -453,6 +492,7 @@ impl Parser {
             }
         };
         self.check_meta_content(&seen);
+        self.finish_data_help(lt, &seen);
 
         let void = VOID_ELEMENTS.contains(&name.as_str());
         if let Some(space_start) = self_closing {
@@ -777,6 +817,7 @@ impl Parser {
                 }
             }
         }
+        let value = quote_at + 1..self.pos - 1;
 
         if name == "type" {
             self.type_value = match parts.as_slice() {
@@ -794,6 +835,9 @@ impl Parser {
                     }
                 }
                 None
+            }
+            AttrKind::Library(library) => {
+                self.library_contexts(library, value, parts.len(), written)
             }
             _ if self.scheme_refused(kind == AttrKind::Url, &parts, written) => None,
             AttrKind::Url => self.url_contexts(&parts, written),
@@ -993,6 +1037,249 @@ impl Parser {
                 "write the value in the template, `<meta http-equiv=\"refresh\" content=\"300\" />`, choosing between whole templates if it varies",
             );
         }
+    }
+
+    /// The holes' contexts in an attribute a client library reads as
+    /// code (units `value`, `parts` long): `None` after refusing the
+    /// holes it would run, which in `hx-trigger` are those in a filter.
+    fn library_contexts(
+        &mut self,
+        attr: LibraryAttr,
+        value: std::ops::Range<usize>,
+        parts: usize,
+        attribute: &str,
+    ) -> Option<Vec<Context>> {
+        let trigger = attr.reading == Reading::Trigger;
+        let first = value
+            .clone()
+            .find(|&i| !matches!(self.units[i], Unit::Char { c, .. } if c.is_whitespace()));
+        // htmx reads `hx-vals` as code when it starts with a fixed
+        // `js:` or `javascript:`, or when a hole there could make it so.
+        let literal: String = self.units[value.clone()]
+            .iter()
+            .map_while(|unit| match unit {
+                Unit::Char { c, .. } => Some(*c),
+                Unit::Hole(_) => None,
+            })
+            .collect();
+        let literal = literal.trim_start();
+        let script = literal.starts_with("js:") || literal.starts_with("javascript:");
+        // A character reference (`&#39;`) would hide the quotes the scan
+        // follows, so the help doesn't rewrite a value with one.
+        // `&&` is JavaScript's own; `&#39;` and `&quot;` are references.
+        let chars: Vec<Option<char>> = self.units[value.clone()]
+            .iter()
+            .map(|unit| match unit {
+                Unit::Char { c, .. } => Some(*c),
+                Unit::Hole(_) => None,
+            })
+            .collect();
+        let references = chars.iter().enumerate().any(|(i, c)| {
+            *c == Some('&')
+                && match chars.get(i + 1) {
+                    Some(Some('#')) => true,
+                    Some(Some(letter)) if letter.is_ascii_alphabetic() => {
+                        let name = chars[i + 1..]
+                            .iter()
+                            .take_while(|c| c.is_some_and(|c| c.is_ascii_alphanumeric()))
+                            .count();
+                        chars.get(i + 1 + name) == Some(&Some(';'))
+                    }
+                    _ => false,
+                }
+        });
+        // Where the scan is: inside a JavaScript or JSON string (its
+        // quote and unit), and how deep in `hx-trigger`'s `[…]`.
+        let mut string: Option<(char, usize)> = None;
+        let mut escaped = false;
+        let mut depth = 0usize;
+        let mut refused = false;
+        for i in value.clone() {
+            match self.units[i] {
+                Unit::Char { c, .. } => {
+                    if let Some((quote, _)) = string {
+                        if escaped {
+                            escaped = false;
+                        } else if c == '\\' {
+                            escaped = true;
+                        } else if c == quote {
+                            string = None;
+                        }
+                        continue;
+                    }
+                    match c {
+                        '\'' | '"' | '`' if !trigger || depth > 0 => string = Some((c, i)),
+                        '[' if trigger => depth += 1,
+                        ']' if trigger => depth = depth.saturating_sub(1),
+                        _ => {}
+                    }
+                }
+                Unit::Hole(segment) => {
+                    if trigger && depth == 0 {
+                        continue;
+                    }
+                    refused = true;
+                    // A string that is just the hole goes with it, so the
+                    // read isn't quoted: `'{name}'`.
+                    let replace = match string {
+                        None => Some((i, i)),
+                        Some((quote, start))
+                            if start + 1 == i
+                                && i + 1 < value.end
+                                && matches!(self.units[i + 1], Unit::Char { c, .. } if c == quote) =>
+                        {
+                            Some((i - 1, i + 1))
+                        }
+                        Some(_) => None,
+                    };
+                    let at_start = first == Some(i);
+                    let json = attr.reading == Reading::Json && !script && !at_start;
+                    let e = self.library_hole(
+                        attr,
+                        segment,
+                        attribute,
+                        match string {
+                            _ if references => Within::Unknown,
+                            Some((quote, _)) => Within::String(quote),
+                            None => Within::Code,
+                        },
+                        json,
+                        attr.reading == Reading::Json && at_start,
+                    );
+                    let pending = &mut self.data_help;
+                    pending.error.get_or_insert(e);
+                    pending.reads.push(PendingRead {
+                        hole: segment,
+                        // A value that is a hole from the start has no
+                        // fixed code to read it in.
+                        replace: replace.filter(|_| {
+                            !references && !(attr.reading == Reading::Json && at_start)
+                        }),
+                        dataset: attr.library.dataset(),
+                    });
+                    if json && !pending.script_prefixes.contains(&value.start) {
+                        pending.script_prefixes.push(value.start);
+                    }
+                }
+            }
+        }
+        if refused {
+            None
+        } else {
+            Some(vec![Context::Attribute; parts])
+        }
+    }
+
+    /// Reports a hole a client library would run, or (`json`) read as
+    /// JSON it could rewrite; `within` is what it's in, and `leading`
+    /// says it starts a JSON value, where it could add `js:`. Returns
+    /// the error's index.
+    fn library_hole(
+        &mut self,
+        attr: LibraryAttr,
+        segment: usize,
+        attribute: &str,
+        within: Within,
+        json: bool,
+        leading: bool,
+    ) -> usize {
+        let library = attr.library.name();
+        let dataset = attr.library.dataset();
+        let (message, label) = if json {
+            (
+                format!("a hole in `{attribute}` could rewrite its JSON"),
+                format!("{library} reads this attribute as JSON"),
+            )
+        } else if attr.reading == Reading::Trigger {
+            (
+                format!("a hole in an `{attribute}` filter would run as JavaScript"),
+                format!("{library} runs the filter in `[…]` as code"),
+            )
+        } else if leading {
+            (
+                format!("a hole in `{attribute}` would run as JavaScript"),
+                format!("{library} runs this attribute as code when it starts with `js:`"),
+            )
+        } else {
+            (
+                format!("a hole in `{attribute}` would run as JavaScript"),
+                format!("{library} runs this attribute as code"),
+            )
+        };
+        let e = self.error("E0656", message, hole_loc(segment), &label);
+        let note = if json {
+            let (key, sends) = if attribute.eq_ignore_ascii_case("hx-headers") {
+                ("X-Role", "a header")
+            } else {
+                ("role", "a value")
+            };
+            let value = match within {
+                Within::String(_) => format!(" like `x\", \"{key}\": \"admin`"),
+                Within::Code => format!(" like `1, \"{key}\": \"admin\"`"),
+                Within::Unknown => String::new(),
+            };
+            format!(
+                "Escaping keeps the value inside the attribute, but the browser decodes it before {library} reads the JSON, so a value{value} could send {sends} of its own."
+            )
+        } else {
+            let example = match within {
+                _ if leading => "a value like `js:alert(1)` would run".to_string(),
+                Within::String('`') => "a value like `${alert(1)}` would run".to_string(),
+                Within::String(quote) => {
+                    format!("a value like `{quote}+alert(1)+{quote}` would run")
+                }
+                Within::Code => "a value like `alert(1)` would run".to_string(),
+                Within::Unknown => "a value could run as code".to_string(),
+            };
+            format!(
+                "Escaping keeps the value inside the attribute, but the browser decodes it before {library} runs it, so {example}."
+            )
+        };
+        self.note(e, &note);
+        let help = if json || leading {
+            format!(
+                "pass the value in a `data-*` attribute, `data-id=\"{{id}}\"`, and read it with `js:`: `{attribute}='js:\\{{\"id\": this.dataset.id}}'`"
+            )
+        } else {
+            format!(
+                "pass the value in a `data-*` attribute, `data-id=\"{{id}}\"`, and read it there as `{dataset}.id`"
+            )
+        };
+        self.help(e, &help);
+        e
+    }
+
+    /// Gives the first error for a hole a client library would run the
+    /// tag rewritten to read every such hole from `data-*` attributes,
+    /// now that the tag (from unit `lt`) has been read.
+    fn finish_data_help(&mut self, lt: usize, seen: &[(String, Loc)]) {
+        let pending = std::mem::take(&mut self.data_help);
+        let Some(error) = pending.error else {
+            return;
+        };
+        let at = |parser: &Self, i: usize| parser.loc(i, i + 1);
+        let help = DataHelp {
+            tag: (at(self, lt), at(self, self.pos - 1)),
+            insert: at(self, pending.name_end),
+            reads: pending
+                .reads
+                .iter()
+                .map(|read| DataRead {
+                    hole: read.hole,
+                    replace: read
+                        .replace
+                        .map(|(from, to)| (at(self, from), at(self, to))),
+                    dataset: read.dataset,
+                })
+                .collect(),
+            script_prefixes: pending
+                .script_prefixes
+                .iter()
+                .map(|&i| at(self, i))
+                .collect(),
+            attributes: seen.iter().map(|(name, _)| name.clone()).collect(),
+        };
+        self.errors[error].data_help = Some(help);
     }
 
     fn refused(&mut self, refusal: Refusal, segment: usize, element: &str, attribute: &str) {

@@ -320,6 +320,160 @@ error[E0637]: a hole can't be in an `onclick` attribute
   at hole 1: inside an event handler
   note: Event-handler attributes are JavaScript; escaping can't make data safe there.
   help: put the value in a `data-*` attribute, `data-id="{id}"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.id`
+=== <button x-on:click="greet('{}')">Greet</button>
+markup "<button x-on:click=\"greet('')\">Greet</button>"
+error[E0656]: a hole in `x-on:click` would run as JavaScript
+  at hole 1: Alpine runs this attribute as code
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before Alpine runs it, so a value like `'+alert(1)+'` would run.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `$el.dataset.id`
+  data help: tag "<"..">", insert before " ", attributes ["x-on:click"]
+    hole 1 read from $el.dataset, replacing "'".."'"
+=== <div x-data="{ count: {}, name: '{}' }"></div>
+markup "<div x-data=\"{ count: , name: '' }\"></div>"
+error[E0656]: a hole in `x-data` would run as JavaScript
+  at hole 1: Alpine runs this attribute as code
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before Alpine runs it, so a value like `alert(1)` would run.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `$el.dataset.id`
+  data help: tag "<"..">", insert before " ", attributes ["x-data"]
+    hole 1 read from $el.dataset, replacing hole 1..hole 1
+    hole 3 read from $el.dataset, replacing "'".."'"
+error[E0656]: a hole in `x-data` would run as JavaScript
+  at hole 3: Alpine runs this attribute as code
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before Alpine runs it, so a value like `'+alert(1)+'` would run.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `$el.dataset.id`
+=== <a :href="{}" @click.prevent="go('a {}')">x</a>
+markup "<a :href=\"\" @click.prevent=\"go('a ')\">x</a>"
+error[E0656]: a hole in `:href` would run as JavaScript
+  at hole 1: Alpine runs this attribute as code
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before Alpine runs it, so a value like `alert(1)` would run.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `$el.dataset.id`
+  data help: tag "<"..">", insert before " ", attributes [":href", "@click.prevent"]
+    hole 1 read from $el.dataset, replacing hole 1..hole 1
+    hole 3 read from $el.dataset, replacing nothing
+error[E0656]: a hole in `@click.prevent` would run as JavaScript
+  at hole 3: Alpine runs this attribute as code
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before Alpine runs it, so a value like `'+alert(1)+'` would run.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `$el.dataset.id`
+=== <p x-text="{}" x-bind:title="`{}`"></p>
+markup "<p x-text=\"\" x-bind:title=\"``\"></p>"
+error[E0656]: a hole in `x-text` would run as JavaScript
+  at hole 1: Alpine runs this attribute as code
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before Alpine runs it, so a value like `alert(1)` would run.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `$el.dataset.id`
+  data help: tag "<"..">", insert before " ", attributes ["x-text", "x-bind:title"]
+    hole 1 read from $el.dataset, replacing hole 1..hole 1
+    hole 3 read from $el.dataset, replacing "`".."`"
+error[E0656]: a hole in `x-bind:title` would run as JavaScript
+  at hole 3: Alpine runs this attribute as code
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before Alpine runs it, so a value like `${alert(1)}` would run.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `$el.dataset.id`
+=== <button X-On:Click="greet('{}')">x</button>
+markup "<button X-On:Click=\"greet('')\">x</button>"
+error[E0656]: a hole in `X-On:Click` would run as JavaScript
+  at hole 1: Alpine runs this attribute as code
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before Alpine runs it, so a value like `'+alert(1)+'` would run.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `$el.dataset.id`
+  data help: tag "<"..">", insert before " ", attributes ["x-on:click"]
+    hole 1 read from $el.dataset, replacing "'".."'"
+=== <button x-on:click="greet(&#39;{}&#39;)">x</button>
+markup "<button x-on:click=\"greet(&#39;&#39;)\">x</button>"
+error[E0656]: a hole in `x-on:click` would run as JavaScript
+  at hole 1: Alpine runs this attribute as code
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before Alpine runs it, so a value could run as code.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `$el.dataset.id`
+  data help: tag "<"..">", insert before " ", attributes ["x-on:click"]
+    hole 1 read from $el.dataset, replacing nothing
+=== <button hx-on:click="alert('{}')" hx-on::after-request="done({})" hx-on:htmx:before-request="x({})" hx-on-click="y({})">x</button>
+markup "<button hx-on:click=\"alert('')\" hx-on::after-request=\"done()\" hx-on:htmx:before-request=\"x()\" hx-on-click=\"y()\">x</button>"
+error[E0656]: a hole in `hx-on:click` would run as JavaScript
+  at hole 1: htmx runs this attribute as code
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `'+alert(1)+'` would run.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
+  data help: tag "<"..">", insert before " ", attributes ["hx-on:click", "hx-on::after-request", "hx-on:htmx:before-request", "hx-on-click"]
+    hole 1 read from this.dataset, replacing "'".."'"
+    hole 3 read from this.dataset, replacing hole 3..hole 3
+    hole 5 read from this.dataset, replacing hole 5..hole 5
+    hole 7 read from this.dataset, replacing hole 7..hole 7
+error[E0656]: a hole in `hx-on::after-request` would run as JavaScript
+  at hole 3: htmx runs this attribute as code
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `alert(1)` would run.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
+error[E0656]: a hole in `hx-on:htmx:before-request` would run as JavaScript
+  at hole 5: htmx runs this attribute as code
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `alert(1)` would run.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
+error[E0656]: a hole in `hx-on-click` would run as JavaScript
+  at hole 7: htmx runs this attribute as code
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `alert(1)` would run.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
+=== <div hx-vars="id: {}"></div>
+markup "<div hx-vars=\"id: \"></div>"
+error[E0656]: a hole in `hx-vars` would run as JavaScript
+  at hole 1: htmx runs this attribute as code
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `alert(1)` would run.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
+  data help: tag "<"..">", insert before " ", attributes ["hx-vars"]
+    hole 1 read from this.dataset, replacing hole 1..hole 1
+=== <button hx-post="/like" hx-vals='{"id": "{}"}'>Like</button>
+markup "<button hx-post=\"/like\" hx-vals='{\"id\": \"\"}'>Like</button>"
+error[E0656]: a hole in `hx-vals` could rewrite its JSON
+  at hole 1: htmx reads this attribute as JSON
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx reads the JSON, so a value like `x", "role": "admin` could send a value of its own.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it with `js:`: `hx-vals='js:\{"id": this.dataset.id}'`
+  data help: tag "<"..">", insert before " ", attributes ["hx-post", "hx-vals"]
+    hole 1 read from this.dataset, replacing "\"".."\""
+    `js:` before "{"
+=== <body hx-headers='{"X-CSRF-Token": "{}"}'></body>
+markup "<body hx-headers='{\"X-CSRF-Token\": \"\"}'></body>"
+error[E0656]: a hole in `hx-headers` could rewrite its JSON
+  at hole 1: htmx reads this attribute as JSON
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx reads the JSON, so a value like `x", "X-Role": "admin` could send a header of its own.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it with `js:`: `hx-headers='js:\{"id": this.dataset.id}'`
+  data help: tag "<"..">", insert before " ", attributes ["hx-headers"]
+    hole 1 read from this.dataset, replacing "\"".."\""
+    `js:` before "{"
+=== <div hx-vals="{}"></div><div hx-vals=' {}'></div><div hx-vals='js:{n: {}}'></div>
+markup "<div hx-vals=\"\"></div><div hx-vals=' '></div><div hx-vals='js:{n: }'></div>"
+error[E0656]: a hole in `hx-vals` would run as JavaScript
+  at hole 1: htmx runs this attribute as code when it starts with `js:`
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `js:alert(1)` would run.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it with `js:`: `hx-vals='js:\{"id": this.dataset.id}'`
+  data help: tag "<"..">", insert before " ", attributes ["hx-vals"]
+    hole 1 read from this.dataset, replacing nothing
+error[E0656]: a hole in `hx-vals` would run as JavaScript
+  at hole 3: htmx runs this attribute as code when it starts with `js:`
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `js:alert(1)` would run.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it with `js:`: `hx-vals='js:\{"id": this.dataset.id}'`
+  data help: tag "<"..">", insert before " ", attributes ["hx-vals"]
+    hole 3 read from this.dataset, replacing nothing
+error[E0656]: a hole in `hx-vals` would run as JavaScript
+  at hole 5: htmx runs this attribute as code
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `alert(1)` would run.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
+  data help: tag "<"..">", insert before " ", attributes ["hx-vals"]
+    hole 5 read from this.dataset, replacing hole 5..hole 5
+=== <div hx-trigger="click[ctrlKey && {}]"></div><div hx-trigger="every 1s [a[0] == {}]"></div>
+markup "<div hx-trigger=\"click[ctrlKey && ]\"></div><div hx-trigger=\"every 1s [a[0] == ]\"></div>"
+error[E0656]: a hole in an `hx-trigger` filter would run as JavaScript
+  at hole 1: htmx runs the filter in `[…]` as code
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `alert(1)` would run.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
+  data help: tag "<"..">", insert before " ", attributes ["hx-trigger"]
+    hole 1 read from this.dataset, replacing hole 1..hole 1
+error[E0656]: a hole in an `hx-trigger` filter would run as JavaScript
+  at hole 3: htmx runs the filter in `[…]` as code
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `alert(1)` would run.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
+  data help: tag "<"..">", insert before " ", attributes ["hx-trigger"]
+    hole 3 read from this.dataset, replacing hole 3..hole 3
+=== <div HX-TRIGGER="keyup[key == '{}']"></div>
+markup "<div HX-TRIGGER=\"keyup[key == '']\"></div>"
+error[E0656]: a hole in an `HX-TRIGGER` filter would run as JavaScript
+  at hole 1: htmx runs the filter in `[…]` as code
+  note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `'+alert(1)+'` would run.
+  help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
+  data help: tag "<"..">", insert before " ", attributes ["hx-trigger"]
+    hole 1 read from this.dataset, replacing "'".."'"
 === <p style="color: {}"></p>
 markup "<p style=\"color: \"></p>"
 error[E0638]: a hole can't be in a `style` attribute
