@@ -6,8 +6,9 @@
 //! The server watches `skate.toml`, the folders under the source root
 //! (so a file saved there is seen, though it counts only once something
 //! the entrypoint reaches imports it), every file `embedFile` names and
-//! `addMessages` reads, and the patterns they were found by, so a new
-//! file that matches one is seen too.
+//! `addMessages` reads, the patterns they were found by, so a new
+//! file that matches one is seen too, and every folder `embedFolder`
+//! names, with the folders below it.
 //! A rebuild compiles only the files the entrypoint reaches. It watches the
 //! folders holding them rather than the files, through the system's own
 //! notifications (FSEvents, inotify, kqueue), so a save that writes a
@@ -98,21 +99,28 @@ pub(crate) struct Embedded {
     /// comes to match one, or stops matching, is a change, so a build
     /// that writes a new name is picked up.
     pub(crate) patterns: Vec<(PathBuf, String)>,
+    /// The folders `embedFolder` embedded, each the project's folder and
+    /// a path from it: a file added under one, or removed, is a change.
+    pub(crate) folders: Vec<(PathBuf, String)>,
     /// A hash of what the build read from each of `files`, by path.
     pub(crate) read: BTreeMap<PathBuf, u64>,
 }
 
 impl Embedded {
-    /// Each file the patterns match now, as an absolute path.
+    /// Each file the patterns match now, and each under the folders, as
+    /// an absolute path.
     fn matching(&self) -> Vec<PathBuf> {
-        self.patterns
-            .iter()
-            .flat_map(|(folder, pattern)| {
-                skate_semantics::embed::list_matches(folder, pattern)
-                    .into_iter()
-                    .map(|path| folder.join(path))
-            })
-            .collect()
+        let matched = self.patterns.iter().flat_map(|(folder, pattern)| {
+            skate_semantics::embed::list_matches(folder, pattern)
+                .into_iter()
+                .map(|path| folder.join(path))
+        });
+        let under = self.folders.iter().flat_map(|(root, folder)| {
+            skate_semantics::embed::list_folder(root, folder)
+                .into_iter()
+                .map(|path| root.join(path))
+        });
+        matched.chain(under).collect()
     }
 }
 
@@ -136,11 +144,17 @@ pub(crate) fn embedded(
         .map(|program| program.catalogs.iter().collect())
         .unwrap_or_default();
     let mut patterns: Vec<(PathBuf, String)> = Vec::new();
+    let mut folders: Vec<(PathBuf, String)> = Vec::new();
     for file in &compiled.code.embedded {
-        if skate_semantics::embed::is_pattern(&file.written) {
+        if skate_semantics::embed::is_folder(&file.written) {
+            let folder = file.written.trim_end_matches('/').to_string();
+            folders.push((root.clone(), folder));
+        } else if skate_semantics::embed::is_pattern(&file.written) {
             patterns.push((root.clone(), file.written.clone()));
         }
     }
+    folders.sort();
+    folders.dedup();
     for catalog in &catalogs {
         let folder = std::path::absolute(&catalog.root).unwrap_or_else(|_| catalog.root.clone());
         patterns.push((folder, format!("{}.*.mf2", catalog.prefix)));
@@ -163,6 +177,7 @@ pub(crate) fn embedded(
     Embedded {
         files: read.iter().map(|(path, _)| path.clone()).collect(),
         patterns,
+        folders,
         read: read.into_iter().collect(),
     }
 }
@@ -327,6 +342,7 @@ pub(crate) fn start(start: Start, reloader: Arc<Reloader>, log: Arc<Log>) {
         folders: BTreeMap::new(),
         names: BTreeSet::new(),
         patterns: Vec::new(),
+        embedded_folders: Vec::new(),
         source_root: PathBuf::new(),
     };
     if let Err(error) = watching.watch(&mut watcher) {
@@ -368,6 +384,8 @@ struct Watching {
     embedded: Embedded,
     /// Its patterns, from their folders' real paths.
     patterns: Vec<(PathBuf, String)>,
+    /// Its folders, as real paths: anything under one may be a change.
+    embedded_folders: Vec<PathBuf>,
     /// The folders watched, and how.
     folders: BTreeMap<PathBuf, RecursiveMode>,
     /// Each watched file as notifications name it: in its folder's real
@@ -401,8 +419,29 @@ impl Watching {
         if self.source_root.is_dir() {
             wanted.insert(self.source_root.clone(), RecursiveMode::Recursive);
         }
+        // An embedded folder and every folder below it: a file added
+        // anywhere under it is part of the program.
+        self.embedded_folders = self
+            .embedded
+            .folders
+            .iter()
+            .map(|(root, folder)| {
+                let at = root.join(folder);
+                std::fs::canonicalize(&at).unwrap_or(at)
+            })
+            .collect();
+        for folder in &self.embedded_folders {
+            if !folder.starts_with(&self.source_root) && folder.is_dir() {
+                wanted.insert(folder.clone(), RecursiveMode::Recursive);
+            }
+        }
         for name in &self.names {
-            if name.starts_with(&self.source_root) {
+            if name.starts_with(&self.source_root)
+                || self
+                    .embedded_folders
+                    .iter()
+                    .any(|folder| name.starts_with(folder))
+            {
                 continue;
             }
             if let Some(folder) = name.parent().filter(|folder| folder.is_dir()) {
@@ -467,14 +506,19 @@ impl Watching {
     }
 
     /// Whether a notification about `path` may be a change to the
-    /// program: a watched file, a file a pattern matches, or a `.sk8`
-    /// file (or a folder, which may hold some) under the source root.
+    /// program: a watched file, a file a pattern matches, anything under
+    /// an embedded folder, or a `.sk8` file (or a folder, which may hold
+    /// some) under the source root.
     fn concerns(&self, path: &Path) -> bool {
         if self.names.contains(path)
             || self
                 .patterns
                 .iter()
                 .any(|(folder, pattern)| matches(folder, pattern, path))
+            || self
+                .embedded_folders
+                .iter()
+                .any(|folder| path.starts_with(folder))
         {
             return true;
         }
@@ -616,6 +660,7 @@ mod tests {
         let embedded = Embedded {
             files: vec![css.clone()],
             patterns: Vec::new(),
+            folders: Vec::new(),
             read: BTreeMap::from([(css.clone(), hash(b"p { margin: 0; }\n"))]),
         };
         let mut built = Snapshot::default();

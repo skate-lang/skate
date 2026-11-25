@@ -829,6 +829,67 @@ fn a_new_message_catalog_is_picked_up() {
     assert_eq!(project.text(), "fr Livre d’or");
 }
 
+/// An embedded folder is watched whole, with the folders below it: a
+/// file added in a new folder under it, a file edited and one removed
+/// each rebuild, and so does a name starting with `.`, which the build
+/// refuses (E0652) until it's removed. A file beside the folder, not in
+/// it, changes nothing.
+#[test]
+fn an_embedded_folder_is_watched_with_the_folders_below_it() {
+    let project = Project::new();
+    let _cleanup = Cleanup::of(&project);
+    std::fs::create_dir_all(project.file("pages/a")).unwrap();
+    project.write("pages/b.txt", "bb\n");
+    project.write("pages/a/one.txt", "1\n");
+    let folder = "import @skate.embed [embedFolder];\n\nconstant pages = embedFolder('pages');\n";
+    let answer = "pages.map((file) => `{file.path}:{file.contents.length}`).join(' ')";
+    project.write("src/index.sk8", &make_index(folder, answer));
+    let server = project.serve(Mode::Foreground, "development");
+    assert_eq!(project.text(), "pages/a/one.txt:2 pages/b.txt:3");
+
+    std::fs::create_dir_all(project.file("pages/a/new")).unwrap();
+    project.write("pages/a/new/two.txt", "two\n");
+    let line = server.wait_for("reloaded in ", 1);
+    assert!(line.contains("pages/a/new/two.txt changed"), "{line}");
+    assert_eq!(
+        project.text(),
+        "pages/a/new/two.txt:4 pages/a/one.txt:2 pages/b.txt:3"
+    );
+
+    project.write("pages/b.txt", "bbbbb\n");
+    let line = server.wait_for("reloaded in ", 2);
+    assert!(line.contains("pages/b.txt changed"), "{line}");
+    assert_eq!(
+        project.text(),
+        "pages/a/new/two.txt:4 pages/a/one.txt:2 pages/b.txt:6"
+    );
+
+    std::fs::remove_file(project.file("pages/a/one.txt")).unwrap();
+    let line = server.wait_for("reloaded in ", 3);
+    assert!(line.contains("pages/a/one.txt changed"), "{line}");
+    assert_eq!(project.text(), "pages/a/new/two.txt:4 pages/b.txt:6");
+
+    project.write("pages/a/.notes", "mine\n");
+    let line = server.wait_for("rebuild failed after ", 1);
+    assert!(line.contains("pages/a/.notes changed"), "{line}");
+    let json = project.get("/", None);
+    assert_eq!(json.status, 500);
+    let body: serde_json::Value = serde_json::from_str(&json.body).unwrap();
+    assert_eq!(body["diagnostics"][0]["code"], "E0652", "{}", json.body);
+    std::fs::remove_file(project.file("pages/a/.notes")).unwrap();
+    let line = server.wait_for("reloaded in ", 4);
+    assert!(line.contains("pages/a/.notes changed"), "{line}");
+    assert_eq!(project.text(), "pages/a/new/two.txt:4 pages/b.txt:6");
+
+    // Beside the folder, not in it: the rebuild after the next change
+    // in the folder names that change alone.
+    project.write("pages-draft.txt", "draft\n");
+    project.write("pages/b.txt", "b\n");
+    let line = server.wait_for("reloaded in ", 5);
+    assert_rebuilt_for(&line, "pages/b.txt", 6);
+    assert_eq!(project.text(), "pages/a/new/two.txt:4 pages/b.txt:2");
+}
+
 /// A `.sk8r` has no source to watch: under the development profile the
 /// server says so, and serves what was built.
 #[test]
