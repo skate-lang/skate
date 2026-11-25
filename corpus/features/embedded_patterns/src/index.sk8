@@ -13,7 +13,7 @@ constant css = embedFile('assets/app.*.css');
 // holds a file, which isn't a folder to look in.
 constant script = embedFile('build/*/main.js');
 
-constant files = Routes.create(type {})
+constant files = Routes.create()
     .addFile(`/{css.name}`, css, immutable = true)
     .addFile(`/{css.path}`, css);
 
@@ -23,8 +23,7 @@ constant send = (path: string, holding: string | null = null): Response => {
     constant asked = Request.create('GET', path);
     constant request = (holding == null) ? asked : asked.setHeader('if-none-match', holding);
     constant response = createResponse();
-    return files.dispatch(request, response, {}).catch((error) =>
-        ok(response.answer(error, 'text')));
+    return files.dispatch(request, response).catch((error) => ok(response.answer(error, 'text')));
 };
 
 constant shown = (sent: Response): string =>

@@ -11,12 +11,12 @@ constant handleEntry = (
     context: {},
 ): Result<Response, Error> => ok(response);
 
-constant group = Routes.create(type {}).add('GET', '/entries/:id', handleEntry);
+constant group = Routes.create().add('GET', '/entries/:id', handleEntry);
 
 constant letter = 'a';
 constant section = `/{letter}`;
 
-constant pages = Routes.create(type {})
+constant pages = Routes.create()
     .add('GET', '/a/entries/:id', handleEntry)
     .addRoutes(group, prefix = section);
 

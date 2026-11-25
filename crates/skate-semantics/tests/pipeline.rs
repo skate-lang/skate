@@ -261,7 +261,7 @@ constant handleHome = (request: Request, response: Response, context: {}): Resul
 
 constant path = (): string => '/later';
 
-export constant pages = Routes.create(type {})
+export constant pages = Routes.create()
     .add('GET', '/', handleHome)
     .add('GET', path(), handleHome)
     .add('GET', '/after', handleHome);

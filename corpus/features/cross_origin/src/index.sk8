@@ -5,21 +5,17 @@
 import @skate.http [Headers, Method, Request, Response, Routes];
 import @skate.test [createResponse, readLog];
 
-type Context = {};
+constant handleEntries = (request: Request, response: Response): Result<Response, Error> =>
+    ok(response.setText('done'));
 
-constant handleEntries = (
-    request: Request,
-    response: Response,
-    context: Context,
-): Result<Response, Error> => ok(response.setText('done'));
-
-constant pages = Routes.create(Context)
+// Routes made with no context, so `dispatch` is given none.
+constant pages = Routes.create()
     .add('GET', '/entries', handleEntries)
     .add('POST', '/entries', handleEntries)
     .add('DELETE', '/entries', handleEntries)
     .add('GET', '/about', handleEntries);
 // An API no browser calls with cookies: the check is off for the table.
-constant api = Routes.create(Context, checkOrigin = false).add('POST', '/entries', handleEntries);
+constant api = Routes.create(checkOrigin = false).add('POST', '/entries', handleEntries);
 
 constant sent = (
     method: Method,
@@ -27,9 +23,9 @@ constant sent = (
     path: string = '/entries',
 ): Request => Request.create(method, path, headers = Headers(headers));
 
-constant status = (table: Routes<Context>, request: Request): string => {
+constant status = (table: Routes<{}>, request: Request): string => {
     constant response = createResponse();
-    constant answered = table.dispatch(request, response, {}).catch((error) =>
+    constant answered = table.dispatch(request, response).catch((error) =>
         ok(response.answer(error)));
     return `{answered.status}`;
 };
@@ -64,7 +60,7 @@ export constant main = (): {
     );
     constant entries = readLog();
     constant response = createResponse();
-    constant refused = pages.dispatch(sent('POST', evil), response, {}).catch((error) =>
+    constant refused = pages.dispatch(sent('POST', evil), response).catch((error) =>
         ok(response.answer(error, 'json')));
     return {
         allowedElsewhere,

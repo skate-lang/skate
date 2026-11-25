@@ -70,19 +70,6 @@ SOURCE_FILE
       R_BRACK "]"
     SEMICOLON ";"
   WHITESPACE "\n\n"
-  TYPE_DECL
-    TYPE_KW "type"
-    WHITESPACE " "
-    NAME
-      IDENT "Context"
-    WHITESPACE " "
-    EQ "="
-    WHITESPACE " "
-    RECORD_TYPE
-      L_CURLY "{"
-      R_CURLY "}"
-    SEMICOLON ";"
-  WHITESPACE "\n\n"
   BINDING_DECL
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -95,7 +82,6 @@ SOURCE_FILE
     LAMBDA_EXPR
       PARAM_LIST
         L_PAREN "("
-        WHITESPACE "\n    "
         PARAM
           IDENT_PAT
             NAME
@@ -107,7 +93,7 @@ SOURCE_FILE
               NAME_REF
                 IDENT "Request"
         COMMA ","
-        WHITESPACE "\n    "
+        WHITESPACE " "
         PARAM
           IDENT_PAT
             NAME
@@ -118,20 +104,6 @@ SOURCE_FILE
             PATH_TYPE
               NAME_REF
                 IDENT "Response"
-        COMMA ","
-        WHITESPACE "\n    "
-        PARAM
-          IDENT_PAT
-            NAME
-              IDENT "context"
-          TYPE_ANNOTATION
-            COLON ":"
-            WHITESPACE " "
-            PATH_TYPE
-              NAME_REF
-                IDENT "Context"
-        COMMA ","
-        WHITESPACE "\n"
         R_PAREN ")"
       RET_TYPE
         COLON ":"
@@ -152,7 +124,7 @@ SOURCE_FILE
             GT ">"
       WHITESPACE " "
       FAT_ARROW "=>"
-      WHITESPACE " "
+      WHITESPACE "\n    "
       CALL_EXPR
         NAME_REF
           IDENT "ok"
@@ -174,6 +146,8 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
+    COMMENT "// Routes made with no context, so `dispatch` is given none."
+    WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
     IDENT_PAT
@@ -199,8 +173,6 @@ SOURCE_FILE
                           IDENT "create"
                       ARG_LIST
                         L_PAREN "("
-                        NAME_REF
-                          IDENT "Context"
                         R_PAREN ")"
                     WHITESPACE "\n    "
                     DOT "."
@@ -294,10 +266,6 @@ SOURCE_FILE
               IDENT "create"
           ARG_LIST
             L_PAREN "("
-            NAME_REF
-              IDENT "Context"
-            COMMA ","
-            WHITESPACE " "
             NAMED_ARG
               NAME_REF
                 IDENT "checkOrigin"
@@ -459,9 +427,9 @@ SOURCE_FILE
                 IDENT "Routes"
               GENERIC_ARG_LIST
                 LT "<"
-                PATH_TYPE
-                  NAME_REF
-                    IDENT "Context"
+                RECORD_TYPE
+                  L_CURLY "{"
+                  R_CURLY "}"
                 GT ">"
         COMMA ","
         WHITESPACE " "
@@ -531,11 +499,6 @@ SOURCE_FILE
                   WHITESPACE " "
                   NAME_REF
                     IDENT "response"
-                  COMMA ","
-                  WHITESPACE " "
-                  OBJECT_EXPR
-                    L_CURLY "{"
-                    R_CURLY "}"
                   R_PAREN ")"
               DOT "."
               NAME_REF
@@ -1091,11 +1054,6 @@ SOURCE_FILE
                   WHITESPACE " "
                   NAME_REF
                     IDENT "response"
-                  COMMA ","
-                  WHITESPACE " "
-                  OBJECT_EXPR
-                    L_CURLY "{"
-                    R_CURLY "}"
                   R_PAREN ")"
               DOT "."
               NAME_REF

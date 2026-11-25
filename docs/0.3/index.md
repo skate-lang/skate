@@ -30,8 +30,8 @@ constant handleGreeting = (
     ok(response.setJson(Greeting, Greeting({ greeting: 'Hello', name: request.params.name })));
 
 // The routes: a method, a pattern and a handler each. The handlers
-// need nothing from the app, so their context is `{}`, the empty record.
-constant routes = Routes.create(type {})
+// need nothing from the app, so the routes are made with no context.
+constant routes = Routes.create()
     .add('GET', '/', handleHome)
     .add('GET', '/greetings/:name', handleGreeting);
 
@@ -40,7 +40,7 @@ constant routes = Routes.create(type {})
 export constant app = Application.create(onRequest = respond);
 
 constant respond = (request: Request, response: Response): Response =>
-    routes.dispatch(request, response, {}).catch((error) => ok(response.answer(error)));
+    routes.dispatch(request, response).catch((error) => ok(response.answer(error)));
 ```
 
 [`skate serve`](tools/serve.md) serves it. [*Your first app*](learn/first-app/01-hello.md) builds an app like it step by step, from a hello world to signing in. Each request is handled on its own, and when it's done, everything its code opened is closed, so the next request starts with nothing left over ([*How Skate code runs*](learn/how-skate-code-runs.md)).

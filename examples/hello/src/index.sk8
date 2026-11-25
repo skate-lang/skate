@@ -20,8 +20,8 @@ constant handleGreeting = (
     ok(response.setJson(Greeting, Greeting({ greeting: 'Hello', name: request.params.name })));
 
 // The routes: a method, a pattern and a handler each. The handlers
-// need nothing from the app, so their context is `{}`, the empty record.
-constant routes = Routes.create(type {})
+// need nothing from the app, so the routes are made with no context.
+constant routes = Routes.create()
     .add('GET', '/', handleHome)
     .add('GET', '/greetings/:name', handleGreeting);
 
@@ -30,4 +30,4 @@ constant routes = Routes.create(type {})
 export constant app = Application.create(onRequest = respond);
 
 constant respond = (request: Request, response: Response): Response =>
-    routes.dispatch(request, response, {}).catch((error) => ok(response.answer(error)));
+    routes.dispatch(request, response).catch((error) => ok(response.answer(error)));

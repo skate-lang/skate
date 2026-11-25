@@ -15,23 +15,23 @@ constant css = embedFile('assets/app.*.css');
 
 // `/{css.name}` is `/app.3f9a1c.css`. The pattern's own text,
 // `/app.*.css`, wouldn't conflict.
-constant handlerFirst = Routes.create(type {})
+constant handlerFirst = Routes.create()
     .add('GET', '/app.3f9a1c.css', handleStyles)
     .addFile(`/{css.name}`, css);
 
-constant fileFirst = Routes.create(type {})
+constant fileFirst = Routes.create()
     .addFile(`/{css.path}`, css)
     .addFile('/assets/app.3f9a1c.css', css);
 
 // Read through a group: `/static/{css.name}` under nothing meets the
 // same path written out.
-constant files = Routes.create(type {}).addFile(`/static/{css.name}`, css);
+constant files = Routes.create().addFile(`/static/{css.name}`, css);
 
-constant throughGroup = Routes.create(type {})
+constant throughGroup = Routes.create()
     .add('GET', '/static/app.3f9a1c.css', handleStyles)
     .addRoutes(files);
 
 // Two paths, no conflict.
-constant apart = Routes.create(type {}).addFile(`/{css.name}`, css).addFile(`/{css.path}`, css);
+constant apart = Routes.create().addFile(`/{css.name}`, css).addFile(`/{css.path}`, css);
 
 export constant main = (): string => 'never called';

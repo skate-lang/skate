@@ -6,21 +6,15 @@
 import @skate.http [Request, Response, Routes];
 import @skate.test [createResponse];
 
-type Context = {};
-
-constant handleList = (
-    request: Request,
-    response: Response,
-    context: Context,
-): Result<Response, Error> => ok(response);
+constant handleList = (request: Request, response: Response): Result<Response, Error> =>
+    ok(response);
 constant handleItem = (
     request: Request<{ id: integer }>,
     response: Response,
-    context: Context,
 ): Result<Response, Error> => ok(response);
 
-constant table = (count: integer): Routes<Context> => {
-    mutable routes = Routes.create(Context);
+constant table = (count: integer): Routes<{}> => {
+    mutable routes = Routes.create();
     mutable i = 0;
     while (i * 2 < count) {
         routes = routes.add(
@@ -38,9 +32,9 @@ constant hundred = table(100);
 constant thousand = table(1000);
 
 // The status the table answers `GET path` with.
-constant status = (routes: Routes<Context>, path: string): integer => {
+constant status = (routes: Routes<{}>, path: string): integer => {
     constant response = createResponse();
-    return match (routes.dispatch(Request.create('GET', path), response, {})) {
+    return match (routes.dispatch(Request.create('GET', path), response)) {
         failed: Error => response.answer(failed).status,
         sent: Response => sent.status,
     };

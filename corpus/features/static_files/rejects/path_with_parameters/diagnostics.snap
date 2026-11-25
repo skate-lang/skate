@@ -3,19 +3,19 @@ source: crates/skate-conformance/tests/features.rs
 description: "`addFile` serves one file at one path: a parameter, a wildcard or a group in the path is refused, so one file can't be at many paths by accident"
 ---
 error[E0694]: `addFile` serves one file at one path, and `/css/:name` has `:name`, which matches more than one
-   ╭▸ src/index.sk8:11:20
+   ╭▸ src/index.sk8:10:48
    │
-11 │     .addFile('/css/:name', stylesheet)
-   │                    ━━━━━ this part matches more than one path
+10 │ constant pages = Routes.create().addFile('/css/:name', stylesheet).addFile('/styles/*', stylesheet);
+   │                                                ━━━━━ this part matches more than one path
    │
    ├ note: A file added with `addFile` is served at exactly the path written. To choose what to send from part of the path, use `add` with a handler.
    ╰ help: write the whole path: `.addFile('/css/site.css', stylesheet)`
 
 error[E0694]: `addFile` serves one file at one path, and `/styles/*` has `*`, which matches more than one
-   ╭▸ src/index.sk8:12:23
+   ╭▸ src/index.sk8:10:85
    │
-12 │     .addFile('/styles/*', stylesheet);
-   │                       ━ this part matches more than one path
+10 │ constant pages = Routes.create().addFile('/css/:name', stylesheet).addFile('/styles/*', stylesheet);
+   │                                                                                     ━ this part matches more than one path
    │
    ├ note: A file added with `addFile` is served at exactly the path written. To choose what to send from part of the path, use `add` with a handler.
    ╰ help: write the whole path: `.addFile('/styles/site.css', stylesheet)`

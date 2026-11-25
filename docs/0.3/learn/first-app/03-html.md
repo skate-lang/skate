@@ -38,16 +38,15 @@ constant handleHello = (
 ): Result<Response, Error> => ok(response.setHtml(renderHello(request.params.name)));
 
 // Which handler answers which request: a method, a pattern and a
-// handler each. `type {}` is the empty record: the handlers are given
-// no context of the app's.
-constant routes = Routes.create(type {})
+// handler each. The handlers are given no context of the app's.
+constant routes = Routes.create()
     .add('GET', '/', handleHome)
     .add('GET', '/hello/:name', handleHello);
 
 // The response to every request: the route's, or, when no route takes
 // it, a 404.
 constant respond = (request: Request, response: Response): Response =>
-    routes.dispatch(request, response, {}).catch((error) => ok(response.answer(error)));
+    routes.dispatch(request, response).catch((error) => ok(response.answer(error)));
 
 export constant app = Application.create(onRequest = respond);
 ```

@@ -35,8 +35,14 @@ fn index.send(path%0: string, holding%1: string | null): Response {
     let request%10: Request = if(equal(holding%1, null), asked%9, call @skate.http.$M extends Message.setHeader(asked%9, "if-none-match", downcast(holding%1 to string)))
     let response%11: Response = call @skate.test.createResponse()
     return {
-        let result%12: Result<Response, Error> = call @skate.http.Routes.dispatch(g17, request%10, response%11, record {  })
-        if(is_failure(result%12), call_value closure index.send#1 [response%11](unwrap_failure(result%12)), unwrap_ok(result%12))
+        let result%16: Result<Response, Error> = {
+            let arg0%12: Routes<{}, {}> = g17
+            let arg1%13: Request = request%10
+            let arg2%14: Response = response%11
+            let arg3%15: {} = call @skate.http.dispatch#default.context(arg0%12, arg1%13, arg2%14)
+            call @skate.http.Routes.dispatch(arg0%12, arg1%13, arg2%14, arg3%15)
+        }
+        if(is_failure(result%16), call_value closure index.send#1 [response%11](unwrap_failure(result%16)), unwrap_ok(result%16))
     }
 }
 

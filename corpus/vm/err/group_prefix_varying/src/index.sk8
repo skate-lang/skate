@@ -10,10 +10,10 @@ constant handleEntry = (
     context: {},
 ): Result<Response, Error> => ok(response);
 
-constant group = Routes.create(type {}).add('GET', '/entries', handleEntry);
+constant group = Routes.create().add('GET', '/entries', handleEntry);
 
 constant organisation = ':org';
 
-constant pages = Routes.create(type {}).addRoutes(group, prefix = `/orgs/{organisation}`);
+constant pages = Routes.create().addRoutes(group, prefix = `/orgs/{organisation}`);
 
 export constant main = (): integer => pages.methods.length;
