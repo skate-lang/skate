@@ -20,10 +20,21 @@ use std::time::{Duration, Instant};
 struct Server {
     tcp: String,
     socket: Option<String>,
-    _supervisor: Option<Mutex<Child>>,
+    _supervisor: Option<Mutex<Supervised>>,
 }
 
-fn bin_dir() -> Option<PathBuf> {
+/// The shell that runs the server: stopped, with the server, when this
+/// is dropped (its pipe closes) or when the test process ends.
+struct Supervised(Child);
+
+impl Drop for Supervised {
+    fn drop(&mut self) {
+        drop(self.0.stdin.take());
+        let _ = self.0.wait();
+    }
+}
+
+fn find_bin_dir() -> Option<PathBuf> {
     let has = |dir: &Path| ["initdb", "postgres"].iter().all(|p| dir.join(p).is_file());
     if let Some(dir) = std::env::var_os("SKATE_TEST_POSTGRES_BIN").map(PathBuf::from) {
         return has(&dir).then_some(dir);
@@ -45,7 +56,7 @@ fn shout(text: &str) {
     let _ = std::io::stderr().write_all(text.as_bytes());
 }
 
-fn server() -> Option<&'static Server> {
+fn share_server() -> Option<&'static Server> {
     static SERVER: OnceLock<Option<Server>> = OnceLock::new();
     SERVER.get_or_init(start).as_ref()
 }
@@ -58,7 +69,7 @@ fn start() -> Option<Server> {
             _supervisor: None,
         });
     }
-    let Some(bin) = bin_dir() else {
+    let Some(bin) = find_bin_dir() else {
         let required = std::env::var("SKATE_TEST_POSTGRES").is_ok_and(|v| v == "required");
         let banner = "\n\n==============================================================\n  \
              POSTGRES TESTS SKIPPED: no `initdb` and `postgres` found.\n  \
@@ -70,33 +81,6 @@ fn start() -> Option<Server> {
         shout(banner);
         return None;
     };
-    let dir = std::env::temp_dir().join(format!("skate-pg-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("a temporary directory");
-    let out = Command::new(bin.join("initdb"))
-        .args([
-            "-U",
-            "skate",
-            "-A",
-            "trust",
-            "--no-sync",
-            "-E",
-            "UTF8",
-            "--locale=C",
-            "-D",
-        ])
-        .arg(dir.join("data"))
-        .output()
-        .expect("initdb runs");
-    assert!(
-        out.status.success(),
-        "initdb: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    let port = std::net::TcpListener::bind("127.0.0.1:0")
-        .and_then(|listener| listener.local_addr())
-        .expect("a free port")
-        .port();
     // Its stdin is this process's pipe: when this process ends, `read`
     // returns, and the server is stopped and its directory removed.
     let script = r#"
@@ -108,47 +92,93 @@ kill -QUIT "$pg" 2>/dev/null
 wait "$pg" 2>/dev/null
 rm -rf "$2"
 "#;
-    let supervisor = Command::new("/bin/sh")
-        .arg("-c")
-        .arg(script)
-        .arg("sh")
-        .arg(&bin)
-        .arg(&dir)
-        .arg(port.to_string())
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .expect("the supervising shell starts");
-    let log = dir.join("log");
-    let deadline = Instant::now() + Duration::from_secs(30);
-    while !std::fs::read_to_string(&log)
-        .is_ok_and(|text| text.contains("ready to accept connections"))
-    {
+    // A port free when it's picked can be taken before Postgres binds
+    // it, by a server another test starts, and then Postgres stops at
+    // once: stopping its shell removes its directory, so each try starts
+    // from `initdb`, on another port.
+    let mut taken = Vec::new();
+    for attempt in 0..5 {
+        let dir = std::env::temp_dir().join(format!("skate-pg-{}-{attempt}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("a temporary directory");
+        let out = Command::new(bin.join("initdb"))
+            .args([
+                "-U",
+                "skate",
+                "-A",
+                "trust",
+                "--no-sync",
+                "-E",
+                "UTF8",
+                "--locale=C",
+                "-D",
+            ])
+            .arg(dir.join("data"))
+            .output()
+            .expect("initdb runs");
         assert!(
-            Instant::now() < deadline,
-            "Postgres didn't start:\n{}",
-            std::fs::read_to_string(&log).unwrap_or_default()
+            out.status.success(),
+            "initdb: {}",
+            String::from_utf8_lossy(&out.stderr)
         );
-        std::thread::sleep(Duration::from_millis(20));
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .and_then(|listener| listener.local_addr())
+            .expect("a free port")
+            .port();
+        let supervisor = Supervised(
+            Command::new("/bin/sh")
+                .arg("-c")
+                .arg(script)
+                .arg("sh")
+                .arg(&bin)
+                .arg(&dir)
+                .arg(port.to_string())
+                .stdin(Stdio::piped())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .expect("the supervising shell starts"),
+        );
+        let log = dir.join("log");
+        let deadline = Instant::now() + Duration::from_secs(30);
+        loop {
+            let text = std::fs::read_to_string(&log).unwrap_or_default();
+            if text.contains("ready to accept connections") {
+                shout(&format!(
+                    "postgres tests: a throwaway server on 127.0.0.1:{port}, in {}\n",
+                    dir.display()
+                ));
+                let socket_dir = dir.display().to_string().replace('/', "%2F");
+                return Some(Server {
+                    tcp: format!("postgres://skate@127.0.0.1:{port}/postgres?sslmode=disable"),
+                    socket: Some(format!("postgres://skate@{socket_dir}:{port}/postgres")),
+                    _supervisor: Some(Mutex::new(supervisor)),
+                });
+            }
+            if text.contains("could not bind")
+                || text.contains("could not create any TCP/IP sockets")
+            {
+                // The shell stops, and removes the directory, when its
+                // pipe closes.
+                drop(supervisor);
+                taken.push(text);
+                break;
+            }
+            assert!(Instant::now() < deadline, "Postgres didn't start:\n{text}");
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
-    shout(&format!(
-        "postgres tests: a throwaway server on 127.0.0.1:{port}, in {}\n",
-        dir.display()
-    ));
-    let socket_dir = dir.display().to_string().replace('/', "%2F");
-    Some(Server {
-        tcp: format!("postgres://skate@127.0.0.1:{port}/postgres?sslmode=disable"),
-        socket: Some(format!("postgres://skate@{socket_dir}:{port}/postgres")),
-        _supervisor: Some(Mutex::new(supervisor)),
-    })
+    panic!(
+        "Postgres found each port it was given taken:\n{}",
+        taken.join("\n")
+    );
 }
 
 /// What `skate.toml` must add for a program to reach the database at
 /// `url`: its host and port in `[network] destinations`, or its socket's
 /// file in `[files] write`. The throwaway server's port is only known
 /// once it's running, so a corpus project can't list it itself.
-fn grants(url: &str) -> String {
+fn describe_grants(url: &str) -> String {
     let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
     let rest = rest.rsplit_once('@').map_or(rest, |(_, rest)| rest);
     let place = rest.split(['/', '?']).next().unwrap_or_default();
@@ -188,7 +218,7 @@ fn run(project: &str, url: Option<&str>) -> (String, i32) {
     let config = dir.path().join("skate.toml");
     if let Some(url) = url {
         let mut text = std::fs::read_to_string(&config).expect("skate.toml");
-        text.push_str(&grants(url));
+        text.push_str(&describe_grants(url));
         std::fs::write(&config, text).expect("skate.toml");
     }
     let mut command = Command::new(env!("CARGO_BIN_EXE_skate-test"));
@@ -206,7 +236,7 @@ fn run(project: &str, url: Option<&str>) -> (String, i32) {
     )
 }
 
-fn portable(url: Option<&str>) -> (String, i32) {
+fn run_portable(url: Option<&str>) -> (String, i32) {
     run("corpus/test/database_portable", url)
 }
 
@@ -214,27 +244,27 @@ fn portable(url: Option<&str>) -> (String, i32) {
 // projects share the database too, but not a table name.
 #[test]
 fn the_portable_project_reports_the_same_on_postgres() {
-    let Some(server) = server() else { return };
-    let sqlite = portable(None);
+    let Some(server) = share_server() else { return };
+    let sqlite = run_portable(None);
     assert_eq!(sqlite.1, 0, "on SQLite:\n{}", sqlite.0);
     // Without this, a project that ignored `DATABASE_URL` would pass
     // by running on SQLite three times.
-    let nowhere = portable(Some(
+    let nowhere = run_portable(Some(
         "postgres://skate@127.0.0.1:1/postgres?sslmode=disable",
     ));
     assert_ne!(nowhere.1, 0, "a server that isn't there:\n{}", nowhere.0);
     assert!(nowhere.0.contains("connect: "), "{}", nowhere.0);
-    let tcp = portable(Some(&server.tcp));
+    let tcp = run_portable(Some(&server.tcp));
     assert_eq!(tcp, sqlite, "over TCP ({}):\n{}", server.tcp, tcp.0);
     if let Some(socket) = &server.socket {
-        let unix = portable(Some(socket));
+        let unix = run_portable(Some(socket));
         assert_eq!(unix, sqlite, "over a unix socket ({socket}):\n{}", unix.0);
     }
 }
 
 #[test]
 fn what_only_postgres_has_works_on_postgres() {
-    let Some(server) = server() else { return };
+    let Some(server) = share_server() else { return };
     let (report, code) = run("corpus/postgres/database", Some(&server.tcp));
     assert_eq!(code, 0, "{report}");
 }
@@ -247,7 +277,7 @@ fn what_only_postgres_has_works_on_postgres() {
 /// nine run, and pass; over a unix socket too.
 #[test]
 fn an_intercepted_publish_on_postgres_is_heard_when_postgres_delivers_it() {
-    let Some(server) = server() else { return };
+    let Some(server) = share_server() else { return };
     let mut urls = vec![&server.tcp];
     urls.extend(&server.socket);
     for url in urls {
@@ -264,7 +294,7 @@ fn an_intercepted_publish_on_postgres_is_heard_when_postgres_delivers_it() {
 /// `skate-serve`'s `postgres_channels.rs` serves it.
 #[test]
 fn the_back_office_runs_on_postgres() {
-    let Some(server) = server() else { return };
+    let Some(server) = share_server() else { return };
     let (report, code) = run("examples/backoffice", Some(&server.tcp));
     assert_eq!(code, 0, "{report}");
     assert!(report.contains("2 passed"), "{report}");
@@ -278,7 +308,7 @@ fn the_back_office_runs_on_postgres() {
 /// `skate-serve`'s `postgres_channels.rs` serves it.
 #[test]
 fn the_progress_bar_runs_on_postgres() {
-    let Some(server) = server() else { return };
+    let Some(server) = share_server() else { return };
     let (report, code) = run("examples/progress", Some(&server.tcp));
     assert_eq!(code, 0, "{report}");
     assert!(report.contains("5 passed"), "{report}");
@@ -297,8 +327,8 @@ fn a_query_is_cancelled_when_the_run_runs_out_of_time() {
     // busy machine, and far short of the sleep, which a query nobody
     // cancelled would still be in.
     const CANCELLED_WITHIN: Duration = Duration::from_secs(10);
-    let Some(server) = server() else { return };
-    let sleeps = one_test(
+    let Some(server) = share_server() else { return };
+    let sleeps = run_one_test(
         server,
         &format!(
             "constant slept = db.fetchOne(string, sql`SELECT pg_sleep({})::text`) ?? panic('sleep');",
@@ -323,7 +353,7 @@ fn a_query_is_cancelled_when_the_run_runs_out_of_time() {
     // Then the server is asked, from a connection of its own, until the
     // sleep is gone: it acts on a cancel when it gets to it, which a
     // busy machine can put off past any one look.
-    let looks = one_test(
+    let looks = run_one_test(
         server,
         "constant running = db.fetchOne(
         integer,
@@ -354,7 +384,7 @@ struct OneTest {
     limits: skate_vm::Limits,
 }
 
-fn one_test(server: &Server, body: &str, time: Duration) -> OneTest {
+fn run_one_test(server: &Server, body: &str, time: Duration) -> OneTest {
     let dir = tempfile::tempdir().expect("a temporary project");
     std::fs::create_dir(dir.path().join("src")).expect("src/");
     std::fs::write(
@@ -362,7 +392,7 @@ fn one_test(server: &Server, body: &str, time: Duration) -> OneTest {
         format!(
             "[project]\nskate = '{}'\n{}",
             skate_config::toolchain(),
-            grants(&server.tcp)
+            describe_grants(&server.tcp)
         ),
     )
     .expect("skate.toml");
@@ -414,7 +444,7 @@ test('runs', () => {{
 /// pools. `programs`' `handles.rs` has the other services.
 #[test]
 fn a_database_configured_in_every_run_reuses_one_connection() {
-    let Some(server) = server() else { return };
+    let Some(server) = share_server() else { return };
     // The pool is the process's, kept by URL, and the other tests here
     // run beside this one: a connection one of them gave back to a pool
     // this test shares would be the next request's, and a second
@@ -431,7 +461,7 @@ fn a_database_configured_in_every_run_reuses_one_connection() {
         format!(
             "[project]\nskate = '{}'\n{}",
             skate_config::toolchain(),
-            grants(&url)
+            describe_grants(&url)
         ),
     )
     .expect("skate.toml");
@@ -505,7 +535,7 @@ impl Drop for Stops {
 }
 
 /// `der` as PEM, for Postgres and `sslrootcert` to read.
-fn pem(label: &str, der: &[u8]) -> String {
+fn encode_pem(label: &str, der: &[u8]) -> String {
     const DIGITS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut text = String::new();
     for chunk in der.chunks(3) {
@@ -532,7 +562,7 @@ fn pem(label: &str, der: &[u8]) -> String {
 }
 
 /// A throwaway certificate authority.
-fn authority(name: &str) -> rcgen::CertifiedIssuer<'static, rcgen::KeyPair> {
+fn make_authority(name: &str) -> rcgen::CertifiedIssuer<'static, rcgen::KeyPair> {
     let key = rcgen::KeyPair::generate().expect("a key");
     let mut params = rcgen::CertificateParams::new(Vec::<String>::new()).expect("parameters");
     params.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
@@ -544,7 +574,7 @@ fn authority(name: &str) -> rcgen::CertifiedIssuer<'static, rcgen::KeyPair> {
 
 /// What a program connecting to `url` is told: `1` for a query that
 /// ran, or the `ConnectError`'s message.
-fn connecting(url: &str, grants: &str) -> String {
+fn try_connecting(url: &str, grants: &str) -> String {
     let source = format!(
         r#"import @skate.errors [ConnectError, DecodeError];
 import @skate.sql [sql, Database, DatabaseError, RowCountError];
@@ -649,7 +679,9 @@ fn load_main(grants: &str, source: &str, time: Duration) -> Main {
 /// and a certificate for another name.
 #[test]
 fn a_refused_certificate_says_why() {
-    let Some(tls) = tls_server() else { return };
+    let Some(tls) = start_tls_server() else {
+        return;
+    };
     let (port, ca, other) = (tls.port, &tls.ca, &tls.other);
     let grants = |host: &str| {
         format!(
@@ -663,12 +695,12 @@ fn a_refused_certificate_says_why() {
     // The URL has no password, so it's shown as written.
     let refused = |url: &str, host: &str, reason: &str| {
         assert_eq!(
-            connecting(url, &grants(host)),
+            try_connecting(url, &grants(host)),
             format!("connect: couldn't connect to {url}: {reason}")
         );
     };
     assert_eq!(
-        connecting(&url("localhost", Some(ca)), &grants("localhost")),
+        try_connecting(&url("localhost", Some(ca)), &grants("localhost")),
         "1"
     );
     refused(
@@ -701,9 +733,9 @@ struct TlsServer {
     _dir: tempfile::TempDir,
 }
 
-fn tls_server() -> Option<TlsServer> {
-    server()?;
-    let Some(bin) = bin_dir() else {
+fn start_tls_server() -> Option<TlsServer> {
+    share_server()?;
+    let Some(bin) = find_bin_dir() else {
         shout("postgres tests: no `initdb` of the tests' own; the TLS tests are skipped\n");
         return None;
     };
@@ -728,8 +760,8 @@ fn tls_server() -> Option<TlsServer> {
         "initdb: {}",
         String::from_utf8_lossy(&out.stderr)
     );
-    let signer = authority("Skate test authority");
-    let other = authority("Another authority");
+    let signer = make_authority("Skate test authority");
+    let other = make_authority("Another authority");
     let key = rcgen::KeyPair::generate().expect("a key");
     let certified = rcgen::CertificateParams::new(vec!["localhost".to_string()])
         .expect("parameters")
@@ -740,10 +772,13 @@ fn tls_server() -> Option<TlsServer> {
         std::fs::write(&path, text).expect("a certificate file");
         path.display().to_string()
     };
-    let ca = write("ca.pem", pem("CERTIFICATE", signer.der()));
-    let other = write("other.pem", pem("CERTIFICATE", other.der()));
-    let cert = write("server.pem", pem("CERTIFICATE", certified.der()));
-    let private = write("server.key", pem("PRIVATE KEY", &key.serialize_der()));
+    let ca = write("ca.pem", encode_pem("CERTIFICATE", signer.der()));
+    let other = write("other.pem", encode_pem("CERTIFICATE", other.der()));
+    let cert = write("server.pem", encode_pem("CERTIFICATE", certified.der()));
+    let private = write(
+        "server.key",
+        encode_pem("PRIVATE KEY", &key.serialize_der()),
+    );
     // Postgres won't read a key others may.
     std::fs::set_permissions(
         &private,
@@ -812,9 +847,11 @@ fn a_slow_cancel_still_reaches_the_server() {
     const DELAY: Duration = Duration::from_secs(1);
     // How long the server may take to act on the cancel once it has it.
     const CANCELLED_WITHIN: Duration = Duration::from_secs(10);
-    let Some(tls) = tls_server() else { return };
+    let Some(tls) = start_tls_server() else {
+        return;
+    };
     let ca = &tls.ca;
-    let proxy = slow_after_first(tls.port, DELAY);
+    let proxy = start_slow_proxy(tls.port, DELAY);
     let at = |port: u16| {
         (
             format!("postgres://skate@localhost:{port}/postgres?sslmode=require&sslrootcert={ca}"),
@@ -876,7 +913,7 @@ export constant main = (): string => match (db.fetchOne(string, sql`{query}`)) {
 /// A proxy on 127.0.0.1 for the server on `port` there, passing the
 /// first connection straight on and holding each later one (a
 /// cancel's) for `delay` first: its port.
-fn slow_after_first(port: u16, delay: Duration) -> u16 {
+fn start_slow_proxy(port: u16, delay: Duration) -> u16 {
     use std::net::{Shutdown, TcpListener, TcpStream};
     let listener = TcpListener::bind("127.0.0.1:0").expect("a port");
     let proxy = listener.local_addr().expect("its address").port();
