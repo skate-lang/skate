@@ -38,7 +38,7 @@ else
     }
     mkdir -p target
     log="$(pwd)/target/pre-push.log"
-    { cargo nextest run --cargo-quiet --workspace --all-targets &&
+    { cargo nextest run --cargo-quiet --workspace --lib --bins --tests --examples &&
         cargo test --quiet --workspace --doc; } >"$log" 2>&1 || {
         # What failed and where, from the runners' own output: each
         # failing test's status line (nextest repeats them in its

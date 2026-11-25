@@ -54,13 +54,16 @@ uninstall:
 # binary at a time; it doesn't run doc tests, so `cargo test --doc`
 # runs those after it. Install it once with
 # `cargo install --locked cargo-nextest`; .config/nextest.toml names the
-# oldest version it works with.
+# oldest version it works with. Every target but the benchmarks, which
+# `make bench-vm` runs and `make lint` still compiles: run as tests they
+# only load their programs, about 20 seconds of it, and what they check
+# is a test of its own (skate-program's `programs.rs`).
 test:
 	@command -v cargo-nextest >/dev/null || { \
 	    echo "cargo-nextest is missing: install it with \`cargo install --locked cargo-nextest\`." >&2; \
 	    exit 1; \
 	}
-	cargo nextest run --workspace --all-targets
+	cargo nextest run --workspace --lib --bins --tests --examples
 	cargo test --workspace --doc
 
 # Rewrites every snapshot in one pass and clears the `.snap.new` files

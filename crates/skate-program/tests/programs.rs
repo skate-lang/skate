@@ -224,6 +224,51 @@ fn a_bug_in_a_native_stops_only_its_run() {
     assert_eq!(run.call(main, Vec::new()).unwrap_err(), trap);
 }
 
+/// The routing benchmark's tables answer what it measures: the last
+/// route of a table of 10, 100 or 1,000, with a typed `:id`, is a hit
+/// (200), and a path no route has is a miss (404). The benchmarks
+/// (`make bench-vm`) aren't run with the tests, so this is what keeps
+/// the program they time a program that routes; how a table picks a
+/// route is `corpus/features/routes`.
+#[test]
+fn the_routing_benchmark_answers_hits_and_misses() {
+    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("benches/programs/routing/skate.toml");
+    let project = Project::from_config(&config).unwrap();
+    let (compiled, program) = skate_program::compile_to_run(&project).unwrap();
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(move || {
+            let loaded = skate_program::load_compiled(
+                compiled,
+                Some(program),
+                skate_std::natives(),
+                Limits::default(),
+                &Default::default(),
+                project.root.clone(),
+            )
+            .unwrap();
+            for (entry, status) in [
+                ("hit10", 200),
+                ("hit100", 200),
+                ("hit1000", 200),
+                ("miss10", 404),
+                ("miss100", 404),
+                ("miss1000", 404),
+            ] {
+                let function = loaded.entry_function(entry).expect("an entry");
+                let answered = loaded.run(Limits::default()).call(function, Vec::new());
+                assert!(
+                    matches!(answered, Ok(skate_vm::Value::Int(found)) if found == status),
+                    "{entry} answered {answered:?}, not {status}"
+                );
+            }
+        })
+        .expect("a thread")
+        .join()
+        .expect("the routes answered");
+}
+
 /// The ways a file isn't a program this Skate can run, each its own
 /// message, told apart from the nearest: a file from another build is
 /// refused by its fingerprint before any of it is read, one cut short or

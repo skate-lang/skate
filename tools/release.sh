@@ -180,7 +180,7 @@ bump() {
 test_bump() {
     say "running the tests at $next.0 (log: $log)"
     # Every failure, not only the first test binary's.
-    if { cargo nextest run --workspace --all-targets --no-fail-fast &&
+    if { cargo nextest run --workspace --lib --bins --tests --examples --no-fail-fast &&
         cargo test --workspace --doc; } >"$log" 2>&1; then
         say "tests passed at $next.0"
     else
