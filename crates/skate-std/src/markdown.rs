@@ -13,11 +13,17 @@
 //!   reading in plain text, and the check refuses `data:` anyway);
 //! - a code block's language is kept only if it's letters, digits, `+`
 //!   and `-`, since it becomes a class;
-//! - a heading's level moves down by `topHeading - 1`, up to `<h6>`.
+//! - a heading's level moves down by `topHeading - 1`, up to `<h6>`;
+//! - a heading that ends in a written `{#id}` gets that `id`, the first
+//!   time the id is used (see [`with_written_ids`]).
 //!
-//! Headings get no `id`: a generated one could shadow the page's own.
+//! No `id` is generated: one could shadow the page's own.
 
-use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, LinkType, Options, Parser, Tag, TagEnd};
+use std::collections::{HashMap, HashSet};
+
+use pulldown_cmark::{
+    CodeBlockKind, CowStr, Event, HeadingLevel, LinkType, Options, Parser, Tag, TagEnd,
+};
 use skate_html::Context;
 use skate_vm::{Args, Trap, TrapKind, Value, Vm};
 
@@ -49,7 +55,7 @@ fn options() -> Options {
 /// `text` as HTML, `#` written as `<h{top}>`.
 pub(crate) fn render(text: &str, top: usize) -> String {
     let mut events = Vec::new();
-    let mut parser = Parser::new_ext(text, options());
+    let mut parser = with_written_ids(text).into_iter();
     // Whether each open link was written: a refused one leaves out its
     // `</a>` as well as its `<a>`.
     let mut links = Vec::new();
@@ -68,9 +74,9 @@ pub(crate) fn render(text: &str, top: usize) -> String {
                 events.push(Event::Text(raw.trim_end_matches('\n').to_string().into()));
                 Event::End(TagEnd::Paragraph)
             }
-            Event::Start(Tag::Heading { level, .. }) => Event::Start(Tag::Heading {
+            Event::Start(Tag::Heading { level, id, .. }) => Event::Start(Tag::Heading {
                 level: shifted(level, top),
-                id: None,
+                id,
                 classes: Vec::new(),
                 attrs: Vec::new(),
             }),
@@ -120,6 +126,103 @@ pub(crate) fn render(text: &str, top: usize) -> String {
     let mut out = String::with_capacity(text.len() * 3 / 2);
     pulldown_cmark::html::push_html(&mut out, events.into_iter());
     out
+}
+
+/// `text`'s events, with each heading that ends in a written `{#id}`
+/// given that id and its content without it.
+///
+/// `pulldown-cmark`'s heading attributes take any `{…}` that ends a
+/// heading and drop it from the text: `{.class}` becomes a class,
+/// `{key=value}` an attribute, `{#a b}` the id `a` and an attribute `b`,
+/// and `{}` nothing at all, with what was written lost. So the text is
+/// parsed without them, which keeps every brace as written, and parsed
+/// again with them only to find the headings whose braces are exactly
+/// `#` and an id; those headings take their content from the second
+/// parse. The extension changes nothing but a heading's end, so a
+/// heading starts at the same place in both.
+///
+/// A repeated id stays on the first heading, and the later ones lose
+/// the braces but get no id.
+fn with_written_ids(text: &str) -> Vec<Event<'_>> {
+    let mut written = find_written_ids(text);
+    let mut used = HashSet::new();
+    let mut events = Vec::new();
+    let mut plain = Parser::new_ext(text, options()).into_offset_iter();
+    while let Some((event, range)) = plain.next() {
+        if let Event::Start(Tag::Heading { level, .. }) = event
+            && let Some((id, content)) = written.remove(&range.start)
+        {
+            plain
+                .by_ref()
+                .find(|(inner, _)| matches!(inner, Event::End(TagEnd::Heading(_))));
+            let id = used.insert(id.clone()).then_some(id);
+            events.push(Event::Start(Tag::Heading {
+                level,
+                id,
+                classes: Vec::new(),
+                attrs: Vec::new(),
+            }));
+            events.extend(content);
+            events.push(Event::End(TagEnd::Heading(level)));
+        } else {
+            events.push(event);
+        }
+    }
+    events
+}
+
+/// The headings that end in `{#id}`, by where each starts in `text`:
+/// the id, and the heading's content without it.
+fn find_written_ids(text: &str) -> HashMap<usize, (CowStr<'_>, Vec<Event<'_>>)> {
+    let mut found = HashMap::new();
+    if !text.contains("{#") {
+        return found;
+    }
+    let mut parser =
+        Parser::new_ext(text, options() | Options::ENABLE_HEADING_ATTRIBUTES).into_offset_iter();
+    while let Some((event, range)) = parser.next() {
+        let Event::Start(Tag::Heading {
+            id: Some(id),
+            classes,
+            attrs,
+            ..
+        }) = event
+        else {
+            continue;
+        };
+        let mut content = Vec::new();
+        // Where the content ends, so the braces come next.
+        let mut end = None;
+        for (inner, at) in parser.by_ref() {
+            if matches!(inner, Event::End(TagEnd::Heading(_))) {
+                break;
+            }
+            end = end.max(Some(at.end));
+            content.push(inner);
+        }
+        // An empty heading (`# {#top}`) has its braces after the `#`s.
+        let braces = match end {
+            Some(end) => &text[end..range.end],
+            None => text[range.clone()].trim_start_matches([' ', '\t', '#']),
+        };
+        let written = braces
+            .trim_start_matches([' ', '\t'])
+            .strip_prefix("{#")
+            .and_then(|rest| rest.split_once('}'))
+            .map(|(written, _)| written);
+        if classes.is_empty() && attrs.is_empty() && written == Some(&*id) && is_id(&id) {
+            found.insert(range.start, (id, content));
+        }
+    }
+    found
+}
+
+/// Whether a written id can be one: ASCII letters, digits, `-` and `_`.
+fn is_id(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
 }
 
 /// `level` moved down by `top - 1`, never past `<h6>`.
@@ -172,7 +275,7 @@ fn push_title(title: &str, tag: &mut String) {
 
 /// An image's description as plain text, up to its end: the text of
 /// everything inside it, an image in it included.
-fn alt_text(parser: &mut Parser<'_>) -> String {
+fn alt_text<'a>(parser: &mut impl Iterator<Item = Event<'a>>) -> String {
     let mut alt = String::new();
     let mut depth = 1;
     for event in parser.by_ref() {
@@ -254,8 +357,72 @@ to do</li>
             "<h2>a</h2>\n<h3>b</h3>\n<h6>e</h6>\n<h6>f</h6>\n"
         );
         assert_eq!(render("Title\n=====\n", 6), "<h6>Title</h6>\n");
-        // No `id`, even where the text would make one.
+        // No generated `id`, even where the text would make one.
         assert_eq!(render("# Install it\n", 2), "<h2>Install it</h2>\n");
+        // A written one moves with its heading.
+        assert_eq!(
+            render("# Install it {#install}\n", 2),
+            "<h2 id=\"install\">Install it</h2>\n"
+        );
+    }
+
+    #[test]
+    fn a_written_id_ends_a_heading() {
+        renders(
+            "## Field defaults {#field-defaults}\n",
+            "<h2 id=\"field-defaults\">Field defaults</h2>\n",
+        );
+        renders(
+            "## *Snake* case {#snake_case-2}\n",
+            "<h2 id=\"snake_case-2\"><em>Snake</em> case</h2>\n",
+        );
+        renders("Setext {#set}\n===\n", "<h1 id=\"set\">Setext</h1>\n");
+        renders(
+            "Two\nlines {#two}\n---\n",
+            "<h2 id=\"two\">Two\nlines</h2>\n",
+        );
+        renders(
+            "> ## Quoted {#q}\n",
+            "<blockquote>\n<h2 id=\"q\">Quoted</h2>\n</blockquote>\n",
+        );
+        renders("# {#empty}\n", "<h1 id=\"empty\"></h1>\n");
+        // Only at the very end: a closing `##` after it, or a paragraph.
+        renders("## Closed {#x} ##\n", "<h2>Closed {#x}</h2>\n");
+        renders("Text {#p}\n", "<p>Text {#p}</p>\n");
+    }
+
+    #[test]
+    fn braces_that_are_not_one_id_stay_as_text() {
+        for block in [
+            "{#a b}",
+            "{.class}",
+            "{#x .y}",
+            "{key=value}",
+            "{}",
+            "{ #x }",
+            "{#x #y}",
+            "{#}",
+            "{#café}",
+            "{#a.b}",
+        ] {
+            renders(&format!("## A {block}\n"), &format!("<h2>A {block}</h2>\n"));
+        }
+        // As written, Markdown in it included, as without the braces.
+        renders("## A  {&amp; *b*}\n", "<h2>A  {&amp; <em>b</em>}</h2>\n");
+        // Raw HTML in a heading is text, with or without an id.
+        renders(
+            "## <b>Bold</b> {#bold}\n",
+            "<h2 id=\"bold\">&lt;b&gt;Bold&lt;/b&gt;</h2>\n",
+        );
+        renders("## A {#x onclick=go()}\n", "<h2>A {#x onclick=go()}</h2>\n");
+    }
+
+    #[test]
+    fn a_repeated_id_is_kept_on_the_first_heading() {
+        renders(
+            "# One {#same}\n\n# Two {#same}\n\n# Three {#other}\n",
+            "<h1 id=\"same\">One</h1>\n<h1>Two</h1>\n<h1 id=\"other\">Three</h1>\n",
+        );
     }
 
     #[test]

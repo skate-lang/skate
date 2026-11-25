@@ -1,0 +1,47 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a heading that ends in a written `{#id}` gets that `id` and loses the braces, at its level after `topHeading`; braces that aren't `#` and letters, digits, `-` and `_` (`{#a b}`, `{.class}`) stay as text; a repeated id stays on the first heading only; a heading without one gets none"
+---
+global g15 notes = index.notes
+
+fn index.linesOf (src/index.sk8) params=1 captures=0 frame=10
+    ; r0=markup r1=arg0 r2=arg1 r3=arg2
+    0  ToText r1, r0, s64                   ; 14:48
+    1  LoadConst r2, "\n"                   ; 14:65
+    2  Copy r5, r1                          ; 14:48
+    3  Copy r6, r2                          ; 14:65
+    4  Call r5, @skate.string.split#default.limit ; 14:48
+    5  Move r3, r5
+    6  Move r7, r1
+    7  Move r8, r2                          ; 14:65
+    8  Move r9, r3                          ; 14:48
+    9  Call r7, @skate.string.string.split
+   10  Move r4, r7
+   11  Return r4
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=14
+    ; r0=arg0 r1=arg1 r2=written r3=written
+    0  LoadGlobal r0, g15 notes             ; 18:41
+    1  Copy r6, r0
+    2  Call r6, @skate.markdown.renderMarkdown#default.topHeading ; 18:26
+    3  Move r1, r6
+    4  Move r7, r0                          ; 18:41
+    5  Move r8, r1                          ; 18:26
+    6  Call r7, @skate.markdown.renderMarkdown
+    7  Move r5, r7
+    8  Call r5, index.linesOf               ; 18:18
+    9  Move r2, r5
+   10  LoadConst r10, "## Field defaults {#field-defaults}" ; 20:39
+   11  LoadInt r11, 2                       ; 20:91
+   12  Call r10, @skate.markdown.renderMarkdown ; 20:24
+   13  Move r9, r10
+   14  Call r9, index.linesOf               ; 20:16
+   15  Move r3, r9
+   16  Move r12, r3
+   17  Move r13, r2                         ; 18:18
+   18  MakeRecord r4, { moved: string[], written: string[] }, r12 ; 17:12
+   19  Return r4
+
+fn index.notes (src/index.sk8) params=0 captures=0 frame=1
+    0  LoadConst r0, "## Field defaults {#field-defaults}\n\n## Two words {#a b}\n\n## Classy {.class}\n\n## First {#again}\n\n## Second {#again}\n\n## Install it\n" ; 11:18
+    1  Return r0

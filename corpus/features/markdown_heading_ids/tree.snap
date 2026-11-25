@@ -1,0 +1,245 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a heading that ends in a written `{#id}` gets that `id` and loses the braces, at its level after `topHeading`; braces that aren't `#` and letters, digits, `-` and `_` (`{#a b}`, `{.class}`) stay as text; a repeated id stays on the first heading only; a heading without one gets none"
+---
+SOURCE_FILE
+  COMMENT "// feature: a heading that ends in a written `{#id}` gets that `id` and loses the braces, at its level after `topHeading`; braces that aren't `#` and letters, digits, `-` and `_` (`{#a b}`, `{.class}`) stay as text; a repeated id stays on the first heading only; a heading without one gets none"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"@skate.markdown.sk8\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { moved: ['<h3 id=\"field-defaults\">Field defaults</h3>', ''], written: ['<h2 id=\"field-defaults\">Field defaults</h2>', '<h2>Two words {#a b}</h2>', '<h2>Classy {.class}</h2>', '<h2 id=\"again\">First</h2>', '<h2>Second</h2>', '<h2>Install it</h2>', ''] }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "html"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Html"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "markdown"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "renderMarkdown"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// One heading of each kind: an id, an id with a space in it, a class,"
+    WHITESPACE "\n"
+    COMMENT "// the same id twice, and no braces at all (whose text would make an"
+    WHITESPACE "\n"
+    COMMENT "// `install-it` id, if ids were generated)."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "notes"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LITERAL
+      STRING "'## Field defaults {#field-defaults}\\n\\n## Two words {#a b}\\n\\n## Classy {.class}\\n\\n## First {#again}\\n\\n## Second {#again}\\n\\n## Install it\\n'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Markup split into its lines, to compare them one by one."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "linesOf"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "markup"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Html"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        ARRAY_TYPE
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+          L_BRACK "["
+          R_BRACK "]"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        FIELD_EXPR
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              NAME_REF
+                IDENT "markup"
+              HOLE_END "}"
+            TEMPLATE_END "`"
+          DOT "."
+          NAME_REF
+            IDENT "split"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            STRING "'\\n'"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE " "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "moved"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              ARRAY_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                L_BRACK "["
+                R_BRACK "]"
+          COMMA ","
+          WHITESPACE " "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "written"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              ARRAY_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                L_BRACK "["
+                R_BRACK "]"
+          WHITESPACE " "
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "written"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "linesOf"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "renderMarkdown"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "notes"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// `#` as `<h2>`, so `##` is `<h3>`, and the id comes along."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "moved"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "linesOf"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "renderMarkdown"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'## Field defaults {#field-defaults}'"
+                        COMMA ","
+                        WHITESPACE " "
+                        NAMED_ARG
+                          NAME_REF
+                            IDENT "topHeading"
+                          WHITESPACE " "
+                          EQ "="
+                          WHITESPACE " "
+                          LITERAL
+                            INT_NUMBER "2"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

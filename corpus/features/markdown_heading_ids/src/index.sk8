@@ -1,0 +1,22 @@
+// feature: a heading that ends in a written `{#id}` gets that `id` and loses the braces, at its level after `topHeading`; braces that aren't `#` and letters, digits, `-` and `_` (`{#a b}`, `{.class}`) stay as text; a repeated id stays on the first heading only; a heading without one gets none
+// describes: "@skate.markdown.sk8"
+// expect: { moved: ['<h3 id="field-defaults">Field defaults</h3>', ''], written: ['<h2 id="field-defaults">Field defaults</h2>', '<h2>Two words {#a b}</h2>', '<h2>Classy {.class}</h2>', '<h2 id="again">First</h2>', '<h2>Second</h2>', '<h2>Install it</h2>', ''] }
+
+import @skate.html [Html];
+import @skate.markdown [renderMarkdown];
+
+// One heading of each kind: an id, an id with a space in it, a class,
+// the same id twice, and no braces at all (whose text would make an
+// `install-it` id, if ids were generated).
+constant notes = '## Field defaults {#field-defaults}\n\n## Two words {#a b}\n\n## Classy {.class}\n\n## First {#again}\n\n## Second {#again}\n\n## Install it\n';
+
+// Markup split into its lines, to compare them one by one.
+constant linesOf = (markup: Html): string[] => `{markup}`.split('\n');
+
+export constant main = (): { moved: string[], written: string[] } => {
+    return {
+        written: linesOf(renderMarkdown(notes)),
+        // `#` as `<h2>`, so `##` is `<h3>`, and the id comes along.
+        moved: linesOf(renderMarkdown('## Field defaults {#field-defaults}', topHeading = 2)),
+    };
+};
