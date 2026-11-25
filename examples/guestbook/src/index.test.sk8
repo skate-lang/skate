@@ -368,8 +368,7 @@ describe('the app', () => {
             constant found = db.fetchAll(
                 type { name: string },
                 sql`SELECT name FROM sqlite_master WHERE type = 'table'`,
-            ) ??
-                panic('the tables');
+            ) ?? panic('the tables');
             return found.map((table) => table.name);
         };
         assertEqual(tables(), []);

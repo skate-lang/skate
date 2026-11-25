@@ -18,8 +18,7 @@ type Gallery = { pictures: FormFile[] };
 // (a reader splitting on the boundary alone).
 constant witness = bytes.fromHex(
     'ff 00 0d 0a 0d 0a 0a 2d 2d 58 79 5a 0d 2d 2d 58 79 5a 2d 2d fe',
-) ??
-    panic('hex');
+) ?? panic('hex');
 
 constant multipart = 'multipart/form-data; boundary=XyZ';
 
@@ -35,9 +34,7 @@ constant part = (disposition: string, contents: bytes): bytes =>
 constant filePart = (name: string, fileName: string, contents: bytes): bytes =>
     bytes(
         `--XyZ{crlf}content-disposition: form-data; name="{name}"; filename="{fileName}"{crlf}content-type: image/png{crlf}{crlf}`,
-    ) +
-        contents +
-        bytes('\r\n');
+    ) + contents + bytes('\r\n');
 
 constant closing = bytes('--XyZ--\r\n');
 

@@ -93,8 +93,7 @@ export constant main = (): {
     constant present = Json.decode(
         Order,
         '{"id":2,"items":[],"giftNote":"hi","currency":"USD","priority":5,"retries":null}',
-    ) ??
-        panic('present');
+    ) ?? panic('present');
     constant cart = Json.decode(Cart, '{"lines":[{"sku":"a"},{"sku":"b","quantity":4}]}') ??
         panic('a cart');
     constant byName = Json.decode(LinesByName, '{"x":{"sku":"a"},"y":{"sku":"b","quantity":4}}') ??
@@ -114,14 +113,12 @@ export constant main = (): {
         'GET',
         '/search',
         query = Query({ term: 'tea' }),
-    ).url.query.decode(type { term: string, page: integer = 1 }) ??
-        panic('a query');
+    ).url.query.decode(type { term: string, page: integer = 1 }) ?? panic('a query');
     constant third = Request.create(
         'GET',
         '/search',
         query = Query({ term: 'tea', page: '3' }),
-    ).url.query.decode(type { term: string, page: integer = 1 }) ??
-        panic('a query');
+    ).url.query.decode(type { term: string, page: integer = 1 }) ?? panic('a query');
     constant unset = Environment.decode(Settings, Map()) ?? panic('the environment');
     constant dev = Environment.decode(Settings, Map({ MODE: 'dev' })) ?? panic('the environment');
     constant pages = Route.create('/posts{/:page}?', type { page: integer = 1 });

@@ -477,8 +477,7 @@ describe('pipelines', () => {
             cache.sendPipeline(Window, {
                 count: redis`INCR client:p`,
                 remaining: redis`PTTL client:p`,
-            }) ??
-                panic('pipeline'),
+            }) ?? panic('pipeline'),
             Window({ remaining: -1, count: 42 }),
         );
     });
@@ -491,8 +490,7 @@ describe('pipelines', () => {
                 set: redis`SET client:p 41`,
                 count: redis`INCR client:p`,
                 value: redis`GET client:p`,
-            }) ??
-                panic('pipeline'),
+            }) ?? panic('pipeline'),
             Trio({ set: 'OK', count: 42, value: '42' }),
         );
     });
@@ -588,8 +586,7 @@ describe('pipelines', () => {
             Pair,
             { first: redis`INCR {key}`, second: redis`INCRBY {key} 2` },
             atomic = true,
-        ) ??
-            panic('pair');
+        ) ?? panic('pair');
         said(piped([redis`SET {key} {value}`, redis`LPUSH {key} {value}`]));
         constant entries = readLog();
         assertEqual(entries.length, 3);

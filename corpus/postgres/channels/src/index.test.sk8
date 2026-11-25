@@ -163,8 +163,7 @@ describe('a publish on Postgres under interceptChannels', () => {
         constant listening = db.fetchOne(
             integer,
             sql`SELECT count(*)::integer FROM pg_listening_channels()`,
-        ) ??
-            panic('counted');
+        ) ?? panic('counted');
         assertEqual(listening, 0);
     });
 });

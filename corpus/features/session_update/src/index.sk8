@@ -34,14 +34,12 @@ export constant main = (): { idle: string, updated: string } => {
         Request.create('GET', '/'),
         createResponse(),
         (current) => Visitor({ name: `was {nameOf(current)}` }),
-    ) ??
-        panic('update');
+    ) ?? panic('update');
     sessions.update(
         carrying(made),
         createResponse(),
         (current) => Visitor({ name: `{nameOf(current)}, then Grace` }),
-    ) ??
-        panic('update');
+    ) ?? panic('update');
     constant after = nameOf(sessions.read(carrying(made)) ?? panic('read'));
 
     // Idle for 600 ms at most. Read at 400 ms, and again at 800 ms: past
@@ -52,8 +50,7 @@ export constant main = (): { idle: string, updated: string } => {
         Request.create('GET', '/'),
         createResponse(),
         (current) => Visitor({ name: 'Ada' }),
-    ) ??
-        panic('update');
+    ) ?? panic('update');
     wait(Duration.fromMilliseconds(400));
     constant first = nameOf(brief.read(carrying(kept)) ?? panic('read'));
     wait(Duration.fromMilliseconds(400));

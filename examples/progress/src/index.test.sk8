@@ -45,8 +45,7 @@ constant queueQuietly = (): integer => {
     constant created = db.fetchOne(
         integer,
         sql`INSERT INTO imports (total) VALUES (25) RETURNING id`,
-    ) ??
-        panic('an import');
+    ) ?? panic('an import');
     for (constant size in [10, 10, 5]) {
         db.execute(sql`INSERT INTO batches (import_id, size) VALUES ({created}, {size})`) ??
             panic('a batch');
@@ -118,8 +117,7 @@ describe('the progress bar', () => {
         assertEqual(page.closed, true);
         // What the browser does by itself: open it again, and be told
         // the figure as it stands.
-        app.context.batchQueued.publish('') ??
-            panic('published');
+        app.context.batchQueued.publish('') ?? panic('published');
         assertEqual(watch(importId).received, ['{"done":25,"total":25}']);
     });
 

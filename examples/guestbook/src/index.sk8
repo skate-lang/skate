@@ -208,8 +208,7 @@ constant handleEntry = (
     constant entry = try context.db.fetchOneOrNull(
         Entry,
         sql`SELECT id, title, body FROM entries WHERE id = {request.params.id}`,
-    ) ??
-        fail NotFound({ reason: `no entry {request.params.id}` });
+    ) ?? fail NotFound({ reason: `no entry {request.params.id}` });
     constant t = translator.matchLocale(header = request.headers.get('accept-language'));
     return ok(response.setHtml(renderEntryPage(t, entry)));
 };

@@ -75,8 +75,7 @@ describe('reminders', () => {
         // it: the next version's `onStart` sweeps, and finds it.
         context.db.execute(
             sql`INSERT INTO reminders (message, due) VALUES ('water the plants', {Timestamp.now()})`,
-        ) ??
-            panic('insert');
+        ) ?? panic('insert');
         app.onStart(context) ?? panic('start again');
         assertEqual(sent(), ['reminder: water the plants']);
     });

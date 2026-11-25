@@ -159,8 +159,7 @@ constant workOne = (context: Context): Result<boolean, Error> => {
         sql`DELETE FROM batches
             WHERE id = (SELECT id FROM batches ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1)
             RETURNING import_id AS "importId", size`,
-    ) ??
-        return ok(false);
+    ) ?? return ok(false);
     // The batch's rows would be read and stored here: this one counts them.
     constant progress = try context.db.fetchOne(
         Progress,

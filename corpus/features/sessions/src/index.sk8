@@ -76,20 +76,17 @@ export constant main = (): {
         lifetime = Duration.fromSeconds(0),
         idle = null,
         secure = true,
-    ) ??
-        panic('create');
+    ) ?? panic('create');
     constant idle = SessionStore.create(
         Visitor,
         store,
         idle = Duration.fromSeconds(0),
         secure = true,
-    ) ??
-        panic('create');
+    ) ?? panic('create');
     constant lasting = SessionStore.create(Visitor, store, idle = null, secure = true) ??
         panic('create');
     constant kept = (lasting.lock(Request.create('GET', '/')) ??
-        panic('lock')).save(createResponse(), Visitor({ name: 'Ada' })) ??
-        panic('save');
+        panic('lock')).save(createResponse(), Visitor({ name: 'Ada' })) ?? panic('save');
 
     // The same store read as another type: the data doesn't fit, so it's
     // no session (and a warning is logged).
@@ -103,8 +100,7 @@ export constant main = (): {
     // localhost), which the corpus runs under: no prefix.
     constant plainHttp = SessionStore.create(Visitor, store) ?? panic('create');
     constant insecure = (plainHttp.lock(Request.create('GET', '/')) ??
-        panic('lock')).save(createResponse(), Visitor({ name: 'Ada' })) ??
-        panic('save');
+        panic('lock')).save(createResponse(), Visitor({ name: 'Ada' })) ?? panic('save');
 
     return {
         read: `{nameOf(plain)} {nameOf(waited)}`,

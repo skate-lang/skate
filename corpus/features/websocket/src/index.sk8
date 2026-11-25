@@ -528,8 +528,7 @@ constant unhandled = (): string => {
     constant closedBefore = code(client);
     client.sendBytes(notText);
     constant entry = readLog().find((entry) =>
-        entry.message.contains('a binary message arrived')) ??
-        panic('logged');
+        entry.message.contains('a binary message arrived')) ?? panic('logged');
     constant named = (entry.message.contains('has no `onBinaryMessage`'))
         ? 'naming onBinaryMessage'
         : entry.message;

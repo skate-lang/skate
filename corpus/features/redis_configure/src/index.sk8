@@ -54,8 +54,7 @@ export constant main = (): {
         tls: Redis.configure(
             'rediss://cache.example.com:6380',
             rootCertificate = 'certs/missing.pem',
-        ) ??
-            panic('tls'),
+        ) ?? panic('tls'),
         socket: Redis.configure('unix:///run/redis/redis.sock?db=3') ?? panic('socket'),
         bothPasswords: refusal(
             Redis.configure('redis://app:hunter2@cache.internal', password = password),

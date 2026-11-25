@@ -185,14 +185,12 @@ describe('queries', () => {
                 name TEXT NOT NULL,
                 role TEXT NOT NULL DEFAULT 'member'
             )`,
-        ) ??
-            panic('create');
+        ) ?? panic('create');
         type User = { id: string, name: string, role: string };
         constant user = db.fetchOne(
             User,
             sql`INSERT INTO users (name) VALUES ({'Ada'}) RETURNING *`,
-        ) ??
-            panic('insert');
+        ) ?? panic('insert');
         assertEqual(user, User({ id: 'user-1', name: 'Ada', role: 'member' }));
     });
     test('gives null from oneOrNull for no rows', () => {
@@ -310,8 +308,7 @@ describe('instants', () => {
             panic('insert');
         db.execute(
             sql`INSERT INTO events (name, at) VALUES ('afternoon', '2026-01-01 13:00:00')`,
-        ) ??
-            panic('insert');
+        ) ?? panic('insert');
         assertEqual(said(namesByTime(db)), 'morning/noon/afternoon');
     });
     test('reads SQLite\'s own date functions', () => {
@@ -320,8 +317,7 @@ describe('instants', () => {
         constant hour = db.fetchOne(
             string,
             sql`SELECT datetime(at, '+1 hour') FROM events WHERE name = {'launch'}`,
-        ) ??
-            panic('query');
+        ) ?? panic('query');
         assertEqual(hour, '2026-01-01 13:00:00');
     });
 });
@@ -362,8 +358,7 @@ describe('reading instants', () => {
         constant read = db.fetchOne(
             Timestamp,
             sql`SELECT at FROM events WHERE name = {'before'}`,
-        ) ??
-            panic('read');
+        ) ?? panic('read');
         assertEqual(read, before);
         assertEqual(read.toMilliseconds(), -1_500);
     });
@@ -489,8 +484,7 @@ describe('the recommended column', () => {
         constant at = db.fetchOne(
             Timestamp,
             sql`SELECT created FROM checked WHERE name = {'default'}`,
-        ) ??
-            panic('read');
+        ) ?? panic('read');
         // Read back as an instant, which is the point of accepting it.
         assert(at > Timestamp.fromSeconds(1_767_268_800));
     });

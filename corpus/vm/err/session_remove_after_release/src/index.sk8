@@ -12,8 +12,7 @@ export constant main = (): string => {
     constant db = Database.configure('sqlite::memory:') ?? panic('settings');
     constant sessions = SessionStore.create(Visitor, db) ?? panic('create');
     constant made = (sessions.lock(Request.create('GET', '/')) ??
-        panic('lock')).save(createResponse(), Visitor({ name: 'Ada' })) ??
-        panic('save');
+        panic('lock')).save(createResponse(), Visitor({ name: 'Ada' })) ?? panic('save');
     constant line = made.headers.get('set-cookie') ?? '';
     constant request = Request.create(
         'GET',

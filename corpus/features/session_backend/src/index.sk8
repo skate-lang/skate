@@ -118,8 +118,7 @@ export constant main = (): {
     constant db = Database.configure('sqlite::memory:') ?? panic('settings');
     db.execute(
         sql`CREATE TABLE visits (key TEXT PRIMARY KEY, data TEXT NOT NULL, expires BIGINT NOT NULL)`,
-    ) ??
-        panic('table');
+    ) ?? panic('table');
     db.execute(sql`CREATE TABLE locks (key TEXT PRIMARY KEY, count INTEGER NOT NULL)`) ??
         panic('table');
     constant backend = VisitsBackend({ db });
@@ -138,8 +137,7 @@ export constant main = (): {
         Visitor,
         FailingBackend({ inner: backend, busy: true }),
         secure = true,
-    ) ??
-        panic('create');
+    ) ?? panic('create');
     constant busy = answered(
         held.update(again, createResponse(), (current) => Visitor({ name: 'Eve' })),
     );
@@ -149,8 +147,7 @@ export constant main = (): {
         Visitor,
         FailingBackend({ inner: backend, busy: false }),
         secure = true,
-    ) ??
-        panic('create');
+    ) ?? panic('create');
     constant broken = answered(
         down.update(again, createResponse(), (current) => Visitor({ name: 'Eve' })),
     );
@@ -158,15 +155,13 @@ export constant main = (): {
     // A session the request names is locked by its backend, under its
     // key: here by `read(waitForWriter = true)` and `lock`. The new
     // session's own lock, before it had a key, isn't the backend's.
-    sessions.read(again, waitForWriter = true) ??
-        panic('read');
+    sessions.read(again, waitForWriter = true) ?? panic('read');
     constant ending = sessions.lock(again) ?? panic('lock');
     ending.remove(createResponse()) ?? panic('remove');
     constant locks = db.fetchOne(
         type { key: string, count: integer },
         sql`SELECT key, count FROM locks`,
-    ) ??
-        panic('locks');
+    ) ?? panic('locks');
     constant whose = (locks.key == key) ? 'the session\'s key' : 'another key';
 
     return {
