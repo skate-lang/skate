@@ -28,12 +28,25 @@ if grep -qx "$tree" "$passed" 2>/dev/null; then
 else
     # The whole run goes to a file that outlasts the push: a failure
     # that an identical retry doesn't repeat can only be read there.
+    # cargo-nextest runs the tests, each in its own process and many at
+    # once; it doesn't run doc tests, so `cargo test --doc` follows it.
+    command -v cargo-nextest >/dev/null || {
+        printf '\npre-push: cargo-nextest is missing, and the tests run with it.\n' >&2
+        printf '  Install it with `cargo install --locked cargo-nextest`, then push again.\n' >&2
+        printf '  (To push anyway, use `git push --no-verify`.)\n' >&2
+        exit 1
+    }
     mkdir -p target
     log="$(pwd)/target/pre-push.log"
-    cargo test --quiet --workspace --all-targets >"$log" 2>&1 || {
-        # What failed and where, from the harness's own summary; the
-        # file has the rest.
-        grep -E '^thread .* panicked at |^    [A-Za-z0-9_:]+$|^test result: FAILED|^error' "$log" >&2
+    { cargo nextest run --cargo-quiet --workspace --all-targets &&
+        cargo test --quiet --workspace --doc; } >"$log" 2>&1 || {
+        # What failed and where, from the runners' own output: each
+        # failing test's status line (nextest repeats them in its
+        # summary, hence once each) and where it panicked, indented as
+        # nextest shows a test's output, and cargo's line for failing
+        # doc tests. The file has the rest.
+        grep -E '^ +(FAIL|TIMEOUT|SIG[A-Z]+|ABORT|LEAK-FAIL) |^ *thread .* panicked at |^test result: FAILED|^error' "$log" |
+            awk '!seen[$0]++' >&2
         printf '\npre-push: tests failed (above, and the whole run in %s).\n' "$log" >&2
         printf '  Fix them and push again.\n' >&2
         printf '  (To push anyway, use `git push --no-verify`.)\n' >&2

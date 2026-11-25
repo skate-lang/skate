@@ -180,10 +180,12 @@ bump() {
 test_bump() {
     say "running the tests at $next.0 (log: $log)"
     # Every failure, not only the first test binary's.
-    if cargo test --workspace --all-targets --no-fail-fast >"$log" 2>&1; then
+    if { cargo nextest run --workspace --all-targets --no-fail-fast &&
+        cargo test --workspace --doc; } >"$log" 2>&1; then
         say "tests passed at $next.0"
     else
-        grep -E '^(test .* FAILED|failures:|---- |error)' "$log" | head -40 >&2 || true
+        grep -E '^ +(FAIL|TIMEOUT|SIG[A-Z]+|ABORT|LEAK-FAIL) |^ *thread .* panicked at |^test result: FAILED|^error' "$log" |
+            awk '!seen[$0]++' | head -40 >&2 || true
         say "tests failed at $next.0: see $log" >&2
         return 1
     fi

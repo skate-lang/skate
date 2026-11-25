@@ -49,10 +49,19 @@ install:
 uninstall:
 	rm -f $(addprefix "$(BINDIR)"/,$(PROGRAMS))
 
-# The suite as the hooks run it: `--all-targets` leaves out doc tests,
-# which no crate has and which cost more than every test put together.
+# The suite as the pre-push hook runs it. cargo-nextest runs each test
+# in its own process, many at once, where `cargo test` runs one test
+# binary at a time; it doesn't run doc tests, so `cargo test --doc`
+# runs those after it. Install it once with
+# `cargo install --locked cargo-nextest`; .config/nextest.toml names the
+# oldest version it works with.
 test:
-	cargo test --workspace --all-targets
+	@command -v cargo-nextest >/dev/null || { \
+	    echo "cargo-nextest is missing: install it with \`cargo install --locked cargo-nextest\`." >&2; \
+	    exit 1; \
+	}
+	cargo nextest run --workspace --all-targets
+	cargo test --workspace --doc
 
 # Rewrites every snapshot in one pass and clears the `.snap.new` files
 # insta leaves beside them, because the harnesses stop at the first

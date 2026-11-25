@@ -6,9 +6,9 @@
 //! and `serve`, saying it's a library.
 //!
 //! The other programs aren't this crate's, so they're found beside
-//! `skate-init` in the build directory. `cargo test --workspace
-//! --all-targets`, which the hooks and the release run, builds them all;
-//! `cargo test -p skate-init` uses whichever were built last.
+//! `skate-init` in the build directory. `make test`, which the hooks and
+//! the release run, builds them all; `cargo test -p skate-init` uses
+//! whichever were built last.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -19,7 +19,7 @@ fn program(name: &str) -> PathBuf {
     let path = Path::new(env!("CARGO_BIN_EXE_skate-init")).with_file_name(name);
     assert!(
         path.is_file(),
-        "`{name}` isn't built beside `skate-init`: run the tests as the hooks do, `cargo test --workspace --all-targets`, or `cargo build --workspace --bins` first"
+        "`{name}` isn't built beside `skate-init`: run the tests as the hooks do, `make test`, or `cargo build --workspace --bins` first"
     );
     path
 }
