@@ -103,8 +103,8 @@ fn accepted() {
         "plain text, no tags",
         "<p>one</p><p>two</p> and text",
         "<ul><li><a href=\"/users/{}\">{}</a></li></ul>",
-        "<br><br /><hr><img src=\"{}\" alt=\"{}\"><input disabled><wbr/>",
-        "<input type=checkbox checked value='{}' name=\"x\" data-empty=\"\">",
+        "<br /><br/><hr /><img src=\"{}\" alt=\"{}\" /><input disabled /><wbr/>",
+        "<input type=checkbox checked value='{}' name=\"x\" data-empty=\"\" />",
         "<button disabled=\"{}\" class=\"btn {}\">Go</button>",
         "<a href=\"{}\">x</a><a href=\"{}?page=2\">y</a><a href=\"/search?q={}&amp;p={}\">z</a>",
         "<a href=\"https://{}/x/{}{}\">x</a><a href=\"mailto:{}\">m</a><a href=\"#{}\">f</a>",
@@ -150,10 +150,10 @@ fn accepted() {
         "<a href=\"{}/a:{}\">x</a><a href=\"{}?q=a:{}\">y</a>",
         // A `<meta>` hole without `http-equiv` is any attribute's, in
         // `content` or `name`, whatever the name is.
-        "<meta name=\"description\" content=\"{}\">",
-        "<meta property=\"og:title\" content=\"{} | Site\">",
-        "<meta name=\"robots\" content=\"{}\"><meta content=\"{}\">",
-        "<meta name=\"{}\" content=\"{}\"><meta name=\"x-{}\" content=\"x\">",
+        "<meta name=\"description\" content=\"{}\" />",
+        "<meta property=\"og:title\" content=\"{} | Site\" />",
+        "<meta name=\"robots\" content=\"{}\" /><meta content=\"{}\" />",
+        "<meta name=\"{}\" content=\"{}\" /><meta name=\"x-{}\" content=\"x\" />",
         // A hole that is a JSON script's whole body, JSON's whitespace
         // around it, the type in any case and quoted or not.
         "<script type=\"application/json\">{}</script>",
@@ -182,7 +182,8 @@ fn rejected() {
         "<div><p></div></p>",
         // E0622
         "text</span>",
-        // E0623
+        // E0623, on its own and with E0655's bare start tag.
+        "<br /></br>",
         "<br></br>",
         // E0624
         "<div />",
@@ -210,7 +211,7 @@ fn rejected() {
         "<{}>x</{}>",
         "<div{}></div>",
         // E0634
-        "<input {}>",
+        "<input {} />",
         "<div data-{}=\"x\"></div>",
         // E0635, E0636
         "<script>let x = {};</script>",
@@ -242,17 +243,17 @@ fn rejected() {
         "<!-- {} -->",
         "<!doctype {}>",
         // E0640, E0641, E0642
-        "<img srcset=\"{} 2x\">",
-        "<link rel=\"preload\" as=\"image\" imagesrcset=\"{} 2x\">",
+        "<img srcset=\"{} 2x\" />",
+        "<link rel=\"preload\" as=\"image\" imagesrcset=\"{} 2x\" />",
         "<a ping=\"{}\">x</a>",
-        "<area href=\"/a\" ping=\"/track {}\">",
+        "<area href=\"/a\" ping=\"/track {}\" />",
         "<iframe srcdoc=\"{}\"></iframe>",
-        "<meta http-equiv=\"{}\">",
+        "<meta http-equiv=\"{}\" />",
         "<script type=\"{}\"></script>",
         // `content` on a `<meta>` with `http-equiv`, before or after it,
         // in any case, whatever its `name`.
-        "<meta http-equiv=\"refresh\" content=\"{}\">",
-        "<meta content=\"0; url={}\" name=\"description\" HTTP-EQUIV=\"refresh\">",
+        "<meta http-equiv=\"refresh\" content=\"{}\" />",
+        "<meta content=\"0; url={}\" name=\"description\" HTTP-EQUIV=\"refresh\" />",
         // SVG's animations choose an attribute and set it, `href`
         // included: every value of every one, whole or in part, at any
         // depth in SVG, the names in any case.
@@ -285,6 +286,17 @@ fn rejected() {
         // E0647
         "<div class=\"a\"",
         "<p>x</p",
+        // E0655: a void element's start tag that doesn't close itself
+        // (`<br />` beside it does), with attributes and a space before
+        // the `>`; in SVG; in uppercase, with E0626.
+        "<br /><br>",
+        "<input type=\"checkbox\" checked >",
+        "<svg><foreignObject><img src=\"/a.png\"></foreignObject></svg>",
+        "<BR>",
+        // An unquoted last value: before `/>` it takes the `/`, as in a
+        // browser, so the fix quotes it; before ` />` it doesn't.
+        "<input value=a/><input value=a />",
+        "<input value=a>",
         // E0648
         "<div \"x\"></div>",
         "<a href=>x</a>",

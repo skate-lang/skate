@@ -211,6 +211,21 @@ fn rewrites_habits() {
     assert_eq!(fixed("constant x = .5;\n"), "constant x = 0.5;\n");
 }
 
+/// A void element's start tag closes itself: ` />` is added, after a
+/// space already there without another, an uppercase name is lowered
+/// beside it, and an unquoted value that took the `/` is quoted so it
+/// keeps it. A tag that already closes itself is left as written.
+#[test]
+fn closes_void_elements() {
+    assert_eq!(
+        fixed_in_project(
+            "index.sk8",
+            "import @skate.html [html];\n\nexport constant a = html`one<br>two<BR><hr /><input name=\"q\" required ><input value=a/><wbr/>`;\n"
+        ),
+        "import @skate.html [html];\n\nexport constant a = html`one<br />two<br /><hr /><input name=\"q\" required /><input value=\"a/\" /><wbr/>`;\n"
+    );
+}
+
 #[test]
 fn leaves_code_it_cant_safely_fix_alone() {
     // Each of these once got a "missing `;`" or "missing `,`" fix that

@@ -69,6 +69,7 @@ pub fn parse(segments: &[Segment<'_>]) -> Parsed {
         cut_short: false,
         meta_content: Vec::new(),
         type_value: None,
+        unquoted: None,
     };
     parser.run();
     parser.flush();
@@ -122,6 +123,9 @@ struct Parser {
     /// The start tag being read: its `type` attribute, when that is
     /// fixed text, which says whether a `<script>` holds JSON.
     type_value: Option<String>,
+    /// The start tag being read: where its last unquoted attribute
+    /// value starts and ends (units), which a `/` before `>` may end.
+    unquoted: Option<(usize, usize)>,
 }
 
 impl Parser {
@@ -166,6 +170,14 @@ impl Parser {
     fn char(&self, ahead: usize) -> Option<char> {
         match self.unit(ahead)? {
             Unit::Char { c, .. } => Some(c),
+            Unit::Hole(_) => None,
+        }
+    }
+
+    /// The character at unit `index`, if it is one.
+    fn char_at(&self, index: usize) -> Option<char> {
+        match self.units.get(index)? {
+            Unit::Char { c, .. } => Some(*c),
             Unit::Hole(_) => None,
         }
     }
@@ -377,8 +389,12 @@ impl Parser {
         self.chunk.push_str(&written);
         self.meta_content.clear();
         self.type_value = None;
+        self.unquoted = None;
 
         let mut seen: Vec<(String, Loc)> = Vec::new();
+        // The `>` of a tag that doesn't close itself, and whether a
+        // space comes before it.
+        let mut bare_end = None;
         let self_closing = loop {
             let space_start = self.pos;
             let space = self.take_while(|c| c.is_whitespace());
@@ -400,6 +416,7 @@ impl Parser {
                 Some(Unit::Char { c: '>', .. }) => {
                     self.chunk.push_str(&space);
                     self.chunk.push('>');
+                    bare_end = Some((self.pos, !space.is_empty()));
                     self.pos += 1;
                     break None;
                 }
@@ -458,6 +475,9 @@ impl Parser {
             return;
         }
         if void {
+            if let Some((gt, spaced)) = bare_end {
+                self.unclosed_void(&written, &name, gt, spaced);
+            }
             return;
         }
         self.open.push(Open {
@@ -484,6 +504,37 @@ impl Parser {
             "style" if !foreign => self.raw_text(&name, false, None),
             "textarea" | "title" if !foreign => self.raw_text(&name, true, None),
             _ => {}
+        }
+    }
+
+    /// Reports a void element's start tag that doesn't close itself,
+    /// `<br>` for `<br />`, at its `>` (unit `gt`).
+    fn unclosed_void(&mut self, written: &str, name: &str, gt: usize, spaced: bool) {
+        let at = self.loc(gt, gt + 1);
+        let e = self.error(
+            "E0655",
+            format!("`<{written}>` needs ` />` at the end"),
+            at.clone(),
+            "end it with ` />`",
+        );
+        self.note(e, &format!("`{name}` is a void element: it has no content and no end tag. Templates write every void element as `<{name} />`, so every tag visibly ends."));
+        // An unquoted value takes a `/` written straight before the `>`,
+        // as in a browser, so `value=a/>` is the value `a/`: quoting it
+        // keeps that value and shows where it ends.
+        match self.unquoted {
+            Some((start, end)) if end == gt && self.char_at(gt - 1) == Some('/') => {
+                let value: String = (start..end).filter_map(|i| self.char_at(i)).collect();
+                self.note(e, &format!("The `/` in `{value}` is part of the value: an unquoted value runs up to a space or `>`."));
+                self.fix(
+                    e,
+                    &format!("quote the value, `\"{value}\"`, and end the tag with ` />`"),
+                    vec![(self.before(start), "\"".into()), (at, "\" />".into())],
+                );
+            }
+            _ => {
+                let end = if spaced { "/>" } else { " />" };
+                self.fix(e, "end the tag with ` />`", vec![(at, end.into())]);
+            }
         }
     }
 
@@ -520,11 +571,13 @@ impl Parser {
             "written in uppercase",
         );
         self.note(e, "HTML names are case-insensitive, and Skate keeps them lowercase so a capitalised name can mean a component later.");
-        self.fix(
-            e,
-            &format!("write `{}`", shown.to_ascii_lowercase()),
-            vec![(at, name.to_string())],
-        );
+        // A void element's start tag also closes itself (E0655).
+        let lower = if start && VOID_ELEMENTS.contains(&name) {
+            format!("<{name} />")
+        } else {
+            shown.to_ascii_lowercase()
+        };
+        self.fix(e, &format!("write `{lower}`"), vec![(at, name.to_string())]);
         Some(e)
     }
 
@@ -613,6 +666,7 @@ impl Parser {
             Some(Unit::Char { c, .. }) if c != '>' => {
                 let value_start = self.pos;
                 let value = self.take_while(|c| !c.is_whitespace() && c != '>');
+                self.unquoted = Some((value_start, self.pos));
                 self.chunk.push_str(&space);
                 self.chunk.push_str(&written);
                 self.chunk.push_str(&between);
@@ -936,7 +990,7 @@ impl Parser {
             self.note(e, "With `http-equiv`, `content` tells the browser what to do with the page (`refresh` can send the visitor elsewhere), so it is fixed text.");
             self.help(
                 e,
-                "write the value in the template, `<meta http-equiv=\"refresh\" content=\"300\">`, choosing between whole templates if it varies",
+                "write the value in the template, `<meta http-equiv=\"refresh\" content=\"300\" />`, choosing between whole templates if it varies",
             );
         }
     }
@@ -1273,7 +1327,7 @@ impl Parser {
                 whole.clone(),
                 "remove this",
             );
-            self.note(e, "Void elements (`area`, `base`, `br`, `col`, `embed`, `hr`, `img`, `input`, `link`, `meta`, `source`, `track`, `wbr`) are written as a start tag only.");
+            self.note(e, "Void elements (`area`, `base`, `br`, `col`, `embed`, `hr`, `img`, `input`, `link`, `meta`, `source`, `track`, `wbr`) close themselves, `<br />`, and have no end tag.");
             self.fix(
                 e,
                 &format!("remove `</{written}>`"),

@@ -52,11 +52,23 @@ error[E0622]: `</span>` has no open `<span>`
   note: Every end tag needs a start tag earlier in the same template; a template can't close an element opened in another.
   fix: remove `</span>`
     0@4..11 -> ""
-=== <br></br>
-markup "<br>"
+=== <br /></br>
+markup "<br />"
 error[E0623]: `<br>` is a void element and has no end tag
   at "</br>": remove this
-  note: Void elements (`area`, `base`, `br`, `col`, `embed`, `hr`, `img`, `input`, `link`, `meta`, `source`, `track`, `wbr`) are written as a start tag only.
+  note: Void elements (`area`, `base`, `br`, `col`, `embed`, `hr`, `img`, `input`, `link`, `meta`, `source`, `track`, `wbr`) close themselves, `<br />`, and have no end tag.
+  fix: remove `</br>`
+    0@6..11 -> ""
+=== <br></br>
+markup "<br>"
+error[E0655]: `<br>` needs ` />` at the end
+  at ">": end it with ` />`
+  note: `br` is a void element: it has no content and no end tag. Templates write every void element as `<br />`, so every tag visibly ends.
+  fix: end the tag with ` />`
+    0@3..4 -> " />"
+error[E0623]: `<br>` is a void element and has no end tag
+  at "</br>": remove this
+  note: Void elements (`area`, `base`, `br`, `col`, `embed`, `hr`, `img`, `input`, `link`, `meta`, `source`, `track`, `wbr`) close themselves, `<br />`, and have no end tag.
   fix: remove `</br>`
     0@4..9 -> ""
 === <div />
@@ -173,8 +185,8 @@ error[E0633]: a hole can't be a tag name
   at hole 1: this would choose the element
   note: Element names are part of the template's structure, which is checked at compile time.
   help: choose between whole templates instead: `match (kind) { 'link' => html`<a>…</a>`, else => html`<span>…</span>` }`
-=== <input {}>
-markup "<input>"
+=== <input {} />
+markup "<input />"
 error[E0634]: a hole can't be an attribute name
   at hole 1: this would choose the attribute
   note: Attribute names decide how the browser reads the value (`onclick` runs it, `href` navigates), so they're part of the structure.
@@ -326,14 +338,14 @@ error[E0639]: a hole can't be inside a doctype
   at hole 1: inside `<!doctype …>`
   note: The doctype is fixed text.
   help: write `<!doctype html>`
-=== <img srcset="{} 2x">
-markup "<img srcset=\" 2x\">"
+=== <img srcset="{} 2x" />
+markup "<img srcset=\" 2x\" />"
 error[E0640]: a hole can't be in the `srcset` attribute
   at hole 1: inside a list of URLs
   note: `srcset` holds a list of URLs, and one hole could hold several; each URL needs its own scheme check. Not supported yet.
   help: use one URL in `src="{url}"`, or write the list from fixed URLs
-=== <link rel="preload" as="image" imagesrcset="{} 2x">
-markup "<link rel=\"preload\" as=\"image\" imagesrcset=\" 2x\">"
+=== <link rel="preload" as="image" imagesrcset="{} 2x" />
+markup "<link rel=\"preload\" as=\"image\" imagesrcset=\" 2x\" />"
 error[E0640]: a hole can't be in the `imagesrcset` attribute
   at hole 1: inside a list of URLs
   note: `imagesrcset` holds a list of URLs, and one hole could hold several; each URL needs its own scheme check. Not supported yet.
@@ -344,8 +356,8 @@ error[E0640]: a hole can't be in the `ping` attribute
   at hole 1: inside a list of URLs
   note: `ping` holds a list of URLs, and one hole could hold several; each URL needs its own scheme check. Not supported yet.
   help: write the URLs in the template, `ping="/track"`, or drop `ping`
-=== <area href="/a" ping="/track {}">
-markup "<area href=\"/a\" ping=\"/track \">"
+=== <area href="/a" ping="/track {}" />
+markup "<area href=\"/a\" ping=\"/track \" />"
 error[E0640]: a hole can't be in the `ping` attribute
   at hole 1: inside a list of URLs
   note: `ping` holds a list of URLs, and one hole could hold several; each URL needs its own scheme check. Not supported yet.
@@ -356,8 +368,8 @@ error[E0641]: a hole can't be in a `srcdoc` attribute
   at hole 1: inside a document in an attribute
   note: `srcdoc` is a whole HTML document inside an attribute; markup inside an attribute isn't supported.
   help: give the iframe a `src` URL instead
-=== <meta http-equiv="{}">
-markup "<meta http-equiv=\"\">"
+=== <meta http-equiv="{}" />
+markup "<meta http-equiv=\"\" />"
 error[E0642]: a hole can't be in an `http-equiv` attribute
   at hole 1: this attribute is fixed text
   note: `http-equiv`, `charset` and `accept-charset` tell the browser how to read the page or a form, so they are fixed text.
@@ -368,24 +380,24 @@ error[E0642]: a hole can't be in the `type` attribute of `<script>`
   at hole 1: this attribute is fixed text
   note: On `<script>`, `type` chooses how content is loaded or run, so it is fixed text.
   help: write the value in the template, or choose between whole templates
-=== <meta http-equiv="refresh" content="{}">
+=== <meta http-equiv="refresh" content="{}" />
 markup "<meta http-equiv=\"refresh\""
 hole 1 Attribute in <meta> content whole " content=\"" " content" "\""
-markup ">"
+markup " />"
 error[E0642]: a hole can't be in `content` when the `<meta>` tag has `http-equiv`
   at hole 1: this is fixed text with `http-equiv`
   also "http-equiv": this makes the browser act on `content`
   note: With `http-equiv`, `content` tells the browser what to do with the page (`refresh` can send the visitor elsewhere), so it is fixed text.
-  help: write the value in the template, `<meta http-equiv="refresh" content="300">`, choosing between whole templates if it varies
-=== <meta content="0; url={}" name="description" HTTP-EQUIV="refresh">
+  help: write the value in the template, `<meta http-equiv="refresh" content="300" />`, choosing between whole templates if it varies
+=== <meta content="0; url={}" name="description" HTTP-EQUIV="refresh" />
 markup "<meta content=\"0; url="
 hole 1 Attribute in <meta> content
-markup "\" name=\"description\" HTTP-EQUIV=\"refresh\">"
+markup "\" name=\"description\" HTTP-EQUIV=\"refresh\" />"
 error[E0642]: a hole can't be in `content` when the `<meta>` tag has `http-equiv`
   at hole 1: this is fixed text with `http-equiv`
   also "HTTP-EQUIV": this makes the browser act on `content`
   note: With `http-equiv`, `content` tells the browser what to do with the page (`refresh` can send the visitor elsewhere), so it is fixed text.
-  help: write the value in the template, `<meta http-equiv="refresh" content="300">`, choosing between whole templates if it varies
+  help: write the value in the template, `<meta http-equiv="refresh" content="300" />`, choosing between whole templates if it varies
 === <svg><a><set attributeName="href" to="{}"/></a></svg>
 markup "<svg><a><set attributeName=\"href\" to=\"\"/></a></svg>"
 error[E0642]: a hole can't be in the `to` attribute of `<set>`
@@ -546,6 +558,55 @@ error[E0647]: `</p` is never finished
   at "</p": tag opened here
   note: An end tag ends at `>`; the template ended first.
   help: write `</p>`
+=== <br /><br>
+markup "<br /><br>"
+error[E0655]: `<br>` needs ` />` at the end
+  at ">": end it with ` />`
+  note: `br` is a void element: it has no content and no end tag. Templates write every void element as `<br />`, so every tag visibly ends.
+  fix: end the tag with ` />`
+    0@9..10 -> " />"
+=== <input type="checkbox" checked >
+markup "<input type=\"checkbox\" checked >"
+error[E0655]: `<input>` needs ` />` at the end
+  at ">": end it with ` />`
+  note: `input` is a void element: it has no content and no end tag. Templates write every void element as `<input />`, so every tag visibly ends.
+  fix: end the tag with ` />`
+    0@31..32 -> "/>"
+=== <svg><foreignObject><img src="/a.png"></foreignObject></svg>
+markup "<svg><foreignObject><img src=\"/a.png\"></foreignObject></svg>"
+error[E0655]: `<img>` needs ` />` at the end
+  at ">": end it with ` />`
+  note: `img` is a void element: it has no content and no end tag. Templates write every void element as `<img />`, so every tag visibly ends.
+  fix: end the tag with ` />`
+    0@37..38 -> " />"
+=== <BR>
+markup "<BR>"
+error[E0626]: element names are lowercase: `<BR>`
+  at "BR": written in uppercase
+  note: HTML names are case-insensitive, and Skate keeps them lowercase so a capitalised name can mean a component later.
+  fix: write `<br />`
+    0@1..3 -> "br"
+error[E0655]: `<BR>` needs ` />` at the end
+  at ">": end it with ` />`
+  note: `br` is a void element: it has no content and no end tag. Templates write every void element as `<br />`, so every tag visibly ends.
+  fix: end the tag with ` />`
+    0@3..4 -> " />"
+=== <input value=a/><input value=a />
+markup "<input value=a/><input value=a />"
+error[E0655]: `<input>` needs ` />` at the end
+  at ">": end it with ` />`
+  note: `input` is a void element: it has no content and no end tag. Templates write every void element as `<input />`, so every tag visibly ends.
+  note: The `/` in `a/` is part of the value: an unquoted value runs up to a space or `>`.
+  fix: quote the value, `"a/"`, and end the tag with ` />`
+    0@13..13 -> "\""
+    0@15..16 -> "\" />"
+=== <input value=a>
+markup "<input value=a>"
+error[E0655]: `<input>` needs ` />` at the end
+  at ">": end it with ` />`
+  note: `input` is a void element: it has no content and no end tag. Templates write every void element as `<input />`, so every tag visibly ends.
+  fix: end the tag with ` />`
+    0@14..15 -> " />"
 === <div "x"></div>
 markup "<div></div>"
 error[E0648]: expected an attribute or `>`, found `\"`
