@@ -134,6 +134,17 @@ fn the_examples_pass() {
     }
 }
 
+/// The documentation's scripts in `tools/docs/` have tests of their
+/// own, such as the links between pages that the book rewrites: run
+/// here so the suite fails when they do.
+#[test]
+fn the_docs_tools_pass() {
+    let config = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/docs/skate.toml");
+    let (report, code) = run(&config, &[]);
+    assert_eq!(code, 0, "{}:\n{report}", config.display());
+    assert!(report.contains(" passed, 0 failed"), "{report}");
+}
+
 /// The `skate.toml` of the example project at `path`, or, for a folder
 /// of projects such as `examples/first-app/`, each of its projects'.
 fn list_example_projects(path: &Path) -> Vec<std::path::PathBuf> {

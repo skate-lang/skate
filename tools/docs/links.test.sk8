@@ -1,0 +1,132 @@
+// Tests for the links between pages that the book and the site both
+// rewrite. Each link is written as `<page|heading>`, so a test sees
+// what each one resolved to, and `-` where it names no heading.
+
+import @skate.test [assertEqual, describe, test];
+import links [PageLink, PageNotFound, rewriteLinks];
+
+constant pages = [
+    'language/concurrency',
+    'language/records',
+    'std/http',
+    'std/http/status',
+    'std/http/websocket',
+    'std/process',
+];
+
+constant writeLink = (link: PageLink): string => `<{link.page}|{link.heading ?? '-'}>`;
+
+// `text` on `page` with its links rewritten, which has to succeed.
+constant rewrite = (page: string, text: string): string =>
+    rewriteLinks(page, text, pages, writeLink) ?? panic(`{page} links to a page that isn't there`);
+
+describe('rewriteLinks', () => {
+    test('resolves a link to a heading on another page', () => {
+        assertEqual(
+            rewrite('language/concurrency', 'See [timers](../std/process.md#timers).'),
+            'See [timers](<std/process|timers>).',
+        );
+    });
+
+    test('resolves a link to a whole page, with no heading', () => {
+        assertEqual(
+            rewrite('language/records', 'See [HTTP](../std/http.md).'),
+            'See [HTTP](<std/http|->).',
+        );
+    });
+
+    test('resolves a link to a heading on the same page', () => {
+        assertEqual(
+            rewrite('language/records', 'As [above](#field-defaults).'),
+            'As [above](<language/records|field-defaults>).',
+        );
+    });
+
+    test('resolves a nested standard-library page from beside it, above it and below it', () => {
+        assertEqual(
+            rewrite('std/http/websocket', '[Codes](status.md#codes)'),
+            '[Codes](<std/http/status|codes>)',
+        );
+        assertEqual(
+            rewrite('language/records', '[Status](../std/http/status.md)'),
+            '[Status](<std/http/status|->)',
+        );
+        assertEqual(
+            rewrite('std/http/status', '[HTTP](../http.md#Response.setHeader)'),
+            '[HTTP](<std/http|Response.setHeader>)',
+        );
+    });
+
+    test('keeps balanced parentheses in a heading id', () => {
+        assertEqual(
+            rewrite('language/records', '[add](../std/process.md#@add(Duration,Duration))'),
+            '[add](<std/process|@add(Duration,Duration)>)',
+        );
+    });
+
+    test('leaves a link in a code span alone, and rewrites the one beside it', () => {
+        assertEqual(
+            rewrite('language/records', '`[a](../std/http.md)` or [b](../std/http.md)'),
+            '`[a](../std/http.md)` or [b](<std/http|->)',
+        );
+        // A span of two backticks isn't closed by one.
+        assertEqual(
+            rewrite('language/records', '``[a](missing.md)` still code`` [b](../std/http.md)'),
+            '``[a](missing.md)` still code`` [b](<std/http|->)',
+        );
+    });
+
+    test('leaves a code span open across lines until the paragraph ends', () => {
+        assertEqual(
+            rewrite(
+                'language/records',
+                'A span `that\n[runs](missing.md)` on\n\n[a](../std/http.md)',
+            ),
+            'A span `that\n[runs](missing.md)` on\n\n[a](<std/http|->)',
+        );
+    });
+
+    test('leaves a code block alone', () => {
+        assertEqual(
+            rewrite('language/records', '```md\n[a](missing.md)\n```\n[b](records.md)'),
+            '```md\n[a](missing.md)\n```\n[b](<language/records|->)',
+        );
+    });
+
+    test('rewrites a link in a heading', () => {
+        assertEqual(
+            rewrite('language/records', '## With [HTTP](../std/http.md) {#with-http}'),
+            '## With [HTTP](<std/http|->) {#with-http}',
+        );
+    });
+
+    test('leaves a website and a file that is not a page alone', () => {
+        assertEqual(
+            rewrite('language/records', '[site](https://example.com/a.md) ![logo](logo.png)'),
+            '[site](https://example.com/a.md) ![logo](logo.png)',
+        );
+    });
+
+    test('refuses a link to a page that is not there, naming it', () => {
+        constant rewritten = rewriteLinks(
+            'std/http/websocket',
+            'Fine: [a](status.md). Not: [b](../websockets.md#close).',
+            pages,
+            writeLink,
+        );
+        match (rewritten) {
+            text: string => {
+                panic(`rewritten as {text}`);
+            },
+            failed: PageNotFound => {
+                assertEqual(failed.page, 'std/http/websocket');
+                assertEqual(failed.target, '../websockets.md#close');
+                assertEqual(failed.linked, 'std/websockets');
+                assertEqual(
+                    failed.message,
+                    'std/http/websocket.md links to ../websockets.md#close, but std/websockets isn\'t one of the written pages: correct the link, or write std/websockets.md and list it in contents.toml',
+                );
+            },
+        }
+    });
+});
