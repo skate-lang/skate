@@ -602,6 +602,47 @@ pub fn run_project(config: &Path) -> Result<String, String> {
         .expect("the run finished")
 }
 
+/// `each` over `items`, on as many threads as there are cores, in the
+/// items' order: `None` where it panicked. Checking a case means
+/// checking the whole standard library with it, so a loop over the
+/// corpus on one core is what holds the suite up.
+///
+/// Scoped threads rather than `rayon`'s pool, because a thread takes
+/// the test's captured output when it is spawned: a pool's threads keep
+/// that of whichever test started them, so a panic message would land
+/// in another test's output, or nowhere.
+pub fn run_on_every_core<T: Sync, U: Send>(
+    items: &[T],
+    each: impl Fn(&T) -> U + Sync,
+) -> Vec<Option<U>> {
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let slots: Vec<Mutex<Option<U>>> = items.iter().map(|_| Mutex::new(None)).collect();
+    let next = AtomicUsize::new(0);
+    let threads = std::thread::available_parallelism()
+        .map_or(1, std::num::NonZeroUsize::get)
+        .min(items.len());
+    std::thread::scope(|scope| {
+        for _ in 0..threads {
+            scope.spawn(|| {
+                loop {
+                    let index = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(item) = items.get(index) else {
+                        break;
+                    };
+                    let value =
+                        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| each(item)));
+                    *slots[index].lock().unwrap_or_else(|e| e.into_inner()) = value.ok();
+                }
+            });
+        }
+    });
+    slots
+        .into_iter()
+        .map(|slot| slot.into_inner().unwrap_or_else(|e| e.into_inner()))
+        .collect()
+}
+
 /// A reminder of which cases cover a stage, for a report.
 pub fn summary(cases: &[Case]) -> String {
     let mut text = String::new();
