@@ -4,13 +4,11 @@
 import @skate.embed [embedFile];
 import @skate.http [Application, Request, Response, Routes];
 
-type Context = {};
-
 // From the folder that holds the `skate.toml` being served: the runner
 // writes the file there.
-constant pages = Routes.create(Context).addFile('/site.css', embedFile('assets/site.css'));
+constant pages = Routes.create().addFile('/site.css', embedFile('assets/site.css'));
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond);
 
-constant respond = (context: {}, request: Request, response: Response): Response =>
-    pages.dispatch({}, request, response).catch((error) => ok(response.answer(error)));
+constant respond = (request: Request, response: Response): Response =>
+    pages.dispatch(request, response).catch((error) => ok(response.answer(error)));

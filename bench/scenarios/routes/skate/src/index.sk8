@@ -4,13 +4,10 @@
 
 import @skate.http [Application, Request, Response, Routes];
 
-type Context = {};
-
 type Item = { id: integer, name: string, category: string, description: string, price: integer };
 
-type Handler = (context: Context, request: Request, response: Response) => Result<Response, Error>;
+type Handler = (request: Request, response: Response) => Result<Response, Error>;
 type ItemHandler = (
-    context: Context,
     request: Request<{ id: integer }>,
     response: Response,
 ) => Result<Response, Error>;
@@ -44,14 +41,13 @@ constant text = (title: string, size: integer): string => {
 // Every item of a section.
 constant listing = (
     all: Item[],
-): Handler => (context: Context, request: Request, response: Response): Result<Response, Error> =>
+): Handler => (request: Request, response: Response): Result<Response, Error> =>
     ok(response.setJson(Item[], all));
 
 // One item of a section, by its `id`.
 constant detail = (
     all: Item[],
 ): ItemHandler => (
-    context: Context,
     request: Request<{ id: integer }>,
     response: Response,
 ): Result<Response, Error> => ok(response.setJson(Item | null, all[request.params.id]));
@@ -59,14 +55,11 @@ constant detail = (
 // A page of text.
 constant page = (
     body: string,
-): Handler => (context: Context, request: Request, response: Response): Result<Response, Error> =>
+): Handler => (request: Request, response: Response): Result<Response, Error> =>
     ok(response.setText(body));
 
-constant status = (
-    context: Context,
-    request: Request,
-    response: Response,
-): Result<Response, Error> => ok(response.setText('ok'));
+constant status = (request: Request, response: Response): Result<Response, Error> =>
+    ok(response.setText('ok'));
 
 constant books = items('books', 100);
 constant music = items('music', 100);
@@ -76,7 +69,7 @@ constant tools = items('tools', 100);
 constant toys = items('toys', 100);
 constant garden = items('garden', 100);
 
-constant pages = Routes.create(Context)
+constant pages = Routes.create()
     .add('GET', '/status', status)
     .add('GET', '/', page(text('Home', 4000)))
     .add('GET', '/about', page(text('About', 8000)))
@@ -98,7 +91,7 @@ constant pages = Routes.create(Context)
     .add('GET', '/garden/:id', detail(garden))
     .add('GET', '/help', page(text('Help', 4000)));
 
-export constant app = Application.create(context = {}, onRequest = respond);
+export constant app = Application.create(onRequest = respond);
 
-constant respond = (context: {}, request: Request, response: Response): Response =>
-    pages.dispatch({}, request, response).catch((error) => ok(response.answer(error)));
+constant respond = (request: Request, response: Response): Response =>
+    pages.dispatch(request, response).catch((error) => ok(response.answer(error)));
