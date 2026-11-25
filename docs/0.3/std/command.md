@@ -173,8 +173,7 @@ constant git = Command.configure(
     }),
     fixedArguments = ['fetch', '--no-tags', '--prune', '--'],
     directory = 'mirrors',
-) ??
-    panic('git');
+) ?? panic('git');
 
 type NotHttps extends Error = {
     remote: string,

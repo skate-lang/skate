@@ -80,8 +80,7 @@ constant workOne = (context: Context): Result<boolean, Error> => {
         sql`DELETE FROM jobs
             WHERE id = (SELECT id FROM jobs ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1)
             RETURNING id, kind, order_id AS "orderId"`,
-    ) ??
-        return ok(false);
+    ) ?? return ok(false);
     try perform(context, job);
     try context.db.commit();
     return ok(true);

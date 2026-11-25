@@ -75,8 +75,7 @@ constant handleEntry = (
     constant entry = try context.db.fetchOneOrNull(
         Entry,
         sql`SELECT id, title FROM entries WHERE id = {request.params.id}`,
-    ) ??
-        fail NotFound({ reason: `no entry {request.params.id}` });
+    ) ?? fail NotFound({ reason: `no entry {request.params.id}` });
     return ok(response.setText(entry.title));
 };
 

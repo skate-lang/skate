@@ -363,8 +363,7 @@ describe('signing up', () => {
         constant stored = context.db.fetchOne(
             string,
             sql`SELECT password_hash FROM accounts WHERE name = 'Ada'`,
-        ) ??
-            panic('the account is kept');
+        ) ?? panic('the account is kept');
         assert(stored.startsWith('$pbkdf2-sha512$i=220000,'));
         assert(stored.contains('correct horse') == false);
     });
@@ -414,14 +413,12 @@ describe('signing in', () => {
         constant older = '$pbkdf2-sha512$i=1000,l=32$AAECAwQFBgcICQoLDA0ODw$mOhMEwdJcyu7ncDalB8xm+BmHGx/V8ugy/XBu5I+cJ8';
         context.db.execute(
             sql`INSERT INTO accounts (name, password_hash) VALUES ('Ada', {older})`,
-        ) ??
-            panic('the account is kept');
+        ) ?? panic('the account is kept');
         assertEqual(signIn(context, 'Ada', 'Correct Horse').status, 303);
         constant stored = context.db.fetchOne(
             string,
             sql`SELECT password_hash FROM accounts WHERE name = 'Ada'`,
-        ) ??
-            panic('the account is kept');
+        ) ?? panic('the account is kept');
         assert(stored.startsWith('$pbkdf2-sha512$i=220000,'));
         assertEqual(signIn(context, 'Ada', 'Correct Horse').status, 303);
     });
