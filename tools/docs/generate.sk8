@@ -28,12 +28,6 @@ constant listFiles = (minor: string): Result<string[], Error> => {
     return ok(files);
 };
 
-// `skate`, which runs `skate doc` from beside itself. It starts in the
-// standard library's folder, so a file is named as it is there:
-// `http/status.sk8`, which `skate doc` knows is `@skate.http.status`
-// by where it is.
-constant skate = Command.configure('skate', directory = 'packages/skate') ?? panic('skate');
-
 // Whether a standard-library file's text has a `//!` comment: a file
 // without one keeps its hand-written page. A `//!` anywhere but at
 // the top is an error (E0171), so a line starting with one is the file's.
@@ -41,7 +35,7 @@ constant hasFileDoc = (text: string): boolean =>
     text.split('\n').some((line) => line.startsWith('//!'));
 
 // The page `skate doc` writes for `file`, or its problems written out.
-constant writePage = (file: string): Result<string, RunError> => {
+constant writePage = (skate: Command, file: string): Result<string, RunError> => {
     constant ran = skate.run(['doc', `{file}.sk8`]);
     return match (ran) {
         written: CommandOutput => ok(string(written.output) ?? panic('a page is text')),
@@ -57,13 +51,20 @@ constant writePage = (file: string): Result<string, RunError> => {
 /// `docs/<minor>/std/<file>.md` for each file of `packages/skate/` that
 /// has a `//!` comment, `std/http/status.md` for `http/status.sk8`. `make docs` runs it with the workspace's minor.
 export constant main = (minor: string): Result<void, Error> => {
+    // `skate`, which runs `skate doc` from beside itself. It starts in
+    // the standard library's folder, so a file is named as it is there:
+    // `http/status.sk8`, which `skate doc` knows is `@skate.http.status`
+    // by where it is. Made here rather than at the top, where `skate
+    // test` would make it too, without this script's grant to that
+    // folder.
+    constant skate = try Command.configure('skate', directory = 'packages/skate');
     mutable written = 0;
     for (constant file in try listFiles(minor)) {
         constant reader = try FileReader.open(`packages/skate/{file}.sk8`);
         defer reader.close();
         constant text = try string(try reader.readAll());
         if (hasFileDoc(text)) {
-            constant page = try writePage(file);
+            constant page = try writePage(skate, file);
             constant path = `docs/{minor}/std/{file}.md`;
             constant writer = try FileWriter.open(path, 'replace');
             defer writer.close();
