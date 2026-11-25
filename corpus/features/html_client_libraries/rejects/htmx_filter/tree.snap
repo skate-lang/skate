@@ -1,9 +1,9 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a hole in an `hx-trigger` filter is refused, since htmx runs what is inside `[…]` as JavaScript, while the poll's timing beside it is text"
+description: "a hole in an `hx-trigger` filter is refused, since htmx runs what is inside `[…]` as JavaScript"
 ---
 SOURCE_FILE
-  COMMENT "// feature: a hole in an `hx-trigger` filter is refused, since htmx runs what is inside `[…]` as JavaScript, while the poll's timing beside it is text"
+  COMMENT "// feature: a hole in an `hx-trigger` filter is refused, since htmx runs what is inside `[…]` as JavaScript"
   WHITESPACE "\n"
   COMMENT "// describes: \"language/templates\""
   WHITESPACE "\n"
@@ -47,18 +47,6 @@ SOURCE_FILE
         PARAM
           IDENT_PAT
             NAME
-              IDENT "seconds"
-          TYPE_ANNOTATION
-            COLON ":"
-            WHITESPACE " "
-            PATH_TYPE
-              NAME_REF
-                IDENT "string"
-        COMMA ","
-        WHITESPACE " "
-        PARAM
-          IDENT_PAT
-            NAME
               IDENT "key"
           TYPE_ANNOTATION
             COLON ":"
@@ -81,14 +69,7 @@ SOURCE_FILE
           IDENT "html"
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
-          TEMPLATE_TEXT "<input hx-get=\"/search\" hx-trigger=\"every "
-        TEMPLATE_HOLE
-          HOLE_START "{"
-          NAME_REF
-            IDENT "seconds"
-          HOLE_END "}"
-        TEMPLATE_FRAGMENT
-          TEMPLATE_TEXT "s, keyup[key == '"
+          TEMPLATE_TEXT "<input hx-get=\"/search\" hx-trigger=\"every 5s, keyup[key == '"
         TEMPLATE_HOLE
           HOLE_START "{"
           NAME_REF
@@ -128,10 +109,6 @@ SOURCE_FILE
           IDENT "search"
         ARG_LIST
           L_PAREN "("
-          LITERAL
-            STRING "'5'"
-          COMMA ","
-          WHITESPACE " "
           LITERAL
             STRING "'Enter'"
           R_PAREN ")"

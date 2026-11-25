@@ -343,9 +343,9 @@ error[E0643]: a hole in a URL where it could change the scheme: `href="{…}{…
    ╰ help: join the parts in one hole, which is then checked as a whole: `href="{a + b}"`
 
 error[E0656]: a hole in `x-on:click` would run as JavaScript
-   ╭▸ src/index.sk8:53:51
+   ╭▸ src/index.sk8:57:51
    │
-53 │ constant alpine = html`<button x-on:click="greet('{x}')">Greet</button>`;
+57 │ constant alpine = html`<button x-on:click="greet('{x}')">Greet</button>`;
    │                                                   ━━━ Alpine runs this attribute as code
    │
    ├ note: Escaping keeps the value inside the attribute, but the browser decodes it before Alpine runs it, so a value like `'+alert(1)+'` would run.
@@ -353,9 +353,9 @@ error[E0656]: a hole in `x-on:click` would run as JavaScript
            <button data-x="{x}" x-on:click="greet($el.dataset.x)">
 
 error[E0656]: a hole in `x-data` would run as JavaScript
-   ╭▸ src/index.sk8:54:49
+   ╭▸ src/index.sk8:58:49
    │
-54 │ constant alpinePath = html`<p x-data="\{ name: '{user.firstName}', age: {user.age} }"></p>`;
+58 │ constant alpinePath = html`<p x-data="\{ name: '{user.firstName}', age: {user.age} }"></p>`;
    │                                                 ━━━━━━━━━━━━━━━━ Alpine runs this attribute as code
    │
    ├ note: Escaping keeps the value inside the attribute, but the browser decodes it before Alpine runs it, so a value like `'+alert(1)+'` would run.
@@ -363,18 +363,18 @@ error[E0656]: a hole in `x-data` would run as JavaScript
            <p data-first-name="{user.firstName}" data-age="{user.age}" x-data="\{ name: $el.dataset.firstName, age: Number($el.dataset.age) }">
 
 error[E0656]: a hole in `x-data` would run as JavaScript
-   ╭▸ src/index.sk8:54:73
+   ╭▸ src/index.sk8:58:73
    │
-54 │ constant alpinePath = html`<p x-data="\{ name: '{user.firstName}', age: {user.age} }"></p>`;
+58 │ constant alpinePath = html`<p x-data="\{ name: '{user.firstName}', age: {user.age} }"></p>`;
    │                                                                         ━━━━━━━━━━ Alpine runs this attribute as code
    │
    ├ note: Escaping keeps the value inside the attribute, but the browser decodes it before Alpine runs it, so a value like `alert(1)` would run.
    ╰ help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `$el.dataset.id`
 
 error[E0656]: a hole in `hx-on:click` would run as JavaScript
-   ╭▸ src/index.sk8:55:57
+   ╭▸ src/index.sk8:59:57
    │
-55 │ constant htmxHandler = html`<button hx-on:click="alert('{user.firstName}')">x</button>`;
+59 │ constant htmxHandler = html`<button hx-on:click="alert('{user.firstName}')">x</button>`;
    │                                                         ━━━━━━━━━━━━━━━━ htmx runs this attribute as code
    │
    ├ note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `'+alert(1)+'` would run.
@@ -382,99 +382,128 @@ error[E0656]: a hole in `hx-on:click` would run as JavaScript
            <button data-first-name="{user.firstName}" hx-on:click="alert(this.dataset.firstName)">
 
 error[E0656]: a hole in `hx-vals` could rewrite its JSON
-   ╭▸ src/index.sk8:56:70
+   ╭▸ src/index.sk8:60:70
    │
-56 │ constant htmxValues = html`<button hx-post="/like" hx-vals='\{"id": "{x}"}'>Like</button>`;
+60 │ constant htmxValues = html`<button hx-post="/like" hx-vals='\{"id": "{x}"}'>Like</button>`;
    │                                                                      ━━━ htmx reads this attribute as JSON
    │
    ├ note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx reads the JSON, so a value like `x", "role": "admin` could send a value of its own.
    ╰ help: pass the value in a `data-*` attribute and read it there:
            <button data-x="{x}" hx-post="/like" hx-vals='js:\{"id": this.dataset.x}'>
 
-error[E0656]: a hole in an `hx-trigger` filter would run as JavaScript
-   ╭▸ src/index.sk8:57:59
+error[E0656]: a hole in a filter in `hx-trigger` would run as JavaScript
+   ╭▸ src/index.sk8:61:59
    │
-57 │ constant htmxFilter = html`<div hx-trigger="keyup[key == '{x}']"></div>`;
+61 │ constant htmxFilter = html`<div hx-trigger="keyup[key == '{x}']"></div>`;
    │                                                           ━━━ htmx runs the filter in `[…]` as code
    │
    ├ note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `'+alert(1)+'` would run.
    ╰ help: pass the value in a `data-*` attribute and read it there:
            <div data-x="{x}" hx-trigger="keyup[key == this.dataset.x]">
 
-error[E0656]: a hole in `x-text` would run as JavaScript
-   ╭▸ src/index.sk8:58:40
+error[E0656]: a hole in `hx-trigger` could add a filter that runs as JavaScript
+   ╭▸ src/index.sk8:62:64
    │
-58 │ constant notAPath = html`<span x-text="{x.toUpperCase()}"></span>`;
+62 │ constant htmxPoll = html`<div hx-get="/poll" hx-trigger="every {x}s"></div>`;
+   │                                                                ━━━ a value with `[` here would start a filter htmx runs as code
+   │
+   ├ note: Escaping leaves `[` and `]` alone, and htmx runs a filter in `[…]` as JavaScript, so a value like `1s [alert(1)]` would run.
+   ╰ help: write the trigger as fixed text, choosing between whole templates if it varies:
+           (isFast) ? html`<div hx-trigger="every 1s">…</div>` : html`<div hx-trigger="every 10s">…</div>`
+
+error[E0656]: a hole in `data-hx-on:click` would run as JavaScript
+   ╭▸ src/index.sk8:63:59
+   │
+63 │ constant htmxData = html`<button data-hx-on:click="alert('{user.firstName}')">x</button>`;
+   │                                                           ━━━━━━━━━━━━━━━━ htmx runs this attribute as code
+   │
+   ├ note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `'+alert(1)+'` would run.
+   ╰ help: pass the value in a `data-*` attribute and read it there:
+           <button data-first-name="{user.firstName}" data-hx-on:click="alert(this.dataset.firstName)">
+
+error[E0656]: a hole in `hx-on:click` would run as JavaScript
+   ╭▸ src/index.sk8:64:54
+   │
+64 │ constant htmxClash = html`<button hx-on:click="send('{hxVals}')">x</button>`;
+   │                                                      ━━━━━━━━ htmx runs this attribute as code
+   │
+   ├ note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `'+alert(1)+'` would run.
+   ╰ help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
+
+error[E0656]: a hole in `x-text` would run as JavaScript
+   ╭▸ src/index.sk8:65:40
+   │
+65 │ constant notAPath = html`<span x-text="{x.toUpperCase()}"></span>`;
    │                                        ━━━━━━━━━━━━━━━━━ Alpine runs this attribute as code
    │
    ├ note: Escaping keeps the value inside the attribute, but the browser decodes it before Alpine runs it, so a value like `alert(1)` would run.
    ╰ help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `$el.dataset.id`
 
 error[E0644]: `Html` can't go in an attribute
-   ╭▸ src/index.sk8:61:40
+   ╭▸ src/index.sk8:68:40
    │
-61 │ constant inAttribute = html`<p title="{markup}"></p>`;
+68 │ constant inAttribute = html`<p title="{markup}"></p>`;
    │                                        ━━━━━━ markup in `title`
    │
    ├ note: An attribute holds text; markup there would be shown with its tags escaped.
    ╰ help: pass a `string` with the text you need
 
 error[E0645]: `Html` can't go in `<textarea>`
-   ╭▸ src/index.sk8:62:39
+   ╭▸ src/index.sk8:69:39
    │
-62 │ constant inTextarea = html`<textarea>{markup}</textarea>`;
+69 │ constant inTextarea = html`<textarea>{markup}</textarea>`;
    │                                       ━━━━━━ markup in text-only content
    │
    ├ note: The content of `<textarea>` is text: tags there are shown as written.
    ╰ help: pass a `string` with the text you need
 
 error[E0600]: `string[]` can't be shown in a template
-   ╭▸ src/index.sk8:63:26
+   ╭▸ src/index.sk8:70:26
    │
-63 │ constant list = html`<p>{['a', 'b']}</p>`;
+70 │ constant list = html`<p>{['a', 'b']}</p>`;
    │                          ━━━━━━━━━━ this is `string[]`
    │
    ├ note: A template hole shows text, numbers, `boolean`s, `null` (as nothing), a finished query or page (as its own text), and record types with a `@toString` hook, which it calls.
    ╰ help: join the items into text first: `{['a', 'b'].join(', ')}`
 
 error[E0644]: `Html` can't fill `{$name}`
-   ╭▸ src/index.sk8:65:46
+   ╭▸ src/index.sk8:72:46
    │
-65 │ constant markupForText = titled.fill({ name: markup });
+72 │ constant markupForText = titled.fill({ name: markup });
    │                                              ━━━━━━ `{$name}` holds text
    │
    ├ note: `{$name}` is in an attribute, or in `<textarea>` or `<title>`, which hold text: markup there would be shown with its tags escaped.
    ╰ help: pass a `string` with the text you need
 
 error[E0627]: unexpected `<` in text
-   ╭▸ src/index.sk8:68:54
+   ╭▸ src/index.sk8:75:54
    │
-68 │ constant escaped = html`<p data-x="\{\`\\">\{</p > 1 < 2`;
+75 │ constant escaped = html`<p data-x="\{\`\\">\{</p > 1 < 2`;
    │                                                      ━ this starts a tag
    │
    ╰ note: In text, `<` must be written `&lt;` so it can't be read as a tag.
 help: write `&lt;` (`skate check --write` can apply this)
    ╭╴
-68 - constant escaped = html`<p data-x="\{\`\\">\{</p > 1 < 2`;
-68 + constant escaped = html`<p data-x="\{\`\\">\{</p > 1 &lt; 2`;
+75 - constant escaped = html`<p data-x="\{\`\\">\{</p > 1 < 2`;
+75 + constant escaped = html`<p data-x="\{\`\\">\{</p > 1 &lt; 2`;
    ╰╴
 
 error[E0620]: `<i>` is never closed
-   ╭▸ src/index.sk8:69:49
+   ╭▸ src/index.sk8:76:49
    │
-69 │ constant afterHoles = html`<p>{x}</p><p>{x}</p><i>`;
+76 │ constant afterHoles = html`<p>{x}</p><p>{x}</p><i>`;
    │                                                 ━ opened here
    │
    ╰ note: Every element except the void elements (`br`, `img`, `input`, …) needs its end tag in the same template; Skate never infers one.
 help: add `</i>` at the end
    ╭╴
-69 │ constant afterHoles = html`<p>{x}</p><p>{x}</p><i></i>`;
+76 │ constant afterHoles = html`<p>{x}</p><p>{x}</p><i></i>`;
    ╰╴                                                  ++++
 
 error[E0621]: `</ul>` closes `<ul>` while `<li>` is open
-   ╭▸ src/index.sk8:73:18
+   ╭▸ src/index.sk8:80:18
    │
-73 │         <li>{x}</ul>
+80 │         <li>{x}</ul>
    │          ┬─      ━━ expected `</li>`
    │          │
    │          `<li>` opened here

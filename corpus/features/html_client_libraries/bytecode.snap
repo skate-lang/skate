@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a value for Alpine or htmx code goes in a `data-*` attribute, escaped as text, and the code reads it from there, so a hostile value stays a string; holes in htmx's attributes that aren't code, and outside an `hx-trigger` filter, are escaped as any attribute"
+description: "a value for Alpine or htmx code goes in a `data-*` attribute, escaped as text, and the code reads it from there, so a hostile value stays a string; a poll's timing is fixed text, chosen between whole templates; holes in htmx's attributes that aren't code are escaped as any attribute"
 ---
 fn index.greet (src/index.sk8) params=1 captures=0 frame=6
     ; r0=name
@@ -20,29 +20,49 @@ fn index.like (src/index.sk8) params=1 captures=0 frame=6
     4  ConcatStr r1, r2, r5
     5  Return r1
 
-fn index.poll (src/index.sk8) params=2 captures=0 frame=11
-    ; r0=seconds r1=row
-    0  LoadConst r6, "<div hx-get=\"/clock\" hx-trigger=\"every " ; 19:5
-    1  Escape r7, r0, Attribute             ; 19:50
-    2  ConcatStr r5, r6, r7                 ; 19:5
-    3  LoadConst r8, "s\" hx-target=\"#row-"
-    4  ConcatStr r4, r5, r8
-    5  Escape r9, r1, Attribute             ; 19:78
-    6  ConcatStr r3, r4, r9                 ; 19:5
-    7  LoadConst r10, "\"></div>"
-    8  ConcatStr r2, r3, r10
-    9  Return r2
+fn index.csrf (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=token
+    0  LoadConst r3, "<body"                ; 20:5
+    1  Escape r4, r0, Attribute whole "data-token" ; 20:29
+    2  ConcatStr r2, r3, r4                 ; 20:5
+    3  LoadConst r5, " hx-headers='js:{\"X-CSRF-Token\": this.dataset.token}'></body>"
+    4  ConcatStr r1, r2, r5
+    5  Return r1
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=8
-    0  LoadConst r4, "');alert(1);('"       ; 26:18
-    1  Call r4, index.greet                 ; 26:12
-    2  Move r1, r4
-    3  LoadConst r5, "1\", \"role\": \"admin" ; 27:16
-    4  Call r5, index.like                  ; 27:11
-    5  Move r2, r5
-    6  LoadConst r6, "5\""                  ; 28:16
-    7  LoadConst r7, "7 <b>"                ; 28:22
-    8  Call r6, index.poll                  ; 28:11
-    9  Move r3, r6
-   10  MakeRecord r0, { greet: Html, like: Html, poll: Html }, r1 ; 25:7
-   11  Return r0
+fn index.poll (src/index.sk8) params=2 captures=0 frame=11
+    ; r0=fast r1=row
+    0  JumpIfFalse r0, -> 7                 ; 26:5
+    1  LoadConst r4, "<div hx-get=\"/clock\" hx-trigger=\"every 1s\" hx-target=\"#row-" ; 27:11
+    2  Escape r5, r1, Attribute             ; 27:76
+    3  ConcatStr r3, r4, r5                 ; 27:11
+    4  LoadConst r6, "\"></div>"
+    5  ConcatStr r2, r3, r6
+    6  Jump -> 12                           ; 26:5
+    7  LoadConst r8, "<div hx-get=\"/clock\" hx-trigger=\"every 10s\" hx-target=\"#row-" ; 28:11
+    8  Escape r9, r1, Attribute             ; 28:77
+    9  ConcatStr r7, r8, r9                 ; 28:11
+   10  LoadConst r10, "\"></div>"
+   11  ConcatStr r2, r7, r10
+   12  Return r2
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=14
+    ; r0=written r1=written r2=written r3=written
+    0  LoadConst r5, "');alert(1);('"       ; 36:18
+    1  Call r5, index.greet                 ; 36:12
+    2  Move r0, r5
+    3  LoadConst r6, "1\", \"role\": \"admin" ; 37:16
+    4  Call r6, index.like                  ; 37:11
+    5  Move r1, r6
+    6  LoadConst r7, "t\", \"X-Role\": \"admin" ; 38:16
+    7  Call r7, index.csrf                  ; 38:11
+    8  Move r2, r7
+    9  LoadBool r8, false                   ; 39:16
+   10  LoadConst r9, "7 <b>"                ; 39:23
+   11  Call r8, index.poll                  ; 39:11
+   12  Move r3, r8
+   13  Move r10, r2                         ; 38:11
+   14  Move r11, r0                         ; 36:12
+   15  Move r12, r1                         ; 37:11
+   16  Move r13, r3                         ; 39:11
+   17  MakeRecord r4, { csrf: Html, greet: Html, like: Html, poll: Html }, r10 ; 35:7
+   18  Return r4

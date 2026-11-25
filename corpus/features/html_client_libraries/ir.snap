@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a value for Alpine or htmx code goes in a `data-*` attribute, escaped as text, and the code reads it from there, so a hostile value stays a string; holes in htmx's attributes that aren't code, and outside an `hx-trigger` filter, are escaped as any attribute"
+description: "a value for Alpine or htmx code goes in a `data-*` attribute, escaped as text, and the code reads it from there, so a hostile value stays a string; a poll's timing is fixed text, chosen between whole templates; holes in htmx's attributes that aren't code are escaped as any attribute"
 ---
 fn index.greet(name%0: string): Html {
     return add(add("<button", escape(name%0 @attribute whole " data-name")), " x-on:click=\"greet($el.dataset.name)\">Greet</button>")
@@ -10,10 +10,20 @@ fn index.like(id%0: string): Html {
     return add(add("<button hx-post=\"/like\"", escape(id%0 @attribute whole " data-id")), " hx-vals='js:{\"id\": this.dataset.id}'>Like</button>")
 }
 
-fn index.poll(seconds%0: string, row%1: string): Html {
-    return add(add(add(add("<div hx-get=\"/clock\" hx-trigger=\"every ", escape(seconds%0 @attribute)), "s\" hx-target=\"#row-"), escape(row%1 @attribute)), "\"></div>")
+fn index.csrf(token%0: string): Html {
+    return add(add("<body", escape(token%0 @attribute whole " data-token")), " hx-headers='js:{\"X-CSRF-Token\": this.dataset.token}'></body>")
 }
 
-fn index.main(): { greet: Html, like: Html, poll: Html } {
-    return record { call index.greet("');alert(1);('"), call index.like("1\", \"role\": \"admin"), call index.poll("5\"", "7 <b>") }
+fn index.poll(fast%0: boolean, row%1: string): Html {
+    return if(fast%0, add(add("<div hx-get=\"/clock\" hx-trigger=\"every 1s\" hx-target=\"#row-", escape(row%1 @attribute)), "\"></div>"), add(add("<div hx-get=\"/clock\" hx-trigger=\"every 10s\" hx-target=\"#row-", escape(row%1 @attribute)), "\"></div>"))
+}
+
+fn index.main(): { csrf: Html, greet: Html, like: Html, poll: Html } {
+    return {
+        let written%0: Html = call index.greet("');alert(1);('")
+        let written%1: Html = call index.like("1\", \"role\": \"admin")
+        let written%2: Html = call index.csrf("t\", \"X-Role\": \"admin")
+        let written%3: Html = call index.poll(false, "7 <b>")
+        record { written%2, written%0, written%1, written%3 }
+    }
 }

@@ -1,6 +1,6 @@
-// feature: a value for Alpine or htmx code goes in a `data-*` attribute, escaped as text, and the code reads it from there, so a hostile value stays a string; holes in htmx's attributes that aren't code, and outside an `hx-trigger` filter, are escaped as any attribute
+// feature: a value for Alpine or htmx code goes in a `data-*` attribute, escaped as text, and the code reads it from there, so a hostile value stays a string; a poll's timing is fixed text, chosen between whole templates; holes in htmx's attributes that aren't code are escaped as any attribute
 // describes: "language/templates"
-// expect: { greet: '<button data-name="&#39;);alert(1);(&#39;" x-on:click="greet($el.dataset.name)">Greet</button>', like: '<button hx-post="/like" data-id="1&#34;, &#34;role&#34;: &#34;admin" hx-vals=\'js:{"id": this.dataset.id}\'>Like</button>', poll: '<div hx-get="/clock" hx-trigger="every 5&#34;s" hx-target="#row-7 &lt;b&gt;"></div>' }
+// expect: { csrf: '<body data-token="t&#34;, &#34;X-Role&#34;: &#34;admin" hx-headers=\'js:{"X-CSRF-Token": this.dataset.token}\'></body>', greet: '<button data-name="&#39;);alert(1);(&#39;" x-on:click="greet($el.dataset.name)">Greet</button>', like: '<button hx-post="/like" data-id="1&#34;, &#34;role&#34;: &#34;admin" hx-vals=\'js:{"id": this.dataset.id}\'>Like</button>', poll: '<div hx-get="/clock" hx-trigger="every 10s" hx-target="#row-7 &lt;b&gt;"></div>' }
 
 import @skate.html [Html, html];
 
@@ -14,16 +14,27 @@ constant greet = (name: string): Html =>
 constant like = (id: string): Html =>
     html`<button hx-post="/like" data-id="{id}" hx-vals='js:\{"id": this.dataset.id}'>Like</button>`;
 
-// A poll's timing and a target selector aren't code.
-constant poll = (seconds: string, row: string): Html =>
-    html`<div hx-get="/clock" hx-trigger="every {seconds}s" hx-target="#row-{row}"></div>`;
+// htmx's CSRF pattern, read the same way, so a token with quotes can't
+// add a header of its own.
+constant csrf = (token: string): Html =>
+    html`<body data-token="{token}" hx-headers='js:\{"X-CSRF-Token": this.dataset.token}'></body>`;
+
+// A hole anywhere in `hx-trigger` could start a filter, so the poll's
+// timing is fixed text, each one its own template; a target selector
+// isn't code.
+constant poll = (fast: boolean, row: string): Html =>
+    (fast)
+        ? html`<div hx-get="/clock" hx-trigger="every 1s" hx-target="#row-{row}"></div>`
+        : html`<div hx-get="/clock" hx-trigger="every 10s" hx-target="#row-{row}"></div>`;
 
 export constant main = (): {
     greet: Html,
     like: Html,
+    csrf: Html,
     poll: Html,
 } => ({
     greet: greet('\');alert(1);(\''),
     like: like('1", "role": "admin'),
-    poll: poll('5"', '7 <b>'),
+    csrf: csrf('t", "X-Role": "admin'),
+    poll: poll(false, '7 <b>'),
 });

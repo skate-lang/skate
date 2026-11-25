@@ -1,0 +1,10 @@
+// feature: a hole in a poll's timing in `hx-trigger` is refused, though it isn't code, since escaping leaves `[` alone and a value with one would start a filter htmx runs as JavaScript
+// describes: "language/templates"
+// expect: error E0656
+
+import @skate.html [Html, html];
+
+constant poll = (seconds: string): Html =>
+    html`<div hx-get="/clock" hx-trigger="every {seconds}s"></div>`;
+
+export constant main = (): Html => poll('1s [alert(1)] x');

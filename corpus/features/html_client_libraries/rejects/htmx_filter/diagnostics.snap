@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a hole in an `hx-trigger` filter is refused, since htmx runs what is inside `[…]` as JavaScript, while the poll's timing beside it is text"
+description: "a hole in an `hx-trigger` filter is refused, since htmx runs what is inside `[…]` as JavaScript"
 ---
-error[E0656]: a hole in an `hx-trigger` filter would run as JavaScript
-  ╭▸ src/index.sk8:8:78
+error[E0656]: a hole in a filter in `hx-trigger` would run as JavaScript
+  ╭▸ src/index.sk8:8:70
   │
-8 │     html`<input hx-get="/search" hx-trigger="every {seconds}s, keyup[key == '{key}']" />`;
-  │                                                                              ━━━━━ htmx runs the filter in `[…]` as code
+8 │     html`<input hx-get="/search" hx-trigger="every 5s, keyup[key == '{key}']" />`;
+  │                                                                      ━━━━━ htmx runs the filter in `[…]` as code
   │
   ├ note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `'+alert(1)+'` would run.
   ╰ help: pass the value in a `data-*` attribute and read it there:
-          <input data-key="{key}" hx-get="/search" hx-trigger="every {seconds}s, keyup[key == this.dataset.key]" />
+          <input data-key="{key}" hx-get="/search" hx-trigger="every 5s, keyup[key == this.dataset.key]" />
