@@ -158,7 +158,7 @@ fn image(url: &str, title: &str, alt: &str) -> Option<String> {
     skate_html::escape_text(alt, &mut tag);
     tag.push('"');
     push_title(title, &mut tag);
-    tag.push_str(" loading=\"lazy\">");
+    tag.push_str(" loading=\"lazy\" />");
     Some(tag)
 }
 
@@ -277,7 +277,7 @@ to do</li>
         renders("1 < 2 and 3 > 2\n", "<p>1 &lt; 2 and 3 &gt; 2</p>\n");
         renders(
             "![x](https://example.com/x.png)\n",
-            "<p><img src=\"https://example.com/x.png\" alt=\"x\" loading=\"lazy\"></p>\n",
+            "<p><img src=\"https://example.com/x.png\" alt=\"x\" loading=\"lazy\" /></p>\n",
         );
     }
 
@@ -334,7 +334,7 @@ to do</li>
     fn an_image_loads_only_from_https_or_a_relative_url() {
         renders(
             "![a cat](cat.png \"Tom\")\n",
-            "<p><img src=\"cat.png\" alt=\"a cat\" title=\"Tom\" loading=\"lazy\"></p>\n",
+            "<p><img src=\"cat.png\" alt=\"a cat\" title=\"Tom\" loading=\"lazy\" /></p>\n",
         );
         renders("![a cat](http://example.com/cat.png)\n", "<p>a cat</p>\n");
         renders("![a cat](javascript:alert(1))\n", "<p>a cat</p>\n");
@@ -344,7 +344,7 @@ to do</li>
         );
         renders(
             "![a \"cat\" & *dog*](/pets.png)\n",
-            "<p><img src=\"/pets.png\" alt=\"a &#34;cat&#34; &amp; dog\" loading=\"lazy\"></p>\n",
+            "<p><img src=\"/pets.png\" alt=\"a &#34;cat&#34; &amp; dog\" loading=\"lazy\" /></p>\n",
         );
     }
 

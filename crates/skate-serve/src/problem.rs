@@ -134,7 +134,7 @@ pub(crate) fn broken(request: &Request, broken: &Broken) -> Response {
         ));
     }
     let page = format!(
-        "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>500 · {}</title>\n<style>{STYLE}</style>\n</head>\n<body>\n{body}<p class=\"note\">{} Shown because the server runs the <code>development</code> profile, which watches the project's files.</p>\n</body>\n</html>\n",
+        "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\" />\n<title>500 · {}</title>\n<style>{STYLE}</style>\n</head>\n<body>\n{body}<p class=\"note\">{} Shown because the server runs the <code>development</code> profile, which watches the project's files.</p>\n</body>\n</html>\n",
         text(title),
         text(next),
     );
@@ -187,7 +187,7 @@ fn page(request: &Request, problem: &Problem, reference: &str, loaded: &Loaded) 
         }
     }
     format!(
-        "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>500 · {}</title>\n<style>{STYLE}</style>\n</head>\n<body>\n{body}<p class=\"note\">Shown because the server runs the <code>development</code> profile. In production the client sees only the reference.</p>\n</body>\n</html>\n",
+        "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\" />\n<title>500 · {}</title>\n<style>{STYLE}</style>\n</head>\n<body>\n{body}<p class=\"note\">Shown because the server runs the <code>development</code> profile. In production the client sees only the reference.</p>\n</body>\n</html>\n",
         text(&title)
     )
 }

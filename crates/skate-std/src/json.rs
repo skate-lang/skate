@@ -864,7 +864,7 @@ impl Decoding<'_, '_> {
             "add `enctype=\"multipart/form-data\"` to the `<form>`, which a file input needs"
                 .to_string()
         } else {
-            format!("make its input a file input, `<input type=\"file\" name=\"{name}\">`")
+            format!("make its input a file input, `<input type=\"file\" name=\"{name}\" />`")
         };
         self.issues.push(
             path,

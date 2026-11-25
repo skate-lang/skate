@@ -702,7 +702,7 @@ impl Checker<'_> {
             Boundary::Json => true,
             // The database's own form out, its columns in.
             Boundary::Sql => true,
-            // `<input type="datetime-local">` sends `2026-11-01T12:34`:
+            // `<input type="datetime-local" />` sends `2026-11-01T12:34`:
             // no seconds and no offset, so reading one means deciding
             // what a browser meant by it. Undecided, so unread.
             Boundary::Form => false,
