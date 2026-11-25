@@ -4,6 +4,7 @@ import @skate.io [FileReader, FileWriter, print, stderr];
 import @skate.json [Json];
 import @skate.regex [regex];
 import @skate.toml [Toml];
+import links [PageLink, rewriteLinks];
 
 // The parts of `docs/<minor>/contents.toml` the book follows: its
 // introduction, then each part's pages in order, leaving out the ones
@@ -20,19 +21,6 @@ type Explanation = { explanation: string };
 // `skate`, for `skate explain`. It starts in the docs, which the book
 // may read.
 constant skate = Command.configure('skate', directory = 'docs') ?? panic('skate');
-
-// A link to something that isn't a page of the book: a page not
-// written yet, or one the contents don't list.
-type NotInBook extends Error = {
-    page: string,
-    target: string,
-    getter message: string = (self) =>
-        `{self.page}.md links to {self.target}, which isn't a page of the book`,
-};
-
-// A link's target in Markdown: `[text](target)`. It may hold balanced
-// parentheses, as an operator hook's id does: `#@add(Duration,Duration)`.
-constant linkPattern = regex`\]\((?<target>(?:[^()\s]|\([^()\s]*\))+)\)`;
 
 // What `skate` printed, or its problems written out.
 constant runSkate = (arguments: string[]): Result<string, RunError> => {
@@ -67,111 +55,11 @@ constant sanitizeId = (id: string): string => unsafeInId.replace(id, '-');
 // `language-records`, so a heading's id is unique in the whole book.
 constant writePrefix = (page: string): string => page.replace('/', '-');
 
-// The page `target` names, written on `page`: `../std/http.md` on
-// `language/records` is `std/http`.
-constant resolvePage = (page: string, target: string): string => {
-    mutable parts = page.split('/');
-    parts.pop();
-    for (constant part in target.replace('.md', '').split('/')) {
-        if (part == '..') {
-            parts.pop();
-        } else if (part != '.') {
-            parts.push(part);
-        }
-    }
-    return parts.join('/');
-};
-
-// A link's target in the book: a page of the docs becomes the id of its
-// heading, and anything else is left as it is.
-constant rewriteTarget = (page: string, target: string, pages: string[]): Result<string, Error> => {
-    if (target.contains('://') ||
-        (target.endsWith('.md') == false && target.contains('.md#') == false &&
-            target.startsWith('#') == false)) {
-        return ok(target);
-    }
-    constant split = target.split('#', 2);
-    constant path = split.find((_) => true) ?? '';
-    constant anchor = (split.length == 2) ? split.slice(1).join('') : '';
-    constant linked = (path == '') ? page : resolvePage(page, path);
-    if (pages.has(linked) == false) {
-        fail NotInBook({ page, target });
-    }
-    constant prefix = writePrefix(linked);
-    return ok((anchor == '') ? `#{prefix}` : `#{sanitizeId(`{prefix}-{anchor}`)}`);
-};
-
-// Where a code span is on a line, from `start` up to `end`.
-type Span = { start: integer, end: integer };
-
-// A line's code spans, and the length of the backtick run that opened a
-// span the line leaves open, or 0.
-type Scan = { spans: Span[], open: integer };
-
-// How many backticks start at `at`.
-constant countRun = (line: string, at: integer): integer => {
-    mutable count = 0;
-    while (line.slice(at + count, at + count + 1) == '`') {
-        count += 1;
-    }
-    return count;
-};
-
-// Where a run of exactly `length` backticks starts, at `from` or after,
-// or `null`.
-constant findRun = (line: string, from: integer, length: integer): integer | null => {
-    mutable at = from;
-    while (true) {
-        constant found = line.slice(at).indexOf('`') ?? (return null);
-        constant run = countRun(line, at + found);
-        if (run == length) {
-            return at + found;
-        }
-        at += found + run;
-    }
-};
-
-// The code spans of `line`, as CommonMark reads them: a run of
-// backticks opens one, and the next run of the same length closes it.
-// `open` is the run a span from an earlier line of the paragraph opened
-// with, or 0.
-constant scanCode = (line: string, open: integer): Scan => {
-    mutable spans: Span[] = [];
-    mutable at = 0;
-    if (open > 0) {
-        constant close = findRun(line, 0, open) ??
-            (return Scan({ spans: [Span({ start: 0, end: line.length })], open }));
-        spans.push(Span({ start: 0, end: close + open }));
-        at = close + open;
-    }
-    while (true) {
-        constant found = line.slice(at).indexOf('`') ?? (return Scan({ spans, open: 0 }));
-        constant start = at + found;
-        constant run = countRun(line, start);
-        constant close = findRun(line, start + run, run) ??
-            (return Scan({ spans: [...spans, Span({ start, end: line.length })], open: run }));
-        spans.push(Span({ start, end: close + run }));
-        at = close + run;
-    }
-};
-
-// `line` with each link to a page of the docs pointing into the book.
-constant rewriteLinks = (
-    page: string,
-    line: string,
-    spans: Span[],
-    pages: string[],
-): Result<string, Error> => {
-    mutable written = '';
-    mutable from = 0;
-    for (constant link in linkPattern.matchAll(line)) {
-        if (spans.some((span) => link.start >= span.start && link.start < span.end) == false) {
-            constant target = try rewriteTarget(page, link.groups.target, pages);
-            written = `{written}{line.slice(from, link.start)}]({target})`;
-            from = link.start + link.text.length;
-        }
-    }
-    return ok(`{written}{line.slice(from)}`);
+// A link between pages as a link inside the book, to the id its heading
+// has there.
+constant writeLink = (link: PageLink): string => {
+    constant prefix = writePrefix(link.page);
+    return (link.heading == null) ? `#{prefix}` : `#{sanitizeId(`{prefix}-{link.heading}`)}`;
 };
 
 // How many `#`s start a heading line, or 0 for a line that isn't one.
@@ -213,10 +101,7 @@ constant writeChapter = (
     constant prefix = writePrefix(page);
     mutable lines: string[] = [];
     mutable fenced = false;
-    // The backtick run of a code span an earlier line of the paragraph
-    // left open, or 0.
-    mutable open = 0;
-    for (constant line in text.split('\n')) {
+    for (constant line in (try rewriteLinks(page, text, pages, writeLink)).split('\n')) {
         constant trimmed = line.trim();
         if (trimmed.startsWith('```')) {
             fenced = fenced == false;
@@ -226,9 +111,7 @@ constant writeChapter = (
         } else if (isMarker(trimmed) == false) {
             constant hashes = countHashes(line);
             if (hashes == 0) {
-                constant scanned = scanCode(line, open);
-                lines.push(try rewriteLinks(page, line, scanned.spans, pages));
-                open = (trimmed == '') ? 0 : scanned.open;
+                lines.push(line);
             } else {
                 constant heading = readHeading(line, hashes);
                 constant level = (hashes + shift > 6) ? 6 : hashes + shift;
@@ -236,9 +119,7 @@ constant writeChapter = (
                 constant id = (hashes == 1)
                     ? prefix
                     : `{prefix}-{heading.id ?? panic(`{page}.md: a heading without an id`)}`;
-                lines.push(
-                    `{'######'.slice(0, level)} {try rewriteLinks(page, words, scanCode(words, 0).spans, pages)} \{#{sanitizeId(id)}}`,
-                );
+                lines.push(`{'######'.slice(0, level)} {words} \{#{sanitizeId(id)}}`);
             }
         }
     }

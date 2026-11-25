@@ -1,0 +1,192 @@
+//! The links between the pages of the documentation, found and
+//! resolved for whatever is built from them: the one-file book
+//! (`book.sk8`) and the site. A page links to another by its `.md`
+//! file, by its path from this one (`../std/process.md#timers`); what
+//! the link becomes is the builder's to say, through `writeLink`.
+
+import @skate.regex [regex];
+
+/// A link between pages, resolved: the page it names, by its id
+/// (`std/http/status`), and the heading on it, by the id written after
+/// the heading (`timers` for `{#timers}`), or `null` for the page as a
+/// whole.
+export type PageLink = { page: string, heading: string | null };
+
+/// A link to something that isn't one of the pages: a page not written
+/// yet, one the contents don't list, or a path that's wrong.
+export type PageNotFound extends Error = {
+    /// The page the link is on, by its id.
+    page: string,
+    /// The link's target, as the page writes it.
+    target: string,
+    /// The page it names, by its id.
+    linked: string,
+    getter message: string = (self) =>
+        `{self.page}.md links to {self.target}, but {self.linked} isn't one of the written pages: correct the link, or write {self.linked}.md and list it in contents.toml`,
+};
+
+// A link's target in Markdown: `[text](target)`. It may hold balanced
+// parentheses, as an operator hook's id does: `#@add(Duration,Duration)`.
+constant linkPattern = regex`\]\((?<target>(?:[^()\s]|\([^()\s]*\))+)\)`;
+
+// The page `target` names, written on `page`: `../std/http.md` on
+// `language/records` is `std/http`.
+constant resolvePage = (page: string, target: string): string => {
+    mutable parts = page.split('/');
+    parts.pop();
+    for (constant part in target.replace('.md', '').split('/')) {
+        if (part == '..') {
+            parts.pop();
+        } else if (part != '.') {
+            parts.push(part);
+        }
+    }
+    return parts.join('/');
+};
+
+// The page and heading a link's target names, written on `page`, or
+// `null` for a target that isn't a page: a website, or a file that
+// isn't Markdown.
+constant resolveLink = (
+    page: string,
+    target: string,
+    pages: string[],
+): Result<PageLink | null, PageNotFound> => {
+    if (target.contains('://') ||
+        (target.endsWith('.md') == false && target.contains('.md#') == false &&
+            target.startsWith('#') == false)) {
+        return ok(null);
+    }
+    constant split = target.split('#', 2);
+    constant path = split.find((_) => true) ?? '';
+    constant heading = (split.length == 2) ? split.slice(1).join('') : '';
+    constant linked = (path == '') ? page : resolvePage(page, path);
+    if (pages.has(linked) == false) {
+        fail PageNotFound({ page, target, linked });
+    }
+    return ok(PageLink({ page: linked, heading: (heading == '') ? null : heading }));
+};
+
+// Where a code span is on a line, from `start` up to `end`.
+type Span = { start: integer, end: integer };
+
+// A line's code spans, and the length of the backtick run that opened a
+// span the line leaves open, or 0.
+type Scan = { spans: Span[], open: integer };
+
+// How many backticks start at `at`.
+constant countRun = (line: string, at: integer): integer => {
+    mutable count = 0;
+    while (line.slice(at + count, at + count + 1) == '`') {
+        count += 1;
+    }
+    return count;
+};
+
+// Where a run of exactly `length` backticks starts, at `from` or after,
+// or `null`.
+constant findRun = (line: string, from: integer, length: integer): integer | null => {
+    mutable at = from;
+    while (true) {
+        constant found = line.slice(at).indexOf('`') ?? (return null);
+        constant run = countRun(line, at + found);
+        if (run == length) {
+            return at + found;
+        }
+        at += found + run;
+    }
+};
+
+// The code spans of `line`, as CommonMark reads them: a run of
+// backticks opens one, and the next run of the same length closes it.
+// `open` is the run a span from an earlier line of the paragraph opened
+// with, or 0.
+constant scanCode = (line: string, open: integer): Scan => {
+    mutable spans: Span[] = [];
+    mutable at = 0;
+    if (open > 0) {
+        constant close = findRun(line, 0, open) ??
+            (return Scan({ spans: [Span({ start: 0, end: line.length })], open }));
+        spans.push(Span({ start: 0, end: close + open }));
+        at = close + open;
+    }
+    while (true) {
+        constant found = line.slice(at).indexOf('`') ?? (return Scan({ spans, open: 0 }));
+        constant start = at + found;
+        constant run = countRun(line, start);
+        constant close = findRun(line, start + run, run) ??
+            (return Scan({ spans: [...spans, Span({ start, end: line.length })], open: run }));
+        spans.push(Span({ start, end: close + run }));
+        at = close + run;
+    }
+};
+
+// `line` with each link to a page outside its code spans written by
+// `writeLink`.
+constant rewriteLine = (
+    page: string,
+    line: string,
+    spans: Span[],
+    pages: string[],
+    writeLink: (link: PageLink) => string,
+): Result<string, PageNotFound> => {
+    mutable written = '';
+    mutable from = 0;
+    for (constant link in linkPattern.matchAll(line)) {
+        if (spans.some((span) => link.start >= span.start && link.start < span.end) == false) {
+            constant resolved = try resolveLink(page, link.groups.target, pages);
+            if (resolved != null) {
+                written = `{written}{line.slice(from, link.start)}]({writeLink(resolved)})`;
+                from = link.start + link.text.length;
+            }
+        }
+    }
+    return ok(`{written}{line.slice(from)}`);
+};
+
+// Whether `line` is a heading: one to six `#`s and a space.
+constant isHeading = (line: string): boolean => {
+    mutable count = 0;
+    while (count < 6 && line.slice(count, count + 1) == '#') {
+        count += 1;
+    }
+    return count > 0 && line.slice(count, count + 1) == ' ';
+};
+
+/// `text`, the Markdown of the page `page` (by its id), with each link
+/// to one of `pages` written by `writeLink`: `[Timers](../std/process.md#timers)`
+/// on `language/concurrency` becomes `[Timers](…)` with what `writeLink`
+/// makes of `std/process` and `timers`. A link in a code block or a
+/// code span is code, and a link to a website or to a file that isn't
+/// Markdown isn't between pages: both are left as they are. A link to a
+/// page that isn't one of `pages` is refused, naming the page.
+export constant rewriteLinks = (
+    page: string,
+    text: string,
+    pages: string[],
+    writeLink: (link: PageLink) => string,
+): Result<string, PageNotFound> => {
+    mutable lines: string[] = [];
+    mutable fenced = false;
+    // The backtick run of a code span an earlier line of the paragraph
+    // left open, or 0.
+    mutable open = 0;
+    for (constant line in text.split('\n')) {
+        constant trimmed = line.trim();
+        if (trimmed.startsWith('```')) {
+            fenced = fenced == false;
+            lines.push(line);
+        } else if (fenced) {
+            lines.push(line);
+        } else if (isHeading(line)) {
+            // A heading ends a paragraph, so no code span crosses it.
+            lines.push(try rewriteLine(page, line, scanCode(line, 0).spans, pages, writeLink));
+            open = 0;
+        } else {
+            constant scanned = scanCode(line, open);
+            lines.push(try rewriteLine(page, line, scanned.spans, pages, writeLink));
+            open = (trimmed == '') ? 0 : scanned.open;
+        }
+    }
+    return ok(lines.join('\n'));
+};
