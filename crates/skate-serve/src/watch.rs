@@ -51,6 +51,19 @@ impl Snapshot {
         self.0.insert(path.to_path_buf(), fingerprint(path));
     }
 
+    /// `path` as `embedded`'s build read it, where the build read it,
+    /// rather than as it is now: a save after the build read the file,
+    /// before the watcher looks, is then a change still to come instead
+    /// of one taken as seen, which the program would never be rebuilt
+    /// for.
+    fn add_built(&mut self, path: &Path, embedded: &Embedded) {
+        let read = embedded.read.get(path).copied().map(Some);
+        self.0.insert(
+            path.to_path_buf(),
+            read.unwrap_or_else(|| fingerprint(path)),
+        );
+    }
+
     /// The paths whose contents differ between `self` and `now`, or that
     /// only one has.
     fn changed(&self, now: &Snapshot) -> Vec<PathBuf> {
@@ -65,10 +78,13 @@ impl Snapshot {
 
 /// A hash of what `path` holds now, or `None` if it can't be read.
 fn fingerprint(path: &Path) -> Option<u64> {
-    let bytes = std::fs::read(path).ok()?;
+    std::fs::read(path).ok().map(|bytes| hash(&bytes))
+}
+
+fn hash(bytes: &[u8]) -> u64 {
     let mut hasher = std::hash::DefaultHasher::new();
-    hasher.write(&bytes);
-    Some(hasher.finish())
+    hasher.write(bytes);
+    hasher.finish()
 }
 
 /// What a build read besides its `.sk8` files, for the watcher.
@@ -82,6 +98,8 @@ pub(crate) struct Embedded {
     /// comes to match one, or stops matching, is a change, so a build
     /// that writes a new name is picked up.
     pub(crate) patterns: Vec<(PathBuf, String)>,
+    /// A hash of what the build read from each of `files`, by path.
+    pub(crate) read: BTreeMap<PathBuf, u64>,
 }
 
 impl Embedded {
@@ -129,20 +147,24 @@ pub(crate) fn embedded(
     }
     patterns.sort();
     patterns.dedup();
-    let files = compiled
+    let read: Vec<(PathBuf, u64)> = compiled
         .code
         .embedded
         .iter()
-        .map(|file| root.join(&file.path))
+        .map(|file| (root.join(&file.path), hash(&file.contents)))
         // The message catalogs `addMessages` read, built in as an
         // embedded file is.
         .chain(catalogs.iter().filter_map(|catalog| {
-            let program = program?;
-            Some(catalog.root.join(&program.files.get(catalog.id).name))
+            let file = program?.files.get(catalog.id);
+            Some((catalog.root.join(&file.name), hash(file.text.as_bytes())))
         }))
-        .filter(|path| path.is_file())
+        .filter(|(path, _)| path.is_file())
         .collect();
-    Embedded { files, patterns }
+    Embedded {
+        files: read.iter().map(|(path, _)| path.clone()).collect(),
+        patterns,
+        read: read.into_iter().collect(),
+    }
 }
 
 /// Whether `path` is one `pattern` (from `folder`) matches, part by part.
@@ -277,7 +299,7 @@ impl Start {
     /// The build is done, and embedded `embedded`.
     pub(crate) fn built(mut self, embedded: Embedded) -> Start {
         for path in embedded.files.iter().chain(&embedded.matching()) {
-            self.snapshot.add(path);
+            self.snapshot.add_built(path, &embedded);
         }
         self.embedded = embedded;
         self
@@ -523,10 +545,10 @@ impl Watching {
                         .collect()
                 };
                 let (before, after) = (read(&self.embedded), read(&embedded));
-                // Read after the build, as near to what it embedded as
-                // the watcher can tell.
+                // As the build read them: the version they're in is
+                // already serving, so a save since is yet to be seen.
                 for path in after.difference(&before) {
-                    self.snapshot.add(path);
+                    self.snapshot.add_built(path, &embedded);
                 }
                 for path in before.difference(&after) {
                     if !path.extension().is_some_and(|e| e == "sk8") {
@@ -578,6 +600,31 @@ mod tests {
             before.changed(&scan()),
             [file("added.sk8"), file("edited.sk8"), file("removed.sk8")]
         );
+    }
+
+    /// A file a build embedded is recorded as that build read it: saved
+    /// again before the watcher records it, it's a change, where reading
+    /// it then took the new bytes as built and the save was never
+    /// rebuilt for. A file the build didn't read is read as it is.
+    #[test]
+    fn an_embedded_file_saved_after_the_build_read_it_is_a_change() {
+        let dir = tempfile::tempdir().unwrap();
+        let css = dir.path().join("other.css");
+        let unread = dir.path().join("matched.css");
+        std::fs::write(&css, "p { margin: 2px; }\n").unwrap();
+        std::fs::write(&unread, "a {}\n").unwrap();
+        let embedded = Embedded {
+            files: vec![css.clone()],
+            patterns: Vec::new(),
+            read: BTreeMap::from([(css.clone(), hash(b"p { margin: 0; }\n"))]),
+        };
+        let mut built = Snapshot::default();
+        built.add_built(&css, &embedded);
+        built.add_built(&unread, &embedded);
+        let mut now = Snapshot::default();
+        now.add(&css);
+        now.add(&unread);
+        assert_eq!(built.changed(&now), [css]);
     }
 
     /// The log names one, two or three files, then counts the rest.

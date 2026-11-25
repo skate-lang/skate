@@ -267,6 +267,12 @@ do for you.
 
 ### Other changes
 
+- **A file newly embedded and saved again as its reload finished is
+  rebuilt for.** The development server recorded such a file as it
+  read it after the reload, so a save in between was taken as already
+  built and served only after another change; it now records the file
+  as the build read it.
+
 - **Routes whose handlers take no context are `Routes.create()`**, and
   their `dispatch` is given none: `routes.dispatch(request, response)`,
   where it was `Routes.create(type {})` and `dispatch(request,
