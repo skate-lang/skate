@@ -451,3 +451,52 @@ fn a_comment_inside_brackets_stays_inside() {
     assert_eq!(fmt(hugged), listed);
     assert_eq!(fmt(listed), listed);
 }
+
+/// A binary operator after a call that breaks over several lines stays
+/// on the call's last line with its right operand when they fit there:
+/// `) ?? panic('git');`. Its nearest wrong answers: a call that fits on
+/// its line keeps it and breaks after the operator instead, and a chain
+/// of operators too long for its line still breaks after each one.
+#[test]
+fn an_operator_after_a_broken_call_stays_on_its_last_line() {
+    let text = "constant run = (): string => {\n    constant found = find(['alpha', 'beta', 'gamma', 'delta', 'epsilon'], 'the name wanted, at some length') ?? panic('git');\n    return found;\n};\n";
+    assert_eq!(
+        fmt(text),
+        "constant run = (): string => {\n    constant found = find(\n        ['alpha', 'beta', 'gamma', 'delta', 'epsilon'],\n        'the name wanted, at some length',\n    ) ?? panic('git');\n    return found;\n};\n"
+    );
+    let call_fits = "constant found = find(['alpha', 'beta', 'gamma'], 'wanted') ?? panic('a message long enough to break the line');\n";
+    assert_eq!(
+        fmt(call_fits),
+        "constant found = find(['alpha', 'beta', 'gamma'], 'wanted') ??\n    panic('a message long enough to break the line');\n"
+    );
+    let chain = "constant ready = firstConditionHolds(value) && secondConditionHolds(value) && thirdConditionHolds(value);\n";
+    assert_eq!(
+        fmt(chain),
+        "constant ready = firstConditionHolds(value) && secondConditionHolds(value) &&\n    thirdConditionHolds(value);\n"
+    );
+    let longer = "constant ready = firstConditionHoldsForTheGivenValue(value) && secondConditionHoldsForTheGivenValue(value) && third(value);\n";
+    assert_eq!(
+        fmt(longer),
+        "constant ready = firstConditionHoldsForTheGivenValue(value) &&\n    secondConditionHoldsForTheGivenValue(value) &&\n    third(value);\n"
+    );
+    // Every operator after the broken call stays on its last line when
+    // they all fit there.
+    let sum = "constant part = bytes(`a template long enough to break the call that holds it, over several lines`) + contents + bytes('end');\n";
+    assert_eq!(
+        fmt(sum),
+        "constant part = bytes(\n    `a template long enough to break the call that holds it, over several lines`,\n) + contents + bytes('end');\n"
+    );
+}
+
+/// A comment above a statement doesn't break the statement's first
+/// line: it used to be printed inside the operator's group, whose line
+/// it ended, so `first ?? panic('a');` came out over two lines.
+#[test]
+fn a_comment_above_a_statement_leaves_its_line_alone() {
+    for text in [
+        "constant run = (): void => {\n    // a comment before\n    first ?? panic('a');\n    // and another\n    save('out.bin', 'replace', bytes('one;')) ?? panic('saved');\n};\n",
+        "constant listed = [\n    // the first\n    first ?? 'none',\n];\n",
+    ] {
+        assert_eq!(fmt(text), text, "a commented statement was reformatted");
+    }
+}

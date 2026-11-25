@@ -215,6 +215,17 @@ impl Formatter {
         Some(concat(docs))
     }
 
+    /// The comments on their own lines above a statement or an item,
+    /// printed before its document rather than inside it, so that the
+    /// line they end doesn't break the groups of its first line
+    /// (`first ??\n    panic('a')` under a comment).
+    fn comments_above(&mut self, element: &skate_syntax::SyntaxElement) -> Doc {
+        match first_token(element) {
+            Some(token) => self.leading(&token),
+            None => concat(vec![]),
+        }
+    }
+
     /// Whether a comment follows this token on its line.
     fn has_trailing(&self, token: &SyntaxToken) -> bool {
         self.comments
@@ -515,7 +526,8 @@ impl Formatter {
                             blank
                         }
                     };
-                    let doc = self.element(&other);
+                    let comments = self.comments_above(&other);
+                    let doc = concat(vec![comments, self.element(&other)]);
                     items.push((doc, blank && !items.is_empty()));
                 }
             }
@@ -590,6 +602,8 @@ impl Formatter {
                     docs.push(Doc::HardLine);
                 }
             }
+            let element = rowan::NodeOrToken::Node(statement.clone());
+            docs.push(self.comments_above(&element));
             docs.push(self.node(statement));
         }
         concat(docs)
@@ -826,7 +840,14 @@ impl Formatter {
         concat(docs)
     }
 
+    /// `left op right`, breaking after the operator when it doesn't fit.
+    /// A chain of operators whose first operand ends in a closing
+    /// bracket (`find(…) ?? panic('git')`) is `bracket_chain`'s.
     fn bin_expr(&mut self, node: &SyntaxNode) -> Doc {
+        if leftmost_operand(node).is_some_and(|first| ends_in_closing_bracket(&first)) {
+            let (first, tail) = self.bracket_chain(node);
+            return concat(vec![first, tail]);
+        }
         let parts = children(node);
         let mut docs = Vec::new();
         let mut rest = Vec::new();
@@ -845,6 +866,40 @@ impl Formatter {
         }
         docs.push(indent(rest));
         group(docs)
+    }
+
+    /// A chain of operators whose first operand ends in a closing
+    /// bracket, as that operand and the rest: the rest is grouped
+    /// without the operand, so when the operand breaks inside
+    /// (`find(\n…\n)`) the operators and operands after it stay on its
+    /// last line if they fit there: `) ?? panic('git')`. The operand is
+    /// measured up to the operator after it, as in any chain, so one
+    /// that fits keeps its line and the chain breaks after operators.
+    fn bracket_chain(&mut self, node: &SyntaxNode) -> (Doc, Doc) {
+        let mut docs = Vec::new();
+        let mut first = concat(vec![]);
+        let mut seen_op = false;
+        for element in &children(node) {
+            if !seen_op && element.as_token().is_some() {
+                seen_op = true;
+                docs.push(text(" "));
+                docs.push(self.element(element));
+                docs.push(Doc::MayEndLine);
+            } else if seen_op {
+                let right = self.element(element);
+                docs.push(indent(vec![Doc::Line, right]));
+            } else {
+                match element {
+                    rowan::NodeOrToken::Node(left) if left.kind() == BIN_EXPR => {
+                        let (operand, tail) = self.bracket_chain(left);
+                        first = operand;
+                        docs.push(tail);
+                    }
+                    _ => first = self.element(element),
+                }
+            }
+        }
+        (first, group(docs))
     }
 
     fn ternary(&mut self, node: &SyntaxNode) -> Doc {
@@ -1179,6 +1234,25 @@ fn hugs_arguments(list: &SyntaxNode) -> bool {
         [before @ .., last] => block_lambda(last) && !before.iter().any(huggable),
         [] => false,
     }
+}
+
+/// The first operand of a chain of operators: `a` in `a + b - c`.
+fn leftmost_operand(node: &SyntaxNode) -> Option<SyntaxNode> {
+    let mut at = node.children().next()?;
+    while at.kind() == BIN_EXPR {
+        at = at.children().next()?;
+    }
+    Some(at)
+}
+
+/// Whether an operand ends in a bracket of its own, a call's `)`, an
+/// array's `]` or a record's `}`, so that when it breaks its last line
+/// is short. A ternary's last bracket is its last branch's.
+fn ends_in_closing_bracket(operand: &SyntaxNode) -> bool {
+    operand.kind() != TERNARY_EXPR
+        && significant_tokens(operand)
+            .last()
+            .is_some_and(|token| matches!(token.kind(), R_PAREN | R_BRACK | R_CURLY))
 }
 
 fn first_token(element: &skate_syntax::SyntaxElement) -> Option<SyntaxToken> {

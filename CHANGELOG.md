@@ -294,6 +294,17 @@ do for you.
   naming a file (E0657) and a folder with no files (E0658) are
   errors. The development server watches the whole folder, and
   `skate check app.sk8r` lists its files among the embedded ones.
+- **The formatter keeps comments where they were written.** A block,
+  record, array or argument list holding only comments keeps them
+  inside, indented on their own lines: the comment used to be printed
+  straight after the `{`, and moved after the `}` on the next run. A
+  comment after the last statement, item or match arm stays at their
+  indentation, not the `}`'s, and a comment above a statement no
+  longer breaks its first line (`first ??` / `panic('a')`).
+- **An operator after a call that breaks over several lines stays on
+  its last line** with what follows when that fits: `) ??
+  panic('git');` on one line, not two. Files with such a call are
+  laid out differently the next time they're formatted.
 
 - **A file newly embedded and saved again as its reload finished is
   rebuilt for.** The development server recorded such a file as it
