@@ -1,0 +1,14 @@
+// The library's own tests, which `skate test` runs here; the apps that
+// depend on it run only theirs.
+
+import @skate.test [assertEqual, test];
+import index [slugify, writePageTitle];
+
+test('a title becomes a path segment', () => {
+    assertEqual(slugify(' Opening Hours '), 'opening-hours');
+    assertEqual(slugify('FAQ'), 'faq');
+});
+
+test('a page title ends with the company', () => {
+    assertEqual(writePageTitle('Wiki'), 'Wiki · Acme');
+});

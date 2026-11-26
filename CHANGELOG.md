@@ -293,6 +293,19 @@ do for you.
 
 ### Other changes
 
+- **A dependency can be a library's folder: `'@local.shared' = { path
+  = '../shared', allow = ['files'] }`**, for code several apps in one
+  repository share, or a library developed beside its app. It's read
+  in place, never fetched or hashed, so every `skate check` of the app
+  compares what the library's code needs with its `allow` (E0776), and
+  `skate.lock` records it by its folder alone; its own git packages
+  lock with the app's. The name must be the library's own (E0773),
+  both must name the same Skate (E0774), and the folder must hold a
+  library (E0775). `skate package add @local.shared --path ../shared`
+  writes the line; `upgrade` skips it. A package from git with a path
+  dependency, or named under `@local`, is refused. A folder holding its
+  own `skate.toml` is now left out of the project above it. *Sharing
+  code between apps in one repository* is a new guide.
 - **`embedFiles('docs/**/*.md')` embeds every file a pattern
   matches**, at least one, as an `EmbeddedFile[]` ordered by path,
   compared byte by byte (`@skate.embed`). Patterns, for it and for

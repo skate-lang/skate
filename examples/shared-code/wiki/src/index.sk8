@@ -1,0 +1,20 @@
+import @local.shared [slugify, writePageTitle];
+import @skate.http [Application, Request, Response, Routes];
+
+// `GET /new/Opening Hours`: the address a new page will have.
+constant handleNew = (
+    request: Request<{ title: string }>,
+    response: Response,
+): Result<Response, Error> =>
+    ok(
+        response.setText(
+            `{writePageTitle(request.params.title)}: /wiki/{slugify(request.params.title)}`,
+        ),
+    );
+
+constant routes = Routes.create().add('GET', '/new/:title', handleNew);
+
+constant respond = (request: Request, response: Response): Response =>
+    routes.dispatch(request, response).catch((error) => ok(response.answer(error)));
+
+export constant app = Application.create(onRequest = respond);

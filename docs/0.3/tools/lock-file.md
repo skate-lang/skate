@@ -59,6 +59,27 @@ own (a list's items too, and an empty list as `[]`), two spaces per
 level of indent, and a line feed at the end. `skipReleaseAge` is left
 out unless it's true.
 
+### Path dependencies {#path-dependencies}
+
+A library read in place through a path dependency
+([Packages](packages.md#path-dependencies)) has an entry of two fields,
+sorted by name among the others:
+
+```json
+{
+  "name": "@local.shared",
+  "path": "../shared"
+}
+```
+
+- `path` is the library's folder relative to the folder holding the
+  lock, with `/` between folders and `.` and `..` worked out: a library
+  that `../shared` depends on as `../util` is `"../util"` here.
+- There's no version, commit or hash, since the files change with every
+  edit, and no capabilities: `skate check` works those out from the code
+  each time. The packages the library lists from git have entries of
+  their own, as any package's dependencies do.
+
 ## The tree hash {#tree-hash}
 
 A package's files, hashed so that the same files give the same hash from

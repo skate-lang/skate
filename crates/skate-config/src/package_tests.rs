@@ -112,7 +112,7 @@ fn package_mistakes_are_refused() {
 /// A path dependency names a library's folder relative to this file's,
 /// and nothing to fetch: `..` is allowed, and the grant is read as for
 /// any dependency.
-// describes: "tools/skate-toml#dependencies"
+// describes: "tools/skate-toml"
 #[test]
 fn a_path_dependency_is_read() {
     let (config, problems) = check(concat!(

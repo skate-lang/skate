@@ -1,0 +1,12 @@
+import @skate.http [Request, Response];
+import @skate.test [assertEqual, createResponse, test];
+import index [app];
+
+constant get = (path: string): Response =>
+    app.onRequest(Request.create('GET', path), createResponse(), app.context);
+
+constant readText = (sent: Response): string => string(sent.body) ?? panic('the body is text');
+
+test('a new page gets its address from the shared code', () => {
+    assertEqual(readText(get('/new/Opening%20Hours')), 'Opening Hours · Acme: /wiki/opening-hours');
+});

@@ -19,7 +19,8 @@ language as currently designed; this file lists what comes after it.
 - **A package registry.** Packages come from git today
   ([Packages](../tools/packages.md)); a registry gives each release a publish time
   it vouches for, which `minimumReleaseAge` can trust as it can't trust a
-  git tag's date.
+  git tag's date. It will refuse a package with a path dependency, or
+  named under `@local`, as `skate package` already refuses one from git.
 - **Semantic versions checked from the exported API.** `skate package`
   compares a new version's exports with the last one's and refuses a
   breaking change that isn't a new major (`skate.lock` reserves the

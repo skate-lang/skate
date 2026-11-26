@@ -1,0 +1,11 @@
+//! What the shop and the wiki both show: their pages' titles, and the
+//! paths made from them.
+
+/// A title as a path segment: trimmed, lowercase, its words joined by
+/// `-`. `slugify(' Opening Hours ')` is `'opening-hours'`.
+export constant slugify = (title: string): string =>
+    title.trim().toLowerCase().split(' ').join('-');
+
+/// What a page's `<title>` says: the page's own title, then the
+/// company's name.
+export constant writePageTitle = (page: string): string => `{page} · Acme`;

@@ -1,0 +1,26 @@
+import @local.shared [slugify, writePageTitle];
+import @skate.http [Application, Request, Response, Routes];
+
+// `GET /`: the shop's front page.
+constant handleHome = (request: Request, response: Response): Result<Response, Error> =>
+    ok(response.setText(writePageTitle('Shop')));
+
+// `GET /products/Blue Mug`: where a product's page is.
+constant handleProduct = (
+    request: Request<{ name: string }>,
+    response: Response,
+): Result<Response, Error> =>
+    ok(
+        response.setText(
+            `{writePageTitle(request.params.name)}: /products/{slugify(request.params.name)}`,
+        ),
+    );
+
+constant routes = Routes.create()
+    .add('GET', '/', handleHome)
+    .add('GET', '/products/:name', handleProduct);
+
+constant respond = (request: Request, response: Response): Response =>
+    routes.dispatch(request, response).catch((error) => ok(response.answer(error)));
+
+export constant app = Application.create(onRequest = respond);

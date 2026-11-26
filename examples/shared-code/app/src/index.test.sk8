@@ -1,0 +1,16 @@
+import @skate.http [Request, Response];
+import @skate.test [assertEqual, createResponse, test];
+import index [app];
+
+constant get = (path: string): Response =>
+    app.onRequest(Request.create('GET', path), createResponse(), app.context);
+
+constant readText = (sent: Response): string => string(sent.body) ?? panic('the body is text');
+
+test('the front page is titled with the shared code', () => {
+    assertEqual(readText(get('/')), 'Shop · Acme');
+});
+
+test('a product page says where it is', () => {
+    assertEqual(readText(get('/products/Blue%20Mug')), 'Blue Mug · Acme: /products/blue-mug');
+});
