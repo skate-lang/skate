@@ -1,6 +1,8 @@
-// The site as it's served, from the embedded folders: today only
-// `0.3/`, unreleased. A released version, an older one and `/latest/`
-// are in `site.test.sk8`, from versions written there.
+// The site as it's served, from the embedded folders. Nothing here
+// depends on which versions are released, so a release doesn't change
+// these: `0.3/` is always there, released or not. What a release
+// changes (the banner, `noindex`, `/latest/`, where `/` goes) is in
+// `site.test.sk8`, from versions written there.
 
 import @skate.http [Request, Response];
 import @skate.test [assert, assertEqual, createResponse, describe, test];
@@ -12,29 +14,21 @@ constant get = (path: string): Response =>
 constant readText = (sent: Response): string => string(sent.body) ?? panic('the body is text');
 
 describe('the docs site', () => {
-    test('redirects / to /next/ while no version is released', () => {
+    test('redirects / to the newest release, or to /next/ before there is one', () => {
         constant sent = get('/');
         assertEqual(sent.status, 308);
-        assertEqual(sent.headers.get('location'), '/next/');
+        constant home = sent.headers.get('location');
+        assert(home == '/latest/' || home == '/next/');
+        assertEqual(get(home ?? panic('a location')).status, 200);
     });
-    test('serves the unreleased version at its number and at /next/', () => {
-        for (constant path in ['/0.3/', '/next/']) {
-            constant sent = get(path);
-            assertEqual(sent.status, 200);
-            assertEqual(sent.headers.get('content-type'), 'text/html; charset=utf-8');
-            constant text = readText(sent);
-            assert(text.contains('<title>Skate 0.3</title>'));
-            assert(
-                text.contains('<p class="notice">Unreleased: this may change before 0.3.0.</p>'),
-            );
-            assert(text.contains('<meta name="robots" content="noindex" />'));
-            assert(text.contains('rel="canonical"') == false);
-            // The introduction's checking markers aren't shown.
-            assert(text.contains('&lt;!--') == false);
-        }
-    });
-    test('has nothing at /latest/ while no version is released', () => {
-        assertEqual(get('/latest/').status, 404);
+    test('serves a version at its number', () => {
+        constant sent = get('/0.3/');
+        assertEqual(sent.status, 200);
+        assertEqual(sent.headers.get('content-type'), 'text/html; charset=utf-8');
+        constant text = readText(sent);
+        assert(text.contains('<title>Skate 0.3</title>'));
+        // The introduction's checking markers aren't shown.
+        assert(text.contains('&lt;!--') == false);
     });
     test('answers a near-miss URL with a plain 404', () => {
         for (constant path in [

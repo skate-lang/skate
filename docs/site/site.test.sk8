@@ -1,7 +1,8 @@
 // The site made from versions written here, not the embedded folders,
-// so a released version, an older one and `/latest/` are covered while
-// the repository holds only the unreleased one. `index.test.sk8` serves
-// the real folders.
+// so every state a release moves it through is covered whatever the
+// repository holds today: no version released yet, then a released
+// one, an older one and an unreleased one. `index.test.sk8` serves the
+// real folders, with nothing a release changes.
 
 import @skate.http [Headers, Request, Response];
 import @skate.test [assert, assertEqual, createResponse, describe, test];
@@ -102,11 +103,34 @@ describe('minor versions', () => {
     });
 });
 
+// A site whose only version isn't released yet, as the repository is
+// between the first version's folder and its release.
+constant createUnreleasedSite = (): Site => {
+    constant only = Source({
+        minor: '0.10',
+        contents: writeContents('0.10', null),
+        pages: writePages(),
+    });
+    return buildSite([only], bytes('the files')) ?? panic('the site builds');
+};
+
 describe('/', () => {
     test('redirects to /latest/ once a version is released', () => {
         constant sent = get(createSite(), '/');
         assertEqual(sent.status, 308);
         assertEqual(sent.headers.get('location'), '/latest/');
+    });
+    test('redirects to /next/ while no version is released', () => {
+        constant sent = get(createUnreleasedSite(), '/');
+        assertEqual(sent.status, 308);
+        assertEqual(sent.headers.get('location'), '/next/');
+    });
+});
+
+describe('/latest/', () => {
+    test('has nothing while no version is released', () => {
+        assertEqual(get(createUnreleasedSite(), '/latest/').status, 404);
+        assertEqual(get(createUnreleasedSite(), '/latest/guide/one').status, 404);
     });
 });
 
