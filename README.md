@@ -125,3 +125,13 @@ checkout, its branches and its tags as they were.
 The tests name the running version through `skate_config::toolchain()`,
 never as a literal, so a release needs no hand edits to them; a test
 about a particular version (the move from 0.1, say) names that one.
+
+## License
+
+Skate (the language, its toolchain, the standard library and the
+documentation) is licensed under either of the [MIT license](LICENSE-MIT)
+or the [Apache License, Version 2.0](LICENSE-APACHE), at your option.
+The editor packages in `editors/` are MIT-licensed.
+
+Unless you say otherwise, any contribution you submit for inclusion in
+Skate is licensed as above, with no further terms or conditions.
