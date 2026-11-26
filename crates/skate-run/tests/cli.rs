@@ -772,6 +772,41 @@ export constant main = (): void => {
 }
 
 /// Refusals of what was named: a test file, a file outside the source
+/// A script's name means the nearest `skate.toml` above the shell's
+/// folder, whatever its `source` holds: from a repository's `corpus/`,
+/// outside its root project's `source = 'tools'`, `skate run echo` is
+/// still the root's script, and from `docs/`, which has a `skate.toml`
+/// of its own, it's that project's (which declares none).
+// describes: "tools/run"
+#[test]
+fn a_name_is_the_nearest_project_s_wherever_its_source_is() {
+    // Still in `[project]`, after its `skate`.
+    let dir = project(
+        "source = 'tools'\n\n[scripts.echo]\nentrypoint = 'echo.sk8'\n",
+        &[("tools/echo.sk8", ECHO), ("corpus/case.sk8", "")],
+    );
+    let output = run(&dir.path().join("corpus"), &["echo", "a", "b"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "first=a second=b batch=500 dryRun=no tag= rest=\n"
+    );
+    std::fs::create_dir(dir.path().join("docs")).unwrap();
+    std::fs::write(
+        dir.path().join("docs/skate.toml"),
+        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+    )
+    .unwrap();
+    let output = run(&dir.path().join("docs"), &["echo", "a", "b"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(
+        stderr(&output).contains("there's no script `echo`")
+            && stderr(&output).contains("which declares none"),
+        "{}",
+        stderr(&output)
+    );
+}
+
 /// folder, an unknown profile, and a file that exports no `main`.
 #[test]
 fn what_cant_be_run_is_refused() {

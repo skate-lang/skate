@@ -37,7 +37,9 @@ pub struct Outcome {
     pub lines: Vec<String>,
 }
 
-/// The project whose `skate.toml` is in `start` or above it.
+/// The project whose `skate.toml` is in `start` or above it, the
+/// nearest, whatever its `source` holds: `skate package` is run in a
+/// folder to mean a project, not given a file that one claims.
 pub fn find_project(start: &Path) -> Result<PathBuf, String> {
     let mut dir = Some(start);
     while let Some(current) = dir {
@@ -676,8 +678,7 @@ fn collect(dir: &Path, found: &mut Vec<PathBuf>) -> Result<(), String> {
             continue;
         }
         if path.is_dir() {
-            // Another project's folder: a file belongs to the nearest
-            // `skate.toml` above it.
+            // Another project's folder, which claims its own files.
             if !path.join(skate_config::FILE_NAME).is_file() {
                 collect(&path, found)?;
             }
@@ -691,4 +692,35 @@ fn collect(dir: &Path, found: &mut Vec<PathBuf>) -> Result<(), String> {
 /// Whether standard input is a person at a terminal.
 pub fn interactive() -> bool {
     std::io::stdin().is_terminal()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `skate package` means the nearest `skate.toml` above the folder
+    /// it's run in, though that project's `source` doesn't hold it: from
+    /// a repository's `corpus/`, beside its root project's `tools/`, it's
+    /// the root's, and from a folder with its own, that one.
+    // describes: "tools/skate-toml#which-project"
+    #[test]
+    fn the_project_is_the_nearest_wherever_its_source_is() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("corpus")).unwrap();
+        std::fs::create_dir_all(dir.path().join("docs")).unwrap();
+        std::fs::write(
+            dir.path().join("skate.toml"),
+            "[project]\nskate = '0.4'\nsource = 'tools'\n",
+        )
+        .unwrap();
+        std::fs::write(dir.path().join("docs/skate.toml"), "").unwrap();
+        assert_eq!(
+            find_project(&dir.path().join("corpus")).unwrap(),
+            dir.path()
+        );
+        assert_eq!(
+            find_project(&dir.path().join("docs")).unwrap(),
+            dir.path().join("docs")
+        );
+    }
 }

@@ -256,7 +256,7 @@ fn background(
 fn no_script() -> String {
     let declared = std::env::current_dir()
         .ok()
-        .and_then(|dir| Project::find_config(&dir).ok().flatten())
+        .and_then(|dir| Project::find_nearest_config(&dir).ok().flatten())
         .and_then(|config| skate_config::read(&config).ok())
         .map(|read| {
             read.config
@@ -304,11 +304,14 @@ fn from_source(named: &str, output: &Output) -> Result<Found, Stop> {
                 shown_cwd()
             )));
         }
-        let config = Project::find_config(&path).map_err(Stop::Failed)?;
+        // The nearest, not the project claiming the file: a script
+        // outside its project's source folder is refused below, saying
+        // where to move it, rather than run on its own with no grants.
+        let config = Project::find_nearest_config(&path).map_err(Stop::Failed)?;
         (path, config, None)
     } else {
         let here = std::env::current_dir().map_err(|e| Stop::Failed(e.to_string()))?;
-        let Some(config) = Project::find_config(&here).map_err(Stop::Failed)? else {
+        let Some(config) = Project::find_nearest_config(&here).map_err(Stop::Failed)? else {
             return Err(Stop::Usage(format!(
                 "there's no script `{named}`: a name is looked up under `[scripts]` in the `skate.toml` of this folder or one above it, and there's none. To run a file, give its path: `skate run ./{named}.sk8`"
             )));
