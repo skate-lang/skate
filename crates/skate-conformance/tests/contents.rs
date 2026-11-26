@@ -37,6 +37,184 @@ fn the_manifest_is_this_versions() {
     );
 }
 
+/// What's wrong with `released`, the `released` line of `version`'s
+/// manifest, while `main` carries `current`, if anything. The version
+/// `main` carries is never released, so it has no line; every older one
+/// was, so `make release` wrote its day there as a quoted `YYYY-MM-DD`
+/// (`@skate.toml`, which the site and the book read it with, refuses a
+/// TOML date); a folder newer than `main`'s is for no version yet.
+fn check_released(
+    version: &str,
+    released: Option<&toml::Value>,
+    current: &str,
+) -> Result<(), String> {
+    let file = format!("docs/{version}/contents.toml");
+    let order = |v: &str| -> (u32, u32) {
+        let (major, minor) = v.split_once('.').expect("a version is MAJOR.MINOR");
+        (major.parse().unwrap(), minor.parse().unwrap())
+    };
+    if order(version) > order(current) {
+        return Err(format!(
+            "docs/{version}/ is newer than {current}, the version main carries: a version's \
+             folder is made by `make release` as main moves to it. Take it out, or move its \
+             pages into docs/{current}/."
+        ));
+    }
+    let Some(released) = released else {
+        if version == current {
+            return Ok(());
+        }
+        return Err(format!(
+            "{file} has no `released` line, but {version} is older than {current}, the \
+             version main carries, so it was released: add `released = 'YYYY-MM-DD'` below \
+             `skate = \"{version}\"`, with the date of CHANGELOG.md's `## {version}` entry."
+        ));
+    };
+    if version == current {
+        let released = match released {
+            toml::Value::String(text) => format!("'{text}'"),
+            other => other.to_string(),
+        };
+        return Err(format!(
+            "{file} says `released = {released}`, but {current} is the version main carries, \
+             which isn't released yet: take the line out. `make release` writes it on the day."
+        ));
+    }
+    let written = match released {
+        toml::Value::String(text) => text.as_str(),
+        toml::Value::Datetime(date) => {
+            return Err(format!(
+                "{file} says `released = {date}`, a TOML date, which `@skate.toml` doesn't \
+                 read: quote it, `released = '{date}'`."
+            ));
+        }
+        other => {
+            return Err(format!(
+                "{file} says `released = {other}`: write the day {version} was released, \
+                 `released = 'YYYY-MM-DD'`."
+            ));
+        }
+    };
+    let parts: Vec<&str> = written.split('-').collect();
+    let is_day = matches!(parts.as_slice(), [year, month, day]
+        if year.len() == 4 && month.len() == 2 && day.len() == 2
+            && parts.iter().all(|part| part.bytes().all(|b| b.is_ascii_digit()))
+            && (1..=12).contains(&month.parse::<u32>().unwrap())
+            && (1..=31).contains(&day.parse::<u32>().unwrap()));
+    if !is_day {
+        return Err(format!(
+            "{file} says `released = '{written}'`, which isn't a day written YYYY-MM-DD: \
+             write it as `released = '2026-11-25'` does, with the date of CHANGELOG.md's \
+             `## {version}` entry."
+        ));
+    }
+    Ok(())
+}
+
+/// Every version's folder under `docs/`, `0.3` for `docs/0.3/`, and the
+/// `released` line of its manifest.
+fn list_versions() -> Vec<(String, Option<toml::Value>)> {
+    let docs = skate_conformance::root().join("docs");
+    let mut versions = Vec::new();
+    for entry in std::fs::read_dir(&docs).unwrap().flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let is_version = name.split_once('.').is_some_and(|(major, minor)| {
+            [major, minor]
+                .iter()
+                .all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
+        });
+        if !is_version || !entry.path().is_dir() {
+            continue;
+        }
+        let path = entry.path().join("contents.toml");
+        let text = std::fs::read_to_string(&path)
+            .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+        let mut table: toml::Table =
+            toml::from_str(&text).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+        versions.push((name, table.remove("released")));
+    }
+    versions.sort_by(|a, b| a.0.cmp(&b.0));
+    versions
+}
+
+/// The site and the book tell a released version from the one `main`
+/// carries by its manifest's `released` line, never by which folder is
+/// newest.
+#[test]
+fn only_released_versions_say_when() {
+    let versions = list_versions();
+    assert!(
+        versions
+            .iter()
+            .any(|(version, _)| version == read_docs_version()),
+        "there's no docs/{}/, the folder of the version main carries.",
+        read_docs_version()
+    );
+    for (version, released) in &versions {
+        if let Err(message) = check_released(version, released.as_ref(), read_docs_version()) {
+            panic!("{message}");
+        }
+    }
+}
+
+/// The check's cases, each beside the nearest one it must tell apart.
+#[test]
+fn a_released_line_is_required_refused_or_checked_by_version() {
+    let day = |text: &str| Some(toml::Value::String(text.to_string()));
+    // An older version with its day, and main's without one: accepted.
+    assert_eq!(
+        check_released("0.2", day("2026-11-16").as_ref(), "0.3"),
+        Ok(())
+    );
+    assert_eq!(check_released("0.3", None, "0.3"), Ok(()));
+    // Main's with one: refused.
+    assert_eq!(
+        check_released("0.3", day("2026-11-25").as_ref(), "0.3"),
+        Err(
+            "docs/0.3/contents.toml says `released = '2026-11-25'`, but 0.3 is the version \
+             main carries, which isn't released yet: take the line out. `make release` writes \
+             it on the day."
+                .to_string()
+        )
+    );
+    // An older one without: required.
+    assert_eq!(
+        check_released("0.2", None, "0.3"),
+        Err(
+            "docs/0.2/contents.toml has no `released` line, but 0.2 is older than 0.3, the \
+             version main carries, so it was released: add `released = 'YYYY-MM-DD'` below \
+             `skate = \"0.2\"`, with the date of CHANGELOG.md's `## 0.2` entry."
+                .to_string()
+        )
+    );
+    // Ordered as numbers: 0.10 is newer than 0.9, not older.
+    assert!(check_released("0.9", None, "0.10").is_err());
+    assert!(check_released("0.10", None, "0.9").is_err());
+    // Its form: a quoted day, YYYY-MM-DD.
+    for wrong in [
+        "2026-11-5",
+        "26-11-25",
+        "2026-13-01",
+        "2026-11-25T00:00",
+        "yesterday",
+    ] {
+        assert!(
+            check_released("0.2", day(wrong).as_ref(), "0.3")
+                .is_err_and(|message| message.contains(&format!("'{wrong}'"))),
+            "{wrong}"
+        );
+    }
+    let table: toml::Table = toml::from_str("released = 2026-11-16").unwrap();
+    assert_eq!(
+        check_released("0.2", table.get("released"), "0.3"),
+        Err(
+            "docs/0.2/contents.toml says `released = 2026-11-16`, a TOML date, which \
+             `@skate.toml` doesn't read: quote it, `released = '2026-11-16'`."
+                .to_string()
+        )
+    );
+}
+
 #[test]
 fn every_page_is_listed_once_and_every_listed_page_exists() {
     let contents = read_contents();

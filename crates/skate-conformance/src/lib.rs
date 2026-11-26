@@ -216,6 +216,12 @@ pub fn read_docs_version() -> &'static str {
 pub struct Contents {
     /// The version, `0.3`, matching the folder it's in.
     pub skate: String,
+    /// The day the version was released, `'2026-11-25'`, which `make
+    /// release` writes; absent from the version `main` carries. Read as
+    /// any value, so a date written unquoted is the docs check's to
+    /// explain, not a parse error here.
+    #[serde(default)]
+    pub released: Option<toml::Value>,
     /// The page before every part.
     pub introduction: String,
     /// Pages with their place in the contents that aren't written yet.
