@@ -534,6 +534,13 @@ fn compiled_from(
 ) -> (Compiled, Program) {
     let code = skate_compile::compile(&program, analysis, options);
     let app = app(&program, analysis);
+    // A library read in place has nothing in the lock to say what it
+    // needs: its code is read now, as it's compiled in.
+    let inferred = if project.packages.iter().any(|p| p.path.is_some()) {
+        skate_semantics::capabilities::capabilities(&program, analysis)
+    } else {
+        Default::default()
+    };
     let compiled = Compiled {
         files: program
             .infos
@@ -558,7 +565,19 @@ fn compiled_from(
                 name: package.info.name.clone(),
                 version: package.info.version.clone(),
                 hash: package.hash.clone(),
-                capabilities: package.locked_capabilities.clone(),
+                capabilities: match &package.path {
+                    Some(_) => {
+                        let mut found: Vec<String> = inferred
+                            .get(&package.info.name)
+                            .into_iter()
+                            .flatten()
+                            .map(|used| used.capability.to_string())
+                            .collect();
+                        found.sort();
+                        found
+                    }
+                    None => package.locked_capabilities.clone(),
+                },
             })
             .collect(),
         config: None,

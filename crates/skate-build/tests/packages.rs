@@ -57,6 +57,7 @@ fn a_package_embeds_from_its_own_folder() {
     .unwrap();
     let build = || {
         Lock {
+            paths: vec![],
             packages: vec![Locked {
                 name: "@acme.ui".into(),
                 version: skate_config::Version::parse("2.0.0").unwrap(),
@@ -147,6 +148,7 @@ fn a_built_program_records_its_packages() {
     .unwrap();
     let hash = skate_lock::tree_hash(&package).unwrap();
     Lock {
+        paths: vec![],
         packages: vec![Locked {
             name: "@acme.billing".into(),
             version: skate_config::Version::parse("1.4.0").unwrap(),
@@ -259,6 +261,7 @@ fn only_the_package_files_the_project_reaches_are_built() {
     )
     .unwrap();
     Lock {
+        paths: vec![],
         packages: vec![billing, extra],
     }
     .write(&project)

@@ -145,6 +145,60 @@ fn the_docs_tools_pass() {
     assert!(report.contains(" passed, 0 failed"), "{report}");
 }
 
+/// `skate test` runs only the project's own tests: a library it reads
+/// through a path dependency has tests of its own, here one that fails,
+/// which its own `skate test` runs and its dependent's doesn't.
+// describes: "tools/packages#path-dependencies"
+#[test]
+fn a_path_dependency_s_tests_are_its_own() {
+    let dir = tempfile::tempdir().unwrap();
+    let skate = skate_config::toolchain();
+    let write = |path: &str, text: &str| {
+        let at = dir.path().join(path);
+        std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+        std::fs::write(at, text).unwrap();
+    };
+    write(
+        "shared/skate.toml",
+        &format!(
+            "[project]\nskate = '{skate}'\nsource = '.'\n\n[package]\nname = '@local.shared'\nversion = '0.0.0'\nexports = ['index']\n"
+        ),
+    );
+    write(
+        "shared/index.sk8",
+        "export constant double = (n: integer): integer => n * 2;\n",
+    );
+    write(
+        "shared/index.test.sk8",
+        "import @skate.test [assertEqual, test];\nimport index [double];\n\ntest('the library fails', () => {\n    assertEqual(double(2), 5);\n});\n",
+    );
+    write(
+        "app/skate.toml",
+        &format!(
+            "[project]\nskate = '{skate}'\n\n[dependencies]\n'@local.shared' = {{ path = '../shared' }}\n"
+        ),
+    );
+    write(
+        "app/skate.lock",
+        "{\n  \"version\": 2,\n  \"packages\": [\n    {\n      \"name\": \"@local.shared\",\n      \"path\": \"../shared\"\n    }\n  ]\n}\n",
+    );
+    write(
+        "app/src/index.sk8",
+        "import @local.shared [double];\nexport constant quadruple = (n: integer): integer => double(double(n));\n",
+    );
+    write(
+        "app/src/index.test.sk8",
+        "import @skate.test [assertEqual, test];\nimport index [quadruple];\n\ntest('the app passes', () => {\n    assertEqual(quadruple(2), 8);\n});\n",
+    );
+    let (report, code) = run(&dir.path().join("app/skate.toml"), &[]);
+    assert_eq!(code, 0, "{report}");
+    assert!(report.contains("1 passed, 0 failed"), "{report}");
+    assert!(!report.contains("the library fails"), "{report}");
+    let (report, code) = run(&dir.path().join("shared/skate.toml"), &[]);
+    assert_eq!(code, 1, "{report}");
+    assert!(report.contains("the library fails"), "{report}");
+}
+
 /// The `skate.toml` of the example project at `path`, or, for a folder
 /// of projects such as `examples/first-app/`, each of its projects'.
 fn list_example_projects(path: &Path) -> Vec<std::path::PathBuf> {

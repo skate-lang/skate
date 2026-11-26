@@ -511,6 +511,61 @@ fn a_built_program_runs_its_scripts_by_name() {
     );
 }
 
+/// A program built from an app with a path dependency holds the
+/// library's code and its embedded file, so it runs with the library's
+/// folder gone. The library embeds from its own folder: the app holds a
+/// file at the same path with other bytes, 4 against the library's 3.
+// describes: "tools/packages#path-dependencies"
+#[test]
+fn a_built_program_runs_without_its_path_dependency() {
+    let dir = tempfile::tempdir().unwrap();
+    let skate = skate_config::toolchain();
+    let write = |path: &str, text: &str| {
+        let at = dir.path().join(path);
+        std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+        std::fs::write(at, text).unwrap();
+    };
+    write(
+        "shared/skate.toml",
+        &format!(
+            "[project]\nskate = '{skate}'\nsource = '.'\n\n[package]\nname = '@local.shared'\nversion = '0.0.0'\nexports = ['index']\n"
+        ),
+    );
+    write("shared/assets/note.txt", "hi\n");
+    write(
+        "shared/index.sk8",
+        "import @skate.embed [embedFile];\n\nexport constant measure = (): integer => embedFile('assets/note.txt').contents.length;\n",
+    );
+    write(
+        "app/skate.toml",
+        &format!(
+            "[project]\nskate = '{skate}'\n\n[dependencies]\n'@local.shared' = {{ path = '../shared' }}\n\n[scripts.measure]\nentrypoint = 'scripts/measure.sk8'\n"
+        ),
+    );
+    write(
+        "app/skate.lock",
+        "{\n  \"version\": 2,\n  \"packages\": [\n    {\n      \"name\": \"@local.shared\",\n      \"path\": \"../shared\"\n    }\n  ]\n}\n",
+    );
+    write("app/assets/note.txt", "app\n");
+    write(
+        "app/src/scripts/measure.sk8",
+        "import @local.shared [measure];\nimport @skate.io [print];\n\nexport constant main = (): void => {\n    print(`{measure()} bytes`);\n};\n",
+    );
+    let app = dir.path().join("app");
+    let output = run(&app, &["measure"]);
+    assert_eq!(stdout(&output), "3 bytes\n", "{}", stderr(&output));
+
+    let project = skate_semantics::Project::from_config(&app.join("skate.toml")).unwrap();
+    let compiled = skate_program::compile(&project).unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    let built = elsewhere.path().join("app.sk8r");
+    std::fs::write(&built, compiled.to_bytes()).unwrap();
+    std::fs::remove_dir_all(dir.path().join("shared")).unwrap();
+    let output = run(elsewhere.path(), &[built.to_str().unwrap(), "measure"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "3 bytes\n");
+}
+
 /// An executable file whose first line is `#!/usr/bin/env skate-run`
 /// runs as `./hello.sk8`, its arguments reaching `main`.
 #[test]

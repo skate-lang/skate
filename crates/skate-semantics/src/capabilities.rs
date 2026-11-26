@@ -490,7 +490,7 @@ pub fn capabilities(program: &Program, analysis: &Analysis) -> BTreeMap<String, 
 /// What `skate check` confirms about capabilities, against `config`: a
 /// library's `capabilities` are exactly what its own code needs (E0714),
 /// and each dependency, with everything it pulls in, needs no more than
-/// it's allowed (E0715).
+/// it's allowed (E0715, or E0776 for a library read from its folder).
 pub fn check(
     program: &Program,
     analysis: &Analysis,
@@ -566,16 +566,31 @@ pub fn check(
         if missing.is_empty() {
             continue;
         }
-        let mut diagnostic = Diagnostic::error(
-            "E0715",
-            format!(
-                "`{}` needs {}, which it isn't allowed",
-                dependency.name,
-                missing.join(", ")
-            ),
-        )
-        .primary(dependency.allow_span, "what it's allowed")
-        .note("A dependency's `allow` covers it and every package it pulls in: what they can do by themselves has to fit inside it.");
+        let wanted: Vec<&'static str> = needed.keys().copied().collect();
+        let mut diagnostic = match dependency.path() {
+            // Read in place: it has no version, so what its code needs
+            // is caught here, at every check, not at an upgrade.
+            Some(_) => Diagnostic::error(
+                "E0776",
+                format!(
+                    "`{}` needs {}, which this project doesn't allow it",
+                    dependency.name,
+                    missing.join(", ")
+                ),
+            )
+            .primary(dependency.allow_span, "the line to change")
+            .note("A library read from its folder is checked whenever this project is: what its code can do by itself, with everything it pulls in, has to fit its `allow`."),
+            None => Diagnostic::error(
+                "E0715",
+                format!(
+                    "`{}` needs {}, which it isn't allowed",
+                    dependency.name,
+                    missing.join(", ")
+                ),
+            )
+            .primary(dependency.allow_span, "what it's allowed")
+            .note("A dependency's `allow` covers it and every package it pulls in: what they can do by themselves has to fit inside it."),
+        };
         for capability in &missing {
             let (chain, used) = &needed[capability];
             diagnostic = diagnostic.secondary(
@@ -587,12 +602,26 @@ pub fn check(
                 format!("{chain}: {capability} through `{}`", used.through),
             );
         }
-        diagnostics.push(diagnostic.help(format!(
-            "grant it with `skate package add {} {} --allow {}`, or don't use it",
-            dependency.name,
-            dependency.git,
-            needed.keys().copied().collect::<Vec<_>>().join(",")
-        )));
+        let help = match dependency.path() {
+            Some(path) => {
+                let list = wanted
+                    .iter()
+                    .map(|c| format!("'{c}'"))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                format!(
+                    "if it should, grant it here: `'{}' = {{ path = '{path}', allow = [{list}] }}`; otherwise take the call out of `{}`",
+                    dependency.name, dependency.name
+                )
+            }
+            None => format!(
+                "grant it with `skate package add {} {} --allow {}`, or don't use it",
+                dependency.name,
+                dependency.source_argument(),
+                wanted.join(",")
+            ),
+        };
+        diagnostics.push(diagnostic.help(help));
     }
     diagnostics
 }

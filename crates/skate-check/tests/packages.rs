@@ -36,6 +36,7 @@ fn setup(home: &Path, project: &Path, index: &str) -> String {
 
 fn lock(project: &Path, hash: &str) {
     Lock {
+        paths: vec![],
         packages: vec![Locked {
             name: "@acme.billing".into(),
             version: skate_config::Version::parse("1.4.0").unwrap(),

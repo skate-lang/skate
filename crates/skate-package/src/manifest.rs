@@ -2,9 +2,10 @@
 //! rest of the file (its comments, its order, its layout) stays as its
 //! author wrote it.
 
-/// The entry for `name`, as one line.
-pub fn entry(name: &str, git: &str, at: &str, allow: &[String]) -> String {
-    let mut line = format!("'{name}' = {{ git = '{git}', {at}");
+/// The entry for `name`, as one line: `source` is what it comes from,
+/// `git = '…', version = '…'` or `path = '…'`.
+pub fn entry(name: &str, source: &str, allow: &[String]) -> String {
+    let mut line = format!("'{name}' = {{ {source}");
     if !allow.is_empty() {
         let list = allow
             .iter()

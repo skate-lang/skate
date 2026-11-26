@@ -4,7 +4,7 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use skate_cli::{CommonArgs, exit};
-use skate_package::Options;
+use skate_package::{Adding, Options};
 
 /// Add, remove, fetch and upgrade a project's packages
 ///
@@ -30,15 +30,21 @@ struct Args {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Add a package, or change its version: `add @acme.billing <git url> [1.4.0]`
+    /// Add a package, or change its version: `add @acme.billing <git url> [1.4.0]`,
+    /// or `add @local.shared --path ../shared` for a library beside this project
     Add {
         /// `@scope.name`
         name: String,
         /// The repository: `https://…` or `ssh://…`
-        git: String,
+        #[arg(required_unless_present = "path")]
+        git: Option<String>,
         /// A version (`1.4.0`, the tag `v1.4.0`) or a full commit; the
         /// newest accepted version when left out
         version: Option<String>,
+        /// Read the library from this folder, relative to the project's,
+        /// instead of fetching it: a path dependency
+        #[arg(long, conflicts_with_all = ["git", "version", "skip_release_age"])]
+        path: Option<String>,
         /// Grant capabilities without asking: `--allow network,files`
         #[arg(long, value_delimiter = ',')]
         allow: Option<Vec<String>>,
@@ -75,13 +81,19 @@ fn main() -> ExitCode {
             name,
             git,
             version,
+            path,
             allow,
             skip_release_age,
         } => skate_package::add(
             &root,
             &name,
-            &git,
-            version.as_deref(),
+            match (&path, &git) {
+                (Some(path), _) => Adding::Path(path),
+                (None, git) => Adding::Git {
+                    git: git.as_deref().unwrap_or_default(),
+                    at: version.as_deref(),
+                },
+            },
             &Options {
                 allow,
                 skip_release_age: skip_release_age.then(|| name.clone()),

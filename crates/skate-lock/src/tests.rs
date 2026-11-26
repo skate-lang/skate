@@ -35,6 +35,7 @@ fn the_tree_hash_matches_its_vectors() {
 /// Its git URL holds a quote and a backslash, which JSON escapes.
 fn sample() -> Lock {
     Lock {
+        paths: vec![],
         packages: vec![
             Locked {
                 name: "@acme.tax".into(),
@@ -207,5 +208,48 @@ fn a_lock_it_cant_read_is_refused() {
     assert_eq!(
         Lock::parse("{\"packages\": []}").unwrap_err(),
         "skate.lock is damaged: it has no `version`; delete it and run `skate package fetch` to write it again"
+    );
+}
+
+/// A path dependency is locked by its name and folder alone, with no
+/// version, commit or hash, and sorted by name among the packages from
+/// git: `@acme.shared` falls between `@acme.billing` and `@acme.tax`,
+/// where writing the two kinds one after the other would put it last.
+#[test]
+fn a_path_dependency_is_locked_by_its_folder() {
+    let mut lock = sample();
+    lock.paths.push(LockedPath {
+        name: "@acme.shared".into(),
+        path: "../shared".into(),
+    });
+    let text = lock.render();
+    let names: Vec<&str> = text
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("\"name\": "))
+        .collect();
+    assert_eq!(
+        names,
+        ["\"@acme.billing\",", "\"@acme.shared\",", "\"@acme.tax\","]
+    );
+    assert!(
+        text.contains(
+            "    },\n    {\n      \"name\": \"@acme.shared\",\n      \"path\": \"../shared\"\n    },\n"
+        ),
+        "{text}"
+    );
+    let read = Lock::parse(&text).unwrap();
+    assert_eq!(
+        read.get_path("@acme.shared"),
+        Some(&LockedPath {
+            name: "@acme.shared".into(),
+            path: "../shared".into(),
+        })
+    );
+    assert!(read.get("@acme.shared").is_none());
+    assert_eq!(read.render(), text);
+    assert_eq!(
+        Lock::parse("{\"version\": 2, \"packages\": [{\"name\": \"@acme.shared\", \"path\": 3}]}")
+            .unwrap_err(),
+        "skate.lock is damaged: a path dependency has no `name`, or its `path` isn't text; delete it and run `skate package fetch` to write it again"
     );
 }

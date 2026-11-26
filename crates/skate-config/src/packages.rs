@@ -35,6 +35,8 @@ pub struct PackageSettings {
     pub capabilities: Vec<String>,
     /// Where the table is, for diagnostics.
     pub span: Span,
+    /// Where `name`'s value is written.
+    pub name_at: Span,
 }
 
 /// `MAJOR.MINOR.PATCH`, numbers without leading zeros.
@@ -95,17 +97,59 @@ impl std::fmt::Display for Version {
 pub struct Dependency {
     /// `@acme.billing`.
     pub name: String,
-    /// The repository: `https://…` or `ssh://…` (or `git@host:path`).
-    pub git: String,
-    /// What to fetch from it.
-    pub at: Revision,
+    /// Where its code comes from.
+    pub source: Source,
     /// The capabilities granted to it and everything it pulls in.
     pub allow: Vec<String>,
     /// The entry's key, for diagnostics.
     pub span: Span,
     /// The `allow` list (or the entry, when it has none).
     pub allow_span: Span,
+    /// Where its source is written: `path`'s value, or `git`'s.
+    pub source_span: Span,
 }
+
+impl Dependency {
+    /// Its repository and what to fetch from it, for a git dependency.
+    pub fn git(&self) -> Option<(&str, &Revision)> {
+        match &self.source {
+            Source::Git { git, at } => Some((git, at)),
+            Source::Path(_) => None,
+        }
+    }
+
+    /// The folder it's read from, as written, for a path dependency.
+    pub fn path(&self) -> Option<&str> {
+        match &self.source {
+            Source::Path(path) => Some(path),
+            Source::Git { .. } => None,
+        }
+    }
+
+    /// Its source as `skate package add` takes it: `<git url>`, or
+    /// `--path ../shared`.
+    pub fn source_argument(&self) -> String {
+        match &self.source {
+            Source::Git { git, .. } => git.clone(),
+            Source::Path(path) => format!("--path {path}"),
+        }
+    }
+}
+
+/// Where a dependency's code comes from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Source {
+    /// A repository (`https://…`, `ssh://…` or `git@host:path`), and the
+    /// version or commit to fetch from it.
+    Git { git: String, at: Revision },
+    /// A library project's folder, relative to the folder holding this
+    /// `skate.toml`, read in place.
+    Path(String),
+}
+
+/// The namespace for code that's never published: a path dependency's,
+/// by convention. No published package may use it.
+pub const LOCAL: &str = "@local";
 
 /// A version tag (`v1.4.0`) or a full commit.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -158,6 +202,7 @@ impl Reader {
     /// `[package]`.
     pub(crate) fn package(&mut self, table: &DeTable<'_>, at: Range<usize>) {
         let mut name = None;
+        let mut name_at = at.clone();
         let mut version = None;
         let mut exports = None;
         let mut capabilities = Vec::new();
@@ -180,6 +225,7 @@ impl Reader {
                         );
                     } else {
                         name = Some(text.to_string());
+                        name_at = span.clone();
                     }
                 }
                 ("version", DeValue::String(text)) => match Version::parse(text) {
@@ -270,6 +316,7 @@ impl Reader {
                 exports,
                 capabilities,
                 span: self.span(at),
+                name_at: self.span(name_at),
             });
         }
     }
@@ -299,21 +346,24 @@ impl Reader {
                 self.dependency_problem(
                     value.span(),
                     &format!("`{name}` needs a source"),
-                    "give its repository and version: `{ git = 'https://…', version = '1.4.0' }` (a registry comes later)",
+                    "give its repository and version, `{ git = 'https://…', version = '1.4.0' }`, or its folder, `{ path = '../shared' }` (a registry comes later)",
                 );
                 continue;
             };
             let mut git = None;
+            let mut path = None;
             let mut version = None;
             let mut commit = None;
             let mut allow = Vec::new();
             let mut allow_span = key_span.clone();
+            let mut source_span = value.span();
             for (field, field_value) in entry {
                 let span = field_value.span();
                 match (field.get_ref().as_ref(), field_value.get_ref()) {
                     ("git", DeValue::String(url)) => {
                         if is_git_url(url) {
                             git = Some(url.to_string());
+                            source_span = span;
                         } else {
                             self.dependency_problem(
                                 span,
@@ -322,6 +372,17 @@ impl Reader {
                             );
                         }
                     }
+                    ("path", DeValue::String(text)) => match path_problem(text) {
+                        None => {
+                            path = Some(text.to_string());
+                            source_span = span;
+                        }
+                        Some(problem) => self.dependency_problem(
+                            span,
+                            problem,
+                            "write the library's folder relative to the folder holding this `skate.toml`, with `/` between folders: `path = '../shared'`",
+                        ),
+                    },
                     ("version", DeValue::String(text)) => match Version::parse(text) {
                         Some(parsed) => version = Some(parsed),
                         None => self.dependency_problem(
@@ -349,37 +410,70 @@ impl Reader {
                         field.span(),
                         other,
                         Some(&name),
-                        &["git", "version", "commit", "allow"],
+                        &["git", "path", "version", "commit", "allow"],
                     ),
                 }
             }
-            let Some(git) = git else {
-                self.dependency_problem(
-                    value.span(),
-                    &format!("`{name}` has no `git` source"),
-                    "give its repository: `git = 'https://…'` (packages without one will come from the registry, which isn't available yet)",
-                );
-                continue;
-            };
-            let at = match (version, commit) {
-                (Some(version), None) => Revision::Version(version),
-                (None, Some(commit)) => Revision::Commit(commit),
-                _ => {
+            let has = |key: &str| entry.iter().any(|(k, _)| k.get_ref().as_ref() == key);
+            let source = if has("path") {
+                if has("git") || has("version") || has("commit") {
                     self.dependency_problem(
                         value.span(),
-                        &format!("`{name}` names one version or one commit"),
-                        "write `version = '1.4.0'` (the tag `v1.4.0`) or `commit = '…'`, not both",
+                        &format!(
+                            "`{name}` is read from its folder, so it has no repository or version"
+                        ),
+                        &format!(
+                            "keep `path` and `allow`, and remove `git`, `version` and `commit`: `'{name}' = {{ path = '…' }}`"
+                        ),
                     );
                     continue;
                 }
+                let Some(path) = path else {
+                    continue;
+                };
+                Source::Path(path)
+            } else {
+                if name.starts_with(&format!("{LOCAL}.")) {
+                    self.dependency_problem(
+                        key_span.clone(),
+                        &format!("`{name}` is never published, so it can't come from a repository"),
+                        &format!(
+                            "`@local` names code read from a folder: depend on it with `'{name}' = {{ path = '../…' }}`, or use the name its author published it under"
+                        ),
+                    );
+                    continue;
+                }
+                let Some(git) = git else {
+                    if !has("git") {
+                        self.dependency_problem(
+                            value.span(),
+                            &format!("`{name}` has no `git` or `path` source"),
+                            "give its repository, `git = 'https://…'`, or its folder, `path = '../shared'` (packages without either will come from the registry, which isn't available yet)",
+                        );
+                    }
+                    continue;
+                };
+                let at = match (version, commit) {
+                    (Some(version), None) => Revision::Version(version),
+                    (None, Some(commit)) => Revision::Commit(commit),
+                    _ => {
+                        self.dependency_problem(
+                            value.span(),
+                            &format!("`{name}` names one version or one commit"),
+                            "write `version = '1.4.0'` (the tag `v1.4.0`) or `commit = '…'`, not both",
+                        );
+                        continue;
+                    }
+                };
+                Source::Git { git, at }
             };
             self.dependencies.push(Dependency {
                 name,
-                git,
-                at,
+                source,
                 allow,
                 span: self.span(key_span),
                 allow_span: self.span(allow_span),
+                source_span: self.span(source_span),
             });
         }
         // The TOML parser sorts a table's keys; keep the file's order.
@@ -447,9 +541,49 @@ impl Reader {
     fn dependency_problem(&mut self, at: Range<usize>, message: &str, help: &str) {
         let diagnostic = Diagnostic::error("E0713", message.to_string())
             .primary(self.span(at), "in `[dependencies]`")
-            .note("Each dependency is a package name with its source: a git repository and one exact version or commit, and the capabilities it's allowed.")
+            .note("Each dependency is a package name with its source, a git repository and one exact version or commit or a library's folder (`path`), and the capabilities it's allowed.")
             .help(help.to_string());
         self.diagnostics.push(diagnostic);
+    }
+}
+
+/// What's wrong with a path dependency's `path`, if anything: it's
+/// relative to the folder holding `skate.toml`, with `/` between folders,
+/// so the project means the same on every machine that checks it out.
+fn path_problem(text: &str) -> Option<&'static str> {
+    if text.is_empty() {
+        Some("`path` is empty")
+    } else if text.starts_with('/') || text.as_bytes().get(1) == Some(&b':') {
+        Some("`path` is relative to this `skate.toml`, not absolute")
+    } else if text.starts_with('~') {
+        Some("`path` is relative to this `skate.toml`, not to a home folder")
+    } else if text.contains('\\') {
+        Some("`path` separates folders with `/`")
+    } else {
+        None
+    }
+}
+
+/// `base` joined with `path` and tidied without reading the disk: `.`
+/// dropped, and `..` taking away the folder before it where there is
+/// one. `../shared` from `../app` is `../app/../shared`, which is
+/// `../shared`. A path dependency's path in the lock is written this
+/// way, relative to the project the lock is beside.
+pub fn normalize_path(base: &str, path: &str) -> String {
+    let mut parts: Vec<&str> = Vec::new();
+    for part in base.split('/').chain(path.split('/')) {
+        match part {
+            "" | "." => {}
+            ".." if parts.last().is_some_and(|p| *p != "..") => {
+                parts.pop();
+            }
+            other => parts.push(other),
+        }
+    }
+    if parts.is_empty() {
+        ".".to_string()
+    } else {
+        parts.join("/")
     }
 }
 

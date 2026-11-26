@@ -284,6 +284,40 @@ fn message_file_codes(example: &str) -> Vec<String> {
         .collect()
 }
 
+/// The diagnostic codes a project's path dependencies produce when
+/// they're read: the example's files, `// file: skate.toml` the
+/// project's and `// file: ../shared/skate.toml` a library's beside it,
+/// are written to a folder of their own first.
+fn path_codes(example: &str) -> Vec<String> {
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let base = std::env::temp_dir().join(format!("skate-paths-{}-{n}", std::process::id()));
+    let project = base.join("app");
+    let _ = std::fs::remove_dir_all(&base);
+    let mut files: Vec<(String, String)> = Vec::new();
+    for line in example.lines() {
+        if let Some(path) = line.strip_prefix("// file: ") {
+            files.push((path.to_string(), String::new()));
+        } else if let Some((_, text)) = files.last_mut() {
+            text.push_str(line);
+            text.push('\n');
+        }
+    }
+    for (path, text) in &files {
+        let at = project.join(path);
+        std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+        std::fs::write(&at, text).unwrap();
+    }
+    let toml = &files.iter().find(|(p, _)| p == "skate.toml").unwrap().1;
+    let mut sources = skate_diagnostics::Files::new();
+    let file = sources.add("skate.toml", toml.as_str());
+    let (settings, mut problems) = skate_config::parse(toml, file);
+    let (_, unread) = skate_lock::read_path_libraries(&project, &settings, &mut sources);
+    problems.extend(unread);
+    let _ = std::fs::remove_dir_all(&base);
+    problems.into_iter().map(|d| d.code).collect()
+}
+
 /// The diagnostic codes `skate.toml` with this text produces.
 fn config_codes(example: &str) -> Vec<String> {
     let file = skate_diagnostics::Files::new().add("skate.toml", example);
@@ -407,7 +441,7 @@ fn parameter_codes(example: &str) -> Vec<String> {
     // What the code needs, against what the project declares and allows.
     if !codes
         .iter()
-        .any(|c| c.starts_with('E') && c != "E0714" && c != "E0715")
+        .any(|c| c.starts_with('E') && !["E0714", "E0715", "E0776"].contains(&c.as_str()))
     {
         codes.extend(
             skate_semantics::capabilities::check(&program, &analysis, &config)
@@ -547,8 +581,11 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
         // A profile's parameters read against the program: both files.
         let parameters = matches!(
             &code[..],
-            "E0708" | "E0709" | "E0711" | "E0714" | "E0715" | "E0716" | "E0719" | "E0769"
+            "E0708" | "E0709" | "E0711" | "E0714" | "E0715" | "E0716" | "E0719" | "E0769" | "E0776"
         );
+        // A path dependency's, from the library's folder beside the
+        // project.
+        let paths = matches!(&code[..], "E0773" | "E0774" | "E0775");
         // Found only when the server loads the program, from what its
         // constants hold.
         let loaded = *code == "E0720";
@@ -566,6 +603,8 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
         let codes_for = |example: &str, semantic: bool| {
             if doc {
                 doc_codes(example)
+            } else if paths {
+                path_codes(example)
             } else if message_file {
                 message_file_codes(example)
             } else if init {

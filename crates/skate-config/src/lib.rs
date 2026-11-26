@@ -36,7 +36,8 @@ pub use commands::{
     CommandEntry, CommandGrants, DEFAULT_MAXIMUM as DEFAULT_COMMANDS_MAXIMUM, command_entry_problem,
 };
 pub use packages::{
-    CAPABILITIES, Dependency, PackagePolicy, PackageSettings, Revision, Version, is_package_name,
+    CAPABILITIES, Dependency, LOCAL, PackagePolicy, PackageSettings, Revision, Source, Version,
+    is_package_name, normalize_path,
 };
 pub use proxies::{ForwardedHeader, Proxies, ProxyKind, TrustedProxy};
 
@@ -865,6 +866,9 @@ pub struct ProjectSettings {
     pub source: String,
     /// Relative to `source`.
     pub entrypoint: String,
+    /// Where `skate`'s value is written, when it is: a path dependency's
+    /// has to equal its dependent's, and the error shows both.
+    pub skate_at: Option<Span>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -2514,6 +2518,7 @@ impl Reader {
             },
             source: self.text("project.source", None),
             entrypoint: self.text("project.entrypoint", None),
+            skate_at: self.skate_at.clone().map(|at| self.span(at)),
         };
         let mut names = vec![DEVELOPMENT.to_string(), PRODUCTION.to_string()];
         for (name, _) in &self.declared {

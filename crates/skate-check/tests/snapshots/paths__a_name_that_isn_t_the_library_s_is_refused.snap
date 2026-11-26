@@ -1,0 +1,20 @@
+---
+source: crates/skate-check/tests/paths.rs
+expression: shown
+---
+error[E0773]: the library in `../shared` is `@local.shared`, not `@local.common`
+  ╭▸ skate.toml:8:1
+  │
+8 │ '@local.common' = { path = '../shared' }
+  │ ━━━━━━━━━━━━━━━ the name this project imports it by
+  │
+  ⸬  ../shared/skate.toml:6:8
+  │
+6 │ name = '@local.shared'
+  │        ─────────────── the library's own name
+  │
+  ├ note: A library has one name, its `[package] name`, which every import and every dependent's `[dependencies]` key writes the same way.
+  ╰ help: copy the library's name: `'@local.shared' = { path = '../shared' }`
+
+For more detail on why, run `skate explain E0773`.
+checked 0 files: 1 error (code not checked: a path dependency can't be read)

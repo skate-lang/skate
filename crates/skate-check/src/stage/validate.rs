@@ -23,15 +23,28 @@ pub struct Validated {
     pub valid: bool,
     /// The project's `skate.toml` in `files`, for fixes to reach it.
     pub config: Option<FileId>,
-    /// Whether this Skate refused the project, so only its settings were
-    /// checked.
-    pub refused: bool,
+    /// Why only the project's settings were checked, when they were:
+    /// this Skate can't run it, or a path dependency can't be read.
+    pub refused: Option<&'static str>,
 }
 
 pub fn run(sources: &Sources) -> Result<Validated, String> {
     match sources.project()? {
         Found::Project(project) => in_project(sources, &project),
         Found::Refused => Ok(refused(sources)),
+        Found::Unreadable {
+            files,
+            config,
+            diagnostics,
+        } => Ok(Validated {
+            files,
+            ids: BTreeMap::new(),
+            diagnostics,
+            program: None,
+            valid: false,
+            config: Some(config),
+            refused: Some("a path dependency can't be read"),
+        }),
         Found::None => Ok(syntax_only(sources)),
     }
 }
@@ -53,7 +66,7 @@ fn refused(sources: &Sources) -> Validated {
         program: None,
         valid: false,
         config: Some(file),
-        refused: true,
+        refused: Some("this Skate can't run the project"),
     }
 }
 
@@ -86,6 +99,34 @@ fn in_project(sources: &Sources, project: &skate_semantics::Project) -> Result<V
         })
     };
     diagnostics.extend(analysis.diagnostics.iter().filter(|d| wanted(d)).cloned());
+    // A library read in place through a path dependency is edited beside
+    // this project, and its errors stop this one from running, so they're
+    // reported here as well as by its own `skate check`.
+    let local: Vec<FileId> = program
+        .infos
+        .iter()
+        .filter(|info| {
+            info.package.as_ref().is_some_and(|name| {
+                project
+                    .packages
+                    .iter()
+                    .any(|p| &p.info.name == name && p.path.is_some())
+            })
+        })
+        .map(|info| info.id)
+        .collect();
+    diagnostics.extend(
+        analysis
+            .diagnostics
+            .iter()
+            .filter(|d| {
+                d.level == Level::Error
+                    && !wanted(d)
+                    && d.primary_span()
+                        .is_some_and(|span| local.contains(&span.file))
+            })
+            .cloned(),
+    );
     diagnostics.extend(standard_library_errors(&program, &analysis.diagnostics));
     let valid = !syntax_errors && !analysis.diagnostics.iter().any(|d| d.level == Level::Error);
     // The ```sk8 examples in the requested files' doc comments, once the
@@ -143,7 +184,7 @@ fn in_project(sources: &Sources, project: &skate_semantics::Project) -> Result<V
         program: Some((program, analysis)),
         valid,
         config,
-        refused: false,
+        refused: None,
     })
 }
 
@@ -165,7 +206,7 @@ fn syntax_only(sources: &Sources) -> Validated {
         program: None,
         valid: false,
         config: None,
-        refused: false,
+        refused: None,
     }
 }
 

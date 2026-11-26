@@ -770,7 +770,15 @@ fn the_example_is_a_valid_file_of_defaults() {
     let (config, problems) = check(&uncommented);
     assert_eq!(problems, "", "{uncommented}");
     let (defaults, _) = check("");
-    assert_eq!(config.project, defaults.project);
+    // The same settings; only the example says where `skate` is written.
+    assert!(config.project.skate_at.is_some());
+    assert_eq!(
+        crate::ProjectSettings {
+            skate_at: None,
+            ..config.project.clone()
+        },
+        defaults.project
+    );
     for name in ["development", "production"] {
         let (written, default) = (
             config.profile(name).unwrap(),

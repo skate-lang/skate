@@ -179,7 +179,9 @@ impl NoApp {
 pub struct CompiledPackage {
     pub name: String,
     pub version: String,
-    /// Its tree hash (`docs/0.3/tools/lock-file.md`).
+    /// Its tree hash (`docs/0.3/tools/lock-file.md`); empty for a
+    /// library read in place through a path dependency, which the lock
+    /// records by its folder alone.
     pub hash: String,
     pub capabilities: Vec<String>,
 }

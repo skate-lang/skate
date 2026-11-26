@@ -70,6 +70,28 @@ impl Sources {
         {
             return Ok(Found::Refused);
         }
+        // A path dependency that can't be read is reported against this
+        // `skate.toml`'s line, before any code is: the program can't be
+        // put together without it.
+        if settings.dependencies.iter().any(|d| d.path().is_some()) {
+            let root = match config.path.parent() {
+                Some(folder) if !folder.as_os_str().is_empty() => folder.to_path_buf(),
+                _ => PathBuf::from("."),
+            };
+            let (_, unread) = skate_lock::read_path_libraries(&root, &settings, &mut files);
+            if unread
+                .iter()
+                .any(|d| d.level == skate_diagnostics::Level::Error)
+            {
+                let mut diagnostics = problems;
+                diagnostics.extend(unread);
+                return Ok(Found::Unreadable {
+                    files,
+                    config: file,
+                    diagnostics,
+                });
+            }
+        }
         Project::from_settings(&config.path, &settings).map(Found::Project)
     }
 
@@ -127,6 +149,13 @@ pub enum Found {
     /// A project this Skate can't run (another version, or none named):
     /// only its settings are checked, so the fix can reach them.
     Refused,
+    /// A project one of whose path dependencies can't be read: its
+    /// settings' problems and those, with the files they're in.
+    Unreadable {
+        files: skate_diagnostics::Files,
+        config: skate_diagnostics::FileId,
+        diagnostics: Vec<skate_diagnostics::Diagnostic>,
+    },
     None,
 }
 

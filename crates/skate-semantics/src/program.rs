@@ -443,12 +443,23 @@ impl Program {
                 let relative = path.strip_prefix(&package.source_root).unwrap_or(&path);
                 // Not `<@…>`: that marks the standard library's files,
                 // which a log entry skips to find the app's line.
-                let display = format!(
-                    "{} {}/{}",
-                    package.info.name,
-                    package.info.version,
-                    relative.display()
-                );
+                let display = match &package.path {
+                    Some(folder) => path
+                        .strip_prefix(&package.root)
+                        .map(|inside| {
+                            skate_config::normalize_path(
+                                folder,
+                                &inside.to_string_lossy().replace('\\', "/"),
+                            )
+                        })
+                        .unwrap_or_else(|_| path.display().to_string()),
+                    None => format!(
+                        "{} {}/{}",
+                        package.info.name,
+                        package.info.version,
+                        relative.display()
+                    ),
+                };
                 program.add_package_file(&package.info.name, &local, &display, text);
             }
         }
@@ -573,7 +584,11 @@ fn collect(dir: &Path, found: &mut Vec<PathBuf>) -> Result<(), String> {
     for entry in entries.flatten() {
         let path = entry.path();
         if path.is_dir() {
-            if !entry.file_name().to_string_lossy().starts_with('.') {
+            // A folder with a `skate.toml` of its own is another project:
+            // a file belongs to the nearest one above it.
+            if !entry.file_name().to_string_lossy().starts_with('.')
+                && !path.join("skate.toml").is_file()
+            {
                 collect(&path, found)?;
             }
         } else if path.extension().is_some_and(|extension| extension == "sk8") {
@@ -664,9 +679,14 @@ pub struct PackageSource {
     pub root: PathBuf,
     /// Its `source` directory in the package cache.
     pub source_root: PathBuf,
-    /// Its tree hash and inferred capabilities, from `skate.lock`.
+    /// Its tree hash and inferred capabilities, from `skate.lock`; empty
+    /// for a library read in place, whose files change with every edit.
     pub hash: String,
     pub locked_capabilities: Vec<String>,
+    /// For a library read through a path dependency, its folder relative
+    /// to the project's (`../shared`): its files are named from it in
+    /// messages, so an editor can open them.
+    pub path: Option<String>,
 }
 
 impl Project {
@@ -753,10 +773,18 @@ impl Project {
             .into_iter()
             .map(|installed| {
                 let manifest = installed.config.package.as_ref();
+                let (hash, locked_capabilities, path) = match &installed.origin {
+                    skate_lock::Origin::Locked(locked) => {
+                        (locked.hash.clone(), locked.capabilities.clone(), None)
+                    }
+                    skate_lock::Origin::Path(path) => {
+                        (String::new(), Vec::new(), Some(path.clone()))
+                    }
+                };
                 PackageSource {
                     info: PackageInfo {
-                        name: installed.locked.name.clone(),
-                        version: installed.locked.version.to_string(),
+                        name: installed.name.clone(),
+                        version: installed.version.to_string(),
                         exports: manifest.map(|p| p.exports.clone()).unwrap_or_default(),
                         dependencies: installed
                             .config
@@ -766,10 +794,11 @@ impl Project {
                             .collect(),
                         capabilities: manifest.map(|p| p.capabilities.clone()).unwrap_or_default(),
                     },
-                    root: installed.root.clone(),
                     source_root: installed.root.join(&installed.config.project.source),
-                    hash: installed.locked.hash.clone(),
-                    locked_capabilities: installed.locked.capabilities.clone(),
+                    root: installed.root,
+                    hash,
+                    locked_capabilities,
+                    path,
                 }
             })
             .collect();

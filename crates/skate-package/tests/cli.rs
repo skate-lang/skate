@@ -79,6 +79,26 @@ impl World {
         format!("file://{}", repo.display())
     }
 
+    /// A library project `name` in the folder `folder` beside the app,
+    /// read in place by a path dependency: `files` are its `src` files,
+    /// and `extra` the end of its `skate.toml`.
+    fn library(&self, folder: &str, name: &str, files: &[(&str, &str)], extra: &str) -> PathBuf {
+        let dir = self._dir.path().join(folder);
+        std::fs::create_dir_all(dir.join("src")).unwrap();
+        for (path, text) in files {
+            std::fs::write(dir.join("src").join(path), text).unwrap();
+        }
+        std::fs::write(
+            dir.join("skate.toml"),
+            format!(
+                "[project]\nskate = '{}'\n\n[package]\nname = '{name}'\nversion = '0.0.0'\nexports = ['index']\n{extra}",
+                skate_config::toolchain()
+            ),
+        )
+        .unwrap();
+        dir
+    }
+
     fn run(&self, args: &[&str]) -> Output {
         Command::new(env!("CARGO_BIN_EXE_skate-package"))
             .args(args)
@@ -756,6 +776,218 @@ fn skate_package_leaves_an_inherited_git_dir_alone() {
     assert_eq!(
         std::fs::read_to_string(main.join(".git/config")).unwrap(),
         config
+    );
+}
+
+/// `add --path` reads the library's manifest in place, shows what its
+/// code needs with the line that needs it, takes `--allow`, and writes
+/// the line; the lock records the library by its folder alone. Nothing
+/// is fetched: the package cache stays empty.
+// describes: "tools/packages#path-dependencies"
+#[test]
+fn a_library_is_added_by_its_path() {
+    let world = World::new();
+    world.library(
+        "shared",
+        "@local.shared",
+        &[("index.sk8", MAKES_CLIENT)],
+        "",
+    );
+    let output = world.run(&["add", "@local.shared", "--path", "../shared"]);
+    assert!(!output.status.success());
+    let message = stderr(&output);
+    assert!(
+        message.contains("`@local.shared` needs capabilities it isn't allowed: network."),
+        "{message}"
+    );
+    assert!(
+        message.contains("@local.shared: network  HttpClient.configure  ../shared/src/index.sk8:2"),
+        "{message}"
+    );
+    assert!(
+        message.contains("skate package add @local.shared --path ../shared --allow network"),
+        "{message}"
+    );
+    assert!(world.lock().is_empty(), "nothing is written when refused");
+
+    let output = world.run(&[
+        "add",
+        "@local.shared",
+        "--path",
+        "../shared",
+        "--allow",
+        "network",
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("@local.shared ../shared  network"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(
+        world
+            .manifest()
+            .contains("'@local.shared' = { path = '../shared', allow = ['network'] }\n"),
+        "{}",
+        world.manifest()
+    );
+    assert_eq!(
+        world.lock(),
+        "{\n  \"version\": 2,\n  \"packages\": [\n    {\n      \"name\": \"@local.shared\",\n      \"path\": \"../shared\"\n    }\n  ]\n}\n"
+    );
+    assert!(!world.home.join("packages").exists());
+
+    // `upgrade` has no versions to look for, and says so; `remove` is
+    // as for any package.
+    let output = world.run(&["upgrade"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains(
+            "@local.shared: read from its folder, ../shared, so it has no versions to upgrade"
+        ),
+        "{}",
+        stderr(&output)
+    );
+    let output = world.run(&["remove", "@local.shared"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(!world.manifest().contains("@local.shared"));
+    assert!(!world.lock().contains("@local.shared"));
+}
+
+/// The name given has to be the library's own, and the error shows both.
+#[test]
+fn a_library_is_added_by_its_own_name() {
+    let world = World::new();
+    world.library("shared", "@local.shared", &[("index.sk8", PURE)], "");
+    let output = world.run(&["add", "@local.common", "--path", "../shared"]);
+    assert!(!output.status.success());
+    let message = stderr(&output);
+    assert!(
+        message.contains("the library in `../shared` is `@local.shared`, not `@local.common`"),
+        "{message}"
+    );
+    assert!(!world.manifest().contains("@local"), "{}", world.manifest());
+}
+
+/// A library's own git dependencies resolve with the app's and lock in
+/// the app's lock; a library it reaches by path is found from its own
+/// folder and locked from the app's. A grant on the library covers both.
+#[test]
+fn a_library_s_dependencies_lock_in_its_dependent_s_lock() {
+    let world = World::new();
+    let math = world.publish("@acme.math", "1.0.0", OLD, &[("index.sk8", PURE)], "");
+    world.library(
+        "libs/util",
+        "@local.util",
+        &[("index.sk8", MAKES_CLIENT)],
+        "",
+    );
+    world.library(
+        "shared",
+        "@local.shared",
+        &[(
+            "index.sk8",
+            "import @acme.math [double];\nimport @local.util [make];\nexport constant quadruple = (n: integer): integer => double(double(n)) + make() - 1;\n",
+        )],
+        &format!(
+            "\n[dependencies]\n'@acme.math' = {{ git = '{math}', version = '1.0.0' }}\n'@local.util' = {{ path = '../libs/util', allow = ['network'] }}\n"
+        ),
+    );
+    let output = world.run(&["add", "@local.shared", "--path", "../shared"]);
+    assert!(!output.status.success());
+    assert!(
+        stderr(&output).contains("@local.shared → @local.util: network"),
+        "{}",
+        stderr(&output)
+    );
+    let output = world.run(&[
+        "add",
+        "@local.shared",
+        "--path",
+        "../shared",
+        "--allow",
+        "network",
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let lock = world.lock();
+    let names: Vec<&str> = lock
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("\"name\": "))
+        .collect();
+    assert_eq!(
+        names,
+        ["\"@acme.math\",", "\"@local.shared\",", "\"@local.util\","]
+    );
+    assert!(lock.contains("\"path\": \"../shared\""), "{lock}");
+    assert!(lock.contains("\"path\": \"../libs/util\""), "{lock}");
+    assert!(
+        world
+            .home
+            .join("packages/acme.math")
+            .join(rev_parse(&world.repos.join("acme.math"), "v1.0.0"))
+            .is_dir()
+    );
+}
+
+/// A package fetched from git that depends on another by its path isn't
+/// a published package: the folder is on its author's machine. Refused,
+/// naming the line in its `skate.toml`.
+// describes: "tools/packages#path-dependencies"
+#[test]
+fn a_package_from_git_with_a_path_dependency_is_refused() {
+    let world = World::new();
+    let url = world.publish(
+        "@acme.wiki",
+        "1.0.0",
+        OLD,
+        &[("index.sk8", PURE)],
+        "\n[dependencies]\n'@local.shared' = { path = '../shared' }\n",
+    );
+    let output = world.run(&["add", "@acme.wiki", &url, "1.0.0"]);
+    assert!(!output.status.success());
+    assert!(
+        stderr(&output).contains(
+            "`@acme.wiki` depends on `@local.shared` by its path (its skate.toml, line 10), so it can't be used from git"
+        ),
+        "{}",
+        stderr(&output)
+    );
+    // And `@local` is never published: it can't be added from git.
+    let output = world.run(&["add", "@local.wiki", &url, "1.0.0"]);
+    assert!(!output.status.success());
+    assert!(
+        stderr(&output).contains("`@local.wiki` is never published, so it can't come from a repository: add it from its folder with `skate package add @local.wiki --path ../…`"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+/// One name, one source: a library read from its folder can't also be
+/// asked for from git.
+#[test]
+fn a_library_read_by_path_and_from_git_is_refused() {
+    let world = World::new();
+    let math = world.publish("@acme.math", "1.0.0", OLD, &[("index.sk8", PURE)], "");
+    world.library(
+        "shared",
+        "@local.shared",
+        &[("index.sk8", PURE)],
+        &format!("\n[dependencies]\n'@acme.math' = {{ git = '{math}', version = '1.0.0' }}\n"),
+    );
+    world.library("math", "@acme.math", &[("index.sk8", PURE)], "");
+    let text = format!(
+        "{}\n[dependencies]\n'@acme.math' = {{ path = '../math' }}\n'@local.shared' = {{ path = '../shared' }}\n",
+        world.manifest()
+    );
+    std::fs::write(world.project.join("skate.toml"), text).unwrap();
+    let output = world.run(&["fetch"]);
+    assert!(!output.status.success());
+    assert!(
+        stderr(&output).contains(&format!(
+            "`@local.shared` (in ../shared) asks for `@acme.math` from {math}, and it's read from ../math: one package comes from one source"
+        )),
+        "{}",
+        stderr(&output)
     );
 }
 

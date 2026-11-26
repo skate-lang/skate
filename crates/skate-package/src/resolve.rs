@@ -6,9 +6,10 @@
 //! copies.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use skate_config::{Config, Revision, Version};
+use skate_lock::PathLibrary;
 
 use crate::git::{Mirror, Tagged};
 
@@ -33,20 +34,62 @@ struct Wanted {
     by: String,
 }
 
-/// Resolves `project`'s dependencies and everything they pull in,
-/// fetching what isn't in the cache. `pinned` keeps a commit already in
-/// the lock for a version, so `fetch` reproduces it exactly.
-pub fn resolve(project: &Config, pinned: &skate_lock::Lock) -> Result<Vec<Resolved>, String> {
+/// What a project's dependencies resolve to: the packages fetched from
+/// git, and the libraries read in place.
+pub struct Resolution {
+    pub packages: Vec<Resolved>,
+    pub libraries: Vec<PathLibrary>,
+}
+
+/// Resolves the dependencies of the project at `root`, whose
+/// `skate.toml` is `text`, and everything they pull in, fetching what
+/// isn't in the cache. Path dependencies are read from their folders,
+/// and the git packages they list are chosen with the project's own.
+/// `pinned` keeps a commit already in the lock for a version, so `fetch`
+/// reproduces it exactly.
+pub fn resolve(
+    root: &Path,
+    text: &str,
+    project: &Config,
+    pinned: &skate_lock::Lock,
+) -> Result<Resolution, String> {
+    let libraries = skate_lock::read_path_libraries_text(root, text)?;
+    // One name, one folder: two libraries may name the same one only
+    // where both reach the same folder.
+    for (i, library) in libraries.iter().enumerate() {
+        if let Some(other) = libraries[i + 1..].iter().find(|o| o.name == library.name) {
+            return Err(format!(
+                "`{}` is read from two folders, {} and {}: one package comes from one source, so point every path dependency on it at the same folder",
+                library.name, library.path, other.path
+            ));
+        }
+    }
     let mut wanted: BTreeMap<String, Vec<Wanted>> = BTreeMap::new();
-    for dependency in &project.dependencies {
-        wanted
-            .entry(dependency.name.clone())
-            .or_default()
-            .push(Wanted {
-                git: dependency.git.clone(),
-                at: dependency.at.clone(),
-                by: "this project".to_string(),
-            });
+    let dependents = std::iter::once(("this project".to_string(), project)).chain(
+        libraries
+            .iter()
+            .map(|l| (format!("`{}` (in {})", l.name, l.path), &l.config)),
+    );
+    for (by, config) in dependents {
+        for dependency in &config.dependencies {
+            let Some((git, at)) = dependency.git() else {
+                continue;
+            };
+            if let Some(library) = libraries.iter().find(|l| l.name == dependency.name) {
+                return Err(format!(
+                    "{by} asks for `{}` from {git}, and it's read from {}: one package comes from one source, so depend on it by the same `path` everywhere",
+                    dependency.name, library.path
+                ));
+            }
+            wanted
+                .entry(dependency.name.clone())
+                .or_default()
+                .push(Wanted {
+                    git: git.to_string(),
+                    at: at.clone(),
+                    by: by.clone(),
+                });
+        }
     }
     let mut chosen: BTreeMap<String, Resolved> = BTreeMap::new();
     let mut mirrors: BTreeMap<String, Vec<Tagged>> = BTreeMap::new();
@@ -81,12 +124,21 @@ pub fn resolve(project: &Config, pinned: &skate_lock::Lock) -> Result<Vec<Resolv
                 }
             }
             for dependency in &resolved.config.dependencies {
+                let Some((git, at)) = dependency.git() else {
+                    unreachable!("a fetched package with a path dependency is refused")
+                };
+                if let Some(library) = libraries.iter().find(|l| l.name == dependency.name) {
+                    return Err(format!(
+                        "`{name}` {} asks for `{}` from {git}, and this project reads it from {}: one package comes from one source",
+                        resolved.version, dependency.name, library.path
+                    ));
+                }
                 let list = wanted.entry(dependency.name.clone()).or_default();
                 let by = format!("`{name}` {}", resolved.version);
-                if !list.iter().any(|w| w.by == by && w.git == dependency.git) {
+                if !list.iter().any(|w| w.by == by && w.git == git) {
                     list.push(Wanted {
-                        git: dependency.git.clone(),
-                        at: dependency.at.clone(),
+                        git: git.to_string(),
+                        at: at.clone(),
                         by,
                     });
                 }
@@ -98,7 +150,10 @@ pub fn resolve(project: &Config, pinned: &skate_lock::Lock) -> Result<Vec<Resolv
             break;
         }
     }
-    Ok(chosen.into_values().collect())
+    Ok(Resolution {
+        packages: chosen.into_values().collect(),
+        libraries,
+    })
 }
 
 /// The version (or commit) every requirement for `name` agrees on.
@@ -241,6 +296,16 @@ fn read_manifest(name: &str, dir: &std::path::Path) -> Result<Config, String> {
     {
         return Err(format!(
             "`{name}`'s skate.toml has mistakes; its author has to fix them"
+        ));
+    }
+    // A path dependency names a folder on its author's machine, which
+    // no one fetching the package has: a package that has one isn't
+    // published, whatever its repository holds.
+    if let Some(local) = read.config.dependencies.iter().find(|d| d.path().is_some()) {
+        let line = read.files.get(read.file).position(local.span.start).line;
+        return Err(format!(
+            "`{name}` depends on `{}` by its path (its skate.toml, line {line}), so it can't be used from git: a package with a path dependency isn't published. Its author has to publish `{}` and depend on it by a git source",
+            local.name, local.name
         ));
     }
     match &read.config.package {

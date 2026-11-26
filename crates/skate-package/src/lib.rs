@@ -13,9 +13,7 @@ use std::io::{BufRead, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
 use skate_config::{Config, Revision, Version};
-use skate_lock::{Lock, Locked};
-
-use resolve::Resolved;
+use skate_lock::{Lock, Locked, LockedPath};
 
 /// How a command was asked to run.
 #[derive(Default, Clone)]
@@ -76,12 +74,21 @@ fn parse(text: &str) -> Result<Config, String> {
     Ok(config)
 }
 
-/// `skate package add <name> <git> [<version or commit>]`.
+/// Where `add` takes a package from.
+#[derive(Debug, Clone, Copy)]
+pub enum Adding<'a> {
+    /// `<git url> [<version or commit>]`.
+    Git { git: &'a str, at: Option<&'a str> },
+    /// `--path ../shared`: a library's folder, read in place.
+    Path(&'a str),
+}
+
+/// `skate package add <name> <git> [<version or commit>]`, or
+/// `skate package add <name> --path <folder>`.
 pub fn add(
     root: &Path,
     name: &str,
-    git: &str,
-    at: Option<&str>,
+    source: Adding<'_>,
     options: &Options,
 ) -> Result<Outcome, String> {
     if !skate_config::is_package_name(name) || name.starts_with("@skate.") {
@@ -91,6 +98,32 @@ pub fn add(
     }
     let text = read_text(root)?;
     let config = parse(&text)?;
+    let existing_allow = config
+        .dependencies
+        .iter()
+        .find(|d| d.name == name)
+        .map(|d| d.allow.clone())
+        .unwrap_or_default();
+    let (git, at) = match source {
+        Adding::Git { git, at } => (git, at),
+        Adding::Path(path) => {
+            if path.contains('\'') {
+                return Err(format!(
+                    "`{path}` holds a `'`, which skate.toml can't hold in a path: rename the folder"
+                ));
+            }
+            let line = manifest::entry(name, &format!("path = '{path}'"), &existing_allow);
+            let changed = manifest::set(&text, name, &line);
+            let mut options = options.clone();
+            options.adding = Some(name.to_string());
+            return sync(root, &changed, &options);
+        }
+    };
+    if name.starts_with(&format!("{}.", skate_config::LOCAL)) {
+        return Err(format!(
+            "`{name}` is never published, so it can't come from a repository: add it from its folder with `skate package add {name} --path ../…`"
+        ));
+    }
     let revision = match at {
         Some(text) if text.len() == 40 && text.bytes().all(|b| b.is_ascii_hexdigit()) => {
             format!("commit = '{}'", text.to_ascii_lowercase())
@@ -123,13 +156,7 @@ pub fn add(
             format!("version = '{}'", chosen.version)
         }
     };
-    let existing_allow = config
-        .dependencies
-        .iter()
-        .find(|d| d.name == name)
-        .map(|d| d.allow.clone())
-        .unwrap_or_default();
-    let line = manifest::entry(name, git, &revision, &existing_allow);
+    let line = manifest::entry(name, &format!("git = '{git}', {revision}"), &existing_allow);
     let changed = manifest::set(&text, name, &line);
     let mut options = options.clone();
     options.adding = Some(name.to_string());
@@ -164,14 +191,22 @@ pub fn upgrade(root: &Path, write: bool, options: &Options) -> Result<Outcome, S
     let mut changed = text.clone();
     let minimum = config.package_policy.minimum_release_age;
     for dependency in &config.dependencies {
-        let Revision::Version(current) = dependency.at else {
+        let Some((git, at)) = dependency.git() else {
+            lines.push(format!(
+                "{}: read from its folder, {}, so it has no versions to upgrade",
+                dependency.name,
+                dependency.path().unwrap_or_default()
+            ));
+            continue;
+        };
+        let Revision::Version(current) = *at else {
             lines.push(format!(
                 "{}: pinned to a commit; change it with `skate package add`",
                 dependency.name
             ));
             continue;
         };
-        let tags = git::Mirror::open(&dependency.git)?.versions()?;
+        let tags = git::Mirror::open(git)?.versions()?;
         let accepted: Vec<&git::Tagged> = tags
             .iter()
             .filter(|t| old_enough(&t.published, minimum))
@@ -193,16 +228,15 @@ pub fn upgrade(root: &Path, write: bool, options: &Options) -> Result<Outcome, S
         }
         if let Some(v) = newest {
             line.push_str(&format!(
-                "; {v} is a new major version (`skate package add {} {} {v}`)",
-                dependency.name, dependency.git
+                "; {v} is a new major version (`skate package add {} {git} {v}`)",
+                dependency.name
             ));
         }
         lines.push(line);
         if write && let Some(v) = compatible {
             let entry = manifest::entry(
                 &dependency.name,
-                &dependency.git,
-                &format!("version = '{v}'"),
+                &format!("git = '{git}', version = '{v}'"),
                 &dependency.allow,
             );
             changed = manifest::set(&changed, &dependency.name, &entry);
@@ -233,11 +267,28 @@ fn old_enough(published: &str, minimum: std::time::Duration) -> bool {
 fn sync(root: &Path, text: &str, options: &Options) -> Result<Outcome, String> {
     let mut config = parse(text)?;
     let old = Lock::read(root)?.unwrap_or_default();
-    let resolved = resolve::resolve(&config, &old)?;
+    let resolve::Resolution {
+        packages: resolved,
+        libraries,
+    } = resolve::resolve(root, text, &config, &old)?;
     let mut lines = Vec::new();
 
-    // Capabilities: inferred from each package's code.
-    let inferred = infer(&resolved, &config)?;
+    // Capabilities: inferred from each package's code, and each library
+    // read in place. A library's own `capabilities` are its own
+    // `skate check`'s to confirm: it's edited beside this project, and
+    // only the grant here decides what it may do in it.
+    let (inferred, shown) = infer(&resolved, &libraries, &config)?;
+    let evidence_of = |chain: &str, used: &skate_semantics::capabilities::Use| {
+        let file = shown.get(used.file);
+        format!(
+            "{chain}: {}  {}  {}:{} (in `{}`)",
+            used.capability,
+            used.through,
+            file.name,
+            file.position(used.at.start).line,
+            used.function
+        )
+    };
     for package in &resolved {
         let declared: BTreeSet<&str> = package
             .config
@@ -303,8 +354,11 @@ fn sync(root: &Path, text: &str, options: &Options) -> Result<Outcome, String> {
     }
 
     // Grants: each direct dependency's subtree must fit what it's allowed.
-    let by_name: BTreeMap<&str, &Resolved> =
-        resolved.iter().map(|r| (r.name.as_str(), r)).collect();
+    let by_name: BTreeMap<&str, &Config> = resolved
+        .iter()
+        .map(|r| (r.name.as_str(), &r.config))
+        .chain(libraries.iter().map(|l| (l.name.as_str(), &l.config)))
+        .collect();
     let mut text = text.to_string();
     for dependency in config.dependencies.clone() {
         let mut needed: BTreeMap<&'static str, String> = BTreeMap::new();
@@ -315,15 +369,12 @@ fn sync(root: &Path, text: &str, options: &Options) -> Result<Outcome, String> {
                 continue;
             }
             for used in &inferred[&name] {
-                needed.entry(used.capability).or_insert_with(|| {
-                    format!(
-                        "{chain}: {}  {} (in `{}`)",
-                        used.capability, used.through, used.function
-                    )
-                });
+                needed
+                    .entry(used.capability)
+                    .or_insert_with(|| evidence_of(&chain, used));
             }
             if let Some(package) = by_name.get(name.as_str()) {
-                for child in &package.config.dependencies {
+                for child in &package.dependencies {
                     stack.push((child.name.clone(), format!("{chain} → {}", child.name)));
                 }
             }
@@ -358,13 +409,16 @@ fn sync(root: &Path, text: &str, options: &Options) -> Result<Outcome, String> {
                     && options.interactive
                     && confirm(&dependency.name, &missing, &evidence)?);
             if !confirmed {
+                let source = match dependency.git() {
+                    Some((git, _)) => format!("{git} …"),
+                    None => dependency.source_argument(),
+                };
                 return Err(format!(
-                    "`{}` needs capabilities it isn't allowed: {}.\n{}\nGrant them with `skate package add {} {} … --allow {}`, or don't use it",
+                    "`{}` needs capabilities it isn't allowed: {}.\n{}\nGrant them with `skate package add {} {source} --allow {}`, or don't use it",
                     dependency.name,
                     missing.join(", "),
                     evidence.join("\n"),
                     dependency.name,
-                    dependency.git,
                     needed.keys().copied().collect::<Vec<_>>().join(","),
                 ));
             }
@@ -384,14 +438,21 @@ fn sync(root: &Path, text: &str, options: &Options) -> Result<Outcome, String> {
         }
         granted.retain(|g| needed.contains_key(g.as_str()));
         granted.sort();
-        let at = match &dependency.at {
-            Revision::Version(v) => format!("version = '{v}'"),
-            Revision::Commit(c) => format!("commit = '{c}'"),
+        let source = match &dependency.source {
+            skate_config::Source::Git {
+                git,
+                at: Revision::Version(v),
+            } => format!("git = '{git}', version = '{v}'"),
+            skate_config::Source::Git {
+                git,
+                at: Revision::Commit(c),
+            } => format!("git = '{git}', commit = '{c}'"),
+            skate_config::Source::Path(path) => format!("path = '{path}'"),
         };
         text = manifest::set(
             &text,
             &dependency.name,
-            &manifest::entry(&dependency.name, &dependency.git, &at, &granted),
+            &manifest::entry(&dependency.name, &source, &granted),
         );
     }
 
@@ -452,17 +513,50 @@ fn sync(root: &Path, text: &str, options: &Options) -> Result<Outcome, String> {
         .map_err(|error| format!("couldn't write {}: {error}", path.display()))?;
     Lock {
         packages: locked.clone(),
+        paths: libraries
+            .iter()
+            .map(|l| LockedPath {
+                name: l.name.clone(),
+                path: l.path.clone(),
+            })
+            .collect(),
     }
     .write(root)?;
-    for package in &locked {
-        let label = if package.capabilities.is_empty() {
+    let label = |capabilities: &[String]| {
+        if capabilities.is_empty() {
             "pure".to_string()
         } else {
-            package.capabilities.join(", ")
-        };
-        lines.push(format!("{} {}  {label}", package.name, package.version));
+            capabilities.join(", ")
+        }
+    };
+    let mut summary: Vec<(String, String)> = locked
+        .iter()
+        .map(|p| {
+            (
+                p.name.clone(),
+                format!("{} {}  {}", p.name, p.version, label(&p.capabilities)),
+            )
+        })
+        .collect();
+    for library in &libraries {
+        let mut capabilities: Vec<String> = inferred[&library.name]
+            .iter()
+            .map(|u| u.capability.to_string())
+            .collect();
+        capabilities.sort();
+        summary.push((
+            library.name.clone(),
+            format!(
+                "{} {}  {}",
+                library.name,
+                library.path,
+                label(&capabilities)
+            ),
+        ));
     }
-    if locked.is_empty() {
+    summary.sort();
+    lines.extend(summary.into_iter().map(|(_, line)| line));
+    if locked.is_empty() && libraries.is_empty() {
         lines.push("No dependencies.".to_string());
     }
     Ok(Outcome { lines })
@@ -484,50 +578,71 @@ fn confirm(name: &str, missing: &[&str], evidence: &[String]) -> Result<bool, St
     Ok(matches!(answer.trim(), "y" | "Y" | "yes"))
 }
 
+/// What each package's code, and each library's read in place, needs:
+/// its capabilities, with the files the evidence points into.
+type Inferred = BTreeMap<String, Vec<skate_semantics::capabilities::Use>>;
+
 /// Each package's capabilities, from its code.
 fn infer(
-    resolved: &[Resolved],
+    resolved: &[resolve::Resolved],
+    libraries: &[skate_lock::PathLibrary],
     config: &Config,
-) -> Result<BTreeMap<String, Vec<skate_semantics::capabilities::Use>>, String> {
+) -> Result<(Inferred, skate_diagnostics::Files), String> {
     let mut program = skate_semantics::Program::new();
     program.dependencies = config.dependencies.iter().map(|d| d.name.clone()).collect();
-    for package in resolved {
-        let manifest = package.config.package.as_ref().expect("a library");
+    let packages = resolved
+        .iter()
+        .map(|p| (&p.name, p.version, &p.dir, &p.config, None))
+        .chain(libraries.iter().map(|l| {
+            let version = l.config.package.as_ref().expect("a library").version;
+            (&l.name, version, &l.root, &l.config, Some(l.path.as_str()))
+        }));
+    for (name, version, dir, package_config, path) in packages {
+        let manifest = package_config.package.as_ref().expect("a library");
         program.packages.push(skate_semantics::PackageInfo {
-            name: package.name.clone(),
-            version: package.version.to_string(),
+            name: name.clone(),
+            version: version.to_string(),
             exports: manifest.exports.clone(),
-            dependencies: package
-                .config
+            dependencies: package_config
                 .dependencies
                 .iter()
                 .map(|d| d.name.clone())
                 .collect(),
             capabilities: manifest.capabilities.clone(),
         });
-        let source = package.dir.join(&package.config.project.source);
+        let source = dir.join(&package_config.project.source);
         let mut files = Vec::new();
         collect(&source, &mut files)?;
         files.sort();
-        for path in files {
-            if path.to_string_lossy().ends_with(".test.sk8") {
+        for file in files {
+            if file.to_string_lossy().ends_with(".test.sk8") {
                 continue;
             }
-            let text = std::fs::read_to_string(&path)
-                .map_err(|error| format!("couldn't read {}: {error}", path.display()))?;
-            let local = path
+            let text = std::fs::read_to_string(&file)
+                .map_err(|error| format!("couldn't read {}: {error}", file.display()))?;
+            let local = file
                 .strip_prefix(&source)
-                .unwrap_or(&path)
+                .unwrap_or(&file)
                 .to_string_lossy()
                 .trim_end_matches(".sk8")
                 .replace(['/', '\\'], ".");
-            let display = format!(
-                "{} {}/{}",
-                package.name,
-                package.version,
-                path.strip_prefix(&source).unwrap_or(&path).display()
-            );
-            program.add_package_file(&package.name, &local, &display, text);
+            // A library read in place is named by where it is, as
+            // `skate check` names it, so its lines can be opened.
+            let display = match path {
+                Some(path) => skate_config::normalize_path(
+                    path,
+                    &file
+                        .strip_prefix(dir)
+                        .unwrap_or(&file)
+                        .to_string_lossy()
+                        .replace('\\', "/"),
+                ),
+                None => format!(
+                    "{name} {version}/{}",
+                    file.strip_prefix(&source).unwrap_or(&file).display()
+                ),
+            };
+            program.add_package_file(name, &local, &display, text);
         }
     }
     let analysis = skate_semantics::analyze(&program);
@@ -543,8 +658,9 @@ fn infer(
             skate_diagnostics::render_human(&owned, &program.files, false)
         ));
     }
-    Ok(skate_semantics::capabilities::capabilities(
-        &program, &analysis,
+    Ok((
+        skate_semantics::capabilities::capabilities(&program, &analysis),
+        program.files.clone(),
     ))
 }
 
@@ -558,7 +674,11 @@ fn collect(dir: &Path, found: &mut Vec<PathBuf>) -> Result<(), String> {
             continue;
         }
         if path.is_dir() {
-            collect(&path, found)?;
+            // Another project's folder: a file belongs to the nearest
+            // `skate.toml` above it.
+            if !path.join(skate_config::FILE_NAME).is_file() {
+                collect(&path, found)?;
+            }
         } else if path.extension().is_some_and(|e| e == "sk8") {
             found.push(path);
         }
