@@ -10,19 +10,26 @@
 # `X.Y.0`, with a `## X.Y (unreleased)` entry at the top of
 # CHANGELOG.md. A release
 #
-#   1. dates that entry and commits it ("Release Skate X.Y.0"),
+#   1. dates that entry, writes the same day into the version's docs as
+#      `released = 'YYYY-MM-DD'` in docs/X.Y/contents.toml, and commits
+#      them ("Release Skate X.Y.0"),
 #   2. tags that commit `vX.Y.0` (annotated),
-#   3. moves main to `X.(Y+1).0`: the workspace version and Cargo.lock,
-#      every `skate = 'X.Y'` and `Skate X.Y.0` in the tracked files (the
-#      examples, the corpus, the docs: what names the running version),
-#      and a new `## X.(Y+1) (unreleased)` entry; then runs the tests and
-#      commits ("Start Skate X.(Y+1)").
+#   3. moves main to `X.(Y+1).0`: copies docs/X.Y/ to docs/X.(Y+1)/,
+#      without the `released` line, leaving docs/X.Y/ as released; then
+#      the workspace version and Cargo.lock, every `skate = 'X.Y'`,
+#      `Skate X.Y.0` and `docs/X.Y/` in the tracked files outside the
+#      released docs folders (the examples, the corpus, the new docs:
+#      what names the running version), and a new
+#      `## X.(Y+1) (unreleased)` entry; then runs the tests and commits
+#      ("Start Skate X.(Y+1)").
 #
 # It doesn't push: it prints the command that does.
 #
 # It refuses unless main is checked out, clean (untracked files aside)
 # and level with origin/main, the changelog's top entry is this
-# version's and says something, and the tag doesn't exist yet. A dry
+# version's and says something, the version's docs folder has its
+# `skate` line and no `released` one, the next version's docs folder
+# doesn't exist yet, and the tag doesn't exist yet. A dry
 # run reports each refusal and carries on, so it can be tried from any
 # branch.
 #
@@ -132,6 +139,21 @@ fi
 ! git rev-parse --quiet --verify "refs/tags/$tag" >/dev/null ||
     refuse "the tag $tag already exists"
 
+# The version's docs, which the release marks as released and the move
+# copies forward.
+contents="docs/$current/contents.toml"
+skate_line="^skate = [\"']$major\\.$minor[\"']\$"
+if [ ! -f "$contents" ]; then
+    refuse "there's no $contents, the manifest of $current's documentation, to mark as released"
+else
+    grep -qE "$skate_line" "$contents" ||
+        refuse "$contents has no \`skate = \"$current\"\` line, which the \`released\` line goes below"
+    ! grep -q '^released = ' "$contents" ||
+        refuse "$contents already has a \`released\` line, but $current isn't released: take it out"
+fi
+[ ! -e "docs/$next" ] ||
+    refuse "docs/$next/ already exists: the move to $next.0 makes it, as a copy of docs/$current/, so take it out"
+
 # ---- the steps, run where `work` says ----
 
 # Dates the top entry and commits it.
@@ -143,13 +165,27 @@ release_commit() {
             $seen = 1;
         }
     ' CHANGELOG.md
-    git add CHANGELOG.md
+    # The same day, below the `skate` line, for the site and the book:
+    # quoted, since `@skate.toml` reads no TOML dates.
+    CURRENT="$current" TODAY="$today" perl -pi -e '
+        $_ .= "released = \x27$ENV{TODAY}\x27\n" if /^skate = (["\x27])\Q$ENV{CURRENT}\E\1$/;
+    ' "$contents"
+    git add CHANGELOG.md "$contents"
     git commit --quiet $verify -m "Release Skate $version"
-    say "committed: Release Skate $version (CHANGELOG.md dated $today)"
+    say "committed: Release Skate $version (CHANGELOG.md and $contents dated $today)"
 }
 
 # Moves the tree to the next minor version, leaving it uncommitted.
 bump() {
+    # The released docs stay as they were released; the next version's
+    # start as a copy of them, its own from here on. Only the files git
+    # tracks, as committed, without the `released` line.
+    mkdir "docs/$next"
+    git archive HEAD:"docs/$current" | tar -x -C "docs/$next"
+    perl -ni -e 'print unless /^released = /' "docs/$next/contents.toml"
+    git add "docs/$next"
+    say "copied docs/$current/ to docs/$next/"
+
     NEXT="$next.0" perl -pi -e '
         $section = $1 if /^\[(.*)\]/;
         s/^version = "[^"]*"$/version = "$ENV{NEXT}"/ if $section eq "workspace.package";
@@ -157,15 +193,22 @@ bump() {
     # Moves only the workspace's own packages in the lock, offline.
     cargo update --quiet --offline --workspace
 
-    # `skate = 'X.Y'` names the running version in a skate.toml, and
-    # `Skate X.Y.0` in prose. CHANGELOG.md keeps its history, all but
-    # the example in its introduction.
+    # `skate = 'X.Y'` names the running version in a skate.toml,
+    # `Skate X.Y.0` in prose, and `docs/X.Y/` the running version's
+    # docs. CHANGELOG.md keeps its history, all but the example in its
+    # introduction, and each released version's docs folder keeps its
+    # own.
     # (A superset: perl makes the exact replacements.)
-    pattern="skate = ['\"]$major\\.$minor['\"]|Skate $major\\.$minor\\.0"
-    git grep -lzIE "$pattern" -- . ':!CHANGELOG.md' |
+    pattern="skate = ['\"]$major\\.$minor['\"]|Skate $major\\.$minor\\.0|docs/$major\\.$minor/"
+    set -- . ':!CHANGELOG.md'
+    for folder in docs/[0-9]*.[0-9]*; do
+        [ "$folder" = "docs/$next" ] || set -- "$@" ":!$folder/"
+    done
+    git grep -lzIE "$pattern" -- "$@" |
         CURRENT="$current" NEXT="$next" xargs -0 perl -pi -e '
             s/skate = ([\x27"])\Q$ENV{CURRENT}\E\1/skate = $1$ENV{NEXT}$1/g;
             s/Skate \Q$ENV{CURRENT}\E\.0(?![0-9])/Skate $ENV{NEXT}.0/g;
+            s{docs/\Q$ENV{CURRENT}\E/}{docs/$ENV{NEXT}/}g;
         '
     CURRENT="$current" NEXT="$next" PLACEHOLDER="$placeholder" perl -pi -e '
         if (!$seen && /^## /) {
@@ -248,8 +291,8 @@ say "would tag: $tag (\"Skate $version\")"
 bump
 changed=$(git status --porcelain --untracked-files=no | wc -l | tr -d ' ')
 say "the move to $next.0 changes $changed tracked file(s):"
-git diff --stat | tail -n 1
-git diff --name-only | sed -E 's,^([^/]+/[^/]+)/.*,\1/,' | sort | uniq -c | sort -rn
+git diff HEAD --stat | tail -n 1
+git diff HEAD --name-only | sed -E 's,^([^/]+/[^/]+)/.*,\1/,' | sort | uniq -c | sort -rn
 tested=true
 test_bump || tested=false
 if $tested; then

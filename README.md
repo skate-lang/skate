@@ -101,13 +101,16 @@ commit, and `cargo test` before every push.
 on is written down as it lands. `make release` then, from a clean `main`
 level with `origin/main`:
 
-1. dates that entry (`## X.Y (YYYY-MM-DD)`) and commits it as
-   "Release Skate X.Y.0";
+1. dates that entry (`## X.Y (YYYY-MM-DD)`), writes the same day into
+   `docs/X.Y/contents.toml` as `released = 'YYYY-MM-DD'`, and commits
+   them as "Release Skate X.Y.0";
 2. tags that commit `vX.Y.0`, annotated;
-3. moves `main` to `X.(Y+1).0`: the workspace version and `Cargo.lock`,
-   every `skate = 'X.Y'` (the examples, the corpus, the docs) and a new
-   `## X.(Y+1) (unreleased)` entry; runs the tests; and commits it as
-   "Start Skate X.(Y+1)".
+3. moves `main` to `X.(Y+1).0`: copies `docs/X.Y/` to `docs/X.(Y+1)/`
+   without the `released` line, leaving `docs/X.Y/` as it was released;
+   moves the workspace version and `Cargo.lock`, every `skate = 'X.Y'`
+   and `docs/X.Y/` outside the released docs (the examples, the corpus,
+   the new docs) and adds a new `## X.(Y+1) (unreleased)` entry; runs
+   the tests; and commits it as "Start Skate X.(Y+1)".
 
 It refuses a changelog entry that says nothing, a tag that already
 exists, or a tree that isn't clean or up to date. It pushes nothing,

@@ -77,16 +77,26 @@ const ON_PURPOSE: &[(&str, usize, &str)] = &[
 ];
 
 /// Folders never searched: build output, installed packages, git's own
-/// and the private planning notes, which aren't part of the repository.
+/// and the private planning notes, which aren't part of the repository,
+/// and a released version's docs, kept as they were released (checked
+/// at that version's tag) while the current version's are searched.
 fn skipped(path: &Path, root: &Path) -> bool {
     let name = path
         .file_name()
         .and_then(|name| name.to_str())
         .unwrap_or("");
+    let released_docs = path.parent() == Some(&root.join("docs"))
+        && name != skate_conformance::read_docs_version()
+        && name.split_once('.').is_some_and(|(major, minor)| {
+            [major, minor]
+                .iter()
+                .all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
+        });
     name.starts_with('.')
         || name == "target"
         || name == "node_modules"
         || path == root.join("docs/planning")
+        || released_docs
 }
 
 fn search(folder: &Path, root: &Path, found: &mut BTreeMap<String, usize>) {
