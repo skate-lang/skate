@@ -1,0 +1,21 @@
+[project]
+skate = '0.3'
+source = 'site'
+
+# The documentation site: every version's folder beside this file
+# (`0.3/`, and each one after it), served as web pages by the app in
+# `site/`. It embeds each version's pages and `contents.toml`, so a
+# built `.sk8r` is the whole site and reads nothing from disk. From the
+# repository root:
+#
+#   make site     serves it at http://127.0.0.1:8080, rebuilding as a
+#                 page is edited: `skate serve --profile development
+#                 docs/skate.toml`, with the programs just built
+#
+# `skate test docs/skate.toml` runs its tests, and `skate build
+# docs/skate.toml` writes `docs/docs.sk8r` to deploy.
+
+# The links between pages, rewritten to the site's URLs by the code the
+# one-file book uses too.
+[dependencies]
+'@local.docslinks' = { path = '../tools/docs/links' }

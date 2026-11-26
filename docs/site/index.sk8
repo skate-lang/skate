@@ -1,0 +1,105 @@
+// The documentation site. Every version's folder is embedded: a folder
+// named as a minor version (`0.3/`), found by its `contents.toml`, so a
+// new version's folder is served with no change here. The pages are
+// rendered once, as the program loads, and each request finds its page
+// and puts it in the layout.
+
+import @skate.crypto [hash];
+import @skate.embed [EmbeddedFile, embedFile, embedFiles];
+import @skate.http [Application, NotFound, Request, Response, Routes];
+import @skate.http.status [Status];
+import layout [renderPage];
+import site [buildSite, PageText, Site, Source];
+
+// `*.*` is a folder with a `.` in its name: a version's, never `site/`
+// or `books/`, the bytecode book, which isn't part of the site.
+constant contentsFiles = embedFiles('*.*/contents.toml');
+constant pageFiles = embedFiles('*.*/**/*.md');
+constant stylesheet = embedFile('site/site.css');
+// The site's own code, which makes every page's layout, so a change to
+// it changes every page's `ETag` too.
+constant code = embedFiles('site/*.sk8');
+
+// Each version's folder: its name, its contents and its pages, each by
+// its path in the folder without `.md`.
+constant readSources = (): Source[] => {
+    mutable sources: Source[] = [];
+    for (constant file in contentsFiles) {
+        constant minor = file.path.split('/')[0] ?? '';
+        constant pages = pageFiles.filter((page) => page.path.startsWith(`{minor}/`)).map((page) => PageText({
+            id: page.path.slice(minor.length + 1, page.path.length - 3),
+            text: string(page.contents) ?? panic(`{page.path} is UTF-8`),
+        }));
+        sources.push(
+            Source({
+                minor,
+                contents: string(file.contents) ?? panic(`{file.path} is UTF-8`),
+                pages,
+            }),
+        );
+    }
+    return sources;
+};
+
+// Everything a page is made from, as one hash.
+constant hashFiles = (files: EmbeddedFile[]): bytes =>
+    hash(files.reduce((all, file) => all + file.hash, bytes('')), 'sha256');
+
+constant site = try buildSite(readSources(), hashFiles([...contentsFiles, ...pageFiles, ...code]));
+
+// Whether a request's `If-None-Match` names `etag`: one of the tags it
+// lists, weak (`W/"…"`) or not, or `*`.
+constant matchesTag = (header: string | null, etag: string): boolean => {
+    if (header == null) {
+        return false;
+    }
+    for (constant listed in header.split(',')) {
+        constant tag = listed.trim();
+        if (tag == '*' || tag == etag || tag == `W/{etag}`) {
+            return true;
+        }
+    }
+    return false;
+};
+
+// `GET /`: the newest release, or the unreleased version while none is
+// released. 308, since there's one address for each page and this
+// isn't it.
+constant handleHome = (
+    request: Request,
+    response: Response,
+    context: Site,
+): Result<Response, Error> =>
+    ok(response.redirect(context.home, status = Status.permanentRedirect));
+
+// Every other `GET`: the page at exactly the path asked for, or a 404,
+// with no redirect or suggestion for a near miss (`/0.3/index`,
+// `/0.3/std/http/`, `/0.3/std/http.md`).
+constant handlePage = (
+    request: Request,
+    response: Response,
+    context: Site,
+): Result<Response, Error> => {
+    constant path = request.url.path;
+    constant served = context.pages[path] ?? fail NotFound({ reason: `no page at {path}` });
+    constant cached = response.setHeader(
+        'etag',
+        served.etag,
+    ).setHeader('cache-control', 'no-cache');
+    if (matchesTag(request.headers.get('if-none-match'), served.etag)) {
+        return ok(cached.setStatus(Status.notModified));
+    }
+    return ok(cached.setHtml(renderPage(context, served)));
+};
+
+constant routes = Routes.create(Site)
+    .addFile('/site.css', stylesheet)
+    .add('GET', '/', handleHome)
+    .add('GET', '/*', handlePage);
+
+/// Answers one request from `site`: the site built from the embedded
+/// folders when served, or one a test builds.
+export constant respond = (request: Request, response: Response, context: Site): Response =>
+    routes.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
+
+export constant app = Application.create(onRequest = respond, context = site);

@@ -1,0 +1,329 @@
+//! The site's pages, made from each version's folder as the program
+//! loads: every page's links rewritten to the site's URLs, its Markdown
+//! rendered, its title and headings read, its previous and next pages
+//! found, and the lot put in one table by the URL path each page is
+//! served at. `index.sk8` gives it the embedded folders; the tests give
+//! it versions of their own.
+
+import @skate.crypto [hash];
+import @skate.html [Html];
+import @skate.markdown [listHeadings, renderMarkdown];
+import @skate.toml [Toml];
+import @local.docslinks [PageLink, rewriteLinks];
+
+// The parts of `docs/<minor>/contents.toml` the site follows: the day
+// the version was released, if it has been, its introduction, then each
+// part's groups of pages, some read in order, and the pages not written
+// yet, which aren't served.
+type Group = { title: string | null = null, sequence: boolean = false, pages: string[] };
+type Part = { id: string, title: string, sequence: boolean = false, groups: Group[] };
+
+/// A version's `contents.toml`, as far as the site reads it.
+export type Contents = {
+    released: string | null = null,
+    introduction: string,
+    unwritten: string[] = [],
+    parts: Part[],
+};
+
+/// A page's Markdown, by its id: `std/http` for `std/http.md`.
+export type PageText = { id: string, text: string };
+
+/// One version's folder: its minor version (`0.3`), the text of its
+/// `contents.toml`, and its pages.
+export type Source = { minor: string, contents: string, pages: PageText[] };
+
+/// A page named by its id and title, for a previous or next link.
+export type PageRef = { id: string, title: string };
+
+/// A heading a link can go to: one with an id, at level 2 or 3.
+export type Anchor = { level: integer, text: string, id: string };
+
+/// A page ready to serve but for the layout around it.
+export type RenderedPage = {
+    id: string,
+    title: string,
+    body: Html,
+    headings: Anchor[],
+    previous: PageRef | null,
+    next: PageRef | null,
+};
+
+/// A version of the docs: its minor, the day it was released or `null`
+/// for the one main carries, its contents, the ids of its written pages
+/// in the contents' order, each one's title, and the pages rendered.
+export type Version = {
+    minor: string,
+    released: string | null,
+    contents: Contents,
+    written: string[],
+    titles: Map<string, string>,
+    pages: RenderedPage[],
+};
+
+/// A page at one of its addresses: the version it belongs to, the
+/// prefix it's served under (`0.3`, `latest` or `next`), and the `ETag`
+/// it's sent with.
+export type Served = { minor: string, prefix: string, page: RenderedPage, etag: string };
+
+/// The whole site: its versions, newest first; the newest released one,
+/// served at `/latest/` too; the unreleased one main carries, at
+/// `/next/` too; where `/` redirects; and every page by its URL path.
+export type Site = {
+    versions: Version[],
+    latest: string | null,
+    next: string | null,
+    home: string,
+    pages: Map<string, Served>,
+};
+
+/// A folder of the docs whose name isn't a minor version, `0.3`.
+export type NotAVersion extends Error = {
+    folder: string,
+    getter message: string = (self) =>
+        `docs/{self.folder}/ holds a contents.toml, but {self.folder} isn't a minor version such as 0.3: rename the folder, or move its contents.toml out of it`,
+};
+
+/// A page the contents list as written, with no file.
+export type PageMissing extends Error = {
+    minor: string,
+    page: string,
+    getter message: string = (self) =>
+        `docs/{self.minor}/contents.toml lists {self.page}, but there's no docs/{self.minor}/{self.page}.md: write it, or add it to unwritten`,
+};
+
+/// A page with no `#` heading to take its title from.
+export type PageUntitled extends Error = {
+    minor: string,
+    page: string,
+    getter message: string = (self) =>
+        `docs/{self.minor}/{self.page}.md has no \`#\` heading, which is its title: start it with one`,
+};
+
+// The two numbers of a minor version, `0.3` as `[0, 3]`, or `null` for
+// a name that isn't one.
+constant readNumbers = (minor: string): integer[] | null => {
+    constant parts = minor.split('.');
+    if (parts.length != 2) {
+        return null;
+    }
+    mutable numbers: integer[] = [];
+    for (constant part in parts) {
+        numbers.push(integer.parse(part) ?? (return null));
+    }
+    return numbers;
+};
+
+/// Whether minor version `a` comes before `b`, by number: `0.9` before
+/// `0.10`.
+export constant compareMinors = (a: string, b: string): Ordering => {
+    constant left = readNumbers(a) ?? [];
+    constant right = readNumbers(b) ?? [];
+    constant major: Ordering = (left[0] ?? 0).compare(right[0] ?? 0);
+    return (major == 'equal') ? (left[1] ?? 0).compare(right[1] ?? 0) : major;
+};
+
+/// The URL path of page `id` under `prefix` (`0.3`, `latest` or
+/// `next`): the introduction is `/0.3/`, every other page `/0.3/<id>`,
+/// with no `.md` and no trailing slash.
+export constant writePath = (prefix: string, id: string, introduction: string): string =>
+    (id == introduction) ? `/{prefix}/` : `/{prefix}/{id}`;
+
+// A link between pages as a URL on the site: to the page in its own
+// version, or to a heading on the same page by its id alone.
+constant writeLink = (
+    minor: string,
+    introduction: string,
+    page: string,
+    link: PageLink,
+): string => {
+    constant heading = link.heading;
+    if (heading == null) {
+        return writePath(minor, link.page, introduction);
+    }
+    return (link.page == page)
+        ? `#{heading}`
+        : `{writePath(minor, link.page, introduction)}#{heading}`;
+};
+
+// `text` without the `<!-- example: … -->` and `<!-- fragment: … -->`
+// lines, which are for the docs' checks: Markdown shows HTML as text.
+constant removeMarkers = (text: string): string => {
+    mutable lines: string[] = [];
+    mutable fenced = false;
+    for (constant line in text.split('\n')) {
+        constant trimmed = line.trim();
+        if (trimmed.startsWith('```')) {
+            fenced = fenced == false;
+            lines.push(line);
+        } else if (fenced || (trimmed.startsWith('<!--') && trimmed.endsWith('-->')) == false) {
+            lines.push(line);
+        }
+    }
+    return lines.join('\n');
+};
+
+// The ids of the written pages, the introduction first, then each
+// part's in order.
+constant listWritten = (contents: Contents): string[] => {
+    mutable written: string[] = [];
+    if (contents.unwritten.has(contents.introduction) == false) {
+        written.push(contents.introduction);
+    }
+    for (constant part in contents.parts) {
+        for (constant group in part.groups) {
+            for (constant page in group.pages) {
+                if (contents.unwritten.has(page) == false) {
+                    written.push(page);
+                }
+            }
+        }
+    }
+    return written;
+};
+
+// The written pages read in order, each list a part or a group with
+// `sequence = true`.
+constant listSequences = (contents: Contents): string[][] => {
+    mutable sequences: string[][] = [];
+    for (constant part in contents.parts) {
+        mutable pages: string[] = [];
+        for (constant group in part.groups) {
+            constant written = group.pages.filter((page) => contents.unwritten.has(page) == false);
+            if (part.sequence) {
+                pages = [...pages, ...written];
+            } else if (group.sequence) {
+                sequences.push(written);
+            }
+        }
+        if (part.sequence) {
+            sequences.push(pages);
+        }
+    }
+    return sequences;
+};
+
+// The pages before and after `page` in its sequence, if it's in one.
+type Neighbours = { previous: string | null, next: string | null };
+
+constant findNeighbours = (sequences: string[][], page: string): Neighbours => {
+    for (constant sequence in sequences) {
+        constant at = sequence.indexOf(page);
+        if (at != null) {
+            return Neighbours({
+                previous: (at == 0) ? null : sequence[at - 1],
+                next: sequence[at + 1],
+            });
+        }
+    }
+    return Neighbours({ previous: null, next: null });
+};
+
+// One version's pages, rendered.
+constant readVersion = (source: Source): Result<Version, Error> => {
+    fail NotAVersion({ folder: source.minor }) if (readNumbers(source.minor) == null);
+    constant contents = try Toml.decode(Contents, source.contents);
+    constant written = listWritten(contents);
+    mutable texts: Map<string, string> = Map();
+    for (constant page in source.pages) {
+        texts.set(page.id, page.text);
+    }
+    mutable titles: Map<string, string> = Map();
+    for (constant id in written) {
+        constant text = texts[id] ?? fail PageMissing({ minor: source.minor, page: id });
+        constant title = listHeadings(text).find((heading) => heading.level == 1) ??
+            fail PageUntitled({ minor: source.minor, page: id });
+        titles.set(id, title.text);
+    }
+    constant refer = (id: string | null): PageRef | null =>
+        (id == null) ? null : PageRef({ id, title: titles[id] ?? id });
+    constant sequences = listSequences(contents);
+    mutable pages: RenderedPage[] = [];
+    for (constant id in written) {
+        constant text = removeMarkers(texts[id] ?? '');
+        constant rewritten = try rewriteLinks(
+            id,
+            text,
+            written,
+            (link) => writeLink(source.minor, contents.introduction, id, link),
+        );
+        mutable headings: Anchor[] = [];
+        for (constant heading in listHeadings(text)) {
+            constant anchor = heading.id;
+            if (anchor != null && (heading.level == 2 || heading.level == 3)) {
+                headings.push(Anchor({ level: heading.level, text: heading.text, id: anchor }));
+            }
+        }
+        constant neighbours = findNeighbours(sequences, id);
+        pages.push(
+            RenderedPage({
+                id,
+                title: titles[id] ?? id,
+                body: renderMarkdown(rewritten, linkHeadings = true),
+                headings,
+                previous: refer(neighbours.previous),
+                next: refer(neighbours.next),
+            }),
+        );
+    }
+    return ok(
+        Version({
+            minor: source.minor,
+            released: contents.released,
+            contents,
+            written,
+            titles,
+            pages,
+        }),
+    );
+};
+
+/// The site made from `sources`, one per version's folder. `siteHash`
+/// stands for everything the pages are made from, so a page's `ETag`
+/// changes whenever any of it does. A version whose folder isn't a
+/// minor version, a page listed and missing, one with no title, or a
+/// link to a page that isn't written stops the load.
+export constant buildSite = (sources: Source[], siteHash: bytes): Result<Site, Error> => {
+    mutable versions: Version[] = [];
+    for (constant source in sources) {
+        versions.push(try readVersion(source));
+    }
+    // Newest first.
+    versions.sort((a, b) => compareMinors(b.minor, a.minor));
+    constant latest = versions.find((version) => version.released != null)?.minor;
+    constant newest = versions[0];
+    constant next = (newest != null && newest.released == null) ? newest.minor : null;
+
+    mutable pages: Map<string, Served> = Map();
+    for (constant version in versions) {
+        mutable prefixes = [version.minor];
+        if (version.minor == latest) {
+            prefixes.push('latest');
+        }
+        if (version.minor == next) {
+            prefixes.push('next');
+        }
+        for (constant prefix in prefixes) {
+            for (constant page in version.pages) {
+                constant path = writePath(prefix, page.id, version.contents.introduction);
+                constant digest = hash(siteHash + bytes(path), 'sha256');
+                pages.set(
+                    path,
+                    Served({
+                        minor: version.minor,
+                        prefix,
+                        page,
+                        etag: `"{digest.slice(0, 16).toHex()}"`,
+                    }),
+                );
+            }
+        }
+    }
+    return ok(
+        Site({ versions, latest, next, home: (latest == null) ? '/next/' : '/latest/', pages }),
+    );
+};
+
+/// The version a page belongs to.
+export constant findVersion = (site: Site, minor: string): Version =>
+    site.versions.find((version) => version.minor == minor) ?? panic(`no version {minor}`);

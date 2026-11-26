@@ -1,0 +1,76 @@
+// The site as it's served, from the embedded folders: today only
+// `0.3/`, unreleased. A released version, an older one and `/latest/`
+// are in `site.test.sk8`, from versions written there.
+
+import @skate.http [Request, Response];
+import @skate.test [assert, assertEqual, createResponse, describe, test];
+import index [app];
+
+constant get = (path: string): Response =>
+    app.onRequest(Request.create('GET', path), createResponse(), app.context);
+
+constant readText = (sent: Response): string => string(sent.body) ?? panic('the body is text');
+
+describe('the docs site', () => {
+    test('redirects / to /next/ while no version is released', () => {
+        constant sent = get('/');
+        assertEqual(sent.status, 308);
+        assertEqual(sent.headers.get('location'), '/next/');
+    });
+    test('serves the unreleased version at its number and at /next/', () => {
+        for (constant path in ['/0.3/', '/next/']) {
+            constant sent = get(path);
+            assertEqual(sent.status, 200);
+            assertEqual(sent.headers.get('content-type'), 'text/html; charset=utf-8');
+            constant text = readText(sent);
+            assert(text.contains('<title>Skate 0.3</title>'));
+            assert(
+                text.contains('<p class="notice">Unreleased: this may change before 0.3.0.</p>'),
+            );
+            assert(text.contains('<meta name="robots" content="noindex" />'));
+            assert(text.contains('rel="canonical"') == false);
+            // The introduction's checking markers aren't shown.
+            assert(text.contains('&lt;!--') == false);
+        }
+    });
+    test('has nothing at /latest/ while no version is released', () => {
+        assertEqual(get('/latest/').status, 404);
+    });
+    test('answers a near-miss URL with a plain 404', () => {
+        for (constant path in [
+            '/0.3',
+            '/0.3/index',
+            '/0.3/std/http/',
+            '/0.3/std/http.md',
+            '/0.3.0/std/http',
+            '/0.3/Std/http',
+            '/0.3/diagnostics/index',
+        ]) {
+            constant sent = get(path);
+            assertEqual(sent.status, 404);
+            assertEqual(sent.headers.get('location'), null);
+        }
+    });
+    test('serves a nested page and links within the version', () => {
+        constant text = readText(get('/0.3/std/http/status'));
+        // `[`@skate.http`](../http.md)`, one folder up.
+        assert(
+            text.contains('A refusal from <a href="/0.3/std/http"><code>@skate.http</code></a>'),
+        );
+    });
+    test('links the steps of Your first app in order', () => {
+        constant text = readText(get('/0.3/learn/first-app/routes'));
+        assert(
+            text.contains(
+                '<a href="/0.3/learn/first-app/hello" rel="prev"><span class="label">Previous:</span> Hello, world</a><a href="/0.3/learn/first-app/html" rel="next"><span class="label">Next:</span> An HTML page</a>',
+            ),
+        );
+    });
+    test('serves its stylesheet', () => {
+        constant sent = get('/site.css');
+        assertEqual(sent.status, 200);
+        assertEqual(sent.headers.get('content-type'), 'text/css; charset=utf-8');
+        assertEqual(sent.headers.get('cache-control'), 'no-cache');
+        assert(readText(sent).contains('@media (prefers-color-scheme: dark)'));
+    });
+});

@@ -1,0 +1,143 @@
+//! The layout every page is served in: a header with the version
+//! picker, the contents on the left with the page marked, the page's
+//! headings on the right, and previous and next links below a page in a
+//! sequence. On a narrow screen it's one column, the contents folded in
+//! a `<details>`. Plain HTML: `site.css` does the rest, and there's no
+//! script.
+
+import @skate.html [Html, html, Page];
+import site [Anchor, compareMinors, findVersion, PageRef, Served, Site, Version, writePath];
+
+// What every page shares: the document around it, linking the
+// stylesheet.
+constant page = Page.create().addStylesheet('/site.css');
+
+// `'page'` for the link to the page being read, which is marked, and
+// `null`, which leaves the attribute out, for any other.
+constant markCurrent = (current: boolean): string | null => (current) ? 'page' : null;
+
+// Each version, newest first, linking to this page in it where the page
+// is there and named without a link where it isn't.
+constant renderVersions = (site: Site, served: Served): Html => {
+    constant renderVersion = (version: Version): Html => {
+        constant label = (version.released == null)
+            ? `{version.minor} (unreleased)`
+            : version.minor;
+        if (version.written.has(served.page.id) == false) {
+            return html`<li><span class="missing">{label}</span></li>`;
+        }
+        constant path = writePath(version.minor, served.page.id, version.contents.introduction);
+        return html`<li><a href="{path}" aria-current="{markCurrent(version.minor == served.minor)}">{label}</a></li>`;
+    };
+    return html`<nav class="versions" aria-label="Versions"><ul>{site.versions.map(renderVersion)}</ul></nav>`;
+};
+
+// The version's parts and groups, each page a link under the prefix
+// being read, with the page being read marked.
+constant renderContents = (version: Version, served: Served): Html => {
+    constant introduction = version.contents.introduction;
+    constant renderEntry = (id: string, title: string): Html =>
+        html`<li><a href="{writePath(served.prefix, id, introduction)}" aria-current="{markCurrent(id == served.page.id)}">{title}</a></li>`;
+    constant renderPages = (pages: string[]): Html =>
+        html`<ul>{pages.map((id) => renderEntry(id, version.titles[id] ?? id))}</ul>`;
+    mutable parts: Html[] = [];
+    for (constant part in version.contents.parts) {
+        mutable groups: Html[] = [];
+        for (constant group in part.groups) {
+            constant pages = group.pages.filter((id) => version.written.has(id));
+            constant title = group.title;
+            if (pages.length > 0) {
+                groups.push(
+                    (title == null)
+                        ? renderPages(pages)
+                        : html`<p class="group">{title}</p>{renderPages(pages)}`,
+                );
+            }
+        }
+        if (groups.length > 0) {
+            parts.push(html`<p class="part">{part.title}</p>{groups}`);
+        }
+    }
+    constant start = (version.written.has(introduction))
+        ? html`<ul>{renderEntry(introduction, 'Introduction')}</ul>`
+        : html``;
+    return html`<nav class="contents" aria-label="Contents">{start}{parts}</nav>`;
+};
+
+// The page's headings, for the column beside it.
+constant renderHeadings = (headings: Anchor[]): Html => {
+    if (headings.length == 0) {
+        return html``;
+    }
+    constant renderHeading = (heading: Anchor): Html =>
+        html`<li class="level-{heading.level}"><a href="#{heading.id}">{heading.text}</a></li>`;
+    return html`<nav class="headings" aria-label="On this page"><p class="part">On this page</p><ul>{headings.map(renderHeading)}</ul></nav>`;
+};
+
+// The previous and next pages, for a page in a sequence.
+constant renderSequence = (served: Served, introduction: string): Html => {
+    constant previous = served.page.previous;
+    constant next = served.page.next;
+    if (previous == null && next == null) {
+        return html``;
+    }
+    constant renderLink = (ref: PageRef | null, rel: string, label: string): Html => {
+        if (ref == null) {
+            return html`<span></span>`;
+        }
+        return html`<a href="{writePath(served.prefix, ref.id, introduction)}" rel="{rel}"><span class="label">{label}</span> {ref.title}</a>`;
+    };
+    return html`<nav class="sequence" aria-label="Previous and next">{renderLink(previous, 'prev', 'Previous:')}{renderLink(next, 'next', 'Next:')}</nav>`;
+};
+
+// What a page says above itself: that its version isn't released yet,
+// or that a newer one is, with a link to this page there when it's
+// there too.
+constant renderNotice = (site: Site, version: Version, served: Served): Html => {
+    if (version.released == null) {
+        return html`<p class="notice">Unreleased: this may change before {version.minor}.0.</p>`;
+    }
+    constant latest = site.latest;
+    if (latest == null || compareMinors(version.minor, latest) != 'less') {
+        return html``;
+    }
+    constant newest = findVersion(site, latest);
+    if (newest.written.has(served.page.id)) {
+        return html`<p class="notice">This is the documentation of Skate {version.minor}. The newest release is {latest}: <a href="{writePath('latest', served.page.id, newest.contents.introduction)}">this page in {latest}</a>.</p>`;
+    }
+    return html`<p class="notice">This is the documentation of Skate {version.minor}. The newest release, {latest}, has no page with this address: <a href="/latest/">its documentation starts here</a>.</p>`;
+};
+
+/// `served` in the layout, as a whole HTML document. A page of the
+/// newest release names its `/latest/` copy as canonical, and a page of
+/// the unreleased version asks search engines not to index it.
+export constant renderPage = (site: Site, served: Served): Html => {
+    constant version = findVersion(site, served.minor);
+    constant introduction = version.contents.introduction;
+    constant rendered = served.page;
+    mutable head = page;
+    if (served.minor == site.latest) {
+        constant canonical = writePath('latest', rendered.id, introduction);
+        head = head.addToHead(html`<link rel="canonical" href="{canonical}" />`);
+    }
+    if (version.released == null) {
+        head = head.addToHead(html`<meta name="robots" content="noindex" />`);
+    }
+    constant contents = renderContents(version, served);
+    return head.finish({
+        title: (rendered.id == introduction)
+            ? `Skate {version.minor}`
+            : `{rendered.title} · Skate {version.minor}`,
+        body: html`<header class="site-header"><a class="site-name" href="{writePath(served.prefix, introduction, introduction)}">Skate</a>{renderVersions(site, served)}</header>
+<div class="site">
+<aside class="sidebar">{contents}</aside>
+<main>
+<details class="menu"><summary>Contents</summary>{contents}</details>
+{renderNotice(site, version, served)}
+<article>{rendered.body}</article>
+{renderSequence(served, introduction)}
+</main>
+<aside class="on-this-page">{renderHeadings(rendered.headings)}</aside>
+</div>`,
+    });
+};

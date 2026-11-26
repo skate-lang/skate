@@ -1,0 +1,316 @@
+// The site made from versions written here, not the embedded folders,
+// so a released version, an older one and `/latest/` are covered while
+// the repository holds only the unreleased one. `index.test.sk8` serves
+// the real folders.
+
+import @skate.http [Headers, Request, Response];
+import @skate.test [assert, assertEqual, createResponse, describe, test];
+import index [respond];
+import site [buildSite, compareMinors, PageText, Site, Source];
+
+// One version's contents: a part read in order, with a page not written
+// yet between two that are and a second group after them, and a part
+// that isn't read in order.
+constant writeContents = (minor: string, released: string | null): string => {
+    // A text template has no `\n`: its lines are written out.
+    constant day = (released == null) ? '' : `released = '{released}'`;
+    return `skate = "{minor}"
+{day}
+introduction = "index"
+unwritten = ["guide/later"]
+
+[[parts]]
+id = "guide"
+title = "Guide"
+sequence = true
+
+[[parts.groups]]
+pages = ["guide/one", "guide/later", "guide/two"]
+
+[[parts.groups]]
+title = "More"
+pages = ["guide/three"]
+
+[[parts]]
+id = "reference"
+title = "Reference"
+
+[[parts.groups]]
+pages = ["reference/a", "reference/b"]
+`;
+};
+
+constant writePages = (): PageText[] => [
+    PageText({ id: 'index', text: '# Welcome\n\nStart with [one](guide/one.md#start).' }),
+    PageText({ id: 'guide/one', text: '# One\n\n## Start {#start}\n\nThen [two](two.md).' }),
+    PageText({
+        id: 'guide/two',
+        text: '# Two\n\nBack to [the start](one.md#start), or on to [the end](#end).\n\n## End {#end}',
+    }),
+    PageText({ id: 'guide/three', text: '# Three' }),
+    PageText({ id: 'reference/a', text: '# A\n\n<!-- example: a.sk8 -->\nSee [B](b.md).' }),
+    PageText({ id: 'reference/b', text: '# B' }),
+];
+
+// Three versions: 0.2, released and older; 0.9, the newest released;
+// and 0.10, the one main carries, which `0.10` written as text would
+// put before `0.9`. 0.2 has `reference/old` in place of `reference/b`.
+constant createSite = (): Site => {
+    constant older = Source({
+        minor: '0.2',
+        contents: writeContents(
+            '0.2',
+            '2026-01-10',
+        ).replace('"reference/a", "reference/b"', '"reference/a", "reference/old"'),
+        pages: [
+            ...writePages().filter((page) => page.id != 'reference/a' && page.id != 'reference/b'),
+            PageText({ id: 'reference/a', text: '# A' }),
+            PageText({ id: 'reference/old', text: '# Old' }),
+        ],
+    });
+    constant latest = Source({
+        minor: '0.9',
+        contents: writeContents('0.9', '2026-09-01'),
+        pages: writePages(),
+    });
+    constant unreleased = Source({
+        minor: '0.10',
+        contents: writeContents('0.10', null),
+        pages: writePages(),
+    });
+    return buildSite([older, unreleased, latest], bytes('the files')) ?? panic('the site builds');
+};
+
+constant get = (site: Site, path: string, ifNoneMatch: string = ''): Response => {
+    constant headers = (ifNoneMatch == '')
+        ? Headers({})
+        : Headers({ 'if-none-match': ifNoneMatch });
+    return respond(Request.create('GET', path, headers = headers), createResponse(), site);
+};
+
+constant readText = (sent: Response): string => string(sent.body) ?? panic('the body is text');
+
+constant writeCanonical = (path: string): string => `<link rel="canonical" href="{path}" />`;
+constant noindex = '<meta name="robots" content="noindex" />';
+
+describe('minor versions', () => {
+    test('compare by number, not as text', () => {
+        assertEqual(compareMinors('0.9', '0.10'), 'less');
+        assertEqual(compareMinors('0.10', '0.9'), 'greater');
+        assertEqual(compareMinors('1.0', '0.10'), 'greater');
+        assertEqual(compareMinors('0.3', '0.3'), 'equal');
+    });
+});
+
+describe('/', () => {
+    test('redirects to /latest/ once a version is released', () => {
+        constant sent = get(createSite(), '/');
+        assertEqual(sent.status, 308);
+        assertEqual(sent.headers.get('location'), '/latest/');
+    });
+});
+
+describe('a near-miss URL', () => {
+    test('is a plain 404, with no redirect', () => {
+        constant site = createSite();
+        for (constant path in [
+            '/0.9',
+            '/0.9/index',
+            '/0.9/guide/one/',
+            '/0.9/guide/one.md',
+            '/0.9.0/guide/one',
+            '/0.9/Guide/one',
+            '/0.11/',
+            '/latest',
+            '/next/reference',
+        ]) {
+            constant sent = get(site, path);
+            assertEqual(sent.status, 404);
+            assertEqual(sent.headers.get('location'), null);
+        }
+    });
+    test('includes a page not written yet', () => {
+        assertEqual(get(createSite(), '/0.9/guide/later').status, 404);
+    });
+});
+
+describe('/latest/', () => {
+    test('serves the newest released version in place, as canonical', () => {
+        constant site = createSite();
+        constant inPlace = readText(get(site, '/latest/guide/one'));
+        assert(inPlace.contains(writeCanonical('/latest/guide/one')));
+        assert(inPlace.contains('<title>One · Skate 0.9</title>'));
+        // The contents stay under /latest/; links in the page go to its
+        // own version.
+        assert(inPlace.contains('<a href="/latest/guide/two">Two</a>'));
+        assert(inPlace.contains('<a href="/0.9/guide/two">two</a>'));
+        assert(inPlace.contains(noindex) == false);
+        assert(inPlace.contains('class="notice"') == false);
+    });
+    test('names its copy canonical from the numbered page', () => {
+        constant numbered = readText(get(createSite(), '/0.9/guide/one'));
+        assert(numbered.contains(writeCanonical('/latest/guide/one')));
+        assert(numbered.contains('<a href="/0.9/guide/two">Two</a>'));
+    });
+    test('serves the introduction at /latest/', () => {
+        constant sent = get(createSite(), '/latest/');
+        assertEqual(sent.status, 200);
+        assert(readText(sent).contains(writeCanonical('/latest/')));
+        assert(readText(sent).contains('<title>Skate 0.9</title>'));
+    });
+});
+
+describe('the unreleased version', () => {
+    test('is served at its number with a banner and noindex', () => {
+        constant text = readText(get(createSite(), '/0.10/guide/one'));
+        assert(text.contains('<p class="notice">Unreleased: this may change before 0.10.0.</p>'));
+        assert(text.contains(noindex));
+        assert(text.contains('rel="canonical"') == false);
+    });
+    test('is served at /next/ too, with the contents under /next/', () => {
+        constant sent = get(createSite(), '/next/guide/one');
+        assertEqual(sent.status, 200);
+        constant text = readText(sent);
+        assert(text.contains('Unreleased: this may change before 0.10.0.'));
+        assert(text.contains(noindex));
+        assert(text.contains('<a href="/next/guide/two">Two</a>'));
+    });
+});
+
+describe('an older version', () => {
+    test('links to the page in the newest release', () => {
+        constant text = readText(get(createSite(), '/0.2/guide/one'));
+        assert(
+            text.contains(
+                '<p class="notice">This is the documentation of Skate 0.2. The newest release is 0.9: <a href="/latest/guide/one">this page in 0.9</a>.</p>',
+            ),
+        );
+        assert(text.contains('rel="canonical"') == false);
+        assert(text.contains(noindex) == false);
+    });
+    test('says when the newest release has no page with its id', () => {
+        constant text = readText(get(createSite(), '/0.2/reference/old'));
+        assert(
+            text.contains(
+                '<p class="notice">This is the documentation of Skate 0.2. The newest release, 0.9, has no page with this address: <a href="/latest/">its documentation starts here</a>.</p>',
+            ),
+        );
+    });
+});
+
+describe('the version picker', () => {
+    test('links each version that has the page, newest first', () => {
+        constant text = readText(get(createSite(), '/0.9/reference/b'));
+        assert(
+            text.contains(
+                '<ul><li><a href="/0.10/reference/b">0.10 (unreleased)</a></li><li><a href="/0.9/reference/b" aria-current="page">0.9</a></li><li><span class="missing">0.2</span></li></ul>',
+            ),
+        );
+    });
+});
+
+describe('a page in a sequence', () => {
+    test('links the pages before and after it, across groups and past one not written', () => {
+        constant text = readText(get(createSite(), '/0.9/guide/two'));
+        assert(
+            text.contains(
+                '<nav class="sequence" aria-label="Previous and next"><a href="/0.9/guide/one" rel="prev"><span class="label">Previous:</span> One</a><a href="/0.9/guide/three" rel="next"><span class="label">Next:</span> Three</a></nav>',
+            ),
+        );
+    });
+    test('has no previous link at its start', () => {
+        constant text = readText(get(createSite(), '/0.9/guide/one'));
+        assert(
+            text.contains(
+                '<nav class="sequence" aria-label="Previous and next"><span></span><a href="/0.9/guide/two" rel="next">',
+            ),
+        );
+    });
+    test('is the only kind with previous and next', () => {
+        assert(
+            readText(get(createSite(), '/0.9/reference/a')).contains('class="sequence"') == false,
+        );
+    });
+});
+
+describe('a page', () => {
+    test('has its links between pages written as the site\'s URLs', () => {
+        constant site = createSite();
+        assert(readText(get(site, '/0.9/')).contains('<a href="/0.9/guide/one#start">one</a>'));
+        constant two = readText(get(site, '/0.9/guide/two'));
+        assert(two.contains('<a href="/0.9/guide/one#start">the start</a>'));
+        assert(two.contains('<a href="#end">the end</a>'));
+    });
+    test('has its headings linked, and listed beside it', () => {
+        constant text = readText(get(createSite(), '/0.9/guide/one'));
+        assert(
+            text.contains(
+                '<h2 id="start">Start <a class="heading-link" href="#start" aria-label="Link to this section">#</a></h2>',
+            ),
+        );
+        assert(text.contains('<li class="level-2"><a href="#start">Start</a></li>'));
+    });
+    test('marks itself in the contents', () => {
+        constant text = readText(get(createSite(), '/0.9/reference/a'));
+        assert(text.contains('<a href="/0.9/reference/a" aria-current="page">A</a>'));
+        assert(text.contains('<a href="/0.9/reference/b">B</a>'));
+    });
+    test('leaves out the docs\' checking markers', () => {
+        constant text = readText(get(createSite(), '/0.9/reference/a'));
+        assert(text.contains('example: a.sk8') == false);
+        assert(text.contains('<p>See <a href="/0.9/reference/b">B</a>.</p>'));
+    });
+    test('is sent with an ETag, and not again while it matches', () => {
+        constant site = createSite();
+        constant sent = get(site, '/0.9/guide/one');
+        assertEqual(sent.status, 200);
+        assertEqual(sent.headers.get('cache-control'), 'no-cache');
+        constant etag = sent.headers.get('etag') ?? panic('an ETag');
+        assertEqual(etag.length, 34);
+        // Each address has its own.
+        assert(get(site, '/latest/guide/one').headers.get('etag') != etag);
+        constant again = get(site, '/0.9/guide/one', ifNoneMatch = `"other", W/{etag}`);
+        assertEqual(again.status, 304);
+        assertEqual(again.headers.get('etag'), etag);
+        assertEqual(again.body.length, 0);
+        assertEqual(get(site, '/0.9/guide/one', ifNoneMatch = '"other"').status, 200);
+    });
+});
+
+// The message the load stops with.
+constant readRefusal = (sources: Source[]): string => match (buildSite(sources, bytes(''))) {
+    built: Site => panic(`built, with {built.pages.length} pages`),
+    failed: Error => failed.message,
+};
+
+describe('a site that can\'t be built', () => {
+    test('refuses a link to a page that isn\'t written', () => {
+        constant pages = [
+            PageText({ id: 'index', text: '# Welcome\n\nSoon: [later](guide/later.md).' }),
+            ...writePages().filter((page) => page.id != 'index'),
+        ];
+        assertEqual(
+            readRefusal([Source({ minor: '0.9', contents: writeContents('0.9', null), pages })]),
+            'index.md links to guide/later.md, but guide/later isn\'t one of the written pages: correct the link, or write guide/later.md and list it in contents.toml',
+        );
+    });
+    test('refuses a page the contents list with no file', () => {
+        constant pages = writePages().filter((page) => page.id != 'guide/three');
+        assertEqual(
+            readRefusal([Source({ minor: '0.9', contents: writeContents('0.9', null), pages })]),
+            'docs/0.9/contents.toml lists guide/three, but there\'s no docs/0.9/guide/three.md: write it, or add it to unwritten',
+        );
+    });
+    test('refuses a folder that isn\'t named as a minor version', () => {
+        assertEqual(
+            readRefusal([
+                Source({
+                    minor: '0.9.1',
+                    contents: writeContents('0.9', null),
+                    pages: writePages(),
+                }),
+            ]),
+            'docs/0.9.1/ holds a contents.toml, but 0.9.1 isn\'t a minor version such as 0.3: rename the folder, or move its contents.toml out of it',
+        );
+    });
+});
