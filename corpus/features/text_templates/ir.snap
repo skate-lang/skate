@@ -15,7 +15,11 @@ fn index.nothing(missing%0: string | null): string {
 }
 
 fn index.escapes(): string {
-    return "a `tick`, a {brace} and a \\"
+    return "a `tick`, a {brace}, a \\ and \\d, \\n"
+}
+
+fn index.lineBreak(): boolean {
+    return equal(add(add("one", "\n"), "two"), "one\ntwo")
 }
 
 fn index.combined(first%0: string, second%1: string): string {
@@ -34,16 +38,17 @@ fn index.markup(): string {
     return add("row: ", to_text(call index.listItem("Ada & co")))
 }
 
-fn index.main(): { combined: string, escapes: string, joined: string, markup: string, nothing: string, numbers: string, own: string } {
+fn index.main(): { combined: string, escapes: string, joined: string, lineBreak: boolean, markup: string, nothing: string, numbers: string, own: string } {
     return {
         let written%0: string = call index.markup()
         let written%1: string = call index.numbers(7: integer, 2.50: decimal, 1.5: float, true)
         let written%2: string = call index.nothing(coerce(null to string | null))
         let written%3: string = call index.@toString(Money { 250: integer })
         let written%4: string = call index.escapes()
-        let written%5: string = call index.combined("one", "two")
-        let written%6: string = call index.joined([1: integer, 2: integer, 3: integer]: integer[], [Money { 250: integer }, Money { 75: integer }]: Money[])
-        record { written%5, written%4, written%6, written%0, written%2, written%1, written%3 }
+        let written%5: boolean = call index.lineBreak()
+        let written%6: string = call index.combined("one", "two")
+        let written%7: string = call index.joined([1: integer, 2: integer, 3: integer]: integer[], [Money { 250: integer }, Money { 75: integer }]: Money[])
+        record { written%6, written%4, written%7, written%5, written%0, written%2, written%1, written%3 }
     }
 }
 

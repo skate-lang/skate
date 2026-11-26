@@ -290,5 +290,56 @@ warning[L0022]: this test is always false: a `Card | Transfer` never has the fie
     ├ note: A record type written inline matches a value that has each of its fields, holding a value of the field's type; `Card` has `last4`, but as `string`, not `integer`.
     ╰ help: test for the field types it has, `{ last4: string }`, or remove the test
 
-For more detail on why, run `skate explain L0001`, or the same for L0002, L0003, L0004, L0005, L0006, L0007, L0008, L0009, L0011, L0020, L0021, L0022, N0001.
-checked 1 file: 27 warnings, 1 notice
+warning[L0024]: `\n` in a text template is a backslash and `n`, not a line break
+    ╭▸ src/index.sk8:160:58
+    │
+160 │ export constant lines = (name: string): string => `{name}\n\tdone\r\\n`;
+    │                                                          ━━ a backslash, then `n`
+    │
+    ╰ note: A template's only escapes are `` \` ``, `\{` and `\\`: any other backslash is kept, because a labelled template's language reads its own, such as `\d` in a `regex` template. A string's `'\n'` is a line break.
+help: for a line break, write it in a hole: `{'\n'}`
+    ╭╴
+160 - export constant lines = (name: string): string => `{name}\n\tdone\r\\n`;
+160 + export constant lines = (name: string): string => `{name}{'\n'}\tdone\r\\n`;
+    ╰╴
+help: for the backslash, double it: `\\n`, which says so and silences this
+    ╭╴
+160 │ export constant lines = (name: string): string => `{name}\\n\tdone\r\\n`;
+    ╰╴                                                         +
+
+warning[L0024]: `\t` in a text template is a backslash and `t`, not a tab
+    ╭▸ src/index.sk8:160:60
+    │
+160 │ export constant lines = (name: string): string => `{name}\n\tdone\r\\n`;
+    │                                                            ━━ a backslash, then `t`
+    │
+    ╰ note: A template's only escapes are `` \` ``, `\{` and `\\`: any other backslash is kept, because a labelled template's language reads its own, such as `\d` in a `regex` template. A string's `'\t'` is a tab.
+help: for a tab, write it in a hole: `{'\t'}`
+    ╭╴
+160 - export constant lines = (name: string): string => `{name}\n\tdone\r\\n`;
+160 + export constant lines = (name: string): string => `{name}\n{'\t'}done\r\\n`;
+    ╰╴
+help: for the backslash, double it: `\\t`, which says so and silences this
+    ╭╴
+160 │ export constant lines = (name: string): string => `{name}\n\\tdone\r\\n`;
+    ╰╴                                                           +
+
+warning[L0024]: `\r` in a text template is a backslash and `r`, not a carriage return
+    ╭▸ src/index.sk8:160:66
+    │
+160 │ export constant lines = (name: string): string => `{name}\n\tdone\r\\n`;
+    │                                                                  ━━ a backslash, then `r`
+    │
+    ╰ note: A template's only escapes are `` \` ``, `\{` and `\\`: any other backslash is kept, because a labelled template's language reads its own, such as `\d` in a `regex` template. A string's `'\r'` is a carriage return.
+help: for a carriage return, write it in a hole: `{'\r'}`
+    ╭╴
+160 - export constant lines = (name: string): string => `{name}\n\tdone\r\\n`;
+160 + export constant lines = (name: string): string => `{name}\n\tdone{'\r'}\\n`;
+    ╰╴
+help: for the backslash, double it: `\\r`, which says so and silences this
+    ╭╴
+160 │ export constant lines = (name: string): string => `{name}\n\tdone\\r\\n`;
+    ╰╴                                                                 +
+
+For more detail on why, run `skate explain L0001`, or the same for L0002, L0003, L0004, L0005, L0006, L0007, L0008, L0009, L0011, L0020, L0021, L0022, L0024, N0001.
+checked 1 file: 30 warnings, 1 notice

@@ -23,6 +23,13 @@ do for you.
 
 ### Other changes
 
+- **`\n`, `\t` or `\r` in a bare template is a warning, L0024.** A
+  template keeps every backslash but its three escapes, so
+  `` `{name}\n` `` ends in a backslash and an `n`, not a line break. The
+  help writes the line break as a string in a hole, `{'\n'}`, or doubles
+  the backslash, `\\n`, which is how to write it when it's meant.
+  Labelled templates (`regex`, `html`, `sql`) aren't checked: their
+  backslashes are their language's.
 - **`clamp(minimum, maximum)` on `integer`, `float` and `decimal`**
   holds a number between two bounds: `(start - window).clamp(0, start)`
   where Python writes `max(0, start - window)`. A `minimum` above the

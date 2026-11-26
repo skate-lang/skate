@@ -82,7 +82,16 @@ impl Checker<'_> {
         for child in node.children() {
             match child.kind() {
                 TEMPLATE_FRAGMENT => {
-                    parts.push(TemplatePart::Text(unescape(&child.text().to_string())));
+                    let raw = child.text().to_string();
+                    let file = self.file();
+                    let start = usize::from(child.text_range().start());
+                    for (offset, letter) in string_escapes(&raw) {
+                        let at = start + offset..start + offset + 2;
+                        self.analysis
+                            .lints
+                            .push(crate::check_lints::template_backslash(file, at, letter));
+                    }
+                    parts.push(TemplatePart::Text(unescape(&raw)));
                 }
                 TEMPLATE_PLACEHOLDER => {
                     let name = child.text().to_string();
@@ -978,6 +987,33 @@ fn kind_hint(kind: &TypeKind, shown: &str) -> String {
 
 /// A template fragment's text: `` \` ``, `\{` and `\\` are escapes; any
 /// other backslash is itself.
+/// Where a bare template's fragment has a string's escape, `\n`, `\t` or
+/// `\r`, which a template keeps as a backslash and a letter: each one's
+/// offset, and the letter. Skate's own escapes are passed over, so
+/// `\\n` is a backslash and an `n`, as meant. A string's other escapes
+/// aren't looked for: `\'` and `\"` are as often meant literally, in
+/// JSON or a shell command, and `\u{…}` would be a hole.
+fn string_escapes(raw: &str) -> Vec<(usize, char)> {
+    let mut found = Vec::new();
+    let mut chars = raw.char_indices().peekable();
+    while let Some((offset, c)) = chars.next() {
+        if c != '\\' {
+            continue;
+        }
+        match chars.peek() {
+            Some(&(_, '`' | '{' | '\\')) => {
+                chars.next();
+            }
+            Some(&(_, letter @ ('n' | 't' | 'r'))) => {
+                found.push((offset, letter));
+                chars.next();
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
 pub(super) fn unescape(raw: &str) -> String {
     let mut out = String::with_capacity(raw.len());
     let mut chars = raw.chars().peekable();

@@ -1,6 +1,6 @@
 // feature: what a text template's holes show, and how templates are combined
 // describes: "language/templates"
-// expect: { combined: 'one and two', escapes: 'a `tick`, a {brace} and a \\', joined: '1, 2, 3 Money(250)/Money(75)', markup: 'row: <li>Ada &amp; co</li>', nothing: 'before|after', numbers: '7 2.50 1.5 true', own: 'Money(250)' }
+// expect: { combined: 'one and two', escapes: 'a `tick`, a {brace}, a \\ and \\d, \\n', joined: '1, 2, 3 Money(250)/Money(75)', lineBreak: true, markup: 'row: <li>Ada &amp; co</li>', nothing: 'before|after', numbers: '7 2.50 1.5 true', own: 'Money(250)' }
 
 import @skate.html [Html, html];
 
@@ -19,8 +19,13 @@ constant numbers = (count: integer, price: decimal, ratio: float, ready: boolean
 constant nothing = (missing: string | null): string => `before{missing}|after`;
 
 // The only escapes are a backtick, `\{` and a backslash; a `}` outside
-// a hole is literal.
-constant escapes = (): string => `a \`tick\`, a \{brace} and a \\`;
+// a hole is literal, and so is every other backslash: `\d` is two
+// characters. `\n` would be too, and a warning (L0024), so a backslash
+// meant before an `n` is doubled, and a line break is a string's.
+constant escapes = (): string => `a \`tick\`, a \{brace}, a \\ and \d, \\n`;
+
+// A string's `'\n'` is a line break, so a template holds one in a hole.
+constant lineBreak = (): boolean => `one{'\n'}two` == 'one\ntwo';
 
 // Templates combine through holes and with `+`.
 constant combined = (first: string, second: string): string => `{first} and ` + `{second}`;
@@ -48,6 +53,7 @@ export constant main = (): {
     nothing: string,
     own: string,
     escapes: string,
+    lineBreak: boolean,
     combined: string,
     joined: string,
 } => ({
@@ -56,6 +62,7 @@ export constant main = (): {
     nothing: nothing(null),
     own: `{Money({ cents: 250 })}`,
     escapes: escapes(),
+    lineBreak: lineBreak(),
     combined: combined('one', 'two'),
     joined: joined([1, 2, 3], [Money({ cents: 250 }), Money({ cents: 75 })]),
 });

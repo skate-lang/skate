@@ -1,7 +1,9 @@
 // The same code as `findings`, written so that no warning is reported.
 // The `${…}` notice still is: a notice is a hint, and needs no `allow`.
 
-import @skate.sql [sql, Database, DatabaseError, RowCountError];
+import @skate.html [Html, html];
+import @skate.regex [regex];
+import @skate.sql [sql, Database, DatabaseError, RowCountError, Sql];
 import @skate.errors [DecodeError, MissingKey];
 
 type Card = { last4: string };
@@ -77,3 +79,12 @@ export constant shapes = (
     }
     return 0;
 };
+
+// A bare template that means its backslash doubles it, and one that
+// means a line break holds it as a string. A labelled template's
+// backslashes are its language's: a pattern's `\n`, markup's, a query's.
+export constant lines = (name: string): string => `{name}\\n{'\n'}`;
+export constant newline = regex`a\nb\tc`;
+export constant markup = (name: string): Html => html`<pre>{name}\n</pre>`;
+export constant query = (name: string): Sql =>
+    sql`SELECT replace(name, '\n', ' ') FROM users WHERE name = {name}`;

@@ -7,7 +7,7 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// describes: \"language/templates\""
   WHITESPACE "\n"
-  COMMENT "// expect: { combined: 'one and two', escapes: 'a `tick`, a {brace} and a \\\\', joined: '1, 2, 3 Money(250)/Money(75)', markup: 'row: <li>Ada &amp; co</li>', nothing: 'before|after', numbers: '7 2.50 1.5 true', own: 'Money(250)' }"
+  COMMENT "// expect: { combined: 'one and two', escapes: 'a `tick`, a {brace}, a \\\\ and \\\\d, \\\\n', joined: '1, 2, 3 Money(250)/Money(75)', lineBreak: true, markup: 'row: <li>Ada &amp; co</li>', nothing: 'before|after', numbers: '7 2.50 1.5 true', own: 'Money(250)' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -273,7 +273,11 @@ SOURCE_FILE
   BINDING_DECL
     COMMENT "// The only escapes are a backtick, `\\{` and a backslash; a `}` outside"
     WHITESPACE "\n"
-    COMMENT "// a hole is literal."
+    COMMENT "// a hole is literal, and so is every other backslash: `\\d` is two"
+    WHITESPACE "\n"
+    COMMENT "// characters. `\\n` would be too, and a warning (L0024), so a backslash"
+    WHITESPACE "\n"
+    COMMENT "// meant before an `n` is doubled, and a line break is a string's."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -299,8 +303,52 @@ SOURCE_FILE
       TEMPLATE_LITERAL
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
-          TEMPLATE_TEXT "a \\`tick\\`, a \\{brace} and a \\\\"
+          TEMPLATE_TEXT "a \\`tick\\`, a \\{brace}, a \\\\ and \\d, \\\\n"
         TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A string's `'\\n'` is a line break, so a template holds one in a hole."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "lineBreak"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "boolean"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BIN_EXPR
+        TEMPLATE_LITERAL
+          TEMPLATE_START "`"
+          TEMPLATE_FRAGMENT
+            TEMPLATE_TEXT "one"
+          TEMPLATE_HOLE
+            HOLE_START "{"
+            LITERAL
+              STRING "'\\n'"
+            HOLE_END "}"
+          TEMPLATE_FRAGMENT
+            TEMPLATE_TEXT "two"
+          TEMPLATE_END "`"
+        WHITESPACE " "
+        EQ2 "=="
+        WHITESPACE " "
+        LITERAL
+          STRING "'one\\ntwo'"
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
@@ -700,6 +748,17 @@ SOURCE_FILE
           WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
+              IDENT "lineBreak"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "boolean"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
               IDENT "combined"
             TYPE_ANNOTATION
               COLON ":"
@@ -823,6 +882,19 @@ SOURCE_FILE
             CALL_EXPR
               NAME_REF
                 IDENT "escapes"
+              ARG_LIST
+                L_PAREN "("
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "lineBreak"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "lineBreak"
               ARG_LIST
                 L_PAREN "("
                 R_PAREN ")"

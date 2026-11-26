@@ -84,6 +84,55 @@ fn unused_names_are_reported_where_a_name_can_go() {
     );
 }
 
+/// L0024 (`docs/0.4/language/templates.md`) names each `\n`, `\t` and
+/// `\r` in a bare template, at its own column, and nothing else. The
+/// nearest wrong answers: reading `\\n` as a backslash before `\n`
+/// (would add a fourth, at column 69), one warning per template (would
+/// drop two), or looking inside labelled templates too (`clean` holds
+/// `\n` in a `regex`, an `html` and a `sql` template, and `\\n`).
+#[test]
+fn string_escapes_in_bare_templates_are_reported() {
+    let columns = |project: &str| {
+        let project = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../corpus/lint")
+            .join(project);
+        let (report, _) = run(&project, &["--format=json", "--quiet"]);
+        let report: serde_json::Value = serde_json::from_str(&report).expect("JSON");
+        report["diagnostics"]
+            .as_array()
+            .expect("diagnostics")
+            .iter()
+            .filter(|d| d["code"] == "L0024")
+            .map(|d| {
+                let at = &d["labels"][0]["span"];
+                (
+                    d["message"].as_str().unwrap_or("").to_string(),
+                    at["startColumn"].as_u64().unwrap_or(0),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        columns("findings"),
+        [
+            (
+                "`\\n` in a text template is a backslash and `n`, not a line break".to_string(),
+                58
+            ),
+            (
+                "`\\t` in a text template is a backslash and `t`, not a tab".to_string(),
+                60
+            ),
+            (
+                "`\\r` in a text template is a backslash and `r`, not a carriage return"
+                    .to_string(),
+                66
+            ),
+        ]
+    );
+    assert_eq!(columns("clean"), []);
+}
+
 /// L0012 (`docs/0.4/language/doc-comments.md`) names exactly the doc links that
 /// name nothing, each with the
 /// nearest name as its fix where there is one. The nearest wrong

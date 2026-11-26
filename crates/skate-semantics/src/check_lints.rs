@@ -94,6 +94,36 @@ pub(crate) fn never_fits(
         .help(help)
 }
 
+/// L0024: `\n`, `\t` or `\r` in a text template, where it is a
+/// backslash and a letter. `at` spans the two characters; `letter` is
+/// the second.
+pub(crate) fn template_backslash(file: FileId, at: Range<usize>, letter: char) -> Diagnostic {
+    let meant = match letter {
+        'n' => "a line break",
+        't' => "a tab",
+        _ => "a carriage return",
+    };
+    let start = at.start;
+    // Both are shown, never applied: either one changes the text the
+    // template makes, and only the reader knows which was meant.
+    Diagnostic::warning(
+        "L0024",
+        format!("`\\{letter}` in a text template is a backslash and `{letter}`, not {meant}"),
+    )
+    .primary(span(file, at.clone()), format!("a backslash, then `{letter}`"))
+    .suggest(
+        format!("for {meant}, write it in a hole: `{{'\\{letter}'}}`"),
+        [Edit::replace(span(file, at), format!("{{'\\{letter}'}}"))],
+        Applicability::NeedsReview,
+    )
+    .suggest(
+        format!("for the backslash, double it: `\\\\{letter}`, which says so and silences this"),
+        [Edit::insert(span(file, start..start), "\\")],
+        Applicability::NeedsReview,
+    )
+    .note(format!("A template's only escapes are `` \\` ``, `\\{{` and `\\\\`: any other backslash is kept, because a labelled template's language reads its own, such as `\\d` in a `regex` template. A string's `'\\{letter}'` is {meant}."))
+}
+
 /// L0007: `x[k]` where the elements themselves can be `null`.
 pub(crate) fn nullable_index(
     file: FileId,
