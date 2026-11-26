@@ -1,0 +1,11 @@
+// Infinity minus infinity is NaN, which has no place between two
+// numbers.
+constant ratio = (): float => {
+    mutable huge: float = 10.0;
+    while (huge - huge == 0.0) {
+        huge *= 10.0;
+    }
+    return huge - huge;
+};
+
+export constant main = (): float => ratio().clamp(0.0, 1.0);

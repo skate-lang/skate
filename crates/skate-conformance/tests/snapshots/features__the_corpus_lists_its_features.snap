@@ -310,6 +310,7 @@ native_type_tests: a value of a standard-library type the runtime holds natively
 nominal_records: a type declared with a record body is its own type: construction keeps only its fields, and `is` tells it from another type with the same fields -> { built: '{"x":1,"y":2}', tested: 'point/pair' }
 nominal_records/rejects/anonymous_value: a record with no name isn't a value of a named type with the same fields, since it was never made one -> error E0308
 nominal_records/rejects/parenthesised_body: a record body in parentheses is refused, with a fix that removes them, since they would make the declaration an alias of a record with no name instead of a type of its own -> error E0233
+number_clamp: `clamp(minimum, maximum)` holds an `integer`, `float` or `decimal` between two bounds: the bound it passed, or the number itself -> { decimals: '9.99 5.5 0.00 1.5', floats: '0 0.75 1', integers: '0 0 7 10 10 3', window: '0 4' }
 opaque_types: opaque types: a type of its own, whose representation only its own file can see -> { compared: 'true/false', encoded: '{"id":1,"createdAt":1700000000000}', label: 'hi/2/2/', ordered: 'true/false/true', roundTrip: '1700000000000' }
 opaque_types/rejects/built_elsewhere: only the file that declares an opaque type can build one -> error E0427
 opaque_types/rejects/decoded: an opaque type can be encoded and not decoded -> error E0416

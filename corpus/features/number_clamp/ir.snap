@@ -1,0 +1,43 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`clamp(minimum, maximum)` holds an `integer`, `float` or `decimal` between two bounds: the bound it passed, or the number itself"
+---
+fn index.integers(): string {
+    let held%0: string[] = call @skate.array.$Item[].map([-1: integer, 0: integer, 7: integer, 10: integer, 11: integer]: integer[], coerce(closure index.integers#1 [] to (item: integer) => string))
+    return add(add(call @skate.array.string[].join(held%0, " "), " "), to_text(call @skate.number.integer.clamp(5: integer, 3: integer, 3: integer)))
+}
+
+fn index.floats(values%0: float[]): string {
+    return call @skate.array.string[].join(call @skate.array.$Item[].map(values%0, coerce(closure index.floats#1 [] to (item: float) => string)), " ")
+}
+
+fn index.decimals(): string {
+    let held%0: string[] = call @skate.array.$Item[].map([12.345: decimal, 5.5: decimal, -0.01: decimal]: decimal[], coerce(closure index.decimals#1 [] to (item: decimal) => string))
+    return add(add(call @skate.array.string[].join(held%0, " "), " "), to_text(call @skate.number.decimal.clamp(1.5: decimal, 1.50: decimal, 2.00: decimal)))
+}
+
+fn index.window(start%0: integer, size%1: integer): integer {
+    return call @skate.number.integer.clamp(subtract(start%0, size%1), 0: integer, start%0)
+}
+
+fn index.main(): { decimals: string, floats: string, integers: string, window: string } {
+    return {
+        let written%0: string = call index.integers()
+        let written%1: string = call index.floats([-0.5: float, 0.75: float, 1.25: float]: float[])
+        let written%2: string = call index.decimals()
+        let written%3: string = add(add(to_text(call index.window(3: integer, 5: integer)), " "), to_text(call index.window(9: integer, 5: integer)))
+        record { written%2, written%1, written%0, written%3 }
+    }
+}
+
+fn index.integers#1(value%0: integer): string {
+    return to_text(call @skate.number.integer.clamp(value%0, 0: integer, 10: integer))
+}
+
+fn index.floats#1(value%0: float): string {
+    return to_text(call @skate.number.float.clamp(value%0, 0.0: float, 1.0: float))
+}
+
+fn index.decimals#1(value%0: decimal): string {
+    return to_text(call @skate.number.decimal.clamp(value%0, 0.00: decimal, 9.99: decimal))
+}

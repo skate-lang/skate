@@ -1,0 +1,37 @@
+// feature: `clamp(minimum, maximum)` holds an `integer`, `float` or `decimal` between two bounds: the bound it passed, or the number itself
+// describes: "@skate.number.sk8"
+// expect: { decimals: '9.99 5.5 0.00 1.5', floats: '0 0.75 1', integers: '0 0 7 10 10 3', window: '0 4' }
+
+// Below the minimum gives the minimum, above the maximum the maximum,
+// and anything between is the number itself: each bound, one past it,
+// and a number between them, and equal bounds give their one value.
+constant integers = (): string => {
+    constant held = [-1, 0, 7, 10, 11].map((value) => `{value.clamp(0, 10)}`);
+    return `{held.join(' ')} {5.clamp(3, 3)}`;
+};
+
+constant floats = (values: float[]): string =>
+    values.map((value) => `{value.clamp(0.0, 1.0)}`).join(' ');
+
+// A `decimal` keeps the places of whichever it gives: the bound's when
+// it's out of range, its own when it isn't, even when it equals the
+// bound (`1.5` against `1.50`).
+constant decimals = (): string => {
+    constant held = [12.345, 5.5, -0.01].map((value) => `{value.clamp(0.00, 9.99)}`);
+    return `{held.join(' ')} {1.5.clamp(1.50, 2.00)}`;
+};
+
+// Python's `max(0, start - window)`.
+constant window = (start: integer, size: integer): integer => (start - size).clamp(0, start);
+
+export constant main = (): {
+    integers: string,
+    floats: string,
+    decimals: string,
+    window: string,
+} => ({
+    integers: integers(),
+    floats: floats([-0.5, 0.75, 1.25]),
+    decimals: decimals(),
+    window: `{window(3, 5)} {window(9, 5)}`,
+});

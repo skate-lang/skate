@@ -23,6 +23,10 @@ do for you.
 
 ### Other changes
 
+- **`clamp(minimum, maximum)` on `integer`, `float` and `decimal`**
+  holds a number between two bounds: `(start - window).clamp(0, start)`
+  where Python writes `max(0, start - window)`. A `minimum` above the
+  `maximum` panics, as does a NaN given to the `float` one.
 - **A project claims only the files under its `source` folder.** A
   `.sk8` file outside it belongs to no project, though the
   `skate.toml` is the nearest above it, and the search for its project

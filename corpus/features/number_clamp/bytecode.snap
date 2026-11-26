@@ -1,0 +1,138 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`clamp(minimum, maximum)` holds an `integer`, `float` or `decimal` between two bounds: the bound it passed, or the number itself"
+---
+fn index.integers (src/index.sk8) params=0 captures=0 frame=12
+    ; r0=held
+    0  LoadInt r3, -1                       ; 9:23
+    1  LoadInt r4, 0                        ; 9:26
+    2  LoadInt r5, 7                        ; 9:29
+    3  LoadInt r6, 10                       ; 9:32
+    4  LoadInt r7, 11                       ; 9:36
+    5  MakeArray r1, r3, 5                  ; 9:21
+    6  MakeClosure r8, index.integers#1     ; 9:44
+    7  Move r2, r8
+    8  Call r1, @skate.array.$Item[].map    ; 9:21
+    9  Move r0, r1
+   10  Move r4, r0                          ; 10:14
+   11  LoadConst r5, " "                    ; 10:24
+   12  Call r4, @skate.array.string[].join  ; 10:14
+   13  Move r3, r4
+   14  LoadConst r6, " "                    ; 10:12
+   15  ConcatStr r2, r3, r6
+   16  LoadInt r9, 5                        ; 10:31
+   17  LoadInt r10, 3                       ; 10:39
+   18  LoadInt r11, 3                       ; 10:42
+   19  Call r9, @skate.number.integer.clamp ; 10:31
+   20  Move r8, r9
+   21  ToText r7, r8, s64
+   22  ConcatStr r1, r2, r7                 ; 10:12
+   23  Return r1
+
+fn index.floats (src/index.sk8) params=1 captures=0 frame=7
+    ; r0=values
+    0  Move r4, r0                          ; 14:5
+    1  MakeClosure r6, index.floats#1       ; 14:16
+    2  Move r5, r6
+    3  Call r4, @skate.array.$Item[].map    ; 14:5
+    4  Move r2, r4
+    5  LoadConst r3, " "                    ; 14:59
+    6  Call r2, @skate.array.string[].join  ; 14:5
+    7  Move r1, r2
+    8  Return r1
+
+fn index.decimals (src/index.sk8) params=0 captures=0 frame=12
+    ; r0=held
+    0  LoadConst r3, 12.345d                ; 20:22
+    1  LoadConst r4, 5.5d                   ; 20:30
+    2  LoadConst r5, -0.01d                 ; 20:36
+    3  MakeArray r1, r3, 3                  ; 20:21
+    4  MakeClosure r6, index.decimals#1     ; 20:46
+    5  Move r2, r6
+    6  Call r1, @skate.array.$Item[].map    ; 20:21
+    7  Move r0, r1
+    8  Move r4, r0                          ; 21:14
+    9  LoadConst r5, " "                    ; 21:24
+   10  Call r4, @skate.array.string[].join  ; 21:14
+   11  Move r3, r4
+   12  LoadConst r6, " "                    ; 21:12
+   13  ConcatStr r2, r3, r6
+   14  LoadConst r9, 1.5d                   ; 21:31
+   15  LoadConst r10, 1.50d                 ; 21:41
+   16  LoadConst r11, 2.00d                 ; 21:47
+   17  Call r9, @skate.number.decimal.clamp ; 21:31
+   18  Move r8, r9
+   19  ToText r7, r8, decimal
+   20  ConcatStr r1, r2, r7                 ; 21:12
+   21  Return r1
+
+fn index.window (src/index.sk8) params=2 captures=0 frame=6
+    ; r0=start r1=size
+    0  SubS64 r3, r0, r1                    ; 25:64
+    1  LoadInt r4, 0                        ; 25:84
+    2  Move r5, r0                          ; 25:87
+    3  Call r3, @skate.number.integer.clamp ; 25:63
+    4  Move r2, r3
+    5  Return r2
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=25
+    ; r0=written r1=written r2=written r3=written
+    0  Call r5, index.integers              ; 33:15
+    1  Move r0, r5
+    2  LoadConst r7, -0.5                   ; 34:22
+    3  LoadConst r8, 0.75                   ; 34:27
+    4  LoadConst r9, 1.25                   ; 34:33
+    5  MakeArray r6, r7, 3                  ; 34:20
+    6  Call r6, index.floats                ; 34:13
+    7  Move r1, r6
+    8  Call r10, index.decimals             ; 35:15
+    9  Move r2, r10
+   10  LoadInt r14, 3                       ; 36:22
+   11  LoadInt r15, 5                       ; 36:25
+   12  Call r14, index.window               ; 36:15
+   13  Move r13, r14
+   14  ToText r12, r13, s64
+   15  LoadConst r16, " "                   ; 36:13
+   16  ConcatStr r11, r12, r16
+   17  LoadInt r19, 9                       ; 36:37
+   18  LoadInt r20, 5                       ; 36:40
+   19  Call r19, index.window               ; 36:30
+   20  Move r18, r19
+   21  ToText r17, r18, s64
+   22  ConcatStr r3, r11, r17               ; 36:13
+   23  Move r21, r2                         ; 35:15
+   24  Move r22, r1                         ; 34:13
+   25  Move r23, r0                         ; 33:15
+   26  Move r24, r3                         ; 36:13
+   27  MakeRecord r4, { decimals: string, floats: string, integers: string, window: string }, r21 ; 32:7
+   28  Return r4
+
+fn index.integers#1 (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=value
+    0  Move r3, r0                          ; 9:57
+    1  LoadInt r4, 0                        ; 9:69
+    2  LoadInt r5, 10                       ; 9:72
+    3  Call r3, @skate.number.integer.clamp ; 9:57
+    4  Move r2, r3
+    5  ToText r1, r2, s64                   ; 9:55
+    6  Return r1
+
+fn index.floats#1 (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=value
+    0  Move r3, r0                          ; 14:29
+    1  LoadConst r4, 0.0                    ; 14:41
+    2  LoadConst r5, 1.0                    ; 14:46
+    3  Call r3, @skate.number.float.clamp   ; 14:29
+    4  Move r2, r3
+    5  ToText r1, r2, f64                   ; 14:27
+    6  Return r1
+
+fn index.decimals#1 (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=value
+    0  Move r3, r0                          ; 20:59
+    1  LoadConst r4, 0.00d                  ; 20:71
+    2  LoadConst r5, 9.99d                  ; 20:77
+    3  Call r3, @skate.number.decimal.clamp ; 20:59
+    4  Move r2, r3
+    5  ToText r1, r2, decimal               ; 20:57
+    6  Return r1

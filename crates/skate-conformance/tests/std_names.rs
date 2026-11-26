@@ -30,6 +30,7 @@ const VERBS: &[&str] = &[
     "call",
     "cancel",
     "check",
+    "clamp",
     "close",
     "commit",
     "compare",

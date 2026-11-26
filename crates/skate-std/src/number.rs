@@ -13,6 +13,9 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.number.decimal.round", round),
     ("@skate.number.decimal.toFixed", to_fixed),
     ("@skate.number.float.toFixed", float_to_fixed),
+    ("@skate.number.integer.clamp", clamp),
+    ("@skate.number.float.clamp", clamp),
+    ("@skate.number.decimal.clamp", clamp),
     ("@skate.number.integer.compare", crate::compare_values),
     ("@skate.number.float.compare", crate::compare_values),
     ("@skate.number.decimal.compare", crate::compare_values),
@@ -91,6 +94,52 @@ fn float_to_fixed(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         None => format!("{float:.0$}", places as usize),
     };
     Ok(Value::str(text))
+}
+
+/// `x.clamp(minimum, maximum)` on any number type: `minimum` when `x` is
+/// below it, `maximum` when it's above, and `x` otherwise. A `minimum`
+/// above the `maximum`, or a NaN anywhere, panics: neither has an answer
+/// between the two.
+fn clamp(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let (value, minimum, maximum) = (vm.arg(args, 0), vm.arg(args, 1), vm.arg(args, 2));
+    let shown = |v: &Value| match v {
+        Value::Int(i) => i.to_string(),
+        Value::Float(f) => f.to_string(),
+        Value::Decimal(d) => d.decimal().to_string(),
+        _ => String::from("?"),
+    };
+    let call = format!(
+        "`{}.clamp({}, {})`",
+        shown(value),
+        shown(minimum),
+        shown(maximum)
+    );
+    if [value, minimum, maximum]
+        .iter()
+        .any(|v| matches!(v, Value::Float(f) if f.is_nan()))
+    {
+        return Err(panic(format!(
+            "{call}: NaN (not a number) has no place between two numbers; it comes from arithmetic such as infinity minus infinity"
+        )));
+    }
+    let order = |a: &Value, b: &Value| {
+        crate::compare(a, b).ok_or_else(|| crate::wrong("clamped values with no built-in order"))
+    };
+    if order(minimum, maximum)?.is_gt() {
+        return Err(panic(format!(
+            "{call}: the minimum is above the maximum; give the smaller bound first: `.clamp({}, {})`",
+            shown(maximum),
+            shown(minimum)
+        )));
+    }
+    let held = if order(value, minimum)?.is_lt() {
+        minimum
+    } else if order(value, maximum)?.is_gt() {
+        maximum
+    } else {
+        value
+    };
+    Ok(held.clone())
 }
 
 /// `integer.parse(text)`: a whole number in decimal digits, with an

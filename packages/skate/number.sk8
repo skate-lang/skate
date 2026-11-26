@@ -33,6 +33,22 @@ export constant toFixed = (self: decimal, places: integer): string => native;
 /// infinite panics.
 export constant toFixed = (self: float, places: integer): string => native;
 
+/// This number held between `minimum` and `maximum`: `minimum` when
+/// it's below it, `maximum` when it's above, and the number itself
+/// otherwise, so `(start - window).clamp(0, start)` never goes below
+/// `0`. A `minimum` above the `maximum` panics.
+export constant clamp = (self: integer, minimum: integer, maximum: integer): integer => native;
+/// This number held between `minimum` and `maximum`, as an `integer`'s
+/// `clamp` holds it: `ratio.clamp(0.0, 1.0)`. A `minimum` above the
+/// `maximum` panics, as does a NaN (not a number) in any of the three:
+/// it has no place between two numbers.
+export constant clamp = (self: float, minimum: float, maximum: float): float => native;
+/// This number held between `minimum` and `maximum`, as an `integer`'s
+/// `clamp` holds it, with the places of whichever it gives:
+/// `12.345.clamp(0.00, 9.99)` is `9.99`. A `minimum` above the
+/// `maximum` panics.
+export constant clamp = (self: decimal, minimum: decimal, maximum: decimal): decimal => native;
+
 /// Whether this number comes before `other`: `'less'`, `'equal'` or
 /// `'greater'`, for `sort`: `(a, b) => a.count.compare(b.count)`.
 export constant compare = (self: integer, other: integer): Ordering => native;
