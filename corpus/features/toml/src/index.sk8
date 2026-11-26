@@ -1,6 +1,6 @@
-// feature: `Toml.decode` reads TOML by `Json.decode`'s rules: a nested table into a record, an array of tables into an array of records, an offset date-time into a `Timestamp`, a table into a `Map` in the order written; a key the type has no field for is ignored, an absent one takes its default or is an issue, and an integer is range-checked; a date or time the field's type can't take is an issue saying how to write it; text that isn't TOML is an `InvalidToml`
+// feature: `Toml.decode` reads TOML by `Json.decode`'s rules: a nested table into a record, an array of tables into an array of records, an offset date-time into a `Timestamp`, a table into a `Map` in the order written; a key the type has no field for is ignored, an absent one takes its default or is an issue, and an integer is range-checked; a float is never an integer, even `3.0`, while an integer fills a `float`; a date or time the field's type can't take is an issue saying how to write it; text that isn't TOML is an `InvalidToml`
 // describes: "@skate.toml.sk8"
-// expect: { edge: '9999-12-30T22:00:00Z', generic: 'the value should be `Json`, which `Toml.decode` doesn\'t read: TOML has dates and times that JSON can\'t hold, so name the shape with a record, array or `Map` type', invalid: '2:9 invalid TOML at line 2, column 9: string values must be quoted, expected literal string', issues: ['/server/port should be `u16`, but it\'s the number 65536', '/pages/0/path should be `string`, but it\'s missing', '/published should be `Timestamp`, but it\'s the local date 2026-11-23: Skate has no type for a local date yet, so give it a time and an offset, such as 2026-11-23T00:00:00Z', '/prices should be `Map<string, decimal>`, but it\'s missing'], moments: ['/opens should be `string`, but it\'s the local time 09:00:00: Skate has no type for a local time yet, so quote it, \'09:00:00\', to read it as a `string`', '/closes should be `null | Timestamp`, but it\'s the local time 17:00:00', '/updated should be `string`, but it\'s the offset date-time 2026-11-23T09:30:00Z; quote it, \'2026-11-23T09:30:00Z\', to read it as a `string`', '/starts should be `Timestamp`, but it\'s the local date-time 2026-11-23T09:00:00, which has no offset: Skate has no type for a local date-time yet, so add the offset, such as 2026-11-23T09:00:00Z for UTC', '/leap should be `Timestamp`, but it\'s the offset date-time 2016-12-31T23:59:60Z, a leap second, which a `Timestamp` has none of; write the second before it, :59', '/last should be `Timestamp`, but it\'s the offset date-time 9999-12-30T22:00:01Z, which is after the last instant a `Timestamp` holds, 9999-12-30T22:00:00.999999Z', '/count should be `integer`, but it\'s the local date 2026-11-23'], name: 'Manual', offsets: '2026-11-23T09:30:00Z 2026-11-23T08:30:00Z false', pages: 'Start start true / Templates templates false', prices: 'pear 1.50 / apple 0', published: '2026-11-23T08:30:00Z', server: 'localhost 65535' }
+// expect: { edge: '9999-12-30T22:00:00Z', generic: 'the value should be `Json`, which `Toml.decode` doesn\'t read: TOML has dates and times that JSON can\'t hold, so name the shape with a record, array or `Map` type', invalid: '2:9 invalid TOML at line 2, column 9: string values must be quoted, expected literal string', issues: ['/server/port should be `u16`, but it\'s the number 65536', '/pages/0/path should be `string`, but it\'s missing', '/published should be `Timestamp`, but it\'s the local date 2026-11-23: Skate has no type for a local date yet, so give it a time and an offset, such as 2026-11-23T00:00:00Z', '/prices should be `Map<string, decimal>`, but it\'s missing'], moments: ['/opens should be `string`, but it\'s the local time 09:00:00: Skate has no type for a local time yet, so quote it, \'09:00:00\', to read it as a `string`', '/closes should be `null | Timestamp`, but it\'s the local time 17:00:00', '/updated should be `string`, but it\'s the offset date-time 2026-11-23T09:30:00Z; quote it, \'2026-11-23T09:30:00Z\', to read it as a `string`', '/starts should be `Timestamp`, but it\'s the local date-time 2026-11-23T09:00:00, which has no offset: Skate has no type for a local date-time yet, so add the offset, such as 2026-11-23T09:00:00Z for UTC', '/leap should be `Timestamp`, but it\'s the offset date-time 2016-12-31T23:59:60Z, a leap second, which a `Timestamp` has none of; write the second before it, :59', '/last should be `Timestamp`, but it\'s the offset date-time 9999-12-30T22:00:01Z, which is after the last instant a `Timestamp` holds, 9999-12-30T22:00:00.999999Z', '/count should be `integer`, but it\'s the local date 2026-11-23'], name: 'Manual', numbers: { issues: ['/count should be `integer`, but it\'s the float 3.0: write 3, since TOML reads a number with a `.` or an exponent as a float', '/zero should be `integer`, but it\'s the float -0.0: write 0, since TOML reads a number with a `.` or an exponent as a float', '/port should be `u16`, but it\'s the float 1e3: write 1000, since TOML reads a number with a `.` or an exponent as a float', '/half should be `integer`, but it\'s the float 3.5', '/wide should be `u8`, but it\'s the float 3e2', '/maybe should be `null | integer`, but it\'s the float 2.0'], read: Measures { count: 3, ratio: 3.0, scale: 2.5 } }, offsets: '2026-11-23T09:30:00Z 2026-11-23T08:30:00Z false', pages: 'Start start true / Templates templates false', prices: 'pear 1.50 / apple 0', published: '2026-11-23T08:30:00Z', server: 'localhost 65535' }
 
 import @skate.errors [DecodeError];
 import @skate.json [Json];
@@ -17,6 +17,15 @@ type Site = {
     prices: Map<string, decimal>,
 };
 type Moment = { at: Timestamp };
+type Measures = { count: integer, ratio: float, scale: float };
+type Floats = {
+    count: integer,
+    zero: integer,
+    port: u16,
+    half: integer,
+    wide: u8,
+    maybe: integer | null = null,
+};
 type Moments = {
     opens: string,
     closes: Timestamp | null = null,
@@ -85,6 +94,23 @@ constant moments = [
     'count = 2026-11-23',
 ].join('\n');
 
+// An integer for an `integer` and for a `float`, and a float for a
+// `float`: each fits.
+constant measures = 'count = 3\nratio = 3\nscale = 2.5';
+
+// A float for an integer field, each an issue: a whole one names the
+// integer to write, `-0.0` and an exponent included; one that isn't
+// whole, or whose integer the field can't hold (300 for a `u8`), says
+// only what it is; a union tries each member and reports once.
+constant floats = [
+    'count = 3.0',
+    'zero = -0.0',
+    'port = 1e3',
+    'half = 3.5',
+    'wide = 3e2',
+    'maybe = 2.0',
+].join('\n');
+
 // Given the same clock reading at two offsets below: two instants an
 // hour apart, not one.
 constant readMoment = (text: string): Timestamp =>
@@ -120,6 +146,7 @@ export constant main = (): {
     issues: string[],
     moments: string[],
     name: string,
+    numbers: { issues: string[], read: Measures },
     offsets: string,
     pages: string,
     prices: string,
@@ -142,6 +169,10 @@ export constant main = (): {
         offsets: `{utc.toIso()} {plusOne.toIso()} {utc == plusOne}`,
         issues: listIssues(Toml.decode(Site, broken)),
         moments: listIssues(Toml.decode(Moments, moments)),
+        numbers: {
+            issues: listIssues(Toml.decode(Floats, floats)),
+            read: Toml.decode(Measures, measures) ?? panic('the measures'),
+        },
         edge: readMoment('at = 9999-12-30T22:00:00Z').toIso(),
         generic: describeFailure(Json, 'payload = 1'),
         invalid: describeInvalid('name = "Manual"\ntitle = Manual\n'),

@@ -28,7 +28,9 @@ struct Invalid {
 
 /// TOML text as the tree the decoder reads: tables as objects, arrays
 /// as arrays, numbers as their text, and dates and times as
-/// [`TomlMoment`] leaves.
+/// [`TomlMoment`] leaves. An integer's text is decimal digits and a
+/// sign, and a float's keeps its `.` or exponent, which is how the
+/// decoder tells them apart.
 fn parse(text: &str) -> Result<Value, Invalid> {
     match DeTable::parse(text) {
         Ok(table) => Ok(build_table(table.get_ref())),

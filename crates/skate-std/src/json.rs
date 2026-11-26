@@ -551,8 +551,9 @@ pub fn decode_parameters(
 }
 
 /// A tree `@skate.toml` built from TOML text, read as a value of `ty`
-/// as JSON's is: tables are objects and TOML's numbers are JSON's, so
-/// one decoder holds the rules. Its dates and times have no `Json`
+/// as JSON's is: tables are objects and numbers their text, so one
+/// decoder holds the rules. Unlike JSON, TOML tells `3` from `3.0`, so
+/// a float is never read as an integer. Its dates and times have no `Json`
 /// node, so they are [`TomlMoment`] leaves. Issues are named by JSON
 /// Pointers, as every document's are, so a `Validator`'s paths work for
 /// both formats.
@@ -1011,6 +1012,13 @@ impl Decoding<'_, '_> {
             (TypeDesc::StrLiteral(literal), Json::String(text)) if literal == text => {
                 Some(Value::str(text.as_str()))
             }
+            // TOML tells `3` from `3.0`, so a float is never an integer,
+            // even a whole one: the writer meant one or the other.
+            (TypeDesc::Int(_) | TypeDesc::IntLiteral(_), Json::Number(text))
+                if self.from == Source::Toml && is_toml_float(text) =>
+            {
+                self.read_float_as_integer(path, ty, text)
+            }
             (TypeDesc::Int(width), Json::Number(text)) => match integer(*width, text) {
                 Some(n) => Some(n),
                 None => self.mismatch(path, ty, json),
@@ -1187,6 +1195,37 @@ impl Decoding<'_, '_> {
         self.issues.push(path, reason);
         None
     }
+}
+
+impl Decoding<'_, '_> {
+    /// A TOML float for an integer field, which is always an issue. It
+    /// names the integer to write when the float is a whole number the
+    /// field takes (`3.0`, `1e3`), and is a plain mismatch otherwise.
+    fn read_float_as_integer(&mut self, path: &str, ty: &TypeDesc, text: &str) -> Option<Value> {
+        let n = whole(text).filter(|n| match ty {
+            TypeDesc::Int(width) => integer(*width, &n.to_string()).is_some(),
+            TypeDesc::IntLiteral(literal) => n == literal,
+            _ => false,
+        });
+        let Some(n) = n else {
+            return self.mismatch(path, ty, &Json::Number(text.to_string()));
+        };
+        let expected = skate_bytecode::type_text(self.vm.code(), ty);
+        self.issues.push(
+            path,
+            format!(
+                "should be `{expected}`, but it's the float {text}: write {n}, since TOML reads a number with a `.` or an exponent as a float"
+            ),
+        );
+        None
+    }
+}
+
+/// Whether a number in the tree `@skate.toml` builds was a TOML float.
+/// A TOML integer arrives as decimal digits and a sign, and a float's
+/// text always has a `.` or an exponent, or is `inf` or `nan`.
+fn is_toml_float(text: &str) -> bool {
+    !text.chars().all(|c| c.is_ascii_digit() || c == '-')
 }
 
 /// A TOML date or time as an issue shows it.
@@ -1397,6 +1436,9 @@ fn found(json: &Json, from: Source) -> String {
     match json {
         Json::Null => "`null`".to_string(),
         Json::Bool(b) => format!("`{b}`"),
+        Json::Number(text) if from == Source::Toml && is_toml_float(text) => {
+            format!("the float {text}")
+        }
         Json::Number(text) => format!("the number {text}"),
         Json::String(text) => {
             let start: String = text.chars().take(40).collect();
@@ -1861,6 +1903,16 @@ mod tests {
             whole("170141183460469231731687303715884105727"),
             Some(i128::MAX)
         );
+    }
+
+    #[test]
+    fn toml_floats_are_told_from_integers_by_their_text() {
+        for float in ["3.0", "-0.0", "1e3", "1E3", "inf", "-nan"] {
+            assert!(is_toml_float(float), "{float}");
+        }
+        for integer in ["3", "0", "-9223372036854775808"] {
+            assert!(!is_toml_float(integer), "{integer}");
+        }
     }
 
     #[test]

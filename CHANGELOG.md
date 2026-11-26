@@ -417,7 +417,9 @@ do for you.
   `Toml.decode(Contents, text)` reads a hand-written file by
   `Json.decode`'s rules: tables into records or a `Map<string, …>`,
   arrays of tables into arrays of records, integers range-checked, an
-  offset date-time into a `Timestamp`. Text that isn't TOML is an
+  offset date-time into a `Timestamp`. Unlike JSON's, a TOML float is
+  never read into an integer type, even `3.0`: the issue says to write
+  `3`. Text that isn't TOML is an
   `InvalidToml` with a line, column and reason; a value that doesn't
   fit is a `DecodeError` with every issue. A local date, time or
   date-time is an issue, since Skate has no type for one yet. A `Json`

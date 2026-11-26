@@ -32,10 +32,13 @@ with, so a type, its defaults and its issues mean the same in both:
   (`[[pages]]`) into an array of records.
 - **Strings, integers, floats and booleans** are read into the
   matching types. An integer is range-checked into the field's
-  integer type (`u8` takes 0 to 255), as JSON's are, and TOML's
-  numbers are read as JSON's are: `3.0` fits an `integer`, `3` a
-  `float`. A `decimal` is read exactly as the number is written, from
-  an integer or a float: `price = 19.90` is `19.90`. A `Duration` is
+  integer type (`u8` takes 0 to 255), as JSON's are. Unlike JSON,
+  TOML tells an integer from a float, so **a float is never read
+  into an integer type**, even a whole one: `count = 3.0` or
+  `count = 1e3` is an issue saying to write `3` or `1000`. An integer
+  fills a `float`: `ratio = 3` is `3.0`. A `decimal` is read exactly
+  as the number is written, from an integer or a float:
+  `price = 19.90` is `19.90`. A `Duration` is
   read from a string, `timeout = '30s'`.
 - **An offset date-time is read into a `Timestamp`**:
   `published = 2026-11-23T09:30:00+01:00`. A string in RFC 3339 is
