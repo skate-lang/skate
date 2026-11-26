@@ -8,8 +8,9 @@ source = '.'
 #                `skate doc`
 #   make book    `book` writes the documentation as one Markdown file
 #
-# `links.sk8` finds and resolves the links between pages, for the book
-# and the site to write as each needs; `skate test` runs its tests.
+# `links/` is the library `@local.docslinks`, which finds and resolves
+# the links between pages for the book and the site to write as each
+# needs; `skate test` in its folder runs its tests.
 
 [profiles.production]
 workingDirectory = '../..'
@@ -22,6 +23,9 @@ read = ['docs/']
 # `PATH`, which the Makefile starts with the binaries it built.
 [commands]
 run = ['skate']
+
+[dependencies]
+'@local.docslinks' = { path = 'links' }
 
 [scripts.pages]
 entrypoint = 'generate.sk8'

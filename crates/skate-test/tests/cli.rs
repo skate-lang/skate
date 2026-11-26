@@ -134,15 +134,21 @@ fn the_examples_pass() {
     }
 }
 
-/// The documentation's scripts in `tools/docs/` have tests of their
-/// own, such as the links between pages that the book rewrites: run
-/// here so the suite fails when they do.
+/// The documentation's tools have tests of their own: the links between
+/// pages that the book rewrites are the library `@local.docslinks` in
+/// `tools/docs/links/`, which the scripts in `tools/docs/` depend on by
+/// its path. Run here so the suite fails when they do.
 #[test]
 fn the_docs_tools_pass() {
-    let config = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/docs/skate.toml");
+    let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/docs");
+    let config = tools.join("links/skate.toml");
     let (report, code) = run(&config, &[]);
     assert_eq!(code, 0, "{}:\n{report}", config.display());
     assert!(report.contains(" passed, 0 failed"), "{report}");
+    // The scripts load with the library read from its folder.
+    let config = tools.join("skate.toml");
+    let (report, code) = run(&config, &[]);
+    assert_eq!(code, 0, "{}:\n{report}", config.display());
 }
 
 /// `skate test` runs only the project's own tests: a library it reads
