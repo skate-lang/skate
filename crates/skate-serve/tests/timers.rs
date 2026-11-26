@@ -28,13 +28,19 @@ use client::{address, socket_in};
 /// - `/note` reads the `Shared` note, holding the worker for `hold`
 ///   milliseconds first, and `/note?to=v` sets it.
 /// - `/started` is what `onStart` put in its own `Shared`.
-/// - `/slow?s=3` holds a worker on this version for three seconds.
+/// - `/hold?key=k&ms=200` holds a worker on this version, logging
+///   `holding on label` as it starts, until the file `reloaded` is in
+///   the project; then sets the timer `k` `ms` on, as `/set` does, and
+///   holds on until the file `released` is there too. The test makes
+///   each file when it's ready, rather than guess how long a reload
+///   takes.
 ///
 /// `onStart` sets `start`, 300 ms on.
 fn app(label: &str) -> String {
     format!(
         "import @skate.errors [SimpleError];
 import @skate.http [Application, Request, Response];
+import @skate.io [FileReader];
 import @skate.log [log];
 import @skate.process [Shared, Timers];
 import @skate.timestamp [Duration, Timestamp];
@@ -64,6 +70,16 @@ constant setTimer = (context: Context, key: string, ms: integer): void => {{
 constant pause = (span: Duration): void => {{
     constant until = Timestamp.now() + span;
     while (Timestamp.now() < until) {{}}
+}};
+
+// Returns once the file at `path` opens, when the test has made it.
+// A request's time limit (30 s) ends a test that never does.
+constant waitForFile = (path: string): void => {{
+    while (true) {{
+        constant file = FileReader.open(path) ?? continue;
+        file.close();
+        return;
+    }}
 }};
 
 constant number = (request: Request, name: string): integer =>
@@ -106,8 +122,11 @@ constant respond = (request: Request, response: Response, context: Context): Res
     if (request.url.path == '/started') {{
         return response.setText(started.get());
     }}
-    if (request.url.path == '/slow') {{
-        pause(Duration.fromSeconds(number(request, 's')));
+    if (request.url.path == '/hold') {{
+        log('info', `holding on {{context.label}}`);
+        waitForFile('reloaded');
+        setTimer(context, key, number(request, 'ms'));
+        waitForFile('released');
     }}
     return response.setText(context.label);
 }};
@@ -393,30 +412,49 @@ fn on_start_s_timer_runs_and_set_replaces_and_cancel_forgets() {
 /// after the release line, and never run. The new version's `onStart`
 /// sets its own `start`, which runs once, on the new code. A version
 /// that dropped nothing logs no second line.
+///
+/// Version 1 is kept by a request that holds on until the test makes a
+/// file, and it's that request that moves `during` to fire after the
+/// reload, so nothing here depends on how long a reload takes.
 #[test]
 fn a_reload_drops_the_old_version_s_timers_once_it_is_released() {
-    let project = Project::new("workers = 4\n", &app("one"));
+    let project = Project::new(
+        "workers = 4\n\n[profiles.production.files]\nread = ['reloaded', 'released']\n",
+        &app("one"),
+    );
     let server = project.serve();
     server.wait_for("fired start on one");
     let socket = server.socket.clone();
-    // Holds version 1 for a few seconds after the reload.
-    let slow = std::thread::spawn(move || get(&socket, "/slow?s=6"));
-    std::thread::sleep(Duration::from_millis(200));
-    server.get("/set?key=during&ms=2500");
+    // Keeps version 1 until there's a `released` file.
+    let held = std::thread::spawn(move || get(&socket, "/hold?key=during&ms=200"));
+    server.wait_for("holding on one");
+    // `during` is set before the reload, and due long after it until
+    // the held request moves it.
+    server.get("/set?key=during&ms=60000");
     server.get("/set?key=reminder:17&ms=60000");
     server.get("/set?key=reminder:18&ms=61000");
     project.write(&app("two"));
     server.signal("HUP");
     server.wait_for("reloaded: version 2 ");
-    // Version 1's timer runs on version 1 while it's kept.
+    std::fs::write(project.file("reloaded"), "").unwrap();
+    // Version 1's timer runs on version 1 while it's kept, after the
+    // reload.
     let during = server.wait_for("fired during ");
     assert!(during.starts_with("fired during on one "), "{during}");
+    let said = server.messages();
+    let at = |start: &str| said.iter().position(|m| m.starts_with(start));
+    assert!(
+        at("reloaded: version 2 ") < at("fired during "),
+        "{}",
+        server.log()
+    );
     assert!(
         !server.log().contains("version 1 has finished"),
         "{}",
         server.log()
     );
-    assert_eq!(slow.join().unwrap(), (200, "one".into()));
+    std::fs::write(project.file("released"), "").unwrap();
+    assert_eq!(held.join().unwrap(), (200, "one".into()));
     server.wait_for("version 1 has finished its last request");
     // The log is read a line at a time: the line after the release
     // line may not be in it yet, and the one wanted is waited for.
