@@ -27,10 +27,10 @@ say_progress() {
 report_progress() {
     if [ -t 2 ]; then pause=2; else pause=30; fi
     while sleep "$pause"; do
-        if grep -q '^ *Summary \[' "$1" 2>/dev/null; then
+        if grep -aq '^ *Summary \[' "$1" 2>/dev/null; then
             say_progress "running the doc tests ($(elapsed))"
         else
-            count=$(grep -oE '\([0-9]+/[0-9]+\)' "$1" 2>/dev/null | tail -n 1 | tr -d '()')
+            count=$(grep -aoE '\([0-9]+/[0-9]+\)' "$1" 2>/dev/null | tail -n 1 | tr -d '()')
             if [ -n "$count" ]; then
                 say_progress "tests: $count done ($(elapsed))"
             else
@@ -98,7 +98,7 @@ else
     tested=$?
     end_progress
     if [ "$tested" -eq 0 ]; then
-        summary=$(grep -E '^ *Summary \[' "$log" | tail -n 1 | sed 's/^ *Summary \[[^]]*\] *//')
+        summary=$(grep -aE '^ *Summary \[' "$log" | tail -n 1 | sed 's/^ *Summary \[[^]]*\] *//')
         printf 'pre-push: tests passed: %s (%s)\n' "$summary" "$(elapsed)" >&2
     fi
     [ "$tested" -eq 0 ] || {
