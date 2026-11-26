@@ -6,8 +6,10 @@ use std::convert::Infallible;
 use std::future::Future;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
@@ -17,7 +19,7 @@ use hyper::server::conn::http1;
 use hyper::service::service_fn;
 use hyper_util::rt::{TokioIo, TokioTimer};
 use skate_config::Address;
-use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::{TcpListener, UnixListener};
 use tokio::sync::oneshot;
 
@@ -480,10 +482,25 @@ where
     // owns the socket, and only dropping the connection closes it.
     let abort = Arc::new(tokio::sync::Notify::new());
     let aborting = Arc::clone(&abort);
+    // What the client has sent, and how much of it had arrived when the
+    // last request was answered: equal when a header timeout ends a
+    // connection, nothing of a next request ever came.
+    let stream = Counted {
+        inner: stream,
+        read: Arc::new(AtomicU64::new(0)),
+    };
+    let read = Arc::clone(&stream.read);
+    let answered = Arc::new(AtomicU64::new(0));
+    let (reading, answering) = (Arc::clone(&read), Arc::clone(&answered));
     let service = service_fn(move |request| {
         let server = Arc::clone(&server);
         let abort = Arc::clone(&aborting);
-        async move { Ok::<_, Infallible>(respond(request, peer, server, abort).await) }
+        let (read, answered) = (Arc::clone(&reading), Arc::clone(&answering));
+        async move {
+            let response = respond(request, peer, server, abort).await;
+            answered.store(read.load(Ordering::Relaxed), Ordering::Relaxed);
+            Ok::<_, Infallible>(response)
+        }
     });
     let connection = http1::Builder::new()
         .timer(TokioTimer::new())
@@ -507,12 +524,72 @@ where
                 }
             }
         };
+        // A connection a browser opened ahead of need, or kept open after
+        // its last request, sent nothing more: closing it isn't a refusal.
+        let unused = read.load(Ordering::Relaxed) == answered.load(Ordering::Relaxed);
         if let Some(Err(error)) = ended
+            && !(unused && error.is_timeout())
             && let Some((level, message)) = rejection(&error)
         {
             log.write(&Entry::new(level, &message).reference(&Reference::new()));
         }
     });
+}
+
+/// A connection's stream, counting the bytes read from it.
+struct Counted<S> {
+    inner: S,
+    read: Arc<AtomicU64>,
+}
+
+impl<S: AsyncRead + Unpin> AsyncRead for Counted<S> {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+        buffer: &mut ReadBuf<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        let before = buffer.filled().len();
+        let polled = Pin::new(&mut self.inner).poll_read(context, buffer);
+        let added = buffer.filled().len() - before;
+        self.read.fetch_add(added as u64, Ordering::Relaxed);
+        polled
+    }
+}
+
+impl<S: AsyncWrite + Unpin> AsyncWrite for Counted<S> {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+        bytes: &[u8],
+    ) -> Poll<std::io::Result<usize>> {
+        Pin::new(&mut self.inner).poll_write(context, bytes)
+    }
+
+    fn poll_flush(
+        mut self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.inner).poll_flush(context)
+    }
+
+    fn poll_shutdown(
+        mut self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.inner).poll_shutdown(context)
+    }
+
+    fn poll_write_vectored(
+        mut self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+        buffers: &[std::io::IoSlice<'_>],
+    ) -> Poll<std::io::Result<usize>> {
+        Pin::new(&mut self.inner).poll_write_vectored(context, buffers)
+    }
+
+    fn is_write_vectored(&self) -> bool {
+        self.inner.is_write_vectored()
+    }
 }
 
 /// What to log for a connection hyper ended itself, before any request

@@ -1163,7 +1163,10 @@ export constant app = Application.create(onRequest = respond, context = {});
 }
 
 /// Headers that never finish arriving close the connection with no
-/// answer, and the log says so. Slow: the deadline is 10 seconds.
+/// answer, and the log says so, also on a connection that was answered
+/// before. A connection that sends nothing (a browser's spare one), or
+/// nothing after its last answer (kept alive), is closed as quietly.
+/// Slow: the deadline is 10 seconds, and the four wait it out together.
 #[test]
 fn a_connection_whose_headers_never_arrive_is_logged() {
     let dir = tempfile::tempdir().unwrap();
@@ -1173,14 +1176,60 @@ fn a_connection_whose_headers_never_arrive_is_logged() {
         INDEX,
     );
     let server = start(dir.path());
-    let answer = server.raw(b"GET / HTTP/1.1\r\nHost: t\r\n");
-    assert_eq!(answer, "", "closed without an answer");
-    let log = server.log_with(&["a connection's request headers took longer than 10s"]);
-    let line = refusal(
-        &log,
-        "a connection's request headers took longer than 10s to arrive, so it was closed without an answer",
-    );
-    assert_eq!(line.level, "warning");
+    let address = server
+        .address
+        .strip_prefix("http://")
+        .expect("a TCP server")
+        .to_string();
+    let answered = "GET / HTTP/1.1\r\nHost: t\r\n\r\n";
+    let partial = "GET / HTTP/1.1\r\nHost: t\r\n";
+    // What each connection sends, then what it sends once the first
+    // answer is in, as a client sends its next request.
+    let sent: Vec<(&str, &str)> =
+        vec![("", ""), (answered, ""), (partial, ""), (answered, partial)];
+    let connections: Vec<_> = sent
+        .into_iter()
+        .map(|(first, then)| {
+            let address = address.clone();
+            std::thread::spawn(move || {
+                let mut stream = std::net::TcpStream::connect(&address).unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(30)))
+                    .unwrap();
+                stream.write_all(first.as_bytes()).unwrap();
+                let mut response = Vec::new();
+                if !then.is_empty() {
+                    let mut buffer = [0u8; 4096];
+                    while !String::from_utf8_lossy(&response).contains("\r\n\r\n") {
+                        let read = stream.read(&mut buffer).unwrap();
+                        response.extend_from_slice(&buffer[..read]);
+                    }
+                    stream.write_all(then.as_bytes()).unwrap();
+                }
+                stream
+                    .read_to_end(&mut response)
+                    .expect("closed by the server");
+                String::from_utf8_lossy(&response).into_owned()
+            })
+        })
+        .collect();
+    let answers: Vec<String> = connections.into_iter().map(|c| c.join().unwrap()).collect();
+    assert_eq!(answers[0], "", "nothing sent, nothing answered");
+    assert!(answers[1].starts_with("HTTP/1.1 200"), "{}", answers[1]);
+    assert_eq!(answers[2], "", "closed without an answer");
+    assert!(answers[3].starts_with("HTTP/1.1 200"), "{}", answers[3]);
+    let warning = "a connection's request headers took longer than 10s to arrive, so it was closed without an answer";
+    server.log_with(&[warning]);
+    // Each connection is closed by now, so every line it would write is in.
+    std::thread::sleep(Duration::from_millis(200));
+    let log = server.log.lock().unwrap().clone();
+    let lines = lines(&log);
+    let timeouts: Vec<_> = lines
+        .iter()
+        .filter(|line| line.message == warning)
+        .collect();
+    assert_eq!(timeouts.len(), 2, "the two partial requests only:\n{log}");
+    assert!(timeouts.iter().all(|line| line.level == "warning"));
 }
 
 /// Builds the project in `dir` into `app.sk8r` beside its `skate.toml`,

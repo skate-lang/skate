@@ -22,6 +22,11 @@ do for you.
 - **`skate package add` and `fetch` accept a package that embeds a
   file**: they checked its code without its folder, so every
   `embedFile` in it was refused (E0651).
+- **The server no longer warns about a connection that sent nothing**:
+  one a browser opened ahead of need, or kept open after its last
+  request, closed after 10s with "request headers took longer than 10s
+  to arrive". Headers that start arriving and don't finish are still a
+  warning.
 
 ## 0.3 (2026-11-26)
 
