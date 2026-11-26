@@ -1266,6 +1266,54 @@ export constant main = (): Result<void, Error> => {
     );
 }
 
+/// A file in no project may connect nowhere, and the refusal says so as
+/// a file's does: move it into a project, whose `[network]
+/// destinations` would list it, naming the nearest `skate.toml` when
+/// there is one. The same script under the project's `source` is
+/// granted, and one in a project that doesn't list the destination keeps
+/// the line to add.
+// describes: "tools/run"
+#[test]
+fn a_file_in_no_project_is_told_how_to_reach_a_destination() {
+    const FETCH: &str = "import @skate.http [HttpClient];
+import @skate.io [print];
+
+export constant main = (): Result<void, Error> => {
+    try HttpClient.configure('https://api.example.com');
+    print('configured');
+};
+";
+    let dir = project(
+        "[network]\ndestinations = ['https://api.example.com']\n",
+        &[("src/fetch.sk8", FETCH), ("bin/fetch.sk8", FETCH)],
+    );
+    let output = run(dir.path(), &["bin/fetch.sk8"]);
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        failure(&output),
+        "`bin/fetch.sk8` is outside `src/`, the source folder of `./skate.toml`, so it's in no project and may connect nowhere: to let it send to `https://api.example.com`, move it under `src/` and add `'https://api.example.com'` to `[network] destinations` in `./skate.toml`"
+    );
+    let output = run(dir.path(), &["src/fetch.sk8"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "configured\n");
+
+    let alone = tempfile::tempdir().unwrap();
+    std::fs::write(alone.path().join("fetch.sk8"), FETCH).unwrap();
+    let output = run(alone.path(), &["fetch.sk8"]);
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        failure(&output),
+        "`fetch.sk8` is in no project (there's no `skate.toml` in its folder or one above it), so it may connect nowhere: to let it send to `https://api.example.com`, put it in a project's source folder and add `'https://api.example.com'` to that project's `[network] destinations`; `skate init` starts a project, whose source folder is `src/`"
+    );
+
+    let unlisted = project("", &[("src/fetch.sk8", FETCH)]);
+    let output = run(unlisted.path(), &["src/fetch.sk8"]);
+    assert_eq!(
+        failure(&output),
+        "`https://api.example.com` isn't in `skate.toml`'s `[network] destinations`, so the program may not send to it: add `'https://api.example.com'` there"
+    );
+}
+
 /// A file with no `skate.toml` above it runs on its own, with no grants.
 #[test]
 fn a_file_with_no_project_runs_on_its_own() {

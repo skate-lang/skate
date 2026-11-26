@@ -203,6 +203,12 @@ pub(crate) fn postgres_refusal(url: &str) -> Option<String> {
                     } else {
                         format!("postgres://{host}:{port}")
                     };
+                    if let Some(reason) = files::refuse_unclaimed_destination(
+                        &format!("connect to `{shown}`"),
+                        &shown,
+                    ) {
+                        return Some(reason);
+                    }
                     return Some(format!(
                         "`{shown}` isn't in `skate.toml`'s `[network] destinations`, so the program may not connect to it: add `'{shown}'` there"
                     ));
@@ -1318,6 +1324,44 @@ fn row_count_error_message(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 mod tests {
     use super::*;
     use skate_config::{FileEntry, FileGrants};
+
+    /// A program no project claims may connect nowhere: a Postgres host
+    /// it would need listed is refused with how to give it a project,
+    /// naming the nearest `skate.toml`, or `skate init` with none.
+    // describes: "tools/run"
+    #[test]
+    fn a_program_in_no_project_is_told_how_to_reach_a_database() {
+        let dir = tempfile::tempdir().expect("a folder");
+        crate::client::set_destinations(Vec::new(), true);
+        for (nearest, says) in [
+            (
+                Some(("../skate.toml".to_string(), "../src/".to_string())),
+                "`./report.sk8` is outside `../src/`, the source folder of `../skate.toml`, so it's in no project and may connect nowhere: to let it connect to `postgres://db.example.com`, move it under `../src/` and add `'postgres://db.example.com'` to `[network] destinations` in `../skate.toml`",
+            ),
+            (
+                None,
+                "`./report.sk8` is in no project (there's no `skate.toml` in its folder or one above it), so it may connect nowhere: to let it connect to `postgres://db.example.com`, put it in a project's source folder and add `'postgres://db.example.com'` to that project's `[network] destinations`; `skate init` starts a project, whose source folder is `src/`",
+            ),
+        ] {
+            let mut files = files::Files::new(&FileGrants::default(), dir.path());
+            files.set_unclaimed(files::Unclaimed {
+                file: "./report.sk8".to_string(),
+                nearest,
+            });
+            files::set_files(files, true);
+            assert_eq!(
+                postgres_refusal("postgres://app@db.example.com/app").as_deref(),
+                Some(says)
+            );
+        }
+        files::set_files(files::Files::new(&FileGrants::default(), dir.path()), true);
+        assert_eq!(
+            postgres_refusal("postgres://app@db.example.com/app").as_deref(),
+            Some(
+                "`postgres://db.example.com` isn't in `skate.toml`'s `[network] destinations`, so the program may not connect to it: add `'postgres://db.example.com'` there"
+            )
+        );
+    }
 
     /// A temporary working directory where `write` is granted, set for
     /// this thread.

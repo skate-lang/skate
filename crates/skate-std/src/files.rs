@@ -989,6 +989,25 @@ fn refuse_unclaimed(files: &Files, doing: &str, listed: &str, wanted: Access) ->
     })
 }
 
+/// The refusal for a program no project claims, which may connect
+/// nowhere: like [`refuse_unclaimed`]'s for a file, it moves the program
+/// into a project, whose `[network] destinations` would list
+/// `destination`. `doing` is what it was refused (`send to
+/// \`https://api.example.com\``). `None` when the program has a project,
+/// which keeps its own line to add.
+pub(crate) fn refuse_unclaimed_destination(doing: &str, destination: &str) -> Option<String> {
+    let files = files();
+    let Unclaimed { file, nearest } = files.unclaimed.as_ref()?;
+    Some(match nearest {
+        Some((config, source)) => format!(
+            "`{file}` is outside `{source}`, the source folder of `{config}`, so it's in no project and may connect nowhere: to let it {doing}, move it under `{source}` and add `'{destination}'` to `[network] destinations` in `{config}`"
+        ),
+        None => format!(
+            "`{file}` is in no project (there's no `skate.toml` in its folder or one above it), so it may connect nowhere: to let it {doing}, put it in a project's source folder and add `'{destination}'` to that project's `[network] destinations`; `skate init` starts a project, whose source folder is `src/`"
+        ),
+    })
+}
+
 /// Whether the program has no project, so may open no file: a refusal
 /// of its own then gives [`check`]'s reason, which says how to give it
 /// one, rather than a `[files]` line.

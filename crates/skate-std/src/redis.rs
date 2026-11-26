@@ -532,6 +532,11 @@ fn settle(
                 } else {
                     format!("{scheme}://{host}:{port}")
                 };
+                if let Some(reason) =
+                    files::refuse_unclaimed_destination(&format!("connect to `{shown}`"), &shown)
+                {
+                    return Err(reason);
+                }
                 return Err(format!(
                     "`{shown}` isn't in `skate.toml`'s `[network] destinations`, so the program may not connect to it: add `'{shown}'` there"
                 ));
@@ -544,7 +549,10 @@ fn settle(
                     "the socket `{path}` is in `skate.toml`'s `[files] read`, but connecting to a socket writes to it: move `'{path}'` to `[files] write`"
                 ));
             }
-            Err(files::Refused(_)) => {
+            Err(files::Refused(reason)) => {
+                if files::is_unclaimed() {
+                    return Err(reason);
+                }
                 return Err(format!(
                     "the socket `{path}` isn't in `skate.toml`'s `[files] write`, so the program may not connect to it: add `'{path}'` there"
                 ));
@@ -1275,6 +1283,42 @@ mod tests {
             "{tls}"
         );
         crate::client::set_destinations(Vec::new(), true);
+    }
+
+    /// A program no project claims may connect nowhere: an unlisted
+    /// destination, or a socket, is refused with how to give it a
+    /// project, as a file's refusal says, rather than a line for a
+    /// `skate.toml` it doesn't have.
+    // describes: "tools/run"
+    #[test]
+    fn a_program_in_no_project_is_told_to_move_into_one() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let mut files = files::Files::new(&skate_config::FileGrants::default(), dir.path());
+        files.set_unclaimed(files::Unclaimed {
+            file: "bin/cache.sk8".to_string(),
+            nearest: Some(("./skate.toml".to_string(), "src/".to_string())),
+        });
+        files::set_files(files, true);
+        crate::client::set_destinations(Vec::new(), true);
+        let second = 5_000_000;
+        assert_eq!(
+            settle("redis://cache.internal", None, None, second, 1).expect_err("unlisted"),
+            "`bin/cache.sk8` is outside `src/`, the source folder of `./skate.toml`, so it's in no project and may connect nowhere: to let it connect to `redis://cache.internal`, move it under `src/` and add `'redis://cache.internal'` to `[network] destinations` in `./skate.toml`"
+        );
+        let socket = settle("unix:///run/redis.sock", None, None, second, 1).expect_err("a socket");
+        assert!(
+            socket.starts_with("`bin/cache.sk8` is outside `src/`")
+                && socket.contains("to `[files] write` in `./skate.toml`"),
+            "{socket}"
+        );
+        files::set_files(
+            files::Files::new(&skate_config::FileGrants::default(), dir.path()),
+            true,
+        );
+        assert_eq!(
+            settle("redis://cache.internal", None, None, second, 1).expect_err("unlisted"),
+            "`redis://cache.internal` isn't in `skate.toml`'s `[network] destinations`, so the program may not connect to it: add `'redis://cache.internal'` there"
+        );
     }
 
     /// An error reply's code is its first word when that's in capitals,

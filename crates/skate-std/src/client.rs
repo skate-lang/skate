@@ -195,12 +195,16 @@ fn configure(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         .iter()
         .any(|a| a.is_any() && a.allows(&parts.scheme, &parts.host, port));
     if !by_name && !by_any {
-        return Ok(configuration_error(
-            vm,
+        let reason = crate::files::refuse_unclaimed_destination(
+            &format!("send to `{destination}`"),
+            &destination,
+        )
+        .unwrap_or_else(|| {
             format!(
                 "`{destination}` isn't in `skate.toml`'s `[network] destinations`, so the program may not send to it: add `'{destination}'` there"
-            ),
-        ));
+            )
+        });
+        return Ok(configuration_error(vm, reason));
     }
     let headers = header_pairs(vm.arg(args, 1));
     let timeout = vm.arg(args, 2).as_int();
