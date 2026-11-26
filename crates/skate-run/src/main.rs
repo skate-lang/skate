@@ -14,6 +14,10 @@
 //! run panicked or met its memory limit; 2 when the command line was
 //! wrong and nothing ran; and by the signal for SIGINT and SIGTERM. A
 //! reader of standard output that has gone ends it quietly, by SIGPIPE.
+//! A `ScriptExit` from `main` ends it with the status the script chose,
+//! and only its words (`chosen`).
+
+mod chosen;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -731,7 +735,10 @@ fn execute(
         });
         // A failure is read out of the run before it ends.
         match ended {
-            Ok(value) => Ok(run.vm_mut().failure(&value)),
+            Ok(value) => Ok((
+                chosen::Chosen::of(run.vm_mut(), &value),
+                run.vm_mut().failure(&value),
+            )),
             Err(trap) => Err(trap),
         }
         // The run ends here: its connections go back, a transaction
@@ -759,11 +766,20 @@ fn execute(
         }
     };
     match result {
-        Ok(None) => {
+        Ok((_, None)) => {
             ended("ok");
             Ok(())
         }
-        Ok(Some(failure)) => {
+        // The script chose this ending: its status, and its words as
+        // they are, with no report.
+        Ok((Some(chosen), Some(_))) if let Some(status) = chosen.allowed() => {
+            if !chosen.reason.is_empty() {
+                eprintln!("{}", chosen.reason);
+            }
+            ended(&format!("status {status}"));
+            Err(Stop::Reported(status))
+        }
+        Ok((chosen, Some(failure))) => {
             let message = format!(
                 "{file} failed: {}",
                 failure.message.as_deref().unwrap_or(&failure.rendered)
@@ -777,7 +793,10 @@ fn execute(
                     format!("{step} at {at}")
                 })
                 .collect();
-            detail.push("help: `main` returned this failure; to carry on past it, handle it where it happens, with `.catch((error) => …)`, or `??` and a value to use instead".to_string());
+            detail.push(match chosen {
+                Some(chosen) => chosen.refusal(),
+                None => "help: `main` returned this failure; to carry on past it, handle it where it happens, with `.catch((error) => …)`, or `??` and a value to use instead".to_string(),
+            });
             match output.format {
                 Format::Human => log.write(
                     &Entry::new(Level::Error, &message)

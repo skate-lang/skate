@@ -42,6 +42,11 @@ do for you.
   there without comparing `reason`'s text, which stays the words for a
   person. A record built by hand (`OpenError({ path, reason })`) now
   needs a `problem`.
+- **A script chooses its own exit status** by failing with a
+  `ScriptExit({ status, reason })` from `@skate.errors`: `skate run`
+  exits with `status` (1, or 3 to 125) and writes only `reason` to
+  standard error, without the failure report. Under `skate test` and in
+  the server it's an error like any other.
 - **Skate is licensed under MIT OR Apache-2.0**, at your option; the
   editor packages in `editors/` are MIT.
 - **A Prism grammar for Skate**, `editors/prism`, for sites that show

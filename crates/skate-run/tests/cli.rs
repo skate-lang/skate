@@ -292,6 +292,73 @@ export constant main = (): Result<void, Error> => {
     );
 }
 
+/// A `ScriptExit` from `main` is the ending the script chose: the
+/// status it names, and on standard error its reason as it is and
+/// nothing else, with no log entry, under either format; an empty
+/// reason writes nothing. A status a script may not choose (0, 2, 126
+/// and up) is reported in full as a failure, status 1, saying why. The
+/// witnesses are 3 and 1, which tell a chosen status from the status
+/// of a failure, and a `ScriptExit` passed on through `try`.
+#[test]
+fn a_script_exit_ends_with_its_status_and_only_its_reason() {
+    let script = |status: &str, reason: &str| {
+        format!(
+            "import @skate.errors [ScriptExit];
+import @skate.io [print];
+
+constant check = (): Result<void, Error> => {{
+    fail ScriptExit({{ status: {status}, reason: '{reason}' }});
+}};
+
+export constant main = (): Result<void, Error> => {{
+    print('before');
+    try check();
+}};
+"
+        )
+    };
+    let dir = project(
+        "",
+        &[
+            ("src/scripts/three.sk8", &script("3", "2 names are retired")),
+            ("src/scripts/quiet.sk8", &script("1", "")),
+            ("src/scripts/zero.sk8", &script("0", "fine")),
+            ("src/scripts/two.sk8", &script("2", "usage")),
+            ("src/scripts/high.sk8", &script("126", "")),
+        ],
+    );
+    for format in ["human", "json"] {
+        let output = run(dir.path(), &["--format", format, "src/scripts/three.sk8"]);
+        assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
+        assert_eq!(stdout(&output), "before\n");
+        assert_eq!(stderr(&output), "2 names are retired\n", "{format}");
+    }
+    let output = run(dir.path(), &["src/scripts/quiet.sk8"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(stdout(&output), "before\n");
+    assert_eq!(stderr(&output), "");
+    for (file, help) in [
+        (
+            "src/scripts/zero.sk8",
+            "  help: a `ScriptExit`'s status must be 1, or 3 to 125, and this one is 0; 0 says the script succeeded, which a failure can't: return from `main` instead",
+        ),
+        (
+            "src/scripts/two.sk8",
+            "  help: a `ScriptExit`'s status must be 1, or 3 to 125, and this one is 2; 2 says the command line was wrong and nothing ran",
+        ),
+        (
+            "src/scripts/high.sk8",
+            "  help: a `ScriptExit`'s status must be 1, or 3 to 125, and this one is 126; 126 and up are the shell's and the signals'",
+        ),
+    ] {
+        let output = run(dir.path(), &[file]);
+        assert_eq!(output.status.code(), Some(1), "{file}");
+        let log = messages(&stderr(&output));
+        assert!(log[0].starts_with(&format!("{file} failed: ")), "{log:?}");
+        assert_eq!(log.last().map(String::as_str), Some(help), "{log:?}");
+    }
+}
+
 /// A panic is status 1 with its stack, a top-level value that stops is
 /// status 1 before `main` runs, and code that doesn't compile is status
 /// 1 with its diagnostics: each said apart.

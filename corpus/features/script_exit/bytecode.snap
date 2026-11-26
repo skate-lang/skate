@@ -1,0 +1,71 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`ScriptExit`, the ending a script chooses: an error like any other, carrying its status and reason, passed on by `try` and told apart by `is`"
+---
+fn index.check (src/index.sk8) params=1 captures=0 frame=10
+    ; r0=offers
+    0  LoadInt r2, 0                        ; 12:18
+    1  CmpS64 r1, r0, r2, >                 ; 12:9
+    2  JumpIfFalse r1, -> 11
+    3  LoadInt r6, 3                        ; 13:35
+    4  ToText r8, r0, s64                   ; 13:48
+    5  LoadConst r9, " names are retired"   ; 13:46
+    6  ConcatStr r7, r8, r9
+    7  MakeRecord r5, ScriptExit, r6        ; 13:25
+    8  MakeFailure r4, r5, site 13:9        ; 13:9
+    9  Return r4
+   10  LoadNull r3
+   11  LoadConst r4, "no files"             ; 15:32
+   12  MakeRecord r3, SimpleError, r4       ; 15:22
+   13  MakeFailure r2, r3, site 15:5        ; 15:5
+   14  Return r2
+   15  LoadNull r1
+   16  ReturnNull
+
+fn index.ending (src/index.sk8) params=1 captures=0 frame=16
+    ; r0=offers r1=matched r2=chosen
+    0  Move r4, r0                          ; 20:61
+    1  Call r4, index.check                 ; 20:55
+    2  Move r1, r4
+    3  IsFailure r6, r1                     ; 20:48
+    4  LoadBool r5, false
+    5  JumpIfFalse r6, -> 8
+    6  UnwrapFailure r7, r1
+    7  IsTag r5, r7, ScriptExit
+    8  JumpIfFalse r5, -> 19
+    9  UnwrapFailure r2, r1
+   10  LoadConst r10, "status "             ; 21:27
+   11  GetField r12, r2, .status, #0        ; 21:36
+   12  ToText r11, r12, s64
+   13  ConcatStr r9, r10, r11               ; 21:27
+   14  LoadConst r13, ": "
+   15  ConcatStr r8, r9, r13
+   16  GetField r14, r2, .reason, #1        ; 21:53
+   17  ConcatStr r3, r8, r14                ; 21:27
+   18  Jump -> 24                           ; 20:48
+   19  LoadBool r15, true
+   20  JumpIfFalse r15, -> 23
+   21  LoadConst r3, "not a ScriptExit"     ; 22:13
+   22  Jump -> 24                           ; 20:48
+   23  Unreachable
+   24  Return r3
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=13
+    0  LoadInt r5, 2                        ; 31:20
+    1  Call r5, index.ending                ; 31:13
+    2  Move r1, r5
+    3  LoadInt r6, 0                        ; 32:19
+    4  Call r6, index.ending                ; 32:12
+    5  Move r2, r6
+    6  LoadInt r8, 1                        ; 33:33
+    7  LoadConst r9, ""                     ; 33:44
+    8  MakeRecord r7, ScriptExit, r8        ; 33:23
+    9  Call r7, @skate.errors.ScriptExit.message ; 33:12
+   10  Move r3, r7
+   11  LoadInt r11, 3                       ; 34:32
+   12  LoadConst r12, "2 names are retired" ; 34:43
+   13  MakeRecord r10, ScriptExit, r11      ; 34:22
+   14  Call r10, @skate.errors.ScriptExit.message ; 34:11
+   15  Move r4, r10
+   16  MakeRecord r0, { caught: string, other: string, quiet: string, said: string }, r1 ; 30:7
+   17  Return r0

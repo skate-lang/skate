@@ -3,6 +3,7 @@
 ```sk8
 import @skate.errors [
     SimpleError,
+    ScriptExit,
     OutOfRange,
     MissingKey,
     IndexOutOfRange,
@@ -31,7 +32,11 @@ every decoder reports with, a [`DecodeError`](#DecodeError) of [`Issue`](#Issue)
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Errors](#errors)
 
-**All names:** [`ConfigurationError`](#ConfigurationError) · [`ConnectError`](#ConnectError) · [`DecodeError`](#DecodeError) · [`IndexOutOfRange`](#IndexOutOfRange) · [`InvalidBase32`](#InvalidBase32) · [`InvalidBase64`](#InvalidBase64) · [`InvalidDuration`](#InvalidDuration) · [`InvalidHex`](#InvalidHex) · [`InvalidNumber`](#InvalidNumber) · [`InvalidTimestamp`](#InvalidTimestamp) · [`InvalidUtf8`](#InvalidUtf8) · [`Issue`](#Issue) · [`MissingKey`](#MissingKey) · [`OutOfRange`](#OutOfRange) · [`Rule`](#Rule) · [`SimpleError`](#SimpleError) · [`Validator`](#Validator) · [`Validator.create`](#Validator.create) · [`check`](#Validator.check) · [`require`](#Validator.require)
+**All names:** [`ConfigurationError`](#ConfigurationError) · [`ConnectError`](#ConnectError) · [`DecodeError`](#DecodeError) · [`IndexOutOfRange`](#IndexOutOfRange) · [`InvalidBase32`](#InvalidBase32) · [`InvalidBase64`](#InvalidBase64) · [`InvalidDuration`](#InvalidDuration) · [`InvalidHex`](#InvalidHex) · [`InvalidNumber`](#InvalidNumber) · [`InvalidTimestamp`](#InvalidTimestamp) · [`InvalidUtf8`](#InvalidUtf8) · [`Issue`](#Issue) · [`MissingKey`](#MissingKey) · [`OutOfRange`](#OutOfRange) · [`Rule`](#Rule) · [`ScriptExit`](#ScriptExit) · [`SimpleError`](#SimpleError) · [`Validator`](#Validator) · [`Validator.create`](#Validator.create) · [`check`](#Validator.check) · [`require`](#Validator.require)
+
+A script ends with an exit status of its own choosing by failing
+with a [`ScriptExit`](#ScriptExit) from `main`, which [`skate run`](../tools/run.md)
+ends with quietly, as the script asked.
 
 ## Recipes {#recipes}
 
@@ -146,6 +151,28 @@ type SimpleError extends Error = {
 
 A one-off error, when no specific type is worth declaring: `reason`
 is its message.
+
+### ScriptExit {#ScriptExit}
+
+```sk8
+type ScriptExit extends Error = {
+    status: integer,
+    reason: string,
+    getter message: string,
+}
+```
+
+The ending a script chose: when `main` returns it as its failure,
+`skate run` exits with `status` and writes `reason`, unless it's
+empty, to standard error as it is, without the report a failure
+gets, since the script chose to end this way: `fail ScriptExit({
+status: 1, reason: '3 names are retired' })`.
+
+`status` must be 1, or 3 to 125: 0 is success, 2 says the command
+line was wrong, and 126 and up are the shell's and the signals'. One
+outside them is reported in full, as any failure is, with status 1.
+Anywhere else, under `skate test` or in the server, it's an error
+like any other.
 
 ### OutOfRange {#OutOfRange}
 

@@ -1,0 +1,30 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`ScriptExit`, the ending a script chooses: an error like any other, carrying its status and reason, passed on by `try` and told apart by `is`"
+---
+fn index.check(offers%0: integer): Result<void, Error> {
+    if greater(offers%0, 0: integer) {
+        {
+            return failure(coerce(ScriptExit { 3: integer, add(to_text(offers%0), " names are retired") } to Error)) @675
+            null
+        }
+    }
+    {
+        return failure(coerce(SimpleError { "no files" } to Error)) @755
+        null
+    }
+}
+
+fn index.ending(offers%0: integer): string {
+    return {
+        let matched%1: Result<void, Error> = call index.check(offers%0)
+        if(test(matched%1 is ScriptExit), {
+            let chosen%2: ScriptExit = downcast(matched%1 to ScriptExit)
+            add(add(add("status ", to_text(chosen%2.status#0)), ": "), chosen%2.reason#1)
+        }, if(true, "not a ScriptExit", unreachable))
+    }
+}
+
+fn index.main(): { caught: string, other: string, quiet: string, said: string } {
+    return record { call index.ending(2: integer), call index.ending(0: integer), call @skate.errors.ScriptExit.message(ScriptExit { 1: integer, "" }), call @skate.errors.ScriptExit.message(ScriptExit { 3: integer, "2 names are retired" }) }
+}

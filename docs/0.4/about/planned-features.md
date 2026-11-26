@@ -31,13 +31,12 @@ language as currently designed; this file lists what comes after it.
 - **More for scripts** (`skate run` is built, [`skate run`](../tools/run.md)):
   limits of a script's own, as keys in its `[scripts.<name>]` table;
   short options and abbreviations, if asked for; `--dry-run` accepted
-  beside `--dryRun`; a chosen exit status per failure, as an
-  `ExitError extends Error`; catching a signal to finish a batch first;
-  an executable `.sk8r`.
+  beside `--dryRun`; catching a signal to finish a batch first; an
+  executable `.sk8r`.
 - **More of `@skate.io`:** `stdin`, an in-memory buffer and the
   adapters over a `Writer` ([`@skate.io`](../std/io.md) has `stdout`,
-  `stderr`, `print` and files); making, listing and renaming folders
-  and files, and a `'createNew'` mode.
+  `stderr`, `print`, files and listing folders); making and renaming
+  folders and files, and a `'createNew'` mode.
 - **Codec protocols**, one requirement bundle per boundary, declared by
   the format rather than by the language: `JsonCodec`, `SqlCodec` and so
   on, which is how a type that hides what it holds crosses a wire. Today

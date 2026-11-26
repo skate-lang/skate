@@ -1,0 +1,35 @@
+// feature: `ScriptExit`, the ending a script chooses: an error like any other, carrying its status and reason, passed on by `try` and told apart by `is`
+// describes: "@skate.errors.sk8"
+// describes: "tools/run"
+// expect: { caught: 'status 3: 2 names are retired', other: 'not a ScriptExit', quiet: 'the script ends with status 1', said: '2 names are retired (the script ends with status 3)' }
+
+// What `skate run` does with one, its status and only its reason, is
+// tested where it runs scripts: `crates/skate-run/tests/cli.rs`.
+
+import @skate.errors [ScriptExit, SimpleError];
+
+constant check = (offers: integer): Result<void, Error> => {
+    if (offers > 0) {
+        fail ScriptExit({ status: 3, reason: `{offers} names are retired` });
+    }
+    fail SimpleError({ reason: 'no files' });
+};
+
+// How `check` ended: the status and reason of a `ScriptExit`, or that
+// it was something else.
+constant ending = (offers: integer): string => match (check(offers)) {
+    chosen: ScriptExit => `status {chosen.status}: {chosen.reason}`,
+    else => 'not a ScriptExit',
+};
+
+export constant main = (): {
+    caught: string,
+    other: string,
+    quiet: string,
+    said: string,
+} => ({
+    caught: ending(2),
+    other: ending(0),
+    quiet: ScriptExit({ status: 1, reason: '' }).message,
+    said: ScriptExit({ status: 3, reason: '2 names are retired' }).message,
+});
