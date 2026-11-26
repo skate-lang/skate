@@ -297,8 +297,8 @@ fn the_lock_records_the_library_s_folder() {
 }
 
 /// A library may sit inside its dependent's source folder, as the docs
-/// tools' link library does: its files are its own project's, the
-/// nearest `skate.toml` above them, so the dependent's check doesn't
+/// tools' link library does: its files are its own project's, which
+/// claims what's under its `source`, so the dependent's check doesn't
 /// read them as its own (where the error here would be reported).
 // describes: "tools/skate-toml"
 #[test]
@@ -339,6 +339,121 @@ fn a_project_inside_another_is_its_own() {
     // The inner project's own check does read it.
     let output = check(&dir.path().join("tool/inner"));
     assert!(!output.status.success());
+}
+
+/// Writes each `(path, text)` under `dir`.
+fn write_all(dir: &Path, files: &[(&str, &str)]) {
+    for (path, text) in files {
+        let at = dir.join(path);
+        std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+        std::fs::write(at, text).unwrap();
+    }
+}
+
+/// `skate check` with `args`, from `cwd`.
+fn check_in(cwd: &Path, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_skate-check"))
+        .args(args)
+        .current_dir(cwd)
+        .env("NO_COLOR", "1")
+        .env_remove("CI")
+        .output()
+        .unwrap()
+}
+
+/// A folder holding a `skate.toml` is another project, so the outer
+/// project's check, of its folder, neither checks the inner one's files
+/// nor, with `--write`, formats them; the inner project's own check
+/// covers them. The witness is a file in each that isn't formatted.
+// describes: "tools/skate-toml#which-project"
+#[test]
+fn a_nested_project_is_left_out_of_the_outer_check() {
+    let dir = tempfile::tempdir().unwrap();
+    let skate = skate_config::toolchain();
+    let unformatted = "export constant main = (): integer =>    0;\n";
+    write_all(
+        dir.path(),
+        &[
+            (
+                "tool/skate.toml",
+                &format!("[project]\nskate = '{skate}'\nsource = '.'\n"),
+            ),
+            ("tool/index.sk8", unformatted),
+            (
+                "tool/links/skate.toml",
+                &format!("[project]\nskate = '{skate}'\nsource = '.'\n"),
+            ),
+            ("tool/links/index.sk8", unformatted),
+        ],
+    );
+    let output = check_in(&dir.path().join("tool"), &[]);
+    let shown = stderr(&output);
+    assert!(shown.contains("checked 1 file"), "{shown}");
+    assert!(shown.contains("index.sk8"), "{shown}");
+    assert!(!shown.contains("links"), "{shown}");
+    let output = check_in(&dir.path().join("tool"), &["--write"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let read = |path: &str| std::fs::read_to_string(dir.path().join(path)).unwrap();
+    assert_eq!(
+        read("tool/index.sk8"),
+        "export constant main = (): integer => 0;\n"
+    );
+    assert_eq!(read("tool/links/index.sk8"), unformatted);
+    // The library's own check does cover it.
+    let output = check_in(&dir.path().join("tool/links"), &[]);
+    let shown = stderr(&output);
+    assert!(shown.contains("checked 1 file"), "{shown}");
+    assert!(shown.contains("F0001"), "{shown}");
+}
+
+/// A project claims only the files under its `source` folder: a
+/// repository's root project of tools checks `tools/` alone, and a
+/// folder beside it is checked as no project's, its files' syntax only.
+/// The witness is a file outside `tools/` with a name error, which a
+/// project would report and a syntax-only check can't.
+// describes: "tools/skate-toml#which-project"
+#[test]
+fn a_root_project_checks_only_its_source_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let skate = skate_config::toolchain();
+    write_all(
+        dir.path(),
+        &[
+            (
+                "skate.toml",
+                &format!("[project]\nskate = '{skate}'\nsource = 'tools'\n"),
+            ),
+            (
+                "tools/index.sk8",
+                "export constant main = (): integer => 0;\n",
+            ),
+            (
+                "corpus/case.sk8",
+                "export constant main = (): integer => missing;\n",
+            ),
+        ],
+    );
+    let output = check_in(dir.path(), &[]);
+    let shown = stderr(&output);
+    assert!(output.status.success(), "{shown}");
+    assert!(shown.contains("checked 1 file"), "{shown}");
+    for path in ["corpus", "corpus/case.sk8"] {
+        let output = check_in(dir.path(), &[path]);
+        let shown = stderr(&output);
+        assert!(output.status.success(), "{shown}");
+        assert!(shown.contains("checked 1 file"), "{shown}");
+        assert!(!shown.contains("missing"), "{shown}");
+    }
+    // Under `tools/`, the same file's name error is found.
+    std::fs::rename(
+        dir.path().join("corpus/case.sk8"),
+        dir.path().join("tools/case.sk8"),
+    )
+    .unwrap();
+    let output = check_in(dir.path(), &[]);
+    let shown = stderr(&output);
+    assert!(!output.status.success(), "{shown}");
+    assert!(shown.contains("missing"), "{shown}");
 }
 
 /// The development server watches what a build holds: the library's

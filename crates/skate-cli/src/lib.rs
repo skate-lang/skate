@@ -155,13 +155,19 @@ fn explain_hint(diagnostics: &[skate_diagnostics::Diagnostic]) -> Option<String>
     })
 }
 
-/// The `.sk8` files named by command-line paths: a `skate.toml` means
-/// the project beside it, as it does to `skate serve` and `skate test`;
-/// any other file is taken as given (whatever its extension); a
-/// directory is searched recursively for `.sk8` files, skipping hidden
-/// directories and `target`. Each path's files are sorted, so output is
-/// stable.
-pub fn sk8_files(paths: &[std::path::PathBuf]) -> Result<Vec<std::path::PathBuf>, String> {
+/// The `.sk8` files named by command-line paths, which belong to one
+/// project, whose source folder is `source` (or to none): a `skate.toml`,
+/// or a folder holding one, means that project's own files, those under
+/// `source`, as it does to `skate serve` and `skate test`; any other
+/// file is taken as given (whatever its extension); any other directory
+/// is searched recursively for `.sk8` files. A search skips hidden
+/// directories, `target`, and a folder holding a `skate.toml` of its
+/// own, which is another project. Each path's files are sorted, so
+/// output is stable.
+pub fn sk8_files(
+    paths: &[std::path::PathBuf],
+    source: Option<&std::path::Path>,
+) -> Result<Vec<std::path::PathBuf>, String> {
     use std::path::{Path, PathBuf};
 
     fn collect(dir: &Path, found: &mut Vec<PathBuf>) -> Result<(), String> {
@@ -172,7 +178,8 @@ pub fn sk8_files(paths: &[std::path::PathBuf]) -> Result<Vec<std::path::PathBuf>
             let name = entry.file_name();
             let name = name.to_string_lossy();
             if path.is_dir() {
-                if !name.starts_with('.') && name != "target" {
+                if !name.starts_with('.') && name != "target" && !path.join("skate.toml").is_file()
+                {
                     collect(&path, found)?;
                 }
             } else if path.extension().is_some_and(|extension| extension == "sk8") {
@@ -186,28 +193,30 @@ pub fn sk8_files(paths: &[std::path::PathBuf]) -> Result<Vec<std::path::PathBuf>
     for path in paths {
         let metadata = std::fs::metadata(path)
             .map_err(|error| format!("couldn't read {}: {error}", path.display()))?;
-        if metadata.is_file() {
-            // `skate check skate.toml` used to check nothing and say so
-            // as a success: the config file isn't one of the project's
-            // sources, so nothing matched it. It names the project.
-            if path.file_name().is_some_and(|name| name == "skate.toml") {
-                let mut found = Vec::new();
-                // `skate.toml` alone has the empty path as its parent,
-                // which names no directory: it's the current one.
-                let dir = path
-                    .parent()
-                    .filter(|dir| !dir.as_os_str().is_empty())
-                    .unwrap_or(Path::new("."));
-                collect(dir, &mut found)?;
-                found.sort();
-                all.extend(found);
-                continue;
-            }
+        // `skate check skate.toml` used to check nothing and say so as a
+        // success: the config file isn't one of the project's sources, so
+        // nothing matched it. It names the project, as its folder does.
+        let names_project = if metadata.is_file() {
+            path.file_name().is_some_and(|name| name == "skate.toml")
+        } else {
+            path.join("skate.toml").is_file()
+        };
+        if metadata.is_file() && !names_project {
             all.push(path.clone());
             continue;
         }
+        let dir = match source {
+            Some(source) if names_project => source,
+            // `skate.toml` alone has the empty path as its parent, which
+            // names no directory: it's the current one.
+            _ if metadata.is_file() => path
+                .parent()
+                .filter(|dir| !dir.as_os_str().is_empty())
+                .unwrap_or(Path::new(".")),
+            _ => path,
+        };
         let mut found = Vec::new();
-        collect(path, &mut found)?;
+        collect(dir, &mut found)?;
         found.sort();
         all.extend(found);
     }

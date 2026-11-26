@@ -33,8 +33,14 @@ impl Sources {
             }
             None => None,
         };
+        // The project's own files are those under its source folder.
+        let source = config.as_ref().map(|config| {
+            let settings = skate_config::read_text(&config.text).config;
+            let folder = config.path.parent().unwrap_or(std::path::Path::new("."));
+            folder.join(settings.project.source)
+        });
         let mut texts = BTreeMap::new();
-        for path in skate_cli::sk8_files(paths)? {
+        for path in skate_cli::sk8_files(paths, source.as_deref())? {
             let text = std::fs::read_to_string(&path)
                 .map_err(|error| format!("couldn't read {}: {error}", path.display()))?;
             texts.insert(path.canonicalize().unwrap_or(path), text);
