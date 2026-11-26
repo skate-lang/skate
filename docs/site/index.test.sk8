@@ -58,6 +58,28 @@ describe('the docs site', () => {
             text.contains('A refusal from <a href="/0.3/std/http"><code>@skate.http</code></a>'),
         );
     });
+    test('gives a std page\'s items their ids, linked to themselves', () => {
+        constant http = readText(get('/0.3/std/http'));
+        assert(
+            http.contains(
+                '<h4 id="Message.setHeader">setHeader <a class="heading-link" href="#Message.setHeader" aria-label="Link to this section">#</a></h4>',
+            ),
+        );
+        assert(
+            http.contains(
+                '<h4 id="@toString(Url)">@toString(Url) <a class="heading-link" href="#@toString(Url)" aria-label="Link to this section">#</a></h4>',
+            ),
+        );
+        // A fragment can't hold `[` or `]`, so the link encodes them.
+        constant array = readText(get('/0.3/std/array'));
+        assert(
+            array.contains(
+                '<h3 id="$Item[].map">$Item[].map <a class="heading-link" href="#$Item%5B%5D.map" aria-label="Link to this section">#</a></h3>',
+            ),
+        );
+        // No item's braces are left as text.
+        assert(http.contains('{#') == false);
+    });
     test('links the steps of Your first app in order', () => {
         constant text = readText(get('/0.3/learn/first-app/routes'));
         assert(
