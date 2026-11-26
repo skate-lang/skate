@@ -994,6 +994,41 @@ mod tests {
         assert_eq!(claimed(&dir, "app").as_deref(), Some("app/skate.toml"));
     }
 
+    /// A `skate.toml` at another project's source folder itself: the inner
+    /// project claims what its own `source` holds, and the rest goes to
+    /// the outer one, whose `skate.toml` then refuses to load (E0777),
+    /// so no file is listed by one project and claimed by another. The
+    /// witness for the refusal is the inner project's own file, which
+    /// has no mistake.
+    // describes: "tools/skate-toml#which-project"
+    #[test]
+    fn a_project_at_a_source_folder_is_refused() {
+        let dir = layout(&[
+            ("skate.toml", &manifest("tools")),
+            ("tools/skate.toml", &manifest("src")),
+            ("tools/src/index.sk8", ""),
+            ("tools/notes.sk8", ""),
+        ]);
+        assert_eq!(
+            claimed(&dir, "tools/src/index.sk8").as_deref(),
+            Some("tools/skate.toml")
+        );
+        assert_eq!(
+            claimed(&dir, "tools/notes.sk8").as_deref(),
+            Some("skate.toml")
+        );
+        let codes = |path: &str| -> Vec<String> {
+            skate_config::read(&dir.path().join(path))
+                .unwrap()
+                .diagnostics
+                .into_iter()
+                .map(|d| d.code)
+                .collect()
+        };
+        assert_eq!(codes("skate.toml"), ["E0777"]);
+        assert!(codes("tools/skate.toml").is_empty());
+    }
+
     /// The search goes on past a `skate.toml` whose `source` doesn't hold
     /// the file, to one further up whose `source` does.
     // describes: "tools/skate-toml#which-project"

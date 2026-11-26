@@ -137,6 +137,39 @@ next:
     );
 }
 
+/// Another project's source folder itself is refused, as the reader
+/// sees it, and nothing is written there.
+// describes: "tools/init"
+#[test]
+fn refuses_another_projects_source_folder() {
+    let cwd = tempfile::tempdir().unwrap();
+    std::fs::create_dir(cwd.path().join("tools")).unwrap();
+    std::fs::write(
+        cwd.path().join("skate.toml"),
+        format!(
+            "[project]\nskate = '{}'\nsource = 'tools'\n",
+            skate_config::toolchain()
+        ),
+    )
+    .unwrap();
+    let output = init(cwd.path(), &["tools"]);
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        stderr(&output),
+        "error[E0777]: `tools` is the source folder of the project in this directory
+  │
+  ├ note: A project's source folder holds that project's `.sk8` files, so it can't be another project's folder too: both would claim every file in it.
+  ╰ help: start the new project in a folder inside it, `skate init tools/app`, or beside it, `skate init tools-2`
+
+For more detail on why, run `skate explain E0777`.
+"
+    );
+    assert_eq!(
+        std::fs::read_dir(cwd.path().join("tools")).unwrap().count(),
+        0
+    );
+}
+
 /// In the current directory there's no `cd`, and a README and a
 /// `.gitignore` already there are left, the lines the `.gitignore`
 /// lacks listed to add.
@@ -244,6 +277,7 @@ fn refusals(cwd: &Path) -> Vec<(Vec<&'static str>, &'static str)> {
         (vec!["blog"], "E0731"),
         (vec!["notes.txt"], "E0733"),
         (vec!["notes.txt/app"], "E0733"),
+        (vec!["guestbook/src"], "E0777"),
         (
             vec!["billing", "--kind", "library", "--name", "Billing"],
             "E0734",

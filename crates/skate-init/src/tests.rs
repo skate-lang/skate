@@ -302,10 +302,10 @@ fn inside_a_project_is_another_project() {
 
 /// The note is for a project inside another's source folder only: one
 /// beside it, as in a repository whose root `skate.toml` claims only
-/// `tools/`, was never that project's, and the source folder itself
-/// is still listed by the project above it, so isn't left out. The
-/// witnesses are a folder just outside `source` beside one just inside
-/// it, and a folder beside an app's `src/` beside one in it.
+/// `tools/`, was never that project's (the source folder itself is
+/// refused, below). The witnesses are a folder just outside `source`
+/// beside one just inside it, and a folder beside an app's `src/`
+/// beside one in it.
 // describes: "tools/init"
 #[test]
 fn only_a_source_folder_gets_the_note() {
@@ -321,7 +321,6 @@ fn only_a_source_folder_gets_the_note() {
     let separate =
         |cwd: &Path, directory: &str| plan_in(cwd, directory, &Kind::Web).unwrap().separate;
     assert_eq!(separate(cwd.path(), "examples/blog"), None);
-    assert_eq!(separate(cwd.path(), "tools"), None);
     assert_eq!(
         separate(cwd.path(), "tools/blog").as_deref(),
         Some(
@@ -337,6 +336,56 @@ fn only_a_source_folder_gets_the_note() {
             "examples/shop/src/admin is a project of its own, apart from the project in examples/shop, whose files leave it out"
         )
     );
+}
+
+/// Another project's source folder itself can't be a project: the two
+/// would both claim its files. The help names a folder inside it, after
+/// a library's name, and one beside it, with the flags this run was
+/// given. The witnesses beside it are the folder just inside the source
+/// folder, which is allowed, and a project whose `source` is its own
+/// folder, which is E0730's.
+// describes: "tools/init"
+#[test]
+fn a_source_folder_is_refused() {
+    let cwd = tempfile::tempdir().unwrap();
+    let manifest = |source: &str| {
+        format!(
+            "[project]\nskate = '{}'\nsource = '{source}'\n",
+            skate_config::toolchain()
+        )
+    };
+    std::fs::write(cwd.path().join("skate.toml"), manifest("tools")).unwrap();
+    // Refused before the folder is there, as `skate init` would make it.
+    assert_eq!(
+        said(&refusal(cwd.path(), "tools", &Kind::Web)),
+        "E0777: `tools` is the source folder of the project in this directory\n\
+         note: A project's source folder holds that project's `.sk8` files, so it can't be another project's folder too: both would claim every file in it.\n\
+         help: start the new project in a folder inside it, `skate init tools/app`, or beside it, `skate init tools-2`"
+    );
+    std::fs::create_dir(cwd.path().join("tools")).unwrap();
+    let tools = cwd.path().join("tools");
+    assert_eq!(
+        said(&refusal(&tools, ".", &library("@acme.links"))),
+        "E0777: This directory is the source folder of the project in `..`\n\
+         note: A project's source folder holds that project's `.sk8` files, so it can't be another project's folder too: both would claim every file in it.\n\
+         help: start the new project in a folder inside it, `skate init links --kind library --name @acme.links`, or beside it, `skate init ../tools-2 --kind library --name @acme.links`"
+    );
+    // Written `tools/`, or through `..`, it's the same folder.
+    assert_eq!(refusal(cwd.path(), "tools/", &Kind::Web).code, "E0777");
+    assert_eq!(refusal(&tools, "../tools", &Kind::Web).code, "E0777");
+    assert!(plan_in(cwd.path(), "tools/app", &Kind::Web).is_ok());
+    // A source folder further up than the nearest `skate.toml` counts
+    // too: the outer project would still list it.
+    std::fs::create_dir_all(cwd.path().join("shop/src")).unwrap();
+    std::fs::write(cwd.path().join("shop/skate.toml"), manifest("src")).unwrap();
+    std::fs::write(cwd.path().join("skate.toml"), manifest("shop/src/admin")).unwrap();
+    assert_eq!(
+        refusal(cwd.path(), "shop/src/admin", &Kind::Web).message,
+        "`shop/src/admin` is the source folder of the project in this directory"
+    );
+    // `source = '.'`: the project's own folder, which E0730 refuses.
+    std::fs::write(cwd.path().join("skate.toml"), manifest(".")).unwrap();
+    assert_eq!(refusal(cwd.path(), ".", &Kind::Web).code, "E0730");
 }
 
 #[test]

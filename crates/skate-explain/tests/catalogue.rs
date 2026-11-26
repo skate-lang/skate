@@ -515,14 +515,35 @@ fn script_codes(example: &str) -> Vec<String> {
 }
 
 /// The diagnostic codes a shell example produces, for `skate init`'s
-/// codes: run in a new, empty directory, its `mkdir`, `touch` and `mv`
-/// lines make what's there, and its `skate init` line is checked
-/// against it, as `skate init` checks before it writes anything.
+/// codes: run in a new, empty directory, its `mkdir`, `touch`, `mv` and
+/// `echo "…" >` (or `>>`) lines make what's there, and its `skate init`
+/// line is checked against it, as `skate init` checks before it writes
+/// anything.
 fn init_codes(example: &str) -> Vec<String> {
     let root = tempfile::tempdir().unwrap();
     let at = |path: &str| root.path().join(path);
     let mut codes = Vec::new();
     for line in example.lines() {
+        if let Some(rest) = line.strip_prefix("echo \"") {
+            let (text, append, path) = match rest.split_once("\" >> ") {
+                Some((text, path)) => (text, true, path),
+                None => {
+                    let (text, path) = rest
+                        .split_once("\" > ")
+                        .unwrap_or_else(|| panic!("an `echo` writes to a file: {line}"));
+                    (text, false, path)
+                }
+            };
+            let mut file = std::fs::OpenOptions::new()
+                .create(true)
+                .write(true)
+                .append(append)
+                .truncate(!append)
+                .open(at(path))
+                .unwrap();
+            std::io::Write::write_all(&mut file, format!("{text}\n").as_bytes()).unwrap();
+            continue;
+        }
         let words: Vec<&str> = line.split_whitespace().collect();
         match words.as_slice() {
             ["mkdir", "-p", path] | ["mkdir", path] => std::fs::create_dir_all(at(path)).unwrap(),
@@ -543,7 +564,7 @@ fn init_codes(example: &str) -> Vec<String> {
                 };
                 codes.extend(skate_init::plan(request).err().map(|d| d.code));
             }
-            _ => panic!("an example runs `mkdir`, `touch`, `mv` and `skate init`: {line}"),
+            _ => panic!("an example runs `mkdir`, `touch`, `mv`, `echo` and `skate init`: {line}"),
         }
     }
     codes
@@ -595,7 +616,7 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
         // A declared script, against its file.
         let scripts = matches!(&code[..], "E0737" | "E0738");
         // `skate init`'s, from what's on disk and what was typed.
-        let init = matches!(&code[..], "E0730" | "E0731" | "E0733" | "E0734");
+        let init = matches!(&code[..], "E0730" | "E0731" | "E0733" | "E0734" | "E0777");
         // A message file's own, from its text alone.
         let message_file = matches!(&code[..], "E0740" | "E0741" | "E0742" | "E0743" | "E0744");
         // `skate doc`'s, from a standard-library file's doc comments.

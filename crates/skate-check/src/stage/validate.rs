@@ -145,6 +145,12 @@ fn in_project(sources: &Sources, project: &skate_semantics::Project) -> Result<V
         config = Some(file);
         let (settings, problems) = skate_config::parse(&text, file);
         diagnostics.extend(problems);
+        // What `skate.toml` says of the folders beside it, as it stands
+        // on disk.
+        diagnostics.extend(skate_config::check_source_folder(
+            &project.root,
+            &settings.project,
+        ));
         // Every profile's parameters, against the types the code reads
         // them into.
         diagnostics.extend(skate_semantics::parameters::check(

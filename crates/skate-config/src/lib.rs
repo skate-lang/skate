@@ -887,6 +887,8 @@ pub struct ProjectSettings {
     /// Where `skate`'s value is written, when it is: a path dependency's
     /// has to equal its dependent's, and the error shows both.
     pub skate_at: Option<Span>,
+    /// Where `source`'s value is written, when it is.
+    pub source_at: Option<Span>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1074,7 +1076,8 @@ pub fn find_claiming_config(path: &Path) -> Result<Option<PathBuf>, String> {
         let source = folder.join(&read.config.project.source);
         let source = source.canonicalize().unwrap_or(source);
         // As a project lists its files: a project folder below the source
-        // folder is left out, and one at it isn't looked for.
+        // folder is left out. One at it isn't looked for: `read` refuses
+        // it (E0777), so this project was returned above, to say so.
         let held = path.starts_with(&source)
             && !passed
                 .iter()
@@ -1087,11 +1090,53 @@ pub fn find_claiming_config(path: &Path) -> Result<Option<PathBuf>, String> {
     Ok(None)
 }
 
-/// Reads and checks the `skate.toml` at `path`.
+/// Reads and checks the `skate.toml` at `path`, and what it says of
+/// the folders beside it.
 pub fn read(path: &Path) -> Result<Read, String> {
     let text = std::fs::read_to_string(path)
         .map_err(|error| format!("couldn't read {}: {error}", path.display()))?;
-    Ok(read_text(&text))
+    let mut read = read_text(&text);
+    // A bare `skate.toml`'s parent is the empty path: the current folder.
+    let folder = path
+        .parent()
+        .filter(|folder| !folder.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    if let Some(diagnostic) = check_source_folder(folder, &read.config.project) {
+        read.diagnostics.push(diagnostic);
+    }
+    Ok(read)
+}
+
+/// Refuses the source folder of the project in `folder` when it holds a
+/// `skate.toml` of its own (E0777), other than the project's own
+/// folder: that folder is another project, which claims its files, while
+/// this one would list them all and have none of its own. `skate init`
+/// refuses to make one with the same code. [`read`] checks it; a tool
+/// reading the text in memory ([`parse`]) calls this itself.
+pub fn check_source_folder(folder: &Path, project: &ProjectSettings) -> Option<Diagnostic> {
+    let source = folder.join(&project.source);
+    let inner = source.join(FILE_NAME);
+    if !inner.is_file() || source.canonicalize().ok()? == folder.canonicalize().ok()? {
+        return None;
+    }
+    let named = project.source.trim_end_matches('/');
+    let mut diagnostic = Diagnostic::error(
+        "E0777",
+        format!("the source folder `{named}` holds a `{FILE_NAME}` of its own"),
+    );
+    if let Some(at) = project.source_at {
+        diagnostic = diagnostic.primary(
+            at,
+            format!("`{named}/{FILE_NAME}` makes it another project"),
+        );
+    }
+    Some(
+        diagnostic
+            .note("A project's source folder holds that project's `.sk8` files, so it can't be another project's folder too: both would claim every file in it.")
+            .help(format!(
+                "move `{named}/{FILE_NAME}` and its project's files into a folder of their own inside `{named}`, such as `{named}/app/`, or set `source` to a folder that doesn't hold a `{FILE_NAME}`"
+            )),
+    )
 }
 
 /// [`read`] for a `skate.toml` already in hand: the one a `.sk8r`
@@ -2579,6 +2624,10 @@ impl Reader {
             source: self.text("project.source", None),
             entrypoint: self.text("project.entrypoint", None),
             skate_at: self.skate_at.clone().map(|at| self.span(at)),
+            source_at: self
+                .value_at
+                .get("project.source")
+                .map(|at| self.span(at.clone())),
         };
         let mut names = vec![DEVELOPMENT.to_string(), PRODUCTION.to_string()];
         for (name, _) in &self.declared {

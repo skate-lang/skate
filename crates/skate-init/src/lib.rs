@@ -189,6 +189,12 @@ pub fn plan(request: Request) -> Result<Plan, Box<Diagnostic>> {
     if real.join(skate_config::FILE_NAME).exists() {
         return Err(Box::new(said.already_a_project()));
     }
+    // Another project's source folder itself can't be a project too:
+    // the two would both claim its files, and the outer one would have
+    // none of its own left.
+    if let Some(outer) = source_folder_of(&real) {
+        return Err(Box::new(said.a_source_folder(&outer)));
+    }
     // Inside another project's source folder, the new project is that
     // project's no longer: a folder holding a `skate.toml` of its own is
     // left out of it. A `skate.toml` that can't be read says nothing.
@@ -330,6 +336,21 @@ fn write_all(
             .map_err(|error| (at.clone(), error))?;
     }
     Ok(())
+}
+
+/// The folder of a project above `folder` whose `source` folder is
+/// `folder` itself, if any. A `skate.toml` that can't be read says
+/// nothing; one with mistakes still says where its `source` is.
+fn source_folder_of(folder: &Path) -> Option<PathBuf> {
+    folder.ancestors().skip(1).find_map(|outer| {
+        let config = outer.join(skate_config::FILE_NAME);
+        if !config.is_file() {
+            return None;
+        }
+        let source = outer.join(skate_config::read(&config).ok()?.config.project.source);
+        let source = std::fs::canonicalize(&source).unwrap_or(source);
+        (source == folder).then(|| outer.to_path_buf())
+    })
 }
 
 /// `cwd` joined with `path`, with `.` and `..` worked out from the
@@ -477,18 +498,49 @@ impl<'a> Said<'a> {
         relative(&real(self.request.cwd), &real(path))
     }
 
+    /// The project in `outer`, for a sentence: "the project in this
+    /// directory", "the project in `..`".
+    fn the_project_in(&self, outer: &Path) -> String {
+        match self.shown_from_cwd(outer).as_str() {
+            "." => "the project in this directory".to_string(),
+            shown => format!("the project in `{shown}`"),
+        }
+    }
+
+    /// The directory is the source folder of the project in `outer`.
+    fn a_source_folder(&self, outer: &Path) -> Diagnostic {
+        // A folder inside it named for what's started there: a library's
+        // name (checked already), or `app`.
+        let inner = match self.request.kind {
+            Kind::Library(name) => name.split_once('.').map_or(name.as_str(), |(_, n)| n),
+            Kind::Web => "app",
+        };
+        let subject = if self.is_here() {
+            "This directory".to_string()
+        } else {
+            self.the_directory()
+        };
+        Diagnostic::error(
+            "E0777",
+            format!(
+                "{subject} is the source folder of {}",
+                self.the_project_in(outer)
+            ),
+        )
+        .note("A project's source folder holds that project's `.sk8` files, so it can't be another project's folder too: both would claim every file in it.")
+        .help(format!(
+            "start the new project in a folder inside it, `{}`, or beside it, `{}`",
+            self.command(&self.inside(inner)),
+            self.command(&self.another())
+        ))
+    }
+
     /// The note for a project started inside the source folder of the
     /// one whose `skate.toml` is `config`: that one leaves it out, and a
-    /// library is used there as a path dependency. `None` for the source
-    /// folder itself, which the outer project still lists.
+    /// library is used there as a path dependency. (The source folder
+    /// itself is refused before this.)
     fn separate(&self, target: &Path, config: &Path) -> Option<String> {
         let outer = config.parent().unwrap_or(Path::new("/"));
-        let source = skate_config::read(config).ok()?.config.project.source;
-        let source = outer.join(source);
-        let source = std::fs::canonicalize(&source).unwrap_or(source);
-        if source == target {
-            return None;
-        }
         let outer_shown = self.shown_from_cwd(outer);
         let project = if outer_shown == "." {
             "this directory".to_string()

@@ -456,6 +456,70 @@ fn a_root_project_checks_only_its_source_folder() {
     assert!(shown.contains("missing"), "{shown}");
 }
 
+/// A `skate.toml` at another project's source folder itself would leave
+/// the outer project listing files the inner one claims, so the outer
+/// project's check refuses it (E0777), pointing at its `source`, while
+/// the inner project still checks. A `skate.toml` a folder further in
+/// is fine, and a project whose `source` is its own folder (`'.'`) is
+/// no other project's. (`skate init` refuses to write one there: its
+/// tests are in `skate-init`.)
+// describes: "tools/skate-toml#which-project"
+#[test]
+fn a_project_at_a_source_folder_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let skate = skate_config::toolchain();
+    let manifest = |source: &str| format!("[project]\nskate = '{skate}'\nsource = '{source}'\n");
+    write_all(
+        dir.path(),
+        &[
+            ("skate.toml", &manifest("tools")),
+            ("tools/skate.toml", &manifest(".")),
+            (
+                "tools/index.sk8",
+                "export constant main = (): integer => 0;\n",
+            ),
+        ],
+    );
+    let output = check_in(dir.path(), &[]);
+    assert!(!output.status.success());
+    assert_eq!(
+        stderr(&output),
+        "error[E0777]: the source folder `tools` holds a `skate.toml` of its own
+  ╭▸ skate.toml:3:10
+  │
+3 │ source = 'tools'
+  │          ━━━━━━━ `tools/skate.toml` makes it another project
+  │
+  ├ note: A project's source folder holds that project's `.sk8` files, so it can't be another project's folder too: both would claim every file in it.
+  ╰ help: move `tools/skate.toml` and its project's files into a folder of their own inside `tools`, such as `tools/app/`, or set `source` to a folder that doesn't hold a `skate.toml`
+
+For more detail on why, run `skate explain E0777`.
+checked 1 file: 1 error
+"
+    );
+    let output = check_in(&dir.path().join("tools"), &[]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    // Moved a folder further in, as the help says, it's a project of
+    // its own that the outer one leaves out.
+    std::fs::create_dir(dir.path().join("tools/app")).unwrap();
+    for file in ["skate.toml", "index.sk8"] {
+        std::fs::rename(
+            dir.path().join("tools").join(file),
+            dir.path().join("tools/app").join(file),
+        )
+        .unwrap();
+    }
+    std::fs::write(
+        dir.path().join("tools/outer.sk8"),
+        "export constant main = (): integer => 0;\n",
+    )
+    .unwrap();
+    let output = check_in(dir.path(), &[]);
+    let shown = stderr(&output);
+    assert!(output.status.success(), "{shown}");
+    assert!(shown.contains("checked 1 file"), "{shown}");
+}
+
 /// The development server watches what a build holds: the library's
 /// files it reaches too, since they're edited beside the app, and not a
 /// library file nothing imports. (The watcher itself is

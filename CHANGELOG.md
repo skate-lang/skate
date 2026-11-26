@@ -50,6 +50,13 @@ do for you.
   `[dependencies]` line that uses a library there. `skate run <name>` and `skate package` still mean the nearest
   `skate.toml` above the folder they're run in.
 
+- **A project's source folder can't be another project's folder.**
+  `skate init` refuses one (E0777), suggesting a folder inside it or
+  beside it, and a `skate.toml` already in another's source folder
+  itself stops the outer project loading with the same error, pointing
+  at its `source`: the outer project would list every file there while
+  the inner one claimed them.
+
 - **`File.list(path, recursive = false)` in `@skate.io` lists a
   folder**, each name as its path from the folder and a folder's ending
   in `/`, in an order that's the same on every computer; a symbolic

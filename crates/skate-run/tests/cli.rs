@@ -1189,23 +1189,27 @@ fn a_file_outside_its_projects_source_runs_on_its_own() {
 }
 
 /// The project a file runs in is the one whose `source` holds it, which
-/// may be further up than the nearest `skate.toml`: a file in `tools/`,
-/// beside `tools/skate.toml` (whose `source` is `src`), is the root
-/// project's, with `source = 'tools'`, and has the root's grant.
+/// may be further up than the nearest `skate.toml`: a file in
+/// `site/pages/`, below `site/skate.toml` (whose `source` is `src`), is
+/// the root project's, with `source = 'site/pages'`, and has the root's
+/// grant.
 // describes: "tools/run"
 #[test]
 fn a_file_runs_in_the_project_whose_source_holds_it() {
     let dir = project(
-        "source = 'tools'\n\n[files]\nwrite = ['notes.sqlite']\n",
+        "source = 'site/pages'\n\n[files]\nwrite = ['notes.sqlite']\n",
         &[
-            ("tools/open.sk8", OPEN),
+            ("site/pages/open.sk8", OPEN),
             (
-                "tools/skate.toml",
+                "site/skate.toml",
                 &format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
             ),
         ],
     );
-    let output = run(&dir.path().join("tools"), &["./open.sk8", "notes.sqlite"]);
+    let output = run(
+        &dir.path().join("site/pages"),
+        &["./open.sk8", "notes.sqlite"],
+    );
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     assert_eq!(stdout(&output), "opened\n");
     assert!(dir.path().join("notes.sqlite").is_file());

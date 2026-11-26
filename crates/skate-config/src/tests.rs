@@ -772,11 +772,13 @@ fn the_example_is_a_valid_file_of_defaults() {
     let (config, problems) = check(&uncommented);
     assert_eq!(problems, "", "{uncommented}");
     let (defaults, _) = check("");
-    // The same settings; only the example says where `skate` is written.
+    // The same settings; only the example says where `skate` and
+    // `source` are written.
     assert!(config.project.skate_at.is_some());
     assert_eq!(
         crate::ProjectSettings {
             skate_at: None,
+            source_at: None,
             ..config.project.clone()
         },
         defaults.project
