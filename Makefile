@@ -115,6 +115,10 @@ prism:
 prism-site:
 	cd editors/prism && npm run --silent site
 
+# The current version's minor, `0.4` for 0.4.0: the folder of its docs,
+# docs/<minor>/, which the scripts below read.
+DOCS_MINOR := $(shell sed -n 's/^version = "\([0-9]*\.[0-9]*\)\.[0-9]*"$$/\1/p' Cargo.toml | head -n 1)
+
 # The docs in `docs/<minor>/` have an oracle -- the documentation test
 # runs every block and refuses a type that doesn't exist -- and so does
 # the diagnostic catalogue. The decisions log, which is the source of
@@ -127,15 +131,14 @@ retired:
 # Writes the standard library's pages that `skate doc` writes: one for
 # each file of packages/skate/ with a `//!` comment, in the current
 # version's folder, docs/<minor>/std/. It's a Skate script,
-# tools/docs/generate.sk8 (`pages` in its skate.toml), run with the programs just built: `skate`
-# first on its PATH, with `skate-doc` beside it. A test checks the
-# committed pages against `skate doc` (crates/skate-conformance/tests/
-# std_pages.rs), and the pre-commit hook runs it when a std file changes.
-DOCS_MINOR := $(shell sed -n 's/^version = "\([0-9]*\.[0-9]*\)\.[0-9]*"$$/\1/p' Cargo.toml | head -n 1)
-
+# tools/docs/generate.sk8 (`pages` in the root skate.toml), run from
+# here with the programs just built: `skate` first on its PATH, with
+# `skate-doc` beside it. A test checks the committed pages against
+# `skate doc` (crates/skate-conformance/tests/std_pages.rs), and the
+# pre-commit hook runs it when a std file changes.
 docs:
 	cargo build --quiet --bin skate --bin skate-run --bin skate-doc
-	cd tools/docs && PATH="$(CURDIR)/target/debug:$$PATH" skate-run pages $(DOCS_MINOR)
+	PATH="$(CURDIR)/target/debug:$$PATH" skate-run pages $(DOCS_MINOR)
 
 # Writes the documentation as one Markdown file, target/book/skate-<minor>.md:
 # the current version's pages in contents.toml's order, each part a
@@ -155,7 +158,7 @@ docs:
 book:
 	cargo build --quiet --bin skate --bin skate-run --bin skate-explain
 	mkdir -p target/book
-	cd tools/docs && PATH="$(CURDIR)/target/debug:$$PATH" skate-run book $(DOCS_MINOR)
+	PATH="$(CURDIR)/target/debug:$$PATH" skate-run book $(DOCS_MINOR)
 
 # Serves the documentation site, docs/skate.toml, under the development
 # profile: every version's folder in docs/, rebuilt as a page, a

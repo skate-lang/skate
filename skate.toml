@@ -1,0 +1,45 @@
+[project]
+skate = '0.4'
+source = 'tools'
+
+# The repository's own tools, as Skate scripts under `tools/`, run by
+# name from the repository's root or any folder in it outside another
+# project's: `skate run pages 0.4`. Each make target below runs one with
+# the programs just built first on `PATH`. A project claims only the
+# files under its `source`, so this one leaves the standard library,
+# the corpus, the examples and the docs alone; the projects inside
+# `tools/` (the library `tools/docs/links/`) are their own.
+#
+# Relative paths start at this folder, the default working directory,
+# and a script reads and writes only the files its table grants.
+
+# `skate doc` and `skate explain`, through the `skate` program found on
+# `PATH`. Every script may run it: `[commands]` isn't granted per script.
+[commands]
+run = ['skate']
+
+[dependencies]
+# Finds and resolves the links between the documentation's pages, for
+# the book and the docs site to write as each needs; `skate test` in its
+# folder runs its tests.
+'@local.docslinks' = { path = 'tools/docs/links' }
+
+# `make docs`: writes the standard library's pages with `skate doc`,
+# `docs/<minor>/std/<file>.md` for each file of `packages/skate/` with a
+# `//!` comment, in the order the version's contents list them.
+[scripts.pages]
+entrypoint = 'docs/generate.sk8'
+
+[scripts.pages.files]
+read = ['docs/', 'packages/skate/']
+write = ['docs/']
+
+# `make book`: writes the version's documentation as one Markdown file,
+# `target/book/skate-<minor>.md`, with every diagnostic code as an
+# appendix, for pandoc to make an EPUB or a PDF of.
+[scripts.book]
+entrypoint = 'docs/book.sk8'
+
+[scripts.book.files]
+read = ['docs/']
+write = ['target/book/']

@@ -23,12 +23,8 @@ type Contents = {
 type Code = { code: string, title: string };
 type Explanation = { explanation: string };
 
-// `skate`, for `skate explain`. It starts in the docs, which the book
-// may read.
-constant skate = Command.configure('skate', directory = 'docs') ?? panic('skate');
-
 // What `skate` printed, or its problems written out.
-constant runSkate = (arguments: string[]): Result<string, RunError> => {
+constant runSkate = (skate: Command, arguments: string[]): Result<string, RunError> => {
     constant ran = skate.run(arguments);
     return match (ran) {
         written: CommandOutput => ok(string(written.output) ?? panic('skate writes text')),
@@ -225,14 +221,19 @@ export constant main = (
     book.push('');
     book.push('Every code the tools report, as `skate explain <code>` prints it.');
     book.push('');
+    // `skate`, for `skate explain`. It starts in the docs, which the
+    // book may read. Made here rather than at the top, where `skate
+    // test` would make it too, without this script's grant to that
+    // folder.
+    constant skate = try Command.configure('skate', directory = 'docs');
     constant codes = try Json.decode(
         Code[],
-        try runSkate(['explain', '--list', '--format', 'json']),
+        try runSkate(skate, ['explain', '--list', '--format', 'json']),
     );
     for (constant code in codes) {
         constant explained = try Json.decode(
             Explanation,
-            try runSkate(['explain', code.code, '--format', 'json']),
+            try runSkate(skate, ['explain', code.code, '--format', 'json']),
         );
         for (constant line in writeCode(code.code, explained.explanation)) {
             book.push(line);

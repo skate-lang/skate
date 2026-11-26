@@ -134,21 +134,26 @@ fn the_examples_pass() {
     }
 }
 
-/// The documentation's tools have tests of their own: the links between
+/// The repository's tools have tests of their own: the links between
 /// pages that the book rewrites are the library `@local.docslinks` in
-/// `tools/docs/links/`, which the scripts in `tools/docs/` depend on by
-/// its path. Run here so the suite fails when they do.
+/// `tools/docs/links/`, which the root `skate.toml`'s scripts depend on
+/// by its path, and the scripts' own are beside them in `tools/`. Run
+/// here so the suite fails when they do.
 #[test]
-fn the_docs_tools_pass() {
-    let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/docs");
-    let config = tools.join("links/skate.toml");
+fn the_repository_s_tools_pass() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let config = root.join("tools/docs/links/skate.toml");
     let (report, code) = run(&config, &[]);
     assert_eq!(code, 0, "{}:\n{report}", config.display());
     assert!(report.contains(" passed, 0 failed"), "{report}");
-    // The scripts load with the library read from its folder.
-    let config = tools.join("skate.toml");
+    // The scripts load with the library read from its folder, and only
+    // the files under `tools/` are the root project's: the link
+    // library's tests are its own.
+    let config = root.join("skate.toml");
     let (report, code) = run(&config, &[]);
     assert_eq!(code, 0, "{}:\n{report}", config.display());
+    assert!(report.contains("tools/docs/book.test.sk8"), "{report}");
+    assert!(!report.contains("links/index.test.sk8"), "{report}");
 }
 
 /// The documentation site, `docs/skate.toml`, has tests of its own:
