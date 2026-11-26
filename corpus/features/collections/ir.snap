@@ -32,13 +32,13 @@ fn index.sorted(): string {
     let mutable names%0: string[] = ["cy", "ada", "bo"]: string[]
     {
         let arg0%1: string[] = names%0
-        let arg1%2: ((a: string, b: string) => 'less' | 'equal' | 'greater') | null = call @skate.array.sort#default.compare(arg0%1)
+        let arg1%2: ((a: string, b: string) => Ordering) | null = call @skate.array.sort#default.compare(arg0%1)
         call_mutating @skate.array.$Item[].sort(arg0%1, arg1%2) into names%0
     }
     let mutable counts%3: integer[] = [9: integer, 2: integer, 1: integer]: integer[]
-    call_mutating @skate.array.$Item[].sort(counts%3, coerce(null to ((a: integer, b: integer) => 'less' | 'equal' | 'greater') | null)) into counts%3
+    call_mutating @skate.array.$Item[].sort(counts%3, coerce(null to ((a: integer, b: integer) => Ordering) | null)) into counts%3
     let mutable products%4: Product[] = [Product { "a", 2: integer }, Product { "b", 9: integer }, Product { "c", 1: integer }]: Product[]
-    call_mutating @skate.array.$Item[].sort(products%4, coerce(closure index.sorted#1 [] to ((a: Product, b: Product) => 'less' | 'equal' | 'greater') | null)) into products%4
+    call_mutating @skate.array.$Item[].sort(products%4, coerce(closure index.sorted#1 [] to ((a: Product, b: Product) => Ordering) | null)) into products%4
     return add(add(add(add(call @skate.array.string[].join(names%0, ","), "/"), call @skate.array.string[].join(call @skate.array.$Item[].map(counts%3, coerce(closure index.sorted#2 [] to (item: integer) => string)), ",")), "/"), call @skate.array.string[].join(call @skate.array.$Item[].map(products%4, coerce(closure index.sorted#3 [] to (item: Product) => string)), ","))
 }
 
@@ -136,7 +136,7 @@ fn index.searched#1(number%0: integer): boolean {
     return greater(number%0, 3: integer)
 }
 
-fn index.sorted#1(a%0: Product, b%1: Product): 'less' | 'equal' | 'greater' {
+fn index.sorted#1(a%0: Product, b%1: Product): Ordering {
     return call @skate.number.integer.compare(b%1.price#1, a%0.price#1)
 }
 

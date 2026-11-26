@@ -1,0 +1,131 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a binding with no annotation has its value's type, so a call's `Ordering` stays an `Ordering`, and only a literal's type widens, to `string` or `integer`"
+---
+fn index.kept (src/index.sk8) params=2 captures=0 frame=5
+    ; r0=a r1=b r2=order
+    0  Move r3, r0                          ; 8:22
+    1  Move r4, r1                          ; 8:32
+    2  Call r3, @skate.number.integer.compare ; 8:22
+    3  Move r2, r3
+    4  Move r3, r2                          ; 9:12
+    5  Return r3
+
+fn index.held (src/index.sk8) params=2 captures=0 frame=8
+    ; r0=a r1=b r2=order r3=first
+    0  Copy r4, r0                          ; 15:21
+    1  Copy r5, r1                          ; 15:31
+    2  Call r4, @skate.string.string.compare ; 15:21
+    3  Move r2, r4
+    4  LoadConst r5, "equal"                ; 16:32
+    5  Ne r4, r2, r5                        ; 16:23
+    6  JumpIfFalse r4, -> 9                 ; 16:22
+    7  Move r3, r2                          ; 16:43
+    8  Jump -> 10                           ; 16:22
+    9  LoadConst r3, "less"                 ; 16:51
+   10  Move r4, r1                          ; 17:13
+   11  Move r5, r0                          ; 17:23
+   12  Call r4, @skate.string.string.compare ; 17:13
+   13  Move r2, r4
+   14  LoadConst r6, "/"                    ; 18:12
+   15  ConcatStr r5, r3, r6
+   16  ToText r7, r2, s64                   ; 18:22
+   17  ConcatStr r4, r5, r7                 ; 18:12
+   18  Return r4
+
+fn index.widened (src/index.sk8) params=0 captures=0 frame=10
+    ; r0=label r1=before r2=count
+    0  LoadConst r0, "none"                 ; 24:21
+    1  Move r1, r0                          ; 25:23
+    2  LoadConst r0, "other"                ; 26:13
+    3  LoadInt r2, 1                        ; 27:21
+    4  LoadInt r3, 2                        ; 28:21
+    5  AddS64 r2, r2, r3                    ; 28:13
+    6  LoadConst r7, "/"                    ; 29:12
+    7  ConcatStr r6, r1, r7
+    8  ConcatStr r5, r6, r0
+    9  LoadConst r8, "/"
+   10  ConcatStr r4, r5, r8
+   11  ToText r9, r2, s64                   ; 29:31
+   12  ConcatStr r3, r4, r9                 ; 29:12
+   13  Return r3
+
+fn index.chosen (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=early r1=pick r2=first
+    0  JumpIfFalse r0, -> 3                 ; 35:20
+    1  LoadConst r1, "a"                    ; 35:30
+    2  Jump -> 4                            ; 35:20
+    3  LoadConst r1, "b"                    ; 35:36
+    4  Move r2, r1                          ; 36:22
+    5  LoadConst r1, "later"                ; 37:12
+    6  LoadConst r5, "/"                    ; 38:12
+    7  ConcatStr r4, r2, r5
+    8  ConcatStr r3, r4, r1
+    9  Return r3
+
+fn index.defaulted (src/index.sk8) params=1 captures=0 frame=6
+    ; r0=maybe r1=order r2=first
+    0  Move r1, r0                          ; 44:21
+    1  IsNull r3, r1
+    2  JumpIfFalse r3, -> 4
+    3  LoadConst r1, "equal"                ; 44:30
+    4  Move r2, r1                          ; 45:22
+    5  LoadConst r1, "unknown"              ; 46:13
+    6  LoadConst r5, "/"                    ; 47:12
+    7  ConcatStr r4, r2, r5
+    8  ConcatStr r3, r4, r1
+    9  Return r3
+
+fn index.record (src/index.sk8) params=2 captures=0 frame=6
+    ; r0=a r1=b r2=made
+    0  Move r4, r0                          ; 52:30
+    1  Move r5, r1                          ; 52:40
+    2  Call r4, @skate.number.decimal.compare ; 52:30
+    3  Move r3, r4
+    4  MakeRecord r2, { order: Ordering }, r3 ; 52:21
+    5  Move r3, r2                          ; 53:12
+    6  Return r3
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=32
+    ; r0=written r1=written r2=written r3=written r4=written r5=written
+    0  LoadInt r12, 1                       ; 64:17
+    1  LoadInt r13, 2                       ; 64:20
+    2  Call r12, index.kept                 ; 64:12
+    3  Move r9, r12
+    4  LoadInt r14, 2                       ; 64:29
+    5  LoadInt r15, 2                       ; 64:32
+    6  Call r14, index.kept                 ; 64:24
+    7  Move r10, r14
+    8  LoadInt r16, 3                       ; 64:41
+    9  LoadInt r17, 2                       ; 64:44
+   10  Call r16, index.kept                 ; 64:36
+   11  Move r11, r16
+   12  MakeArray r7, r9, 3                  ; 64:11
+   13  LoadConst r8, ","                    ; 64:53
+   14  Call r7, @skate.array.string[].join  ; 64:11
+   15  Move r0, r7
+   16  LoadConst r18, "b"                   ; 65:16
+   17  LoadConst r19, "a"                   ; 65:21
+   18  Call r18, index.held                 ; 65:11
+   19  Move r1, r18
+   20  Call r20, index.widened              ; 66:14
+   21  Move r2, r20
+   22  LoadBool r21, false                  ; 67:20
+   23  Call r21, index.chosen               ; 67:13
+   24  Move r3, r21
+   25  LoadNull r22                         ; 68:26
+   26  Call r22, index.defaulted            ; 68:16
+   27  Move r4, r22
+   28  LoadConst r24, 2.50d                 ; 69:20
+   29  LoadConst r25, 2.05d                 ; 69:26
+   30  Call r24, index.record               ; 69:13
+   31  Move r23, r24
+   32  GetField r5, r23, .order, #0
+   33  Move r26, r3                         ; 67:13
+   34  Move r27, r4                         ; 68:16
+   35  Move r28, r1                         ; 65:11
+   36  Move r29, r0                         ; 64:11
+   37  Move r30, r5                         ; 69:13
+   38  Move r31, r2                         ; 66:14
+   39  MakeRecord r6, { chosen: string, defaulted: string, held: string, kept: string, record: string, widened: string }, r26 ; 63:7
+   40  Return r6

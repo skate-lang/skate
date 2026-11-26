@@ -1,0 +1,55 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a binding with no annotation has its value's type, so a call's `Ordering` stays an `Ordering`, and only a literal's type widens, to `string` or `integer`"
+---
+fn index.kept(a%0: integer, b%1: integer): Ordering {
+    let order%2: Ordering = call @skate.number.integer.compare(a%0, b%1)
+    return order%2
+}
+
+fn index.held(a%0: string, b%1: string): string {
+    let mutable order%2: Ordering = call @skate.string.string.compare(a%0, b%1)
+    let first%3: string = if(not_equal(order%2, "equal"), order%2, "less")
+    order%2 = call @skate.string.string.compare(b%1, a%0)
+    return add(add(first%3, "/"), to_text(order%2))
+}
+
+fn index.widened(): string {
+    let mutable label%0: string = "none"
+    let before%1: string = label%0
+    label%0 = "other"
+    let mutable count%2: integer = 1: integer
+    count%2 = add(count%2, 2: integer)
+    return add(add(add(add(before%1, "/"), label%0), "/"), to_text(count%2))
+}
+
+fn index.chosen(early%0: boolean): string {
+    let mutable pick%1: string = if(early%0, "a", "b")
+    let first%2: string = pick%1
+    pick%1 = "later"
+    return add(add(first%2, "/"), pick%1)
+}
+
+fn index.defaulted(maybe%0: 'less' | 'equal' | 'greater' | null): string {
+    let mutable order%1: string = or_else(maybe%0, "equal")
+    let first%2: string = order%1
+    order%1 = "unknown"
+    return add(add(first%2, "/"), order%1)
+}
+
+fn index.record(a%0: decimal, b%1: decimal): { order: Ordering } {
+    let made%2: { order: Ordering } = record { call @skate.number.decimal.compare(a%0, b%1) }
+    return made%2
+}
+
+fn index.main(): { chosen: string, defaulted: string, held: string, kept: string, record: string, widened: string } {
+    return {
+        let written%0: string = call @skate.array.string[].join([call index.kept(1: integer, 2: integer), call index.kept(2: integer, 2: integer), call index.kept(3: integer, 2: integer)]: string[], ",")
+        let written%1: string = call index.held("b", "a")
+        let written%2: string = call index.widened()
+        let written%3: string = call index.chosen(false)
+        let written%4: string = call index.defaulted(coerce(null to 'less' | 'equal' | 'greater' | null))
+        let written%5: string = coerce(call index.record(2.50: decimal, 2.05: decimal).order#0 to string)
+        record { written%3, written%4, written%1, written%0, written%5, written%2 }
+    }
+}

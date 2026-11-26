@@ -42,6 +42,10 @@ pub(crate) struct Expectation {
     /// reads a format where `compress` writes one, so a foreign one gets
     /// a different note.
     pub called: Option<String>,
+    /// A `mutable` whose type came from its first value, and a wider
+    /// type it could be given instead: where its name ends, the name,
+    /// and the type (`string` for an `Ordering`).
+    pub annotate: Option<(FileId, usize, String, String)>,
 }
 
 impl Default for Expectation {
@@ -52,6 +56,7 @@ impl Default for Expectation {
             change: None,
             next: None,
             called: None,
+            annotate: None,
         }
     }
 }
@@ -168,6 +173,31 @@ pub(crate) enum Shape {
 
 /// E0304: a value of the wrong type.
 pub(crate) fn mismatch(
+    file: FileId,
+    at: Range<usize>,
+    expected: &str,
+    found: &str,
+    because: Option<String>,
+    expectation: &Expectation,
+    shape: Shape,
+) -> Diagnostic {
+    let diagnostic = mismatch_by_shape(file, at, expected, found, because, expectation, shape);
+    // Assigning to a `mutable` that took its first value's type: an
+    // annotation gives it a wider one.
+    match &expectation.annotate {
+        Some((name_file, end, name, wider)) => diagnostic.suggest(
+            format!("or, for `{name}` to hold any `{wider}`, give it that type where it's made"),
+            [Edit::insert(
+                span(*name_file, *end..*end),
+                format!(": {wider}"),
+            )],
+            Applicability::NeedsReview,
+        ),
+        None => diagnostic,
+    }
+}
+
+fn mismatch_by_shape(
     file: FileId,
     at: Range<usize>,
     expected: &str,

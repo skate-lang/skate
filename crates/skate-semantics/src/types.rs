@@ -732,7 +732,9 @@ impl Types {
             .iter()
             .map(|o| self.intern(TypeKind::Literal(Lit::String(o.to_string()))))
             .collect();
-        self.union(members)
+        let ordering = self.union(members);
+        self.name_alias(ordering, "Ordering");
+        ordering
     }
 
     /// The part of `ty` that `sort` can't order without a comparison:

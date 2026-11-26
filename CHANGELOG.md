@@ -9,6 +9,18 @@ do for you.
 
 ## 0.4 (unreleased)
 
+### Needs doing by hand
+
+- **A binding with no annotation keeps its value's type; only a
+  literal's widens.** `constant order = a.compare(b)` is an `Ordering`,
+  where it was a `string`, so it can be returned as an `Ordering` and
+  tested against `'equal'` with no annotation. A record literal's
+  fields do the same. `mutable label = 'none'` is still a `string`. A
+  `mutable` that took a call's literal union and is later given text
+  outside it (`mutable order = a.compare(b); order = 'unknown';`) is
+  now refused (E0304), with the fix to annotate it:
+  `mutable order: string = a.compare(b);`.
+
 ### Other changes
 
 - **A project claims only the files under its `source` folder.** A

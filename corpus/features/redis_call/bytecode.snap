@@ -34,7 +34,7 @@ fn index.connected (src/index.sk8) params=1 captures=0 frame=7
    11  MakeOk r2, r3                        ; 36:12
    12  Return r2
 
-fn index.read (src/index.sk8) params=3 captures=0 frame=59
+fn index.read (src/index.sk8) params=3 captures=0 frame=60
     ; r0=cache r1=page r2=visitor r3=result r4=hits r5=result r6=body r7=result r8=known r9=result r10=top r11=result r12=profile r13=result r14=members r15=result r16=fields r17=result r18=set r19=value
     0  Copy r20, r0                         ; 46:25
     1  LoadConst r21, type integer          ; 46:36
@@ -234,9 +234,10 @@ fn index.read (src/index.sk8) params=3 captures=0 frame=59
   195  ConcatStr r23, r24, r55              ; 55:9
   196  LoadConst r58, " "
   197  ConcatStr r22, r23, r58
-  198  ConcatStr r21, r22, r18
-  199  MakeOk r20, r21                      ; 54:12
-  200  Return r20
+  198  ToText r59, r18, s64                 ; 55:107
+  199  ConcatStr r21, r22, r59              ; 55:9
+  200  MakeOk r20, r21                      ; 54:12
+  201  Return r20
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=25
     ; r0=written r1=written r2=written r3=written

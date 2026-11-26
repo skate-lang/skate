@@ -83,7 +83,7 @@ fn index.read(cache%0: Redis, page%1: string, visitor%2: string): Result<string,
         }
         unwrap_ok(result%15)
     }
-    let set%18: string = {
+    let set%18: 'OK' = {
         let result%17: Result<'OK', DecodeError | ConnectError | CommandError> = call @skate.redis.Redis.call(cache%0, type 'OK', call @skate.redis.words(["SET", "greeting", "hello"]: string[], "SET greeting hello"))
         if is_failure(result%17) {
             return propagate(result%17) @3125
@@ -93,7 +93,7 @@ fn index.read(cache%0: Redis, page%1: string, visitor%2: string): Result<string,
     return ok(add(add(add(add(add(add(add(add(add(add(add(add(add(add(to_text(hits%4), " "), to_text(or_else({
         let value%19: bytes | null = body%6
         if(test(value%19 is null), coerce(null to integer | null), coerce(call @skate.bytes.bytes.length(downcast(value%19 to bytes)) to integer | null))
-    }, 0: integer))), " "), to_text(known%8)), " "), to_text(call @skate.array.$Item[].length(top%10))), " "), profile%12.name#0), " "), to_text(call @skate.set.Set.length(members%14))), " "), to_text(call @skate.map.Map.length(fields%16))), " "), set%18))
+    }, 0: integer))), " "), to_text(known%8)), " "), to_text(call @skate.array.$Item[].length(top%10))), " "), profile%12.name#0), " "), to_text(call @skate.set.Set.length(members%14))), " "), to_text(call @skate.map.Map.length(fields%16))), " "), to_text(set%18)))
 }
 
 fn index.main(): { called: string, connected: string, refused: string, unanswered: string } {

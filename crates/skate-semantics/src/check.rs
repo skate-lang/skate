@@ -128,6 +128,9 @@ enum Origin {
     },
     /// A binding's type annotation, written at this range.
     Annotation(Range<usize>),
+    /// A `mutable` with no annotation, `name` declared at this range,
+    /// being assigned: its type is its first value's.
+    Inferred(Range<usize>, String),
 }
 
 struct Checker<'a> {
@@ -891,8 +894,9 @@ impl Checker<'_> {
         Some(ty)
     }
 
-    /// The type a binding without an annotation gets: literals widen, and
-    /// a `void` value is an error.
+    /// The type a binding without an annotation gets: a literal's type
+    /// widens, any other value keeps its own, and a `void` value is an
+    /// error.
     fn binding_type(&mut self, value: &SyntaxNode, ty: TypeId) -> TypeId {
         if ty == self.sig.types.void {
             let file = self.file();
@@ -903,7 +907,19 @@ impl Checker<'_> {
             ));
             return self.sig.types.error;
         }
-        self.sig.types.widen(ty)
+        self.inferred_type(value, ty)
+    }
+
+    /// The type a value written without an annotation is held as: a
+    /// literal's widens to its primitive, so `mutable label = 'none'`
+    /// can later hold any `string`; a value with a type of its own, such
+    /// as a call's `Ordering`, keeps it.
+    fn inferred_type(&mut self, value: &SyntaxNode, ty: TypeId) -> TypeId {
+        if literal_made(value) {
+            self.sig.types.widen(ty)
+        } else {
+            ty
+        }
     }
 
     /// The type an annotation (`: Type`) on a declaration gives.
@@ -1548,8 +1564,24 @@ impl Checker<'_> {
         };
         let placed = self.placed.take();
         let computed = self.placed_setter.take();
+        let inferred = match target.kind() {
+            NAME_REF => match self
+                .analysis
+                .resolution(self.file(), name_range(&target).start)
+            {
+                Some(Resolution::Local { range, .. }) => self.unannotated_binding(range.start),
+                _ => None,
+            },
+            _ => None,
+        };
         let lowered = match op.as_ref().map(|t| t.kind()) {
-            Some(EQ) | None => self.check(&value, ty),
+            Some(EQ) | None => match inferred {
+                Some(at) => {
+                    let origin = Origin::Inferred(at, name_text(&target));
+                    self.expecting(ty, origin, |c| c.check(&value, ty))
+                }
+                None => self.check(&value, ty),
+            },
             Some(kind) => {
                 let op = match kind {
                     PLUSEQ => PLUS,
@@ -1839,6 +1871,29 @@ impl Checker<'_> {
             .children_with_tokens()
             .find(|e| e.kind() == CONSTANT_KW)
             .map(|e| e.text_range().into())
+    }
+
+    /// The name of the binding declared at `decl` when it's a single
+    /// name with no annotation, so its type came from its value.
+    fn unannotated_binding(&self, decl: usize) -> Option<Range<usize>> {
+        let file = self.file();
+        let parse_root = self
+            .decls
+            .iter()
+            .find(|((f, _), _)| *f == file)
+            .map(|(_, node)| node.ancestors().last().expect("a root"))?;
+        let token = parse_root
+            .token_at_offset((decl as u32).into())
+            .right_biased()?;
+        let binding = token
+            .parent_ancestors()
+            .find(|n| matches!(n.kind(), BINDING_DECL | FOR_STMT | PARAM | LAMBDA_EXPR))?;
+        if binding.kind() != BINDING_DECL || binding.children().any(|c| c.kind() == TYPE_ANNOTATION)
+        {
+            return None;
+        }
+        let pattern = binding.children().find(|c| c.kind() == IDENT_PAT)?;
+        Some(trimmed_range(&pattern))
     }
 
     /// An `if`, and what's known after it: when one side always leaves,
@@ -2710,6 +2765,7 @@ impl Checker<'_> {
                 verb: "return",
                 next: None,
                 called: None,
+                annotate: None,
             },
             Some(Origin::Argument {
                 function,
@@ -2731,6 +2787,7 @@ impl Checker<'_> {
                     )
                 }),
                 verb: "pass",
+                annotate: None,
             },
             Some(Origin::Annotation(at)) => errors::Expectation {
                 origin: Some((file, at, format!("declared as `{shown}` here"))),
@@ -2738,7 +2795,25 @@ impl Checker<'_> {
                 change: Some(String::from("the annotation")),
                 next: None,
                 called: None,
+                annotate: None,
             },
+            Some(Origin::Inferred(at, name)) => {
+                let wider = self.sig.types.widen(expected);
+                let annotate = (wider != expected)
+                    .then(|| (file, at.end, name, self.sig.types.display(wider)));
+                errors::Expectation {
+                    origin: Some((
+                        file,
+                        at,
+                        format!(
+                            "{}, the type of the value it was made with",
+                            errors::a_value(&shown)
+                        ),
+                    )),
+                    annotate,
+                    ..errors::Expectation::default()
+                }
+            }
             None => errors::Expectation::default(),
         }
     }
@@ -4600,8 +4675,8 @@ impl Checker<'_> {
                     Some(ty) => self.check(&value, ty),
                     None => {
                         let v = self.infer(&value);
-                        let widened = self.sig.types.widen(v.ty);
-                        Expr { ty: widened, ..v }
+                        let held = self.inferred_type(&value, v.ty);
+                        Expr { ty: held, ..v }
                     }
                 },
                 (false, None) => self.error_expr(&field),
@@ -7619,6 +7694,30 @@ fn is_number(kind: &TypeKind) -> bool {
         kind,
         TypeKind::Int(_) | TypeKind::Float(_) | TypeKind::Decimal
     )
+}
+
+/// Whether a value's type can come from a literal written in it: a
+/// literal, or an expression one of whose results or operands is
+/// (`done ? 'yes' : 'no'`, `name ?? 'guest'`). Such a type widens
+/// where nothing says what it should be.
+fn literal_made(node: &SyntaxNode) -> bool {
+    let mut parts = node.children().filter(|c| is_expr(c.kind()));
+    match node.kind() {
+        LITERAL => true,
+        PAREN_EXPR | PREFIX_EXPR | BIN_EXPR => parts.any(|c| literal_made(&c)),
+        // The condition is a `boolean`, never the result.
+        TERNARY_EXPR => parts.skip(1).any(|c| literal_made(&c)),
+        MATCH_EXPR => node
+            .children()
+            .filter(|c| c.kind() == MATCH_ARM)
+            .any(|arm| {
+                arm.children()
+                    .filter(|c| is_expr(c.kind()))
+                    .last()
+                    .is_some_and(|body| literal_made(&body))
+            }),
+        _ => false,
+    }
 }
 
 fn is_number_literal(node: &SyntaxNode) -> bool {

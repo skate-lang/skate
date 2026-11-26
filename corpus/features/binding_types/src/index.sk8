@@ -1,0 +1,70 @@
+// feature: a binding with no annotation has its value's type, so a call's `Ordering` stays an `Ordering`, and only a literal's type widens, to `string` or `integer`
+// describes: "language/values"
+// expect: { chosen: 'b/later', defaulted: 'equal/unknown', held: 'greater/less', kept: 'less,equal,greater', record: 'greater', widened: 'none/other/3' }
+
+// `compare` gives an `Ordering`, and the binding keeps it: the value is
+// returned as one, and tested against its members, with no annotation.
+constant kept = (a: integer, b: integer): Ordering => {
+    constant order = a.compare(b);
+    return order;
+};
+
+// `!=` against a member is a test on the `Ordering` itself, and a
+// `mutable` holding one takes any other `Ordering`.
+constant held = (a: string, b: string): string => {
+    mutable order = a.compare(b);
+    constant first = (order != 'equal') ? order : 'less';
+    order = b.compare(a);
+    return `{first}/{order}`;
+};
+
+// A literal's type widens, so a `mutable` starting with one can hold
+// any `string` or `integer` later.
+constant widened = (): string => {
+    mutable label = 'none';
+    constant before = label;
+    label = 'other';
+    mutable count = 1;
+    count = count + 2;
+    return `{before}/{label}/{count}`;
+};
+
+// A conditional whose result can be a literal widens too: `chosen` is a
+// `string`, not `'a' | 'b'`.
+constant chosen = (early: boolean): string => {
+    mutable pick = (early) ? 'a' : 'b';
+    constant first = pick;
+    pick = 'later';
+    return `{first}/{pick}`;
+};
+
+// `??` with a literal widens as well: `order` is a `string`, so it can
+// later hold a word that isn't an `Ordering`.
+constant defaulted = (maybe: Ordering | null): string => {
+    mutable order = maybe ?? 'equal';
+    constant first = order;
+    order = 'unknown';
+    return `{first}/{order}`;
+};
+
+// A record literal's field keeps its value's type the same way.
+constant record = (a: decimal, b: decimal): { order: Ordering } => {
+    constant made = { order: a.compare(b) };
+    return made;
+};
+
+export constant main = (): {
+    kept: string,
+    held: string,
+    widened: string,
+    chosen: string,
+    defaulted: string,
+    record: string,
+} => ({
+    kept: [kept(1, 2), kept(2, 2), kept(3, 2)].join(','),
+    held: held('b', 'a'),
+    widened: widened(),
+    chosen: chosen(false),
+    defaulted: defaulted(null),
+    record: record(2.50, 2.05).order,
+});

@@ -1,0 +1,11 @@
+// feature: a `mutable` holding a call's `Ordering` keeps that type, so assigning a word outside it is refused, with the annotation that widens it
+// describes: "language/values"
+// expect: error E0304
+
+constant later = (a: integer, b: integer): string => {
+    mutable order = a.compare(b);
+    order = 'unknown';
+    return order;
+};
+
+export constant main = (): string => later(1, 2);
