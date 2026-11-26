@@ -27,7 +27,8 @@ fn text(bytes: &[u8]) -> String {
 
 /// A folder holding `packages/skate/qr.sk8` with `source` in it, as a
 /// checkout of Skate holds the standard library: under Cargo's
-/// temporary folder, which has no `skate.toml` above it.
+/// temporary folder, which no project claims: the repository's root
+/// `skate.toml` above it claims only `tools/`.
 fn make_std_folder(name: &str, source: &str) -> PathBuf {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join("skate-doc-cli")

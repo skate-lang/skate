@@ -34,7 +34,8 @@ fn describe(refusal: Refusal) -> String {
 }
 
 /// A fresh folder of its own for one test, under Cargo's temporary
-/// folder, which has no `skate.toml` above it.
+/// folder, which no project claims: the repository's root `skate.toml`
+/// above it claims only `tools/`.
 fn make_folder(name: &str) -> PathBuf {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join("skate-doc")
@@ -439,8 +440,11 @@ fn a_folder_is_refused_with_a_file_to_name() {
 /// library.
 #[test]
 fn a_file_outside_any_project_is_refused() {
-    let folder = make_folder("loose");
-    write(&folder, "draft.sk8", "export constant one = 1;\n");
+    // Outside the repository, whose root `skate.toml` is above Cargo's
+    // temporary folder.
+    let dir = tempfile::tempdir().expect("a folder");
+    let folder = dir.path();
+    write(folder, "draft.sk8", "export constant one = 1;\n");
     let path = folder.join("draft.sk8");
     let refusal = render_page(&path, 1).unwrap_err();
     assert!(matches!(refusal, Refusal::Path(_)), "{refusal:?}");
