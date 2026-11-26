@@ -11,6 +11,8 @@ works out at compile time. `import @skate.typing [opaque];`
 
 **All names:** [`opaque`](#opaque)
 
+Needs no [grants](../tools/grants.md).
+
 These are called like functions and are not functions: each
 occurrence of `opaque(B)` makes its own type, which no function can
 do. They live in a file so that the names are ordinary imported

@@ -10,6 +10,8 @@ base32 text.
 
 **All names:** [`bytes.fromBase32`](#bytes.fromBase32) · [`bytes.fromBase64`](#bytes.fromBase64) · [`bytes.fromHex`](#bytes.fromHex) · [`bytes.generateRandom`](#bytes.generateRandom) · [`bytes.length`](#bytes.length) · [`bytes.slice`](#bytes.slice) · [`bytes.toBase32`](#bytes.toBase32) · [`bytes.toBase64`](#bytes.toBase64) · [`bytes.toHex`](#bytes.toHex)
 
+Needs no [grants](../tools/grants.md).
+
 `bytes(text)` and `string(data)` are conversions, built into the
 language; `string(data)` gives a `Result`, since bytes needn't be
 UTF-8. A request's body, a file and an upload are `bytes`.

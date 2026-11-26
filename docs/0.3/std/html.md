@@ -14,6 +14,8 @@ a hole sits and how it's escaped, are in
 
 **All names:** [`AllowedMetaName`](#AllowedMetaName) · [`Html`](#Html) · [`Page`](#Page) · [`Page.create`](#Page.create) · [`addMeta`](#Page.addMeta) · [`addScript`](#Page.addScript) · [`addStylesheet`](#Page.addStylesheet) · [`addToHead`](#Page.addToHead) · [`finish`](#Page.finish) · [`html`](#html)
 
+Needs no [grants](../tools/grants.md).
+
 ## Recipes {#recipes}
 
 #### A whole page {#whole-page}

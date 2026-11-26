@@ -9,6 +9,8 @@ from text: `integer.parse('42')`, `price.toFixed(2)`.
 
 **All names:** [`decimal.compare`](#decimal.compare) · [`decimal.parse`](#decimal.parse) · [`decimal.round`](#decimal.round) · [`decimal.toFixed`](#decimal.toFixed) · [`float.compare`](#float.compare) · [`float.toFixed`](#float.toFixed) · [`integer.compare`](#integer.compare) · [`integer.divideWhole`](#integer.divideWhole) · [`integer.parse`](#integer.parse)
 
+Needs no [grants](../tools/grants.md).
+
 Arithmetic and comparison are built into the language, as are the
 number types themselves and the conversions between them
 ([*Primitive types and numbers*](../language/primitive-types.md)).

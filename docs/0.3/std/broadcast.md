@@ -12,6 +12,10 @@ a channel, or only this one when given none.
 
 **All names:** [`Broadcast`](#Broadcast) · [`Broadcast.create`](#Broadcast.create) · [`add`](#Broadcast.add) · [`count`](#Broadcast.count) · [`remove`](#Broadcast.remove) · [`sendJson`](#Broadcast.sendJson) · [`sendText`](#Broadcast.sendText)
 
+Needs no [grants](../tools/grants.md) of its own: the Redis or
+Postgres server it uses needs them, given to
+[`@skate.redis.Redis.configure`](redis.md#Redis.configure) or [`@skate.sql.Database.configure`](sql.md#Database.configure).
+
 **A [`Broadcast`](#Broadcast) is what `ConnectionGroups` does in one process, joined
 to every other process's through a `Channel`**, so a send on one
 server reaches the pages connected to all of them. Make one at the top

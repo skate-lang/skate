@@ -6,6 +6,8 @@ Skate code runs in one of three ways: under the Skate server, as a script, or un
 - **A script**'s lifecycle runs from the start until its `main` returns. [`skate run`](../tools/run.md) loads the program, reads the command line into `main`'s parameters, and calls it; the process ends when `main` returns, with its exit status saying how it went.
 - **Under the test runner**, each test has its own lifecycle. [`skate test`](../tools/test.md) runs each test with a fresh, empty folder as its working directory, and nothing a test sets up, such as an `intercept`, outlives it.
 
+Every standard-library file works in all three, in an app, a script and a test: what differs is what each may reach, the files, network destinations and programs `skate.toml` grants it ([*What a program may reach*](../tools/grants.md)), and each file's page says which grants its functions need.
+
 ## What carries over {#what-carries-over}
 
 **The top-level constants**, computed as the program loads, and under the server the app's context, which is built once and handed to each request. Both are frozen, so no request can change what the next one sees. Anything else that lasts is kept outside the program: in a database, a file, a session store or Redis.

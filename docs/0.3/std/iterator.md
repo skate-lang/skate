@@ -9,6 +9,8 @@ at a time, in order, such as a map's `keys`.
 
 **All names:** [`Iterator.toArray`](#Iterator.toArray)
 
+Needs no [grants](../tools/grants.md).
+
 `for` is built into the language
 ([*Collections and lookup*](../language/collections.md)).
 

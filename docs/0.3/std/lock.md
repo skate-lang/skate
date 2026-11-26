@@ -12,6 +12,8 @@ being taken or a counter being raised. `import @skate.lock [Lock];`
 
 **All names:** [`Lock`](#Lock) · [`Lock.acquire`](#Lock.acquire) · [`LockBusy`](#LockBusy) · [`held`](#Lock.held) · [`release`](#Lock.release)
 
+Needs no [grants](../tools/grants.md).
+
 ```sk8
 import @skate.timestamp [Duration];
 

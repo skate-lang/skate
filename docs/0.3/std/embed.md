@@ -12,6 +12,8 @@ test's sample picture, a site's pages.
 
 **All names:** [`EmbeddedFile`](#EmbeddedFile) · [`contents`](#EmbeddedFile.contents) · [`embedFile`](#embedFile) · [`embedFiles`](#embedFiles) · [`hash`](#EmbeddedFile.hash) · [`name`](#EmbeddedFile.name) · [`path`](#EmbeddedFile.path)
 
+Needs no [grants](../tools/grants.md).
+
 **An embedded file is part of the program's source, and is read when
 the program is compiled.** `skate serve` on a project compiles it
 each time it starts, and `skate build` compiles it once, so a built

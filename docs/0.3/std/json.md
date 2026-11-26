@@ -12,6 +12,8 @@ text as an `Order` and `Json.encode(Order, order)` writes it.
 
 **All names:** [`InvalidJson`](#InvalidJson) · [`Json`](#Json) · [`Json.decode`](#Json.decode) · [`Json.encode`](#Json.encode) · [`Json.fromData`](#Json.fromData) · [`isNull`](#Json.isNull) · [`keys`](#Json.keys) · [`readAs`](#Json.readAs)
 
+Needs no [grants](../tools/grants.md).
+
 ## Recipes {#recipes}
 
 #### How JSON is read {#reading}

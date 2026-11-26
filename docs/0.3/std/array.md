@@ -9,6 +9,8 @@ of one type: `entries.map((entry) => entry.title)`.
 
 **All names:** [`$Item[].every`](#$Item[].every) · [`$Item[].filter`](#$Item[].filter) · [`$Item[].find`](#$Item[].find) · [`$Item[].findIndex`](#$Item[].findIndex) · [`$Item[].has`](#$Item[].has) · [`$Item[].indexOf`](#$Item[].indexOf) · [`$Item[].insert`](#$Item[].insert) · [`$Item[].lastIndexOf`](#$Item[].lastIndexOf) · [`$Item[].length`](#$Item[].length) · [`$Item[].map`](#$Item[].map) · [`$Item[].pop`](#$Item[].pop) · [`$Item[].push`](#$Item[].push) · [`$Item[].reduce`](#$Item[].reduce) · [`$Item[].remove`](#$Item[].remove) · [`$Item[].shift`](#$Item[].shift) · [`$Item[].slice`](#$Item[].slice) · [`$Item[].some`](#$Item[].some) · [`$Item[].sort`](#$Item[].sort) · [`$Item[].tryMap`](#$Item[].tryMap) · [`string[].join`](#string[].join)
 
+Needs no [grants](../tools/grants.md).
+
 Literals, `items[index]`, spreads and `for` are built into the
 language ([*Collections and lookup*](../language/collections.md)).
 The functions that change an array in place (`push`, `pop`, `shift`,

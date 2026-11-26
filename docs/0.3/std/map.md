@@ -9,6 +9,8 @@ by key, kept in the order they were added.
 
 **All names:** [`Map.has`](#Map.has) · [`Map.keys`](#Map.keys) · [`Map.length`](#Map.length) · [`Map.remove`](#Map.remove) · [`Map.set`](#Map.set) · [`Map.values`](#Map.values)
 
+Needs no [grants](../tools/grants.md).
+
 `Map(…)`, `map[key]`, `map.lookup(key)` and `for` are built into the
 language ([*Collections and lookup*](../language/collections.md)).
 `set` and `remove` take a `mutable` map.

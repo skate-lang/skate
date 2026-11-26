@@ -22,6 +22,10 @@ visitor's browser holds in a cookie. `import @skate.session
 
 **All names:** [`DatabaseBackend`](#DatabaseBackend) · [`RedisBackend`](#RedisBackend) · [`Session`](#Session) · [`SessionBackend`](#SessionBackend) · [`SessionBusy`](#SessionBusy) · [`SessionEnded`](#SessionEnded) · [`SessionStore`](#SessionStore) · [`SessionStore.create`](#SessionStore.create) · [`SessionTooLarge`](#SessionTooLarge) · [`guard`](#SessionStore.guard) · [`guardStream`](#SessionStore.guardStream) · [`load` (DatabaseBackend)](#DatabaseBackend.load) · [`load` (RedisBackend)](#RedisBackend.load) · [`lock` (DatabaseBackend)](#DatabaseBackend.lock) · [`lock` (RedisBackend)](#RedisBackend.lock) · [`lock` (SessionStore)](#SessionStore.lock) · [`read`](#SessionStore.read) · [`release`](#Session.release) · [`remove` (DatabaseBackend)](#DatabaseBackend.remove) · [`remove` (RedisBackend)](#RedisBackend.remove) · [`remove` (Session)](#Session.remove) · [`removeExpired` (DatabaseBackend)](#DatabaseBackend.removeExpired) · [`removeExpired` (RedisBackend)](#RedisBackend.removeExpired) · [`save` (DatabaseBackend)](#DatabaseBackend.save) · [`save` (RedisBackend)](#RedisBackend.save) · [`save` (Session)](#Session.save) · [`update`](#SessionStore.update) · [`updateExisting`](#SessionStore.updateExisting)
 
+Needs no [grants](../tools/grants.md) of its own: the Redis or
+Postgres server it uses needs them, given to
+[`@skate.redis.Redis.configure`](redis.md#Redis.configure) or [`@skate.sql.Database.configure`](sql.md#Database.configure).
+
 A session is opted into in code, and a project that never creates a
 [`SessionStore`](#SessionStore) has none. This file is plain Skate, with no `native` in
 it (a test checks): everything it does uses functions any program can

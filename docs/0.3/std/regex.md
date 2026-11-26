@@ -11,6 +11,8 @@ program is checked. `import @skate.regex [regex, Regex];`
 
 **All names:** [`Match`](#Match) · [`Regex`](#Regex) · [`Regex.e164`](#Regex.e164) · [`Regex.email`](#Regex.email) · [`Regex.hexColor`](#Regex.hexColor) · [`Regex.hostname`](#Regex.hostname) · [`Regex.ipv4`](#Regex.ipv4) · [`Regex.ipv4Cidr`](#Regex.ipv4Cidr) · [`Regex.ipv6`](#Regex.ipv6) · [`Regex.ipv6Cidr`](#Regex.ipv6Cidr) · [`Regex.semanticVersion`](#Regex.semanticVersion) · [`Regex.slug`](#Regex.slug) · [`Regex.uuid`](#Regex.uuid) · [`matchAll`](#Regex.matchAll) · [`matchFirst`](#Regex.matchFirst) · [`matchWhole`](#Regex.matchWhole) · [`matches`](#Regex.matches) · [`regex`](#regex) · [`replace`](#Regex.replace) · [`split`](#Regex.split)
 
+Needs no [grants](../tools/grants.md).
+
 A pattern runs in time proportional to the text it reads, whatever the
 pattern, so no input can make one hang. That rules out lookaround and
 backreferences, which say what to write instead. `\d` is `[0-9]`; a

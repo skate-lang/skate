@@ -13,6 +13,8 @@ value is in. `import @skate.network [IpAddress];`
 
 **All names:** [`@compare(IpAddress,IpAddress)`](#@compare(IpAddress,IpAddress)) · [`@toString(IpAddress)`](#@toString(IpAddress)) · [`InvalidAddress`](#InvalidAddress) · [`IpAddress`](#IpAddress) · [`IpAddress.parse`](#IpAddress.parse) · [`bytes`](#IpAddress.bytes) · [`version`](#IpAddress.version)
 
+Needs no [grants](../tools/grants.md).
+
 `IpAddress.parse('203.0.113.9')` and `IpAddress.parse('2001:db8::1')`
 give an `IpAddress`; `{address}` in a template writes it back in its
 one canonical spelling.

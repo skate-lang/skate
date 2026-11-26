@@ -9,6 +9,8 @@ Strings: the `self` functions of `string`, called on any text:
 
 **All names:** [`string.byteLength`](#string.byteLength) · [`string.compare`](#string.compare) · [`string.contains`](#string.contains) · [`string.endsWith`](#string.endsWith) · [`string.indexOf`](#string.indexOf) · [`string.lastIndexOf`](#string.lastIndexOf) · [`string.length`](#string.length) · [`string.padEnd`](#string.padEnd) · [`string.padStart`](#string.padStart) · [`string.replace`](#string.replace) · [`string.slice`](#string.slice) · [`string.split`](#string.split) · [`string.startsWith`](#string.startsWith) · [`string.toLowerCase`](#string.toLowerCase) · [`string.toUpperCase`](#string.toUpperCase) · [`string.trim`](#string.trim)
 
+Needs no [grants](../tools/grants.md).
+
 A `string` is immutable Unicode text, and every function here gives
 back new text rather than changing it. Lengths and positions count
 characters, which are Unicode code points, never bytes:

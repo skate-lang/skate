@@ -10,6 +10,8 @@ in, like `Result`.
 
 **All names:** [`Secret`](#Secret) · [`Secret.create`](#Secret.create) · [`reveal`](#Secret.reveal)
 
+Needs no [grants](../tools/grants.md).
+
 Nothing reads through a `Secret` except [`Secret.reveal`](#Secret.reveal), so every
 place the value leaves is a word a reviewer can search for.
 

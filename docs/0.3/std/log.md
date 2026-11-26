@@ -11,6 +11,8 @@ The log: what a program tells whoever runs it.
 
 **All names:** [`Level`](#Level) · [`Log`](#Log) · [`log`](#log)
 
+Needs no [grants](../tools/grants.md).
+
 `` log('debug', `read {entries.length} entries`); `` writes one
 entry. Under `skate serve` it goes to the server's log on standard
 error, beside the server's own lines, with the request's reference

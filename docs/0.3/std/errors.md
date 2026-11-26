@@ -31,6 +31,8 @@ every decoder reports with, a [`DecodeError`](#DecodeError) of [`Issue`](#Issue)
 
 **All names:** [`ConfigurationError`](#ConfigurationError) · [`ConnectError`](#ConnectError) · [`DecodeError`](#DecodeError) · [`IndexOutOfRange`](#IndexOutOfRange) · [`InvalidBase32`](#InvalidBase32) · [`InvalidBase64`](#InvalidBase64) · [`InvalidDuration`](#InvalidDuration) · [`InvalidHex`](#InvalidHex) · [`InvalidNumber`](#InvalidNumber) · [`InvalidTimestamp`](#InvalidTimestamp) · [`InvalidUtf8`](#InvalidUtf8) · [`Issue`](#Issue) · [`MissingKey`](#MissingKey) · [`OutOfRange`](#OutOfRange) · [`Rule`](#Rule) · [`SimpleError`](#SimpleError) · [`Validator`](#Validator) · [`Validator.create`](#Validator.create) · [`check`](#Validator.check) · [`require`](#Validator.require)
 
+Needs no [grants](../tools/grants.md).
+
 ## Recipes {#recipes}
 
 #### Rules beyond the type {#validators}

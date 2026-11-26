@@ -13,6 +13,8 @@ contents.
 
 **All names:** [`Heading`](#Heading) · [`listHeadings`](#listHeadings) · [`renderMarkdown`](#renderMarkdown)
 
+Needs no [grants](../tools/grants.md).
+
 Rendering needs no capability: it's work on the text, and nothing in
 it is fetched. CommonMark's own examples run against it in
 `skate-std`'s tests; those it renders differently are listed with the

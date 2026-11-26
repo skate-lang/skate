@@ -9,6 +9,8 @@ every error type extends.
 
 **All names:** [`Error`](#Error)
 
+Needs no [grants](../tools/grants.md).
+
 `Result`, `ok`, `failure`, `try` and `fail` are built into the
 language ([*Errors*](../language/errors.md)); the error types the
 standard library's own operations give are `@skate.errors`'s.

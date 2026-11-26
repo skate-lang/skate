@@ -89,7 +89,7 @@ fn a_file_belongs_to_the_run_that_opened_it() {
             for (name, expected) in [
                 (
                     "readAfterClose",
-                    "`left.txt` was read after it was closed, at src/index.sk8:11:5: use it before closing it, or open it again\n    at readAll (<@skate.io>:166:30)\n    at readAfterClose (src/index.sk8:13:5)",
+                    "`left.txt` was read after it was closed, at src/index.sk8:11:5: use it before closing it, or open it again\n    at readAll (<@skate.io>:170:30)\n    at readAfterClose (src/index.sk8:13:5)",
                 ),
                 (
                     "writeAfterClose",

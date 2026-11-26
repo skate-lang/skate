@@ -13,6 +13,8 @@ table of contents; a file a program writes is JSON
 
 **All names:** [`InvalidToml`](#InvalidToml) · [`Toml`](#Toml) · [`Toml.decode`](#Toml.decode)
 
+Needs no [grants](../tools/grants.md).
+
 ## Recipes {#recipes}
 
 #### How TOML is read {#reading}

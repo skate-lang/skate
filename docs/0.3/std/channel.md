@@ -12,6 +12,10 @@ to it. `import @skate.channel [Channel, ChannelMessage, PublishError];`
 
 **All names:** [`Channel`](#Channel) · [`Channel.configure`](#Channel.configure) · [`ChannelMessage`](#ChannelMessage) · [`PublishError`](#PublishError) · [`publish`](#Channel.publish) · [`subscribe`](#Channel.subscribe) · [`subscribed`](#Channel.subscribed) · [`unsubscribe`](#Channel.unsubscribe)
 
+Needs no [grants](../tools/grants.md) of its own: the Redis or
+Postgres server it uses needs them, given to
+[`@skate.redis.Redis.configure`](redis.md#Redis.configure) or [`@skate.sql.Database.configure`](sql.md#Database.configure).
+
 The runtime keeps the connection that listens, **and each message
 starts a short, ordinary run**, as a request does, calling the
 function the program subscribed with, the context last. A

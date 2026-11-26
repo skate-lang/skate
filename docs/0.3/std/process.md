@@ -13,6 +13,8 @@ keeps between requests (timers and shared values).
 
 **All names:** [`Environment`](#Environment) · [`Environment.decode`](#Environment.decode) · [`Environment.read`](#Environment.read) · [`ProfileParameters`](#ProfileParameters) · [`ProfileParameters.decode`](#ProfileParameters.decode) · [`ProfileParameters.read`](#ProfileParameters.read) · [`Shared`](#Shared) · [`Shared.create`](#Shared.create) · [`Timers`](#Timers) · [`Timers.create`](#Timers.create) · [`cancel`](#Timers.cancel) · [`get`](#Shared.get) · [`readProfileName`](#readProfileName) · [`set` (Shared)](#Shared.set) · [`set` (Timers)](#Timers.set)
 
+Needs no [grants](../tools/grants.md).
+
 ## Recipes {#recipes}
 
 #### Timers and shared values {#timers-and-shared-values}

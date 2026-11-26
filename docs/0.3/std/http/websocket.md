@@ -13,6 +13,8 @@ threads.
 
 **All names:** [`CloseCode`](#CloseCode) · [`CloseCode.abnormal`](#CloseCode.abnormal) · [`CloseCode.goingAway`](#CloseCode.goingAway) · [`CloseCode.internalError`](#CloseCode.internalError) · [`CloseCode.messageTooBig`](#CloseCode.messageTooBig) · [`CloseCode.noStatus`](#CloseCode.noStatus) · [`CloseCode.normal`](#CloseCode.normal) · [`CloseCode.policyViolation`](#CloseCode.policyViolation) · [`CloseCode.serviceRestart`](#CloseCode.serviceRestart) · [`CloseCode.tryAgainLater`](#CloseCode.tryAgainLater) · [`CloseCode.unauthorized`](#CloseCode.unauthorized) · [`CloseCode.unsupportedData`](#CloseCode.unsupportedData) · [`Closed`](#Closed) · [`Response.upgrade`](#Response.upgrade) · [`WebSocket`](#WebSocket) · [`WebSocketClosed`](#WebSocketClosed) · [`WebSocketHandler`](#WebSocketHandler) · [`WebSocketHandler.create`](#WebSocketHandler.create) · [`close`](#WebSocket.close) · [`id`](#WebSocket.id) · [`protocol`](#WebSocket.protocol) · [`request`](#WebSocket.request) · [`sendBytes`](#WebSocket.sendBytes) · [`sendJson`](#WebSocket.sendJson) · [`sendText`](#WebSocket.sendText)
 
+Needs no [grants](../../tools/grants.md).
+
 Event streams, which push to a page with nothing coming back, are in
 [`@skate.http`](../http.md) ([Event streams](../http.md#event-streams)); the
 groups that send one message to many connections of either kind are

@@ -13,6 +13,12 @@ beside it. `import @skate.sql [sql, Database];`
 
 **All names:** [`Database`](#Database) · [`Database.configure`](#Database.configure) · [`DatabaseError`](#DatabaseError) · [`Executed`](#Executed) · [`QueryError`](#QueryError) · [`RowCountError`](#RowCountError) · [`Sql`](#Sql) · [`beginTransaction`](#Database.beginTransaction) · [`commit`](#Database.commit) · [`connect`](#Database.connect) · [`connected`](#Database.connected) · [`disconnect`](#Database.disconnect) · [`execute`](#Database.execute) · [`fetchAll`](#Database.fetchAll) · [`fetchOne`](#Database.fetchOne) · [`fetchOneOrNull`](#Database.fetchOneOrNull) · [`preview`](#Database.preview) · [`rollback`](#Database.rollback) · [`sql`](#sql)
 
+Needs a SQLite file in [`[files] write`](../tools/grants.md#files)
+(or `read`, to only read it), or a Postgres server in
+[`[network] destinations`](../tools/grants.md#network), for
+[`Database.configure`](#Database.configure), with a Postgres socket in `write` and an
+`sslrootcert` file in `read`.
+
 ## Recipes {#recipes}
 
 #### Connecting {#connecting}

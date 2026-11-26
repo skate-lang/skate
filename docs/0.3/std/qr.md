@@ -11,6 +11,8 @@ modules out, drawn as an SVG for a page. `import @skate.qr [QrCode];`
 
 **All names:** [`Correction`](#Correction) · [`QrCode`](#QrCode) · [`QrCode.encode`](#QrCode.encode) · [`QrTooLong`](#QrTooLong) · [`modules`](#QrCode.modules) · [`toSvg`](#QrCode.toSvg)
 
+Needs no [grants](../tools/grants.md).
+
 The case it's for is the TOTP setup page, where an authenticator app
 scans the `otpauth://` link `createSetupLink` gives; tickets, payment
 links and "open this on your phone" are the same job. A TOTP setup

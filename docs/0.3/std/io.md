@@ -30,6 +30,10 @@ the requirements anything written to or read from meets.
 
 **All names:** [`File`](#File) · [`File.remove`](#File.remove) · [`FileReader`](#FileReader) · [`FileReader.open`](#FileReader.open) · [`FileWriter`](#FileWriter) · [`FileWriter.open`](#FileWriter.open) · [`LineReader`](#LineReader) · [`OpenError`](#OpenError) · [`ReadError`](#ReadError) · [`Reader`](#Reader) · [`RemoveError`](#RemoveError) · [`Stderr`](#Stderr) · [`Stdout`](#Stdout) · [`WriteError`](#WriteError) · [`WriteMode`](#WriteMode) · [`Writer`](#Writer) · [`close` (FileReader)](#FileReader.close) · [`close` (FileWriter)](#FileWriter.close) · [`flush` (FileWriter)](#FileWriter.flush) · [`flush` (Stderr)](#Stderr.flush) · [`flush` (Stdout)](#Stdout.flush) · [`print`](#print) · [`read`](#FileReader.read) · [`readAll`](#Reader.readAll) · [`readLine`](#FileReader.readLine) · [`stderr`](#stderr) · [`stdout`](#stdout) · [`write` (FileWriter)](#FileWriter.write) · [`write` (Stderr)](#Stderr.write) · [`write` (Stdout)](#Stdout.write) · [`writeLine`](#Writer.writeLine)
 
+Needs a file in [`[files] read` or `write`](../tools/grants.md#files)
+for [`FileReader.open`](#FileReader.open), and in `write` for [`FileWriter.open`](#FileWriter.open) and
+[`File.remove`](#File.remove).
+
 ## Recipes {#recipes}
 
 #### Standard output and error {#standard-output}

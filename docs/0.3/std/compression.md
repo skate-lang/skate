@@ -18,6 +18,8 @@ functions and the format named at every call.
 
 **All names:** [`CompressionFormat`](#CompressionFormat) · [`CompressionLevel`](#CompressionLevel) · [`DecompressError`](#DecompressError) · [`compress`](#compress) · [`decompress`](#decompress)
 
+Needs no [grants](../tools/grants.md).
+
 What it can't do: read or write archives (zip, tar), work on data too
 large to hold in memory, or tell which format some bytes are in.
 

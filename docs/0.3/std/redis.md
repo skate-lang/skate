@@ -15,6 +15,11 @@ sessions can be kept there ([`@skate.session.RedisBackend`](session.md#RedisBack
 
 **All names:** [`@toString(RedisCommand)`](#@toString(RedisCommand)) · [`CommandError`](#CommandError) · [`Redis`](#Redis) · [`Redis.configure`](#Redis.configure) · [`RedisCommand`](#RedisCommand) · [`RedisError`](#RedisError) · [`call`](#Redis.call) · [`connect`](#Redis.connect) · [`lock`](#Redis.lock) · [`redis`](#redis) · [`sendPipeline`](#Redis.sendPipeline)
 
+Needs the server in
+[`[network] destinations`](../tools/grants.md#network), or its
+socket in [`[files] write`](../tools/grants.md#files), for
+[`Redis.configure`](#Redis.configure), with a `rootCertificate` file in `read`.
+
 ```sk8
 import @skate.errors [DecodeError];
 import @skate.timestamp [Duration];
