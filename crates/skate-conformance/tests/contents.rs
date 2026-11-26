@@ -1,7 +1,8 @@
 //! The current version's documentation holds together: `contents.toml`
 //! lists every page once and only pages that exist, every standard-library
-//! file has its page, every heading has an id of its own, and every link
-//! between pages reaches a heading that's there.
+//! file has its page, every heading has an id of its own, every link
+//! between pages reaches a heading that's there, and where a page names
+//! the Skate it describes, it names its own version.
 //!
 //! The site and the one-file book are built from the manifest and the
 //! ids, so a page left out of the manifest is a page nobody can reach,
@@ -513,4 +514,224 @@ fn no_page_in_a_sequence_writes_its_own_next_link() {
             );
         }
     }
+}
+
+/// Where a file names a Skate version, `found` (`0.2`, or `0.2.0` for a
+/// whole release), on line `line`, written after `form`.
+#[derive(Debug, PartialEq)]
+struct NamedVersion {
+    line: usize,
+    form: &'static str,
+    after: &'static str,
+    found: String,
+}
+
+/// The ways a page names the version it describes, each of which `make
+/// release` moves forward in the folder it copies (`tools/release.sh`),
+/// with the text after the number and whether it's a whole release:
+///
+/// - `skate = '0.3'`, a `skate.toml`'s minimum. An example of a project
+///   written for an older Skate would rightly name that one, but no page
+///   shows one, and the release moves every one forward, so each must be
+///   the version's own until a page needs otherwise;
+/// - `"skate": "0.3"`, the same in JSON, as a lock records it;
+/// - `skate 0.3.0` or `Skate 0.3.0`, a whole release, as `skate
+///   --version` prints it: the workspace's own;
+/// - `version 0.3`, as the introduction says which version it describes.
+///
+/// History is written `Skate 0.2`, without the patch number ("Skate 0.2
+/// made `[files]` strict"), and isn't looked at, nor is a package's own
+/// version, which has three numbers (`version = '1.4.0'`). No page shows
+/// a diagnostic or a changelog entry naming another version; one that
+/// does writes it as history, or its form is left out here with the
+/// reason.
+const VERSION_FORMS: &[(&str, &str, bool)] = &[
+    ("skate = '", "'", false),
+    ("skate = \"", "\"", false),
+    ("\"skate\": \"", "\"", false),
+    ("skate ", "", true),
+    ("Skate ", "", true),
+    ("version ", "", false),
+];
+
+/// The version at the start of `text`: `0.3`, or with `whole`, `0.3.0`.
+/// Another digit, or a dot and a digit, after it means it's a different
+/// number, so `0.30` isn't `0.3` and `0.3.0` isn't a `version 0.3`.
+fn read_version(text: &str, whole: bool) -> Option<&str> {
+    let bytes = text.as_bytes();
+    let mut end = 0;
+    for part in 0..if whole { 3 } else { 2 } {
+        if part > 0 {
+            if bytes.get(end) != Some(&b'.') {
+                return None;
+            }
+            end += 1;
+        }
+        let start = end;
+        while bytes.get(end).is_some_and(u8::is_ascii_digit) {
+            end += 1;
+        }
+        if end == start {
+            return None;
+        }
+    }
+    let more = bytes.get(end) == Some(&b'.') && bytes.get(end + 1).is_some_and(u8::is_ascii_digit);
+    (!more).then(|| &text[..end])
+}
+
+/// Every place in `text` that names a Skate version in one of
+/// [`VERSION_FORMS`].
+fn find_versions(text: &str) -> Vec<NamedVersion> {
+    let mut named = Vec::new();
+    for (number, line) in text.lines().enumerate() {
+        for &(form, after, whole) in VERSION_FORMS {
+            for (at, _) in line.match_indices(form) {
+                // The form starts a word: `skate-0.1.0.vsix` is a file's
+                // name, and `subversion 1.2` something else's version.
+                let previous = line[..at].chars().next_back();
+                if previous.is_some_and(|c| c.is_alphanumeric() || "-_.@".contains(c)) {
+                    continue;
+                }
+                let rest = &line[at + form.len()..];
+                let Some(found) = read_version(rest, whole) else {
+                    continue;
+                };
+                if rest[found.len()..].starts_with(after) {
+                    named.push(NamedVersion {
+                        line: number + 1,
+                        form,
+                        after,
+                        found: found.to_string(),
+                    });
+                }
+            }
+        }
+    }
+    named
+}
+
+/// What's wrong with the versions that `text`, the file `file` in
+/// `version`'s folder, names while the workspace is at `release`
+/// (`0.3.0`).
+fn check_versions(file: &str, text: &str, version: &str, release: &str) -> Vec<String> {
+    find_versions(text)
+        .into_iter()
+        .filter_map(|named| {
+            let whole = named.found.matches('.').count() == 2;
+            let own = if whole { release } else { version };
+            if named.found == own {
+                return None;
+            }
+            let history = if whole {
+                named.found.rsplit_once('.').unwrap().0
+            } else {
+                named.found.as_str()
+            };
+            Some(format!(
+                "{file}:{}: `{form}{found}{after}` names Skate {found}, but this is {version}'s \
+                 folder, which `make release` copies forward for the next version: write \
+                 `{form}{own}{after}`. (An older version, as history, is written `Skate {history}`.)",
+                named.line,
+                form = named.form,
+                after = named.after,
+                found = named.found,
+            ))
+        })
+        .collect()
+}
+
+/// The current version's folder names no other version where it means
+/// its own, so a copy `make release` made can't go on describing the
+/// version before it.
+#[test]
+fn the_docs_name_only_their_own_version() {
+    let folder = skate_conformance::find_docs();
+    let version = read_docs_version();
+    let mut problems = Vec::new();
+    let mut stack = vec![folder.clone()];
+    while let Some(dir) = stack.pop() {
+        for entry in std::fs::read_dir(&dir).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            let file = format!(
+                "docs/{version}/{}",
+                path.strip_prefix(&folder).unwrap().display()
+            );
+            problems.extend(check_versions(
+                &file,
+                &text,
+                version,
+                env!("CARGO_PKG_VERSION"),
+            ));
+        }
+    }
+    problems.sort();
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// The check's cases: each form with the version's own number passes,
+/// and with the one before it, or one that starts the same, fails.
+#[test]
+fn a_page_naming_another_version_is_refused() {
+    // Versions before any main carries again, which `make release`'s
+    // move to the next one never rewrites, as it would the version it
+    // moves from.
+    let check = |text: &str| check_versions("page.md", text, "0.2", "0.2.0");
+    for right in [
+        "[project]\nskate = '0.2'\n",
+        "skate = \"0.2\"",
+        "      \"skate\": \"0.2\",",
+        "prints `skate 0.2.0`, and",
+        "Releasing Skate 0.2.0 today",
+        "these pages describe version 0.2. Before 1.0,",
+        // History, a package's version, an editor extension's file and
+        // numbers that aren't a version.
+        "**Skate 0.1 made `[files]` strict**",
+        "written by Skate 0.1; this Skate reads only 2.",
+        "version = '1.4.0'",
+        "This writes `skate-0.1.0.vsix`.",
+        "has version `6`, and version 1 keeps serving",
+    ] {
+        assert_eq!(check(right), Vec::<String>::new(), "{right}");
+    }
+    for (wrong, line) in [
+        ("[project]\nskate = '0.1'\n", 2),
+        ("skate = \"0.20\"", 1),
+        ("      \"skate\": \"0.1\",", 1),
+        ("prints `skate 0.1.0`, and", 1),
+        ("prints `skate 0.2.1`, and", 1),
+        ("Releasing Skate 0.1.0 today", 1),
+        ("these pages describe version 0.1. Before 1.0,", 1),
+    ] {
+        let problems = check(wrong);
+        assert_eq!(problems.len(), 1, "{wrong}: {problems:?}");
+        assert!(
+            problems[0].starts_with(&format!("page.md:{line}: ")),
+            "{}",
+            problems[0]
+        );
+    }
+    assert_eq!(
+        check("prints `skate 0.1.0`."),
+        [
+            "page.md:1: `skate 0.1.0` names Skate 0.1.0, but this is 0.2's folder, which \
+             `make release` copies forward for the next version: write `skate 0.2.0`. (An \
+             older version, as history, is written `Skate 0.1`.)"
+        ]
+    );
+    // A quoted form is quoted whole in the message, and in its fix.
+    assert_eq!(
+        check("\n      \"skate\": \"0.1\","),
+        [
+            "page.md:2: `\"skate\": \"0.1\"` names Skate 0.1, but this is 0.2's folder, which \
+             `make release` copies forward for the next version: write `\"skate\": \"0.2\"`. \
+             (An older version, as history, is written `Skate 0.1`.)"
+        ]
+    );
 }

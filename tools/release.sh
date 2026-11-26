@@ -15,7 +15,8 @@
 #      them ("Release Skate X.Y.0"),
 #   2. tags that commit `vX.Y.0` (annotated),
 #   3. moves main to `X.(Y+1).0`: copies docs/X.Y/ to docs/X.(Y+1)/,
-#      without the `released` line, leaving docs/X.Y/ as released; then
+#      without the `released` line and with its own version where the
+#      pages name one, leaving docs/X.Y/ as released; then
 #      the workspace version and Cargo.lock, every `skate = 'X.Y'`,
 #      `Skate X.Y.0` and `docs/X.Y/` in the tracked files outside the
 #      released docs folders (the examples, the corpus, the new docs:
@@ -183,6 +184,18 @@ bump() {
     mkdir "docs/$next"
     git archive HEAD:"docs/$current" | tar -x -C "docs/$next"
     perl -ni -e 'print unless /^released = /' "docs/$next/contents.toml"
+    # The ways only the docs name their version, besides the whole
+    # tree's below: `skate X.Y.0` as `skate --version` prints it,
+    # `"skate": "X.Y"` in a lock, and `version X.Y` in the introduction.
+    # The docs check (`the_docs_name_only_their_own_version`, in
+    # skate-conformance) refuses a page naming another version in any
+    # of these forms or the tree's, so a new one can't slip past this.
+    find "docs/$next" -type f -print0 |
+        CURRENT="$current" NEXT="$next" xargs -0 perl -pi -e '
+            s/(?<![\w.\@-])skate \Q$ENV{CURRENT}\E\.0(?!\.?[0-9])/skate $ENV{NEXT}.0/g;
+            s/"skate": "\Q$ENV{CURRENT}\E"/"skate": "$ENV{NEXT}"/g;
+            s/(?<![\w.\@-])version \Q$ENV{CURRENT}\E(?!\.?[0-9])/version $ENV{NEXT}/g;
+        '
     git add "docs/$next"
     say "copied docs/$current/ to docs/$next/"
 
