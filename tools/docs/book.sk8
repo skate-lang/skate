@@ -6,12 +6,17 @@ import @skate.regex [regex];
 import @skate.toml [Toml];
 import links [PageLink, rewriteLinks];
 
-// The parts of `docs/<minor>/contents.toml` the book follows: its
-// introduction, then each part's pages in order, leaving out the ones
-// not written yet.
+// The parts of `docs/<minor>/contents.toml` the book follows: the day
+// the version was released, if it has been, its introduction, then each
+// part's pages in order, leaving out the ones not written yet.
 type Group = { pages: string[] };
 type Part = { id: string, title: string, groups: Group[] };
-type Contents = { introduction: string, unwritten: string[] = [], parts: Part[] };
+type Contents = {
+    released: string | null = null,
+    introduction: string,
+    unwritten: string[] = [],
+    parts: Part[],
+};
 
 // A diagnostic code, as `skate explain --list` lists it and `skate
 // explain <code>` explains it.
@@ -148,6 +153,12 @@ constant writeCode = (code: string, text: string): string[] => {
     return lines;
 };
 
+/// The book's title: `Skate 0.3`, or `Skate 0.3 (unreleased)` for the
+/// version main carries, whose contents say no `released` day, so a
+/// copy made before the release can't pass for the released one.
+export constant writeTitle = (minor: string, released: string | null): string =>
+    (released == null) ? `Skate {minor} (unreleased)` : `Skate {minor}`;
+
 /// Writes the documentation as one Markdown file, for pandoc to make an
 /// EPUB or a PDF of: the pages of `docs/<minor>/` in their contents'
 /// order, each part a chapter, then every diagnostic code as an
@@ -170,7 +181,7 @@ export constant main = (
 
     mutable book: string[] = [
         '---',
-        `title: Skate {minor}`,
+        `title: {writeTitle(minor, contents.released)}`,
         'subtitle: The language, its tools and its standard library',
         'lang: en',
         '---',
