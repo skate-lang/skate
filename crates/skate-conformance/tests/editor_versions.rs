@@ -4,7 +4,8 @@
 //! workspace's, in its `package.json` and both places its
 //! `package-lock.json` repeats it. `make release` moves them with the
 //! workspace (`versioned_packages` in `tools/release.sh`); this catches
-//! a package that was left behind or set by hand.
+//! a package that was left behind or set by hand. The Zed extension, a
+//! Rust crate, follows the same rule in its own files.
 
 use skate_conformance::root;
 
@@ -118,6 +119,112 @@ fn a_package_on_another_version_is_refused() {
     ] {
         let problems = check(&manifest, Some(&lock));
         assert_eq!(problems.len(), 1, "{manifest} {lock}: {problems:?}");
+        assert!(problems[0].starts_with(place), "{}", problems[0]);
+    }
+}
+
+/// What's wrong with the Zed extension's versions, against `version`:
+/// its `extension.toml` (what Zed's registry reads), its crate's
+/// `Cargo.toml` and that crate's entry in its `Cargo.lock`.
+fn check_zed(extension: &str, manifest: &str, lock: &str, version: &str) -> Vec<String> {
+    let mut problems = Vec::new();
+    let mut expect = |file: &str, found: Option<&str>| {
+        if found != Some(version) {
+            problems.push(format!(
+                "editors/zed/{file}: says {}, not the workspace's {version}: write version = \"{version}\"",
+                found.map_or("no version".to_string(), |found| format!("\"{found}\"")),
+            ));
+        }
+    };
+    let extension: toml::Table = extension.parse().expect("extension.toml is TOML");
+    expect(
+        "extension.toml",
+        extension.get("version").and_then(|v| v.as_str()),
+    );
+    let manifest: toml::Table = manifest.parse().expect("Cargo.toml is TOML");
+    expect(
+        "Cargo.toml",
+        manifest
+            .get("package")
+            .and_then(|package| package.get("version"))
+            .and_then(|v| v.as_str()),
+    );
+    let lock: toml::Table = lock.parse().expect("Cargo.lock is TOML");
+    let entry = lock
+        .get("package")
+        .and_then(|packages| packages.as_array())
+        .and_then(|packages| {
+            packages
+                .iter()
+                .find(|package| package.get("name").and_then(|n| n.as_str()) == Some("zed-skate"))
+        });
+    expect(
+        "Cargo.lock (zed-skate)",
+        entry
+            .and_then(|entry| entry.get("version"))
+            .and_then(|v| v.as_str()),
+    );
+    problems
+}
+
+#[test]
+fn the_zed_extension_carries_the_workspace_version() {
+    let read = |file: &str| {
+        std::fs::read_to_string(root().join("editors/zed").join(file))
+            .unwrap_or_else(|error| panic!("editors/zed/{file}: {error}"))
+    };
+    let problems = check_zed(
+        &read("extension.toml"),
+        &read("Cargo.toml"),
+        &read("Cargo.lock"),
+        env!("CARGO_PKG_VERSION"),
+    );
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// The Zed check's cases: the workspace's version in all three places
+/// passes; one left behind in any of them fails, naming it.
+#[test]
+fn a_zed_extension_on_another_version_is_refused() {
+    let extension = |version: &str| format!("id = \"skate\"\nversion = \"{version}\"\n");
+    let manifest = |version: &str| {
+        format!(
+            "[package]\nname = \"zed-skate\"\nversion = \"{version}\"\n\n[dependencies]\nserde = {{ version = \"0.4.0\" }}\n"
+        )
+    };
+    let lock = |version: &str| {
+        format!(
+            "version = 4\n\n[[package]]\nname = \"serde\"\nversion = \"0.4.0\"\n\n[[package]]\nname = \"zed-skate\"\nversion = \"{version}\"\n"
+        )
+    };
+    let check = |e: &str, m: &str, l: &str| check_zed(e, m, l, "0.4.0");
+
+    assert_eq!(
+        check(&extension("0.4.0"), &manifest("0.4.0"), &lock("0.4.0")),
+        Vec::<String>::new()
+    );
+    for (e, m, l, place) in [
+        (
+            extension("0.3.0"),
+            manifest("0.4.0"),
+            lock("0.4.0"),
+            "editors/zed/extension.toml: says \"0.3.0\"",
+        ),
+        (
+            extension("0.4.0"),
+            manifest("0.4.1"),
+            lock("0.4.0"),
+            "editors/zed/Cargo.toml: says \"0.4.1\"",
+        ),
+        (
+            extension("0.4.0"),
+            manifest("0.4.0"),
+            lock("0.3.0"),
+            "editors/zed/Cargo.lock (zed-skate): says \"0.3.0\"",
+        ),
+    ] {
+        let problems = check(&e, &m, &l);
+        assert_eq!(problems.len(), 1, "{problems:?}");
         assert!(problems[0].starts_with(place), "{}", problems[0]);
     }
 }

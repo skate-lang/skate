@@ -18,7 +18,7 @@
 #      without the `released` line and with its own version where the
 #      pages name one, leaving docs/X.Y/ as released; then
 #      the workspace version and Cargo.lock, the editor packages that
-#      carry it (see `versioned_packages`), every `skate = 'X.Y'`,
+#      carry it (`versioned_packages`, and the Zed extension), every `skate = 'X.Y'`,
 #      `Skate X.Y.0` and `docs/X.Y/` in the tracked files outside the
 #      released docs folders (the examples, the corpus, the new docs:
 #      what names the running version), and a new
@@ -230,6 +230,17 @@ bump() {
         fi
         say "moved $package to $next.0"
     done
+    # The Zed extension, a Rust crate: its manifest, its crate and the
+    # crate's entry in its own lock.
+    for manifest in editors/zed/extension.toml editors/zed/Cargo.toml; do
+        NEXT="$next.0" perl -pi -e 's/^version = "[^"]*"/version = "$ENV{NEXT}"/ if /^version = / && !$seen++' \
+            "$manifest"
+    done
+    NEXT="$next.0" perl -pi -e '
+        $zed = /^name = "zed-skate"$/ if /^name = /;
+        s/^version = "[^"]*"/version = "$ENV{NEXT}"/ if $zed && /^version = /;
+    ' editors/zed/Cargo.lock
+    say "moved editors/zed to $next.0"
 
     # `skate = 'X.Y'` names the running version in a skate.toml,
     # `Skate X.Y.0` in prose, and `docs/X.Y/` the running version's

@@ -17,8 +17,9 @@ do for you.
   Skate code: `html`, `sql` and `regex` templates are highlighted as
   their own languages, with holes as Skate. Its version is the Skate it
   describes.
-- **The VS Code extension carries Skate's version** (0.4.0, building
-  `skate-0.4.0.vsix`), as the Prism grammar does.
+- **The VS Code and Zed extensions carry Skate's version** (0.4.0; VS
+  Code builds `skate-0.4.0.vsix`), as the Prism grammar does; the Zed
+  extension is MIT too.
 - **`skate package add` and `fetch` accept a package that embeds a
   file**: they checked its code without its folder, so every
   `embedFile` in it was refused (E0651).

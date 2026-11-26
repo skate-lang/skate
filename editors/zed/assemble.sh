@@ -16,7 +16,7 @@ queries=$here/../tree-sitter-skate/queries
 
 rm -rf "$out"
 mkdir -p "$out/languages/skate"
-command cp -R "$here/src" "$here/Cargo.toml" "$here/Cargo.lock" "$out/"
+command cp -R "$here/src" "$here/Cargo.toml" "$here/Cargo.lock" "$here/LICENSE" "$out/"
 command cp "$here/languages/skate/config.toml" "$out/languages/skate/"
 # The shared highlights, then the Zed-specific queries (including Zed's
 # own injections).
