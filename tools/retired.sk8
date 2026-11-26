@@ -107,10 +107,10 @@ export constant findOffers = (text: string): Offer[] => {
         number += 1;
         for (constant name in retired) {
             for (constant found in name.name.matchAll(line)) {
-                constant start = (found.start > window) ? found.start - window : 0;
+                constant start = (found.start - window).clamp(0, found.start);
                 constant end = found.start + found.text.length + window;
                 constant context = line.slice(start, end);
-                constant before = line.slice((found.start > 0) ? found.start - 1 : 0, found.start);
+                constant before = line.slice((found.start - 1).clamp(0, found.start), found.start);
                 constant follows = name.notAfter?.matches(before) ?? false;
                 if (follows == false && marker.matchFirst(context) == null) {
                     offers.push(
