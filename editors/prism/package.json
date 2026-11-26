@@ -1,0 +1,37 @@
+{
+  "name": "prism-skate",
+  "version": "0.4.0",
+  "description": "Skate syntax highlighting for Prism, with HTML, SQL and regex templates highlighted as their own languages.",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/octoth0rpe/skate",
+    "directory": "editors/prism"
+  },
+  "keywords": [
+    "prism",
+    "prismjs",
+    "syntax-highlighting",
+    "skate",
+    "sk8"
+  ],
+  "main": "prism-skate.js",
+  "files": [
+    "prism-skate.js",
+    "prism-skate.min.js",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "terser prism-skate.js --compress --mangle --comments false --output prism-skate.min.js",
+    "prepack": "npm run build",
+    "test": "node test/corpus.mjs && node test/expect.mjs && npm run --silent build && node test/minified.mjs"
+  },
+  "peerDependencies": {
+    "prismjs": "^1.30.0"
+  },
+  "devDependencies": {
+    "prismjs": "1.30.0",
+    "terser": "5.39.0"
+  }
+}

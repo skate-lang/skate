@@ -15,6 +15,7 @@
 #                                    (see tools/release.sh)
 #   make bless                       rewrites every snapshot, then read the diff
 #   make grammar                     checks the tree-sitter grammar and queries
+#   make prism                       checks the Prism grammar
 #   make retired                     refuses a cut name offered as a live one
 #   make zed-dev                     builds a Zed dev extension in target/zed-extension
 #   make bench [STACKS=php] [DURATION=10s] ...
@@ -32,7 +33,7 @@ BINDIR := $(patsubst ~%,$(HOME)%,$(PREFIX))/bin
 # Every crate with a src/main.rs is a program to install.
 PROGRAMS := $(patsubst crates/%/src/main.rs,%,$(wildcard crates/*/src/main.rs))
 
-.PHONY: build install uninstall test bless lint docs book site hooks release grammar retired zed-dev bench bench-checker bench-vm fuzz
+.PHONY: build install uninstall test bless lint docs book site hooks release grammar prism retired zed-dev bench bench-checker bench-vm fuzz
 
 build:
 	cargo build --release
@@ -92,6 +93,16 @@ lint:
 # Needs `npm install` in editors/tree-sitter-skate.
 grammar:
 	cd editors/tree-sitter-skate && npm run --silent check-corpus
+
+# The Prism grammar over the same corpus and the examples: nothing but
+# names left untokenized, every keyword from the lexer's table a
+# keyword, every string, template and comment ending where it should,
+# and every html, sql and regex template in its language; then the
+# hand-written expectations, and the minified build against the source.
+#
+# Needs `npm install` in editors/prism.
+prism:
+	cd editors/prism && npm test --silent
 
 # The docs in `docs/<minor>/` have an oracle -- the documentation test
 # runs every block and refuses a type that doesn't exist -- and so does

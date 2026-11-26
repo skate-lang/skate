@@ -86,7 +86,8 @@ make uninstall PREFIX=~/.local   # removes them again
 
 Extensions for Zed and VS Code: [`docs/0.4/tools/editors.md`](docs/0.4/tools/editors.md)
 explains how to install them and keep them up to date. `editors/` holds
-the tree-sitter grammar and the extensions' sources.
+the tree-sitter grammar and the extensions' sources, and a Prism grammar
+for web pages that show Skate code ([`editors/prism`](editors/prism)).
 
 ## Checks before committing
 

@@ -9,7 +9,16 @@ do for you.
 
 ## 0.4 (unreleased)
 
-Nothing yet.
+### Other changes
+
+- **Skate is licensed under MIT OR Apache-2.0**, at your option; the
+  editor packages in `editors/` are MIT.
+- **A Prism grammar for Skate**, `editors/prism`, for sites that show
+  Skate code: `html`, `sql` and `regex` templates are highlighted as
+  their own languages, with holes as Skate. Its version is the Skate it
+  describes.
+- **The VS Code extension carries Skate's version** (0.4.0, building
+  `skate-0.4.0.vsix`), as the Prism grammar does.
 
 ## 0.3 (2026-11-26)
 
