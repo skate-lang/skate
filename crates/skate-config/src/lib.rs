@@ -267,19 +267,7 @@ impl FileGrants {
     /// or what's in its folder, by whole components. `None` for a path
     /// with a `..` part, which is never opened.
     pub fn allows(&self, directory: &Path, path: &str) -> Option<bool> {
-        use std::path::Component;
-        let clean = |text: &str| -> Option<PathBuf> {
-            let joined = directory.join(text);
-            if joined.components().any(|c| c == Component::ParentDir) {
-                return None;
-            }
-            Some(
-                joined
-                    .components()
-                    .filter(|c| *c != Component::CurDir)
-                    .collect(),
-            )
-        };
+        let clean = |text: &str| clean_path(directory, text);
         let asked = clean(path)?;
         let covers = |entry: &FileEntry| {
             clean(&entry.path).is_some_and(|at| {
@@ -298,6 +286,36 @@ impl FileGrants {
             None
         }
     }
+
+    /// Whether the folder `path`, as a program writes it, may be listed,
+    /// read off the list without the disk: a folder entry, under `read`
+    /// or `write`, must be it or hold it. A file entry never lets its
+    /// folder be listed, since that would name what isn't granted.
+    pub fn allows_listing(&self, directory: &Path, path: &str) -> bool {
+        let Some(asked) = clean_path(directory, path) else {
+            return false;
+        };
+        self.read.iter().chain(&self.write).any(|entry| {
+            entry.folder
+                && clean_path(directory, &entry.path).is_some_and(|at| asked.starts_with(at))
+        })
+    }
+}
+
+/// `text` joined onto `directory`, with its `.` parts dropped; `None`
+/// with a `..` part, which is never opened.
+fn clean_path(directory: &Path, text: &str) -> Option<PathBuf> {
+    use std::path::Component;
+    let joined = directory.join(text);
+    if joined.components().any(|c| c == Component::ParentDir) {
+        return None;
+    }
+    Some(
+        joined
+            .components()
+            .filter(|c| *c != Component::CurDir)
+            .collect(),
+    )
 }
 
 /// One `[files]` entry: one file, or a folder and everything in it.

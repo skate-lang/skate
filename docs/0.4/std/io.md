@@ -22,7 +22,8 @@ import @skate.io [
 ```
 
 Needs a file in [`[files] read` or `write`](../tools/grants.md#files)
-for [`FileReader.open`](#FileReader.open), and in `write` for [`FileWriter.open`](#FileWriter.open) and
+for [`FileReader.open`](#FileReader.open) and [`File.read`](#File.read), a folder there for
+[`File.list`](#File.list), and a file in `write` for [`FileWriter.open`](#FileWriter.open) and
 [`File.remove`](#File.remove).
 
 Standard output and standard error, files, and `Writer` and `Reader`,
@@ -32,7 +33,7 @@ the requirements anything written to or read from meets.
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Functions and constants](#functions-and-constants) · [Errors](#errors)
 
-**All names:** [`File`](#File) · [`File.remove`](#File.remove) · [`FileReader`](#FileReader) · [`FileReader.open`](#FileReader.open) · [`FileWriter`](#FileWriter) · [`FileWriter.open`](#FileWriter.open) · [`LineReader`](#LineReader) · [`OpenError`](#OpenError) · [`ReadError`](#ReadError) · [`Reader`](#Reader) · [`RemoveError`](#RemoveError) · [`Stderr`](#Stderr) · [`Stdout`](#Stdout) · [`WriteError`](#WriteError) · [`WriteMode`](#WriteMode) · [`Writer`](#Writer) · [`close` (FileReader)](#FileReader.close) · [`close` (FileWriter)](#FileWriter.close) · [`flush` (FileWriter)](#FileWriter.flush) · [`flush` (Stderr)](#Stderr.flush) · [`flush` (Stdout)](#Stdout.flush) · [`print`](#print) · [`read`](#FileReader.read) · [`readAll`](#Reader.readAll) · [`readLine`](#FileReader.readLine) · [`stderr`](#stderr) · [`stdout`](#stdout) · [`write` (FileWriter)](#FileWriter.write) · [`write` (Stderr)](#Stderr.write) · [`write` (Stdout)](#Stdout.write) · [`writeLine`](#Writer.writeLine)
+**All names:** [`File`](#File) · [`File.list`](#File.list) · [`File.read`](#File.read) · [`File.remove`](#File.remove) · [`FileReader`](#FileReader) · [`FileReader.open`](#FileReader.open) · [`FileWriter`](#FileWriter) · [`FileWriter.open`](#FileWriter.open) · [`LineReader`](#LineReader) · [`OpenError`](#OpenError) · [`ReadError`](#ReadError) · [`Reader`](#Reader) · [`RemoveError`](#RemoveError) · [`Stderr`](#Stderr) · [`Stdout`](#Stdout) · [`WriteError`](#WriteError) · [`WriteMode`](#WriteMode) · [`Writer`](#Writer) · [`close` (FileReader)](#FileReader.close) · [`close` (FileWriter)](#FileWriter.close) · [`flush` (FileWriter)](#FileWriter.flush) · [`flush` (Stderr)](#Stderr.flush) · [`flush` (Stdout)](#Stdout.flush) · [`print`](#print) · [`read`](#FileReader.read) · [`readAll`](#Reader.readAll) · [`readLine`](#FileReader.readLine) · [`stderr`](#stderr) · [`stdout`](#stdout) · [`write` (FileWriter)](#FileWriter.write) · [`write` (Stderr)](#Stderr.write) · [`write` (Stdout)](#Stdout.write) · [`writeLine`](#Writer.writeLine)
 
 ## Recipes {#recipes}
 
@@ -100,13 +101,33 @@ constant save = (picture: bytes): Result<bytes, Error> => {
   written and a `'replace'` put in place, unless it panicked.
 - **A file belongs to the request, test or script that opened it**,
   so a top-level constant can't hold one.
+- **[`File.read`](#File.read) reads a whole file in one step**, as bytes, with
+  nothing to close: `string(try File.read('notes.txt'))` for its
+  text.
+- **[`File.list`](#File.list) lists a folder**, in an order that's the same on
+  every computer, and with `recursive = true`, everything under it.
 - **[`File.remove`](#File.remove)** removes a file by its path.
-- **Opening a file, or removing one, needs the `files` capability**
-  in a package ([Packages](../tools/packages.md)), and the path in
-  `skate.toml`'s `[files]`; reading or writing one the app opened
-  needs nothing.
-- Making folders, listing them, renaming, permissions other than the
-  owner's, and reading a whole file in one call are **(later)**.
+- **A failure says which kind it is**: an [`OpenError`](#OpenError)'s `problem` is
+  `'missing'` for a file that isn't there, so a program can skip it
+  and still stop for anything else:
+
+```sk8
+// The file's text, or `null` when there's no such file.
+constant readIfThere = (path: string): Result<string | null, Error> => {
+    constant read = File.read(path);
+    if (read is OpenError && read.problem == 'missing') {
+        return ok(null);
+    }
+    return string(try read);
+};
+```
+
+- **Opening, reading or removing a file by its path, or listing a
+  folder, needs the `files` capability** in a package
+  ([Packages](../tools/packages.md)), and the path in `skate.toml`'s
+  `[files]`; reading or writing one the app opened needs nothing.
+- Making folders, renaming, and permissions other than the owner's
+  are **(later)**.
 
 ## Types {#types}
 
@@ -382,6 +403,44 @@ Removes the file at `path`, which must be in `skate.toml`'s `[files]
 write`. A file that isn't there is a [`RemoveError`](#RemoveError), as is a folder. A
 symbolic link is removed itself, never what it points at.
 
+#### File.read {#File.read}
+
+```sk8
+constant File.read = (path: string): Result<bytes, OpenError | ReadError>
+```
+
+The whole of the file at `path`, as bytes, in one step: it's opened,
+read to the end and closed, so there's nothing to close. Its text is
+`string(try File.read(path))`. It needs what [`FileReader.open`](#FileReader.open)
+needs, and is bounded only by the memory of the request or script
+reading; read a file too big to hold a line at a time, through a
+[`FileReader`](#FileReader).
+
+#### File.list {#File.list}
+
+```sk8
+constant File.list = (path: string, recursive: boolean = false): Result<string[], OpenError | ReadError>
+```
+
+What's in the folder at `path`, which must be, or be in, a folder
+`skate.toml`'s `[files] read` or `write` lists. Each name is its path
+from the folder, and a folder's ends in `/`, as in `[files]`: listing
+`docs/` gives `['index.md', 'std/']`. With `recursive`, what's in
+each folder comes straight after it: `['index.md', 'std/',
+'std/http/', 'std/http/status.md', 'std/http.md']`.
+
+**The order is the same on every computer**: each folder's names in
+the order of their characters' code points (so `Z` before `a`, and a
+folder `http` before `http.md`), never the disk's or the locale's.
+Hidden names, starting with `.`, are listed too.
+
+**A symbolic link is never followed**: it's listed by its own name,
+without a `/` whatever it leads to, and never looked into, so a
+listing can't leave the folder; opening one follows it only inside a
+grant, as for any path. A folder that can't be read, or a name that
+isn't UTF-8, is a [`ReadError`](#ReadError) for the whole listing; a `path` that
+isn't a folder is an [`OpenError`](#OpenError) whose `problem` is `'other'`.
+
 ## Functions and constants {#functions-and-constants}
 
 ### stdout {#stdout}
@@ -450,24 +509,40 @@ byte it starts at (`it isn't UTF-8 at byte 1024`).
 ```sk8
 type OpenError extends Error = {
     path: string,
+    problem: 'missing' | 'exists' | 'notAllowed' | 'other',
     reason: string,
     getter message: string,
 }
 ```
 
-Opening a file failed: `path` as the program wrote it, `reason` why,
-which for a path `skate.toml` doesn't list is the line to add.
+Opening a file failed, or a folder to list: `path` as the program
+wrote it, `problem` which kind of trouble, for code that answers each
+differently, and `reason` why, for a person, which for a path
+`skate.toml` doesn't list is the line to add.
+
+- **`'missing'`**: there's no such file, or folder for [`File.list`](#File.list);
+  for [`FileWriter.open`](#FileWriter.open), no folder to put it in.
+- **`'exists'`**: `'create'` found a file already there.
+- **`'notAllowed'`**: `skate.toml`'s `[files]` doesn't allow it, or
+  the path can't be opened through it at all: one with a `..` part,
+  a symbolic link leading out of its grant, or capitals other than
+  the disk's.
+- **`'other'`**: anything else, such as a folder where a file was
+  meant, or the operating system refusing.
 
 ### RemoveError {#RemoveError}
 
 ```sk8
 type RemoveError extends Error = {
     path: string,
+    problem: 'missing' | 'notAllowed' | 'other',
     reason: string,
     getter message: string,
 }
 ```
 
-Removing a file failed: `path` as the program wrote it, `reason` why.
+Removing a file failed: `path` as the program wrote it, `problem`
+which kind of trouble, as for an [`OpenError`](#OpenError) (`'missing'` for a file
+that isn't there), and `reason` why, for a person.
 
 Source: `packages/skate/io.sk8`

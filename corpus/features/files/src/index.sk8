@@ -1,6 +1,6 @@
 // feature: `FileWriter.open` with `'create'`, `'replace'` and `'append'`, `FileReader`'s `readAll` and `readLine`, and `File.remove`, every path through `[files]`
 // describes: "@skate.io.sk8"
-// expect: { afterAppend: 'one;two;', afterReplace: 'x;', badLine: ['ok', 'couldn\'t read lines.txt: it isn\'t UTF-8 at byte 4', 'next', null], climbing: 'couldn\'t open `out.bin/../out.bin`: `out.bin/../out.bin` has a `..` part, which a path the program opens can\'t have: write the path without it', createAgain: 'couldn\'t open `out.bin`: it already exists: choose another name, or open it with `\'replace\'` to write over it', gone: 'couldn\'t open `out.bin`: there\'s no such file', lines: ['a', 'b', null], path: 'out.bin', readOnly: 'couldn\'t open `notes.txt`: `notes.txt` is in `skate.toml`\'s `[files] read`, so the program may read it but not write it: add `\'notes.txt\'` to `[files] write`', removeReadOnly: 'couldn\'t remove `notes.txt`: `notes.txt` is in `skate.toml`\'s `[files] read`, so the program may read it but not remove it: add `\'notes.txt\'` to `[files] write`', removedAgain: 'couldn\'t remove `out.bin`: there\'s no such file', roundTrip: 'ff00fe0d0a', unlisted: 'couldn\'t open `secret.txt`: `secret.txt` isn\'t in `skate.toml`\'s `[files] read`, so the program may not read it: add `\'secret.txt\'` there', whileAppending: 'one;two;three;', whileReplacing: 'one;two;three;' }
+// expect: { afterAppend: 'one;two;', afterReplace: 'x;', badLine: ['ok', 'couldn\'t read lines.txt: it isn\'t UTF-8 at byte 4', 'next', null], climbing: 'couldn\'t open `out.bin/../out.bin`: `out.bin/../out.bin` has a `..` part, which a path the program opens can\'t have: write the path without it', createAgain: 'couldn\'t open `out.bin`: it already exists: choose another name, or open it with `\'replace\'` to write over it', gone: 'couldn\'t open `out.bin`: there\'s no such file', lines: ['a', 'b', null], path: 'out.bin', problems: ['exists', 'missing', 'notAllowed', 'notAllowed', 'notAllowed', 'missing', 'notAllowed'], readOnly: 'couldn\'t open `notes.txt`: `notes.txt` is in `skate.toml`\'s `[files] read`, so the program may read it but not write it: add `\'notes.txt\'` to `[files] write`', removeReadOnly: 'couldn\'t remove `notes.txt`: `notes.txt` is in `skate.toml`\'s `[files] read`, so the program may read it but not remove it: add `\'notes.txt\'` to `[files] write`', removedAgain: 'couldn\'t remove `out.bin`: there\'s no such file', roundTrip: 'ff00fe0d0a', unlisted: 'couldn\'t open `secret.txt`: `secret.txt` isn\'t in `skate.toml`\'s `[files] read`, so the program may not read it: add `\'secret.txt\'` there', whileAppending: 'one;two;three;', whileReplacing: 'one;two;three;' }
 
 import @skate.io [
     File,
@@ -69,6 +69,13 @@ constant removing = (removed: Result<void, RemoveError>): string => match (remov
     else => 'removed',
 };
 
+// The kind of failure opening or removing met, or `'worked'`.
+constant problemOf = (result: Result<$Value, OpenError | RemoveError>): string => match (result) {
+    error: OpenError => error.problem,
+    error: RemoveError => error.problem,
+    else => 'worked',
+};
+
 // Paths `skate.toml` doesn't allow for what's done with them, held in
 // constants: written in the call, `skate check` refuses them (E0719),
 // and the case shows what happens when they're opened anyway.
@@ -84,6 +91,7 @@ export constant main = (): {
     gone: string,
     lines: (string | null)[],
     path: string,
+    problems: string[],
     readOnly: string,
     removedAgain: string,
     removeReadOnly: string,
@@ -102,6 +110,7 @@ export constant main = (): {
     reader.close();
     // `'create'` makes a file only where there's none.
     constant createAgain = opening(FileWriter.open('out.bin', 'create'));
+    constant exists = problemOf(FileWriter.open('out.bin', 'create'));
 
     // The modes are told apart by a file that already holds something.
     save('out.bin', 'replace', bytes('one;')) ?? panic('saved');
@@ -144,6 +153,17 @@ export constant main = (): {
         gone: opening(FileReader.open('out.bin')),
         lines,
         path,
+        // The kind of `createAgain`, `gone`, `climbing`, `readOnly`,
+        // `unlisted`, `removedAgain` and `removeReadOnly`, in that order.
+        problems: [
+            exists,
+            problemOf(FileReader.open('out.bin')),
+            problemOf(FileReader.open('out.bin/../out.bin')),
+            problemOf(FileWriter.open(readOnly, 'append')),
+            problemOf(FileReader.open(unlisted)),
+            problemOf(File.remove('out.bin')),
+            problemOf(File.remove(readOnly)),
+        ],
         readOnly: opening(FileWriter.open(readOnly, 'append')),
         removedAgain: removing(File.remove('out.bin')),
         removeReadOnly: removing(File.remove(readOnly)),

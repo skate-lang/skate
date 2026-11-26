@@ -27,6 +27,21 @@ do for you.
   `[dependencies]` line that uses a library there. `skate run <name>` and `skate package` still mean the nearest
   `skate.toml` above the folder they're run in.
 
+- **`File.list(path, recursive = false)` in `@skate.io` lists a
+  folder**, each name as its path from the folder and a folder's ending
+  in `/`, in an order that's the same on every computer; a symbolic
+  link is listed, never followed. It needs a folder entry in `[files]`
+  that is the folder or holds it, and `skate check` reads a path
+  written in the call (E0719).
+- **`File.read(path)` reads a whole file in one step**, as bytes, with
+  nothing to close: `string(try File.read(path))` for its text. It
+  needs what `FileReader.open` needs.
+- **An `OpenError` and a `RemoveError` say which kind of failure they
+  are**, in `problem`: `'missing'`, `'exists'` (an `OpenError` only),
+  `'notAllowed'` or `'other'`, so a program can skip a file that isn't
+  there without comparing `reason`'s text, which stays the words for a
+  person. A record built by hand (`OpenError({ path, reason })`) now
+  needs a `problem`.
 - **Skate is licensed under MIT OR Apache-2.0**, at your option; the
   editor packages in `editors/` are MIT.
 - **A Prism grammar for Skate**, `editors/prism`, for sites that show

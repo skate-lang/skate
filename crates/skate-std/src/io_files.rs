@@ -1,4 +1,5 @@
-//! `@skate.io`'s files: `FileReader`, `FileWriter` and `File.remove`.
+//! `@skate.io`'s files: `FileReader`, `FileWriter`, `File.remove` and
+//! `File.list`. `File.read` is Skate, over `FileReader`.
 //!
 //! Every path goes through the gate in [`crate::files`], so `[files]`
 //! decides what may be opened, and a relative path starts at the
@@ -18,7 +19,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use skate_vm::{Args, Trap, Value, Vm};
 
-use crate::files::{self, Opening, Replacement};
+use crate::files::{self, Failure, Opening, Replacement};
 use crate::{Natives, panic, wrong};
 
 pub(crate) const NATIVES: Natives = &[
@@ -31,6 +32,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.io.FileWriter.flush", flush),
     ("@skate.io.FileWriter.close", close),
     ("@skate.io.File.remove", remove),
+    ("@skate.io.File.list", list),
 ];
 
 /// How much a writer holds back, and a reader reads ahead for lines.
@@ -249,10 +251,15 @@ fn opened(vm: &Vm<'_>, type_name: &str, path: String, state: State) -> Value {
     ))
 }
 
-fn open_error(vm: &Vm<'_>, path: &str, reason: String) -> Value {
+/// A failure of `type_name` (`OpenError`, `RemoveError`) for `path`.
+fn file_error(vm: &Vm<'_>, type_name: &str, path: &str, failure: Failure) -> Value {
     let error = vm.std_record(
-        "OpenError",
-        &[("path", Value::str(path)), ("reason", Value::str(reason))],
+        type_name,
+        &[
+            ("path", Value::str(path)),
+            ("problem", Value::str(failure.problem.key())),
+            ("reason", Value::str(failure.reason)),
+        ],
     );
     Value::failure(error, Vec::new())
 }
@@ -292,7 +299,7 @@ fn open_reader(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
                 ended: false,
             }),
         ),
-        Err(reason) => open_error(vm, &path, reason),
+        Err(failure) => file_error(vm, "OpenError", &path, failure),
     })
 }
 
@@ -319,7 +326,7 @@ fn open_writer(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
                 State::Writing(Writing { out, replacing }),
             )
         }
-        Err(reason) => open_error(vm, &path, reason),
+        Err(failure) => file_error(vm, "OpenError", &path, failure),
     })
 }
 
@@ -504,12 +511,17 @@ fn remove(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let path = vm.arg(args, 0).as_str().to_string();
     Ok(match files::remove(&path) {
         Ok(()) => Value::ok(Value::Null),
-        Err(reason) => {
-            let error = vm.std_record(
-                "RemoveError",
-                &[("path", Value::str(path)), ("reason", Value::str(reason))],
-            );
-            Value::failure(error, Vec::new())
-        }
+        Err(failure) => file_error(vm, "RemoveError", &path, failure),
+    })
+}
+
+/// `File.list(folder, recursive)`.
+fn list(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let folder = vm.arg(args, 0).as_str().to_string();
+    let recursive = vm.arg(args, 1).as_bool();
+    Ok(match files::list(&folder, recursive) {
+        Ok(names) => Value::ok(Value::array(names.into_iter().map(Value::str).collect())),
+        Err(files::ListFailure::Open(failure)) => file_error(vm, "OpenError", &folder, failure),
+        Err(files::ListFailure::Read(reason)) => read_error(vm, &folder, reason),
     })
 }

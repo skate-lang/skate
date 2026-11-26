@@ -1,9 +1,9 @@
 //! Every file the program opens whose path is written as a literal, read
 //! against `skate.toml`'s `[files]`: a `Database.configure('sqlite:…')`,
 //! refused when the program loads, and a `FileReader.open`,
-//! `FileWriter.open` or `File.remove`, refused when it runs. Either
-//! refusal is certain once the path is in the code, so it's found on the
-//! laptop rather than in production.
+//! `FileWriter.open`, `File.read`, `File.remove` or `File.list`, refused
+//! when it runs. Either refusal is certain once the path is in the code,
+//! so it's found on the laptop rather than in production.
 //!
 //! `skate check` runs it. A file must be allowed under every profile,
 //! since any of them may run the program (E0719). The fix adds the line,
@@ -12,8 +12,8 @@
 
 use std::path::Path;
 
-use crate::Analysis;
 use crate::destinations::addition;
+use crate::{Analysis, FileUse};
 use skate_config::Config;
 use skate_diagnostics::{Applicability, Diagnostic, Edit, FileId, Span};
 
@@ -25,6 +25,8 @@ enum Opener {
     Reader,
     /// `FileWriter.open` or `File.remove`, which need `write`.
     Writer,
+    /// `File.list`, which needs a folder entry.
+    Lister,
 }
 
 /// Each literal file path against each profile's `[files]`. `file` is
@@ -36,11 +38,11 @@ pub fn check(analysis: &Analysis, config: &Config, file: FileId, text: &str) -> 
         // In memory needs no entry.
         (path != ":memory:").then_some((database, path, Opener::Database))
     });
-    let files = analysis.file_paths.iter().map(|(opened, writes)| {
-        let opener = if *writes {
-            Opener::Writer
-        } else {
-            Opener::Reader
+    let files = analysis.file_paths.iter().map(|(opened, used)| {
+        let opener = match used {
+            FileUse::Read => Opener::Reader,
+            FileUse::Write => Opener::Writer,
+            FileUse::List => Opener::Lister,
         };
         (opened, opened.text.as_str(), opener)
     });
@@ -58,6 +60,9 @@ pub fn check(analysis: &Analysis, config: &Config, file: FileId, text: &str) -> 
             .iter()
             .filter(|profile| {
                 let directory = profile.working_directory(base);
+                if opener == Opener::Lister {
+                    return !profile.files.allows_listing(&directory, path);
+                }
                 match profile.files.allows(&directory, path) {
                     None => true,
                     Some(writable) => opener == Opener::Writer && !writable,
@@ -68,12 +73,19 @@ pub fn check(analysis: &Analysis, config: &Config, file: FileId, text: &str) -> 
         if refusing.is_empty() {
             continue;
         }
-        let key = if opener == Opener::Reader {
+        let key = if matches!(opener, Opener::Reader | Opener::Lister) {
             "read"
         } else {
             "write"
         };
-        let listed = path.strip_prefix("./").unwrap_or(path);
+        let bare = path.strip_prefix("./").unwrap_or(path);
+        // A folder's entry ends in `/`, as `[files]` requires.
+        let folder = format!("{}/", bare.trim_end_matches('/'));
+        let listed = if opener == Opener::Lister {
+            folder.as_str()
+        } else {
+            bare
+        };
         let profiles = match refusing.as_slice() {
             [one] => format!("the `{one}` profile"),
             many if many.len() == config.profiles.len() => "any profile".to_string(),
@@ -97,12 +109,25 @@ pub fn check(analysis: &Analysis, config: &Config, file: FileId, text: &str) -> 
             Opener::Reader | Opener::Writer => {
                 "A file that isn't listed is refused when the program opens or removes it, with an `OpenError` or a `RemoveError`."
             }
+            Opener::Lister => {
+                "A folder that isn't listed is refused when the program lists it, with an `OpenError`."
+            }
         };
-        let diagnostic = Diagnostic::error(
-            "E0719",
-            format!("`{listed}` isn't in `skate.toml`'s `[files] {key}` for {profiles}"),
-        )
-        .primary(span, "the program may not open this file")
+        let (headline, label) = if opener == Opener::Lister {
+            (
+                format!(
+                    "`{listed}` isn't a folder in `skate.toml`'s `[files] {key}` for {profiles}"
+                ),
+                "the program may not list this folder",
+            )
+        } else {
+            (
+                format!("`{listed}` isn't in `skate.toml`'s `[files] {key}` for {profiles}"),
+                "the program may not open this file",
+            )
+        };
+        let diagnostic = Diagnostic::error("E0719", headline)
+            .primary(span, label)
         .note(format!("`skate.toml` lists every file the program may open while it runs, so a path built from a request can't reach anything else. {refused}"));
         found.push(match addition(text, "files", key, listed) {
             Some((range, written)) => diagnostic.suggest(

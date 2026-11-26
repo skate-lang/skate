@@ -1857,3 +1857,36 @@ fn trusted_proxies_belong_to_a_profile() {
         "{problems}"
     );
 }
+
+/// A folder may be listed when a folder entry, under `read` or `write`,
+/// is it or holds it, by whole names; a file's entry never lets its
+/// folder be listed, and a `..` is never read.
+#[test]
+fn a_folder_entry_lets_its_folder_and_what_is_in_it_be_listed() {
+    let (config, problems) =
+        check("[files]\nread = ['docs/', 'notes/today.txt']\nwrite = ['uploads/']\n");
+    assert_eq!(problems, "");
+    let files = &production(&config).files;
+    let at = std::path::Path::new("/app");
+    for listed in [
+        "docs",
+        "docs/",
+        "./docs",
+        "docs/std",
+        "uploads/",
+        "/app/docs",
+    ] {
+        assert!(files.allows_listing(at, listed), "{listed}");
+    }
+    for refused in [
+        "notes",
+        "notes/",
+        ".",
+        "",
+        "docs2",
+        "documents",
+        "docs/../notes",
+    ] {
+        assert!(!files.allows_listing(at, refused), "{refused}");
+    }
+}

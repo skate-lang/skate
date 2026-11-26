@@ -4,7 +4,8 @@
 //! `import @skate.io [FileReader, FileWriter, File];`
 //!
 //! Needs a file in [`[files] read` or `write`](../tools/grants.md#files)
-//! for [FileReader.open], and in `write` for [FileWriter.open] and
+//! for [FileReader.open] and [File.read], a folder there for
+//! [File.list], and a file in `write` for [FileWriter.open] and
 //! [File.remove].
 //!
 //! ## Standard output and error {#standard-output}
@@ -71,13 +72,33 @@
 //!   written and a `'replace'` put in place, unless it panicked.
 //! - **A file belongs to the request, test or script that opened it**,
 //!   so a top-level constant can't hold one.
+//! - **[File.read] reads a whole file in one step**, as bytes, with
+//!   nothing to close: `string(try File.read('notes.txt'))` for its
+//!   text.
+//! - **[File.list] lists a folder**, in an order that's the same on
+//!   every computer, and with `recursive = true`, everything under it.
 //! - **[File.remove]** removes a file by its path.
-//! - **Opening a file, or removing one, needs the `files` capability**
-//!   in a package ([Packages](../tools/packages.md)), and the path in
-//!   `skate.toml`'s `[files]`; reading or writing one the app opened
-//!   needs nothing.
-//! - Making folders, listing them, renaming, permissions other than the
-//!   owner's, and reading a whole file in one call are **(later)**.
+//! - **A failure says which kind it is**: an [OpenError]'s `problem` is
+//!   `'missing'` for a file that isn't there, so a program can skip it
+//!   and still stop for anything else:
+//!
+//! ```sk8
+//! // The file's text, or `null` when there's no such file.
+//! constant readIfThere = (path: string): Result<string | null, Error> => {
+//!     constant read = File.read(path);
+//!     if (read is OpenError && read.problem == 'missing') {
+//!         return ok(null);
+//!     }
+//!     return string(try read);
+//! };
+//! ```
+//!
+//! - **Opening, reading or removing a file by its path, or listing a
+//!   folder, needs the `files` capability** in a package
+//!   ([Packages](../tools/packages.md)), and the path in `skate.toml`'s
+//!   `[files]`; reading or writing one the app opened needs nothing.
+//! - Making folders, renaming, and permissions other than the owner's
+//!   are **(later)**.
 
 /// Writing failed: `target` is where the bytes were going (`'standard
 /// output'`), `reason` what the operating system said.
@@ -180,10 +201,23 @@ export constant readAll = (self: Reader): Result<bytes, ReadError> => {
     }
 };
 
-/// Opening a file failed: `path` as the program wrote it, `reason` why,
-/// which for a path `skate.toml` doesn't list is the line to add.
+/// Opening a file failed, or a folder to list: `path` as the program
+/// wrote it, `problem` which kind of trouble, for code that answers each
+/// differently, and `reason` why, for a person, which for a path
+/// `skate.toml` doesn't list is the line to add.
+///
+/// - **`'missing'`**: there's no such file, or folder for [File.list];
+///   for [FileWriter.open], no folder to put it in.
+/// - **`'exists'`**: `'create'` found a file already there.
+/// - **`'notAllowed'`**: `skate.toml`'s `[files]` doesn't allow it, or
+///   the path can't be opened through it at all: one with a `..` part,
+///   a symbolic link leading out of its grant, or capitals other than
+///   the disk's.
+/// - **`'other'`**: anything else, such as a folder where a file was
+///   meant, or the operating system refusing.
 export type OpenError extends Error = {
     path: string,
+    problem: 'missing' | 'exists' | 'notAllowed' | 'other',
     reason: string,
     getter message: string = (self) => `couldn't open \`{self.path}\`: {self.reason}`,
 };
@@ -283,9 +317,12 @@ export constant flush = (self: FileWriter): Result<void, WriteError> => native;
 /// a `'replace'` that couldn't be finished leaves the old file.
 export constant close = (self: FileWriter): void => native;
 
-/// Removing a file failed: `path` as the program wrote it, `reason` why.
+/// Removing a file failed: `path` as the program wrote it, `problem`
+/// which kind of trouble, as for an [OpenError] (`'missing'` for a file
+/// that isn't there), and `reason` why, for a person.
 export type RemoveError extends Error = {
     path: string,
+    problem: 'missing' | 'notAllowed' | 'other',
     reason: string,
     getter message: string = (self) => `couldn't remove \`{self.path}\`: {self.reason}`,
 };
@@ -297,3 +334,38 @@ export type File = native;
 /// write`. A file that isn't there is a [RemoveError], as is a folder. A
 /// symbolic link is removed itself, never what it points at.
 export constant File.remove = (path: string): Result<void, RemoveError> => native;
+
+/// The whole of the file at `path`, as bytes, in one step: it's opened,
+/// read to the end and closed, so there's nothing to close. Its text is
+/// `string(try File.read(path))`. It needs what [FileReader.open]
+/// needs, and is bounded only by the memory of the request or script
+/// reading; read a file too big to hold a line at a time, through a
+/// [FileReader].
+export constant File.read = (path: string): Result<bytes, OpenError | ReadError> => {
+    constant file = try FileReader.open(path);
+    defer file.close();
+    return file.readAll();
+};
+
+/// What's in the folder at `path`, which must be, or be in, a folder
+/// `skate.toml`'s `[files] read` or `write` lists. Each name is its path
+/// from the folder, and a folder's ends in `/`, as in `[files]`: listing
+/// `docs/` gives `['index.md', 'std/']`. With `recursive`, what's in
+/// each folder comes straight after it: `['index.md', 'std/',
+/// 'std/http/', 'std/http/status.md', 'std/http.md']`.
+///
+/// **The order is the same on every computer**: each folder's names in
+/// the order of their characters' code points (so `Z` before `a`, and a
+/// folder `http` before `http.md`), never the disk's or the locale's.
+/// Hidden names, starting with `.`, are listed too.
+///
+/// **A symbolic link is never followed**: it's listed by its own name,
+/// without a `/` whatever it leads to, and never looked into, so a
+/// listing can't leave the folder; opening one follows it only inside a
+/// grant, as for any path. A folder that can't be read, or a name that
+/// isn't UTF-8, is a [ReadError] for the whole listing; a `path` that
+/// isn't a folder is an [OpenError] whose `problem` is `'other'`.
+export constant File.list = (
+    path: string,
+    recursive: boolean = false,
+): Result<string[], OpenError | ReadError> => native;

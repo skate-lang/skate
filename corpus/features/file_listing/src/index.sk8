@@ -1,0 +1,84 @@
+// feature: `File.list` with and without `recursive`, in an order that's the same on every computer, links listed and never followed; `File.read` in one step; and an `OpenError`'s `problem`, every path through `[files]`
+// describes: "@skate.io.sk8"
+// expect: { climbing: 'notAllowed', everything: ['.hidden', 'B.txt', 'a/', 'a/z.txt', 'a.md', 'a.txt', 'link', 'out'], folderRead: 'other: it\'s a folder, and only a file can be opened or removed', inner: ['z.txt'], innerSlash: ['z.txt'], listFile: 'other: it\'s a file, and only a folder can be listed', listMissing: 'missing: there\'s no such folder', listParent: 'notAllowed: `.` is the working directory or the root, which `[files]` can\'t grant as a whole, so the program may not list it: list a folder inside it, and add that folder to `[files] read`', listUnlisted: 'notAllowed: `notes` isn\'t a folder in `skate.toml`\'s `[files] read`, so the program may not list it: add `\'notes/\'` there', listed: ['.hidden', 'B.txt', 'a/', 'a.md', 'a.txt', 'link', 'out'], missing: 'missing: there\'s no such file', missingMessage: 'couldn\'t open `shelf/none.txt`: there\'s no such file', outRead: 'notAllowed', skipped: ['alpha', null], text: 'alpha', throughLink: 'zed' }
+
+import @skate.io [File, OpenError, ReadError];
+
+// The text of the file at `path`, or `null` when there's no such file:
+// any other failure is still one.
+constant readIfThere = (path: string): Result<string | null, Error> => {
+    constant read = File.read(path);
+    if (read is OpenError && read.problem == 'missing') {
+        return ok(null);
+    }
+    return string(try read);
+};
+
+// What a failure was: its `problem` and `reason`, or `'worked'`.
+constant failed = (result: Result<$Value, OpenError | ReadError>): string => match (result) {
+    error: OpenError => `{error.problem}: {error.reason}`,
+    error: ReadError => `read: {error.reason}`,
+    else => 'worked',
+};
+
+// Only the kind, where the reason names a path on this computer.
+constant problem = (result: Result<$Value, OpenError | ReadError>): string => match (result) {
+    error: OpenError => error.problem,
+    else => 'not an OpenError',
+};
+
+// Paths `skate.toml` doesn't allow, held in constants: written in the
+// call, `skate check` refuses them (E0719), and the case shows what
+// happens when they're used anyway.
+constant parent = '.';
+// `[files]` grants a file in it, which doesn't let the folder be listed.
+constant unlisted = 'notes';
+constant climbing = 'shelf/../shelf';
+
+export constant main = (): {
+    climbing: string,
+    everything: string[],
+    folderRead: string,
+    inner: string[],
+    innerSlash: string[],
+    listFile: string,
+    listMissing: string,
+    listParent: string,
+    listUnlisted: string,
+    listed: string[],
+    missing: string,
+    missingMessage: string,
+    outRead: string,
+    skipped: (string | null)[],
+    text: string,
+    throughLink: string,
+} => {
+    constant missingMessage = match (File.read('shelf/none.txt')) {
+        error: OpenError => error.message,
+        else => 'read',
+    };
+    return {
+        climbing: problem(File.list(climbing)),
+        everything: File.list('shelf', recursive = true) ?? panic('listed'),
+        // A folder isn't a file, so it's not `'missing'`.
+        folderRead: failed(File.read('shelf/a')),
+        inner: File.list('shelf/a') ?? panic('listed'),
+        innerSlash: File.list('shelf/a/') ?? panic('listed'),
+        listFile: failed(File.list('shelf/a.txt')),
+        listMissing: failed(File.list('shelf/none/')),
+        listParent: failed(File.list(parent)),
+        listUnlisted: failed(File.list(unlisted)),
+        listed: File.list('shelf/') ?? panic('listed'),
+        missing: failed(File.read('shelf/none.txt')),
+        missingMessage,
+        // `out` leads out of `shelf/`, to a file no entry allows.
+        outRead: problem(File.read('shelf/out')),
+        skipped: [
+            readIfThere('shelf/a.txt') ?? panic('read'),
+            readIfThere('shelf/none.txt') ?? panic('read'),
+        ],
+        text: string(File.read('shelf/a.txt') ?? panic('read')) ?? panic('UTF-8'),
+        // `link` leads to `a/`, inside the grant, so it's followed.
+        throughLink: string(File.read('shelf/link/z.txt') ?? panic('read')) ?? panic('UTF-8'),
+    };
+};

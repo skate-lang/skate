@@ -1029,6 +1029,60 @@ export constant chosen = (path: string): Result<FileReader, OpenError> => FileRe
     assert!(text.contains("4 errors"), "{text}");
 }
 
+/// `File.read` needs what `FileReader.open` needs, and `File.list` a
+/// folder entry that is the folder or holds it, under `read` or
+/// `write`: a file's entry never lets its folder be listed, and the fix
+/// adds the folder with its `/`. The witnesses are a granted file read
+/// and its folder refused for listing, and a folder under `write`
+/// listed, inside and as itself.
+#[test]
+fn reading_a_file_and_listing_a_folder_are_checked_against_files() {
+    let config = format!(
+        "[project]\nskate = '{}'\nsource = 'src'\n\n[files]\nread = ['notes/today.txt', 'docs/']\nwrite = ['uploads/']\n",
+        skate_config::toolchain()
+    );
+    let source = "import @skate.io [File, OpenError, ReadError];
+
+export constant fine = (): Result<void, OpenError | ReadError> => {
+    try File.read('notes/today.txt');
+    try File.read('uploads/a.png');
+    try File.list('docs');
+    try File.list('docs/std/');
+    try File.list('uploads/');
+};
+
+export constant wrong = (): Result<void, OpenError | ReadError> => {
+    try File.read('secret.txt');
+    try File.list('notes');
+};
+";
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("skate.toml"), &config).unwrap();
+    std::fs::create_dir(dir.path().join("src")).unwrap();
+    std::fs::write(dir.path().join("src/index.sk8"), source).unwrap();
+    let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
+    let text = read_stderr(&output);
+    assert_eq!(output.status.code(), Some(1), "{text}");
+    assert!(
+        text.contains(
+            "error[E0719]: `secret.txt` isn't in `skate.toml`'s `[files] read` for any profile"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains(
+            "error[E0719]: `notes/` isn't a folder in `skate.toml`'s `[files] read` for any profile"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains("the program may not list this folder"),
+        "{text}"
+    );
+    assert!(text.contains("add `'notes/'` to `[files] read`"), "{text}");
+    assert!(text.contains("2 errors"), "{text}");
+}
+
 /// With no `[files]` at all, the fix adds the section.
 #[test]
 fn a_databases_file_with_no_files_section_is_refused_with_the_section_to_add() {

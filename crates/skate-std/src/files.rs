@@ -306,6 +306,57 @@ fn files() -> Files {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refused(pub String);
 
+/// Which kind of trouble a file operation met, for a program to answer
+/// each differently: an `OpenError`'s or `RemoveError`'s `problem`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Problem {
+    /// There's no such file or folder, or for a writer, no folder to
+    /// put it in.
+    Missing,
+    /// `'create'` found a file already there.
+    Exists,
+    /// `[files]` doesn't allow it, or the path can't go through the gate
+    /// at all: a `..` part, a link out of its grant, other capitals than
+    /// the disk's.
+    NotAllowed,
+    /// Anything else: a folder where a file was meant, or what the
+    /// operating system said.
+    Other,
+}
+
+impl Problem {
+    /// As the program reads it: `'missing'`.
+    pub(crate) fn key(self) -> &'static str {
+        match self {
+            Problem::Missing => "missing",
+            Problem::Exists => "exists",
+            Problem::NotAllowed => "notAllowed",
+            Problem::Other => "other",
+        }
+    }
+}
+
+/// Why a file couldn't be opened, removed or listed: its kind, and the
+/// words for the program's error.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Failure {
+    pub problem: Problem,
+    pub reason: String,
+}
+
+impl Failure {
+    fn new(problem: Problem, reason: impl Into<String>) -> Failure {
+        Failure {
+            problem,
+            reason: reason.into(),
+        }
+    }
+
+    fn not_allowed(reason: impl Into<String>) -> Failure {
+        Failure::new(Problem::NotAllowed, reason)
+    }
+}
+
 /// `text` as the program wrote it, checked against the grants without
 /// touching the disk (`Database.configure` does no I/O): the absolute
 /// path it names and the most it may be opened for, or why not. `wanted`
@@ -515,16 +566,16 @@ impl Replacement {
 /// file the program reads or writes through a stream is opened. Checked
 /// against the grants and the disk as [`path`] checks it, then opened
 /// with `O_NOFOLLOW` on the path it found, as [`read`] does. A file made
-/// here is readable and writable by its owner only. The reason it can't
-/// be, in words for an `OpenError`.
-pub(crate) fn open(text: &str, opening: Opening) -> Result<Opened, String> {
+/// here is readable and writable by its owner only. Why it can't be,
+/// for an `OpenError`.
+pub(crate) fn open(text: &str, opening: Opening) -> Result<Opened, Failure> {
     use std::os::unix::fs::OpenOptionsExt;
     let access = match opening {
         Opening::Read => Access::Read,
         Opening::Create | Opening::Replace | Opening::Append => Access::Write,
     };
-    writable(text, access, "write")?;
-    let (resolved, _) = path(text, access).map_err(|r| r.0)?;
+    writable(text, access, "write").map_err(Failure::not_allowed)?;
+    let (resolved, _) = path(text, access).map_err(|r| Failure::not_allowed(r.0))?;
     let mut options = std::fs::OpenOptions::new();
     options.custom_flags(libc::O_NOFOLLOW).mode(0o600);
     let mut replacing = None;
@@ -536,10 +587,10 @@ pub(crate) fn open(text: &str, opening: Opening) -> Result<Opened, String> {
             // A folder can't be replaced by a file: said now, rather than
             // by the rename at the end, after everything was written.
             if resolved.is_dir() {
-                return Err(folder_reason());
+                return Err(folder_failure());
             }
             let (Some(folder), Some(name)) = (resolved.parent(), resolved.file_name()) else {
-                return Err(folder_reason());
+                return Err(folder_failure());
             };
             let name = name.to_string_lossy();
             // A name no other writer has: `create_new` refuses a taken
@@ -568,10 +619,10 @@ pub(crate) fn open(text: &str, opening: Opening) -> Result<Opened, String> {
             made
         }
     };
-    let file = opened.map_err(|e| os_reason(text, access, &e))?;
+    let file = opened.map_err(|e| os_failure(text, access, &e))?;
     // A folder opens for reading on Unix; it fails at the first read.
     if file.metadata().is_ok_and(|m| m.is_dir()) {
-        return Err(folder_reason());
+        return Err(folder_failure());
     }
     Ok(Opened { file, replacing })
 }
@@ -596,9 +647,9 @@ fn unique() -> String {
 /// checked as [`open`] checks it: the one place a file is removed. A
 /// symbolic link at its last part is removed itself, never what it
 /// points at.
-pub(crate) fn remove(text: &str) -> Result<(), String> {
-    writable(text, Access::Write, "remove")?;
-    let (resolved, _) = path(text, Access::Write).map_err(|r| r.0)?;
+pub(crate) fn remove(text: &str) -> Result<(), Failure> {
+    writable(text, Access::Write, "remove").map_err(Failure::not_allowed)?;
+    let (resolved, _) = path(text, Access::Write).map_err(|r| Failure::not_allowed(r.0))?;
     let files = files();
     let asked = clean(&files.directory.join(text));
     let target = match (asked.parent(), asked.file_name()) {
@@ -606,11 +657,151 @@ pub(crate) fn remove(text: &str) -> Result<(), String> {
         _ => resolved,
     };
     match std::fs::symlink_metadata(&target) {
-        Ok(meta) if meta.is_dir() => return Err(folder_reason()),
+        Ok(meta) if meta.is_dir() => return Err(folder_failure()),
         Ok(_) => {}
-        Err(e) => return Err(os_reason(text, Access::Read, &e)),
+        Err(e) => return Err(os_failure(text, Access::Read, &e)),
     }
-    std::fs::remove_file(&target).map_err(|e| os_reason(text, Access::Write, &e))
+    std::fs::remove_file(&target).map_err(|e| os_failure(text, Access::Write, &e))
+}
+
+/// Why a folder couldn't be listed: it couldn't be opened, for an
+/// `OpenError`, or what's in it couldn't be read, for a `ReadError`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum ListFailure {
+    Open(Failure),
+    Read(String),
+}
+
+/// What's in the folder `text` names, which a folder entry of `[files]`
+/// (`read` or `write`) must be or hold: the one place a folder is
+/// listed. Each name is its path from the folder, a folder's ending in
+/// `/`; each folder's names are in the order of their bytes, and with
+/// `recursive`, a folder's contents come straight after it. Checked
+/// against the disk as [`path`] checks a file, so a symbolic link on the
+/// way to the folder must stay inside the entry.
+///
+/// A symbolic link in the folder is never followed: it's listed by its
+/// own name, without a `/` whatever it leads to, and never descended
+/// into, so a listing can't leave the folder. A folder swapped for a
+/// link between being listed and being read could still be read
+/// through, but only by another process that can write in the granted
+/// folder, and only for names, never what's in the files.
+pub(crate) fn list(text: &str, recursive: bool) -> Result<Vec<String>, ListFailure> {
+    let folder = listed_folder(text).map_err(ListFailure::Open)?;
+    let mut names = Vec::new();
+    walk(&folder, "", recursive, &mut names).map_err(ListFailure::Read)?;
+    Ok(names)
+}
+
+/// The folder `text` names, checked for [`list`]: the path to read,
+/// with no link in it, or why it can't be.
+fn listed_folder(text: &str) -> Result<PathBuf, Failure> {
+    let files = files();
+    if Path::new(text)
+        .components()
+        .any(|c| c == Component::ParentDir)
+    {
+        return Err(Failure::not_allowed(format!(
+            "`{text}` has a `..` part, which a path the program opens can't have: write the path without it"
+        )));
+    }
+    let asked = clean(&files.directory.join(text));
+    let holds = |at: &Path, path: &Path| path.starts_with(at);
+    let by = files
+        .entries
+        .iter()
+        .find(|entry| entry.folder && holds(&entry.lexical, &asked));
+    let Some(by) = by else {
+        // `[files]` refuses `'./'` and `'/'`, so there's no line to add.
+        if asked == files.directory || asked.parent().is_none() {
+            return Err(Failure::not_allowed(format!(
+                "`{text}` is the working directory or the root, which `[files]` can't grant as a whole, so the program may not list it: list a folder inside it, and add that folder to `[files] read`"
+            )));
+        }
+        let entry = format!("{}/", text.trim_start_matches("./").trim_end_matches('/'));
+        return Err(Failure::not_allowed(if files.any {
+            format!(
+                "`{text}` isn't a folder in `skate.toml`'s `[files] read`, so the program may not list it: add `'{entry}'` there"
+            )
+        } else {
+            format!(
+                "`{text}` isn't a folder in `skate.toml`'s `[files] read`, so the program may not list it: add a `[files]` section with `read = ['{entry}']`"
+            )
+        }));
+    };
+    if let Some(stored) = misspelt(&files.directory, text) {
+        return Err(Failure::not_allowed(format!(
+            "`{text}` is stored as `{stored}`: write it with the same capitals, since they are different files on other computers"
+        )));
+    }
+    let resolved = resolve(&asked);
+    if !files
+        .entries
+        .iter()
+        .any(|entry| entry.folder && holds(&entry.resolved, &resolved))
+    {
+        return Err(Failure::not_allowed(format!(
+            "`{text}` is allowed by `'{}'` in `skate.toml`'s `[files] {}`, but a symbolic link leads out of it to `{}`: remove the link, or add `'{}/'` to `[files] read`",
+            by.text,
+            by.access.key(),
+            resolved.display(),
+            resolved.display(),
+        )));
+    }
+    match std::fs::metadata(&resolved) {
+        Ok(meta) if meta.is_dir() => Ok(resolved),
+        Ok(_) => Err(Failure::new(
+            Problem::Other,
+            "it's a file, and only a folder can be listed",
+        )),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            Err(Failure::new(Problem::Missing, "there's no such folder"))
+        }
+        Err(e) => Err(os_failure(text, Access::Read, &e)),
+    }
+}
+
+/// Adds what's in `folder` to `names`, each after `prefix`, as [`list`]
+/// says; why not, naming the folder that couldn't be read.
+fn walk(
+    folder: &Path,
+    prefix: &str,
+    recursive: bool,
+    names: &mut Vec<String>,
+) -> Result<(), String> {
+    let unreadable = |e: std::io::Error| {
+        if prefix.is_empty() {
+            e.to_string()
+        } else {
+            format!("`{prefix}` couldn't be read: {e}")
+        }
+    };
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(folder).map_err(unreadable)? {
+        let entry = entry.map_err(unreadable)?;
+        let name = entry.file_name().into_string().map_err(|name| {
+            format!(
+                "the name `{prefix}{}` isn't UTF-8, so it can't be a `string`: rename it",
+                name.to_string_lossy()
+            )
+        })?;
+        // The entry's own type: a link is a link, not what it leads to.
+        let is_folder = entry.file_type().map_err(unreadable)?.is_dir();
+        found.push((name, is_folder));
+    }
+    found.sort();
+    for (name, is_folder) in found {
+        if is_folder {
+            let inner = format!("{prefix}{name}/");
+            names.push(inner.clone());
+            if recursive {
+                walk(&folder.join(&name), &inner, true, names)?;
+            }
+        } else {
+            names.push(format!("{prefix}{name}"));
+        }
+    }
+    Ok(())
 }
 
 /// Refuses a path the grants allow only for reading, when it's asked
@@ -634,15 +825,19 @@ fn writable(text: &str, access: Access, verb: &str) -> Result<(), String> {
     ))
 }
 
-fn folder_reason() -> String {
-    "it's a folder, and only a file can be opened or removed".to_string()
+fn folder_failure() -> Failure {
+    Failure::new(
+        Problem::Other,
+        "it's a folder, and only a file can be opened or removed",
+    )
 }
 
 /// What the operating system said, in words for the program's error.
-fn os_reason(text: &str, access: Access, error: &std::io::Error) -> String {
+fn os_failure(text: &str, access: Access, error: &std::io::Error) -> Failure {
     use std::io::ErrorKind;
     match error.kind() {
-        ErrorKind::NotFound if access == Access::Write => {
+        ErrorKind::NotFound if access == Access::Write => Failure::new(
+            Problem::Missing,
             match Path::new(text)
                 .parent()
                 .filter(|p| !p.as_os_str().is_empty())
@@ -652,20 +847,23 @@ fn os_reason(text: &str, access: Access, error: &std::io::Error) -> String {
                     folder.display()
                 ),
                 None => "there's no folder to put it in".to_string(),
-            }
-        }
-        ErrorKind::NotFound => "there's no such file".to_string(),
-        // Only `'create'` refuses a file that's there.
-        ErrorKind::AlreadyExists => {
-            "it already exists: choose another name, or open it with `'replace'` to write over it"
-                .to_string()
-        }
-        ErrorKind::PermissionDenied => format!(
-            "the operating system doesn't let this process {} it ({error})",
-            access.key()
+            },
         ),
-        ErrorKind::IsADirectory => folder_reason(),
-        _ => error.to_string(),
+        ErrorKind::NotFound => Failure::new(Problem::Missing, "there's no such file"),
+        // Only `'create'` refuses a file that's there.
+        ErrorKind::AlreadyExists => Failure::new(
+            Problem::Exists,
+            "it already exists: choose another name, or open it with `'replace'` to write over it",
+        ),
+        ErrorKind::PermissionDenied => Failure::new(
+            Problem::Other,
+            format!(
+                "the operating system doesn't let this process {} it ({error})",
+                access.key()
+            ),
+        ),
+        ErrorKind::IsADirectory => folder_failure(),
+        _ => Failure::new(Problem::Other, error.to_string()),
     }
 }
 
@@ -992,11 +1190,13 @@ mod tests {
             (remove("notes.txt").err(), "remove"),
         ] {
             assert_eq!(
-                refused.as_deref(),
-                Some(
-                    format!("`notes.txt` is in `skate.toml`'s `[files] read`, so the program may read it but not {verb} it: add `'notes.txt'` to `[files] write`")
-                        .as_str()
-                )
+                refused,
+                Some(Failure::new(
+                    Problem::NotAllowed,
+                    format!(
+                        "`notes.txt` is in `skate.toml`'s `[files] read`, so the program may read it but not {verb} it: add `'notes.txt'` to `[files] write`"
+                    )
+                ))
             );
         }
         assert_eq!(
@@ -1012,26 +1212,34 @@ mod tests {
         assert!(open("out.txt", Opening::Read).is_ok());
     }
 
-    /// What the operating system said, in words: a missing file, a
-    /// missing folder to write into, a folder where a file was meant.
+    /// What the operating system said, in words and as a kind: a
+    /// missing file, a missing folder to write into, a file `'create'`
+    /// found, a folder where a file was meant, and one the grants don't
+    /// allow, each a different kind.
     #[test]
     fn a_failed_open_or_removal_says_why() {
-        let dir = granted(&[], &["missing.txt", "uploads/", "folder"]);
+        let dir = granted(&[], &["missing.txt", "uploads/", "folder", "made.txt"]);
         std::fs::create_dir(dir.path().join("folder")).expect("a folder");
+        std::fs::write(dir.path().join("made.txt"), "").expect("a file");
+        let missing = Failure::new(Problem::Missing, "there's no such file");
         assert_eq!(
-            open("missing.txt", Opening::Read).err().as_deref(),
-            Some("there's no such file")
+            open("missing.txt", Opening::Read).err(),
+            Some(missing.clone())
         );
         for mode in [Opening::Create, Opening::Replace, Opening::Append] {
             assert_eq!(
-                open("uploads/a.png", mode).err().as_deref(),
-                Some("there's no folder `uploads` to put it in: make the folder first"),
+                open("uploads/a.png", mode).err(),
+                Some(Failure::new(
+                    Problem::Missing,
+                    "there's no folder `uploads` to put it in: make the folder first"
+                )),
                 "{mode:?}"
             );
         }
+        assert_eq!(remove("missing.txt").err(), Some(missing));
         assert_eq!(
-            remove("missing.txt").err().as_deref(),
-            Some("there's no such file")
+            open("made.txt", Opening::Create).err().map(|f| f.problem),
+            Some(Problem::Exists)
         );
         for refused in [
             open("folder", Opening::Read).err(),
@@ -1040,10 +1248,48 @@ mod tests {
             remove("folder").err(),
         ] {
             assert_eq!(
-                refused.as_deref(),
-                Some("it's a folder, and only a file can be opened or removed")
+                refused,
+                Some(Failure::new(
+                    Problem::Other,
+                    "it's a folder, and only a file can be opened or removed"
+                ))
             );
         }
+        assert_eq!(
+            open("secret.txt", Opening::Read).err().map(|f| f.problem),
+            Some(Problem::NotAllowed)
+        );
+    }
+
+    /// A listing never leaves its folder: a link in it to a folder
+    /// elsewhere is listed by its name and not looked into, and a folder
+    /// reached through a link that leads out of the grant is refused, as
+    /// a file would be. A folder under `write` lists as one under `read`.
+    #[test]
+    fn a_listing_never_follows_a_link_out() {
+        let dir = granted(&[], &["uploads/"]);
+        let outside = tempfile::tempdir().expect("another folder");
+        std::fs::write(outside.path().join("secret.txt"), "").expect("a file");
+        std::fs::create_dir_all(dir.path().join("uploads/inner")).expect("inner/");
+        std::fs::write(dir.path().join("uploads/inner/a.png"), "").expect("a file");
+        std::os::unix::fs::symlink(outside.path(), dir.path().join("uploads/out")).expect("a link");
+        assert_eq!(
+            list("uploads", true),
+            Ok(vec![
+                "inner/".to_string(),
+                "inner/a.png".to_string(),
+                "out".to_string()
+            ])
+        );
+        let Err(ListFailure::Open(refused)) = list("uploads/out", false) else {
+            panic!("listed through a link out of the grant");
+        };
+        assert_eq!(refused.problem, Problem::NotAllowed);
+        assert!(
+            refused.reason.starts_with("`uploads/out` is allowed by `'uploads/'` in `skate.toml`'s `[files] write`, but a symbolic link leads out of it to `"),
+            "{}",
+            refused.reason
+        );
     }
 
     /// Removing a symbolic link inside the grant removes the link, never

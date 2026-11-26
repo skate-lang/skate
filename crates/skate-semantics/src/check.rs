@@ -5542,10 +5542,14 @@ impl Checker<'_> {
                 range: trimmed_range(literal),
             });
         }
-        if matches!(
-            name.as_str(),
-            "FileReader.open" | "FileWriter.open" | "File.remove"
-        ) && self.program.info(callee_def.file).module == "@skate.io"
+        let file_use = match name.as_str() {
+            "FileReader.open" | "File.read" => Some(crate::FileUse::Read),
+            "FileWriter.open" | "File.remove" => Some(crate::FileUse::Write),
+            "File.list" => Some(crate::FileUse::List),
+            _ => None,
+        };
+        if let Some(file_use) = file_use
+            && self.program.info(callee_def.file).module == "@skate.io"
             && !self.program.info(file).is_std
             && let Some(literal) = args.first()
             && literal.kind() == LITERAL
@@ -5558,7 +5562,7 @@ impl Checker<'_> {
                     file,
                     range: trimmed_range(literal),
                 },
-                name != "FileReader.open",
+                file_use,
             ));
         }
         // A channel named `''` is refused every time it's configured, so
