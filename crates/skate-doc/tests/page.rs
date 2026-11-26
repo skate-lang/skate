@@ -151,6 +151,28 @@ fn the_page_is_as_decided() {
     assert_eq!(render(FIXTURE, 1), PAGE);
 }
 
+/// A second paragraph beginning `Needs ` (the grants the file needs) goes
+/// straight under the import line, ahead of the first; any other second
+/// paragraph stays with the rest of the `//!`, after the names.
+#[test]
+fn a_needs_paragraph_goes_under_the_import_line() {
+    let summary = "Badges: short labels for a page, drawn as text. [`Badge.create`](#Badge.create)\nmakes one.\n\n";
+    let with = |paragraph: &str| {
+        FIXTURE.replacen(
+            "//! makes one.\n",
+            &format!("//! makes one.\n//!\n//! {paragraph}\n"),
+            1,
+        )
+    };
+    let expected = PAGE.replacen(summary, &format!("Needs no grants.\n\n{summary}"), 1);
+    assert_eq!(render(&with("Needs no grants."), 1), expected);
+
+    let page = render(&with("Needed by every page."), 1);
+    let names = page.find("**All names:**").expect("the names");
+    let paragraph = page.find("Needed by every page.").expect("the paragraph");
+    assert!(names < paragraph, "{page}");
+}
+
 /// The same page a level down, as it sits under a part's heading in the
 /// book: every heading one `#` longer, the `//!`'s own too.
 #[test]

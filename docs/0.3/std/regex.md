@@ -4,14 +4,14 @@
 import @skate.regex [Regex, regex, Match];
 ```
 
+Needs no [grants](../tools/grants.md).
+
 Regular expressions: regex`[a-z0-9]+(-[a-z0-9]+)*`, checked when the
 program is checked. `import @skate.regex [regex, Regex];`
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Functions and constants](#functions-and-constants)
 
 **All names:** [`Match`](#Match) · [`Regex`](#Regex) · [`Regex.e164`](#Regex.e164) · [`Regex.email`](#Regex.email) · [`Regex.hexColor`](#Regex.hexColor) · [`Regex.hostname`](#Regex.hostname) · [`Regex.ipv4`](#Regex.ipv4) · [`Regex.ipv4Cidr`](#Regex.ipv4Cidr) · [`Regex.ipv6`](#Regex.ipv6) · [`Regex.ipv6Cidr`](#Regex.ipv6Cidr) · [`Regex.semanticVersion`](#Regex.semanticVersion) · [`Regex.slug`](#Regex.slug) · [`Regex.uuid`](#Regex.uuid) · [`matchAll`](#Regex.matchAll) · [`matchFirst`](#Regex.matchFirst) · [`matchWhole`](#Regex.matchWhole) · [`matches`](#Regex.matches) · [`regex`](#regex) · [`replace`](#Regex.replace) · [`split`](#Regex.split)
-
-Needs no [grants](../tools/grants.md).
 
 A pattern runs in time proportional to the text it reads, whatever the
 pattern, so no input can make one hang. That rules out lookaround and

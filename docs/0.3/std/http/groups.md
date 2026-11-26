@@ -4,6 +4,8 @@
 import @skate.http.groups [ConnectionGroups];
 ```
 
+Needs no [grants](../../tools/grants.md).
+
 Connection groups: named groups of this process's open connections,
 WebSockets and event streams alike, for sending one message to many
 of them with no run per connection.
@@ -12,8 +14,6 @@ of them with no run per connection.
 **On this page:** [Recipes](#recipes) · [Types](#types)
 
 **All names:** [`ConnectionGroups`](#ConnectionGroups) · [`ConnectionGroups.create`](#ConnectionGroups.create) · [`add`](#ConnectionGroups.add) · [`close`](#ConnectionGroups.close) · [`closeAll`](#ConnectionGroups.closeAll) · [`count`](#ConnectionGroups.count) · [`remove`](#ConnectionGroups.remove) · [`sendJson`](#ConnectionGroups.sendJson) · [`sendText`](#ConnectionGroups.sendText)
-
-Needs no [grants](../../tools/grants.md).
 
 WebSockets are in [`@skate.http.websocket`](websocket.md), and event streams in
 [`@skate.http`](../http.md) ([Event streams](../http.md#event-streams)).

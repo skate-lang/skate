@@ -2,14 +2,14 @@
 
 Built in: never imported.
 
+Needs no [grants](../tools/grants.md).
+
 Maps: the `self` functions of `Map<$Key, $Value>`, entries looked up
 by key, kept in the order they were added.
 
 **On this page:** [Functions and constants](#functions-and-constants)
 
 **All names:** [`Map.has`](#Map.has) · [`Map.keys`](#Map.keys) · [`Map.length`](#Map.length) · [`Map.remove`](#Map.remove) · [`Map.set`](#Map.set) · [`Map.values`](#Map.values)
-
-Needs no [grants](../tools/grants.md).
 
 `Map(…)`, `map[key]`, `map.lookup(key)` and `for` are built into the
 language ([*Collections and lookup*](../language/collections.md)).

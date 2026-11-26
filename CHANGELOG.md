@@ -398,8 +398,8 @@ do for you.
   heading has an id (`{#field-defaults}`) instead of a section number,
   and a reference to one is a link. `docs/0.3/index.md` introduces
   Skate, with a first look at an app, its test and a script
-  (`examples/hello`). Each standard-library page says which grants in
-  `skate.toml` its functions need ("Needs the program in
+  (`examples/hello`). Each standard-library page says, under its import
+  line, which grants in `skate.toml` its functions need ("Needs the program in
   `[commands] run` for `Command.configure`"), or that they need none.
 - **The standard library has files in folders**, as a package does:
   `packages/skate/http/status.sk8` is `@skate.http.status`, and its

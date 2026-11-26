@@ -2,6 +2,8 @@
 
 Built in: never imported.
 
+Needs no [grants](../tools/grants.md).
+
 Sensitive values: [`Secret`](#Secret), for passwords, API keys, tokens and
 private keys, held so that they can't leak by accident. It's built
 in, like `Result`.
@@ -9,8 +11,6 @@ in, like `Result`.
 **On this page:** [Recipes](#recipes) · [Types](#types)
 
 **All names:** [`Secret`](#Secret) · [`Secret.create`](#Secret.create) · [`reveal`](#Secret.reveal)
-
-Needs no [grants](../tools/grants.md).
 
 Nothing reads through a `Secret` except [`Secret.reveal`](#Secret.reveal), so every
 place the value leaves is a word a reviewer can search for.

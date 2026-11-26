@@ -4,6 +4,8 @@
 import @skate.html [Html, html, AllowedMetaName, Page];
 ```
 
+Needs no [grants](../tools/grants.md).
+
 HTML templates, `` html`<p>{name}</p>` ``, and a whole page built
 from one: [`Page`](#Page) writes the document every page needs, and each route
 gives it a title and a body. The rules for templates themselves, where
@@ -13,8 +15,6 @@ a hole sits and how it's escaped, are in
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Functions and constants](#functions-and-constants)
 
 **All names:** [`AllowedMetaName`](#AllowedMetaName) · [`Html`](#Html) · [`Page`](#Page) · [`Page.create`](#Page.create) · [`addMeta`](#Page.addMeta) · [`addScript`](#Page.addScript) · [`addStylesheet`](#Page.addStylesheet) · [`addToHead`](#Page.addToHead) · [`finish`](#Page.finish) · [`html`](#html)
-
-Needs no [grants](../tools/grants.md).
 
 ## Recipes {#recipes}
 

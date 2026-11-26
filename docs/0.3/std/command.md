@@ -4,6 +4,10 @@
 import @skate.command [Command, CommandOutput, RunError, StartError, ExitError, StopError];
 ```
 
+Needs the program in [`[commands] run`](../tools/grants.md#commands)
+for [`Command.configure`](#Command.configure), and a `directory` given to it or to
+[`Command.run`](#Command.run) in [`[files] read` or `write`](../tools/grants.md#files).
+
 Running other programs: `Command.configure('git')` for a program
 `skate.toml` lists in `[commands] run`, then `git.run(arguments)`.
 `import @skate.command [Command, RunError, CommandOutput, ExitError];`
@@ -11,10 +15,6 @@ Running other programs: `Command.configure('git')` for a program
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Errors](#errors)
 
 **All names:** [`Command`](#Command) · [`Command.configure`](#Command.configure) · [`CommandOutput`](#CommandOutput) · [`ExitError`](#ExitError) · [`RunError`](#RunError) · [`StartError`](#StartError) · [`StopError`](#StopError) · [`run`](#Command.run)
-
-Needs the program in [`[commands] run`](../tools/grants.md#commands)
-for [`Command.configure`](#Command.configure), and a `directory` given to it or to
-[`Command.run`](#Command.run) in [`[files] read` or `write`](../tools/grants.md#files).
 
 ```sk8
 import @skate.timestamp [Duration];

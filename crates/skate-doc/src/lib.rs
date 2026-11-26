@@ -16,6 +16,8 @@
 //!
 //! - its title, the file's import path, and the line that imports it
 //!   ("Built in: never imported." for a file whose names are built in);
+//! - the grants it needs: its `//!`'s second paragraph, when that begins
+//!   `Needs ` (a standard-library file's says so even when it needs none);
 //! - the first paragraph of its `//!`, then what's on the page and every
 //!   name on it, alphabetically, then the rest of the `//!` up to its
 //!   first heading;
@@ -672,6 +674,11 @@ impl<'a> PageWriter<'a> {
         let mut blocks = vec![format!("{} {}", self.hashes(0), self.site.title)];
         blocks.push(self.write_import());
         if let (Some(doc), Some(parts)) = (doc, &parts)
+            && let Some(needs) = &parts.needs
+        {
+            blocks.push(self.rewrite(doc, needs.clone(), self.top + 2));
+        }
+        if let (Some(doc), Some(parts)) = (doc, &parts)
             && let Some(first) = &parts.first
         {
             blocks.push(self.rewrite(doc, first.clone(), self.top + 2));
@@ -1280,6 +1287,9 @@ fn write_id(text: &str) -> String {
 struct FileDocParts {
     /// Its first block, when that's a paragraph.
     first: Option<Range<usize>>,
+    /// Its second block, when the first is a paragraph and this one is a
+    /// paragraph beginning `Needs `: the grants the file needs.
+    needs: Option<Range<usize>>,
     /// The rest, up to its first heading.
     rest: Range<usize>,
     /// From its first heading on.
@@ -1288,6 +1298,7 @@ struct FileDocParts {
 
 fn split_file_doc(markdown: &str) -> FileDocParts {
     let mut first = None;
+    let mut needs = None;
     let mut heading = None;
     let mut depth = 0usize;
     let mut blocks = 0usize;
@@ -1304,6 +1315,13 @@ fn split_file_doc(markdown: &str) -> FileDocParts {
                     if blocks == 1 && matches!(tag, Tag::Paragraph) {
                         first = Some(at.clone());
                     }
+                    if blocks == 2
+                        && first.is_some()
+                        && matches!(tag, Tag::Paragraph)
+                        && markdown[at.clone()].starts_with("Needs ")
+                    {
+                        needs = Some(at.clone());
+                    }
                 }
                 depth += 1;
             }
@@ -1313,9 +1331,13 @@ fn split_file_doc(markdown: &str) -> FileDocParts {
         }
     }
     let end = heading.unwrap_or(markdown.len());
-    let start = first.as_ref().map_or(0, |first| first.end);
+    let start = needs
+        .as_ref()
+        .or(first.as_ref())
+        .map_or(0, |block| block.end);
     FileDocParts {
         first,
+        needs,
         rest: start..end.max(start),
         recipes: heading.map(|at| at..markdown.len()),
     }

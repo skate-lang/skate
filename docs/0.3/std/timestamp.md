@@ -4,6 +4,8 @@
 import @skate.timestamp [Timestamp, Duration];
 ```
 
+Needs no [grants](../tools/grants.md).
+
 Points in time and spans of it: [`Timestamp`](#Timestamp), an instant on the UTC
 timeline, and [`Duration`](#Duration), a length of time.
 `import @skate.timestamp [Duration, Timestamp];`
@@ -11,8 +13,6 @@ timeline, and [`Duration`](#Duration), a length of time.
 **On this page:** [Recipes](#recipes) · [Types](#types)
 
 **All names:** [`@add(Duration,Duration)`](#@add(Duration,Duration)) · [`@add(Timestamp,Duration)`](#@add(Timestamp,Duration)) · [`@compare(Duration,Duration)`](#@compare(Duration,Duration)) · [`@compare(Timestamp,Timestamp)`](#@compare(Timestamp,Timestamp)) · [`@multiply(Duration,integer)`](#@multiply(Duration,integer)) · [`@negate(Duration)`](#@negate(Duration)) · [`@subtract(Duration,Duration)`](#@subtract(Duration,Duration)) · [`@subtract(Timestamp,Duration)`](#@subtract(Timestamp,Duration)) · [`@subtract(Timestamp,Timestamp)`](#@subtract(Timestamp,Timestamp)) · [`@toString(Duration)`](#@toString(Duration)) · [`@toString(Timestamp)`](#@toString(Timestamp)) · [`Duration`](#Duration) · [`Duration.fromDays`](#Duration.fromDays) · [`Duration.fromHours`](#Duration.fromHours) · [`Duration.fromMilliseconds`](#Duration.fromMilliseconds) · [`Duration.fromMinutes`](#Duration.fromMinutes) · [`Duration.fromSeconds`](#Duration.fromSeconds) · [`Duration.parse`](#Duration.parse) · [`Timestamp`](#Timestamp) · [`Timestamp.fromMicroseconds`](#Timestamp.fromMicroseconds) · [`Timestamp.fromMilliseconds`](#Timestamp.fromMilliseconds) · [`Timestamp.fromSeconds`](#Timestamp.fromSeconds) · [`Timestamp.now`](#Timestamp.now) · [`Timestamp.parse`](#Timestamp.parse) · [`toDays`](#Duration.toDays) · [`toHours`](#Duration.toHours) · [`toIso` (Duration)](#Duration.toIso) · [`toIso` (Timestamp)](#Timestamp.toIso) · [`toMicroseconds`](#Timestamp.toMicroseconds) · [`toMilliseconds` (Duration)](#Duration.toMilliseconds) · [`toMilliseconds` (Timestamp)](#Timestamp.toMilliseconds) · [`toMinutes`](#Duration.toMinutes) · [`toSeconds` (Duration)](#Duration.toSeconds) · [`toSeconds` (Timestamp)](#Timestamp.toSeconds)
-
-Needs no [grants](../tools/grants.md).
 
 What a `Timestamp` holds is hidden: microseconds since the Unix
 epoch in an `s64`, which is Postgres's precision, so a `timestamptz`

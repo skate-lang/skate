@@ -4,6 +4,8 @@
 import @skate.image [Image, InvalidImage, Fit];
 ```
 
+Needs no [grants](../tools/grants.md).
+
 Pictures: reading one from bytes, resizing it, and writing it back
 out, enough for thumbnails, with room for more.
 `import @skate.image [Image];`
@@ -11,8 +13,6 @@ out, enough for thumbnails, with room for more.
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Errors](#errors)
 
 **All names:** [`Fit`](#Fit) · [`Image`](#Image) · [`Image.parse`](#Image.parse) · [`InvalidImage`](#InvalidImage) · [`hasAlpha`](#Image.hasAlpha) · [`height`](#Image.height) · [`resize`](#Image.resize) · [`toJpeg`](#Image.toJpeg) · [`toPng`](#Image.toPng) · [`width`](#Image.width)
-
-Needs no [grants](../tools/grants.md).
 
 A thumbnail is three steps:
 `(try Image.parse(upload)).resize(320, 320, 'cover').toJpeg()`.

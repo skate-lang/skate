@@ -22,6 +22,8 @@ import @skate.errors [
 ];
 ```
 
+Needs no [grants](../tools/grants.md).
+
 Errors for general use, and the ones the language's own operations
 produce: `import @skate.errors [SimpleError];`. It also holds what
 every decoder reports with, a [`DecodeError`](#DecodeError) of [`Issue`](#Issue)s, and the
@@ -30,8 +32,6 @@ every decoder reports with, a [`DecodeError`](#DecodeError) of [`Issue`](#Issue)
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Errors](#errors)
 
 **All names:** [`ConfigurationError`](#ConfigurationError) · [`ConnectError`](#ConnectError) · [`DecodeError`](#DecodeError) · [`IndexOutOfRange`](#IndexOutOfRange) · [`InvalidBase32`](#InvalidBase32) · [`InvalidBase64`](#InvalidBase64) · [`InvalidDuration`](#InvalidDuration) · [`InvalidHex`](#InvalidHex) · [`InvalidNumber`](#InvalidNumber) · [`InvalidTimestamp`](#InvalidTimestamp) · [`InvalidUtf8`](#InvalidUtf8) · [`Issue`](#Issue) · [`MissingKey`](#MissingKey) · [`OutOfRange`](#OutOfRange) · [`Rule`](#Rule) · [`SimpleError`](#SimpleError) · [`Validator`](#Validator) · [`Validator.create`](#Validator.create) · [`check`](#Validator.check) · [`require`](#Validator.require)
-
-Needs no [grants](../tools/grants.md).
 
 ## Recipes {#recipes}
 

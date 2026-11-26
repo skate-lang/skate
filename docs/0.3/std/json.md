@@ -4,6 +4,8 @@
 import @skate.json [Json, InvalidJson];
 ```
 
+Needs no [grants](../tools/grants.md).
+
 JSON text to values and back: `Json.decode(Order, text)` reads JSON
 text as an `Order` and `Json.encode(Order, order)` writes it.
 `import @skate.json [Json];`
@@ -11,8 +13,6 @@ text as an `Order` and `Json.encode(Order, order)` writes it.
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Errors](#errors)
 
 **All names:** [`InvalidJson`](#InvalidJson) · [`Json`](#Json) · [`Json.decode`](#Json.decode) · [`Json.encode`](#Json.encode) · [`Json.fromData`](#Json.fromData) · [`isNull`](#Json.isNull) · [`keys`](#Json.keys) · [`readAs`](#Json.readAs)
-
-Needs no [grants](../tools/grants.md).
 
 ## Recipes {#recipes}
 

@@ -21,6 +21,8 @@ import @skate.crypto [
 ];
 ```
 
+Needs no [grants](../tools/grants.md).
+
 Cryptography: hashes, HMACs, passwords, encryption, one-time codes
 and signatures, one function or type for each job a web app has.
 `import @skate.crypto [hash, computeHmac, EncryptionKey];`
@@ -28,8 +30,6 @@ and signatures, one function or type for each job a web app has.
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Functions and constants](#functions-and-constants) · [Errors](#errors)
 
 **All names:** [`Digest`](#Digest) · [`EncryptionKey`](#EncryptionKey) · [`EncryptionKey.parse`](#EncryptionKey.parse) · [`HmacDigest`](#HmacDigest) · [`InvalidCiphertext`](#InvalidCiphertext) · [`InvalidKey`](#InvalidKey) · [`InvalidPasswordHash`](#InvalidPasswordHash) · [`InvalidSignature`](#InvalidSignature) · [`PasswordCheck`](#PasswordCheck) · [`SigningKey`](#SigningKey) · [`SigningKey.parse`](#SigningKey.parse) · [`Totp`](#Totp) · [`Totp.generate`](#Totp.generate) · [`Totp.parse`](#Totp.parse) · [`VerifyingKey`](#VerifyingKey) · [`VerifyingKey.parse`](#VerifyingKey.parse) · [`computeHmac`](#computeHmac) · [`createSetupLink`](#Totp.createSetupLink) · [`decrypt`](#EncryptionKey.decrypt) · [`encrypt`](#EncryptionKey.encrypt) · [`generateCode`](#Totp.generateCode) · [`hash`](#hash) · [`hashPassword`](#hashPassword) · [`isEqualInConstantTime`](#isEqualInConstantTime) · [`sign`](#SigningKey.sign) · [`toBase32`](#Totp.toBase32) · [`toPem`](#VerifyingKey.toPem) · [`verify` (Totp)](#Totp.verify) · [`verify` (VerifyingKey)](#VerifyingKey.verify) · [`verifyPassword`](#verifyPassword) · [`verifyingKey`](#SigningKey.verifyingKey)
-
-Needs no [grants](../tools/grants.md).
 
 Every algorithm is NIST-approved, and Skate's own choices follow
 CNSA 2.0 (AES-256, SHA-512). This is **not a FIPS 140-3 validated

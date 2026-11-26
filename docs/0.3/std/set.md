@@ -2,14 +2,14 @@
 
 Built in: never imported.
 
+Needs no [grants](../tools/grants.md).
+
 Sets: the `self` functions of `Set<$Item>`, items held once each,
 kept in the order they were added.
 
 **On this page:** [Functions and constants](#functions-and-constants)
 
 **All names:** [`Set.add`](#Set.add) · [`Set.difference`](#Set.difference) · [`Set.has`](#Set.has) · [`Set.intersection`](#Set.intersection) · [`Set.length`](#Set.length) · [`Set.remove`](#Set.remove) · [`Set.union`](#Set.union) · [`Set.values`](#Set.values)
-
-Needs no [grants](../tools/grants.md).
 
 `Set(…)` and `for` are built into the language
 ([*Collections and lookup*](../language/collections.md)). `add` and

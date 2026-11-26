@@ -4,6 +4,8 @@
 import @skate.http.status [Status];
 ```
 
+Needs no [grants](../../tools/grants.md).
+
 HTTP status codes by name, as associated constants on [`Status`](#Status):
 `response.setStatus(Status.notImplemented)`. They're plain
 `integer`s, so any other code works too. The standard codes (RFC
@@ -13,8 +15,6 @@ HTTP status codes by name, as associated constants on [`Status`](#Status):
 **On this page:** [Types](#types)
 
 **All names:** [`Status`](#Status) · [`Status.accepted`](#Status.accepted) · [`Status.badGateway`](#Status.badGateway) · [`Status.badRequest`](#Status.badRequest) · [`Status.conflict`](#Status.conflict) · [`Status.contentTooLarge`](#Status.contentTooLarge) · [`Status.continue`](#Status.continue) · [`Status.created`](#Status.created) · [`Status.expectationFailed`](#Status.expectationFailed) · [`Status.forbidden`](#Status.forbidden) · [`Status.found`](#Status.found) · [`Status.gatewayTimeout`](#Status.gatewayTimeout) · [`Status.gone`](#Status.gone) · [`Status.httpVersionNotSupported`](#Status.httpVersionNotSupported) · [`Status.internalServerError`](#Status.internalServerError) · [`Status.lengthRequired`](#Status.lengthRequired) · [`Status.methodNotAllowed`](#Status.methodNotAllowed) · [`Status.misdirectedRequest`](#Status.misdirectedRequest) · [`Status.movedPermanently`](#Status.movedPermanently) · [`Status.multipleChoices`](#Status.multipleChoices) · [`Status.noContent`](#Status.noContent) · [`Status.nonAuthoritativeInformation`](#Status.nonAuthoritativeInformation) · [`Status.notAcceptable`](#Status.notAcceptable) · [`Status.notFound`](#Status.notFound) · [`Status.notImplemented`](#Status.notImplemented) · [`Status.notModified`](#Status.notModified) · [`Status.ok`](#Status.ok) · [`Status.partialContent`](#Status.partialContent) · [`Status.paymentRequired`](#Status.paymentRequired) · [`Status.permanentRedirect`](#Status.permanentRedirect) · [`Status.preconditionFailed`](#Status.preconditionFailed) · [`Status.proxyAuthenticationRequired`](#Status.proxyAuthenticationRequired) · [`Status.rangeNotSatisfiable`](#Status.rangeNotSatisfiable) · [`Status.requestTimeout`](#Status.requestTimeout) · [`Status.resetContent`](#Status.resetContent) · [`Status.seeOther`](#Status.seeOther) · [`Status.serviceUnavailable`](#Status.serviceUnavailable) · [`Status.switchingProtocols`](#Status.switchingProtocols) · [`Status.temporaryRedirect`](#Status.temporaryRedirect) · [`Status.tooManyRequests`](#Status.tooManyRequests) · [`Status.unauthorized`](#Status.unauthorized) · [`Status.unprocessableContent`](#Status.unprocessableContent) · [`Status.unsupportedMediaType`](#Status.unsupportedMediaType) · [`Status.upgradeRequired`](#Status.upgradeRequired) · [`Status.uriTooLong`](#Status.uriTooLong)
-
-Needs no [grants](../../tools/grants.md).
 
 A refusal from [`@skate.http`](../http.md) carries its own status (a
 `NotFound` is a 404, and `response.answer(failed)` sends it), so a

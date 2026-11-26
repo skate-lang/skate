@@ -2,6 +2,8 @@
 
 Built in: never imported.
 
+Needs no [grants](../tools/grants.md).
+
 Bytes: the `self` functions of `bytes`, an immutable sequence of
 `u8` beside `string`, and reading bytes from hexadecimal, base64 and
 base32 text.
@@ -9,8 +11,6 @@ base32 text.
 **On this page:** [Functions and constants](#functions-and-constants)
 
 **All names:** [`bytes.fromBase32`](#bytes.fromBase32) · [`bytes.fromBase64`](#bytes.fromBase64) · [`bytes.fromHex`](#bytes.fromHex) · [`bytes.generateRandom`](#bytes.generateRandom) · [`bytes.length`](#bytes.length) · [`bytes.slice`](#bytes.slice) · [`bytes.toBase32`](#bytes.toBase32) · [`bytes.toBase64`](#bytes.toBase64) · [`bytes.toHex`](#bytes.toHex)
-
-Needs no [grants](../tools/grants.md).
 
 `bytes(text)` and `string(data)` are conversions, built into the
 language; `string(data)` gives a `Result`, since bytes needn't be

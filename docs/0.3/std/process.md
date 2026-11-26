@@ -4,6 +4,8 @@
 import @skate.process [Environment, ProfileParameters, readProfileName, Timers, Shared];
 ```
 
+Needs no [grants](../tools/grants.md).
+
 The process: what the operating system handed it (its environment
 variables), the parameters of the profile it runs under, and what it
 keeps between requests (timers and shared values).
@@ -12,8 +14,6 @@ keeps between requests (timers and shared values).
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Functions and constants](#functions-and-constants)
 
 **All names:** [`Environment`](#Environment) · [`Environment.decode`](#Environment.decode) · [`Environment.read`](#Environment.read) · [`ProfileParameters`](#ProfileParameters) · [`ProfileParameters.decode`](#ProfileParameters.decode) · [`ProfileParameters.read`](#ProfileParameters.read) · [`Shared`](#Shared) · [`Shared.create`](#Shared.create) · [`Timers`](#Timers) · [`Timers.create`](#Timers.create) · [`cancel`](#Timers.cancel) · [`get`](#Shared.get) · [`readProfileName`](#readProfileName) · [`set` (Shared)](#Shared.set) · [`set` (Timers)](#Timers.set)
-
-Needs no [grants](../tools/grants.md).
 
 ## Recipes {#recipes}
 

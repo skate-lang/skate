@@ -2,14 +2,14 @@
 
 Built in: never imported.
 
+Needs no [grants](../tools/grants.md).
+
 The built-in `Result` type's companion: the abstract [`Error`](#Error) that
 every error type extends.
 
 **On this page:** [Errors](#errors)
 
 **All names:** [`Error`](#Error)
-
-Needs no [grants](../tools/grants.md).
 
 `Result`, `ok`, `failure`, `try` and `fail` are built into the
 language ([*Errors*](../language/errors.md)); the error types the

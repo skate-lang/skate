@@ -4,6 +4,8 @@
 import @skate.network [IpAddress, InvalidAddress];
 ```
 
+Needs no [grants](../tools/grants.md).
+
 Addresses on a network: [`IpAddress`](#IpAddress), one type for both IPv4 and
 IPv6, so code that keeps or compares addresses (an allowlist, a
 database's host, a rate limit's key) needn't know which family a
@@ -12,8 +14,6 @@ value is in. `import @skate.network [IpAddress];`
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Errors](#errors)
 
 **All names:** [`@compare(IpAddress,IpAddress)`](#@compare(IpAddress,IpAddress)) · [`@toString(IpAddress)`](#@toString(IpAddress)) · [`InvalidAddress`](#InvalidAddress) · [`IpAddress`](#IpAddress) · [`IpAddress.parse`](#IpAddress.parse) · [`bytes`](#IpAddress.bytes) · [`version`](#IpAddress.version)
-
-Needs no [grants](../tools/grants.md).
 
 `IpAddress.parse('203.0.113.9')` and `IpAddress.parse('2001:db8::1')`
 give an `IpAddress`; `{address}` in a template writes it back in its

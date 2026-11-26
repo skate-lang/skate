@@ -22,6 +22,9 @@ import @skate.test [
 ];
 ```
 
+Needs each path in [`test`](#test)'s `files` in
+[`[files] read` or `write`](../tools/grants.md#files).
+
 Writing tests in `*.test.sk8` files: [`test`](#test), [`describe`](#describe) and the
 assertions, and the stand-ins a test uses for the network, the
 clock, programs and channels.
@@ -30,9 +33,6 @@ clock, programs and channels.
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Functions and constants](#functions-and-constants)
 
 **All names:** [`EventStreamClient`](#EventStreamClient) · [`LogEntry`](#LogEntry) · [`WebSocketClient`](#WebSocketClient) · [`advanceTime`](#advanceTime) · [`assert`](#assert) · [`assertEqual`](#assertEqual) · [`close` (EventStreamClient)](#EventStreamClient.close) · [`close` (WebSocketClient)](#WebSocketClient.close) · [`closed` (EventStreamClient)](#EventStreamClient.closed) · [`closed` (WebSocketClient)](#WebSocketClient.closed) · [`connectEventStream`](#connectEventStream) · [`connectWebSocket`](#connectWebSocket) · [`createResponse`](#createResponse) · [`describe`](#describe) · [`intercept`](#intercept) · [`interceptChannels`](#interceptChannels) · [`interceptCommand`](#interceptCommand) · [`loseMessages`](#loseMessages) · [`readLog`](#readLog) · [`readRequests`](#readRequests) · [`received` (EventStreamClient)](#EventStreamClient.received) · [`received` (WebSocketClient)](#WebSocketClient.received) · [`receivedBytes`](#WebSocketClient.receivedBytes) · [`response` (EventStreamClient)](#EventStreamClient.response) · [`response` (WebSocketClient)](#WebSocketClient.response) · [`sendBytes`](#WebSocketClient.sendBytes) · [`sendText`](#WebSocketClient.sendText) · [`test`](#test)
-
-Needs each path in [`test`](#test)'s `files` in
-[`[files] read` or `write`](../tools/grants.md#files).
 
 How test files are found and run is in
 [*Test files*](../language/files-and-imports.md#test-files), and the

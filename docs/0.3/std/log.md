@@ -4,14 +4,14 @@
 import @skate.log [Level, Log, log];
 ```
 
+Needs no [grants](../tools/grants.md).
+
 The log: what a program tells whoever runs it.
 `import @skate.log [log, Log];`
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Functions and constants](#functions-and-constants)
 
 **All names:** [`Level`](#Level) · [`Log`](#Log) · [`log`](#log)
-
-Needs no [grants](../tools/grants.md).
 
 `` log('debug', `read {entries.length} entries`); `` writes one
 entry. Under `skate serve` it goes to the server's log on standard

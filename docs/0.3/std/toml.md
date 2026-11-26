@@ -4,6 +4,8 @@
 import @skate.toml [Toml, InvalidToml];
 ```
 
+Needs no [grants](../tools/grants.md).
+
 TOML text read into values of a type: `Toml.decode(Settings, text)`
 reads a `Settings`. TOML is for files people write, such as a site's
 table of contents; a file a program writes is JSON
@@ -12,8 +14,6 @@ table of contents; a file a program writes is JSON
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Errors](#errors)
 
 **All names:** [`InvalidToml`](#InvalidToml) · [`Toml`](#Toml) · [`Toml.decode`](#Toml.decode)
-
-Needs no [grants](../tools/grants.md).
 
 ## Recipes {#recipes}
 

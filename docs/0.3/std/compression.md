@@ -10,6 +10,8 @@ import @skate.compression [
 ];
 ```
 
+Needs no [grants](../tools/grants.md).
+
 Compression: making bytes smaller, and reading them back, with two
 functions and the format named at every call.
 `import @skate.compression [compress, decompress];`
@@ -17,8 +19,6 @@ functions and the format named at every call.
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Functions and constants](#functions-and-constants) · [Errors](#errors)
 
 **All names:** [`CompressionFormat`](#CompressionFormat) · [`CompressionLevel`](#CompressionLevel) · [`DecompressError`](#DecompressError) · [`compress`](#compress) · [`decompress`](#decompress)
-
-Needs no [grants](../tools/grants.md).
 
 What it can't do: read or write archives (zip, tar), work on data too
 large to hold in memory, or tell which format some bytes are in.

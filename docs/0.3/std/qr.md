@@ -4,14 +4,14 @@
 import @skate.qr [Correction, QrCode, QrTooLong];
 ```
 
+Needs no [grants](../tools/grants.md).
+
 QR codes (ISO/IEC 18004): text in, a square of dark and light
 modules out, drawn as an SVG for a page. `import @skate.qr [QrCode];`
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Errors](#errors)
 
 **All names:** [`Correction`](#Correction) · [`QrCode`](#QrCode) · [`QrCode.encode`](#QrCode.encode) · [`QrTooLong`](#QrTooLong) · [`modules`](#QrCode.modules) · [`toSvg`](#QrCode.toSvg)
-
-Needs no [grants](../tools/grants.md).
 
 The case it's for is the TOTP setup page, where an authenticator app
 scans the `otpauth://` link `createSetupLink` gives; tickets, payment

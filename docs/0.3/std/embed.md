@@ -4,6 +4,8 @@
 import @skate.embed [EmbeddedFile, embedFile, embedFiles];
 ```
 
+Needs no [grants](../tools/grants.md).
+
 Files made part of the program: a stylesheet, a script, an icon, a
 test's sample picture, a site's pages.
 `import @skate.embed [embedFile, embedFiles];`
@@ -11,8 +13,6 @@ test's sample picture, a site's pages.
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Functions and constants](#functions-and-constants)
 
 **All names:** [`EmbeddedFile`](#EmbeddedFile) · [`contents`](#EmbeddedFile.contents) · [`embedFile`](#embedFile) · [`embedFiles`](#embedFiles) · [`hash`](#EmbeddedFile.hash) · [`name`](#EmbeddedFile.name) · [`path`](#EmbeddedFile.path)
-
-Needs no [grants](../tools/grants.md).
 
 **An embedded file is part of the program's source, and is read when
 the program is compiled.** `skate serve` on a project compiles it

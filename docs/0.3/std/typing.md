@@ -4,14 +4,14 @@
 import @skate.typing [opaque];
 ```
 
+Needs no [grants](../tools/grants.md).
+
 Type operations: things written in a type's place that the language
 works out at compile time. `import @skate.typing [opaque];`
 
 **On this page:** [Functions and constants](#functions-and-constants)
 
 **All names:** [`opaque`](#opaque)
-
-Needs no [grants](../tools/grants.md).
 
 These are called like functions and are not functions: each
 occurrence of `opaque(B)` makes its own type, which no function can

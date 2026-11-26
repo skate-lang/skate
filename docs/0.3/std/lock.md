@@ -4,6 +4,8 @@
 import @skate.lock [Lock, LockBusy];
 ```
 
+Needs no [grants](../tools/grants.md).
+
 A lock by key across the requests of one process: for a change that
 must not run twice at once, such as a session being saved, a payment
 being taken or a counter being raised. `import @skate.lock [Lock];`
@@ -11,8 +13,6 @@ being taken or a counter being raised. `import @skate.lock [Lock];`
 **On this page:** [Types](#types) · [Errors](#errors)
 
 **All names:** [`Lock`](#Lock) · [`Lock.acquire`](#Lock.acquire) · [`LockBusy`](#LockBusy) · [`held`](#Lock.held) · [`release`](#Lock.release)
-
-Needs no [grants](../tools/grants.md).
 
 ```sk8
 import @skate.timestamp [Duration];

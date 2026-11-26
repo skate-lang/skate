@@ -4,6 +4,8 @@
 import @skate.markdown [renderMarkdown, Heading, listHeadings];
 ```
 
+Needs no [grants](../tools/grants.md).
+
 Text written in Markdown (a README, a comment, a help page) rendered
 as [`Html`](html.md#Html) for a page: `import @skate.markdown [renderMarkdown];`.
 [`listHeadings`](#listHeadings) gives the same text's headings, for a page's table of
@@ -12,8 +14,6 @@ contents.
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Functions and constants](#functions-and-constants)
 
 **All names:** [`Heading`](#Heading) · [`listHeadings`](#listHeadings) · [`renderMarkdown`](#renderMarkdown)
-
-Needs no [grants](../tools/grants.md).
 
 Rendering needs no capability: it's work on the text, and nothing in
 it is fetched. CommonMark's own examples run against it in
