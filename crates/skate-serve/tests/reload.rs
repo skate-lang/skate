@@ -1,7 +1,7 @@
 //! Reloading a running server, the real program against a project in a
 //! temporary directory, in the foreground and with `-d` (decisions:
 //! *Serving: startup & reload*, and the reload part of *Daemon mode and
-//! server control*; `docs/0.3/tools/reloading.md`). What a reload
+//! server control*; `docs/0.4/tools/reloading.md`). What a reload
 //! does to the WebSockets the server holds is in `websocket.rs`. Every
 //! test holds a [`Cleanup`] before it starts a server, which kills
 //! whatever is still running from the project's directory when the test

@@ -1,5 +1,5 @@
 //! `ConnectionGroups` in a real server, spoken to by a raw client
-//! (decisions: *WebSockets and pub/sub*, 13 and 29; `docs/0.3/std/http.md`,
+//! (decisions: *WebSockets and pub/sub*, 13 and 29; `docs/0.4/std/http.md`,
 //! "Groups of connections"): a send in one run reaches connections
 //! whose events ran on other workers; sending runs no code per member,
 //! so a thousand members have the message while the only worker is

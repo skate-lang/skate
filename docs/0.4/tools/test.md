@@ -1,0 +1,5 @@
+# skate test
+
+**`skate test [path/to/skate.toml]`** runs the project's tests, the project written as a path as [`skate serve`](serve.md) takes it (`./guestbook`, not `guestbook`, which is refused with that fix); a `.sk8r` holds no tests, and is refused.
+
+**Each test runs with a fresh temporary folder as its working directory**, from the system's call for a unique one, so tests running side by side never share it. A relative path it opens, and every relative `[files]` entry, starts there rather than at the profile's `workingDirectory`, so a test makes the files it needs (`FileWriter.open('a.txt', 'create')`, a SQLite file) and nothing leaks between tests or into the project: two tests writing `a.txt` each see only their own. **It holds the layout a deployment has: every folder `[files]` lists (ending in `/`, `uploads/`, nested ones too) is there, empty**, and nothing else. The folder is made when the test first resolves a path, and removed when it ends, unless the test failed: then it's kept as the test left it, and the report shows where (`its files: /tmp/skate-test-…`, and `folder` in `--format json`).

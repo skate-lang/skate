@@ -65,7 +65,7 @@ const ON_PURPOSE: &[(&str, usize, &str)] = &[
         "the server refusing an old `main`",
     ),
     (
-        "docs/0.3/tools/check.md",
+        "docs/0.4/tools/check.md",
         1,
         "names what `skate check` refuses",
     ),

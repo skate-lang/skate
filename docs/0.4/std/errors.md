@@ -1,0 +1,316 @@
+# @skate.errors
+
+```sk8
+import @skate.errors [
+    SimpleError,
+    OutOfRange,
+    MissingKey,
+    IndexOutOfRange,
+    InvalidUtf8,
+    InvalidHex,
+    InvalidBase64,
+    InvalidBase32,
+    InvalidNumber,
+    ConfigurationError,
+    ConnectError,
+    Issue,
+    DecodeError,
+    Rule,
+    Validator,
+    InvalidDuration,
+    InvalidTimestamp,
+];
+```
+
+Needs no [grants](../tools/grants.md).
+
+Errors for general use, and the ones the language's own operations
+produce: `import @skate.errors [SimpleError];`. It also holds what
+every decoder reports with, a [`DecodeError`](#DecodeError) of [`Issue`](#Issue)s, and the
+[`Validator`](#Validator) that states rules beyond a type.
+
+**On this page:** [Recipes](#recipes) · [Types](#types) · [Errors](#errors)
+
+**All names:** [`ConfigurationError`](#ConfigurationError) · [`ConnectError`](#ConnectError) · [`DecodeError`](#DecodeError) · [`IndexOutOfRange`](#IndexOutOfRange) · [`InvalidBase32`](#InvalidBase32) · [`InvalidBase64`](#InvalidBase64) · [`InvalidDuration`](#InvalidDuration) · [`InvalidHex`](#InvalidHex) · [`InvalidNumber`](#InvalidNumber) · [`InvalidTimestamp`](#InvalidTimestamp) · [`InvalidUtf8`](#InvalidUtf8) · [`Issue`](#Issue) · [`MissingKey`](#MissingKey) · [`OutOfRange`](#OutOfRange) · [`Rule`](#Rule) · [`SimpleError`](#SimpleError) · [`Validator`](#Validator) · [`Validator.create`](#Validator.create) · [`check`](#Validator.check) · [`require`](#Validator.require)
+
+## Recipes {#recipes}
+
+#### Rules beyond the type {#validators}
+
+**Rules beyond the type are a [`Validator`](#Validator)**, written against the
+type rather than a value, so they can live in a file of their own.
+Each [`Validator.require`](#Validator.require) gives back a new validator, so they chain
+and can be a top-level constant:
+
+```sk8
+type NewEntry = { name: string };
+
+constant entryRules = Validator.create(NewEntry)
+    .require('/name', (entry) => entry.name.trim().length > 0, "can't be empty");
+```
+
+**A decoder takes them**, `request.decodeJson(NewEntry, rules =
+entryRules)`, and checks them once the body fits its type: every
+broken rule is an issue of the same `InvalidBody`. Elsewhere,
+`try entryRules.check(value, DecodeError)` fails with the error type
+named (one whose only fields are `issues` and `truncated`). Rules run
+only on a value that fits, so a shape mismatch and a broken rule
+aren't reported together. Every decoder takes `rules` and
+`maxIssues`, except a database read's, whose row has only so many
+columns.
+
+## Types {#types}
+
+### Issue {#Issue}
+
+```sk8
+type Issue = {
+    path: string,
+    reason: string,
+}
+```
+
+One thing wrong with a value that was read: `path` says where, a
+JSON Pointer into the value (`/lines/0/price`, or the empty string
+for the whole of it) or a bare name where there's no document (a
+variable, `PORT`, or a column, `created_at`), and `reason` what's
+wrong there (``should be `integer`, but it's the string "x"``, or a
+rule's own reason).
+
+### Rule {#Rule}
+
+```sk8
+type Rule<$Value> = {
+    path: string,
+    holds: (value: $Value) => boolean,
+    reason: string,
+}
+```
+
+One rule of a [`Validator`](#Validator): what must hold of the value, where in it
+to report, and why.
+
+### Validator {#Validator}
+
+```sk8
+type Validator<$Value> = {
+    rules: Rule<$Value>[],
+}
+```
+
+Rules for values of one type, written against the type rather than
+a value, so they can be kept in a file of their own and reused
+(the file's own documentation has an example). Run them on a value
+with [`Validator.check`](#Validator.check), or hand them to a decoder:
+`request.decodeJson(NewEntry, rules = entryRules)` reads the body and
+then checks it, and every broken rule is an issue of the one error.
+
+#### Validator.create {#Validator.create}
+
+```sk8
+constant Validator.create = ($Value: type): Validator<$Value>
+```
+
+A validator for values of `$Value`, with no rules yet.
+
+#### require {#Validator.require}
+
+```sk8
+constant require = (self: Validator<$Value>, path: string, holds: (value: $Value) => boolean, reason: string): Validator<$Value>
+```
+
+A copy with one more rule: `holds` must be true of the value, or the
+check reports `reason` at `path`. It copies rather than changes, so a
+validator can be a top-level constant and the calls chain.
+
+#### check {#Validator.check}
+
+```sk8
+constant check = (self: Validator<$Value>, value: $Value, $Failure: type extends DecodeError): Result<void, $Failure>
+```
+
+Every rule run on `value`: success if all hold, otherwise a failure
+of the type asked for (`InvalidBody` for a request's body, which
+answers 422; [`DecodeError`](#DecodeError) anywhere else) holding every broken rule.
+
+## Errors {#errors}
+
+### SimpleError {#SimpleError}
+
+```sk8
+type SimpleError extends Error = {
+    reason: string,
+    getter message: string,
+}
+```
+
+A one-off error, when no specific type is worth declaring: `reason`
+is its message.
+
+### OutOfRange {#OutOfRange}
+
+```sk8
+type OutOfRange extends Error = {
+    value: string,
+    target: string,
+    getter message: string,
+}
+```
+
+A number didn't fit the type it was converted to: `try u8(count)`.
+
+### MissingKey {#MissingKey}
+
+```sk8
+type MissingKey extends Error = {
+    key: string,
+    getter message: string,
+}
+```
+
+`map.lookup(key)` found no entry for the key.
+
+### IndexOutOfRange {#IndexOutOfRange}
+
+```sk8
+type IndexOutOfRange extends Error = {
+    index: integer,
+    length: integer,
+    getter message: string,
+}
+```
+
+`items.lookup(index)` was outside the array.
+
+### InvalidUtf8 {#InvalidUtf8}
+
+```sk8
+type InvalidUtf8 extends Error = {
+    byte: integer,
+    getter message: string,
+}
+```
+
+Bytes that aren't valid UTF-8, so they can't be read as a `string`:
+`byte` is where the first bad one is.
+
+### InvalidHex {#InvalidHex}
+
+```sk8
+type InvalidHex extends Error = {
+    at: integer,
+    reason: string,
+    getter message: string,
+}
+```
+
+Text that `bytes.fromHex` couldn't read as hexadecimal: `at` is the
+character that stopped it, counting from 0, and `reason` says why.
+The text isn't kept, since what's decoded is often a secret.
+
+### InvalidBase64 {#InvalidBase64}
+
+```sk8
+type InvalidBase64 extends Error = {
+    at: integer,
+    reason: string,
+    getter message: string,
+}
+```
+
+Text that `bytes.fromBase64` couldn't read as base64: `at` is the
+character that stopped it, or the length when the padding is wrong.
+The text isn't kept, as for [`InvalidHex`](#InvalidHex).
+
+### InvalidBase32 {#InvalidBase32}
+
+```sk8
+type InvalidBase32 extends Error = {
+    at: integer,
+    reason: string,
+    getter message: string,
+}
+```
+
+Text that `bytes.fromBase32` couldn't read as base32, as for
+[`InvalidBase64`](#InvalidBase64).
+
+### InvalidNumber {#InvalidNumber}
+
+```sk8
+type InvalidNumber extends Error = {
+    text: string,
+    target: string,
+    getter message: string,
+}
+```
+
+Text that isn't the number it was read as: `integer.parse('12a')`.
+
+### ConfigurationError {#ConfigurationError}
+
+```sk8
+type ConfigurationError extends Error = {
+    reason: string,
+    getter message: string,
+}
+```
+
+A service's settings can't work, found by `Type.configure(…)`:
+`Database.configure('postgress://…')`.
+
+### ConnectError {#ConnectError}
+
+```sk8
+type ConnectError extends Error = {
+    target: string,
+    reason: string,
+    getter message: string,
+}
+```
+
+Connecting to a service failed: by `.connect()`, or on first use.
+
+### DecodeError {#DecodeError}
+
+```sk8
+type DecodeError extends Error = {
+    issues: Issue[],
+    truncated: boolean = false,
+    getter message: string,
+}
+```
+
+Data didn't fit the type it was read as, or broke a rule a
+[`Validator`](#Validator) states: every issue found, in the order of the type's
+fields. A decoder stops after `maxIssues` (100 by default), and then
+`truncated` is `true`: there was more wrong than `issues` holds.
+
+### InvalidDuration {#InvalidDuration}
+
+```sk8
+type InvalidDuration extends Error = {
+    text: string,
+    reason: string,
+    getter message: string,
+}
+```
+
+Text that isn't a duration in either accepted form (`14d`, `1h30m`,
+or ISO 8601's `PT1H30M`): `reason` says why and lists both forms.
+
+### InvalidTimestamp {#InvalidTimestamp}
+
+```sk8
+type InvalidTimestamp extends Error = {
+    text: string,
+    reason: string,
+    getter message: string,
+}
+```
+
+Text wasn't an instant: `reason` says why, `text` is what was read.
+A missing offset is the usual cause: text without one doesn't say
+where it was local to.
+
+Source: `packages/skate/errors.sk8`

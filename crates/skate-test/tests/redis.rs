@@ -260,7 +260,7 @@ fn run_example(name: &str, host: &str) -> (String, i32) {
     )
 }
 
-/// The chat of `docs/0.3/guides/chat.md`, on a real Redis, which
+/// The chat of `docs/0.4/guides/chat.md`, on a real Redis, which
 /// keeps its sessions, its channels intercepted: a line reaches the room
 /// and nobody else, a visitor with no session is refused, a sign-out
 /// closes that visitor's connections and an open one keeps its session
@@ -274,7 +274,7 @@ fn the_chat_runs_on_a_real_server() {
     assert!(report.contains("4 passed"), "{report}");
 }
 
-/// The inbox of `docs/0.3/std/broadcast.md`, the same primitives
+/// The inbox of `docs/0.4/std/broadcast.md`, the same primitives
 /// arranged nothing like `@skate.broadcast`, on a real Redis, which
 /// keeps who is online: a notification reaches its user's connections
 /// only, a user's channel is listened to only while they have one, the

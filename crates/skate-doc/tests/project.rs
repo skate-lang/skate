@@ -228,7 +228,7 @@ fn a_librarys_files_are_named_by_the_package() {
     write(
         &folder,
         "skate.toml",
-        "[project]\nskate = '0.3'\n\n[package]\nname = '@acme.billing'\nversion = '0.1.0'\n\
+        "[project]\nskate = '0.4'\n\n[package]\nname = '@acme.billing'\nversion = '0.1.0'\n\
          exports = ['index', 'money']\n",
     );
     write(
@@ -314,7 +314,7 @@ fn a_project_whose_settings_have_errors_has_no_page() {
     write(
         &folder,
         "skate.toml",
-        "[project]\nskate = '0.3'\n\n[files]\nread = 3\n",
+        "[project]\nskate = '0.4'\n\n[files]\nread = 3\n",
     );
     let refusal = render_page(&folder.join("src/index.sk8"), 1).unwrap_err();
     assert_eq!(
