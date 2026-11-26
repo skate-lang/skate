@@ -771,7 +771,6 @@ export constant main = (): void => {
     );
 }
 
-/// Refusals of what was named: a test file, a file outside the source
 /// A script's name means the nearest `skate.toml` above the shell's
 /// folder, whatever its `source` holds: from a repository's `corpus/`,
 /// outside its root project's `source = 'tools'`, `skate run echo` is
@@ -807,7 +806,8 @@ fn a_name_is_the_nearest_project_s_wherever_its_source_is() {
     );
 }
 
-/// folder, an unknown profile, and a file that exports no `main`.
+/// Refusals of what was named: a test file, an unknown profile, and a
+/// file that exports no `main`.
 #[test]
 fn what_cant_be_run_is_refused() {
     let dir = project(
@@ -819,23 +819,12 @@ fn what_cant_be_run_is_refused() {
                 "src/lib/sums.test.sk8",
                 "import @skate.test [test];\ntest('x', () => {});\n",
             ),
-            (
-                "bin/outside.sk8",
-                "export constant main = (): void => {};\n",
-            ),
         ],
     );
     let output = run(dir.path(), &["src/lib/sums.test.sk8"]);
     assert_eq!(output.status.code(), Some(2));
     assert!(
         stderr(&output).contains("run by `skate test`"),
-        "{}",
-        stderr(&output)
-    );
-    let output = run(dir.path(), &["bin/outside.sk8"]);
-    assert_eq!(output.status.code(), Some(2));
-    assert!(
-        stderr(&output).contains("outside the project's source folder"),
         "{}",
         stderr(&output)
     );
@@ -1091,6 +1080,68 @@ fn a_flag_for_a_file_the_table_names_is_refused() {
         stderr(&output)
     );
     assert!(!dir.path().join("other.log").exists());
+}
+
+/// Opens the database at the path it's given, which only a grant allows.
+const OPEN: &str = "import @skate.io [print];
+import @skate.sql [sql, Database];
+
+export constant main = (path: string): Result<void, Error> => {
+    constant db = try Database.configure(`sqlite:{path}`);
+    try db.execute(sql`CREATE TABLE IF NOT EXISTS notes (text TEXT)`);
+    print('opened');
+};
+";
+
+/// A file outside its project's `source` is no project's, so it runs on
+/// its own, as a file with no `skate.toml` above it does: it opens the
+/// database the project grants, by the same full path, no more than a
+/// file in no project can, while a script under `src/` opens it.
+// describes: "tools/run"
+#[test]
+fn a_file_outside_its_projects_source_runs_on_its_own() {
+    let dir = project(
+        "[files]\nwrite = ['notes.sqlite']\n",
+        &[("src/scripts/open.sk8", OPEN), ("bin/open.sk8", OPEN)],
+    );
+    let database = dir.path().canonicalize().unwrap().join("notes.sqlite");
+    let database = database.to_str().unwrap();
+    let output = run(dir.path(), &["bin/open.sk8", database]);
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "");
+    assert!(
+        stderr(&output).contains("so the program may not open it"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(!dir.path().join("notes.sqlite").exists());
+    let output = run(dir.path(), &["src/scripts/open.sk8", database]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "opened\n");
+    assert!(dir.path().join("notes.sqlite").is_file());
+}
+
+/// The project a file runs in is the one whose `source` holds it, which
+/// may be further up than the nearest `skate.toml`: a file in `tools/`,
+/// beside `tools/skate.toml` (whose `source` is `src`), is the root
+/// project's, with `source = 'tools'`, and has the root's grant.
+// describes: "tools/run"
+#[test]
+fn a_file_runs_in_the_project_whose_source_holds_it() {
+    let dir = project(
+        "source = 'tools'\n\n[files]\nwrite = ['notes.sqlite']\n",
+        &[
+            ("tools/open.sk8", OPEN),
+            (
+                "tools/skate.toml",
+                &format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+            ),
+        ],
+    );
+    let output = run(&dir.path().join("tools"), &["./open.sk8", "notes.sqlite"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "opened\n");
+    assert!(dir.path().join("notes.sqlite").is_file());
 }
 
 /// A file with no `skate.toml` above it runs on its own, with no grants.

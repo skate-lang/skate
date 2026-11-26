@@ -304,10 +304,10 @@ fn from_source(named: &str, output: &Output) -> Result<Found, Stop> {
                 shown_cwd()
             )));
         }
-        // The nearest, not the project claiming the file: a script
-        // outside its project's source folder is refused below, saying
-        // where to move it, rather than run on its own with no grants.
-        let config = Project::find_nearest_config(&path).map_err(Stop::Failed)?;
+        // The project whose `source` holds the file, which may be one
+        // further up than the nearest `skate.toml`; a file no project
+        // claims runs on its own.
+        let config = Project::find_config(&path).map_err(Stop::Failed)?;
         (path, config, None)
     } else {
         let here = std::env::current_dir().map_err(|e| Stop::Failed(e.to_string()))?;
@@ -348,21 +348,6 @@ fn from_source(named: &str, output: &Output) -> Result<Found, Stop> {
                 .iter()
                 .find(|s| s.path.canonicalize().ok().as_ref() == Some(&canonical))
                 .map(|s| s.settings.name.clone());
-            let source = project
-                .source_root
-                .canonicalize()
-                .unwrap_or_else(|_| project.source_root.clone());
-            if !canonical.starts_with(&source) {
-                return Err(Stop::Usage(format!(
-                    "{named} is outside the project's source folder, {}: a script is one of the project's files, under it, so it can import the rest. Move it there, for example to {}",
-                    project.source_root.display(),
-                    project
-                        .source_root
-                        .join("scripts")
-                        .join(path.file_name().unwrap_or_default())
-                        .display()
-                )));
-            }
             (path, name)
         }
     };
@@ -382,7 +367,7 @@ fn from_source(named: &str, output: &Output) -> Result<Found, Stop> {
     })
 }
 
-/// A script with no `skate.toml` above it: a program of one file, under
+/// A script no project claims: a program of one file, under
 /// the built-in profiles, with no grants.
 fn standalone(path: &Path, named: &str, output: &Output) -> Result<Found, Stop> {
     let (compiled, program) = match skate_program::compile_file(path) {
