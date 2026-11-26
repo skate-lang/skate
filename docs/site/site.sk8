@@ -63,18 +63,20 @@ export type Version = {
 
 /// A page at one of its addresses: the version it belongs to, the
 /// prefix it's served under (`0.3`, `latest` or `next`), and the `ETag`
-/// it's sent with.
+/// it's sent with, a hash of the whole document the layout makes of it.
 export type Served = { minor: string, prefix: string, page: RenderedPage, etag: string };
 
 /// The whole site: its versions, newest first; the newest released one,
 /// served at `/latest/` too; the unreleased one main carries, at
-/// `/next/` too; where `/` redirects; and every page by its URL path.
+/// `/next/` too; where `/` redirects; every page by its URL path; and
+/// what puts a page in the layout, for a request.
 export type Site = {
     versions: Version[],
     latest: string | null,
     next: string | null,
     home: string,
     pages: Map<string, Served>,
+    fillLayout: (site: Site, served: Served) => Html,
 };
 
 /// A folder of the docs whose name isn't a minor version, `0.3`.
@@ -278,12 +280,18 @@ constant readVersion = (source: Source): Result<Version, Error> => {
     );
 };
 
-/// The site made from `sources`, one per version's folder. `siteHash`
-/// stands for everything the pages are made from, so a page's `ETag`
-/// changes whenever any of it does. A version whose folder isn't a
-/// minor version, a page listed and missing, one with no title, or a
-/// link to a page that isn't written stops the load.
-export constant buildSite = (sources: Source[], siteHash: bytes): Result<Site, Error> => {
+/// The site made from `sources`, one per version's folder, with
+/// `fillLayout` putting a page in the layout for each request. Each
+/// page is put in it once here too, to hash: its `ETag` is that hash,
+/// so it changes whenever the document sent does, whatever changed it:
+/// a page, the site's code, the link rewriter, or the Markdown or HTML
+/// of a new Skate. A version whose folder isn't a minor version, a page
+/// listed and missing, one with no title, or a link to a page that
+/// isn't written stops the load.
+export constant buildSite = (
+    sources: Source[],
+    fillLayout: (site: Site, served: Served) => Html,
+): Result<Site, Error> => {
     mutable versions: Version[] = [];
     for (constant source in sources) {
         versions.push(try readVersion(source));
@@ -293,7 +301,12 @@ export constant buildSite = (sources: Source[], siteHash: bytes): Result<Site, E
     constant latest = versions.find((version) => version.released != null)?.minor;
     constant newest = versions[0];
     constant next = (newest != null && newest.released == null) ? newest.minor : null;
+    constant home = (latest == null) ? '/next/' : '/latest/';
 
+    // The layout reads neither the pages by path, which are what's
+    // being made here, nor a page's ETag, which is made from the
+    // layout: each is left empty for the fill that's hashed.
+    constant laidOut = Site({ versions, latest, next, home, pages: Map(), fillLayout });
     mutable pages: Map<string, Served> = Map();
     for (constant version in versions) {
         mutable prefixes = [version.minor];
@@ -306,7 +319,8 @@ export constant buildSite = (sources: Source[], siteHash: bytes): Result<Site, E
         for (constant prefix in prefixes) {
             for (constant page in version.pages) {
                 constant path = writePath(prefix, page.id, version.contents.introduction);
-                constant digest = hash(siteHash + bytes(path), 'sha256');
+                constant untagged = Served({ minor: version.minor, prefix, page, etag: '' });
+                constant digest = hash(bytes(`{fillLayout(laidOut, untagged)}`), 'sha256');
                 pages.set(
                     path,
                     Served({
@@ -319,9 +333,7 @@ export constant buildSite = (sources: Source[], siteHash: bytes): Result<Site, E
             }
         }
     }
-    return ok(
-        Site({ versions, latest, next, home: (latest == null) ? '/next/' : '/latest/', pages }),
-    );
+    return ok(Site({ versions, latest, next, home, pages, fillLayout }));
 };
 
 /// The version a page belongs to.

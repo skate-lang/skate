@@ -4,10 +4,13 @@
 // one, an older one and an unreleased one. `index.test.sk8` serves the
 // real folders, with nothing a release changes.
 
+import @skate.crypto [hash];
+import @skate.html [Html, html];
 import @skate.http [Headers, Request, Response];
 import @skate.test [assert, assertEqual, createResponse, describe, test];
 import index [respond];
-import site [buildSite, compareMinors, PageText, Site, Source];
+import layout [renderPage];
+import site [buildSite, compareMinors, PageText, Served, Site, Source];
 
 // One version's contents: a part read in order, with a page not written
 // yet between two that are and a second group after them, and a part
@@ -56,7 +59,8 @@ constant writePages = (): PageText[] => [
 // Three versions: 0.2, released and older; 0.9, the newest released;
 // and 0.10, the one main carries, which `0.10` written as text would
 // put before `0.9`. 0.2 has `reference/old` in place of `reference/b`.
-constant createSite = (): Site => {
+// The pages go in the site's own layout, unless a test says otherwise.
+constant createSite = (fillLayout: (site: Site, served: Served) => Html = renderPage): Site => {
     constant older = Source({
         minor: '0.2',
         contents: writeContents(
@@ -79,7 +83,7 @@ constant createSite = (): Site => {
         contents: writeContents('0.10', null),
         pages: writePages(),
     });
-    return buildSite([older, unreleased, latest], bytes('the files')) ?? panic('the site builds');
+    return buildSite([older, unreleased, latest], fillLayout) ?? panic('the site builds');
 };
 
 constant get = (site: Site, path: string, ifNoneMatch: string = ''): Response => {
@@ -111,7 +115,7 @@ constant createUnreleasedSite = (): Site => {
         contents: writeContents('0.10', null),
         pages: writePages(),
     });
-    return buildSite([only], bytes('the files')) ?? panic('the site builds');
+    return buildSite([only], renderPage) ?? panic('the site builds');
 };
 
 describe('/', () => {
@@ -299,10 +303,31 @@ describe('a page', () => {
         assertEqual(again.body.length, 0);
         assertEqual(get(site, '/0.9/guide/one', ifNoneMatch = '"other"').status, 200);
     });
+    test('has an ETag that is a hash of the document sent', () => {
+        constant sent = get(createSite(), '/0.9/guide/one');
+        constant digest = hash(sent.body, 'sha256').slice(0, 16).toHex();
+        assertEqual(sent.headers.get('etag'), `"{digest}"`);
+    });
+    test('has the same ETag from the same sources and layout', () => {
+        assertEqual(
+            get(createSite(), '/0.9/guide/one').headers.get('etag'),
+            get(createSite(), '/0.9/guide/one').headers.get('etag'),
+        );
+    });
+    test('has a new ETag when the layout changes and the pages don\'t', () => {
+        // As a change to the site's code or a new Skate's HTML
+        // templates would: the same pages, a different document.
+        constant changed = createSite(
+            fillLayout = (site, served) => html`{renderPage(site, served)}<p>Changed.</p>`,
+        );
+        constant sent = get(changed, '/0.9/guide/one');
+        assert(readText(sent).contains('<p>Changed.</p>'));
+        assert(sent.headers.get('etag') != get(createSite(), '/0.9/guide/one').headers.get('etag'));
+    });
 });
 
 // The message the load stops with.
-constant readRefusal = (sources: Source[]): string => match (buildSite(sources, bytes(''))) {
+constant readRefusal = (sources: Source[]): string => match (buildSite(sources, renderPage)) {
     built: Site => panic(`built, with {built.pages.length} pages`),
     failed: Error => failed.message,
 };

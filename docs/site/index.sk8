@@ -4,8 +4,7 @@
 // rendered once, as the program loads, and each request finds its page
 // and puts it in the layout.
 
-import @skate.crypto [hash];
-import @skate.embed [EmbeddedFile, embedFile, embedFiles];
+import @skate.embed [embedFile, embedFiles];
 import @skate.http [Application, NotFound, Request, Response, Routes];
 import @skate.http.status [Status];
 import layout [renderPage];
@@ -16,9 +15,6 @@ import site [buildSite, PageText, Site, Source];
 constant contentsFiles = embedFiles('*.*/contents.toml');
 constant pageFiles = embedFiles('*.*/**/*.md');
 constant stylesheet = embedFile('site/site.css');
-// The site's own code, which makes every page's layout, so a change to
-// it changes every page's `ETag` too.
-constant code = embedFiles('site/*.sk8');
 
 // Each version's folder: its name, its contents and its pages, each by
 // its path in the folder without `.md`.
@@ -41,11 +37,7 @@ constant readSources = (): Source[] => {
     return sources;
 };
 
-// Everything a page is made from, as one hash.
-constant hashFiles = (files: EmbeddedFile[]): bytes =>
-    hash(files.reduce((all, file) => all + file.hash, bytes('')), 'sha256');
-
-constant site = try buildSite(readSources(), hashFiles([...contentsFiles, ...pageFiles, ...code]));
+constant site = try buildSite(readSources(), renderPage);
 
 // Whether a request's `If-None-Match` names `etag`: one of the tags it
 // lists, weak (`W/"…"`) or not, or `*`.
@@ -89,7 +81,7 @@ constant handlePage = (
     if (matchesTag(request.headers.get('if-none-match'), served.etag)) {
         return ok(cached.setStatus(Status.notModified));
     }
-    return ok(cached.setHtml(renderPage(context, served)));
+    return ok(cached.setHtml(context.fillLayout(context, served)));
 };
 
 constant routes = Routes.create(Site)
