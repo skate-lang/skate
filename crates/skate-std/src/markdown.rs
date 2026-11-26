@@ -316,12 +316,17 @@ fn find_written_ids(text: &str) -> HashMap<usize, (CowStr<'_>, Vec<Event<'_>>)> 
     found
 }
 
-/// Whether a written id can be one: ASCII letters, digits, `-` and `_`.
+/// Whether a written id can be one: ASCII letters, digits and
+/// `- _ . $ @ ( ) , [ ]`, the characters `skate doc`'s item ids use
+/// (`Message.setHeader`, `@toString(Url)`, `$Item[].map`). None of them
+/// needs escaping in an attribute, and only `[` and `]` in a link to it
+/// (see [`link_to_heading`]).
 fn is_id(name: &str) -> bool {
     !name.is_empty()
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+        && name.chars().all(|c| {
+            c.is_ascii_alphanumeric()
+                || matches!(c, '-' | '_' | '.' | '$' | '@' | '(' | ')' | ',' | '[' | ']')
+        })
 }
 
 /// `level` moved down by `top - 1`, never past `<h6>`.
@@ -348,11 +353,18 @@ fn link(url: &str, title: &str) -> Option<String> {
     Some(tag)
 }
 
-/// The link a heading with `id` gets to itself, after its words. The
-/// id is letters, digits, `-` and `_`, so it needs no escaping. Its
+/// The link a heading with `id` gets to itself, after its words. Its
 /// label names what it is, since a `#` read aloud says nothing.
+///
+/// The id is what [`is_id`] allows, none of which needs escaping in an
+/// attribute. A URL fragment (RFC 3986) allows all of it but `[` and
+/// `]`, so those are percent-encoded; a browser decodes the fragment
+/// before it looks for the id.
 fn link_to_heading(id: &str) -> String {
-    format!(" <a class=\"heading-link\" href=\"#{id}\" aria-label=\"Link to this section\">#</a>")
+    let fragment = id.replace('[', "%5B").replace(']', "%5D");
+    format!(
+        " <a class=\"heading-link\" href=\"#{fragment}\" aria-label=\"Link to this section\">#</a>"
+    )
 }
 
 /// The `<img>` for an image, or `None` when its URL isn't `https` or
@@ -487,6 +499,32 @@ to do</li>
         renders("Text {#p}\n", "<p>Text {#p}</p>\n");
     }
 
+    /// The ids `skate doc` gives a std page's items, with every
+    /// character an id may hold beyond letters, digits, `-` and `_`.
+    #[test]
+    fn an_item_id_ends_a_heading() {
+        renders(
+            "## setHeader {#Message.setHeader}\n",
+            "<h2 id=\"Message.setHeader\">setHeader</h2>\n",
+        );
+        renders(
+            "## toString {#@toString(Url)}\n",
+            "<h2 id=\"@toString(Url)\">toString</h2>\n",
+        );
+        renders(
+            "## map {#$Item[].map}\n",
+            "<h2 id=\"$Item[].map\">map</h2>\n",
+        );
+        renders(
+            "## All {#$a[0].b@c(d,e)-f_G9}\n",
+            "<h2 id=\"$a[0].b@c(d,e)-f_G9\">All</h2>\n",
+        );
+        assert_eq!(
+            find_headings("## All {#$a[0].b@c(d,e)-f_G9}\n", 1),
+            [heading(2, "All", Some("$a[0].b@c(d,e)-f_G9"))]
+        );
+    }
+
     #[test]
     fn braces_that_are_not_one_id_stay_as_text() {
         for block in [
@@ -499,10 +537,20 @@ to do</li>
             "{#x #y}",
             "{#}",
             "{#café}",
-            "{#a.b}",
+            // The nearest characters to an item id's that aren't one.
+            "{#a#b}",
+            "{#a'b}",
+            "{#a{b}",
+            "{#a/b}",
+            "{#a\tb}",
         ] {
             renders(&format!("## A {block}\n"), &format!("<h2>A {block}</h2>\n"));
         }
+        // Shown as text, so escaped as text is.
+        renders("## A {#a\"b}\n", "<h2>A {#a\"b}</h2>\n");
+        renders("## A {#a<b}\n", "<h2>A {#a&lt;b}</h2>\n");
+        renders("## A {#a>b}\n", "<h2>A {#a&gt;b}</h2>\n");
+        renders("## A {#a&b}\n", "<h2>A {#a&amp;b}</h2>\n");
         // As written, Markdown in it included, as without the braces.
         renders("## A  {&amp; *b*}\n", "<h2>A  {&amp; <em>b</em>}</h2>\n");
         // Raw HTML in a heading is text, with or without an id.
@@ -610,6 +658,12 @@ lines {#two}
             render("# *Snake* `case` {#snake_case-2}\n\n# {#empty}\n", 1, true),
             "<h1 id=\"snake_case-2\"><em>Snake</em> <code>case</code> <a class=\"heading-link\" href=\"#snake_case-2\" aria-label=\"Link to this section\">#</a></h1>\n\
              <h1 id=\"empty\"> <a class=\"heading-link\" href=\"#empty\" aria-label=\"Link to this section\">#</a></h1>\n"
+        );
+        // A fragment can't hold `[` or `]`, so the link encodes them;
+        // the rest of an item id's characters it keeps as they are.
+        assert_eq!(
+            render("# All {#$a[0].b@c(d,e)-f_G9}\n", 1, true),
+            "<h1 id=\"$a[0].b@c(d,e)-f_G9\">All <a class=\"heading-link\" href=\"#$a%5B0%5D.b@c(d,e)-f_G9\" aria-label=\"Link to this section\">#</a></h1>\n"
         );
     }
 

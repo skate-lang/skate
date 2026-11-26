@@ -60,12 +60,14 @@ import @skate.html [Html];
 /// A heading that ends in `{#id}` gets that `id`, and the braces aren't
 /// shown: `## Field defaults {#field-defaults}` is
 /// `<h2 id="field-defaults">Field defaults</h2>`, at whatever level
-/// `topHeading` makes it. An id is ASCII letters, digits, `-` and `_`;
-/// any other braces at the end (`{#a b}`, `{.class}`, `{key=value}`)
-/// are shown as text, as written, and never become a class or an
-/// attribute. When two headings write the same id, the first keeps it
-/// and the later ones get none. A heading without one gets no `id`:
-/// one made from its words could clash with the page's own.
+/// `topHeading` makes it. An id is ASCII letters, digits and
+/// `- _ . $ @ ( ) , [ ]`, enough for the ids `skate doc` gives an item
+/// (`{#Message.setHeader}`, `{#$Item[].map}`); any other braces at the
+/// end (`{#a b}`, `{#a&b}`, `{.class}`, `{key=value}`) are shown as
+/// text, as written, and never become a class or an attribute. When
+/// two headings write the same id, the first keeps it and the later
+/// ones get none. A heading without one gets no `id`: one made from
+/// its words could clash with the page's own.
 ///
 /// `linkHeadings = true` ends each heading that has an id with a link
 /// to it, for a reader to follow or copy. `## Field defaults
@@ -76,9 +78,12 @@ import @skate.html [Html];
 /// ```
 ///
 /// The label is what a screen reader says in place of the `#`. A
-/// heading without an id gets no link. To show the link only while the
-/// heading is pointed at or the link has the keyboard's focus, a
-/// stylesheet hides it the rest of the time:
+/// URL's fragment can't hold `[` or `]`, so the link writes them as
+/// `%5B` and `%5D` (`{#$Item[].map}` links to `#$Item%5B%5D.map`), and
+/// the browser decodes them to find the id. A heading without an id
+/// gets no link. To show the link only while the heading is pointed at
+/// or the link has the keyboard's focus, a stylesheet hides it the rest
+/// of the time:
 ///
 /// ```css
 /// .heading-link { opacity: 0; }

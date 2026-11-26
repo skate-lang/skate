@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`listHeadings` gives a Markdown text's headings in order, each with its level after `topHeading`, its words without their markup, and the id `renderMarkdown` gives it (`null` without a written `{#id}`, and on a heading that repeats an earlier one's); `renderMarkdown(…, linkHeadings = true)` ends each heading that has an id with a link to it, and leaves one without an id as it was"
+description: "`listHeadings` gives a Markdown text's headings in order, each with its level after `topHeading`, its words without their markup, and the id `renderMarkdown` gives it (`null` without a written `{#id}`, and on a heading that repeats an earlier one's); an id is ASCII letters, digits and `- _ . $ @ ( ) , [ ]`, and other braces stay as text; `renderMarkdown(…, linkHeadings = true)` ends each heading that has an id with a link to it, `[` and `]` percent-encoded in its fragment, and leaves one without an id as it was"
 ---
 global g15 notes: string = index.notes
 
@@ -43,5 +43,5 @@ fn index.main(): { atOne: Heading[], linked: string[], listed: Heading[] } {
 }
 
 fn index.notes(): string {
-    return "# Run `skate` *now*, see [the guide](https://example.com) {#Run_it-2}\n\n## Tom &amp; Jerry\n\n## First {#again}\n\n## Second {#again}\n\n###### Deep {#deep}\n"
+    return "# Run `skate` *now*, see [the guide](https://example.com) {#Run_it-2}\n\n## Tom &amp; Jerry\n\n## First {#again}\n\n## Second {#again}\n\n## Item {#$Item[0].map@to(a,b)}\n\n## Spaced {#a b}\n\n## Angled {#a<b}\n\n###### Deep {#deep}\n"
 }

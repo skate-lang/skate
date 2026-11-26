@@ -617,12 +617,16 @@ do for you.
   in the text is shown as text, a link whose URL a URL hole would
   refuse (`javascript:`, `data:`) is its text alone, and an image
   loads only from an `https` or relative URL. A heading that ends in
-  `{#id}` gets that `id` (`## Field defaults {#field-defaults}`);
-  other braces (`{.class}`, `{#a b}`) are shown as text, a repeated
-  id stays on the first heading, and no id is ever generated.
+  `{#id}` gets that `id` (`## Field defaults {#field-defaults}`). An
+  id is ASCII letters, digits and `- _ . $ @ ( ) , [ ]`, so the ids
+  `skate doc` gives an item (`{#Message.setHeader}`, `{#$Item[].map}`)
+  work, and the std pages' item links go to their headings; other
+  braces (`{.class}`, `{#a b}`) are shown as text, a repeated id stays
+  on the first heading, and no id is ever generated.
   `linkHeadings = true` ends each heading with an id in a link to
   itself (`<a class="heading-link" href="#id" aria-label="Link to this
-  section">#</a>`), for a stylesheet to show on hover, and
+  section">#</a>`, with `[` and `]` written `%5B` and `%5D`), for a
+  stylesheet to show on hover, and
   `listHeadings(text, topHeading = 1)` gives the headings in order,
   each a `Heading` with its level, plain text and id (`null` where
   `renderMarkdown` gives none), for a page's table of contents.
