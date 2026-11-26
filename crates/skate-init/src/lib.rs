@@ -185,12 +185,19 @@ pub fn plan(request: Request) -> Result<Plan, Box<Diagnostic>> {
     if real.join(skate_config::FILE_NAME).exists() {
         return Err(Box::new(said.already_a_project()));
     }
-    if let Some(outer) = real
-        .ancestors()
-        .skip(1)
-        .find(|dir| dir.join(skate_config::FILE_NAME).is_file())
-    {
-        return Err(Box::new(said.inside_a_project(&real, outer)));
+    // Inside a project means inside its source folder: beside `src/`, or
+    // in a folder of a repository whose root project claims only
+    // `tools/`, a new project is no other project's files. A `skate.toml`
+    // that can't be read is taken to claim everything under it.
+    let claiming = skate_config::find_claiming_config(&real).unwrap_or_else(|_| {
+        real.ancestors()
+            .skip(1)
+            .map(|dir| dir.join(skate_config::FILE_NAME))
+            .find(|config| config.is_file())
+    });
+    if let Some(config) = claiming {
+        let outer = config.parent().unwrap_or(Path::new("/"));
+        return Err(Box::new(said.inside_a_project(&real, outer, &config)));
     }
 
     let directory_name = real
@@ -472,8 +479,16 @@ impl<'a> Said<'a> {
         relative(&real(self.request.cwd), &real(path))
     }
 
-    fn inside_a_project(&self, target: &Path, outer: &Path) -> Diagnostic {
+    fn inside_a_project(&self, target: &Path, outer: &Path, config: &Path) -> Diagnostic {
         let outer_shown = self.shown_from_cwd(outer);
+        let source = skate_config::read(config)
+            .map(|read| read.config.project.source)
+            .unwrap_or_default();
+        let source = format!(
+            "`{}/`",
+            self.shown_from_cwd(&outer.join(source))
+                .trim_end_matches('/')
+        );
         let project = if outer_shown == "." {
             "this directory".to_string()
         } else {
@@ -499,7 +514,7 @@ impl<'a> Said<'a> {
             format!("{subject} is inside the Skate project in {project}"),
         )
         .note(format!(
-            "A project is every `.sk8` file under its `skate.toml`, so the project in {project} would count the new project's files as its own."
+            "The project in {project} claims every `.sk8` file under its source folder, {source}, so a project started there would sit among its files."
         ))
         .help(format!(
             "start it beside that project instead: `{}`",

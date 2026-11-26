@@ -261,16 +261,50 @@ fn inside_a_project() {
     assert_eq!(
         said(&refusal(cwd.path(), "shop/src/admin", &Kind::Web)),
         "E0732: `shop/src/admin` is inside the Skate project in `shop`\n\
-         note: A project is every `.sk8` file under its `skate.toml`, so the project in `shop` would count the new project's files as its own.\n\
+         note: The project in `shop` claims every `.sk8` file under its source folder, `shop/src/`, so a project started there would sit among its files.\n\
          help: start it beside that project instead: `skate init shop-admin`"
     );
     // From inside the project, the suggestion leads out of it.
     let shop = cwd.path().join("shop");
     assert_eq!(
-        said(&refusal(&shop, "admin", &Kind::Web)),
-        "E0732: `admin` is inside the Skate project in this directory\n\
-         note: A project is every `.sk8` file under its `skate.toml`, so the project in this directory would count the new project's files as its own.\n\
+        said(&refusal(&shop, "src/admin", &Kind::Web)),
+        "E0732: `src/admin` is inside the Skate project in this directory\n\
+         note: The project in this directory claims every `.sk8` file under its source folder, `src/`, so a project started there would sit among its files.\n\
          help: start it beside that project instead: `skate init ../shop-admin`"
+    );
+}
+
+/// Inside a project means inside its source folder: beside it, a new
+/// project is no other project's files. The witnesses are a folder just
+/// outside `source` beside one just inside it, in a repository whose
+/// root `skate.toml` claims only `tools/`, and a folder beside an app's
+/// `src/`.
+// describes: "tools/init"
+#[test]
+fn only_a_source_folder_is_inside_a_project() {
+    let cwd = tempfile::tempdir().unwrap();
+    let manifest = |source: &str| {
+        format!(
+            "[project]\nskate = '{}'\nsource = '{source}'\n",
+            skate_config::toolchain()
+        )
+    };
+    std::fs::create_dir_all(cwd.path().join("tools")).unwrap();
+    std::fs::write(cwd.path().join("skate.toml"), manifest("tools")).unwrap();
+    assert!(plan_in(cwd.path(), "examples/blog", &Kind::Web).is_ok());
+    assert_eq!(
+        said(&refusal(cwd.path(), "tools/blog", &Kind::Web)),
+        "E0732: `tools/blog` is inside the Skate project in this directory\n\
+         note: The project in this directory claims every `.sk8` file under its source folder, `tools/`, so a project started there would sit among its files.\n\
+         help: start it beside that project instead: `skate init ../tmp-blog`"
+            .replace("tmp", &cwd.path().file_name().unwrap().to_string_lossy())
+    );
+    std::fs::create_dir_all(cwd.path().join("examples/shop/src")).unwrap();
+    std::fs::write(cwd.path().join("examples/shop/skate.toml"), manifest("src")).unwrap();
+    assert!(plan_in(cwd.path(), "examples/shop/tools/seed", &Kind::Web).is_ok());
+    assert_eq!(
+        refusal(cwd.path(), "examples/shop/src/admin", &Kind::Web).code,
+        "E0732"
     );
 }
 
