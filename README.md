@@ -109,7 +109,9 @@ level with `origin/main`:
 2. tags that commit `vX.Y.0`, annotated;
 3. moves `main` to `X.(Y+1).0`: copies `docs/X.Y/` to `docs/X.(Y+1)/`
    without the `released` line, leaving `docs/X.Y/` as it was released;
-   moves the workspace version and `Cargo.lock`, every `skate = 'X.Y'`
+   moves the workspace version and `Cargo.lock`, the version of the
+   editor packages published as the Skate they describe
+   (`editors/prism`, `editors/vscode`), every `skate = 'X.Y'`
    and `docs/X.Y/` outside the released docs (the examples, the corpus,
    the new docs) and adds a new `## X.(Y+1) (unreleased)` entry; runs
    the tests; and commits it as "Start Skate X.(Y+1)".

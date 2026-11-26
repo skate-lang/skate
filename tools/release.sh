@@ -17,7 +17,8 @@
 #   3. moves main to `X.(Y+1).0`: copies docs/X.Y/ to docs/X.(Y+1)/,
 #      without the `released` line and with its own version where the
 #      pages name one, leaving docs/X.Y/ as released; then
-#      the workspace version and Cargo.lock, every `skate = 'X.Y'`,
+#      the workspace version and Cargo.lock, the editor packages that
+#      carry it (see `versioned_packages`), every `skate = 'X.Y'`,
 #      `Skate X.Y.0` and `docs/X.Y/` in the tracked files outside the
 #      released docs folders (the examples, the corpus, the new docs:
 #      what names the running version), and a new
@@ -42,6 +43,10 @@ set -eu
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 
 placeholder='Nothing yet.'
+
+# The npm packages whose version is the Skate they describe, published
+# from the release's tag: the Prism grammar and the VS Code extension.
+versioned_packages='editors/prism editors/vscode'
 
 dry_run=false
 case "${1-}" in
@@ -186,7 +191,8 @@ bump() {
     perl -ni -e 'print unless /^released = /' "docs/$next/contents.toml"
     # The ways only the docs name their version, besides the whole
     # tree's below: `skate X.Y.0` as `skate --version` prints it,
-    # `"skate": "X.Y"` in a lock, and `version X.Y` in the introduction.
+    # `"skate": "X.Y"` in a lock, `version X.Y` in the introduction, and
+    # `skate-X.Y.0.vsix`, the VS Code extension, which carries Skate's.
     # The docs check (`the_docs_name_only_their_own_version`, in
     # skate-conformance) refuses a page naming another version in any
     # of these forms or the tree's, so a new one can't slip past this.
@@ -194,6 +200,7 @@ bump() {
         CURRENT="$current" NEXT="$next" xargs -0 perl -pi -e '
             s/(?<![\w.\@-])skate \Q$ENV{CURRENT}\E\.0(?!\.?[0-9])/skate $ENV{NEXT}.0/g;
             s/"skate": "\Q$ENV{CURRENT}\E"/"skate": "$ENV{NEXT}"/g;
+            s/(?<![\w.\@-])skate-\Q$ENV{CURRENT}\E\.0\.vsix/skate-$ENV{NEXT}.0.vsix/g;
             s/(?<![\w.\@-])version \Q$ENV{CURRENT}\E(?!\.?[0-9])/version $ENV{NEXT}/g;
         '
     git add "docs/$next"
@@ -205,6 +212,24 @@ bump() {
     ' Cargo.toml
     # Moves only the workspace's own packages in the lock, offline.
     cargo update --quiet --offline --workspace
+
+    # The editor packages published as the Skate they describe carry its
+    # version: the manifest's own `version`, and in the lock the root's
+    # and its `""` package's, each the first at its indentation.
+    # (`editor_versions.rs`, in skate-conformance, checks them.)
+    for package in $versioned_packages; do
+        NEXT="$next.0" perl -pi -e '
+            s/^(  "version": )"[^"]*"/$1"$ENV{NEXT}"/ if /^  "version": / && !$seen++;
+        ' "$package/package.json"
+        if [ -f "$package/package-lock.json" ]; then
+            NEXT="$next.0" perl -pi -e '
+                s/^(  "version": )"[^"]*"/$1"$ENV{NEXT}"/ if /^  "version": / && !$top++;
+                $root = 1 if /^    "": \{$/;
+                $root = 0 if $root && s/^(      "version": )"[^"]*"/$1"$ENV{NEXT}"/;
+            ' "$package/package-lock.json"
+        fi
+        say "moved $package to $next.0"
+    done
 
     # `skate = 'X.Y'` names the running version in a skate.toml,
     # `Skate X.Y.0` in prose, and `docs/X.Y/` the running version's
